@@ -346,6 +346,8 @@ pub struct WorkshopOptimizerProduceArgs {
     pub mod_info: OptimizerMod,
     pub plan_id: String,
     pub after_join: bool,
+    #[serde(default)]
+    pub background: bool,
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -571,13 +573,26 @@ async fn run_collected(
         Box::new(move |line: &super::host_lines::HostProgressLine| {
             let fraction = tracker.update(&line.stage, line.current, line.total);
             if let Some(request_id) = progress_context.request_id() {
-                progress_context.emit(&WorkshopOptimizerProgress {
+                let event = WorkshopOptimizerProgress {
                     request_id: request_id.to_string(),
                     stage: line.stage.clone(),
                     item: line.item.clone(),
                     fraction: Some(fraction),
                     from_cache: None,
-                });
+                };
+                progress_context.emit(&event);
+                progress_context
+                    .backend()
+                    .shared
+                    .workshop_staging_progress
+                    .publish(&event);
+                if let Ok(value) = serde_json::to_value(&event) {
+                    progress_context
+                        .backend()
+                        .shared
+                        .workshop_background
+                        .publish_for(request_id, value);
+                }
             }
         }) as super::host_lines::ProgressCallback
     });
@@ -1704,7 +1719,79 @@ pub async fn workshop_optimizer_produce(
     ctx: CommandContext,
     args: WorkshopOptimizerProduceArgs,
 ) -> Result<WorkshopOptimizerProduceEnvelope, CommandError> {
+    let restored = workshop_optimizer_restore(
+        ctx.clone(),
+        WorkshopOptimizerPlanIdArgs {
+            handle_id: args.handle_id.clone(),
+            mod_info: args.mod_info.clone(),
+            plan_id: args.plan_id.clone(),
+        },
+    )
+    .await?;
+    if let Some(result) = restored.result {
+        return Ok(WorkshopOptimizerProduceEnvelope {
+            result,
+            record: restored.record,
+            log_lines: restored.log_lines,
+            warnings: restored.warnings,
+        });
+    }
+    let key = plan_key_from_id(&args.plan_id).unwrap_or_else(|| args.plan_id.clone());
+    let background = &ctx.backend().shared.workshop_background;
+    let decision = background
+        .join_or_preempt(&ctx, &key)
+        .await
+        .map_err(|_| CommandError::cancelled())?;
+    let (run, after_join) = match decision {
+        crate::workshop_staging::background::JoinDecision::Start if args.background => {
+            let run = ctx.request_id().and_then(|request_id| {
+                background.register(key, request_id.to_string())
+            });
+            (run, args.after_join)
+        }
+        crate::workshop_staging::background::JoinDecision::Start => (None, args.after_join),
+        crate::workshop_staging::background::JoinDecision::Joined(run) => {
+            let join_ctx = ctx.clone();
+            tokio::select! {
+                _ = ctx.cancelled() => return Err(CommandError::cancelled()),
+                _ = run.replay_and_wait(|value| {
+                let Some(request_id) = join_ctx.request_id() else { return };
+                let event = WorkshopOptimizerProgress {
+                    request_id: request_id.to_string(),
+                    stage: value.get("stage").and_then(|v| v.as_str()).unwrap_or_default().into(),
+                    item: None,
+                    fraction: Some(value.get("fraction").and_then(|v| v.as_f64()).unwrap_or(0.0)),
+                    from_cache: None,
+                };
+                join_ctx.emit(&event);
+                join_ctx
+                    .backend()
+                    .shared
+                    .workshop_staging_progress
+                    .publish(&event);
+                }) => {},
+            }
+            (None, true)
+        }
+    };
+    let args = WorkshopOptimizerProduceArgs { after_join, ..args };
+    let _guard = run.map(|run| BackgroundRunGuard {
+        backend: ctx.backend().clone(),
+        run,
+    });
     produce_with_runner(ctx, args, &ProcessHostRunner).await
+}
+
+struct BackgroundRunGuard {
+    backend: crate::backend::Backend,
+    run: std::sync::Arc<crate::workshop_staging::background::Run>,
+}
+
+impl Drop for BackgroundRunGuard {
+    fn drop(&mut self) {
+        self.run.finish();
+        self.backend.shared.workshop_background.clear(&self.run);
+    }
 }
 
 async fn produce_with_runner(
@@ -4038,7 +4125,7 @@ mod decision_fixture_tests {
                             else { *host_state.pre_cancel.lock().unwrap() = Some(pre_abort.into()); }
                         }
                         *host_state.last_abort.lock().unwrap() = None;
-                        match produce_with_runner(context.clone(), WorkshopOptimizerProduceArgs { handle_id: current_handle.clone(), mod_info, plan_id, after_join }, &runner).await {
+                        match produce_with_runner(context.clone(), WorkshopOptimizerProduceArgs { handle_id: current_handle.clone(), mod_info, plan_id, after_join, background: false }, &runner).await {
                             Ok(_envelope) if step.get("preAbort").and_then(serde_json::Value::as_str) == Some("signal") || step.get("background").and_then(|bg| bg.get("abort")).and_then(serde_json::Value::as_str) == Some("signal") => Err(CommandError::cancelled()),
                             Ok(envelope) => { logs.extend(envelope.log_lines); entry["result"] = produce_value(envelope.result, &cache_text, &host_text); Ok(()) }
                             Err(error) if error.code == crate::error::CANCELLED && (step.get("preAbort").and_then(serde_json::Value::as_str) == Some("skip") || step.get("background").and_then(|bg| bg.get("abort")).and_then(serde_json::Value::as_str) == Some("skip") || *host_state.last_abort.lock().unwrap() == Some("skip".into())) => { entry["result"] = serde_json::json!({"status":"skipped"}); Ok(()) }

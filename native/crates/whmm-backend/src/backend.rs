@@ -75,6 +75,9 @@ pub(crate) struct Shared {
     pub(crate) workshop_optimizer: crate::workshop_optimizer::optimizer::OptimizerHandles,
     /// Analysis results for pack compression, scoped to this backend instance (S21-1a).
     pub(crate) pack_compression: crate::pack_compression::cache::AnalysisCache,
+    /// One optimizer background run shared across all optimizer handles (S21).
+    pub(crate) workshop_background: crate::workshop_staging::background::BackgroundOptimizer,
+    pub(crate) workshop_staging_progress: crate::workshop_staging::progress::OptimizerProgressObservers,
     // App state / more caches / open packs go here.
 }
 
@@ -85,7 +88,7 @@ pub struct Backend {
 }
 
 /// Removes the cancellation entry when the request ends, however it ends.
-struct CancelGuard<'a> {
+pub(crate) struct CancelGuard<'a> {
     backend: &'a Backend,
     request_id: Option<String>,
 }
@@ -134,6 +137,8 @@ impl Backend {
                 asset_host_manager,
                 workshop_optimizer: Default::default(),
                 pack_compression: Default::default(),
+                workshop_background: Default::default(),
+                workshop_staging_progress: Default::default(),
             }),
         }
     }
@@ -215,7 +220,7 @@ impl Backend {
     }
 
     /// Registers the request id (when given) and builds the command context. The guard removes the registration.
-    fn begin(
+    pub(crate) fn begin(
         &self,
         request_id: Option<&str>,
     ) -> Result<(CommandContext, Option<CancelGuard<'_>>), CommandError> {
@@ -391,6 +396,16 @@ impl CommandContext {
     pub fn backend(&self) -> &Backend {
         &self.backend
     }
+    pub(crate) fn cancel_token(&self) -> CancelToken {
+        self.token.clone()
+    }
+    pub(crate) fn with_cancel_token(&self, token: CancelToken) -> Self {
+        Self {
+            backend: self.backend.clone(),
+            request_id: self.request_id.clone(),
+            token,
+        }
+    }
     pub fn request_id(&self) -> Option<&str> {
         self.request_id.as_deref()
     }
@@ -403,6 +418,9 @@ impl CommandContext {
     }
     pub fn is_cancelled(&self) -> bool {
         self.token.is_cancelled()
+    }
+    pub(crate) fn cancel(&self) {
+        self.token.cancel();
     }
     /// Resolves when the request is cancelled; use in `tokio::select!`.
     pub async fn cancelled(&self) {

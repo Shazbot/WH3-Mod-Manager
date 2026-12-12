@@ -170,7 +170,7 @@ fn inspect(path: &Path, follow: bool) -> Result<MetadataResult, CommandError> {
                 is_directory: false,
                 is_link: false,
                 link_target_units: None,
-            })
+            });
         }
         Err(e) => return Err(io_error(&e)),
     };
@@ -238,7 +238,7 @@ pub async fn workshop_staging_list(
             let entries = match fs::read_dir(root) {
                 Ok(x) => x,
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                    return Ok(ListResult { names: vec![] })
+                    return Ok(ListResult { names: vec![] });
                 }
                 Err(e) => return Err(io_error(&e)),
             };
@@ -379,7 +379,11 @@ fn rename_replace(temp: &Path, dest: &Path, ctx: &CommandContext) -> Result<(), 
         Err(e) => Err(io_error(&e)),
     }
 }
-fn copy_atomic(ctx: &CommandContext, args: CopyArgs) -> Result<CopyResult, CommandError> {
+pub(crate) fn copy_atomic_with_progress(
+    ctx: &CommandContext,
+    args: CopyArgs,
+    mut on_progress: impl FnMut(u64, u64),
+) -> Result<CopyResult, CommandError> {
     if !args.source_size.is_finite() || args.source_size < 0.0 || args.source_size.fract() != 0.0 {
         return Err(CommandError::invalid_args(
             "sourceSize must be a non-negative integer",
@@ -415,11 +419,7 @@ fn copy_atomic(ctx: &CommandContext, args: CopyArgs) -> Result<CopyResult, Comma
             }
             output.write_all(&buf[..n]).map_err(|e| io_error(&e))?;
             copied += n as u64;
-            ctx.emit(&WorkshopStagingCopyProgress {
-                request_id: ctx.request_id().map(str::to_string),
-                bytes_copied: copied,
-                total_bytes: total,
-            });
+            on_progress(copied, total);
         }
         ctx.check_cancelled()?;
         output.sync_all().map_err(|e| io_error(&e))?;
@@ -436,6 +436,15 @@ fn copy_atomic(ctx: &CommandContext, args: CopyArgs) -> Result<CopyResult, Comma
         let _ = fs::remove_file(temp);
     }
     result
+}
+fn copy_atomic(ctx: &CommandContext, args: CopyArgs) -> Result<CopyResult, CommandError> {
+    copy_atomic_with_progress(ctx, args, |copied, total| {
+        ctx.emit(&WorkshopStagingCopyProgress {
+            request_id: ctx.request_id().map(str::to_string),
+            bytes_copied: copied,
+            total_bytes: total,
+        });
+    })
 }
 #[specta::specta]
 pub async fn workshop_staging_copy(
@@ -578,7 +587,7 @@ pub async fn workshop_staging_cleanup_root(
                             "Unable to inspect Workshop staging destination {}: {e}",
                             root.display()
                         ),
-                    ))
+                    ));
                 }
             };
             if crate::mod_files::metadata_is_link(&meta) || !meta.is_dir() {
@@ -593,7 +602,10 @@ pub async fn workshop_staging_cleanup_root(
             crate::mod_files::remove_entry(&root).map_err(|error| {
                 CommandError::new(
                     "CLEANUP_FAILED",
-                    format!("Unable to clean Workshop staging destination {}: {error}", root.display()),
+                    format!(
+                        "Unable to clean Workshop staging destination {}: {error}",
+                        root.display()
+                    ),
                 )
             })?;
             Ok(true)
@@ -694,7 +706,7 @@ pub async fn workshop_staging_folder_info(
                     return Ok(FolderInfo {
                         size: 0.0,
                         has_contents: false,
-                    })
+                    });
                 }
                 Err(e) => {
                     return Err(CommandError::new(
@@ -703,7 +715,7 @@ pub async fn workshop_staging_folder_info(
                             "Unable to inspect Workshop staging destination {}: {e}",
                             root.display()
                         ),
-                    ))
+                    ));
                 }
             };
             if crate::mod_files::metadata_is_link(&meta) || !meta.is_dir() {
@@ -728,7 +740,7 @@ pub async fn workshop_staging_folder_info(
         })
         .await?
 }
-fn reclaimable_size(path: &Path) -> Result<u64, CommandError> {
+pub(crate) fn reclaimable_size(path: &Path) -> Result<u64, CommandError> {
     let meta = match fs::symlink_metadata(path) {
         Ok(m) => m,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(0),
@@ -956,15 +968,19 @@ mod tests {
             source_mtime_ms: 1_700_000_000_000.0,
         };
         let json = serde_json::to_string(&args).unwrap();
-        assert!(backend
-            .call("workshop_staging_copy", &json, Some("cancel-copy"))
-            .await
-            .is_err());
+        assert!(
+            backend
+                .call("workshop_staging_copy", &json, Some("cancel-copy"))
+                .await
+                .is_err()
+        );
         assert!(!dst.exists());
-        assert!(backend
-            .call("native_status", "{}", Some("cancel-copy"))
-            .await
-            .is_ok());
+        assert!(
+            backend
+                .call("native_status", "{}", Some("cancel-copy"))
+                .await
+                .is_ok()
+        );
         let leftovers = fs::read_dir(&root)
             .unwrap()
             .filter_map(Result::ok)
@@ -1021,10 +1037,12 @@ mod tests {
             source_mtime_ms: 0.0,
         };
         let json = serde_json::to_string(&args).unwrap();
-        assert!(backend
-            .call("workshop_staging_copy", &json, Some("copy-test"))
-            .await
-            .is_err());
+        assert!(
+            backend
+                .call("workshop_staging_copy", &json, Some("copy-test"))
+                .await
+                .is_err()
+        );
         assert_eq!(fs::read(dst).unwrap(), b"old");
         let _ = fs::remove_dir_all(root);
     }
@@ -1045,10 +1063,12 @@ mod tests {
             path_units: units(&root_link),
         })
         .unwrap();
-        assert!(backend
-            .call("workshop_staging_cleanup_root", &json, None)
-            .await
-            .is_err());
+        assert!(
+            backend
+                .call("workshop_staging_cleanup_root", &json, None)
+                .await
+                .is_err()
+        );
         assert!(target.join("keep").exists());
         let staging = parent.join("staging");
         let nested = staging.join("nested-link");
@@ -1082,10 +1102,12 @@ mod tests {
             contents: "{}\n".into(),
         };
         let json = serde_json::to_string(&args).unwrap();
-        assert!(backend
-            .call("workshop_staging_write_text", &json, None)
-            .await
-            .is_err());
+        assert!(
+            backend
+                .call("workshop_staging_write_text", &json, None)
+                .await
+                .is_err()
+        );
         assert_eq!(fs::read(manifest.join("keep")).unwrap(), b"safe");
         let leftovers = fs::read_dir(&root)
             .unwrap()

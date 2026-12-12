@@ -165,7 +165,7 @@ fn action_code(error: &io::Error) -> Option<String> {
 }
 
 /// Free bytes available to the calling user on the volume of `path`.
-fn free_bytes(path: &Path) -> io::Result<u64> {
+pub(crate) fn free_bytes(path: &Path) -> io::Result<u64> {
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;

@@ -38,6 +38,18 @@ pub struct WorkshopStagingCopyProgress {
     #[specta(type = f64)]
     pub total_bytes: u64,
 }
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkshopStagingProgressEvent {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    #[serde(flatten)]
+    pub progress: crate::workshop_staging::progress::StagingProgress,
+}
+impl BackendEvent for WorkshopStagingProgressEvent {
+    const NAME: &'static str = "workshop_staging_progress";
+}
 impl BackendEvent for WorkshopStagingCopyProgress {
     const NAME: &'static str = "workshop_staging_copy_progress";
 }
@@ -113,6 +125,7 @@ pub fn all_events() -> Vec<EventInfo> {
         info::<DevTick>(),
         info::<crate::flows::FlowsLaunchProgress>(),
         info::<WorkshopStagingCopyProgress>(),
+        info::<WorkshopStagingProgressEvent>(),
         info::<PackCompressionProgress>(),
         info::<VanillaPackIndexBuildProgress>(),
         info::<VanillaDbCacheBuildProgress>(),

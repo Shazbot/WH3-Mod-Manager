@@ -1081,6 +1081,16 @@ export type CompressResult = {
 	error?: string | null,
 };
 
+export type CompressionResult = {
+	name: string,
+	status: string,
+	success: boolean,
+	compressedFileCount: number | null,
+	originalSize?: number | null,
+	compressedSize?: number | null,
+	warnings: string[],
+};
+
 export type ConfigCopyArgs = {
 	sourceUnits: number[],
 	destinationUnits: number[],
@@ -1654,6 +1664,11 @@ export type FileToFileReference = {
 	reference: string,
 	packName: string,
 	packFileName: string,
+};
+
+export type Fingerprint = {
+	size: number | null,
+	mtimeMs: number | null,
 };
 
 export type FlowAppDataArgs = {
@@ -2588,10 +2603,25 @@ export type OptimizerModRecord = {
 	hostLogPath?: string | null,
 };
 
+export type OptimizerPlan = {
+	key: string,
+	cached?: boolean | null,
+};
+
 export type OptimizerPlanValue = {
 	planId: string,
 	key: string,
 	cached: boolean,
+};
+
+export type OptimizerResult = {
+	name: string,
+	status: string,
+	message?: string | null,
+	reportPath?: string | null,
+	placement?: string | null,
+	placementReason?: string | null,
+	summary?: OptimizerSummary | null,
 };
 
 export type OptimizerSummary = {
@@ -3033,6 +3063,17 @@ export type PlaceResult = {
 	bytesCopied: number | null,
 };
 
+export type PlanEntry = {
+	name: string,
+	sourcePath: string,
+	destinationPath: string,
+	sourceSize: number | null,
+	sourceMtimeMs: number | null,
+	sourceFingerprint: Fingerprint,
+	action: string,
+	optimizerPlan?: OptimizerPlan | null,
+};
+
 /**  A pack of `native_patches_prepare`: the same fields as the diagnostic planner input minus the hand-made index. */
 export type PreparePackArgs = {
 	path: string,
@@ -3427,11 +3468,49 @@ export type SkippedFile = {
 
 export type Stage = "planning" | "vanillaDb" | "vanillaLoc" | "pack" | "done";
 
+export type StageArgs = {
+	gameFolder: string,
+	dataFolder: string,
+	mode: string,
+	mods: StageMod[],
+	realDataPackNames?: string[],
+	compressMods?: boolean,
+	includeRigidModelV2?: boolean,
+	canCreateSymbolicLinks?: boolean | null,
+	recreateDestination?: boolean,
+	optimizerHandle?: string | null,
+	csvPath?: string | null,
+	skipOptimization?: boolean,
+	skipRequestId?: string | null,
+};
+
+export type StageError = {
+	code: string,
+	message: string,
+	requiredBytes?: number | null,
+	availableBytes?: number | null,
+	destinationPath?: string | null,
+};
+
+export type StageMod = {
+	name: string,
+	path: string,
+	isEnabled: boolean,
+};
+
 export type StageModdingPacksArgs = {
 	copies: ModdingPackCopy[],
 };
 
 export type StageModdingPacksResult = { status: "staged" } | { status: "targetNewer"; copyIndex: number };
+
+export type StageReply = StageResult | StageError;
+
+export type StageResult = {
+	changedEntries: PlanEntry[],
+	compressionResults: CompressionResult[],
+	optimizerResults: OptimizerResult[],
+} & StagingPlan;
 
 export type StagedPackFile = {
 	name: string,
@@ -3441,6 +3520,39 @@ export type StagedPackFile = {
 export type StagedPackState = {
 	upserts: StagedPackFile[],
 	deleted: string[],
+};
+
+export type StagingPlan = {
+	destinationPath: string,
+	manifestPath: string,
+	entries: PlanEntry[],
+	stagedModNames: string[],
+	requiredBytes: number | null,
+	availableBytes: number | null,
+	reclaimableBytes: number | null,
+	staleOutputPaths: string[],
+	recreateDestination: boolean,
+	mode: string,
+	compressMods: boolean,
+	includeRigidModelV2: boolean,
+	compressionWarnings: string[],
+	optimizerProfile?: string | null,
+};
+
+export type StagingProgress = {
+	phase: string,
+	current: number | null,
+	total: number | null,
+	fileIndex?: number | null,
+	fileCount?: number | null,
+	bytesCopied?: number | null,
+	totalBytes?: number | null,
+	modName?: string | null,
+	message?: string | null,
+	fraction?: number | null,
+	modsDone?: number | null,
+	modsTotal?: number | null,
+	fromCache?: boolean | null,
 };
 
 export type StartProcessArgs = {
@@ -5381,6 +5493,7 @@ export type WorkshopOptimizerProduceArgs = {
 	mod: OptimizerMod,
 	planId: string,
 	afterJoin: boolean,
+	background?: boolean,
 };
 
 export type WorkshopOptimizerProduceEnvelope = {
@@ -5426,6 +5539,10 @@ export type WorkshopStagingCopyProgress = {
 	bytesCopied: number | null,
 	totalBytes: number | null,
 };
+
+export type WorkshopStagingProgressEvent = {
+	requestId?: string | null,
+} & StagingProgress;
 
 export type WorkshopSubscriptionDiagnostic = {
 	path: string,
@@ -5766,6 +5883,7 @@ export const COMMAND_NAMES = [
   "workshop_staging_read_text",
   "workshop_staging_reclaimable_size",
   "workshop_staging_remove_entry",
+  "workshop_staging_stage",
   "workshop_staging_write_text",
   "workshop_visual_check_run",
 ] as const;
@@ -5984,6 +6102,7 @@ export interface Commands {
   workshopStagingReadText(args: ReadTextArgs, requestId?: string): Promise<ReadTextResult>;
   workshopStagingReclaimableSize(args: PathArgs, requestId?: string): Promise<number | null>;
   workshopStagingRemoveEntry(args: PathArgs, requestId?: string): Promise<null>;
+  workshopStagingStage(args: StageArgs, requestId?: string): Promise<StageReply>;
   workshopStagingWriteText(args: WriteTextArgs, requestId?: string): Promise<null>;
   workshopVisualCheckRun(args: WorkshopVisualCheckRunArgs, requestId?: string): Promise<WorkshopVisualCheckResult>;
 }
@@ -6397,6 +6516,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("workshop_staging_reclaimable_size", JSON.stringify(args), requestId)) as number | null,
   workshopStagingRemoveEntry: async (args, requestId) =>
     JSON.parse(await transport("workshop_staging_remove_entry", JSON.stringify(args), requestId)) as null,
+  workshopStagingStage: async (args, requestId) =>
+    JSON.parse(await transport("workshop_staging_stage", JSON.stringify(args), requestId)) as StageReply,
   workshopStagingWriteText: async (args, requestId) =>
     JSON.parse(await transport("workshop_staging_write_text", JSON.stringify(args), requestId)) as null,
   workshopVisualCheckRun: async (args, requestId) =>
@@ -6464,6 +6585,7 @@ export const EVENT_NAMES = [
   "watch_ready",
   "workshop_optimizer_progress",
   "workshop_staging_copy_progress",
+  "workshop_staging_progress",
   "workshop_visual_check_progress",
 ] as const;
 
@@ -6497,5 +6619,6 @@ export interface BackendEvents {
   watch_ready: WatchReady;
   workshop_optimizer_progress: WorkshopOptimizerProgress;
   workshop_staging_copy_progress: WorkshopStagingCopyProgress;
+  workshop_staging_progress: WorkshopStagingProgressEvent;
   workshop_visual_check_progress: WorkshopVisualCheckProgress;
 }

@@ -270,6 +270,7 @@ fn job_codec(result: &JobResult, zstd: bool, codec: &str, original: u64) -> Code
 fn run_round(
     ctx: &CommandContext,
     emit_progress: bool,
+    callback: Option<&std::sync::Arc<dyn Fn(AnalysisProgress) + Send + Sync>>,
     pack_path: &str,
     pack_index: usize,
     pack_count: u64,
@@ -299,30 +300,34 @@ fn run_round(
         }
         if let Some((position, _)) = metas.get(id as usize) {
             let entry = &entries[*position];
+            let progress = AnalysisProgress {
+                phase: "file".into(),
+                pack_index: pack_index as u64,
+                pack_count,
+                file_index: Some(*position as u64),
+                file_count: Some(entries.len() as u64),
+                pack_path: Some(pack_path.into()),
+                pack_name: Some(
+                    Path::new(pack_path)
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .into_owned(),
+                ),
+                file_name: Some(entry.name.clone()),
+                tested_count: Some(0),
+                skipped_count: Some(0),
+                error_count: Some(0),
+                accepted_count: Some(0),
+                message: None,
+            };
+            if let Some(callback) = callback {
+                callback(progress.clone());
+            }
             if emit_progress {
                 ctx.emit(&PackCompressionProgress {
                     request_id: ctx.request_id().map(str::to_owned),
-                    progress: AnalysisProgress {
-                        phase: "file".into(),
-                        pack_index: pack_index as u64,
-                        pack_count,
-                        file_index: Some(*position as u64),
-                        file_count: Some(entries.len() as u64),
-                        pack_path: Some(pack_path.into()),
-                        pack_name: Some(
-                            Path::new(pack_path)
-                                .file_name()
-                                .unwrap_or_default()
-                                .to_string_lossy()
-                                .into_owned(),
-                        ),
-                        file_name: Some(entry.name.clone()),
-                        tested_count: Some(0),
-                        skipped_count: Some(0),
-                        error_count: Some(0),
-                        accepted_count: Some(0),
-                        message: None,
-                    },
+                    progress,
                 });
             }
         }
@@ -350,6 +355,7 @@ fn run_round(
 fn prefetch_benchmarks(
     ctx: &CommandContext,
     emit_progress: bool,
+    callback: Option<&std::sync::Arc<dyn Fn(AnalysisProgress) + Send + Sync>>,
     path: &str,
     pack_index: usize,
     pack_count: u64,
@@ -408,6 +414,7 @@ fn prefetch_benchmarks(
     let mut results = run_round(
         ctx,
         emit_progress,
+        callback,
         path,
         pack_index,
         pack_count,
@@ -479,6 +486,7 @@ fn prefetch_benchmarks(
         results.extend(run_round(
             ctx,
             emit_progress,
+            callback,
             path,
             pack_index,
             pack_count,
@@ -493,6 +501,7 @@ fn prefetch_benchmarks(
 fn analyze_pack(
     ctx: &CommandContext,
     emit_progress: bool,
+    callback: Option<&std::sync::Arc<dyn Fn(AnalysisProgress) + Send + Sync>>,
     path: &str,
     pack_index: usize,
     pack_count: u64,
@@ -515,6 +524,7 @@ fn analyze_pack(
     let benchmarks = match prefetch_benchmarks(
         ctx,
         emit_progress,
+        callback,
         path,
         pack_index,
         pack_count,
@@ -924,7 +934,20 @@ pub(crate) async fn analyze_paths(
     csv_path: String,
     emit_progress: bool,
 ) -> Result<AnalysisResult, CommandError> {
+    analyze_paths_with_callback(ctx, paths, csv_path, emit_progress, None).await
+}
+
+pub(crate) async fn analyze_paths_with_callback(
+    ctx: &CommandContext,
+    paths: Vec<String>,
+    csv_path: String,
+    emit_progress: bool,
+    callback: Option<std::sync::Arc<dyn Fn(AnalysisProgress) + Send + Sync>>,
+) -> Result<AnalysisResult, CommandError> {
     let emit_event = |event: PackCompressionProgress| {
+        if let Some(callback) = &callback {
+            callback(event.progress.clone());
+        }
         if emit_progress {
             ctx.emit(&event);
         }
@@ -1078,6 +1101,7 @@ pub(crate) async fn analyze_paths(
         let event_pack_name = pname.clone();
         let worker_emit_progress = emit_progress;
         let records = records.clone();
+        let callback_for_work = callback.clone();
         let path2 = path.clone();
         let result = ctx
             .backend()
@@ -1086,12 +1110,30 @@ pub(crate) async fn analyze_paths(
                 let result = analyze_pack(
                     &ctx2,
                     worker_emit_progress,
+                    callback_for_work.as_ref(),
                     &path2,
                     pi,
                     count,
                     &records,
                     &cancel_for_work,
                     |i, total, e, t, s, er, a| {
+                        if let Some(callback) = &callback_for_work {
+                            callback(AnalysisProgress {
+                                phase: "file".into(),
+                                pack_index: pi as u64,
+                                pack_count: count,
+                                file_index: Some(i as u64),
+                                file_count: Some(total as u64),
+                                pack_path: Some(path2.clone()),
+                                pack_name: Some(event_pack_name.clone()),
+                                file_name: Some(e.name.clone()),
+                                tested_count: Some(t),
+                                skipped_count: Some(s),
+                                error_count: Some(er),
+                                accepted_count: Some(a),
+                                message: None,
+                            });
+                        }
                         if worker_emit_progress {
                             ctx2.emit(&PackCompressionProgress {
                                 request_id: ctx2.request_id().map(str::to_owned),

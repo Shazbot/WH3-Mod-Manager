@@ -2,7 +2,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-use super::analyze::{analyze_paths, parse};
+use super::analyze::{analyze_paths_with_callback, parse};
 use super::policy::*;
 use crate::backend::CommandContext;
 use crate::error::CommandError;
@@ -229,11 +229,37 @@ pub(crate) async fn compress(
     ctx: &CommandContext,
     args: CompressArgs,
 ) -> Result<CompressResult, CommandError> {
-    let analysis = analyze_paths(
+    compress_with_progress(ctx, args, None).await
+}
+
+pub(crate) async fn compress_with_progress(
+    ctx: &CommandContext,
+    args: CompressArgs,
+    callback: Option<std::sync::Arc<dyn Fn(super::policy::AnalysisProgress) + Send + Sync>>,
+) -> Result<CompressResult, CommandError> {
+    compress_with_progress_mode(ctx, args, callback, false).await
+}
+
+pub(crate) async fn compress_for_staging_with_progress(
+    ctx: &CommandContext,
+    args: CompressArgs,
+    callback: Option<std::sync::Arc<dyn Fn(super::policy::AnalysisProgress) + Send + Sync>>,
+) -> Result<CompressResult, CommandError> {
+    compress_with_progress_mode(ctx, args, callback, true).await
+}
+
+async fn compress_with_progress_mode(
+    ctx: &CommandContext,
+    args: CompressArgs,
+    callback: Option<std::sync::Arc<dyn Fn(super::policy::AnalysisProgress) + Send + Sync>>,
+    staging_semantics: bool,
+) -> Result<CompressResult, CommandError> {
+    let analysis = analyze_paths_with_callback(
         ctx,
         std::slice::from_ref(&args.pack_path).to_vec(),
         args.csv_path.clone(),
         false,
+        callback.clone(),
     )
     .await?;
     let Some(pack) = analysis.packs.first().cloned() else {
@@ -241,7 +267,14 @@ pub(crate) async fn compress(
     };
     let canonical = crate::file_identity::node_resolve(&args.pack_path);
     if !pack.success {
-        return Ok(fail("The pack did not pass compression analysis."));
+        return Ok(fail(if staging_semantics {
+            pack.errors
+                .first()
+                .map(String::as_str)
+                .unwrap_or("The pack did not pass compression analysis.")
+        } else {
+            "The pack did not pass compression analysis."
+        }));
     }
     if canonical != crate::file_identity::node_resolve(&pack.pack_path) {
         return Ok(fail("The analysis does not belong to the requested pack."));
@@ -264,6 +297,15 @@ pub(crate) async fn compress(
             && f.selected_codec.is_some()
             && (args.include_rigid_model_v2 || !f.is_rigid_model_v2.unwrap_or(false))
     }) {
+        if staging_semantics && pack.error_count > 0 {
+            let first_error = pack
+                .errors
+                .first()
+                .or_else(|| pack.file_results.iter().find_map(|file| file.error.as_ref()))
+                .map(String::as_str)
+                .unwrap_or("All eligible file compression checks failed.");
+            return Ok(fail(first_error));
+        }
         return Ok(if args.allow_no_eligible {
             CompressResult {
                 success: true,
@@ -281,7 +323,7 @@ pub(crate) async fn compress(
     let ctx2 = ctx.clone();
     let result = ctx
         .backend()
-        .spawn_cpu(move || transaction(&ctx2, &source, &target, same, &pack, args))
+        .spawn_cpu(move || transaction(&ctx2, &source, &target, same, &pack, args, callback))
         .await?;
     Ok(result)
 }
@@ -303,6 +345,7 @@ fn transaction(
     same: bool,
     analysis: &PackAnalysis,
     args: CompressArgs,
+    callback: Option<std::sync::Arc<dyn Fn(super::policy::AnalysisProgress) + Send + Sync>>,
 ) -> CompressResult {
     let stat = match fs::metadata(source) {
         Ok(s) => s,
@@ -383,6 +426,28 @@ fn transaction(
                 j += 1;
             }
             if batch.is_empty() {
+                if let Some(callback) = &callback {
+                    callback(super::policy::AnalysisProgress {
+                        phase: "file".into(),
+                        pack_index: 0,
+                        pack_count: 1,
+                        file_index: Some(i as u64),
+                        file_count: Some(entries.len() as u64),
+                        pack_path: Some(args.pack_path.clone()),
+                        pack_name: Path::new(&args.pack_path)
+                            .file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .into_owned()
+                            .into(),
+                        file_name: Some(entries[i].name.clone()),
+                        tested_count: None,
+                        skipped_count: None,
+                        error_count: None,
+                        accepted_count: None,
+                        message: None,
+                    });
+                }
                 copyat(
                     &mut src,
                     &mut dst,
@@ -446,6 +511,28 @@ fn transaction(
             let mut produced: std::collections::HashMap<usize, (Vec<u8>, Vec<u8>)> =
                 produced.into_iter().collect();
             for ix in i..=last {
+                if let Some(callback) = &callback {
+                    callback(super::policy::AnalysisProgress {
+                        phase: "file".into(),
+                        pack_index: 0,
+                        pack_count: 1,
+                        file_index: Some(ix as u64),
+                        file_count: Some(entries.len() as u64),
+                        pack_path: Some(args.pack_path.clone()),
+                        pack_name: Path::new(&args.pack_path)
+                            .file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy()
+                            .into_owned()
+                            .into(),
+                        file_name: Some(entries[ix].name.clone()),
+                        tested_count: None,
+                        skipped_count: None,
+                        error_count: None,
+                        accepted_count: None,
+                        message: None,
+                    });
+                }
                 ctx.check_cancelled()
                     .map_err(|_| "Compression canceled".to_string())?;
                 let Some((original, frame)) = produced.remove(&ix) else {
@@ -492,6 +579,28 @@ fn transaction(
             return Err(
                 "This pack has no eligible files to compress with the selected options.".into(),
             );
+        }
+        if let Some(callback) = &callback {
+            callback(super::policy::AnalysisProgress {
+                phase: "file".into(),
+                pack_index: 0,
+                pack_count: 1,
+                file_index: Some(entries.len() as u64),
+                file_count: Some(entries.len() as u64),
+                pack_path: Some(args.pack_path.clone()),
+                pack_name: Path::new(&args.pack_path)
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .into_owned()
+                    .into(),
+                file_name: None,
+                tested_count: None,
+                skipped_count: None,
+                error_count: None,
+                accepted_count: None,
+                message: None,
+            });
         }
         let mut prefix = readat(&mut src, 0, data_start as usize).map_err(ioerr)?;
         let ix = index_start as usize;

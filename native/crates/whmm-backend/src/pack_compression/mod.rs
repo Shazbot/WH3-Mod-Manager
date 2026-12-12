@@ -5,6 +5,8 @@ mod guardrail;
 pub(crate) mod policy;
 mod transaction;
 
+pub(crate) use transaction::compress_for_staging_with_progress as compress_for_staging_with_progress_internal;
+
 use analyze::pack_compression_analyze;
 use transaction::pack_compression_compress;
 
