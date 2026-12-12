@@ -9,6 +9,7 @@ use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::config_io::error_code;
 use crate::error::CommandError;
+#[cfg(test)]
 use crate::events::WorkshopStagingCopyProgress;
 use crate::game_paths::path_from_units;
 use crate::registry::Command;
@@ -134,174 +135,6 @@ fn set_times(file: &File, ms: f64) -> Result<(), CommandError> {
 #[serde(rename_all = "camelCase")]
 pub struct PathArgs {
     pub path_units: Vec<u16>,
-}
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct MetadataArgs {
-    pub path_units: Vec<u16>,
-    /// `stat` for sources, `lstat` for destinations and managed outputs.
-    pub follow_links: bool,
-}
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct MetadataResult {
-    pub exists: bool,
-    pub size: f64,
-    pub mtime_ms: f64,
-    pub is_file: bool,
-    pub is_directory: bool,
-    pub is_link: bool,
-    pub link_target_units: Option<Vec<u16>>,
-}
-fn inspect(path: &Path, follow: bool) -> Result<MetadataResult, CommandError> {
-    let meta = if follow {
-        fs::metadata(path)
-    } else {
-        fs::symlink_metadata(path)
-    };
-    let meta = match meta {
-        Ok(m) => m,
-        Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            return Ok(MetadataResult {
-                exists: false,
-                size: 0.0,
-                mtime_ms: 0.0,
-                is_file: false,
-                is_directory: false,
-                is_link: false,
-                link_target_units: None,
-            });
-        }
-        Err(e) => return Err(io_error(&e)),
-    };
-    let link = !follow && crate::mod_files::metadata_is_link(&meta);
-    let target = if link {
-        fs::read_link(path)
-            .ok()
-            .map(|p| normalize_link_target_units(path_to_units(&p)))
-    } else {
-        None
-    };
-    let size = if link {
-        target
-            .as_ref()
-            .map(|u: &Vec<u16>| String::from_utf16_lossy(u).len() as f64)
-            .unwrap_or(meta.len() as f64)
-    } else {
-        meta.len() as f64
-    };
-    let modified = meta.modified().unwrap_or(UNIX_EPOCH);
-    let mtime_ms = whmm_core::js::node_mtime_ms(modified).unwrap_or_else(|| {
-        let d = UNIX_EPOCH.duration_since(modified).unwrap_or_default();
-        -(d.as_secs() as f64 * 1_000.0 + f64::from(d.subsec_nanos()) / 1_000_000.0)
-    });
-    Ok(MetadataResult {
-        exists: true,
-        size,
-        mtime_ms,
-        is_file: meta.is_file() && !link,
-        is_directory: meta.is_dir() && !link,
-        is_link: link,
-        link_target_units: target,
-    })
-}
-
-#[specta::specta]
-pub async fn workshop_staging_inspect(
-    ctx: CommandContext,
-    args: MetadataArgs,
-) -> Result<MetadataResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || inspect(&path(&args.path_units)?, args.follow_links))
-        .await?
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ListArgs {
-    pub path_units: Vec<u16>,
-    pub managed_packs_only: bool,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ListResult {
-    pub names: Vec<String>,
-}
-#[specta::specta]
-pub async fn workshop_staging_list(
-    ctx: CommandContext,
-    args: ListArgs,
-) -> Result<ListResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            let root = path(&args.path_units)?;
-            let entries = match fs::read_dir(root) {
-                Ok(x) => x,
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                    return Ok(ListResult { names: vec![] });
-                }
-                Err(e) => return Err(io_error(&e)),
-            };
-            let mut names = Vec::new();
-            for item in entries {
-                let item = item.map_err(|e| io_error(&e))?;
-                let name = item.file_name().to_string_lossy().into_owned();
-                let m = item.file_type().map_err(|e| io_error(&e))?;
-                if !args.managed_packs_only
-                    || (name.to_lowercase().ends_with(".pack")
-                        && (m.is_file()
-                            || m.is_symlink()
-                            || fs::symlink_metadata(item.path())
-                                .map(|x| crate::mod_files::metadata_is_link(&x))
-                                .unwrap_or(false)))
-                {
-                    names.push(name);
-                }
-            }
-            Ok(ListResult { names })
-        })
-        .await?
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ReadTextArgs {
-    pub path_units: Vec<u16>,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ReadTextResult {
-    pub contents: Option<String>,
-    pub error_code: Option<String>,
-    pub error_message: Option<String>,
-}
-#[specta::specta]
-pub async fn workshop_staging_read_text(
-    ctx: CommandContext,
-    args: ReadTextArgs,
-) -> Result<ReadTextResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            let p = path(&args.path_units)?;
-            match fs::read(p) {
-                Ok(bytes) => Ok(ReadTextResult {
-                    contents: Some(String::from_utf8_lossy(&bytes).into_owned()),
-                    error_code: None,
-                    error_message: None,
-                }),
-                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(ReadTextResult {
-                    contents: None,
-                    error_code: Some("ENOENT".into()),
-                    error_message: Some(e.to_string()),
-                }),
-                Err(e) => Ok(ReadTextResult {
-                    contents: None,
-                    error_code: error_code(&e),
-                    error_message: Some(e.to_string()),
-                }),
-            }
-        })
-        .await?
 }
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -437,6 +270,7 @@ pub(crate) fn copy_atomic_with_progress(
     }
     result
 }
+#[cfg(test)]
 fn copy_atomic(ctx: &CommandContext, args: CopyArgs) -> Result<CopyResult, CommandError> {
     copy_atomic_with_progress(ctx, args, |copied, total| {
         ctx.emit(&WorkshopStagingCopyProgress {
@@ -446,6 +280,7 @@ fn copy_atomic(ctx: &CommandContext, args: CopyArgs) -> Result<CopyResult, Comma
         });
     })
 }
+#[cfg(test)]
 #[specta::specta]
 pub async fn workshop_staging_copy(
     ctx: CommandContext,
@@ -482,10 +317,27 @@ fn link_temp_path(dest: &Path, attempt: u64) -> PathBuf {
     name.push(format!(".{}-{sequence}.tmp", std::process::id()));
     dest.parent().unwrap_or_else(|| Path::new(".")).join(name)
 }
+#[cfg(test)]
 #[specta::specta]
 pub async fn workshop_staging_place_cached(
     ctx: CommandContext,
     args: PairArgs,
+) -> Result<PlaceResult, CommandError> {
+    let progress_ctx = ctx.clone();
+    workshop_staging_place_cached_with_progress(ctx, args, move |copied, total| {
+        progress_ctx.emit(&WorkshopStagingCopyProgress {
+            request_id: progress_ctx.request_id().map(str::to_string),
+            bytes_copied: copied,
+            total_bytes: total,
+        });
+    })
+    .await
+}
+
+pub(crate) async fn workshop_staging_place_cached_with_progress(
+    ctx: CommandContext,
+    args: PairArgs,
+    on_progress: impl FnMut(u64, u64) + Send + 'static,
 ) -> Result<PlaceResult, CommandError> {
     let backend = ctx.backend().clone();
     backend
@@ -528,7 +380,7 @@ pub async fn workshop_staging_place_cached(
                 let e = link_error
                     .unwrap_or_else(|| io::Error::other("too many temporary name collisions"));
                 let reason = staging_error_code(&e);
-                let copied = copy_atomic(
+                let copied = copy_atomic_with_progress(
                     &ctx,
                     CopyArgs {
                         source_path_units: args.source_path_units,
@@ -536,6 +388,7 @@ pub async fn workshop_staging_place_cached(
                         source_size: args.source_size,
                         source_mtime_ms: args.source_mtime_ms,
                     },
+                    on_progress,
                 )?;
                 Ok(PlaceResult {
                     method: "copy".into(),
@@ -544,28 +397,6 @@ pub async fn workshop_staging_place_cached(
                 })
             }
         })
-        .await?
-}
-
-#[specta::specta]
-pub async fn workshop_staging_remove_entry(
-    ctx: CommandContext,
-    args: PathArgs,
-) -> Result<(), CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            crate::mod_files::remove_entry(&path(&args.path_units)?).map_err(|e| io_error(&e))
-        })
-        .await?
-}
-
-#[specta::specta]
-pub async fn workshop_staging_create_directory(
-    ctx: CommandContext,
-    args: PathArgs,
-) -> Result<(), CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || fs::create_dir_all(path(&args.path_units)?).map_err(|e| io_error(&e)))
         .await?
 }
 
@@ -770,16 +601,6 @@ pub(crate) fn reclaimable_size(path: &Path) -> Result<u64, CommandError> {
     }
     Ok(0)
 }
-#[specta::specta]
-pub async fn workshop_staging_reclaimable_size(
-    ctx: CommandContext,
-    args: PathArgs,
-) -> Result<f64, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || Ok(reclaimable_size(&path(&args.path_units)?)? as f64))
-        .await?
-}
-
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct SymlinkArgs {
@@ -840,20 +661,7 @@ pub async fn workshop_staging_create_symlink(
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![
-        workshop_staging_inspect,
-        workshop_staging_list,
-        workshop_staging_read_text,
-        workshop_staging_write_text,
-        workshop_staging_copy,
-        workshop_staging_place_cached,
-        workshop_staging_remove_entry,
-        workshop_staging_create_directory,
-        workshop_staging_cleanup_root,
-        workshop_staging_folder_info,
-        workshop_staging_reclaimable_size,
-        workshop_staging_create_symlink
-    ]
+    collect_commands![workshop_staging_cleanup_root, workshop_staging_folder_info]
 }
 
 #[cfg(test)]
@@ -915,14 +723,8 @@ mod tests {
             source_size: 13.0,
             source_mtime_ms: ms,
         };
-        let json = serde_json::to_string(&args).unwrap();
-        let result = serde_json::from_str::<CopyResult>(
-            &backend
-                .call("workshop_staging_copy", &json, Some("copy-test"))
-                .await
-                .unwrap(),
-        )
-        .unwrap();
+        let (ctx, _request) = backend.begin(Some("copy-test")).unwrap();
+        let result = workshop_staging_copy(ctx, args).await.unwrap();
         assert_eq!(result.bytes_copied, 13.0);
         let metadata = fs::metadata(&dst).unwrap();
         let actual = whmm_core::js::node_mtime_ms(metadata.modified().unwrap()).unwrap();
@@ -967,20 +769,14 @@ mod tests {
             source_size: (CHUNK * 2) as f64,
             source_mtime_ms: 1_700_000_000_000.0,
         };
-        let json = serde_json::to_string(&args).unwrap();
-        assert!(
-            backend
-                .call("workshop_staging_copy", &json, Some("cancel-copy"))
-                .await
-                .is_err()
-        );
+        let (ctx, request) = backend.begin(Some("cancel-copy")).unwrap();
+        assert!(workshop_staging_copy(ctx, args).await.is_err());
+        drop(request);
         assert!(!dst.exists());
-        assert!(
-            backend
-                .call("native_status", "{}", Some("cancel-copy"))
-                .await
-                .is_ok()
-        );
+        assert!(backend
+            .call("native_status", "{}", Some("cancel-copy"))
+            .await
+            .is_ok());
         let leftovers = fs::read_dir(&root)
             .unwrap()
             .filter_map(Result::ok)
@@ -1006,14 +802,8 @@ mod tests {
             source_size: 9.0,
             source_mtime_ms: 1_700_000_000_000.0,
         };
-        let json = serde_json::to_string(&args).unwrap();
-        let result = serde_json::from_str::<PlaceResult>(
-            &backend
-                .call("workshop_staging_place_cached", &json, None)
-                .await
-                .unwrap(),
-        )
-        .unwrap();
+        let (ctx, _request) = backend.begin(None).unwrap();
+        let result = workshop_staging_place_cached(ctx, args).await.unwrap();
         assert_eq!(result.method, "hard link");
         assert_eq!(
             fs::metadata(&src).unwrap().len(),
@@ -1036,13 +826,9 @@ mod tests {
             source_size: 4.0,
             source_mtime_ms: 0.0,
         };
-        let json = serde_json::to_string(&args).unwrap();
-        assert!(
-            backend
-                .call("workshop_staging_copy", &json, Some("copy-test"))
-                .await
-                .is_err()
-        );
+        let (ctx, request) = backend.begin(Some("copy-test")).unwrap();
+        assert!(workshop_staging_copy(ctx, args).await.is_err());
+        drop(request);
         assert_eq!(fs::read(dst).unwrap(), b"old");
         let _ = fs::remove_dir_all(root);
     }
@@ -1063,12 +849,10 @@ mod tests {
             path_units: units(&root_link),
         })
         .unwrap();
-        assert!(
-            backend
-                .call("workshop_staging_cleanup_root", &json, None)
-                .await
-                .is_err()
-        );
+        assert!(backend
+            .call("workshop_staging_cleanup_root", &json, None)
+            .await
+            .is_err());
         assert!(target.join("keep").exists());
         let staging = parent.join("staging");
         let nested = staging.join("nested-link");
@@ -1101,13 +885,9 @@ mod tests {
             path_units: units(&manifest),
             contents: "{}\n".into(),
         };
-        let json = serde_json::to_string(&args).unwrap();
-        assert!(
-            backend
-                .call("workshop_staging_write_text", &json, None)
-                .await
-                .is_err()
-        );
+        let (ctx, request) = backend.begin(None).unwrap();
+        assert!(workshop_staging_write_text(ctx, args).await.is_err());
+        drop(request);
         assert_eq!(fs::read(manifest.join("keep")).unwrap(), b"safe");
         let leftovers = fs::read_dir(&root)
             .unwrap()

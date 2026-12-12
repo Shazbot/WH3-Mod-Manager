@@ -80,7 +80,7 @@ describe("native Workshop staging adapter", () => {
 
     await expect(stageWorkshopMods(options({ onProgress: (item) => progress.push(item) }))).resolves.toBe(result);
     expect(fake.run).toHaveBeenCalledOnce();
-    expect(fake.run.mock.calls[0][1]).toEqual(expect.any(String));
+    expect(vi.mocked(fake.run).mock.calls[0][1]).toEqual(expect.any(String));
     expect(progress).toEqual([
       { phase: "copying", current: 0, total: 1, modName: "one.pack" },
       { phase: "completed", current: 1, total: 1 },

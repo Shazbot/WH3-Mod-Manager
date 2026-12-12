@@ -375,7 +375,7 @@ The Rust workshop optimizer session, called by the TypeScript main adapter, does
 
 Request files go in the optimizer cache's temp folder and are deleted after the run.
 
-Every one-shot run goes through Rust's `asset_host_run` implementation, which spawns the host without a console window, uses below-normal priority for background jobs, streams its JSON stdout lines, keeps the last 16 Ki characters of stderr and kills it on cancellation. The optimizer's line classification, progress, cache and visual-check behavior also run in Rust. `WHMM_ASSET_HOST_RUNNER=node` remains for the Asset Host manager's pipe-mode path; it does not select a Node one-shot optimizer fallback. If the addon is unavailable, staging copies without optimization and visual check returns `HOST_MISSING`.
+Every one-shot run goes through Rust's `asset_host_run` implementation, which spawns the host without a console window, uses below-normal priority for background jobs, streams its JSON stdout lines, keeps the last 16 Ki characters of stderr and kills it on cancellation. The optimizer's line classification, progress, cache and visual-check behavior also run in Rust. `WHMM_ASSET_HOST_RUNNER=node` remains for the Asset Host manager's pipe-mode path; it does not select a Node one-shot optimizer fallback. The staging executor calls the optimizer in Rust. It joins or preempts background runs alongside the optimizer session. The optimizer still supplies the WVFC v4 path. If the addon is unavailable, launch uses Workshop paths and visual check returns `HOST_MISSING`.
 
 ## Versioning
 

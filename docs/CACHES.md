@@ -88,6 +88,12 @@ When the addon is enabled, Rust owns reads, freshness checks, invalidation and a
 
 The flow cache above is read and written by `flows_run_launch` (`whmm-flows/src/launch_cache.rs`). The flows also read the vanilla DB cache (`vanilla-db-cache-<game>.bin`) and the vanilla pack index (`vanilla-pack-index-<game>.bin`) when a graph has a node that reads vanilla tables or files (Table Selection, Deduplicate, the reference lookups, Deep Clone, Edit XML File, Edit Text File, ONNX): `flowsNative.ensureVanillaCaches` asks Rust for the confirmed paths (`vanilla_db_cache_ensure`, the pack index ensure) and hands them to the flow command, which only reads them; a corrupt block makes Rust report it, and `discardCorruptCache` calls `vanilla_caches_discard_corrupt`, which records the failure, closes the handle and removes the file. See [Native backend](NATIVE.md).
 
+## Workshop staging and compression analysis
+
+Rust writes `<game>/whmm_copied_mods/.whmm-staging-manifest.json` after completed staging checkpoints. It reuses entries when the policy, source and destination fingerprints, and optimizer key match. A failed compression is retried on the next launch. Existing manifests retain their format and can be reused.
+
+Pack compression analysis keeps its results in backend memory. Identity uses the resolved path, device and file index, size, and nanosecond modification and change times. Per-request configuration identity preserves the legacy default repeat-call behavior. Analysis writes no disk cache.
+
 ## Workshop optimizer store
 
 `<game>/whmm_optimized_mods/` sits next to the staging folder `<game>/whmm_copied_mods/`, never inside it. So "Clean up after game exit" and "Clear copied mods" leave it alone. The Rust workshop optimizer cache commands own the store; the directory layout, key bytes and JSON formats are unchanged:

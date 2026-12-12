@@ -331,7 +331,7 @@ pub async fn execute(
             format!("Copying {}", entry.name)
         });
         if let Ok(mut model) = model.lock() {
-            start.fraction = Some(model.update(&entry.name, "copying", 0.0));
+            start.fraction = Some(model.overall());
             let (done, work) = model.counts();
             start.mods_done = Some(done);
             start.mods_total = Some(work);
@@ -343,83 +343,131 @@ pub async fn execute(
             if let (Some(handle_id), Some(optimizer_plan)) =
                 (&args.optimizer_handle, &entry.optimizer_plan)
             {
-                let progress_context = ctx.clone();
-                let progress_model = model.clone();
-                let progress_name = entry.name.clone();
-                let progress_current = completed.len();
-                let _optimizer_progress = ctx.request_id().map(|request_id| {
-                    ctx.backend().shared.workshop_staging_progress.subscribe(
-                        request_id.to_string(),
-                        std::sync::Arc::new(move |event| {
-                            if let Ok(mut model) = progress_model.lock() {
-                                let within = event.fraction.unwrap_or(0.0);
-                                let fraction = model.update(&progress_name, "optimizing", within);
-                                let (done, work) = model.counts();
-                                progress::emit(
-                                    &progress_context,
-                                    StagingProgress {
-                                        phase: "optimizing".into(),
-                                        current: progress_current as u64,
-                                        total: total as u64,
-                                        file_index: None,
-                                        file_count: None,
-                                        bytes_copied: None,
-                                        total_bytes: None,
-                                        mod_name: Some(progress_name.clone()),
-                                        message: Some(if event.from_cache.unwrap_or(false) {
-                                            format!("Using optimized {}", progress_name)
-                                        } else {
-                                            event.stage.clone()
-                                        }),
-                                        fraction: Some(fraction),
-                                        mods_done: Some(done),
-                                        mods_total: Some(work),
-                                        from_cache: event.from_cache,
-                                    },
-                                );
-                            }
-                        }),
-                    )
-                });
-                let mut progress = StagingProgress::new("optimizing", completed.len(), total);
-                progress.mod_name = Some(entry.name.clone());
-                progress.message = Some(format!("Checking {} for optimization", entry.name));
-                progress.fraction = Some(
-                    model
-                        .lock()
-                        .map(|mut model| model.update(&entry.name, "optimizing", 0.0))
-                        .unwrap_or(0.0),
-                );
-                progress::emit(ctx, progress);
-                let mod_info = crate::workshop_optimizer::optimizer::OptimizerMod {
-                    name: entry.name.clone(),
-                    path_units: entry.source_path.encode_utf16().collect(),
-                    size: entry.source_size as f64,
-                    mtime_ms: entry.source_mtime_ms,
-                };
-                let restored = crate::workshop_optimizer::optimizer::workshop_optimizer_restore(
-                    ctx.clone(),
-                    crate::workshop_optimizer::optimizer::WorkshopOptimizerPlanIdArgs {
-                        handle_id: handle_id.clone(),
-                        mod_info: mod_info.clone(),
-                        plan_id: optimizer_plan.plan_id.clone(),
-                    },
-                )
-                .await
-                .map_err(|error| {
-                    simple_error("STAGING_FAILED", error.message, &plan.destination_path)
-                })?;
                 let optimizer_operation_ctx = optimizer_ctx.unwrap_or(ctx);
-                let produced =
-                    if let Some(result) = restored.result {
-                        Ok(crate::workshop_optimizer::optimizer::WorkshopOptimizerProduceEnvelope {
+                if optimizer_operation_ctx.is_cancelled() {
+                    if let Ok(mut model) = model.lock() {
+                        model.change_kind(
+                            &entry.name,
+                            if plan.compress_mods {
+                                "copyCompress"
+                            } else {
+                                "copy"
+                            },
+                        );
+                    }
+                } else {
+                    let progress_context = ctx.clone();
+                    let progress_model = model.clone();
+                    let progress_name = entry.name.clone();
+                    let progress_current = completed.len();
+                    let _optimizer_progress = ctx.request_id().map(|request_id| {
+                        ctx.backend().shared.workshop_staging_progress.subscribe(
+                            request_id.to_string(),
+                            std::sync::Arc::new(move |event| {
+                                if let Ok(mut model) = progress_model.lock() {
+                                    let within = event.fraction.unwrap_or(0.0);
+                                    let fraction =
+                                        model.update(&progress_name, "optimizing", within);
+                                    let (done, work) = model.counts();
+                                    progress::emit(
+                                        &progress_context,
+                                        StagingProgress {
+                                            phase: "optimizing".into(),
+                                            current: progress_current as u64,
+                                            total: total as u64,
+                                            file_index: None,
+                                            file_count: None,
+                                            bytes_copied: None,
+                                            total_bytes: None,
+                                            mod_name: Some(progress_name.clone()),
+                                            message: Some(if event.from_cache.unwrap_or(false) {
+                                                format!("Using optimized {}", progress_name)
+                                            } else {
+                                                event.stage.clone()
+                                            }),
+                                            fraction: Some(fraction),
+                                            mods_done: Some(done),
+                                            mods_total: Some(work),
+                                            from_cache: event.from_cache,
+                                        },
+                                    );
+                                }
+                            }),
+                        )
+                    });
+                    let mod_info = crate::workshop_optimizer::optimizer::OptimizerMod {
+                        name: entry.name.clone(),
+                        path_units: entry.source_path.encode_utf16().collect(),
+                        size: entry.source_size as f64,
+                        mtime_ms: entry.source_mtime_ms,
+                    };
+                    let restored =
+                        crate::workshop_optimizer::optimizer::workshop_optimizer_restore(
+                            ctx.clone(),
+                            crate::workshop_optimizer::optimizer::WorkshopOptimizerPlanIdArgs {
+                                handle_id: handle_id.clone(),
+                                mod_info: mod_info.clone(),
+                                plan_id: optimizer_plan.plan_id.clone(),
+                            },
+                        )
+                        .await
+                        .map_err(|error| {
+                            if error.code == crate::error::CANCELLED && ctx.is_cancelled() {
+                                canceled(ctx, completed.len(), total, &plan.destination_path)
+                            } else {
+                                simple_error(
+                                    "STAGING_FAILED",
+                                    error.message,
+                                    &plan.destination_path,
+                                )
+                            }
+                        })?;
+                    let produced = if let Some(result) = restored.result {
+                        let fraction = model
+                            .lock()
+                            .map(|mut model| model.update(&entry.name, "optimizing", 1.0))
+                            .unwrap_or(0.0);
+                        let (done, work) =
+                            model.lock().map(|model| model.counts()).unwrap_or_default();
+                        progress::emit(
+                            ctx,
+                            StagingProgress {
+                                phase: "optimizing".into(),
+                                current: completed.len() as u64,
+                                total: total as u64,
+                                file_index: None,
+                                file_count: None,
+                                bytes_copied: None,
+                                total_bytes: None,
+                                mod_name: Some(entry.name.clone()),
+                                message: Some(format!("Using optimized {}", entry.name)),
+                                fraction: Some(fraction),
+                                mods_done: Some(done),
+                                mods_total: Some(work),
+                                from_cache: Some(true),
+                            },
+                        );
+                        Ok(Some(crate::workshop_optimizer::optimizer::WorkshopOptimizerProduceEnvelope {
                         result,
                         record: restored.record,
                         log_lines: restored.log_lines,
                         warnings: restored.warnings,
-                    })
+                    }))
                     } else {
-                        crate::workshop_optimizer::optimizer::workshop_optimizer_produce(
+                        if optimizer_operation_ctx.is_cancelled() {
+                            if let Ok(mut model) = model.lock() {
+                                model.change_kind(
+                                    &entry.name,
+                                    if plan.compress_mods {
+                                        "copyCompress"
+                                    } else {
+                                        "copy"
+                                    },
+                                );
+                            }
+                            Ok(None)
+                        } else {
+                            crate::workshop_optimizer::optimizer::workshop_optimizer_produce(
                             optimizer_operation_ctx.clone(),
                             crate::workshop_optimizer::optimizer::WorkshopOptimizerProduceArgs {
                                 handle_id: handle_id.clone(),
@@ -430,43 +478,47 @@ pub async fn execute(
                             },
                         )
                         .await
+                        .map(Some)
+                        }
                     };
-                let envelope = match produced {
-                    Ok(envelope) => Some(envelope),
-                    Err(error) if error.code == crate::error::CANCELLED && !ctx.is_cancelled() => {
-                        optimizer_results.push(OptimizerResult {
-                            name: entry.name.clone(),
-                            status: "skipped".into(),
-                            message: None,
-                            report_path: None,
-                            placement: None,
-                            placement_reason: None,
-                            summary: None,
-                        });
-                        None
-                    }
-                    Err(error) if error.code == crate::error::CANCELLED => {
-                        return Err(canceled(
-                            ctx,
-                            completed.len(),
-                            total,
-                            &plan.destination_path,
-                        ));
-                    }
-                    Err(error) => {
-                        return Err(simple_error(
-                            "STAGING_FAILED",
-                            error.message,
-                            &plan.destination_path,
-                        ));
-                    }
-                };
-                if let Some(envelope) = envelope {
-                    warnings.extend(envelope.warnings);
-                    for line in envelope.log_lines {
-                        log::info!("Workshop optimizer: {line}");
-                    }
-                    match envelope.result {
+                    let envelope = match produced {
+                        Ok(envelope) => envelope,
+                        Err(error)
+                            if error.code == crate::error::CANCELLED && !ctx.is_cancelled() =>
+                        {
+                            optimizer_results.push(OptimizerResult {
+                                name: entry.name.clone(),
+                                status: "skipped".into(),
+                                message: None,
+                                report_path: None,
+                                placement: None,
+                                placement_reason: None,
+                                summary: None,
+                            });
+                            None
+                        }
+                        Err(error) if error.code == crate::error::CANCELLED => {
+                            return Err(canceled(
+                                ctx,
+                                completed.len(),
+                                total,
+                                &plan.destination_path,
+                            ));
+                        }
+                        Err(error) => {
+                            return Err(simple_error(
+                                "STAGING_FAILED",
+                                error.message,
+                                &plan.destination_path,
+                            ));
+                        }
+                    };
+                    if let Some(envelope) = envelope {
+                        warnings.extend(envelope.warnings);
+                        for line in envelope.log_lines {
+                            log::info!("Workshop optimizer: {line}");
+                        }
+                        match envelope.result {
                     crate::workshop_optimizer::optimizer::WorkshopOptimizerProduceResult::Ready {
                         pack_path_units,
                         from_cache,
@@ -483,13 +535,37 @@ pub async fn execute(
                         let metadata = std::fs::metadata(&optimized_path).map_err(|error| {
                             simple_error("STAGING_FAILED", error.to_string(), &plan.destination_path)
                         })?;
-                        let placement = fs::workshop_staging_place_cached(
+                        let linking_fraction = model.lock().map(|mut model| model.update(&entry.name, "copying", 1.0)).unwrap_or(0.0);
+                        progress::emit(ctx, StagingProgress {
+                            phase: "copying".into(), current: completed.len() as u64, total: total as u64,
+                            file_index: None, file_count: None, bytes_copied: None, total_bytes: None,
+                            mod_name: Some(entry.name.clone()), message: Some(format!("Linking optimized {}", entry.name)),
+                            fraction: Some(linking_fraction), mods_done: None, mods_total: None, from_cache: Some(from_cache),
+                        });
+                        let event_model = model.clone();
+                        let event_context = ctx.clone();
+                        let event_name = entry.name.clone();
+                        let event_current = completed.len();
+                        let event_total = total;
+                        let placement = fs::workshop_staging_place_cached_with_progress(
                             ctx.clone(),
                             fs::PairArgs {
                                 source_path_units: optimized_path.encode_utf16().collect(),
                                 destination_path_units: entry.destination_path.encode_utf16().collect(),
                                 source_size: metadata.len() as f64,
                                 source_mtime_ms: super::plan::fingerprint(&metadata).mtime_ms,
+                            },
+                            move |copied, total_bytes| {
+                                if let Ok(mut model) = event_model.lock() {
+                                    let fraction = model.update(&event_name, "copying", if total_bytes == 0 { 1.0 } else { copied as f64 / total_bytes as f64 });
+                                    let (done, work) = model.counts();
+                                    progress::emit(&event_context, StagingProgress {
+                                        phase: "copying".into(), current: event_current as u64, total: event_total as u64,
+                                        file_index: None, file_count: None, bytes_copied: Some(copied), total_bytes: Some(total_bytes),
+                                        mod_name: Some(event_name.clone()), message: None, fraction: Some(fraction),
+                                        mods_done: Some(done), mods_total: Some(work), from_cache: None,
+                                    });
+                                }
                             },
                         )
                         .await
@@ -523,12 +599,6 @@ pub async fn execute(
                         compression_results.push(synthetic.clone());
                         compression_by_name.insert(entry.name.to_lowercase(), synthetic);
                         optimized = true;
-                        let mut progress = StagingProgress::new("copying", completed.len(), total);
-                        progress.mod_name = Some(entry.name.clone());
-                        progress.message = Some(format!("Linking optimized {}", entry.name));
-                        progress.from_cache = Some(from_cache);
-                        progress.fraction = Some(model.lock().map(|mut model| model.update(&entry.name, "copying", 1.0)).unwrap_or(0.0));
-                        progress::emit(ctx, progress);
                     }
                     crate::workshop_optimizer::optimizer::WorkshopOptimizerProduceResult::Failed {
                         message,
@@ -557,9 +627,22 @@ pub async fn execute(
                         });
                     }
                     }
+                    }
                 }
             }
             if !optimized {
+                if entry.optimizer_plan.is_some() {
+                    if let Ok(mut model) = model.lock() {
+                        model.change_kind(
+                            &entry.name,
+                            if plan.compress_mods {
+                                "copyCompress"
+                            } else {
+                                "copy"
+                            },
+                        );
+                    }
+                }
                 copy_entry(
                     ctx,
                     &model,

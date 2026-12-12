@@ -132,6 +132,24 @@ describe.skipIf(!enabled)("Workshop mod optimizer end to end", () => {
       };
       const staged = path.join(stagingFolder, path.basename(sourcePack));
       const timings: Record<string, number> = {};
+      const legacyBackgroundJoin = (background: BackgroundOptimizer<string[]>) => ({
+        joinOrPreempt: async (
+          _key: string,
+          onProgress: (progress: { stage: string; fraction: number }) => void,
+          signal?: AbortSignal,
+        ): Promise<"joined" | "preempted" | "none"> => {
+          if (background.getStatus().state !== "running") return "none";
+          onProgress({ stage: background.getStatus().stage ?? "Optimizing", fraction: background.getStatus().fraction ?? 0 });
+          await background.idle();
+          if (signal?.aborted) {
+            const error = new Error("The operation was aborted");
+            error.name = "AbortError";
+            throw error;
+          }
+          onProgress({ stage: "Complete", fraction: 1 });
+          return "joined";
+        },
+      });
       const stage = async (
         label: string,
         loadOrder: string[],
@@ -223,7 +241,19 @@ describe.skipIf(!enabled)("Workshop mod optimizer end to end", () => {
           return {
             considered: plan ? 1 : 0,
             jobs: plan && !plan.cached ? [{ mod, plan }] : [],
-            produce: (target, jobPlan, context) => optimizer.produce(target, jobPlan, context),
+            produce: (target, jobPlan, context) =>
+              optimizer.produce(target, jobPlan, {
+                ...context,
+                compress: async (packPath) => ({
+                  name: path.basename(packPath),
+                  status: "noEligibleFiles",
+                  success: true,
+                  compressedFileCount: 0,
+                  originalSize: 0,
+                  compressedSize: 0,
+                  warnings: [],
+                }),
+              }),
             describe: (job, result) => `[background] ${job.mod.name}: ${result.status}`,
           };
         },
@@ -240,7 +270,7 @@ describe.skipIf(!enabled)("Workshop mod optimizer end to end", () => {
       expect(counters.optimizations).toBe(optimizationsBefore + 1);
 
       // "Play": the background result restores instantly (a hard link), nothing new is optimized.
-      const fourth = await stage("run4-play", changedList, {}, { background });
+      const fourth = await stage("run4-play", changedList, {}, { background: legacyBackgroundJoin(background) });
       expect(fourth.result.optimizerResults).toEqual([
         expect.objectContaining({ status: "restored", placement: "hard link" }),
       ]);
@@ -266,7 +296,19 @@ describe.skipIf(!enabled)("Workshop mod optimizer end to end", () => {
           return {
             considered: 1,
             jobs: plan && !plan.cached ? [{ mod, plan }] : [],
-            produce: (target, jobPlan, context) => optimizer.produce(target, jobPlan, context),
+            produce: (target, jobPlan, context) =>
+              optimizer.produce(target, jobPlan, {
+                ...context,
+                compress: async (packPath) => ({
+                  name: path.basename(packPath),
+                  status: "noEligibleFiles",
+                  success: true,
+                  compressedFileCount: 0,
+                  originalSize: 0,
+                  compressedSize: 0,
+                  warnings: [],
+                }),
+              }),
             describe: (job, result) => `[background] ${job.mod.name}: ${result.status}`,
           };
         },
@@ -290,7 +332,7 @@ describe.skipIf(!enabled)("Workshop mod optimizer end to end", () => {
             if (progress.fraction !== undefined) progressSeen.push(progress.fraction);
           },
         },
-        { background: handoverBackground },
+        { background: legacyBackgroundJoin(handoverBackground) },
       );
       handoverBackground.setLaunchActive(false);
       expect(handover.result.optimizerResults).toEqual([

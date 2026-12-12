@@ -786,3 +786,31 @@ The guarded real-host pass used three small read-only Workshop packs, with all c
 The realistic-flight pack's one VMD could not be parsed by WH3AssetHost (`PackTextureAtlasBatchService.ProcessCore`, exit 1). Rust wrote the expected host log and failure marker from the host error line. The repeat plan reported `cached-failure`. The headless CLI checked the greenskin output `bfadacfb43af5ab68244ffda8da4de87` and the Empire `reportDiagnostics=true` variant `6520186edaf56155e7c7983aec8f0242` with `--no-cache --full-payloads` against their exact source packs. The first-pass Empire artifact (`1ae1…`) had already been evicted by the one-entry-per-source policy, so the diagnostics variant was the remaining Empire output available to validate. Both checked outputs had `validationComplete=true`, `added=0`, `resolved=0` and `regressed=false`, with the existing `INVALID_XML` findings unchanged (two for greenskin and four for empire). The validator reported `valid=false` and each command returned exit 5.
 
 A separate cancellation run canceled the greenskin optimization at its first progress event (`Loading source pack`). The command returned `CANCELLED` in 908 ms. The two cache entries (79,376 bytes total) were unchanged, the optimizer temp directory was empty, and no failure marker was created for the canceled key. A visual check of the greenskin pack completed in 5.55 s and wrote its report to the isolated temp root with 19 errors and 11 warnings (17 `MissingReference`, 2 `MalformedVariantMesh`, 11 `UnusableVariantMesh`). The in-process harness reaped the host child on completion. Launch-time behavior remains on the desktop checklist.
+
+## S21: Workshop staging and pack compression
+
+The frozen Windows TypeScript oracle from `0948a12d` covers 378 Workshop packs and 539 Data-folder packs. The Rust fast-dev replay matched every result field in both passes, including the two malformed Data packs. Three copied Workshop inputs matched the frozen compressed SHA-256 values. The separate-output, persistent-backup and no-eligible checks passed. The staging replay matched the plain-copy manifest and progress fixture, kept the compressed manifest byte-identical across a warm run, and produced the same three hashes.
+
+The TypeScript baseline used the S20 release addon on Windows with Node 24.14.0. The whole-Workshop cold run took 271.4 s. The repeat run exhausted Node's default heap, so the parity runner measured independent cold/repeat pairs with one pack resident at a time. The legacy default configuration generates fresh codec identities per call, so the repeat requests benchmark the payloads again.
+
+| Windows measurement | TypeScript S21-A | Rust fast-dev | Scope |
+|---|---:|---:|---|
+| Paired Workshop analysis, cold / repeat | 268.53 / 253.41 s | 392.74 / 379.41 s | 378 packs, sums of command times |
+| Paired Data-folder analysis, cold / repeat | 56.43 / 41.16 s | 57.49 / 41.20 s | 539 packs, sums of command times |
+| Copy staging with compression, cold / warm | 955.94 / 11.22 ms | 1,260.26 / 3.60 ms | Three copied Workshop packs, single runs |
+| Staging plan, cold / warm | 6.56 / 2.70 ms | — | TypeScript planner only |
+| Staging manifest read and parse | 0.89 ms | — | TypeScript staging manifest only |
+
+Fast-dev results establish parity. Release results follow.
+
+Release addon (SHA-256 `A89BBDFF…E52E59`), same scripts and method, Windows, Node 24.14.0. The Workshop run includes one pack that Steam updated after the TypeScript baseline, so its sizes differ from the oracle for that pack only.
+
+| Windows measurement | TypeScript S21-A | Rust release | Scope |
+|---|---:|---:|---|
+| Paired Workshop analysis, cold / repeat | 268.53 / 253.41 s | 232.26 / 213.94 s | 378 packs, sums of command times |
+| Paired Data-folder analysis, cold / repeat | 56.43 / 41.16 s | 44.92 / 29.38 s | 539 packs, sums of command times |
+| Copy staging with compression, cold / warm | 955.94 / 11.22 ms | 1,020.9 / 7.6 ms | Three copied Workshop packs, median of 5 runs, temp folder on the C: drive |
+| Manual compress, three Workshop packs | 21 / 175 / 192 ms | 27 / 218 / 316 ms | Single runs; TypeScript figures are from the frozen real-operations baseline |
+| Live optimizing stage, cold / warm | — | 28.3 s / 41 ms | Three real Workshop packs, real WH3AssetHost |
+
+Release analysis is faster than TypeScript on both scopes. Cold copy staging is about 7% slower than TypeScript on three small inputs and the warm run is faster. Single manual compress runs are slower than the TypeScript baseline (the largest by about 125 ms); they are single samples taken with a different cache state, so treat them as indicative only.

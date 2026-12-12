@@ -62,7 +62,18 @@ const measure = async (modules: OptimizerModules, warm: boolean) => {
       await first.prepare(fingerprints);
       for (const mod of fingerprints) {
         const plan = await first.plan(mod);
-        await first.produce(mod, plan!, { onProgress: () => undefined });
+        await first.produce(mod, plan!, {
+          onProgress: () => undefined,
+          compress: async () => ({
+            name: mod.name,
+            status: "noEligibleFiles",
+            success: true,
+            compressedFileCount: 0,
+            originalSize: 0,
+            compressedSize: 0,
+            warnings: [],
+          }),
+        });
       }
       cache.unpinAll();
     }
