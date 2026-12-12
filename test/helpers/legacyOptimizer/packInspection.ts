@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 
-import { PFH5_HEADER_BYTES, parsePFH5Header, parsePFH5Index } from "../../../src/compressionAnalysis/analyzer";
+import { PFH5_HEADER_BYTES, parsePFH5Header, parsePFH5Index } from "../legacyCompression/analyzer";
 
 /**
  * True when the pack's index lists a `.variantmeshdefinition` or `.wsmodel`: only those mods have

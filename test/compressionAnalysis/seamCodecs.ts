@@ -1,6 +1,6 @@
 import * as zlib from "node:zlib";
-import type { CompressionCodecs } from "../../src/compressionAnalysis/analyzer";
-import { ZSTD_COMPRESSION_LEVEL } from "../../src/compressionAnalysis/policy";
+import type { CompressionCodecs } from "../helpers/legacyCompression/analyzer";
+import { ZSTD_COMPRESSION_LEVEL } from "../helpers/legacyCompression/policy";
 import { requireNativeBinding } from "../../src/native/loader";
 
 const MAX_OUTPUT = 1024 ** 3;

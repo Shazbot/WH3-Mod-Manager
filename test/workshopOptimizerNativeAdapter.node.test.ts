@@ -60,7 +60,7 @@ const openArgs = {
 const harness = (
   overrides: Partial<Commands> = {},
   available = true,
-  background?: { joinOrPreempt: () => Promise<"joined" | "preempted" | "none"> },
+  lowPriority = false,
   seams: {
     cancelRequest?: (requestId: string) => void;
     subscribeProgress?: (listener: (name: string, payload: string) => void) => () => void;
@@ -83,20 +83,19 @@ const harness = (
   const optimizer = new NativeWorkshopOptimizer({
     cache, loadOrder: [{ name: mod.name, path: mod.path }], dataFolder: "C:\\game\\data",
     hostExecutablePath: "C:\\host\\WH3AssetHost.exe", vanillaPackNames: ["data.pack"], schemaPath: undefined,
-    optimizerOptions: { ...DEFAULT_WORKSHOP_OPTIMIZER_OPTIONS }, openArgs, background,
+    optimizerOptions: { ...DEFAULT_WORKSHOP_OPTIMIZER_OPTIONS }, openArgs, lowPriority,
     subscribeProgress: seams.subscribeProgress,
   }, commands, available, seams.cancelRequest ?? (() => undefined));
   return { optimizer, commands };
 };
 
 const context = (overrides: Partial<WorkshopStagingOptimizerContext> = {}): WorkshopStagingOptimizerContext => ({
-  compress: async () => ({ name: mod.name, status: "noEligibleFiles", success: true, compressedFileCount: 0, warnings: [] }),
   onProgress: () => undefined,
   ...overrides,
 });
 
 describe("native workshop optimizer adapter", () => {
-  it("routes prepare, plan, background join, produce and close through generated commands", async () => {
+  it("routes prepare, plan, produce and close through generated commands", async () => {
     const { optimizer, commands } = harness();
     await optimizer.prepare([mod]);
     const plan = await optimizer.plan(mod);
@@ -113,15 +112,16 @@ describe("native workshop optimizer adapter", () => {
     expect(commands.workshopOptimizerClose).toHaveBeenCalledOnce();
   });
 
-  it("uses afterJoin after a joined background job", async () => {
-    const joinOrPreempt = vi.fn(async () => "joined" as const);
-    const { optimizer, commands } = harness({}, true, { joinOrPreempt });
+  it("marks low-priority producer requests as shared background work", async () => {
+    const { optimizer, commands } = harness({}, true, true);
     await optimizer.prepare([mod]);
     const plan = await optimizer.plan(mod);
     const result = await optimizer.produce(mod, plan!, context());
     expect(result.status).toBe("ready");
-    expect(joinOrPreempt).toHaveBeenCalledOnce();
-    expect(commands.workshopOptimizerProduce).toHaveBeenCalledWith(expect.objectContaining({ afterJoin: true }), expect.any(String));
+    expect(commands.workshopOptimizerProduce).toHaveBeenCalledWith(
+      expect.objectContaining({ afterJoin: false, background: true }),
+      expect.any(String),
+    );
   });
 
   it("correlates progress and cancels a skipped produce with its request id", async () => {
@@ -136,7 +136,7 @@ describe("native workshop optimizer adapter", () => {
         return new Promise((_resolve, reject) => { rejectProduce = reject; });
       }),
     } as unknown as Partial<Commands>;
-    const { optimizer } = harness(commands, true, undefined, {
+    const { optimizer } = harness(commands, true, false, {
       cancelRequest,
       subscribeProgress: (listener) => { emit = listener; return () => { emit = undefined; }; },
     });

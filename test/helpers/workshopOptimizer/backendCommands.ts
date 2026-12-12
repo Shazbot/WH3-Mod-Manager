@@ -1,7 +1,7 @@
 import type {
   WorkshopStagingOptimizerMod,
   WorkshopStagingOptimizerProgress,
-} from "../../../src/utility/workshopModStaging";
+} from "../legacyStaging/workshopModStaging";
 import type { OptimizerModRecord } from "../../../src/workshopModOptimizer/logFormat";
 import type { WorkshopOptimizerOptions } from "../../../src/workshopModOptimizer/options";
 

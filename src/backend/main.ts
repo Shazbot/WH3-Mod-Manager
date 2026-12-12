@@ -26,6 +26,7 @@ export const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "global_search_results",
   "db_clone_progress",
   "workshop_staging_copy_progress",
+  "workshop_staging_progress",
   "pack_compression_progress",
   "flows_launch_progress",
   "native_patches_skipped",

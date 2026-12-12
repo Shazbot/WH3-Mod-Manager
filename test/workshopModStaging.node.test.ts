@@ -13,8 +13,8 @@ import {
   WORKSHOP_MOD_STAGING_MANIFEST_FILENAME,
   WORKSHOP_MOD_STAGING_MANIFEST_VERSION,
   WorkshopModStagingError,
-} from "../src/utility/workshopModStaging";
-import { workshopStagingNative } from "../src/utility/workshopStagingNative";
+} from "./helpers/legacyStaging/workshopModStaging";
+import { workshopStagingNative } from "./helpers/legacyStaging/workshopStagingNative";
 
 const temporaryDirectories: string[] = [];
 const nativeCommands = workshopStagingNative.commands;

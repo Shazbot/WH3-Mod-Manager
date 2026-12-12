@@ -6,14 +6,14 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   analyzeCompressionPacks,
   type CompressionCodecs,
-} from "../../src/compressionAnalysis/analyzer";
-import { compressAnalyzedPack } from "../../src/compressionAnalysis/compressor";
+} from "../helpers/legacyCompression/analyzer";
+import { compressAnalyzedPack } from "../helpers/legacyCompression/compressor";
 import {
   getCompressionEligibilityThreshold,
   LARGE_FILE_SAMPLE_BYTES,
   LARGE_FILE_SAMPLE_THRESHOLD_BYTES,
   RIGID_MODEL_V2_MINIMUM_BYTES,
-} from "../../src/compressionAnalysis/policy";
+} from "../helpers/legacyCompression/policy";
 import { makePFH5Pack, writePack, type TestPackEntry } from "../helpers/compressionPacks";
 import type { CompressionMethod } from "../../src/compressionAnalysis/types";
 import { getNativeBinding } from "../../src/native/loader";

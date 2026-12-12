@@ -10,7 +10,7 @@ import type {
   WorkshopStagingOptimizerMod,
   WorkshopStagingOptimizerPlan,
   WorkshopStagingOptimizerResult,
-} from "../../../src/utility/workshopModStaging";
+} from "../legacyStaging/workshopModStaging";
 import { type OptimizerKeyBase, type KeyedConsumer, buildExactKey, buildNarrowKey } from "./cacheKey";
 import { dependencyRelatedMods } from "../../../src/workshopModOptimizer/dependencyPacks";
 import type { WorkshopOptimizerCache } from "./cache";

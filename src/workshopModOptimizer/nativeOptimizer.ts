@@ -21,7 +21,6 @@ import { toUtf16Units as units } from "../utility/launchIoNative";
 import { resolveWh3AssetHostExecutablePath } from "../wh3AssetHostSetup";
 import { WORKSHOP_OPTIMIZED_MODS_FOLDER } from "../utility/workshopModStaging";
 import { normalizeWorkshopOptimizerOptions, type WorkshopOptimizerOptions } from "./options";
-import type { OptimizerBackgroundJoin } from "./background";
 
 const fromUnits = (value: number[] | null | undefined): string | undefined =>
   value ? String.fromCharCode(...value) : undefined;
@@ -117,7 +116,6 @@ export interface CreateNativeOptimizerOptions {
   lowPriority?: boolean;
   optimizerOptions?: WorkshopOptimizerOptions;
   compressRigidModels?: boolean;
-  background?: OptimizerBackgroundJoin;
   log?: (message: string) => void;
   /** Test seam; production builds this snapshot from Electron and the configured game. */
   openArgs?: Omit<import("../backend/bindings").WorkshopOptimizerOpenArgs, "handleId">;
@@ -134,6 +132,13 @@ export class NativeWorkshopOptimizer implements WorkshopStagingOptimizer {
   private readonly commands: Commands;
   private readonly nativeAvailable: boolean;
   private readonly cancelRequest?: (requestId: string) => void;
+
+  get backendHandleId() { return this.opened ? this.handleId : undefined; }
+
+  /** Opens the session so the Rust staging command can own prepare/plan/restore/produce for this launch. */
+  async openForStaging() {
+    return this.open();
+  }
 
   constructor(
     private readonly options: CreateNativeOptimizerOptions,
@@ -276,25 +281,13 @@ export class NativeWorkshopOptimizer implements WorkshopStagingOptimizer {
       return this.mapResult(restored.result, mod.name);
     }
     const mergedSignal = mergeSignals(context.signal, context.skipSignal);
-    let afterJoin = false;
     try {
-      if (this.options.background) {
-        const joined = await this.options.background.joinOrPreempt(
-          plan.key,
-          (progress) => context.onProgress({ stage: progress.stage, fraction: progress.fraction }),
-          mergedSignal.signal,
-        );
-        if (context.signal?.aborted) throw abortError();
-        if (context.skipSignal?.aborted) return { status: "skipped" };
-        afterJoin = joined === "joined";
-      }
-      return await this.produceNative(args, afterJoin, context, mergedSignal.signal);
+      return await this.produceNative(args, context, mergedSignal.signal);
     } finally { mergedSignal.dispose(); }
   }
 
   private async produceNative(
     args: { handleId: string; mod: { name: string; pathUnits: number[]; size: number; mtimeMs: number }; planId: string },
-    afterJoin: boolean,
     context: WorkshopStagingOptimizerContext,
     signal: AbortSignal,
   ): Promise<WorkshopStagingOptimizerResult> {
@@ -304,7 +297,11 @@ export class NativeWorkshopOptimizer implements WorkshopStagingOptimizer {
       const envelope = await request((commands, id) => {
         // Keep event correlation with the request id used by the backend command.
         if (id !== requestId) throw new Error("Optimizer request id mismatch.");
-        return commands.workshopOptimizerProduce({ ...args, afterJoin }, id);
+        return commands.workshopOptimizerProduce({
+          ...args,
+          afterJoin: false,
+          background: this.options.lowPriority === true,
+        }, id);
       }, signal, requestId, this.cancelRequest, this.commands);
       this.record(envelope.record); this.addWarnings(envelope.warnings); envelope.logLines.forEach((line) => this.options.log?.(line));
       if (context.signal?.aborted) throw abortError();

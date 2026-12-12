@@ -8,13 +8,13 @@ import {
   LZ4_FRAME_MAGIC,
   parsePFH5PackBuffer,
   ZSTD_FRAME_MAGIC,
-} from "../src/compressionAnalysis/analyzer";
-import { compressAnalyzedPack } from "../src/compressionAnalysis/compressor";
+} from "./helpers/legacyCompression/analyzer";
+import { compressAnalyzedPack } from "./helpers/legacyCompression/compressor";
 import {
   chooseCompressionCodec,
   getCompressionEligibilityThreshold,
   ZSTD_COMPRESSION_LEVEL,
-} from "../src/compressionAnalysis/policy";
+} from "./helpers/legacyCompression/policy";
 
 const tempDirectories: string[] = [];
 

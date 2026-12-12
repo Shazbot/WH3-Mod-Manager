@@ -3,8 +3,8 @@ import * as nodePath from "node:path";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { analyzeCompressionPacks, clearCompressionAnalysisCacheForTests } from "../../src/compressionAnalysis/analyzer";
-import { compressAnalyzedPack } from "../../src/compressionAnalysis/compressor";
+import { analyzeCompressionPacks, clearCompressionAnalysisCacheForTests } from "../helpers/legacyCompression/analyzer";
+import { compressAnalyzedPack } from "../helpers/legacyCompression/compressor";
 import { getNativeBinding } from "../../src/native/loader";
 import { compressEntries, makePFH5Pack } from "../helpers/compressionPacks";
 

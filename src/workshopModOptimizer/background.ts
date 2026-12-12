@@ -5,14 +5,6 @@ import type {
   WorkshopStagingOptimizerResult,
 } from "../utility/workshopModStaging";
 
-export interface OptimizerBackgroundJoin {
-  joinOrPreempt(
-    key: string,
-    onProgress: (progress: { stage: string; fraction: number }) => void,
-    signal?: AbortSignal,
-  ): Promise<"joined" | "preempted" | "none">;
-}
-
 /**
  * Optimizes the enabled mods in the background so a launch finds the results in the cache.
  *
@@ -80,15 +72,12 @@ export interface BackgroundDeps<Snapshot> {
 }
 
 interface RunningJob {
-  key: string;
   mod: WorkshopStagingOptimizerMod;
   controller: AbortController;
   done: Promise<void>;
-  listeners: Set<(progress: { stage: string; fraction: number }) => void>;
-  last?: { stage: string; fraction: number };
 }
 
-export class BackgroundOptimizer<Snapshot> implements OptimizerBackgroundJoin {
+export class BackgroundOptimizer<Snapshot> {
   private snapshot: Snapshot | undefined;
   private timer: unknown;
   private passController: AbortController | undefined;
@@ -321,10 +310,8 @@ export class BackgroundOptimizer<Snapshot> implements OptimizerBackgroundJoin {
     const forward = () => controller.abort();
     pass_.signal.addEventListener("abort", forward, { once: true });
     const running: RunningJob = {
-      key: job.plan.key,
       mod: job.mod,
       controller,
-      listeners: new Set(),
       done: Promise.resolve(),
     };
     this.running = running;
@@ -333,17 +320,8 @@ export class BackgroundOptimizer<Snapshot> implements OptimizerBackgroundJoin {
       try {
         outcome = await pass.produce(job.mod, job.plan, {
           signal: controller.signal,
-          compress: async () => ({
-            name: job.mod.name,
-            status: "noEligibleFiles",
-            success: true,
-            compressedFileCount: 0,
-            warnings: [],
-          }),
           onProgress: (progress) => {
-            const value = { stage: progress.stage, fraction: progress.fraction ?? running.last?.fraction ?? 0 };
-            running.last = value;
-            for (const listener of running.listeners) listener(value);
+            const value = { stage: progress.stage, fraction: progress.fraction ?? 0 };
             if (this.running === running) {
               this.publish({
                 state: "running",
@@ -372,44 +350,4 @@ export class BackgroundOptimizer<Snapshot> implements OptimizerBackgroundJoin {
     return outcome!.status === "ready" ? "finished" : "failed";
   }
 
-  async joinOrPreempt(
-    key: string,
-    onProgress: (progress: { stage: string; fraction: number }) => void,
-    signal?: AbortSignal,
-  ): Promise<"joined" | "preempted" | "none"> {
-    if (signal?.aborted) return "none";
-    const running = this.running;
-    if (!running) return "none";
-    const waitForFinish = async (): Promise<void> => {
-      if (!signal) {
-        await running.done;
-      } else if (!signal.aborted) {
-        let abort!: () => void;
-        const stopped = new Promise<void>((resolve) => {
-          abort = resolve;
-          signal.addEventListener("abort", abort, { once: true });
-        });
-        try {
-          await Promise.race([running.done, stopped]);
-        } finally {
-          signal.removeEventListener("abort", abort);
-        }
-      }
-    };
-    if (running.key !== key) {
-      running.controller.abort();
-      await waitForFinish();
-      return "preempted";
-    }
-
-    if (running.last) onProgress(running.last);
-    running.listeners.add(onProgress);
-    try {
-      await waitForFinish();
-    } finally {
-      running.listeners.delete(onProgress);
-    }
-
-    return "joined";
-  }
 }

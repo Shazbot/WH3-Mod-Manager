@@ -15,8 +15,8 @@ import {
   parseHostLine,
   runHost,
 } from "./helpers/legacyOptimizer/hostRunner";
-import { stageWorkshopMods, WORKSHOP_MOD_STAGING_FOLDER } from "../src/utility/workshopModStaging";
-import { workshopStagingNative } from "../src/utility/workshopStagingNative";
+import { stageWorkshopMods, WORKSHOP_MOD_STAGING_FOLDER } from "./helpers/legacyStaging/workshopModStaging";
+import { workshopStagingNative } from "./helpers/legacyStaging/workshopStagingNative";
 import { createStagingHarness, newCalls, type FakeHostCalls } from "./helpers/workshopOptimizer/stagingHarness";
 
 const directories: string[] = [];

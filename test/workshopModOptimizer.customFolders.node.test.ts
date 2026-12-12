@@ -18,7 +18,7 @@ import {
   cleanupWorkshopModStaging,
   stageWorkshopMods,
   WORKSHOP_MOD_STAGING_FOLDER,
-} from "../src/utility/workshopModStaging";
+} from "./helpers/legacyStaging/workshopModStaging";
 
 const directories: string[] = [];
 afterEach(() => {

@@ -137,13 +137,6 @@ const planPass = async (payload: BackgroundModsPayload, signal: AbortSignal): Pr
             const result = await optimizer
               .produce(mod, plan, {
                 signal,
-                compress: async () => ({
-                  name: mod.name,
-                  status: "noEligibleFiles",
-                  success: true,
-                  compressedFileCount: 0,
-                  warnings: [],
-                }),
                 onProgress: () => undefined,
               })
               .catch(() => undefined);

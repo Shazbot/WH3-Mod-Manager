@@ -7,7 +7,6 @@ import { createMainCommands } from "../backend/main";
 import { getNativeBinding, getNativeUnavailableReason } from "../native/loader";
 import { WORKSHOP_OPTIMIZED_MODS_FOLDER } from "../utility/workshopModStaging";
 import { NativeOptimizerCache, NativeWorkshopOptimizer, type CreateNativeOptimizerOptions, type OptimizerCacheApi, type WorkshopOptimizerEnabledMod } from "./nativeOptimizer";
-import type { OptimizerBackgroundJoin } from "./background";
 import type { WorkshopStagingOptimizer } from "../utility/workshopModStaging";
 import type { WorkshopOptimizerOptions } from "./options";
 import { getVanillaPackFilesCachePath } from "../vanillaPackFilesCache";
@@ -16,7 +15,6 @@ import { toUtf16Units } from "../utility/launchIoNative";
 import { getVanillaPackPathsFor } from "../utility/vanillaPackPaths";
 
 export { WORKSHOP_OPTIMIZED_MODS_FOLDER };
-export type { OptimizerBackgroundJoin } from "./background";
 export type { WorkshopOptimizerEnabledMod } from "./nativeOptimizer";
 export type { OptimizerCacheApi } from "./nativeOptimizer";
 
@@ -57,7 +55,6 @@ export interface CreateWorkshopModOptimizerOptions {
   lowPriority?: boolean;
   optimizerOptions?: WorkshopOptimizerOptions;
   compressRigidModels?: boolean;
-  background?: OptimizerBackgroundJoin;
   onHostStarted?: (pid: number | undefined) => void;
   log?: (message: string) => void;
 }
@@ -81,7 +78,6 @@ export const createWorkshopModOptimizer = (options: CreateWorkshopModOptimizerOp
     lowPriority: options.lowPriority,
     optimizerOptions: options.optimizerOptions,
     compressRigidModels: options.compressRigidModels ?? appData.isRigidModelV2CompressionEnabled,
-    background: options.background,
     log: options.log ?? ((message) => console.log(`[optimizer] ${message}`)),
   });
 };

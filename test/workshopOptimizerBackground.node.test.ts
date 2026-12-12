@@ -237,53 +237,16 @@ describe("background optimizer", () => {
     expect(h.logs).toContain("a.pack: stopped");
   });
 
-  it("hands a running job to the launch without restarting it, and stops jobs for other mods", async () => {
+  it("lets the current job finish during launch preparation and stops scheduling the remaining jobs", async () => {
     const h = makeHarness(() => ["a.pack", "b.pack"]);
     h.background.notifyChange("s");
     await vi.advanceTimersByTimeAsync(61_000);
     await flush();
 
     h.background.setLaunchActive(true);
-    const seen: number[] = [];
-    h.progress("a.pack", 0.25);
-    const joining = h.background.joinOrPreempt("key-a.pack", (progress) => seen.push(progress.fraction));
-    await flush();
-    h.progress("a.pack", 0.75);
-    h.finish("a.pack");
-    await expect(joining).resolves.toBe("joined");
-    expect(seen).toEqual([0.25, 0.75]);
-    // The pass does not go on to b.pack while a launch is preparing.
-    await flush();
-    expect(h.produced).toEqual(["a.pack"]);
-
-    const other = makeHarness(() => ["x.pack"]);
-    other.background.notifyChange("s");
-    await vi.advanceTimersByTimeAsync(61_000);
-    await flush();
-    const signal = other.signalOf("x.pack")!;
-    await expect(other.background.joinOrPreempt("key-something-else", () => undefined)).resolves.toBe("preempted");
-    expect(signal.aborted).toBe(true);
-    await expect(other.background.joinOrPreempt("key-x.pack", () => undefined)).resolves.toBe("none");
-  });
-
-  it("lets a skip abort an optimizer that is waiting on a background job", async () => {
-    const h = makeHarness(() => ["a.pack"]);
-    h.background.notifyChange("s");
-    await vi.advanceTimersByTimeAsync(61_000);
-    await flush();
-    h.background.setLaunchActive(true);
-    const alreadySkipped = new AbortController();
-    alreadySkipped.abort();
-    await expect(h.background.joinOrPreempt("key-a.pack", () => undefined, alreadySkipped.signal)).resolves.toBe("none");
-    expect(h.signalOf("a.pack")?.aborted).toBe(false);
-
-    const skip = new AbortController();
-    const joining = h.background.joinOrPreempt("key-a.pack", () => undefined, skip.signal);
-    skip.abort();
-    await expect(joining).resolves.toBe("joined");
-    expect(h.signalOf("a.pack")?.aborted).toBe(false);
     h.finish("a.pack");
     await h.background.idle();
+    expect(h.produced).toEqual(["a.pack"]);
   });
 
   it("cancel stops the job and nothing runs until the next change", async () => {

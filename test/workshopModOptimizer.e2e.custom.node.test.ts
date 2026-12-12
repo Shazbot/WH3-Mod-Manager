@@ -23,7 +23,7 @@ import {
   WORKSHOP_OPTIMIZED_MODS_FOLDER,
   buildWorkshopStagingWorkingDirectoryLines,
   stageWorkshopMods,
-} from "../src/utility/workshopModStaging";
+} from "./helpers/legacyStaging/workshopModStaging";
 import { lz4CompressFrame, lz4DecompressFrame } from "./helpers/lz4Frame";
 
 /**

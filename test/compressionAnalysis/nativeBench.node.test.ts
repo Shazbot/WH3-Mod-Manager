@@ -7,8 +7,8 @@ import {
   analyzeCompressionPacks,
   clearCompressionAnalysisCacheForTests,
   type CompressionAnalysisOptions,
-} from "../../src/compressionAnalysis/analyzer";
-import { LARGE_FILE_SAMPLE_THRESHOLD_BYTES, ZSTD_COMPRESSION_LEVEL } from "../../src/compressionAnalysis/policy";
+} from "../helpers/legacyCompression/analyzer";
+import { LARGE_FILE_SAMPLE_THRESHOLD_BYTES, ZSTD_COMPRESSION_LEVEL } from "../helpers/legacyCompression/policy";
 import type { CompressionAnalysisProgress, CompressionAnalysisResult } from "../../src/compressionAnalysis/types";
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
 import { codecInputs, readCodecGoldens, sha64 } from "../helpers/codecGoldens";

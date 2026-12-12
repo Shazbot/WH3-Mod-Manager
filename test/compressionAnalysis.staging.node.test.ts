@@ -8,8 +8,8 @@ import {
   analyzeCompressionPacks,
   parsePFH5PackBuffer,
   type CompressionCodecs,
-} from "../src/compressionAnalysis/analyzer";
-import { compressStagedPack } from "../src/compressionAnalysis/stagingCompressor";
+} from "./helpers/legacyCompression/analyzer";
+import { compressStagedPack } from "./helpers/legacyCompression/stagingCompressor";
 
 const temporaryDirectories: string[] = [];
 

@@ -8,9 +8,9 @@ import {
   type WorkshopStagingOptimizer,
   type WorkshopStagingProgress,
   stageWorkshopMods,
-} from "../src/utility/workshopModStaging";
+} from "./helpers/legacyStaging/workshopModStaging";
 import { makeWorkshopStagingProgressEvent } from "../src/utility/workshopStagingProgressEvent";
-import { StagingProgressModel, estimateStagingWeight } from "../src/utility/workshopStagingProgressModel";
+import { StagingProgressModel, estimateStagingWeight } from "./helpers/legacyStaging/workshopStagingProgressModel";
 
 /**
  * `optimizerHostStdout.jsonl` is the real stdout of `WH3AssetHost.exe optimize` on `!ak_teb3`

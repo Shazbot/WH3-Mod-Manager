@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
-import { analyzeCompressionPacks, clearCompressionAnalysisCacheForTests } from "../../src/compressionAnalysis/analyzer";
+import { analyzeCompressionPacks, clearCompressionAnalysisCacheForTests } from "../helpers/legacyCompression/analyzer";
 import { getNativeBinding } from "../../src/native/loader";
 
 // Not `process.env.X`: vitest inlines that form at transform time.

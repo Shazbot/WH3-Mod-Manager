@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// Benchmarks analyzeCompressionPacks (Rust batch benchmark, default vs one worker thread; read-only).
-// The TypeScript comparison was retired with the TS fallback (see native/BENCHMARKS.md).
-// Needs `yarn build:native`. Bundles the analyzer with esbuild into node_modules/.cache (so the externals resolve).
+// Benchmarks the Rust pack_compression_analyze backend command, default vs one worker thread; read-only.
+// The TypeScript analyzer was retired with the fallback. Needs `yarn build:native`.
+// Bundles the main backend adapter with esbuild into node_modules/.cache.
 // Usage: node scripts/benchmark-native-compression-analysis.mjs [pack path ...]
 // Default packs: medium vanilla packs with many uncompressed entries.
 import fs from "node:fs";
@@ -24,9 +24,9 @@ const rounds = 3;
 fs.mkdirSync(path.join(root, "node_modules", ".cache"), { recursive: true });
 process.chdir(root); // the loader and the vanilla CSV are found relative to cwd
 const outDir = fs.mkdtempSync(path.join(root, "node_modules", ".cache", "whmm-bench-analyzer-"));
-const outfile = path.join(outDir, "analyzer.cjs");
+const outfile = path.join(outDir, "backend.cjs");
 await build({
-  entryPoints: [path.join(root, "src/compressionAnalysis/analyzer.ts")],
+  entryPoints: [path.join(root, "src/backend/native.ts")],
   outfile,
   bundle: true,
   platform: "node",
@@ -35,13 +35,25 @@ await build({
   absWorkingDir: root,
 });
 const require = createRequire(path.join(root, "package.json"));
-const analyzer = require(outfile);
+const { createNativeBackend } = require(outfile);
+const backend = createNativeBackend(() => undefined, () => undefined);
+const csvCandidates = [
+  path.resolve(root, "scripts/out/vanilla-pack-compression-by-extension.csv"),
+  path.resolve(root, "../scripts/out/vanilla-pack-compression-by-extension.csv"),
+  path.resolve(root, "../../scripts/out/vanilla-pack-compression-by-extension.csv"),
+];
+const csvPath = csvCandidates.find((candidate) => fs.existsSync(candidate)) ?? "";
 
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const time = async (options) => {
-  analyzer.clearCompressionAnalysisCacheForTests();
+  backend.releaseMemory?.();
   const start = process.hrtime.bigint();
-  const result = await analyzer.analyzeCompressionPacks([currentPack], options);
+  const json = await backend.command(
+    "pack_compression_analyze",
+    JSON.stringify({ packs: [currentPack], csvPath }),
+    `compression-bench-${process.pid}`,
+  );
+  const result = JSON.parse(json);
   return { ms: Number(process.hrtime.bigint() - start) / 1e6, result };
 };
 let currentPack = "";
@@ -73,3 +85,4 @@ for (const pack of packs) {
   console.log(`${path.basename(pack)}: ${tested} files benchmarked (accepted/errors ${accepted}), ${cells.join(", ")}`);
 }
 fs.rmSync(outDir, { recursive: true, force: true });
+backend.releaseMemory?.();

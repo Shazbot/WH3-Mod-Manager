@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 
-import { stageWorkshopMods } from "../../../src/utility/workshopModStaging";
+import { stageWorkshopMods } from "../legacyStaging/workshopModStaging";
 import { WorkshopOptimizerCache } from "../legacyOptimizer/cache";
 import type { HostRunOutcome, runHost } from "../legacyOptimizer/hostRunner";
 import { WorkshopModOptimizer } from "../legacyOptimizer/optimizer";

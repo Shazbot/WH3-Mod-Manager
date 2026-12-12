@@ -6,7 +6,7 @@ import { vi } from "vitest";
 import type {
   WorkshopStagingOptimizerMod,
   WorkshopStagingOptimizerPlan,
-} from "../../../src/utility/workshopModStaging";
+} from "../legacyStaging/workshopModStaging";
 import { DEFAULT_WORKSHOP_OPTIMIZER_OPTIONS, type WorkshopOptimizerOptions } from "../../../src/workshopModOptimizer/options";
 import { CLOCK_START, dumpCacheRoot, stampClockFiles } from "./cacheScript";
 import { makePathNormalizer, mapStrings } from "./goldenIo";

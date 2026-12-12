@@ -25,7 +25,7 @@ import {
   stageWorkshopMods,
   WORKSHOP_MOD_STAGING_FOLDER,
   WORKSHOP_OPTIMIZED_MODS_FOLDER,
-} from "../src/utility/workshopModStaging";
+} from "./helpers/legacyStaging/workshopModStaging";
 import { lz4CompressFrame, lz4DecompressFrame } from "./helpers/lz4Frame";
 
 describe("test LZ4 frame helper", () => {

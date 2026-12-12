@@ -369,6 +369,7 @@ import {
   cleanupWorkshopModStaging,
   getWorkshopModStagingFolderInfo,
   buildWorkshopStagingWorkingDirectoryLines,
+  effectiveWorkshopModStagingMode,
   stageWorkshopMods,
   type WorkshopStagingOptimizerOutcome,
   WorkshopModStagingError,
@@ -377,7 +378,6 @@ import {
   type WorkshopStagingResult,
 } from "./utility/workshopModStaging";
 import { makeWorkshopStagingProgressEvent } from "./utility/workshopStagingProgressEvent";
-import { WORKSHOP_OPTIMIZER_PROFILE_ID } from "./workshopModOptimizer/options";
 import { normalizeWorkshopOptimizerOptions } from "./workshopModOptimizer/options";
 import { registerVisualAssetCheckIpc } from "./workshopModOptimizer/visualCheckIpc";
 import { registerGameLogIpc } from "./gameLogIpc";
@@ -437,7 +437,7 @@ import {
   type CompressPackResponse,
 } from "./compressionAnalysis";
 import { createCompressionAnalysisEventListener } from "./backend/compressionAnalysis";
-import { requireNativeBinding } from "./native/loader";
+import { getNativeBinding, getNativeUnavailableReason, requireNativeBinding } from "./native/loader";
 import hash from "object-hash";
 import { Md10K } from "react-icons/md";
 import { join } from "path";
@@ -9859,8 +9859,17 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         reportLaunchOutcome({ started: false, message: alreadyRunningMessage });
         return;
       }
-      const requestedWorkshopStaging =
+      const workshopStagingNativeAvailable = !!getNativeBinding();
+      const stagingRequestedBySettings =
         startGameOptions?.workshopModStagingMode === "copy" || startGameOptions?.workshopModStagingMode === "symlink";
+      const requestedWorkshopStaging =
+        effectiveWorkshopModStagingMode(startGameOptions?.workshopModStagingMode, workshopStagingNativeAvailable) !==
+        "disabled";
+      if (stagingRequestedBySettings && !workshopStagingNativeAvailable) {
+        const message = `Workshop mod staging requires the WHMM native addon (${getNativeUnavailableReason() ?? "unavailable"}); mods will be loaded directly from their Workshop folders.`;
+        console.warn(message);
+        mainWindow?.webContents.send("handleLog", message);
+      }
       const runId = requestedWorkshopStaging
         ? typeof requestedRunId === "string" && requestedRunId.trim().length > 0 && requestedRunId.length <= 128
           ? requestedRunId
@@ -9972,10 +9981,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         if (!dataFolder) return;
         const appDataPath = app.getPath("userData");
         let sortedMods = sortByNameAndLoadOrder(mods.filter((mod) => mod.isEnabled));
-        const workshopModStagingMode =
-          startGameOptions.workshopModStagingMode === "copy" || startGameOptions.workshopModStagingMode === "symlink"
-            ? startGameOptions.workshopModStagingMode
-            : "disabled";
+        const workshopModStagingMode = effectiveWorkshopModStagingMode(
+          startGameOptions.workshopModStagingMode,
+          workshopStagingNativeAvailable,
+        );
         const cleanUpWorkshopModStagingAfterGameExit = !!startGameOptions.cleanUpWorkshopModStagingAfterGameExit;
         // Optimizing staged mods is part of copy-mode staging for Warhammer III and implies compression.
         const optimizeWorkshopMods =
@@ -9995,8 +10004,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
                 reqModIdToName: mod.reqModIdToName,
                 dependencyPacks: mod.dependencyPacks,
               })),
-              // A background job making a mod this launch needs is waited for, not restarted.
-              background: getOptimizerBackground(),
               optimizerOptions: startGameOptions.workshopOptimizerOptions,
               compressRigidModels: startGameOptions.isRigidModelV2CompressionEnabled,
             })
@@ -10054,8 +10061,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           const background = getOptimizerBackground();
           if (workshopOptimizer) background?.setLaunchActive(true);
           try {
+            const optimizerHandle =
+              workshopOptimizer && (await workshopOptimizer.openForStaging())
+                ? workshopOptimizer.backendHandleId
+                : undefined;
             workshopStagingResult = await stageWorkshopMods({
               gameFolder: gamePath,
+              dataFolder,
               mode: workshopModStagingMode,
               workshopMods: sortedMods.filter((mod) => isWorkshopMod(mod) || stagedCustomPaths.has(mod.path)),
               realDataPackNames,
@@ -10064,8 +10076,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               compressMods: compressWorkshopMods,
               includeRigidModelV2:
                 startGameOptions.isRigidModelV2CompressionEnabled ?? appData.isRigidModelV2CompressionEnabled,
-              optimizer: workshopOptimizer,
-              optimizerProfile: workshopOptimizer ? WORKSHOP_OPTIMIZER_PROFILE_ID : undefined,
+              optimizerHandle,
+              csvPath: getVanillaCompressionCsvPath(),
+              skipOptimization: workshopStagingRun?.skipOptimizationController.signal.aborted === true,
               skipOptimizationSignal: workshopStagingRun?.skipOptimizationController.signal,
               signal: workshopStagingRun?.controller.signal,
               onProgress: (progress) => reportStagingProgress(progress),

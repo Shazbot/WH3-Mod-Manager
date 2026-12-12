@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
 import { compress, decompress } from "../../src/native/zstd";
-import { ZSTD_COMPRESSION_LEVEL } from "../../src/compressionAnalysis/policy";
+import { ZSTD_COMPRESSION_LEVEL } from "../helpers/legacyCompression/policy";
 import {
   codecInputs,
   outcomeOf,

@@ -1,6 +1,6 @@
 import * as nodePath from "node:path";
 
-import type { WorkshopStagingOptimizerPlan } from "../../../src/utility/workshopModStaging";
+import type { WorkshopStagingOptimizerPlan } from "../legacyStaging/workshopModStaging";
 import type { OptimizerModRecord } from "../../../src/workshopModOptimizer/logFormat";
 import { WorkshopOptimizerCache, removeLegacyUserDataCache } from "../legacyOptimizer/cache";
 import type { runHost } from "../legacyOptimizer/hostRunner";
