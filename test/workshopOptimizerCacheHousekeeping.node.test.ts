@@ -3,15 +3,47 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { OPTIMIZER_CACHE_EXPIRY_MS, formatHousekeepingLine } from "./helpers/legacyOptimizer/cache";
-import { makeTestCache, type TestOptimizerCache } from "./helpers/workshopOptimizer/cacheHarness";
-import { scheduleStartupHousekeeping } from "../src/workshopModOptimizer/housekeepingSchedule";
+import {
+  OPTIMIZER_CACHE_EXPIRY_MS,
+  formatHousekeepingLine,
+} from "./helpers/legacyOptimizer/cache";
+import {
+  makeTestCache,
+  type TestOptimizerCache,
+} from "./helpers/workshopOptimizer/cacheHarness";
+import { scheduleStartupHousekeeping } from "./helpers/legacyOptimizerBackground/housekeepingSchedule";
 
 const DAY = 24 * 60 * 60 * 1000;
 const directories: string[] = [];
 afterEach(() => {
   vi.restoreAllMocks();
   for (const directory of directories.splice(0)) fs.rmSync(directory, { recursive: true, force: true });
+});
+
+describe("legacy startup housekeeping timer oracle", () => {
+  it("schedules once after startup without blocking or throwing", async () => {
+    vi.useFakeTimers();
+    try {
+      let started = false;
+      let release!: () => void;
+      const run = vi.fn(async () => {
+        started = true;
+        await new Promise<void>((resolve) => (release = resolve));
+        throw new Error("boom");
+      });
+
+      scheduleStartupHousekeeping(run, 20_000);
+      expect(run).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(19_000);
+      expect(started).toBe(false);
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(run).toHaveBeenCalledTimes(1);
+      release();
+      await vi.advanceTimersByTimeAsync(10);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 const tempDirectory = () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-housekeeping-"));
@@ -210,31 +242,5 @@ describe("optimizer cache housekeeping", () => {
     expect(line).toBe(
       "Optimizer cache housekeeping: removed 6 item(s), 1.3 GB: missing source 1 (400 MB), expired 2 (900 MB), orphan files 3 (4 KB); 1 in use, retried next time",
     );
-  });
-});
-
-describe("startup housekeeping", () => {
-  it("is scheduled, not run, at start, and never blocks or throws", async () => {
-    vi.useFakeTimers();
-    try {
-      let started = false;
-      let release!: () => void;
-      const run = vi.fn(async () => {
-        started = true;
-        await new Promise<void>((resolve) => (release = resolve));
-        throw new Error("boom");
-      });
-
-      scheduleStartupHousekeeping(run, 20_000);
-      expect(run).not.toHaveBeenCalled();
-      await vi.advanceTimersByTimeAsync(19_000);
-      expect(started).toBe(false);
-      await vi.advanceTimersByTimeAsync(2_000);
-      expect(run).toHaveBeenCalledTimes(1);
-      release();
-      await vi.advanceTimersByTimeAsync(10);
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });

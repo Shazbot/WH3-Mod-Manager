@@ -1,22 +1,33 @@
 import * as fs from "node:fs";
+import * as nodePath from "node:path";
+import { app } from "electron";
+import { randomUUID } from "node:crypto";
 
 import appData from "../appData";
-import { type SelectionMod, comparableDirectory, selectCustomFolderStaging } from "./stagingSelection";
-import { buildOptimizerRunReport, type OptimizerRunReport } from "./runReport";
-import { type BackgroundJob, type BackgroundPass, type BackgroundStatus, BackgroundOptimizer } from "./background";
-import { formatOptimizerLogLine } from "./logFormat";
-import { createWorkshopModOptimizer, getWorkshopOptimizerCache, packHasOptimizableVisuals, removeLegacyOptimizerCacheOnce } from "./runtime";
-import type { WorkshopStagingOptimizerMod, WorkshopStagingOptimizerOutcome } from "../utility/workshopModStaging";
-import { normalizeWorkshopOptimizerOptions, type WorkshopOptimizerOptions } from "./options";
-
-/**
- * Main-process side of the background optimization: it receives the enabled mods from the renderer,
- * plans them like a launch does (same selection rules, same keys) and hands the work to
- * `BackgroundOptimizer`. Results go to the cache only.
- */
+import { createMainCommands, subscribeBackendEvents } from "../backend/main";
+import type {
+  BackgroundStatus,
+  ContextArgs,
+  SelectionMod,
+  WorkshopOptimizerOpenArgs,
+} from "../backend/bindings";
+import { vanillaCacheGeneration } from "../vanillaCacheNative";
+import { resolveWh3AssetHostExecutablePath } from "../wh3AssetHostSetup";
+import { toUtf16Units } from "../utility/launchIoNative";
+import { getVanillaPackPathsFor } from "../utility/vanillaPackPaths";
+import {
+  isWorkshopOptimizerNativeAvailable,
+  removeLegacyOptimizerCacheOnce,
+  getBundledSchemaPath,
+} from "./runtime";
+import {
+  normalizeWorkshopOptimizerOptions,
+  type WorkshopOptimizerOptions,
+} from "./options";
+import type { OptimizerRunReport } from "./runReport";
 
 export interface BackgroundModsPayload {
-  /** The enabled mods in load order, as the launch sorts them. */
+  /** Enabled mods in load order, as sorted for a launch. */
   mods: SelectionMod[];
   gamePath: string;
   dataFolder: string;
@@ -31,213 +42,387 @@ export interface OptimizerBackgroundSettings {
 }
 
 interface Hooks {
-  /** Housekeeping of the optimizer cache, run after each job. */
-  afterJob: () => Promise<void>;
-  getDataPackNames: (dataFolder: string) => Promise<Set<string>>;
   sendStatus: (status: BackgroundStatus) => void;
-  /** Receives the per-mod report of a background pass that ran to completion. */
   onRunReport?: (report: OptimizerRunReport) => void;
 }
 
+export interface OptimizerBackgroundAdapter {
+  getStatus: () => BackgroundStatus | undefined;
+  cancel: () => Promise<void>;
+  stop: () => Promise<void>;
+  runNow: (foreground?: boolean) => Promise<string>;
+  markStale: () => Promise<void>;
+  setLaunchActive: (active: boolean) => Promise<void>;
+  setStagingActive: (active: boolean) => Promise<void>;
+  stagingCompleted: (success: boolean) => Promise<void>;
+  gameRunningChanged: (running: boolean) => Promise<void>;
+}
+
 let hooks: Hooks | undefined;
-let background: BackgroundOptimizer<BackgroundModsPayload> | undefined;
-/** Set while a user-started "Optimize now" pass runs: it uses normal process priority. */
-let foregroundRun = false;
-export const setOptimizerForegroundRun = (value: boolean) => {
-  foregroundRun = value;
+let currentPayload: BackgroundModsPayload | undefined;
+let latestPayload: BackgroundModsPayload | undefined;
+let lastStatus: BackgroundStatus | undefined;
+let sessionReplyQueue: Promise<void> = Promise.resolve();
+let contextQueue: Promise<void> = Promise.resolve();
+let contextRevision = 0;
+let hostResolutionWarningSent = false;
+let unsubscribe: (() => void) | undefined;
+
+const commands = () => createMainCommands();
+const optionalCommand = async <T>(
+  run: () => Promise<T>,
+): Promise<T | undefined> => {
+  if (!isWorkshopOptimizerNativeAvailable()) return undefined;
+  return run();
 };
-let lastPayload: BackgroundModsPayload | undefined;
 
-const sourceLabel = (mod: SelectionMod) => (mod.sourceKind === "custom" ? "custom folder" : mod.sourceKind);
+const contextPayload = (): BackgroundModsPayload | undefined => {
+  const folders = appData.gamesToGameFolderPaths[appData.currentGame];
+  if (folders?.gamePath && folders.dataFolder) {
+    return {
+      mods: [],
+      gamePath: folders.gamePath,
+      dataFolder: folders.dataFolder,
+      optimizerOptions: latestPayload?.optimizerOptions,
+      compressRigidModels: latestPayload?.compressRigidModels,
+    };
+  }
+  return latestPayload ?? { mods: [], gamePath: "", dataFolder: "" };
+};
 
-const planPass = async (payload: BackgroundModsPayload, signal: AbortSignal): Promise<BackgroundPass | undefined> => {
-  if (!hooks) return undefined;
-  await removeLegacyOptimizerCacheOnce();
-  const cache = getWorkshopOptimizerCache(payload.gamePath);
-  const optimizer = createWorkshopModOptimizer({
-    optimizerOptions: payload.optimizerOptions,
-    compressRigidModels: payload.compressRigidModels,
-    cache,
-    dataFolder: payload.dataFolder,
+const pushContext = async (payload: BackgroundModsPayload) => {
+  const context: ContextArgs = {
+    openArgs: makeOpenArgs(payload),
+    dataPackNames: appData.allMods
+      .filter((mod) => mod.isInData)
+      .map((mod) => mod.name.toLowerCase()),
+  };
+  await commands().workshopOptimizerBackgroundContext(context);
+};
+
+const makeOpenArgs = (
+  payload: BackgroundModsPayload,
+): WorkshopOptimizerOpenArgs => {
+  let hostExe = "";
+  try {
+    hostExe = resolveWh3AssetHostExecutablePath();
+  } catch {
+    /* Context and timers remain useful when the host is not installed yet. */
+  }
+  const schemaPath = getBundledSchemaPath();
+  const paths = getVanillaPackPathsFor(
+    appData.currentGame,
+    payload.dataFolder,
+    appData.allVanillaPackNames,
+  );
+  return {
+    handleId: `workshop-background-${randomUUID()}`,
+    gameFolderUnits: toUtf16Units(payload.gamePath),
+    cacheRootUnits: null,
+    dataFolderUnits: toUtf16Units(payload.dataFolder),
+    hostExeUnits: toUtf16Units(hostExe),
+    schemaPathUnits: fs.existsSync(schemaPath)
+      ? toUtf16Units(schemaPath)
+      : null,
+    userDataUnits: toUtf16Units(app.getPath("userData")),
+    game: appData.currentGame,
+    vanillaPackNames: paths.map((path) =>
+      nodePath.relative(payload.dataFolder, path),
+    ),
+    wvfcGeneration: vanillaCacheGeneration.capture(),
+    options: normalizeWorkshopOptimizerOptions(payload.optimizerOptions),
+    compressRigidModels:
+      payload.compressRigidModels ?? appData.isRigidModelV2CompressionEnabled,
+    lowPriority: true,
+    parentPid: process.pid,
     loadOrder: payload.mods.map((mod) => ({
       name: mod.name,
-      path: mod.path,
-      workshopId: mod.workshopId,
-      reqModIdToName: mod.reqModIdToName,
-      dependencyPacks: mod.dependencyPacks,
+      pathUnits: toUtf16Units(mod.path),
+      workshopId: mod.workshopId ?? null,
+      reqModIdToName: mod.reqModIdToName ?? null,
+      dependencyPacks: mod.dependencyPacks ?? null,
     })),
-    lowPriority: !foregroundRun,
-    log: (message) => console.log(`Optimizer (background): ${message}`),
-  });
-  if (!optimizer) return undefined;
+  };
+};
 
-  const dataPackNames = await hooks.getDataPackNames(payload.dataFolder);
-  const folders = await selectCustomFolderStaging({
-    mods: payload.mods,
-    dataPackNames,
-    hasVisualAssets: packHasOptimizableVisuals,
-    listPackNames: async (directory) => {
-      try {
-        return new Set(
-          (await fs.promises.readdir(directory))
-            .filter((name) => name.toLowerCase().endsWith(".pack"))
-            .map((name) => name.toLowerCase()),
-        );
-      } catch {
-        return new Set<string>();
-      }
-    },
-  });
-  const stagedCustomPaths = new Set(folders.mods.map((mod) => mod.path));
-  const candidates: WorkshopStagingOptimizerMod[] = [];
-  const seen = new Set<string>();
-  for (const mod of payload.mods) {
-    if (!(mod.sourceKind === "workshop" || stagedCustomPaths.has(mod.path))) continue;
-    if (dataPackNames.has(mod.name.toLowerCase()) || seen.has(mod.name.toLowerCase())) continue;
-    seen.add(mod.name.toLowerCase());
-    try {
-      const stats = await fs.promises.stat(mod.path);
-      if (stats.isFile()) {
-        candidates.push({
-          name: mod.name,
-          path: mod.path,
-          sourceFingerprint: { size: stats.size, mtimeMs: stats.mtimeMs },
-        });
-      }
-    } catch {
-      // A pack that vanished is not planned.
-    }
-  }
-
+const parseEvent = <T>(json: string): T | undefined => {
   try {
-    await optimizer.prepare(candidates, signal);
-    const jobs: BackgroundPass["jobs"] = [];
-    let considered = 0;
-    const cachedPlans: BackgroundJob[] = [];
-    for (const mod of candidates) {
-      if (signal.aborted) break;
-      const plan = await optimizer.plan(mod, signal);
-      if (!plan) continue;
-      considered++;
-      if (plan.cached) cachedPlans.push({ mod, plan });
-      else jobs.push({ mod, plan });
-    }
+    return JSON.parse(json) as T;
+  } catch {
+    return undefined;
+  }
+};
 
-    const byPath = new Map(payload.mods.map((mod) => [mod.path, mod] as const));
-    const outcomes: WorkshopStagingOptimizerOutcome[] = [];
-    const cachedMods = cachedPlans;
-    let finished = !signal.aborted;
-    return {
-      jobs,
-      considered,
-      release: async () => {
-        try {
-          if (!finished || !hooks?.onRunReport || outcomes.length + cachedMods.length === 0) return;
-          for (const { mod, plan } of cachedMods) {
-            const result = await optimizer
-              .produce(mod, plan, {
-                signal,
-                onProgress: () => undefined,
-              })
-              .catch(() => undefined);
-            if (result?.status === "ready") outcomes.push({ name: mod.name, status: "restored", summary: result.summary });
-          }
-          hooks.onRunReport(
-            buildOptimizerRunReport({
-              game: appData.currentGame,
-              mods: payload.mods,
-              dataPackNames,
-              stagedDirectories: new Set(folders.mods.map((mod) => comparableDirectory(mod.modDirectory))),
-              comparableDirectory,
-              recordFor: (path) => optimizer.getRecord(path),
-              outcomes,
-              userSkipped: false,
-            }),
-          );
-        } finally {
-          try { await cache.unpinAll(); }
-          catch (error) { console.warn("Could not unpin workshop optimizer cache entries:", error); }
-          try { await cache.evict(); }
-          catch (error) { console.warn("Could not evict workshop optimizer cache entries:", error); }
-          try { await optimizer.close(); }
-          catch (error) { console.warn("Could not close workshop optimizer session:", error); }
-        }
-      },
-      produce: async (mod, plan, context) => {
-        const result = await optimizer.produce(mod, plan, context);
-        if (result.status === "ready") {
-          outcomes.push({ name: mod.name, status: result.fromCache ? "restored" : "optimized", summary: result.summary });
-        } else if (result.status === "failed") {
-          outcomes.push({ name: mod.name, status: "failed", message: result.message });
-        } else finished = false;
-        if (context.signal?.aborted) finished = false;
-        return result;
-      },
-      describe: (job, result) => {
-        const source = byPath.get(job.mod.path);
-        return (
-          "Optimizer (background): " +
-          formatOptimizerLogLine({
-            pack: job.mod.name,
-            source: source ? (sourceLabel(source) as "workshop" | "custom folder" | "data") : "workshop",
-            status:
-              result.status === "ready"
-                ? result.fromCache
-                  ? "restored"
-                  : "optimized"
-                : result.status === "failed"
-                  ? "failed"
-                  : "skipped",
-            failureMessage: result.status === "failed" ? result.message : undefined,
-            record: optimizer.getRecord(job.mod.path),
-          }) +
-          (result.status === "stopped" ? " (stopped; it restarts when the background pass runs again)" : "")
-        );
-      },
+const cancelAfterSessionFailure = async () => {
+  try {
+    await commands().workshopOptimizerBackgroundCancel(null);
+  } catch {
+    /* The addon may already have stopped the pass. */
+  }
+};
+
+const handleSessionInput = (requestId: string) => {
+  let input: {
+    wvfcGeneration: number | null;
+    game: string;
+    userDataUnits: number[];
+  };
+  try {
+    input = {
+      wvfcGeneration: vanillaCacheGeneration.capture(),
+      game: appData.currentGame,
+      userDataUnits: toUtf16Units(app.getPath("userData")),
     };
   } catch (error) {
-    await optimizer.close().catch(() => undefined);
-    throw error;
+    console.warn("Could not provide live optimizer session inputs:", error);
+    void cancelAfterSessionFailure();
+    return;
   }
-};
-
-export const initOptimizerBackground = (newHooks: Hooks): BackgroundOptimizer<BackgroundModsPayload> => {
-  hooks = newHooks;
-  background ??= new BackgroundOptimizer<BackgroundModsPayload>({
-    plan: planPass,
-    isGameRunning: () => appData.isWH3Running,
-    autoSchedule: false,
-    afterJob: async () => hooks?.afterJob(),
-    log: (message) => console.log(message),
-    onStatus: (status) => hooks?.sendStatus(status),
+  sessionReplyQueue = sessionReplyQueue.then(async () => {
+    try {
+      await commands().workshopOptimizerBackgroundSessionInput({
+        requestId,
+        input,
+      });
+    } catch (error) {
+      console.warn("Could not provide live optimizer session inputs:", error);
+      await cancelAfterSessionFailure();
+    }
   });
-  return background;
 };
 
-export const getOptimizerBackground = () => background;
+const installEventListener = () => {
+  if (unsubscribe) return;
+  unsubscribe = subscribeBackendEvents((name, json) => {
+    if (name === "workshop_optimizer_background_status") {
+      const event = parseEvent<BackgroundStatus>(json);
+      if (event) {
+        lastStatus = event;
+        hooks?.sendStatus(event);
+      }
+      return;
+    }
+    if (name === "workshop_optimizer_background_session_input_requested") {
+      const event = parseEvent<{ requestId: string }>(json);
+      if (event && typeof event.requestId === "string")
+        handleSessionInput(event.requestId);
+      else void cancelAfterSessionFailure();
+      return;
+    }
+    if (name === "workshop_optimizer_log") {
+      const event = parseEvent<{
+        level: string;
+        message: string;
+        detail?: string | null;
+      }>(json);
+      if (!event || typeof event.message !== "string") return;
+      if (event.level === "warning" || event.level === "warn")
+        console.warn(event.message, event.detail ?? undefined);
+      else if (event.level === "error")
+        console.error(event.message, event.detail ?? undefined);
+      else console.log(event.message);
+      return;
+    }
+    if (name === "workshop_optimizer_run_report") {
+      const event = parseEvent<{ reportJson: string }>(json);
+      if (!event || typeof event.reportJson !== "string") return;
+      const report = parseEvent<OptimizerRunReport>(event.reportJson);
+      if (report) hooks?.onRunReport?.(report);
+    }
+  });
+};
 
-/** The renderer's mod list or settings changed. */
-export const updateOptimizerBackground = (payload: BackgroundModsPayload, settings: OptimizerBackgroundSettings) => {
-  if (!background) return;
-  const applies = settings.optimize && settings.currentGame === "wh3" && settings.workshopModStagingMode === "copy";
-  lastPayload = applies ? payload : undefined;
-  background.notifyChange(lastPayload);
+export const initOptimizerBackground = (
+  newHooks: Hooks,
+): OptimizerBackgroundAdapter | undefined => {
+  hooks = newHooks;
+  installEventListener();
+  void removeLegacyOptimizerCacheOnce();
+  if (!isWorkshopOptimizerNativeAvailable()) return undefined;
+  const initialContext = contextPayload();
+  contextQueue = contextQueue
+    .then(async () => {
+      if (initialContext) await pushContext(initialContext);
+      await commands().workshopOptimizerBackgroundUpdate({ mods: null });
+      await commands().workshopOptimizerBackgroundGameRunning({
+        active: appData.isWH3Running,
+      });
+    })
+    .catch((error) =>
+      console.warn(
+        "Could not initialize workshop optimizer background context:",
+        error,
+      ),
+    );
+  void commands()
+    .workshopOptimizerBackgroundStatus(null)
+    .then(({ status }) => {
+      lastStatus = status;
+    })
+    .catch(() => undefined);
+  return adapter;
+};
+
+const adapter: OptimizerBackgroundAdapter = {
+  getStatus: () => lastStatus,
+  cancel: async () => {
+    await optionalCommand(() =>
+      commands().workshopOptimizerBackgroundCancel(null),
+    );
+  },
+  stop: async () => {
+    await optionalCommand(() =>
+      commands().workshopOptimizerBackgroundStop(null),
+    );
+  },
+  runNow: async (foreground = false) => {
+    if (!isWorkshopOptimizerNativeAvailable()) return "unavailable";
+    try {
+      resolveWh3AssetHostExecutablePath();
+    } catch (error) {
+      if (!hostResolutionWarningSent) {
+        hostResolutionWarningSent = true;
+        console.warn("Mod optimizer unavailable:", error);
+      }
+      return "unavailable";
+    }
+    const operation = contextQueue.then(async () => {
+      while (true) {
+        const revision = contextRevision;
+        const current = contextPayload();
+        if (current) await pushContext(current);
+        if (revision !== contextRevision) continue;
+        if (revision === contextRevision)
+          return {
+            run: commands().workshopOptimizerBackgroundRunNow({ foreground }),
+          };
+      }
+    });
+    contextQueue = operation.then(
+      () => undefined,
+      () => undefined,
+    );
+    const { run } = await operation;
+    const result = await run;
+    return result?.result ?? "unavailable";
+  },
+  markStale: async () => {
+    await optionalCommand(() =>
+      commands().workshopOptimizerBackgroundMarkStale(null),
+    );
+  },
+  setLaunchActive: async (active) => {
+    await optionalCommand(() =>
+      commands().workshopOptimizerBackgroundLaunchActive({ active }),
+    );
+  },
+  setStagingActive: async (active) => {
+    await optionalCommand(() =>
+      commands().workshopOptimizerBackgroundStagingActive({ active }),
+    );
+  },
+  stagingCompleted: async (success) => {
+    await optionalCommand(() =>
+      commands().workshopOptimizerBackgroundStagingCompleted({ success }),
+    );
+  },
+  gameRunningChanged: async (running) => {
+    await optionalCommand(() =>
+      commands().workshopOptimizerBackgroundGameRunning({ active: running }),
+    );
+  },
+};
+
+export const getOptimizerBackground = ():
+  OptimizerBackgroundAdapter | undefined =>
+  isWorkshopOptimizerNativeAvailable() ? adapter : undefined;
+
+/** Push current settings and enabled mods; Rust owns scheduling and revalidation. */
+export const updateOptimizerBackground = (
+  payload: BackgroundModsPayload | undefined,
+  settings: OptimizerBackgroundSettings,
+) => {
+  latestPayload = payload;
+  currentPayload =
+    payload &&
+    settings.optimize &&
+    settings.currentGame === "wh3" &&
+    settings.workshopModStagingMode === "copy"
+      ? payload
+      : undefined;
+  if (!isWorkshopOptimizerNativeAvailable()) return;
+  const revision = ++contextRevision;
+  contextQueue = contextQueue.then(async () => {
+    if (revision !== contextRevision) return;
+    try {
+      const current = contextPayload();
+      if (current) await pushContext(current);
+      if (revision !== contextRevision) return;
+      await commands().workshopOptimizerBackgroundUpdate({
+        mods: currentPayload?.mods ?? null,
+      });
+    } catch (error) {
+      console.warn(
+        "Could not update workshop optimizer background context:",
+        error,
+      );
+    }
+  });
 };
 
 /** An enabled pack changed on disk (a Workshop update or a local edit). */
 export const optimizerPackChanged = (packPath: string) => {
-  if (!background || !lastPayload) return;
+  if (!currentPayload || !isWorkshopOptimizerNativeAvailable()) return;
   const key = packPath.replace(/\//g, "\\").toLowerCase();
-  if (lastPayload.mods.some((mod) => mod.path.replace(/\//g, "\\").toLowerCase() === key)) {
-    background.notifyChange(lastPayload);
+  if (
+    currentPayload.mods.some(
+      (mod) => mod.path.replace(/\//g, "\\").toLowerCase() === key,
+    )
+  ) {
+    const revision = contextRevision;
+    contextQueue = contextQueue
+      .then(async () => {
+        if (revision === contextRevision && currentPayload) {
+          await commands().workshopOptimizerBackgroundUpdate({
+            mods: currentPayload.mods,
+          });
+        }
+      })
+      .catch((error) =>
+        console.warn("Could not invalidate changed optimizer pack:", error),
+      );
   }
 };
 
-/** The game's packs changed (a patch): everything cached for the old game is stale. */
+/** A game patch changes the vanilla identity used by all cached optimizer results. */
 export const optimizerGameChanged = () => {
-  if (background && lastPayload) background.notifyChange(lastPayload);
+  if (!isWorkshopOptimizerNativeAvailable()) return;
+  currentPayload = undefined;
+  latestPayload = undefined;
+  const revision = ++contextRevision;
+  contextQueue = contextQueue
+    .then(async () => {
+      if (revision !== contextRevision) return;
+      const current = contextPayload();
+      if (current) await pushContext(current);
+      if (revision !== contextRevision) return;
+      await commands().workshopOptimizerBackgroundUpdate({ mods: null });
+      await commands().workshopOptimizerBackgroundMarkStale(null);
+    })
+    .catch((error) =>
+      console.warn("Could not refresh workshop optimizer game context:", error),
+    );
 };
 
-export const optimizerGameRunningChanged = (isRunning: boolean) => background?.gameRunningChanged(isRunning);
-
-export { comparableDirectory };
+export const optimizerGameRunningChanged = (isRunning: boolean) => {
+  if (isWorkshopOptimizerNativeAvailable()) {
+    void commands()
+      .workshopOptimizerBackgroundGameRunning({ active: isRunning })
+      .catch((error) => {
+        console.warn(
+          "Could not update workshop optimizer game-running state:",
+          error,
+        );
+      });
+  }
+};

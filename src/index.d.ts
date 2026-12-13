@@ -42,7 +42,7 @@ declare global {
     fromCache?: boolean;
   }
 
-  /** Status of the background optimization, see src/workshopModOptimizer/background.ts. */
+  /** Status of the background optimization, see the generated Rust backend bindings. */
   interface WorkshopOptimizerBackgroundStatus {
     state: "idle" | "waiting" | "running" | "paused";
     total: number;

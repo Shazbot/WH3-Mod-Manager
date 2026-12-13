@@ -121,7 +121,7 @@ There are two keys per result:
 
 Housekeeping runs a little after startup (`housekeepingSchedule.ts`). The budget is 12 GiB, with at most 1 entry per original source pack, regardless of optimizer profile. Older entries are removed after a new result is committed or during housekeeping; an in-use entry may remain until it can be safely removed. Entries unused for 30 days, and failure markers that old, are removed.
 
-The UI can clear this store with "Clear optimized mods cache" (IPC `clearWorkshopOptimizerCache`). Earlier versions kept this cache under `<userData>`; the Rust `workshop_optimizer_cache_remove_legacy` command checks for that leftover and removes it once per app run. The TypeScript main adapter keeps the pure report-path formatting used by the report-open IPC.
+The UI can clear this store with "Clear optimized mods cache" (IPC `clearWorkshopOptimizerCache`). Earlier versions kept this cache under `<userData>`; the Rust `workshop_optimizer_cache_remove_legacy` command checks for that leftover and removes it once per app run. Rust writes and validates `workshop-optimizer-last-run.json`; `workshop_optimizer_run_report_load` returns the validated raw JSON for main to parse and forward. The TypeScript main adapter keeps the report-path formatting used by the report-open IPC.
 
 Related files in `<userData>`:
 

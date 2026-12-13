@@ -7,8 +7,11 @@ import {
   type BackgroundPass,
   type BackgroundStatus,
   BackgroundOptimizer,
-} from "../src/workshopModOptimizer/background";
-import { type HostChildProcess, runHost } from "./helpers/legacyOptimizer/hostRunner";
+} from "./helpers/legacyOptimizerBackground/background";
+import {
+  type HostChildProcess,
+  runHost,
+} from "./helpers/legacyOptimizer/hostRunner";
 import type {
   WorkshopStagingOptimizerContext,
   WorkshopStagingOptimizerMod,
@@ -92,18 +95,6 @@ describe("background optimizer", () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
 
-  it("plans 60 seconds after the last change and restarts the wait on a new change", async () => {
-    const h = makeHarness(() => []);
-    h.background.notifyChange("one");
-    await vi.advanceTimersByTimeAsync(59_000);
-    expect(h.planCalls).toEqual([]);
-    h.background.notifyChange("two");
-    await vi.advanceTimersByTimeAsync(59_000);
-    expect(h.planCalls).toEqual([]);
-    await vi.advanceTimersByTimeAsync(1_500);
-    expect(h.planCalls).toEqual(["two"]);
-  });
-
   it("runs the jobs one at a time, reports progress and logs each one", async () => {
     const h = makeHarness(() => ["a.pack", "b.pack"]);
     h.background.notifyChange("s");
@@ -125,77 +116,6 @@ describe("background optimizer", () => {
     await h.background.idle();
     expect(h.background.getStatus().state).toBe("idle");
     expect(h.logs.filter((line) => /: ready$/.test(line))).toEqual(["a.pack: ready", "b.pack: ready"]);
-  });
-
-  it("a change during a job stops it and replans after the debounce", async () => {
-    const h = makeHarness(() => ["a.pack"]);
-    h.background.notifyChange("first");
-    await vi.advanceTimersByTimeAsync(61_000);
-    await flush();
-    const signal = h.signalOf("a.pack")!;
-    expect(signal.aborted).toBe(false);
-
-    h.background.notifyChange("second");
-    await flush();
-    expect(signal.aborted).toBe(true);
-    expect(h.planCalls).toEqual(["first"]);
-    await vi.advanceTimersByTimeAsync(61_000);
-    await flush();
-    expect(h.planCalls).toEqual(["first", "second"]);
-  });
-
-  it("pauses while the game runs and plans again after it exits", async () => {
-    const h = makeHarness(() => ["a.pack"]);
-    h.background.notifyChange("s");
-    await vi.advanceTimersByTimeAsync(61_000);
-    await flush();
-    const signal = h.signalOf("a.pack")!;
-
-    h.setGameRunning(true);
-    await flush();
-    expect(signal.aborted).toBe(true);
-    expect(h.background.getStatus().state).toBe("paused");
-    await vi.advanceTimersByTimeAsync(120_000);
-    expect(h.planCalls).toEqual(["s"]);
-
-    h.setGameRunning(false);
-    await vi.advanceTimersByTimeAsync(16_000);
-    await flush();
-    expect(h.planCalls).toEqual(["s", "s"]);
-  });
-
-  it("does not start while the game is running", async () => {
-    const h = makeHarness(() => ["a.pack"]);
-    h.setGameRunning(true);
-    h.background.notifyChange("s");
-    await vi.advanceTimersByTimeAsync(61_000);
-    expect(h.planCalls).toEqual([]);
-    // Nothing was planned, so no work is known to be waiting: no "paused" notice.
-    expect(h.background.getStatus().state).toBe("idle");
-  });
-
-  it("does not report paused when the game starts with every mod already optimized", async () => {
-    const h = makeHarness(() => []);
-    h.background.notifyChange("s");
-    await vi.advanceTimersByTimeAsync(61_000);
-    await h.background.idle();
-    expect(h.background.getStatus().state).toBe("idle");
-
-    h.setGameRunning(true);
-    expect(h.background.getStatus().state).toBe("idle");
-    expect(h.statuses.some((status) => status.state === "paused")).toBe(false);
-  });
-
-  it("does not report paused when the game starts during the debounce", async () => {
-    const h = makeHarness(() => ["a.pack"]);
-    h.background.notifyChange("s");
-    await vi.advanceTimersByTimeAsync(10_000);
-    h.setGameRunning(true);
-    expect(h.background.getStatus().state).toBe("idle");
-    h.setGameRunning(false);
-    await vi.advanceTimersByTimeAsync(16_000);
-    await flush();
-    expect(h.planCalls).toEqual(["s"]);
   });
 
   it("runNow() reports when every mod was optimized already", async () => {
@@ -282,18 +202,10 @@ describe("background optimizer", () => {
     expect(h.background.getStatus().upToDate).toBe(false);
     h.finish("a.pack");
     await h.background.idle();
-    expect(h.background.getStatus()).toMatchObject({ state: "idle", upToDate: true });
-  });
-
-  it("keeps up to date across the game starting and exiting", async () => {
-    const h = makeHarness(() => []);
-    h.background.notifyChange("s");
-    await vi.advanceTimersByTimeAsync(61_000);
-    await h.background.idle();
-    h.setGameRunning(true);
-    expect(h.background.getStatus().upToDate).toBe(true);
-    h.setGameRunning(false);
-    expect(h.background.getStatus()).toMatchObject({ state: "waiting", upToDate: true });
+    expect(h.background.getStatus()).toMatchObject({
+      state: "idle",
+      upToDate: true,
+    });
   });
 
   it("is not up to date when a job was stopped", async () => {

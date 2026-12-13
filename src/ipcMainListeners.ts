@@ -397,36 +397,30 @@ import {
   createCompatProgressListener,
   emptyPackCollisions,
 } from "./backend/compatCheck";
-import { buildOptimizerLaunchLog } from "./workshopModOptimizer/logFormat";
-import { packHasOptimizableVisuals } from "./workshopModOptimizer/runtime";
-import {
-  type CustomFolderStaging,
-  comparableDirectory,
-  selectCustomFolderStaging,
-} from "./workshopModOptimizer/stagingSelection";
 import {
   type BackgroundModsPayload,
   getOptimizerBackground,
   initOptimizerBackground,
-  setOptimizerForegroundRun,
   optimizerGameChanged,
   optimizerPackChanged,
   updateOptimizerBackground,
 } from "./workshopModOptimizer/backgroundRuntime";
 import {
-  computeNativeGameIdentity as computeGameIdentity,
   createWorkshopModOptimizer,
   getWorkshopOptimizerCache,
-  formatOptimizerHousekeepingLine,
   isWorkshopOptimizerNativeAvailable,
   removeLegacyOptimizerCacheOnce,
   resetWorkshopOptimizerSessions,
 } from "./workshopModOptimizer/runtime";
-import { formatSavedBytes, totalOptimizations } from "./workshopModOptimizer/summary";
-import { type OptimizerRunReport, buildOptimizerRunReport } from "./workshopModOptimizer/runReport";
-import { loadOptimizerRunReport, saveOptimizerRunReport } from "./workshopModOptimizer/runReportStore";
-import { scheduleStartupHousekeeping } from "./workshopModOptimizer/housekeepingSchedule";
-import { findGameProcessIds, terminateGameProcess } from "./utility/gameProcess";
+import {
+  formatSavedBytes,
+  totalOptimizations,
+} from "./workshopModOptimizer/summary";
+import { type OptimizerRunReport } from "./workshopModOptimizer/runReport";
+import {
+  findGameProcessIds,
+  terminateGameProcess,
+} from "./utility/gameProcess";
 import { packFileContains } from "./utility/packSearch";
 import steamCollectionScript from "./utility/steamCollectionScript";
 import {
@@ -630,12 +624,20 @@ interface ActiveWorkshopStagingRun {
   skipOptimizationController: AbortController;
   canceled: boolean;
   lastProgress: WorkshopStagingProgress;
+  source?: "launch" | "optimizer";
+  preemptedByLaunch?: boolean;
 }
 /** Set while a user-started "Optimize now" run reports through the launch progress card. */
 let foregroundOptimizerStatus:
-  | ((status: import("./workshopModOptimizer/background").BackgroundStatus) => void)
-  | undefined;
+  ((status: import("./backend/bindings").BackgroundStatus) => void) | undefined;
 let activeWorkshopStagingRun: ActiveWorkshopStagingRun | undefined;
+type CustomFolderStaging = {
+  mods: Array<{ path: string }>;
+  stagedDirectories: Set<string>;
+  folderReasons: Map<string, string>;
+};
+const comparableDirectory = (directory: string) =>
+  nodePath.resolve(directory).toLowerCase();
 interface GlobalSearchRunState {
   canceled: boolean;
   /** The `global_search` request id the backend run is cancelled by. */
@@ -2121,6 +2123,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
 
   const activateGameForScan = (game: SupportedGames) => {
     appData.currentGame = game;
+    optimizerGameChanged();
     setMainLoadOrderRules(appData.gameToConfig[game]);
     initializeAllSchemaForGame(game);
   };
@@ -5431,8 +5434,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           : undefined,
       );
     } finally {
-      const contentFolder = appData.gamesToGameFolderPaths[appData.currentGame].contentFolder;
-      const gamePath = appData.gamesToGameFolderPaths[appData.currentGame].gamePath;
+      const contentFolder =
+        appData.gamesToGameFolderPaths[appData.currentGame].contentFolder;
+      const gamePath =
+        appData.gamesToGameFolderPaths[appData.currentGame].gamePath;
+      optimizerGameChanged();
       console.log("SENDING setAppFolderPaths", gamePath, contentFolder);
       mainWindow?.webContents.send("setAppFolderPaths", {
         ...appData.gamesToGameFolderPaths[appData.currentGame],
@@ -9664,92 +9670,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.handle("getDataFolder", async (event) => {
     return appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
   });
-  const logOptimizerOutcomes = ({
-    mods,
-    realDataPackNames,
-    stagedCustomFolders,
-    optimizer,
-    result,
-    userSkipped,
-  }: {
-    mods: Mod[];
-    realDataPackNames: Set<string>;
-    stagedCustomFolders: CustomFolderStaging | undefined;
-    optimizer: NonNullable<ReturnType<typeof createWorkshopModOptimizer>>;
-    result: { optimizerResults: WorkshopStagingOptimizerOutcome[] };
-    userSkipped: boolean;
-  }) => {
-    for (const line of buildOptimizerLaunchLog({
-      mods: mods.map((mod) => ({
-        name: mod.name,
-        path: mod.path,
-        modDirectory: mod.modDirectory,
-        sourceKind: getModSourceKind(mod),
-        isInModding: mod.isInModding,
-      })),
-      dataPackNames: realDataPackNames,
-      stagedDirectories: stagedCustomFolders?.stagedDirectories ?? new Set<string>(),
-      comparableDirectory,
-      recordFor: (path) => optimizer.getRecord(path),
-      outcomes: result.optimizerResults,
-      userSkipped,
-    })) {
-      console.log(line);
-    }
-  };
-  /** Keeps the per-mod results of this launch for the "Optimizer results" window. */
-  const saveOptimizerRunResults = async ({
-    mods,
-    realDataPackNames,
-    stagedCustomFolders,
-    optimizer,
-    result,
-    userSkipped,
-  }: Parameters<typeof logOptimizerOutcomes>[0]) => {
-    const report = buildOptimizerRunReport({
-      game: appData.currentGame,
-      mods: mods.map((mod) => ({
-        name: mod.name,
-        humanName: mod.humanName,
-        path: mod.path,
-        modDirectory: mod.modDirectory,
-        sourceKind: getModSourceKind(mod),
-        isInModding: mod.isInModding,
-      })),
-      dataPackNames: realDataPackNames,
-      stagedDirectories: stagedCustomFolders?.stagedDirectories ?? new Set<string>(),
-      comparableDirectory,
-      recordFor: (path) => optimizer.getRecord(path),
-      outcomes: result.optimizerResults,
-      userSkipped,
-    });
-    lastOptimizerRunReport = report;
-    mainWindow?.webContents.send("workshopOptimizerRunReport", report);
-    try {
-      await saveOptimizerRunReport(app.getPath("userData"), report);
-    } catch (error) {
-      console.warn("Could not save the optimizer results report:", error);
-    }
-  };
-  /** The savings of the launch's optimized mods: one log line, and one short line under the Optimize option. */
-  const reportOptimizerSummary = (outcomes: WorkshopStagingOptimizerOutcome[]) => {
-    const totals = totalOptimizations(
-      outcomes
-        .filter((outcome) => outcome.status === "optimized" || outcome.status === "restored")
-        .map((outcome) => outcome.summary),
+  const getRealDataPackNames = async (
+    dataFolder: string,
+  ): Promise<Set<string>> => {
+    const names = new Set(
+      appData.allMods
+        .filter((mod) => mod.isInData)
+        .map((mod) => mod.name.toLowerCase()),
     );
-    if (!totals) return;
-    const text = i18n.t("optimizerSummaryLine", {
-      count: totals.mods,
-      size: formatSavedBytes(totals.savedBytes),
-      draws: Math.round(totals.drawCalls),
-    });
-    console.log(`Optimizer: ${text}`);
-    lastOptimizerRunText = text;
-    mainWindow?.webContents.send("workshopOptimizerLastRun", text);
-  };
-  const getRealDataPackNames = async (dataFolder: string): Promise<Set<string>> => {
-    const names = new Set(appData.allMods.filter((mod) => mod.isInData).map((mod) => mod.name.toLowerCase()));
     const collectPackNames = async (folderPath: string) => {
       try {
         const entries = await fs.promises.readdir(folderPath, { withFileTypes: true });
@@ -9764,34 +9692,32 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     await collectPackNames(nodePath.join(dataFolder, "modding"));
     return names;
   };
-  /** The optimizer cache is in use by a launch, a background job or a running game. */
-  const isOptimizerCacheBusy = () =>
-    !!activeWorkshopStagingRun || appData.isWH3Running || getOptimizerBackground()?.getStatus().state === "running";
-  let housekeepingRunning = false;
-  /**
-   * Keeps the optimizer cache bounded through the Rust backend. Fire and forget: it never
-   * blocks startup or the UI, never runs while the cache is in use, and never throws.
-   */
-  const runOptimizerHousekeeping = async (afterJob = false): Promise<void> => {
-    if (!isWorkshopOptimizerNativeAvailable()) return;
-    if (housekeepingRunning || (!afterJob && isOptimizerCacheBusy())) return;
-    const gamePath = appData.gamesToGameFolderPaths[appData.currentGame]?.gamePath;
-    if (!gamePath || appData.currentGame !== "wh3" || !fs.existsSync(gamePath)) return;
-    housekeepingRunning = true;
-    try {
-      const cache = getWorkshopOptimizerCache(gamePath);
-      if (!fs.existsSync(cache.root)) return;
-      const line = formatOptimizerHousekeepingLine(await cache.housekeep());
-      if (line) console.log(line);
-    } catch (error) {
-      console.warn("Optimizer cache housekeeping failed:", error);
-    } finally {
-      housekeepingRunning = false;
-    }
+  const isOptimizerCacheBusy = (status?: import("./backend/bindings").BackgroundStatus) =>
+    !!activeWorkshopStagingRun ||
+    appData.isWH3Running ||
+    (status ?? getOptimizerBackground()?.getStatus())?.state === "running";
+  const reportOptimizerSummary = (
+    outcomes: WorkshopStagingOptimizerOutcome[],
+  ) => {
+    const totals = totalOptimizations(
+      outcomes
+        .filter(
+          (outcome) =>
+            outcome.status === "optimized" || outcome.status === "restored",
+        )
+        .map((outcome) => outcome.summary),
+    );
+    if (!totals) return;
+    const text = i18n.t("optimizerSummaryLine", {
+      count: totals.mods,
+      size: formatSavedBytes(totals.savedBytes),
+      draws: Math.round(totals.drawCalls),
+    });
+    console.log(`Optimizer: ${text}`);
+    lastOptimizerRunText = text;
+    mainWindow?.webContents.send("workshopOptimizerLastRun", text);
   };
   initOptimizerBackground({
-    afterJob: () => runOptimizerHousekeeping(true),
-    getDataPackNames: getRealDataPackNames,
     sendStatus: (status) => {
       mainWindow?.webContents.send("workshopOptimizerBackgroundStatus", status);
       foregroundOptimizerStatus?.(status);
@@ -9799,29 +9725,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     onRunReport: (report) => {
       lastOptimizerRunReport = report;
       mainWindow?.webContents.send("workshopOptimizerRunReport", report);
-      saveOptimizerRunReport(app.getPath("userData"), report).catch((error) =>
-        console.warn("Could not save the optimizer results report:", error),
-      );
     },
   });
-  // A game patch changes the packs every cached result was made against: replan when the identity of the
-  // game's packs changes.
-  let lastGameIdentity: string | undefined;
-  const checkGameIdentity = async () => {
-    if (!isWorkshopOptimizerNativeAvailable()) return;
-    try {
-      const identity = await computeGameIdentity();
-      if (lastGameIdentity !== undefined && identity !== lastGameIdentity) optimizerGameChanged();
-      lastGameIdentity = identity;
-    } catch {
-      // The game folder may not be configured yet.
-    }
-  };
-  void checkGameIdentity();
   void removeLegacyOptimizerCacheOnce();
-  // Once, a little after startup, off the startup path.
-  scheduleStartupHousekeeping(() => runOptimizerHousekeeping());
-  setInterval(() => void checkGameIdentity(), 10 * 60 * 1000).unref();
   ipcMain.on(
     "startGame",
     async (
@@ -9833,6 +9739,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       requestedRunId?: string,
     ) => {
       const reportLaunchOutcome = beginGameLaunch();
+      const optimizerBackground = getOptimizerBackground();
+      let backgroundStagingActive = false;
+      let backgroundLaunchActive = false;
       let lastLaunchErrorMessage: string | undefined;
       // Before anything is written or staged: a second launch must not rewrite the mod list under a running game.
       const alreadyRunningMessage = await checkGameNotRunning({
@@ -9866,6 +9775,22 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           : randomUUID()
         : undefined;
 
+      const takeoverEligible =
+        requestedWorkshopStaging &&
+        appData.currentGame === "wh3" &&
+        startGameOptions?.workshopModStagingMode === "copy" &&
+        startGameOptions?.optimizeWorkshopModsOnStart === true;
+      if (
+        takeoverEligible &&
+        activeWorkshopStagingRun?.source === "optimizer"
+      ) {
+        // The launch optimizer takes over the native join slot. Let its open command preempt the pass; aborting the
+        // old UI controller here would also send a scheduler cancel and could stop the launch job.
+        activeWorkshopStagingRun.canceled = true;
+        activeWorkshopStagingRun.preemptedByLaunch = true;
+        activeWorkshopStagingRun = undefined;
+        foregroundOptimizerStatus = undefined;
+      }
       if (requestedWorkshopStaging && activeWorkshopStagingRun) {
         sendWorkshopStagingProgress(event.sender, {
           runId: runId || randomUUID(),
@@ -9888,6 +9813,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             skipOptimizationController: new AbortController(),
             canceled: false,
             lastProgress: { phase: "planning", current: 0, total: 0 },
+            source: "launch",
           }
         : undefined;
       if (workshopStagingRun) {
@@ -10016,45 +9942,55 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         let stagedCustomFolders: CustomFolderStaging | undefined;
         if (workshopModStagingMode !== "disabled") {
           throwIfWorkshopStagingCanceled();
+          await optimizerBackground?.setStagingActive(true);
+          backgroundStagingActive = !!optimizerBackground;
+          if (workshopOptimizer) {
+            await optimizerBackground?.setLaunchActive(true);
+            backgroundLaunchActive = !!optimizerBackground;
+          }
           realDataPackNames = await getRealDataPackNames(dataFolder);
           stagedGamePath = gamePath;
           if (workshopOptimizer) {
-            stagedCustomFolders = await selectCustomFolderStaging({
-              mods: sortedMods.map((mod) => ({
-                name: mod.name,
-                path: mod.path,
-                modDirectory: mod.modDirectory,
-                sourceKind: getModSourceKind(mod),
-                isInModding: mod.isInModding,
-              })),
-              dataPackNames: realDataPackNames,
-              hasVisualAssets: packHasOptimizableVisuals,
-              listPackNames: async (directory) => {
-                try {
-                  return new Set(
-                    (await fs.promises.readdir(directory))
-                      .filter((name) => name.toLowerCase().endsWith(".pack"))
-                      .map((name) => name.toLowerCase()),
-                  );
-                } catch {
-                  return new Set<string>();
-                }
-              },
-            });
-            for (const [directory, reason] of stagedCustomFolders.folderReasons) {
+            const selection =
+              await createMainCommands().workshopOptimizerSelectCustomFolders({
+                mods: sortedMods.map((mod) => ({
+                  name: mod.name,
+                  path: mod.path,
+                  modDirectory: mod.modDirectory,
+                  sourceKind: getModSourceKind(mod),
+                  isInModding: mod.isInModding,
+                  isInData: mod.isInData,
+                  humanName: mod.humanName,
+                  workshopId: mod.workshopId ?? null,
+                  reqModIdToName: mod.reqModIdToName ?? null,
+                  dependencyPacks: mod.dependencyPacks ?? null,
+                })),
+                dataPackNames: [...realDataPackNames],
+              });
+            stagedCustomFolders = {
+              mods: selection.mods,
+              stagedDirectories: new Set(selection.stagedDirectories),
+              folderReasons: new Map(selection.folderReasons),
+            };
+            for (const [
+              directory,
+              reason,
+            ] of stagedCustomFolders.folderReasons) {
               console.log(
                 `Optimizer: custom folder ${directory} is staged this launch (${reason}); its line is dropped.`,
               );
             }
           }
-          const stagedCustomPaths = new Set(stagedCustomFolders?.mods.map((mod) => mod.path) ?? []);
-          const background = getOptimizerBackground();
-          if (workshopOptimizer) background?.setLaunchActive(true);
+          const stagedCustomPaths = new Set(
+            stagedCustomFolders?.mods.map((mod) => mod.path) ?? [],
+          );
+          let optimizerOpened = false;
           try {
             const optimizerHandle =
               workshopOptimizer && (await workshopOptimizer.openForStaging())
                 ? workshopOptimizer.backendHandleId
                 : undefined;
+            optimizerOpened = !!optimizerHandle;
             workshopStagingResult = await stageWorkshopMods({
               gameFolder: gamePath,
               dataFolder,
@@ -10074,8 +10010,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               onProgress: (progress) => reportStagingProgress(progress),
             });
           } finally {
-            if (workshopOptimizer) background?.setLaunchActive(false);
-            await workshopOptimizer?.close().catch((error) => console.warn("Could not close the workshop optimizer session:", error));
+            await workshopOptimizer
+              ?.close()
+              .catch((error) =>
+                console.warn(
+                  "Could not close the workshop optimizer session:",
+                  error,
+                ),
+              );
           }
           for (const warning of workshopOptimizer?.warnings ?? []) {
             workshopStagingResult.compressionWarnings.push(warning);
@@ -10098,16 +10040,43 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             await optimizerCache.evict().catch((error) => console.warn("Optimizer cache eviction failed:", error));
           }
           if (workshopOptimizer) {
-            const optimizerLogInput = {
-              mods: sortedMods,
-              realDataPackNames,
-              stagedCustomFolders,
-              optimizer: workshopOptimizer,
-              result: workshopStagingResult,
-              userSkipped: workshopStagingRun?.skipOptimizationController.signal.aborted === true,
-            };
-            logOptimizerOutcomes(optimizerLogInput);
-            await saveOptimizerRunResults(optimizerLogInput);
+            await createMainCommands().workshopOptimizerLaunchReport({
+              game: appData.currentGame,
+              userDataDir: app.getPath("userData"),
+              mods: sortedMods.map((mod) => ({
+                name: mod.name,
+                humanName: mod.humanName ?? null,
+                path: mod.path,
+                modDirectory: mod.modDirectory,
+                sourceKind: getModSourceKind(mod),
+                isInModding: mod.isInModding,
+                isInData: mod.isInData,
+                workshopId: mod.workshopId ?? null,
+                reqModIdToName: mod.reqModIdToName ?? null,
+                dependencyPacks: mod.dependencyPacks ?? null,
+              })),
+              dataPackNames: [...realDataPackNames],
+              stagedDirectories: [
+                ...(stagedCustomFolders?.stagedDirectories ??
+                  new Set<string>()),
+              ],
+              records: sortedMods
+                .map((mod) => workshopOptimizer.getRecord(mod.path))
+                .filter((record) => record !== undefined),
+              outcomes: workshopStagingResult.optimizerResults.map(
+                (outcome) => ({
+                  name: outcome.name,
+                  status: outcome.status,
+                  message: outcome.message ?? null,
+                  summary: outcome.summary ?? null,
+                  placement: outcome.placement ?? null,
+                  placementReason: outcome.placementReason ?? null,
+                }),
+              ),
+              userSkipped:
+                workshopStagingRun?.skipOptimizationController.signal
+                  .aborted === true,
+            });
             reportOptimizerSummary(workshopStagingResult.optimizerResults);
           } else if (startGameOptions.optimizeWorkshopModsOnStart === true) {
             console.log(
@@ -10131,9 +10100,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             "complete",
             { stage: "complete", percent: 100, detail: "Workshop mods ready" },
           );
-          if (activeWorkshopStagingRun === workshopStagingRun) activeWorkshopStagingRun = undefined;
-          if (workshopOptimizer) setTimeout(() => void runOptimizerHousekeeping(), 2000).unref();
-          stagedWorkshopModNames = new Set(workshopStagingResult.stagedModNames.map((name) => name.toLowerCase()));
+          if (optimizerOpened)
+            await optimizerBackground?.stagingCompleted(true);
+          stagedWorkshopModNames = new Set(
+            workshopStagingResult.stagedModNames.map((name) =>
+              name.toLowerCase(),
+            ),
+          );
           log(
             `Prepared ${stagedWorkshopModNames.size} Workshop mod(s) in ${workshopStagingResult.destinationPath}; ` +
               `${workshopStagingResult.changedEntries.length} changed entr${
@@ -10150,6 +10123,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               startTime: Date.now(),
             } as Toast);
           }
+          if (backgroundLaunchActive) {
+            await optimizerBackground?.setLaunchActive(false);
+            backgroundLaunchActive = false;
+          }
+          if (backgroundStagingActive) {
+            await optimizerBackground?.setStagingActive(false);
+            backgroundStagingActive = false;
+          }
+          if (activeWorkshopStagingRun === workshopStagingRun)
+            activeWorkshopStagingRun = undefined;
         }
         const moddingFolderPacks = await createModdingFolderPacks(
           nodePath.join(dataFolder, "modding"),
@@ -11076,7 +11059,24 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           } else console.log(e);
         }
       } finally {
-        for (const handle of [nativePatchContributionsHandle, nativePatchPlanHandle]) {
+        if (backgroundLaunchActive) {
+          await optimizerBackground
+            ?.setLaunchActive(false)
+            .catch((error) =>
+              console.warn("Could not release optimizer launch state:", error),
+            );
+        }
+        if (backgroundStagingActive) {
+          await optimizerBackground
+            ?.setStagingActive(false)
+            .catch((error) =>
+              console.warn("Could not release optimizer staging state:", error),
+            );
+        }
+        for (const handle of [
+          nativePatchContributionsHandle,
+          nativePatchPlanHandle,
+        ]) {
           if (!handle) continue;
           try {
             await discardNativePatchHandle(handle);
@@ -11147,21 +11147,32 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
   });
   ipcMain.handle("getWorkshopOptimizerRunReport", async () => {
-    lastOptimizerRunReport ??= await loadOptimizerRunReport(app.getPath("userData"));
+    if (!lastOptimizerRunReport && isWorkshopOptimizerNativeAvailable()) {
+      const reportJson =
+        await createMainCommands().workshopOptimizerRunReportLoad({
+          userDataDir: app.getPath("userData"),
+        });
+      lastOptimizerRunReport = reportJson
+        ? (JSON.parse(reportJson) as OptimizerRunReport)
+        : undefined;
+    }
     return lastOptimizerRunReport;
   });
   ipcMain.handle("clearWorkshopOptimizerCache", async (_event, options?: { stopBackground?: boolean }) => {
-    // Leaving copy mode: the background has nothing to do any more, wait until its job has really ended.
-    if (options?.stopBackground) await getOptimizerBackground()?.stop();
-    // A launch or a background job is reading from and writing to this folder, and a running game may
-    // have staged packs open that are hard links of its entries.
-    if (isOptimizerCacheBusy()) {
-      return { success: false, code: "STAGING_ACTIVE", error: i18n.t("workshopOptimizerCacheBusy") };
-    }
     try {
+      // Leaving copy mode: the background has nothing to do any more, wait until its job has really ended.
+      if (options?.stopBackground) await getOptimizerBackground()?.stop();
+      const optimizerStatus = isWorkshopOptimizerNativeAvailable()
+        ? (await createMainCommands().workshopOptimizerBackgroundStatus(null)).status
+        : undefined;
+      // A launch or a background job is reading from and writing to this folder, and a running game may
+      // have staged packs open that are hard links of its entries.
+      if (isOptimizerCacheBusy(optimizerStatus)) {
+        return { success: false, code: "STAGING_ACTIVE", error: i18n.t("workshopOptimizerCacheBusy") };
+      }
       const gamePath = getCurrentGamePath();
       if (gamePath) await getWorkshopOptimizerCache(gamePath).clear();
-      getOptimizerBackground()?.markStale();
+      await getOptimizerBackground()?.markStale();
       lastOptimizerRunText = undefined;
       return { success: true };
     } catch (error) {
@@ -11197,8 +11208,15 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       },
     ) => {
       const gamePath = getCurrentGamePath();
-      const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
-      if (!gamePath || !dataFolder) return;
+      const dataFolder =
+        appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
+      if (!gamePath || !dataFolder) {
+        updateOptimizerBackground(undefined, {
+          ...settings,
+          currentGame: appData.currentGame,
+        });
+        return;
+      }
       const payload: BackgroundModsPayload = {
         gamePath,
         dataFolder,
@@ -11207,19 +11225,23 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           typeof settings.compressRigidModels === "boolean" ? settings.compressRigidModels : undefined,
         mods: sortByNameAndLoadOrder(enabledMods.filter((mod) => mod.isEnabled)).map((mod) => ({
           name: mod.name,
+          humanName: mod.humanName,
           path: mod.path,
           modDirectory: mod.modDirectory,
           sourceKind: getModSourceKind(mod),
           isInModding: mod.isInModding,
-          workshopId: mod.workshopId,
-          reqModIdToName: mod.reqModIdToName,
-          dependencyPacks: mod.dependencyPacks,
+          isInData: mod.isInData,
+          workshopId: mod.workshopId ?? null,
+          reqModIdToName: mod.reqModIdToName ?? null,
+          dependencyPacks: mod.dependencyPacks ?? null,
         })),
       };
       updateOptimizerBackground(payload, { ...settings, currentGame: appData.currentGame });
     },
   );
-  ipcMain.on("cancelWorkshopOptimizerBackground", () => getOptimizerBackground()?.cancel());
+  ipcMain.on("cancelWorkshopOptimizerBackground", () => {
+    void getOptimizerBackground()?.cancel();
+  });
   ipcMain.on("runWorkshopOptimizerBackgroundNow", async (event) => {
     // Runs like the optimization of a game launch: the launch progress card shows it and can cancel it.
     if (activeWorkshopStagingRun) return;
@@ -11232,9 +11254,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       skipOptimizationController: new AbortController(),
       canceled: false,
       lastProgress: { phase: "planning", current: 0, total: 0 },
+      source: "optimizer",
     };
     activeWorkshopStagingRun = run;
-    run.controller.signal.addEventListener("abort", () => background.cancel(), { once: true });
+    run.controller.signal.addEventListener(
+      "abort",
+      () => {
+        void background.cancel();
+      },
+      { once: true },
+    );
     const send = (
       status: "running" | "complete" | "cancelled" | "failed",
       overrides: Partial<WorkshopModStagingProgressEvent> = {},
@@ -11245,26 +11274,38 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         stage: "optimizing",
         ...overrides,
       } as WorkshopModStagingProgressEvent);
-    send("running", { stage: "preparing", completedMods: 0, totalMods: 0, detail: "Preparing…" });
-    foregroundOptimizerStatus = (status) => {
+    send("running", {
+      stage: "preparing",
+      completedMods: 0,
+      totalMods: 0,
+      detail: "Preparing…",
+    });
+    const reportForegroundStatus = (
+      status: import("./backend/bindings").BackgroundStatus,
+    ) => {
       if (run.canceled || status.state !== "running") return;
       send("running", {
         percent: status.total > 0 ? Math.round(((status.done + (status.fraction ?? 0)) / status.total) * 100) : 0,
         completedMods: status.done,
         totalMods: status.total,
-        currentMod: status.currentMod,
+        currentMod: status.currentMod ?? undefined,
       });
     };
-    setOptimizerForegroundRun(true);
+    foregroundOptimizerStatus = reportForegroundStatus;
     let outcome: Awaited<ReturnType<typeof background.runNow>> | undefined;
     try {
-      outcome = await background.runNow();
+      outcome = await background.runNow(true);
     } finally {
-      setOptimizerForegroundRun(false);
-      foregroundOptimizerStatus = undefined;
-      if (activeWorkshopStagingRun === run) activeWorkshopStagingRun = undefined;
-      send(run.canceled ? "cancelled" : "complete", { stage: run.canceled ? "cleaning" : "complete", percent: 100 });
+      if (foregroundOptimizerStatus === reportForegroundStatus)
+        foregroundOptimizerStatus = undefined;
+      if (activeWorkshopStagingRun === run)
+        activeWorkshopStagingRun = undefined;
+      send(run.canceled ? "cancelled" : "complete", {
+        stage: run.canceled ? "cleaning" : "complete",
+        percent: 100,
+      });
     }
+    if (run.preemptedByLaunch) return;
     if (outcome !== "nothingToDo") return;
     mainWindow?.webContents.send("addToast", {
       type: "info",
@@ -11277,7 +11318,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   registerGameLogIpc(mainWindow);
   // Rust backend commands: lazy, so startup does not load the addon for this.
   registerBackendIpc();
-  ipcMain.handle("getWorkshopOptimizerBackgroundStatus", () => getOptimizerBackground()?.getStatus());
+  ipcMain.handle("getWorkshopOptimizerBackgroundStatus", async () => {
+    if (!isWorkshopOptimizerNativeAvailable()) return undefined;
+    return (await createMainCommands().workshopOptimizerBackgroundStatus(null))
+      .status;
+  });
   ipcMain.on("cancelWorkshopModStaging", (event, requestedRunId?: string) => {
     const run = activeWorkshopStagingRun;
     if (!run || run.senderId !== event.sender.id) return;

@@ -2,7 +2,7 @@ import type {
   WorkshopStagingOptimizerMod,
   WorkshopStagingOptimizerProgress,
 } from "../legacyStaging/workshopModStaging";
-import type { OptimizerModRecord } from "../../../src/workshopModOptimizer/logFormat";
+import type { OptimizerModRecord } from "../legacyOptimizerBackground/logFormat";
 import type { WorkshopOptimizerOptions } from "../../../src/workshopModOptimizer/options";
 
 /**
@@ -120,7 +120,10 @@ export interface OptimizerBackendCommands {
     },
   ): Promise<OptimizerProduceResult>;
   /** `workshop_optimizer_close`: returns what the adapter mirrors for `getRecord` and `warnings`. */
-  close(handleId: string): Promise<{ records: Record<string, OptimizerModRecord>; warnings: string[] }>;
+  close(handleId: string): Promise<{
+    records: Record<string, OptimizerModRecord>;
+    warnings: string[];
+  }>;
   /** `workshop_optimizer_reset` (beside `resetVisualsSessions`, D-RESET-RULE). */
   reset(): Promise<void>;
 

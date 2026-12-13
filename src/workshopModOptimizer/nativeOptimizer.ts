@@ -127,8 +127,11 @@ export class NativeWorkshopOptimizer implements WorkshopStagingOptimizer {
   private readonly handleId = randomUUID();
   private opened = false;
   private closed = false;
-  private readonly records = new Map<string, import("./logFormat").OptimizerModRecord>();
-  private readonly planIds = new WeakMap<WorkshopStagingOptimizerPlan, string>();
+  private readonly records = new Map<string, OptimizerModRecord>();
+  private readonly planIds = new WeakMap<
+    WorkshopStagingOptimizerPlan,
+    string
+  >();
   private readonly commands: Commands;
   private readonly nativeAvailable: boolean;
   private readonly cancelRequest?: (requestId: string) => void;
@@ -158,14 +161,20 @@ export class NativeWorkshopOptimizer implements WorkshopStagingOptimizer {
   private record(value: OptimizerModRecord | null | undefined) {
     if (!value?.path) return;
     this.records.set(comparable(value.path), {
-      keyKind: value.keyKind as import("./logFormat").OptimizerModRecord["keyKind"],
+      path: value.path,
+      keyKind: value.keyKind,
       probeSeconds: value.probeSeconds ?? undefined,
       probeBatchSize: value.probeBatchSize ?? undefined,
       joinedBackground: value.joinedBackground ?? undefined,
-      relevantConsumers: value.relevantConsumers,
+      relevantConsumers: value.relevantConsumers ?? [],
       probeError: value.probeError ?? undefined,
-      skipReason: value.skipReason as import("./logFormat").OptimizerModRecord["skipReason"],
-      failureMarker: value.failureMarker ? { message: value.failureMarker.message, createdAt: value.failureMarker.createdAt ?? 0 } : undefined,
+      skipReason: value.skipReason,
+      failureMarker: value.failureMarker
+        ? {
+            message: value.failureMarker.message,
+            createdAt: value.failureMarker.createdAt ?? 0,
+          }
+        : undefined,
       seconds: value.seconds ?? undefined,
       exitCode: value.exitCode,
       hostLogPath: value.hostLogPath ?? undefined,
@@ -177,8 +186,15 @@ export class NativeWorkshopOptimizer implements WorkshopStagingOptimizer {
   }
 
   private unavailable(path?: string) {
-    this.addWarnings(["The optimizer session is no longer available; plain copies are used."]);
-    if (path) this.records.set(comparable(path), { skipReason: "host-unavailable" });
+    this.addWarnings([
+      "The optimizer session is no longer available; plain copies are used.",
+    ]);
+    if (path)
+      this.records.set(comparable(path), {
+        path,
+        relevantConsumers: [],
+        skipReason: "host-unavailable",
+      });
   }
 
   private async open() {

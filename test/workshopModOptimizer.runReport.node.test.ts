@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { buildOptimizerRunReport, totalOptimizerRun } from "../src/workshopModOptimizer/runReport";
+import {
+  buildOptimizerRunReport,
+  totalOptimizerRun,
+} from "./helpers/legacyOptimizerBackground/runReport";
 
-const base = (name: string, sourceKind: "workshop" | "custom" | "data" = "workshop") => ({
+const base = (
+  name: string,
+  sourceKind: "workshop" | "custom" | "data" = "workshop",
+) => ({
   name,
   humanName: `Human ${name}`,
   path: `C:\\w\\${name}`,

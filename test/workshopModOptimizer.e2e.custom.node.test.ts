@@ -11,14 +11,17 @@ vi.mock("electron-is-dev", () => ({ default: false }));
 
 import { WorkshopOptimizerCache } from "./helpers/legacyOptimizer/cache";
 import { runHost as realRunHost } from "./helpers/legacyOptimizer/hostRunner";
-import { buildOptimizerLaunchLog } from "../src/workshopModOptimizer/logFormat";
+import { buildOptimizerLaunchLog } from "./helpers/legacyOptimizerBackground/logFormat";
 import { WorkshopModOptimizer } from "./helpers/legacyOptimizer/optimizer";
 import {
   computeGameIdentity,
   hashFileSha256,
   packHasOptimizableVisuals,
 } from "./helpers/legacyOptimizer/packInspection";
-import { comparableDirectory, selectCustomFolderStaging } from "../src/workshopModOptimizer/stagingSelection";
+import {
+  comparableDirectory,
+  selectCustomFolderStaging,
+} from "./helpers/legacyOptimizerBackground/stagingSelection";
 import {
   WORKSHOP_OPTIMIZED_MODS_FOLDER,
   buildWorkshopStagingWorkingDirectoryLines,

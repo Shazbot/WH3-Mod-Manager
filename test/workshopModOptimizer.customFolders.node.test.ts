@@ -7,12 +7,12 @@ import {
   buildOptimizerLaunchLog,
   formatOptimizerLogLine,
   type OptimizerModRecord,
-} from "../src/workshopModOptimizer/logFormat";
+} from "./helpers/legacyOptimizerBackground/logFormat";
 import {
   type SelectionMod,
   comparableDirectory,
   selectCustomFolderStaging,
-} from "../src/workshopModOptimizer/stagingSelection";
+} from "./helpers/legacyOptimizerBackground/stagingSelection";
 import {
   buildWorkshopStagingWorkingDirectoryLines,
   cleanupWorkshopModStaging,

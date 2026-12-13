@@ -50,6 +50,10 @@ export const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "steam_worker_protocol_error",
   "steam_download_wait_update",
   "workshop_optimizer_progress",
+  "workshop_optimizer_background_status",
+  "workshop_optimizer_background_session_input_requested",
+  "workshop_optimizer_log",
+  "workshop_optimizer_run_report",
   "workshop_visual_check_progress",
   "mixer_startpos_progress",
 ]);

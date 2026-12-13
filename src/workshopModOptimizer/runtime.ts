@@ -82,47 +82,11 @@ export const createWorkshopModOptimizer = (options: CreateWorkshopModOptimizerOp
   });
 };
 
-export const computeNativeGameIdentity = async (): Promise<string> => {
-  const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
-  if (!dataFolder || !isWorkshopOptimizerNativeAvailable()) return "";
-  return createMainCommands().workshopOptimizerGameIdentity({
-    dataFolderUnits: units(dataFolder),
-    packNames: getVanillaPackPathsFor(appData.currentGame, dataFolder, appData.allVanillaPackNames)
-      .map((packPath) => nodePath.relative(dataFolder, packPath)),
-  });
-};
-
-export const inspectWorkshopOptimizerPacks = async (paths: string[]): Promise<boolean[]> => {
-  if (!paths.length || !isWorkshopOptimizerNativeAvailable()) return paths.map(() => false);
-  return createMainCommands().workshopOptimizerInspect({ pathsUnits: paths.map(units) });
-};
-
 export const resetWorkshopOptimizerSessions = async (): Promise<void> => {
   if (!isWorkshopOptimizerNativeAvailable()) return;
-  try { await createMainCommands().workshopOptimizerReset({}); }
-  catch (error) { console.warn("Could not reset workshop optimizer sessions:", error); }
-};
-
-export const packHasOptimizableVisuals = async (packPath: string): Promise<boolean> =>
-  (await inspectWorkshopOptimizerPacks([packPath]))[0] ?? false;
-
-const units = toUtf16Units;
-
-const formatBytes = (bytes: number) => {
-  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
-  if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MB`;
-  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-};
-
-export const formatOptimizerHousekeepingLine = (result: Awaited<ReturnType<OptimizerCacheApi["housekeep"]>>) => {
-  const reasonOrder = ["missing source", "expired", "over budget", "per-source cap", "orphan files"] as const;
-  const parts = reasonOrder
-    .map((reason) => [reason, result.removed[reason]] as const)
-    .filter(([, value]) => (value.count ?? 0) > 0)
-    .map(([reason, value]) => `${reason} ${value.count} (${formatBytes(value.bytes ?? 0)})`);
-  if (parts.length === 0) return undefined;
-  const count = Object.values(result.removed).reduce((total, value) => total + (value.count ?? 0), 0);
-  const bytes = Object.values(result.removed).reduce((total, value) => total + (value.bytes ?? 0), 0);
-  return `Optimizer cache housekeeping: removed ${count} item(s), ${formatBytes(bytes)}: ${parts.join(", ")}` +
-    ((result.skipped ?? 0) > 0 ? `; ${result.skipped} in use, retried next time` : "");
+  try {
+    await createMainCommands().workshopOptimizerReset({});
+  } catch (error) {
+    console.warn("Could not reset workshop optimizer sessions:", error);
+  }
 };

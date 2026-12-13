@@ -14,7 +14,10 @@ import type {
 import { type OptimizerKeyBase, type KeyedConsumer, buildExactKey, buildNarrowKey } from "./cacheKey";
 import { dependencyRelatedMods } from "../../../src/workshopModOptimizer/dependencyPacks";
 import type { WorkshopOptimizerCache } from "./cache";
-import type { OptimizerModRecord, OptimizerSkipReason } from "../../../src/workshopModOptimizer/logFormat";
+import type {
+  OptimizerModRecord,
+  OptimizerSkipReason,
+} from "../legacyOptimizerBackground/logFormat";
 import {
   type HostConsumerPack,
   type HostRunOutcome,

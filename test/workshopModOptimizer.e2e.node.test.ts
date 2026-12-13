@@ -11,7 +11,7 @@ vi.mock("../src/native/zstd", () => ({
 }));
 vi.mock("electron-is-dev", () => ({ default: false }));
 
-import { BackgroundOptimizer } from "../src/workshopModOptimizer/background";
+import { BackgroundOptimizer } from "./helpers/legacyOptimizerBackground/background";
 import { WorkshopOptimizerCache } from "./helpers/legacyOptimizer/cache";
 import { runHost as realRunHost } from "./helpers/legacyOptimizer/hostRunner";
 import { WorkshopModOptimizer } from "./helpers/legacyOptimizer/optimizer";
