@@ -833,3 +833,22 @@ TypeScript fork numbers are from the S22 audit (`s22/audit.md`, same machine and
 The cold trim of the audit ran 17.8 s and 17.4 s on its two runs. The three runs here took 16.98 to 17.08 s. In-process peak RSS is within 1.5% of the fork peak in every scenario, and the process drops back to 40 to 47 MB afterwards. The cost moved from a forked process into the main process: during a cold trim, main's RSS rises by about 1 GB for 17 s; a save read adds about 370 MB and a save write about 430 MB. Real Electron main starts from a larger baseline than the bare Node process used here; that was not measured. The fresh-process warm hit (37 ms) includes first-use costs; a repeat in the same process as the cold trim took 5.7 ms in the live run.
 
 Live run (single runs, same harness, copies in `%TEMP%`): cold 17.1 s, warm 5.7 ms, save read 1.4 s, save write 6.2 s. A cancel by a 1.5 s timeout returned in 1.51 s and left no `.esf`, `.tmp` or `.input` file.
+
+## S23: Workshop optimizer scheduler and report store
+
+Windows Node v24.14.0 loaded the release addon with SHA-256 `ce1ba2371ee8dbb486a9a531c165dd35ceea162c102d3860f3ec7be362636146`. The two runs used the same synthetic PFH5 input shapes and one-shot fake host protocol. The fake host copies the input to model a ready result. These timings include the host process boundary and optimizer overhead.
+
+| Operation | S22 addon with TypeScript orchestration (ms) | S23 release (ms) |
+| --- | ---: | ---: |
+| Prepare and plan 20 mods, cold misses | 329.35 | 303.22 |
+| Prepare and plan 20 mods, warm hits | 350.25 | 359.75 |
+| Optimize now, three produced mods | 596.98 | 585.34 |
+| Optimize now, warm nothing to do | 140.91 | 140.94 |
+| 20-mod report save | 1.53 | 1.86 |
+| 20-mod report load | 0.32 | 5.93 |
+| 300-mod report save | 2.10 | 10.80 |
+| 300-mod report load | 7.67 | 7.68 |
+
+Prepare and plan time includes session prepare and each plan call. Optimize now time spans the scheduler request, with asynchronous report writes drained outside the measurement. Each result is the median of seven samples after one warm-up.
+
+Report medians use 20 operations at each size. The S22 save row times the TypeScript store directly. The S23 row includes the launch-report command, per-mod log formatting, events, and the atomic write. The S23 load timer includes native validation and transport of the raw JSON text. Report handling and its command boundary differ across those columns. These are isolated harness observations.

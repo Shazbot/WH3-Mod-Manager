@@ -11210,13 +11210,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const gamePath = getCurrentGamePath();
       const dataFolder =
         appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
-      if (!gamePath || !dataFolder) {
-        updateOptimizerBackground(undefined, {
-          ...settings,
-          currentGame: appData.currentGame,
-        });
-        return;
-      }
+      if (!gamePath || !dataFolder) return;
       const payload: BackgroundModsPayload = {
         gamePath,
         dataFolder,
@@ -11225,7 +11219,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           typeof settings.compressRigidModels === "boolean" ? settings.compressRigidModels : undefined,
         mods: sortByNameAndLoadOrder(enabledMods.filter((mod) => mod.isEnabled)).map((mod) => ({
           name: mod.name,
-          humanName: mod.humanName,
+          // Background reports have always used the pack name as their display name.
+          humanName: null,
           path: mod.path,
           modDirectory: mod.modDirectory,
           sourceKind: getModSourceKind(mod),
