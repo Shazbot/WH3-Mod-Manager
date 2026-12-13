@@ -27,6 +27,7 @@ use crate::error::{EsfError, Result};
 use crate::js::{is_integer, js_num_str, js_round, nullish, num, prop, to_js_string, to_number, truthy};
 use crate::recompress::repack_and_verify;
 use crate::tree::{build_sparse_tree, build_tree, record_names_are_unique, Item, RecId, Tree};
+use crate::cancel::checkpoint;
 use crate::writer::{cauleb128_length, write_caab_buffer, write_cauleb128};
 
 /// unit_experience_thresholds_tables `land_level_01..09`; rank 0 is 0 points.
@@ -505,7 +506,9 @@ pub fn apply_campaign_edits_to_esf(
     let mut tables = parse_tables_for(&source, header.codec_id, record_names_offset)?;
     // `parseEsfDocument(source)`: rejects codecs other than CAAB and CBAB after the tables parsed.
     parse_esf_document_check(&source)?;
+    checkpoint()?;
     let baseline = extract_campaign_state(&source, record_names_offset, &tables, None)?;
+    checkpoint()?;
     let Collected {
         factions,
         families,
@@ -515,6 +518,7 @@ pub fn apply_campaign_edits_to_esf(
         cai,
         mut lists,
     } = collect(&source, record_names_offset, &tables)?;
+    checkpoint()?;
 
     let mut applied: Vec<String> = Vec::new();
     let mut skipped: Vec<String> = Vec::new();
@@ -1361,6 +1365,7 @@ pub fn apply_campaign_edits_to_esf(
         return Ok(ApplyOutcome { buffer: None, applied, skipped });
     }
 
+    checkpoint()?;
     // Only the records holding a replacement (and the arrays garrisons move between) are materialised: the other
     // ~3 million records of a large save stay raw bytes, which the writer copies verbatim.
     let mut root = if options.full_tree || !record_names_are_unique(&tables) {
@@ -1385,6 +1390,7 @@ pub fn apply_campaign_edits_to_esf(
         move_garrisons(&mut root, &moves)?;
     }
     let buffer = write_caab_buffer(&header, &tables, &mut root, &source)?;
+    checkpoint()?;
     // The source, the tree and the collected spans are not needed any more; the expected state stays.
     drop(root);
     drop(source);
@@ -1515,9 +1521,12 @@ pub fn apply_campaign_edits(outer: &[u8], edits: &Edits, options: &ApplyOptions)
         Some(inner) => Cow::Owned(inner),
         None => Cow::Borrowed(outer),
     };
+    checkpoint()?;
     let outcome = apply_campaign_edits_to_esf(source, edits, options)?;
+    checkpoint()?;
     let Some(inner) = outcome.buffer else { return Ok(outcome) };
     let buffer = if was_compressed { repack_and_verify(outer, &inner)?.buffer } else { inner };
+    checkpoint()?;
     Ok(ApplyOutcome { buffer: Some(buffer), applied: outcome.applied, skipped: outcome.skipped })
 }
 

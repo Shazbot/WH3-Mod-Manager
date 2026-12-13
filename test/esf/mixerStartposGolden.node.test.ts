@@ -15,6 +15,7 @@ import {
   legacyCacheKey,
   legacyNativeWorker,
 } from "../helpers/legacyEsf/mixerStartpos";
+import { rustMixerTrim } from "../helpers/rustEsf";
 import {
   buildMixerWorld,
   MIXER_SCENARIOS,
@@ -204,16 +205,18 @@ const runScenario = async (call: Call, scenario: MixerScenario): Promise<{ recor
   }
 };
 
+const callRust: Call = (world, push) => rustMixerTrim(world, push);
+
 // ---- the tests ----
 const golden: Golden | undefined = fs.existsSync(GOLDEN_PATH)
   ? (JSON.parse(fs.readFileSync(GOLDEN_PATH, "utf8")) as Golden)
   : undefined;
 
-// The driver seam: S22-1 adds `rust` (the `mixer_startpos_trim` command through the backend); until then it is skipped.
+// The driver seam: `rust` drives the `mixer_startpos_trim` command through a real backend (S22-1).
 const drivers: Array<{ name: string; call: Call | undefined; note?: string }> = [
   { name: "typescript (live src/mixerStartpos)", call: callLive },
   { name: "frozen oracle (test/helpers/legacyEsf)", call: callFrozen },
-  { name: "rust command", call: undefined, note: "not available yet (S22-1)" },
+  { name: "rust command (mixer_startpos_trim)", call: callRust },
 ];
 
 describe("S22 Mixer startpos goldens", () => {

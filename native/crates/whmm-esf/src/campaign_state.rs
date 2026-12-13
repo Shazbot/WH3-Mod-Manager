@@ -31,11 +31,11 @@ fn write_str(out: &mut String, text: &str) {
     let _ = serde_json::to_writer(StrWriter(out), text);
 }
 
-/// Appends a number; non-finite values become `null` (as `JSON.stringify` does). Rust's shortest round-trip text
-/// keeps whole values integral ("100", not serde_json's "100.0"), so the result deep-equals the parsed TypeScript value.
+/// Appends a number as `JSON.stringify` does: `Number::toString` text (so `-0` is "0" and large or tiny magnitudes use
+/// the exponent form), non-finite values as `null`.
 fn write_num(out: &mut String, value: f64) {
     if value.is_finite() {
-        out.push_str(&value.to_string());
+        out.push_str(&crate::js::js_num_str(value));
     } else {
         out.push_str("null");
     }
@@ -149,14 +149,33 @@ impl CampaignState {
             Some(key) => write_str(&mut out, key),
             None => out.push_str("null"),
         }
-        out.push_str(",\"regions\":[");
+        out.push(',');
+        self.write_regions_and_chars(&mut out);
+        out.push_str(",\"warnings\":");
+        write_str_array(&mut out, &self.warnings);
+        out.push('}');
+        out
+    }
+
+    /// `JSON.stringify({ regions, faction_to_chars })`, the text `readSaveForMap` returns: no `campaignKey`, no
+    /// `warnings`, numbers as JavaScript prints them.
+    pub fn to_map_json(&self) -> String {
+        let mut out = String::with_capacity(1 << 20);
+        out.push('{');
+        self.write_regions_and_chars(&mut out);
+        out.push('}');
+        out
+    }
+
+    fn write_regions_and_chars(&self, out: &mut String) {
+        out.push_str("\"regions\":[");
         for (index, region) in self.regions.iter().enumerate() {
             if index > 0 {
                 out.push(',');
             }
             out.push_str("{\"faction\":");
             match &region.faction {
-                Some(faction) => write_str(&mut out, faction),
+                Some(faction) => write_str(out, faction),
                 None => out.push_str("null"),
             }
             out.push_str(",\"buildings\":");
@@ -169,14 +188,14 @@ impl CampaignState {
                             out.push(',');
                         }
                         out.push_str("{\"building\":");
-                        write_str(&mut out, &slot.building);
+                        write_str(out, &slot.building);
                         out.push_str(",\"type\":");
-                        write_str(&mut out, &slot.r#type);
+                        write_str(out, &slot.r#type);
                         out.push_str(",\"template\":");
-                        write_str(&mut out, &slot.template);
+                        write_str(out, &slot.template);
                         if let Some(resource) = &slot.resource_key {
                             out.push_str(",\"resource_key\":");
-                            write_str(&mut out, resource);
+                            write_str(out, resource);
                         }
                         out.push('}');
                     }
@@ -184,9 +203,9 @@ impl CampaignState {
                 }
             }
             out.push_str(",\"region\":");
-            write_str(&mut out, &region.region);
+            write_str(out, &region.region);
             out.push_str(",\"settlement_type\":");
-            write_str(&mut out, &region.settlement_type);
+            write_str(out, &region.settlement_type);
             out.push('}');
         }
         out.push_str("],\"faction_to_chars\":[");
@@ -195,7 +214,7 @@ impl CampaignState {
                 out.push(',');
             }
             out.push_str("{\"faction\":");
-            write_str(&mut out, &faction.faction);
+            write_str(out, &faction.faction);
             out.push_str(",\"chars\":[");
             for (i, c) in faction.chars.iter().enumerate() {
                 if i > 0 {
@@ -205,7 +224,7 @@ impl CampaignState {
                     "{{\"y\":{},\"x\":{},\"subtype\":",
                     c.y, c.x
                 ));
-                write_str(&mut out, &c.subtype);
+                write_str(out, &c.subtype);
                 out.push_str(&format!(",\"id\":{},\"rank\":{}", c.id, c.rank));
                 if let Some(units) = &c.units {
                     out.push_str(",\"units\":[");
@@ -214,9 +233,9 @@ impl CampaignState {
                             out.push(',');
                         }
                         out.push_str(&format!("{{\"id\":{},\"xp\":{},\"health\":", unit.id, unit.xp));
-                        write_num(&mut out, unit.health);
+                        write_num(out, unit.health);
                         out.push_str(",\"unit_key\":");
-                        write_str(&mut out, &unit.unit_key);
+                        write_str(out, &unit.unit_key);
                         out.push('}');
                     }
                     out.push(']');
@@ -228,16 +247,13 @@ impl CampaignState {
                 if i > 0 {
                     out.push(',');
                 }
-                write_str(&mut out, name);
+                write_str(out, name);
                 out.push(':');
-                write_str_array(&mut out, list);
+                write_str_array(out, list);
             }
             out.push_str("}}");
         }
-        out.push_str("],\"warnings\":");
-        write_str_array(&mut out, &self.warnings);
-        out.push('}');
-        out
+        out.push(']');
     }
 }
 

@@ -85,8 +85,14 @@ pub struct WriteOptionPackArgs {
     pub game: String,
     pub flags: OptionPackFlags,
     pub auto_start_scripts: Option<AutoStartScripts>,
-    /// Trimmed Mixer startpos bytes (base64). An empty one is still an entry.
+    /// Trimmed Mixer startpos bytes (base64). An empty one is still an entry. Superseded by `mixerStartposPath`
+    /// (S22-2 removes it); `mixerStartposPath` wins when both are given.
     pub mixer_startpos_base64: Option<String>,
+    /// The trimmed Mixer startpos file (the cache file `mixer_startpos_trim` answers), read when the pack is written.
+    /// An empty file is still an entry; a file that is gone by then is skipped and reported in `notice`.
+    #[serde(default)]
+    #[specta(optional)]
+    pub mixer_startpos_path: Option<String>,
     /// LuaSocket loader script text; empty means none.
     pub lua_socket_loader: Option<String>,
     /// The already serialised units-as-generals entry (guid and version blocks plus fields), base64.
@@ -97,7 +103,15 @@ pub struct WriteOptionPackArgs {
 #[serde(rename_all = "camelCase")]
 pub struct WriteOptionPackResult {
     pub written: bool,
+    /// Set when the Mixer startpos file was missing at write time and its entry was left out (the caller shows it as a
+    /// warning toast; the pack is still written without the entry).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub notice: Option<String>,
 }
+
+/// The toast text of a vanished startpos cache file (same wording as any other trim failure).
+pub(crate) const MISSING_STARTPOS_NOTICE: &str = "Couldn't trim Mixer startpos; launching with Mixer's original";
 
 fn invalid(message: impl Into<String>) -> CommandError {
     CommandError::invalid_args(message)
@@ -107,8 +121,14 @@ fn decode(label: &str, text: &str) -> Result<Vec<u8>, CommandError> {
     base64_decode(text).ok_or_else(|| invalid(format!("{label} is not valid base64")))
 }
 
-/// The entries in the order `writeStartGamePack` always used.
-fn build_entries(game: PackGame, args: &WriteOptionPackArgs) -> Result<Vec<(&'static str, Vec<u8>)>, CommandError> {
+type OptionPackEntries = Vec<(&'static str, Vec<u8>)>;
+
+/// The entries in the order `writeStartGamePack` always used, and the notice of a skipped startpos entry.
+fn build_entries(
+    game: PackGame,
+    args: &WriteOptionPackArgs,
+) -> Result<(OptionPackEntries, Option<String>), CommandError> {
+    let mut notice = None;
     let mut entries: Vec<(&'static str, Vec<u8>)> = Vec::new();
     if let Some(script) = args.lua_socket_loader.as_deref().filter(|s| !s.is_empty()) {
         entries.push((LUASOCKET_ENTRY, script.as_bytes().to_vec()));
@@ -137,10 +157,24 @@ fn build_entries(game: PackGame, args: &WriteOptionPackArgs) -> Result<Vec<(&'st
             entries.push((AUTO_NEW_CAMPAIGN_CONTINUE_ENTRY, scripts.new_campaign_continue.as_bytes().to_vec()));
         }
     }
-    if let Some(startpos) = &args.mixer_startpos_base64 {
+    if let Some(path) = &args.mixer_startpos_path {
+        match std::fs::read(path) {
+            Ok(bytes) => entries.push((MIXER_STARTPOS_ENTRY, bytes)),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                log::warn!("launch: the Mixer startpos file {path} is gone; writing the option pack without it");
+                notice = Some(MISSING_STARTPOS_NOTICE.to_string());
+            }
+            Err(error) => {
+                return Err(CommandError::new(
+                    error_code(&error).unwrap_or_else(|| "IO".to_owned()),
+                    format!("Failed to read {path}: {error}"),
+                ))
+            }
+        }
+    } else if let Some(startpos) = &args.mixer_startpos_base64 {
         entries.push((MIXER_STARTPOS_ENTRY, decode("mixerStartposBase64", startpos)?));
     }
-    Ok(entries)
+    Ok((entries, notice))
 }
 
 /// The whole pack, or `None` when there are no entries.
@@ -174,15 +208,15 @@ fn build_pack(game: PackGame, entries: &[(&'static str, Vec<u8>)]) -> Result<Opt
 }
 
 fn write_pack(path: &std::path::Path, game: PackGame, args: &WriteOptionPackArgs) -> Result<WriteOptionPackResult, CommandError> {
-    let entries = build_entries(game, args)?;
+    let (entries, notice) = build_entries(game, args)?;
     let Some(bytes) = build_pack(game, &entries)? else {
-        return Ok(WriteOptionPackResult { written: false });
+        return Ok(WriteOptionPackResult { written: false, notice });
     };
     // Same as the Node writer: create or truncate the target and write it in place (atomic output is C6b).
     let io_error = |error: std::io::Error| CommandError::new(error_code(&error).unwrap_or_else(|| "IO".to_owned()), error.to_string());
     let mut file = std::fs::File::create(path).map_err(io_error)?;
     file.write_all(&bytes).map_err(io_error)?;
-    Ok(WriteOptionPackResult { written: true })
+    Ok(WriteOptionPackResult { written: true, notice })
 }
 
 /// Writes the launch option pack, or returns `{ written: false }` without touching the file when no option adds an
@@ -735,6 +769,7 @@ mod tests {
             flags: OptionPackFlags::default(),
             auto_start_scripts: None,
             mixer_startpos_base64: None,
+            mixer_startpos_path: None,
             lua_socket_loader: None,
             units_as_generals_base64: None,
         }
@@ -745,7 +780,7 @@ mod tests {
     }
 
     fn names(args: &WriteOptionPackArgs, game: &str) -> Vec<&'static str> {
-        build_entries(PackGame::from_id(game).unwrap(), args).unwrap().into_iter().map(|(name, _)| name).collect()
+        build_entries(PackGame::from_id(game).unwrap(), args).unwrap().0.into_iter().map(|(name, _)| name).collect()
     }
 
     fn write(path: &Path, game: &str, mut args: WriteOptionPackArgs) -> Result<WriteOptionPackResult, CommandError> {
@@ -765,10 +800,10 @@ mod tests {
         no_movies.flags.skip_intro_movies = true;
         for case in [args("wh3"), empty_lua, no_movies] {
             let game = case.game.clone();
-            assert_eq!(write(&existing, &game, case.clone()).unwrap(), WriteOptionPackResult { written: false });
+            assert_eq!(write(&existing, &game, case.clone()).unwrap(), WriteOptionPackResult { written: false, notice: None });
             assert_eq!(fs::read(&existing).unwrap(), b"PFH5 old pack");
             let absent = dir.join("absent.pack");
-            assert_eq!(write(&absent, &game, case).unwrap(), WriteOptionPackResult { written: false });
+            assert_eq!(write(&absent, &game, case).unwrap(), WriteOptionPackResult { written: false, notice: None });
             assert!(!absent.exists());
         }
         fs::remove_dir_all(dir).unwrap();
@@ -796,7 +831,7 @@ mod tests {
         assert!(order.contains(&AUTO_CUSTOM_BATTLE_ENTRY));
         assert!(!order.contains(&AUTO_NEW_CAMPAIGN_ENTRY) && !order.contains(&AUTO_NEW_CAMPAIGN_CONTINUE_ENTRY));
         // an empty startpos is still an entry (a Node Buffer is always truthy); the units entry content is kept as given
-        let entries = build_entries(PackGame::Wh3, &all).unwrap();
+        let entries = build_entries(PackGame::Wh3, &all).unwrap().0;
         assert_eq!(entries.iter().find(|(n, _)| *n == MIXER_STARTPOS_ENTRY).unwrap().1, Vec::<u8>::new());
         assert_eq!(entries.iter().find(|(n, _)| *n == UNITS_AS_GENERALS_ENTRY).unwrap().1, vec![0, 1, 2]);
     }
@@ -829,7 +864,7 @@ mod tests {
         for (game, signature, compression) in table {
             let mut one = args(game);
             one.flags.script_logging = true;
-            let entries = build_entries(PackGame::from_id(game).unwrap(), &one).unwrap();
+            let entries = build_entries(PackGame::from_id(game).unwrap(), &one).unwrap().0;
             let bytes = build_pack(PackGame::from_id(game).unwrap(), &entries).unwrap().unwrap();
             assert_eq!(&bytes[0..4], signature.as_bytes(), "{game}");
             assert_eq!(&bytes[4..8], 3i32.to_le_bytes());
@@ -854,7 +889,7 @@ mod tests {
         for game in ["wh3", "threeKingdoms"] {
             let mut one = args(game);
             one.flags.skip_intro_movies = true;
-            let entries = build_entries(PackGame::from_id(game).unwrap(), &one).unwrap();
+            let entries = build_entries(PackGame::from_id(game).unwrap(), &one).unwrap().0;
             assert!(!entries.is_empty() && entries.iter().all(|(_, data)| data == EMPTY_MOVIE), "{game}");
         }
         assert_eq!(EMPTY_MOVIE.len(), 595);
@@ -870,9 +905,52 @@ mod tests {
         all.lua_socket_loader = Some("x".into());
         all.units_as_generals_base64 = Some(String::new());
         all.mixer_startpos_base64 = Some(String::new());
-        for (name, _) in build_entries(PackGame::Wh3, &all).unwrap() {
+        for (name, _) in build_entries(PackGame::Wh3, &all).unwrap().0 {
             assert!(name.is_ascii(), "{name}");
         }
+    }
+
+    #[test]
+    fn a_startpos_file_gives_the_same_pack_as_base64_and_a_missing_one_is_skipped_with_a_notice() {
+        let dir = temp_dir("startpos");
+        let startpos: Vec<u8> = (0..300_000u32).map(|i| ((i * 31 + 7) & 255) as u8).collect();
+        for bytes in [startpos.as_slice(), &[]] {
+            let file = dir.join("startpos.esf");
+            fs::write(&file, bytes).unwrap();
+            let (by_path, by_base64) = (dir.join("by-path.pack"), dir.join("by-base64.pack"));
+            let mut with_path = args("wh3");
+            with_path.flags.script_logging = true;
+            with_path.mixer_startpos_path = Some(file.to_string_lossy().into_owned());
+            let mut with_base64 = with_path.clone();
+            with_base64.mixer_startpos_path = None;
+            with_base64.mixer_startpos_base64 = Some(crate::packs::base64(bytes));
+            assert_eq!(write(&by_path, "wh3", with_path.clone()).unwrap(), WriteOptionPackResult { written: true, notice: None });
+            write(&by_base64, "wh3", with_base64).unwrap();
+            assert_eq!(fs::read(&by_path).unwrap(), fs::read(&by_base64).unwrap());
+            assert!(names(&with_path, "wh3").contains(&MIXER_STARTPOS_ENTRY));
+        }
+        // the file is gone at write time: the entry is left out, the rest is written, and the notice says so
+        let gone = dir.join("gone.esf");
+        let mut lone = args("wh3");
+        lone.mixer_startpos_path = Some(gone.to_string_lossy().into_owned());
+        let target = dir.join("lone.pack");
+        assert_eq!(
+            write(&target, "wh3", lone.clone()).unwrap(),
+            WriteOptionPackResult { written: false, notice: Some(MISSING_STARTPOS_NOTICE.to_string()) }
+        );
+        assert!(!target.exists());
+        lone.flags.script_logging = true;
+        let result = write(&target, "wh3", lone).unwrap();
+        assert_eq!(result, WriteOptionPackResult { written: true, notice: Some(MISSING_STARTPOS_NOTICE.to_string()) });
+        assert!(!names(&args_with_logging_only(), "wh3").contains(&MIXER_STARTPOS_ENTRY));
+        assert_eq!(fs::read(&target).unwrap().len(), 28 + 4 + 1 + SCRIPT_LOGGING_ENTRY.len() + 1 + 1);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    fn args_with_logging_only() -> WriteOptionPackArgs {
+        let mut one = args("wh3");
+        one.flags.script_logging = true;
+        one
     }
 
     #[test]
@@ -898,7 +976,7 @@ mod tests {
         fs::write(&target, vec![7u8; 5000]).unwrap();
         let mut one = args("wh3");
         one.flags.script_logging = true;
-        assert_eq!(write(&target, "wh3", one).unwrap(), WriteOptionPackResult { written: true });
+        assert_eq!(write(&target, "wh3", one).unwrap(), WriteOptionPackResult { written: true, notice: None });
         let bytes = fs::read(&target).unwrap();
         assert_eq!(bytes.len(), 28 + 4 + 1 + SCRIPT_LOGGING_ENTRY.len() + 1 + 1);
         assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);

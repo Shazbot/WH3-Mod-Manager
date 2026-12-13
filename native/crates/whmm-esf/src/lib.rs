@@ -7,6 +7,7 @@
 #![forbid(unsafe_code)]
 
 pub mod caab;
+pub mod cancel;
 pub mod campaign_save;
 pub mod campaign_state;
 pub mod compressed;
@@ -24,5 +25,7 @@ pub use error::{EsfError, Result};
 
 #[cfg(test)]
 mod campaign_tests;
+#[cfg(test)]
+mod cancel_tests;
 #[cfg(test)]
 mod tests;

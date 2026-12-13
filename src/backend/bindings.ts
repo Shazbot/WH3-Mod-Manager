@@ -1009,6 +1009,31 @@ export type BuildingsUpgradeEdge = {
 	isImplicit: boolean,
 };
 
+export type CampaignSaveReadArgs = {
+	filePath: string,
+	/**  The signature of the Buildings model to take the slot-template resources from; absent reads without them. */
+	buildingsSignature?: string | null,
+};
+
+export type CampaignSaveReadResult = {
+	campaignKey: string | null,
+	/**  `JSON.stringify({ regions, faction_to_chars })`. */
+	text: string,
+	warnings: string[],
+};
+
+export type CampaignSaveWriteArgs = {
+	sourcePath: string,
+	outputPath: string,
+	/**  `campaignEditsToJson(edits)`. */
+	editsJson: string,
+};
+
+export type CampaignSaveWriteResult = {
+	applied: string[],
+	skipped: string[],
+};
+
 export type CheckType = "Files" | "TableKeys" | "MissingKeys";
 
 export type CodecResult = {
@@ -2086,6 +2111,65 @@ export type MatchedIn = "key" | "value";
 export type MethodStats = {
 	count: number | null,
 	storedBytes: number | null,
+};
+
+export type MixerModArg = {
+	name: string,
+	path: string,
+	/**  The pack header's `hasStartpos` flag; only a flagged mod sorted before Mixer can override its startpos. */
+	hasStartpos?: boolean | null,
+	/**  `Mod.lastChangedLocal` (ms since the epoch, fractional); null or absent uses the fresh file mtime. */
+	lastChangedLocal?: number | null,
+};
+
+/**
+ *  Sent once per build, by the request that owns it, right before the Mixer pack is read: the info toast
+ *  (`message`) and the log line that precedes it.
+ */
+export type MixerStartposProgress = {
+	requestId: string | null,
+	phase: string,
+	keyCount: number,
+	mixerKeyCount: number,
+	log: string,
+	message: string,
+};
+
+export type MixerStartposTrimArgs = {
+	/**  A `packGames` id (`wh3`). */
+	game: string,
+	/**  `getSchemaFilePath(game)`: the `factions_tables` layout comes from it. */
+	schemaPath: string,
+	/**  The Mixer mod's path; when absent the first `sortedMods` entry named `!b_mixer.pack` (any case) is Mixer. */
+	mixerPath?: string | null,
+	/**  Enabled mods in load order (`sortByNameAndLoadOrder`), Mixer included. */
+	sortedMods: MixerModArg[],
+	/**  The vanilla packs (`data.pack`, `db.pack`, `data_script.pack`) whose keys Mixer's factions are checked against. */
+	vanillaPackPaths: string[],
+	/**  `<userData>/mixer-startpos`. */
+	cacheDir: string,
+	/**  `wh3_main_combi`: part of the cache key and of the startpos entry name. */
+	campaign: string,
+};
+
+export type MixerStartposTrimResult = {
+	/**  `none` (nothing to do, see `reason`), `overridden`, `cached` (the file existed) or `built`. */
+	status: string,
+	/**  `none` only: `noMixer`, `noKeys` (no `factions_tables` keys in Mixer) or `nothingToRemove` (every key is used). */
+	reason?: string | null,
+	/**  `overridden` only: the first mod that carries its own startpos before Mixer. */
+	modName?: string | null,
+	/**  `overridden` only: the info toast text. */
+	toast?: string | null,
+	/**  `cached` and `built`: the cache file to read the startpos from (`launch_write_option_pack`'s `mixerStartposPath`). */
+	path?: string | null,
+	mixerKeyCount?: number | null,
+	keyCount?: number | null,
+	/**  `built`: factions removed and the region owners that stayed. */
+	removedCount?: number | null,
+	keptRegionOwners?: string[] | null,
+	/**  The `console.log` lines to print, in order (the progress event carried the others). */
+	logs: string[],
 };
 
 /**  `code` is the Node-style OS code (`ENOENT`, `EEXIST`, `EBUSY`, ...) when the OS error has one. */
@@ -5560,8 +5644,16 @@ export type WriteOptionPackArgs = {
 	game: string,
 	flags: OptionPackFlags,
 	autoStartScripts: AutoStartScripts | null,
-	/**  Trimmed Mixer startpos bytes (base64). An empty one is still an entry. */
+	/**
+	 *  Trimmed Mixer startpos bytes (base64). An empty one is still an entry. Superseded by `mixerStartposPath`
+	 *  (S22-2 removes it); `mixerStartposPath` wins when both are given.
+	 */
 	mixerStartposBase64: string | null,
+	/**
+	 *  The trimmed Mixer startpos file (the cache file `mixer_startpos_trim` answers), read when the pack is written.
+	 *  An empty file is still an entry; a file that is gone by then is skipped and reported in `notice`.
+	 */
+	mixerStartposPath?: string | null,
 	/**  LuaSocket loader script text; empty means none. */
 	luaSocketLoader: string | null,
 	/**  The already serialised units-as-generals entry (guid and version blocks plus fields), base64. */
@@ -5570,6 +5662,11 @@ export type WriteOptionPackArgs = {
 
 export type WriteOptionPackResult = {
 	written: boolean,
+	/**
+	 *  Set when the Mixer startpos file was missing at write time and its entry was left out (the caller shows it as a
+	 *  warning toast; the pack is still written without the entry).
+	 */
+	notice?: string | null,
 };
 
 export type WriteSteamAppIdArgs = {
@@ -5631,6 +5728,8 @@ export const COMMAND_NAMES = [
   "buildings_catalog",
   "buildings_region_view",
   "buildings_slot_template_resources",
+  "campaign_save_read",
+  "campaign_save_write",
   "compat_check",
   "config_copy_if_absent",
   "config_read_file",
@@ -5673,6 +5772,7 @@ export const COMMAND_NAMES = [
   "launch_write_steam_appid",
   "launch_write_structured_mod_list",
   "legacy_workshop_materialize",
+  "mixer_startpos_trim",
   "mod_files_copy",
   "mod_files_copy_many",
   "mod_files_create_directory",
@@ -5842,6 +5942,8 @@ export interface Commands {
   buildingsCatalog(args: BuildingsCatalogArgs, requestId?: string): Promise<BuildingsCatalog>;
   buildingsRegionView(args: BuildingsRegionViewArgs, requestId?: string): Promise<BuildingsRegionViewResult>;
   buildingsSlotTemplateResources(args: BuildingsSlotTemplateResourcesArgs, requestId?: string): Promise<BuildingsSlotTemplateResourcesResult>;
+  campaignSaveRead(args: CampaignSaveReadArgs, requestId?: string): Promise<CampaignSaveReadResult>;
+  campaignSaveWrite(args: CampaignSaveWriteArgs, requestId?: string): Promise<CampaignSaveWriteResult>;
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
   configCopyIfAbsent(args: ConfigCopyArgs, requestId?: string): Promise<boolean>;
   configReadFile(args: ConfigPathArgs, requestId?: string): Promise<ConfigReadResult>;
@@ -5884,6 +5986,7 @@ export interface Commands {
   launchWriteSteamAppid(args: WriteSteamAppIdArgs, requestId?: string): Promise<WriteSteamAppIdResult>;
   launchWriteStructuredModList(args: WriteStructuredModListArgs, requestId?: string): Promise<WriteModListResult>;
   legacyWorkshopMaterialize(args: LegacyWorkshopMaterializeArgs, requestId?: string): Promise<LegacyWorkshopMaterializeResult>;
+  mixerStartposTrim(args: MixerStartposTrimArgs, requestId?: string): Promise<MixerStartposTrimResult>;
   modFilesCopy(args: ModFileCopyItem, requestId?: string): Promise<ModFileActionResult>;
   modFilesCopyMany(args: ModFileCopyManyArgs, requestId?: string): Promise<ModFileCopyManyResult>;
   modFilesCreateDirectory(args: ModFileCreateDirectoryArgs, requestId?: string): Promise<ModFileActionResult>;
@@ -6065,6 +6168,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("buildings_region_view", JSON.stringify(args), requestId)) as BuildingsRegionViewResult,
   buildingsSlotTemplateResources: async (args, requestId) =>
     JSON.parse(await transport("buildings_slot_template_resources", JSON.stringify(args), requestId)) as BuildingsSlotTemplateResourcesResult,
+  campaignSaveRead: async (args, requestId) =>
+    JSON.parse(await transport("campaign_save_read", JSON.stringify(args), requestId)) as CampaignSaveReadResult,
+  campaignSaveWrite: async (args, requestId) =>
+    JSON.parse(await transport("campaign_save_write", JSON.stringify(args), requestId)) as CampaignSaveWriteResult,
   compatCheck: async (args, requestId) =>
     JSON.parse(await transport("compat_check", JSON.stringify(args), requestId)) as PackCollisions,
   configCopyIfAbsent: async (args, requestId) =>
@@ -6149,6 +6256,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("launch_write_structured_mod_list", JSON.stringify(args), requestId)) as WriteModListResult,
   legacyWorkshopMaterialize: async (args, requestId) =>
     JSON.parse(await transport("legacy_workshop_materialize", JSON.stringify(args), requestId)) as LegacyWorkshopMaterializeResult,
+  mixerStartposTrim: async (args, requestId) =>
+    JSON.parse(await transport("mixer_startpos_trim", JSON.stringify(args), requestId)) as MixerStartposTrimResult,
   modFilesCopy: async (args, requestId) =>
     JSON.parse(await transport("mod_files_copy", JSON.stringify(args), requestId)) as ModFileActionResult,
   modFilesCopyMany: async (args, requestId) =>
@@ -6462,6 +6571,7 @@ export const EVENT_NAMES = [
   "game_log_tail",
   "global_search_progress",
   "global_search_results",
+  "mixer_startpos_progress",
   "native_patches_attempt",
   "native_patches_skipped",
   "pack_compression_progress",
@@ -6496,6 +6606,7 @@ export interface BackendEvents {
   game_log_tail: GameLogTail;
   global_search_progress: GlobalSearchProgressEvent;
   global_search_results: GlobalSearchResultsEvent;
+  mixer_startpos_progress: MixerStartposProgress;
   native_patches_attempt: NativePatchesAttempt;
   native_patches_skipped: NativePatchesSkipped;
   pack_compression_progress: PackCompressionProgress;

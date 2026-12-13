@@ -1,6 +1,7 @@
 //! Port of `tools/esf/src/esf/recompress.ts`: rebuild a compressed ESF around a new inner file.
 
 use crate::bail;
+use crate::cancel::checkpoint;
 use crate::caab::{parse_tables_for, read_caab_header};
 use crate::compressed::{
     compress_esf_block, decompress_esf_block, find_block_spans, find_compressed_esf_block, MARKER_U8_ARRAY,
@@ -45,7 +46,9 @@ pub fn repack_compressed_esf(outer: &[u8], inner: &[u8]) -> Result<RepackResult>
     else {
         bail!("Could not locate the compressed stream, its size and its properties in the outer ESF.");
     };
+    checkpoint()?;
     let pieces = compress_esf_block(inner)?;
+    checkpoint()?;
 
     let mut tree = build_tree(outer, header.record_names_offset as usize, &tables)?;
     let replacements = [
@@ -70,10 +73,12 @@ pub fn repack_compressed_esf(outer: &[u8], inner: &[u8]) -> Result<RepackResult>
 /// `repackAndVerify`: repack, reopen the result and check it decompresses to `inner`.
 pub fn repack_and_verify(outer: &[u8], inner: &[u8]) -> Result<RepackResult> {
     let result = repack_compressed_esf(outer, inner)?;
+    checkpoint()?;
     let Some(reopened) = find_compressed_esf_block(&result.buffer)? else {
         bail!("Repacked file no longer reports a compressed block.");
     };
     let decoded = decompress_esf_block(&result.buffer, &reopened)?;
+    checkpoint()?;
     if decoded != inner {
         bail!(
             "Repacked stream decompresses to {} bytes that differ from the {} bytes written.",

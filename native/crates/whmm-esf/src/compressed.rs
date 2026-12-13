@@ -8,6 +8,7 @@ use std::io::{Cursor, Read, Write};
 use lzma_rust2::{LzmaOptions, LzmaReader, LzmaWriter};
 
 use crate::bail;
+use crate::cancel::{cancelled_error, checkpoint};
 use crate::caab::{
     parse_tables_for, read_caab_header, walk_nodes, StringTables, Value, ValueKind, Visitor,
 };
@@ -118,12 +119,29 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// `lzma.decompressSync` over `13 header bytes + stream`.
-fn lzma_decompress(header: &[u8; 13], stream: &[u8], capacity: usize) -> std::io::Result<Vec<u8>> {
+/// Bytes decoded between two cancel checks (one chunk decodes in well under a second).
+const DECODE_CHUNK: usize = 8 * 1024 * 1024;
+
+/// What a failed decode reports: an I/O error, or the cancelled run.
+enum DecodeError {
+    Io(std::io::Error),
+    Cancelled,
+}
+
+fn lzma_decompress(header: &[u8; 13], stream: &[u8], capacity: usize) -> std::result::Result<Vec<u8>, DecodeError> {
     let input = Cursor::new(header.to_vec()).chain(stream);
-    let mut reader = LzmaReader::new_mem_limit(input, u32::MAX, None)?;
+    let mut reader = LzmaReader::new_mem_limit(input, u32::MAX, None).map_err(DecodeError::Io)?;
     let mut out = Vec::with_capacity(capacity.min(1 << 31));
-    reader.read_to_end(&mut out)?;
-    Ok(out)
+    loop {
+        if checkpoint().is_err() {
+            return Err(DecodeError::Cancelled);
+        }
+        // `take(..).read_to_end` appends exactly what `read_to_end` over the whole stream would, chunk by chunk.
+        let read = (&mut reader).take(DECODE_CHUNK as u64).read_to_end(&mut out).map_err(DecodeError::Io)?;
+        if read < DECODE_CHUNK {
+            return Ok(out);
+        }
+    }
 }
 
 /// `decompressEsfBlock`. `buf` is the outer file the block's ranges point into.
@@ -147,12 +165,14 @@ pub fn decompress_esf_block(buf: &[u8], block: &CompressedEsfBlock) -> Result<Ve
     let size = block.uncompressed_size as usize;
     let decompressed = match lzma_decompress(&header, stream, size) {
         Ok(out) => out,
-        Err(declared) => {
+        Err(DecodeError::Cancelled) => return Err(cancelled_error()),
+        Err(DecodeError::Io(declared)) => {
             // Some blocks declare a size the stream does not reach; retry with the unknown-size marker.
             header[5..].copy_from_slice(&u64::MAX.to_le_bytes());
             match lzma_decompress(&header, stream, size) {
                 Ok(out) => out,
-                Err(_) => bail!(
+                Err(DecodeError::Cancelled) => return Err(cancelled_error()),
+                Err(DecodeError::Io(_)) => bail!(
                     "LZMA decompression failed with both the declared size ({}) and an unknown size: {declared}",
                     block.uncompressed_size
                 ),
@@ -189,8 +209,10 @@ pub fn compress_esf_block(inner: &[u8]) -> Result<CompressedEsfPieces> {
     let mut writer =
         LzmaWriter::new_use_header(&mut container, &LzmaOptions::with_preset(VANILLA_PRESET), None).map_err(io)?;
     for chunk in inner.chunks(8 * 1024 * 1024) {
+        checkpoint()?;
         writer.write_all(chunk).map_err(io)?;
     }
+    checkpoint()?;
     writer.finish().map_err(io)?;
     if container.len() < 13 {
         bail!("LZMA container too short ({} bytes).", container.len());

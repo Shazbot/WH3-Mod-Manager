@@ -16,6 +16,7 @@ import {
   legacySlotTemplateResourceMap,
   type LegacyEsfSaveBinding,
 } from "../helpers/legacyEsf/campaignSave";
+import { buildSlotTemplateModel, runCommand } from "../helpers/rustEsf";
 import { buildMiniCampaignSave, MINI_CAMPAIGN_RESOURCES } from "../helpers/campaignSaveFixture";
 import { buildMiniCampaignState } from "../helpers/campaignStateFixture";
 import { wrapCompressed } from "../helpers/esfFixture";
@@ -101,7 +102,23 @@ const drivers: Array<Driver | { name: string; note: string }> = [
     write: async (source, output, edits) =>
       JSON.parse(await binding!.applyCampaignEditsFile(source, output, campaignEditsToJson(edits as never))),
   },
-  { name: "rust commands", note: "not available yet (S22-1)" },
+  {
+    // `readSaveForMap` hands the resources over as the Buildings model's signature: each case with resources builds a
+    // model whose `slot_templates_tables` holds them, the case without passes no signature.
+    name: "rust commands (campaign_save_read / campaign_save_write)",
+    read: async (file, resources) => {
+      const buildingsSignature = resources
+        ? await buildSlotTemplateModel(path.join(dir, `model-${counter++}`), resources)
+        : undefined;
+      return runCommand("campaign_save_read", { filePath: file, ...(buildingsSignature ? { buildingsSignature } : {}) });
+    },
+    write: (source, output, edits) =>
+      runCommand("campaign_save_write", {
+        sourcePath: source,
+        outputPath: output,
+        editsJson: campaignEditsToJson(edits as never),
+      }),
+  },
 ];
 
 const record = {

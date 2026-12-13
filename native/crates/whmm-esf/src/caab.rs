@@ -339,6 +339,7 @@ struct Walker<'a, 'v> {
     utf8: &'a HashMap<u32, String>,
     visitor: &'v mut dyn Visitor,
     stack: Vec<&'a str>,
+    ticker: crate::cancel::Ticker,
 }
 
 fn read_int24_le(buf: &[u8], offset: usize) -> Result<i32> {
@@ -352,6 +353,7 @@ fn read_int24_le(buf: &[u8], offset: usize) -> Result<i32> {
 
 impl<'a, 'v> Walker<'a, 'v> {
     fn parse_node(&mut self, mut offset: usize, is_root: bool) -> Result<usize> {
+        self.ticker.tick()?;
         let buf = self.buf;
         let nodes_end = self.nodes_end;
         if offset >= nodes_end {
@@ -578,6 +580,7 @@ pub fn walk_nodes(
         utf8: &tables.utf8_by_id,
         visitor,
         stack: Vec::new(),
+        ticker: crate::cancel::Ticker::new(),
     };
     let offset = walker.parse_node(16, true)?;
     if offset != record_names_offset {

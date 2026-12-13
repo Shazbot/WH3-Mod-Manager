@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::bail;
+use crate::cancel::checkpoint;
 use crate::caab::{walk_nodes, RecordInfo, StringTables, Value, ValueKind, Visitor};
 use crate::edit::cai_faction_ids::{collect_cai_faction_id_spans, read_leading_values};
 use crate::edit::cai_military_force_slots::remove_cai_military_force_slots;
@@ -259,6 +260,7 @@ pub fn remove_factions(
         tables.utf8_by_id.iter().filter(|(_, key)| wanted.contains(key.as_str())).map(|(id, _)| *id).collect();
     let transfer_map: HashMap<&str, &str> = transfers.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
 
+    checkpoint()?;
     let all = tree.index_by_name();
     let nodes = |name: &str| -> Vec<RecId> { all.get(name).cloned().unwrap_or_default() };
     let factions = one(&all, "FACTION_ARRAY")?;
@@ -303,6 +305,7 @@ pub fn remove_factions(
         cai_owner_transfers.insert(owner, recipient);
     }
 
+    checkpoint()?;
     let mut characters: HashSet<i64> = HashSet::new();
     let mut forces: HashSet<i64> = HashSet::new();
     let mut units: HashSet<i64> = HashSet::new();
@@ -339,6 +342,7 @@ pub fn remove_factions(
         region_replacements: Vec::new(),
     };
     walk_nodes(source, record_names_offset, tables, &mut walk)?;
+    checkpoint()?;
     let mobile_keys = std::mem::take(&mut walk.mobile_keys);
     let region_replacements = std::mem::take(&mut walk.region_replacements);
     drop(walk);
@@ -362,6 +366,7 @@ pub fn remove_factions(
         remap_region_faction_owners(tree, source, record_names_offset, tables, &remap, &owner_transfers)?;
     let province_owner_ids_remapped =
         remap_province_faction_owners(tree, source, record_names_offset, tables, &remap, &owner_transfers)?;
+    checkpoint()?;
     let faction_keyed_rows = remap_faction_keyed_rows(tree, source, &remap, &removed_ids)?;
 
     let world_characters = one(&all, "CAI_WORLD_CHARACTERS")?;
@@ -393,6 +398,7 @@ pub fn remove_factions(
         }
     }
 
+    checkpoint()?;
     let mobile_before = collect_cai_bdi_component_ids(tree, mobiles, source)?;
     let mobiles_removed = tree.filter_groups(mobiles, |tree, g, _| {
         let Some(n) = tree.body(g, "CAI_RESOURCE_MOBILE") else { return Ok(false) };
@@ -414,6 +420,7 @@ pub fn remove_factions(
     let posts_removed = tree.filter_groups(posts, |tree, g, _| {
         Ok(first_u32_in_record(tree, g, "OWNED_DIRECT", source)?.map_or(false, |id| cai_owner_set.contains(&id)))
     })?;
+    checkpoint()?;
     let mobile_after = collect_cai_bdi_component_ids(tree, mobiles, source)?;
     let removed_mobiles: HashSet<i64> = mobile_before.difference(&mobile_after).copied().collect();
     let mobile_dependents = remove_cai_mobile_dependents(tree, source, &removed_mobiles)?;
@@ -435,6 +442,7 @@ pub fn remove_factions(
 
     let mut relationships_removed = 0;
     let faction_group_count = tree.node(factions).groups.len();
+    checkpoint()?;
     for i in 0..faction_group_count {
         if removed_indices.contains(&i) {
             continue;
@@ -468,6 +476,7 @@ pub fn remove_factions(
         Ok(removed_ids.contains(&a) || removed_ids.contains(&b))
     })?;
     let pair_count = tree.node(pairwise).groups.len();
+    checkpoint()?;
     for g in 0..pair_count {
         let Some((pa, pb)) = pair_of(&tree.node(pairwise).groups[g], source)? else {
             bail!("Cannot read properties of null (reading 'a')");
@@ -480,6 +489,7 @@ pub fn remove_factions(
         }
     }
 
+    checkpoint()?;
     let mut indexed_lists: Vec<(String, usize)> = Vec::new();
     for name in FACTION_INDEXED_RECORDS {
         if name == "CAI_FACTION_STRATEGIC_STANCE" || name == "CAI_BDI_COMPONENT_BLOCK_OWNS" {
@@ -504,6 +514,7 @@ pub fn remove_factions(
             .filter_groups(n, |_, g, _| Ok(first_u32_in_group(g, source).map_or(false, |id| cai_owner_set.contains(&id))))?;
     }
 
+    checkpoint()?;
     // Dormant/dummy factions have world rows but no interface manager.
     let interface_managers = one(&all, "CAI_INTERFACE_MANAGERS")?;
     let mut manager_owners: Vec<Option<i64>> = Vec::new();
@@ -544,6 +555,7 @@ pub fn remove_factions(
         }
     }
 
+    checkpoint()?;
     let mut replacements: Vec<(usize, usize, Box<[u8]>)> = Vec::new();
     for (value, start, end) in &explicit {
         if removed_ids.contains(value) || remap.get(value) == Some(value) {

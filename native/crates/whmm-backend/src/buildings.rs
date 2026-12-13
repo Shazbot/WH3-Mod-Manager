@@ -816,15 +816,19 @@ pub async fn buildings_slot_template_resources(
     args: BuildingsSlotTemplateResourcesArgs,
 ) -> Result<BuildingsSlotTemplateResourcesResult, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
-    let resources = model
+    Ok(BuildingsSlotTemplateResourcesResult { resources: slot_template_resources(&model) })
+}
+
+/// The `slot_templates_tables` rows that name a resource, in table order (also read by `campaign_save_read`).
+pub(crate) fn slot_template_resources(model: &BuildingsModel) -> Vec<BuildingsSlotTemplateResource> {
+    model
         .slot_templates
         .iter()
         .filter_map(|row| {
             let (key, resource) = (row.get("key")?, row.get("resource")?);
             (!key.is_empty() && !resource.is_empty()).then(|| BuildingsSlotTemplateResource { key: key.clone(), resource: resource.clone() })
         })
-        .collect();
-    Ok(BuildingsSlotTemplateResourcesResult { resources })
+        .collect()
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1658,6 +1662,10 @@ mod tests {
         // the slot template resources of the model
         let resources = call(&b3, "buildings_slot_template_resources", serde_json::json!({"signature": signature})).await.unwrap();
         assert_eq!(resources["resources"], serde_json::json!([{"key": "tmpl", "resource": "res"}]));
+        // `campaign_save_read` maps them the way `slotTemplateResourceMap` does (lower cased key), and a stale signature is an error
+        let ctx = crate::backend::CommandContext::for_test_on_backend(b3.clone(), "save");
+        assert_eq!(crate::campaign_save::resource_map(&ctx, &signature).unwrap(), std::collections::HashMap::from([("tmpl".to_string(), "res".to_string())]));
+        assert_eq!(crate::campaign_save::resource_map(&ctx, "other").unwrap_err().code, BUILDINGS_MODEL_STALE);
         let _ = std::fs::remove_dir_all(&w.dir);
     }
 

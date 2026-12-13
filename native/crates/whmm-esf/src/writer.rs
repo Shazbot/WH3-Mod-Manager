@@ -1,6 +1,7 @@
 //! Port of `tools/esf/src/esf/codecs/caabWriter.ts`: serialises a tree back to a complete ESF buffer.
 
 use crate::bail;
+use crate::cancel::{checkpoint, Ticker};
 use crate::caab::{format_for_codec, CaabHeader, StringTableFormat, StringTables};
 use crate::error::{EsfError, Result};
 use crate::tree::{Item, RecId, Tree};
@@ -89,15 +90,17 @@ pub fn measure_record(tree: &mut Tree, id: RecId) -> usize {
     total
 }
 
-fn write_item(source: &[u8], tree: &Tree, out: &mut Vec<u8>, item: &Item) {
+fn write_item(source: &[u8], tree: &Tree, out: &mut Vec<u8>, item: &Item, ticker: &mut Ticker) -> Result<()> {
     match item {
         Item::Raw { start, end } => out.extend_from_slice(&source[*start..*end]),
         Item::Bytes(data) => out.extend_from_slice(data),
-        Item::Record(id) => write_record(source, tree, out, *id),
+        Item::Record(id) => write_record(source, tree, out, *id, ticker)?,
     }
+    Ok(())
 }
 
-fn write_record(source: &[u8], tree: &Tree, out: &mut Vec<u8>, id: RecId) {
+fn write_record(source: &[u8], tree: &Tree, out: &mut Vec<u8>, id: RecId, ticker: &mut Ticker) -> Result<()> {
+    ticker.tick()?;
     let node = tree.node(id);
     out.push(node.flags);
     if node.uses_non_optimized_header() {
@@ -117,9 +120,10 @@ fn write_record(source: &[u8], tree: &Tree, out: &mut Vec<u8>, id: RecId) {
             write_cauleb128(out, size, node.group_size_widths.get(index).copied().unwrap_or(0));
         }
         for item in group {
-            write_item(source, tree, out, item);
+            write_item(source, tree, out, item, ticker)?;
         }
     }
+    Ok(())
 }
 
 fn range_error(value: usize, max: u64) -> EsfError {
@@ -191,9 +195,11 @@ fn write_tail(out: &mut Vec<u8>, tables: &StringTables, format: StringTableForma
 
 /// `writeCaabBuffer`. Record headers are rebuilt from their parsed fields; value runs are copied from `source`.
 pub fn write_caab_buffer(header: &CaabHeader, tables: &StringTables, tree: &mut Tree, source: &[u8]) -> Result<Vec<u8>> {
+    checkpoint()?;
     let format = format_for_codec(header.codec_id);
     let root = tree.root;
     let node_bytes = measure_record(tree, root);
+    checkpoint()?;
     let tail_bytes = measure_tail(tables, format);
     let total = HEADER_BYTE_LENGTH + node_bytes + tail_bytes;
     let record_names_offset = HEADER_BYTE_LENGTH + node_bytes;
@@ -207,11 +213,12 @@ pub fn write_caab_buffer(header: &CaabHeader, tables: &StringTables, tree: &mut 
     out.extend_from_slice(&header.creation_date.to_le_bytes());
     out.extend_from_slice(&(record_names_offset as u32).to_le_bytes());
 
-    write_record(source, tree, &mut out, root);
+    write_record(source, tree, &mut out, root, &mut Ticker::new())?;
     if out.len() != record_names_offset {
         bail!("Node section wrote {} bytes, measured {node_bytes}.", out.len() - HEADER_BYTE_LENGTH);
     }
     let after_nodes = out.len();
+    checkpoint()?;
     write_tail(&mut out, tables, format)?;
     if out.len() != total {
         bail!("Tail wrote {} bytes, measured {tail_bytes}.", out.len() - after_nodes);

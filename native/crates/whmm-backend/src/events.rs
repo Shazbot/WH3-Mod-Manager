@@ -136,6 +136,7 @@ pub fn all_events() -> Vec<EventInfo> {
         info::<crate::db_clone::DbCloneProgress>(),
         info::<crate::native_patches::NativePatchesSkipped>(),
         info::<crate::native_patches::NativePatchesAttempt>(),
+        info::<crate::mixer_startpos::MixerStartposProgress>(),
         info::<crate::watch::WatchReady>(),
         info::<crate::watch::WatchEvents>(),
         info::<crate::watch::WatchError>(),

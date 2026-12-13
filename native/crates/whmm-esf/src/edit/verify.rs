@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use crate::bail;
+use crate::cancel::checkpoint;
 use crate::caab::{parse_tables_for, read_caab_header, walk_nodes, Value, ValueKind, Visitor};
 use crate::edit::cai_faction_ids::collect_cai_faction_id_spans;
 use crate::edit::cai_military_force_slots::validate_cai_military_force_slots;
@@ -42,6 +43,7 @@ pub fn verify(inner: &[u8], removed_keys: &[String], expected_count: usize) -> R
     let offset = header.record_names_offset as usize;
     let tables = parse_tables_for(inner, header.codec_id, offset)?;
     let tree = build_tree(inner, offset, &tables)?;
+    checkpoint()?;
     let keys = collect_faction_keys(&tree, inner, &tables)?;
     if keys.len() != expected_count {
         bail!("Expected {expected_count} factions, found {}.", keys.len());
@@ -51,6 +53,7 @@ pub fn verify(inner: &[u8], removed_keys: &[String], expected_count: usize) -> R
         bail!("A removed faction remains in FACTION_ARRAY.");
     }
     walk_nodes(inner, offset, &tables, &mut RemovedReferences { removed: &removed })?;
+    checkpoint()?;
 
     let max_id = keys.len() as u32 + FACTION_ID_BASE - 1;
     for region in collect_region_faction_owners(inner, offset, &tables)? {

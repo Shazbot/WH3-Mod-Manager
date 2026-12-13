@@ -59,6 +59,8 @@ pub(crate) struct Shared {
     pub(crate) buildings: crate::buildings::BuildingsState,
     /// The cached campaign map (S3e).
     pub(crate) esf_map: crate::esf_map::EsfMapState,
+    /// The Mixer startpos builds in flight (S22-1).
+    pub(crate) mixer_startpos: crate::mixer_startpos::MixerStartposState,
     /// Open packs of the pack viewer (S4b-1).
     pub(crate) packs: crate::packs::PackRegistry,
     /// Waited-for Workshop downloads of the running `steam_download_wait_start` commands (S13).
@@ -129,6 +131,7 @@ impl Backend {
                 ancillaries: Default::default(),
                 buildings: Default::default(),
                 esf_map: Default::default(),
+                mixer_startpos: Default::default(),
                 packs: Default::default(),
                 download_waits: Default::default(),
                 visuals_sessions: Default::default(),

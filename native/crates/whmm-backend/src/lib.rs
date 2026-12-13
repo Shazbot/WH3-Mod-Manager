@@ -20,7 +20,10 @@ mod compat;
 pub mod config_io;
 mod db_clone;
 mod error;
+mod esf_common;
 mod esf_map;
+mod campaign_save;
+mod mixer_startpos;
 mod file_identity;
 mod flows;
 pub mod game_paths;
@@ -69,6 +72,10 @@ pub use events::{BackendEvent, EventSink, NullSink};
 pub use log_bridge::LogSink;
 pub use registry::{Command, CommandSignature};
 
+#[cfg(test)]
+mod campaign_save_tests;
+#[cfg(test)]
+mod mixer_startpos_tests;
 #[cfg(test)]
 mod index_test_support;
 #[cfg(test)]

@@ -2445,6 +2445,7 @@ dependencies = [
  "tokio",
  "whmm-compat",
  "whmm-core",
+ "whmm-esf",
  "whmm-features",
  "whmm-flows",
  "whmm-native-patches",

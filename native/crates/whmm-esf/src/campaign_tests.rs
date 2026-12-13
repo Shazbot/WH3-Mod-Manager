@@ -262,3 +262,16 @@ fn health_percent_matches_the_extractor() {
     assert_eq!(health_percent(1, 3), (1.0f64 / 3.0) * 100.0);
     assert_eq!(LAND_RANK_XP_THRESHOLDS[3], 2400);
 }
+
+#[test]
+fn map_json_is_the_state_json_without_key_and_warnings() {
+    for input in [STATE, STATE_STARTPOS, PLAIN] {
+        let state = extract_from_buffer(input, None).unwrap();
+        let full = state.to_json();
+        let map = state.to_map_json();
+        let body_start = full.find(",\"regions\":").unwrap() + 1;
+        let body_end = full.rfind(",\"warnings\":").unwrap();
+        assert_eq!(map, format!("{{{}}}", &full[body_start..body_end]));
+        assert!(map.starts_with("{\"regions\":[") && map.contains(",\"faction_to_chars\":["));
+    }
+}
