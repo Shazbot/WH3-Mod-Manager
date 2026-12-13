@@ -1,0 +1,679 @@
+{
+  "runNow.noSnapshot": {
+    "timeline": [],
+    "extra": {
+      "result": "notStarted"
+    }
+  },
+  "runNow.planUndefined": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- runNow",
+      "PLAN s",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- done"
+    ],
+    "extra": {
+      "result": "ran",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "runNow.nothingToDo.considered3": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- runNow",
+      "PLAN s",
+      "RELEASE",
+      "LOG Optimizer (background): all 3 mod(s) are optimized already.",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":true}"
+    ],
+    "extra": {
+      "result": "nothingToDo",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": true
+      }
+    }
+  },
+  "runNow.nothingToDo.considered0": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- runNow",
+      "PLAN s",
+      "RELEASE",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":true}"
+    ],
+    "extra": {
+      "result": "nothingToDo",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": true
+      }
+    }
+  },
+  "runNow.threeJobsAllOk": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- runNow",
+      "PLAN s",
+      "LOG Optimizer (background): 3 of 5 mod(s) to optimize: a.pack, b.pack, c.pack",
+      "S {\"state\":\"running\",\"total\":3,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "S {\"state\":\"running\",\"total\":3,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0.5,\"stage\":\"Optimizing\",\"upToDate\":false}",
+      "S {\"state\":\"running\",\"total\":3,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":1,\"stage\":\"Restoring\",\"upToDate\":false}",
+      "LOG D a.pack ready",
+      "AFTERJOB",
+      "S {\"state\":\"running\",\"total\":3,\"done\":1,\"currentMod\":\"b.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE b.pack",
+      "LOG D b.pack ready",
+      "AFTERJOB",
+      "S {\"state\":\"running\",\"total\":3,\"done\":2,\"currentMod\":\"c.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE c.pack",
+      "S {\"state\":\"running\",\"total\":3,\"done\":2,\"currentMod\":\"c.pack\",\"fraction\":0.25,\"stage\":\"Optimizing\",\"upToDate\":false}",
+      "LOG D c.pack ready",
+      "AFTERJOB",
+      "RELEASE",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":true}"
+    ],
+    "extra": {
+      "result": "ran",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": true
+      }
+    }
+  },
+  "runNow.oneFailedJob": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- runNow",
+      "PLAN s",
+      "LOG Optimizer (background): 3 of 3 mod(s) to optimize: a.pack, b.pack, c.pack",
+      "S {\"state\":\"running\",\"total\":3,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "LOG D a.pack ready",
+      "AFTERJOB",
+      "S {\"state\":\"running\",\"total\":3,\"done\":1,\"currentMod\":\"b.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE b.pack",
+      "LOG D b.pack failed",
+      "AFTERJOB",
+      "S {\"state\":\"running\",\"total\":3,\"done\":2,\"currentMod\":\"c.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE c.pack",
+      "LOG D c.pack ready",
+      "AFTERJOB",
+      "RELEASE",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}"
+    ],
+    "extra": {
+      "result": "ran",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "runNow.jobThrows": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- runNow",
+      "PLAN s",
+      "LOG Optimizer (background): 2 of 2 mod(s) to optimize: a.pack, b.pack",
+      "S {\"state\":\"running\",\"total\":2,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "LOG D a.pack failed",
+      "AFTERJOB",
+      "S {\"state\":\"running\",\"total\":2,\"done\":1,\"currentMod\":\"b.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE b.pack",
+      "LOG D b.pack ready",
+      "AFTERJOB",
+      "RELEASE",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}"
+    ],
+    "extra": {
+      "result": "ran",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "runNow.planThrows": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "LOG Optimizer (background): the pass failed (no host)."
+    ],
+    "extra": {
+      "result": "ran",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "runNow.whilePassRunning": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "LOG Optimizer (background): 1 of 1 mod(s) to optimize: a.pack",
+      "S {\"state\":\"running\",\"total\":1,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "-- second runNow",
+      "LOG D a.pack ready",
+      "AFTERJOB",
+      "RELEASE",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":true}"
+    ],
+    "extra": {
+      "second": "notStarted",
+      "first": "ran"
+    }
+  },
+  "runNow.whilePlanning": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "-- second runNow",
+      "LOG Optimizer (background): 1 of 1 mod(s) to optimize: a.pack",
+      "S {\"state\":\"running\",\"total\":1,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "LOG D a.pack ready",
+      "AFTERJOB",
+      "RELEASE",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":true}"
+    ],
+    "extra": {
+      "second": "notStarted",
+      "first": "ran"
+    }
+  },
+  "runNow.launchActive": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}"
+    ],
+    "extra": {
+      "result": "notStarted"
+    }
+  },
+  "runNow.gameRunning": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}"
+    ],
+    "extra": {
+      "result": "notStarted"
+    }
+  },
+  "cancel.idle": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- cancel",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}"
+    ]
+  },
+  "cancel.duringPlanning": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "-- cancel",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}"
+    ],
+    "extra": {
+      "runNow": "ran",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "cancel.duringJob": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "LOG Optimizer (background): 2 of 2 mod(s) to optimize: a.pack, b.pack",
+      "S {\"state\":\"running\",\"total\":2,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "S {\"state\":\"running\",\"total\":2,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0.4,\"stage\":\"Optimizing\",\"upToDate\":false}",
+      "-- cancel",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "LOG D a.pack stopped",
+      "AFTERJOB",
+      "RELEASE"
+    ],
+    "extra": {
+      "runNow": "ran",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "stop.duringPlanning": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "-- stop",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- stop resolved"
+    ],
+    "extra": {
+      "runNow": "ran"
+    }
+  },
+  "stop.duringJob": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "LOG Optimizer (background): 2 of 2 mod(s) to optimize: a.pack, b.pack",
+      "S {\"state\":\"running\",\"total\":2,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "-- stop",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "LOG D a.pack stopped",
+      "AFTERJOB",
+      "RELEASE",
+      "-- stop resolved"
+    ],
+    "extra": {
+      "runNow": "ran"
+    }
+  },
+  "stop.idle": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- stop",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- stop resolved"
+    ]
+  },
+  "notifyChange.idleSnapshot": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}"
+    ],
+    "extra": {
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "notifyChange.duringPlanning": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s1",
+      "-- notifyChange s2",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}"
+    ],
+    "extra": {
+      "runNow": "ran",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "notifyChange.duringJob": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s1",
+      "LOG Optimizer (background): 2 of 2 mod(s) to optimize: a.pack, b.pack",
+      "S {\"state\":\"running\",\"total\":2,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "S {\"state\":\"running\",\"total\":2,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0.3,\"stage\":\"Optimizing\",\"upToDate\":false}",
+      "-- notifyChange s2",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "LOG D a.pack stopped",
+      "AFTERJOB",
+      "RELEASE"
+    ],
+    "extra": {
+      "runNow": "ran",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "notifyChange.undefinedDuringJob": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s1",
+      "LOG Optimizer (background): 1 of 1 mod(s) to optimize: a.pack",
+      "S {\"state\":\"running\",\"total\":1,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "-- notifyChange undefined",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "LOG D a.pack stopped",
+      "AFTERJOB",
+      "RELEASE"
+    ],
+    "extra": {
+      "runNow": "ran",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "notifyChange.afterUpToDate": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s1",
+      "RELEASE",
+      "LOG Optimizer (background): all 2 mod(s) are optimized already.",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":true}",
+      "-- notifyChange s1 again (identity change)",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}"
+    ],
+    "extra": {
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "launch.noJob.idle": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- setLaunchActive true",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- setLaunchActive false"
+    ]
+  },
+  "launch.noJob.planning": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "-- setLaunchActive true",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- setLaunchActive false"
+    ],
+    "extra": {
+      "runNow": "ran",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "launch.jobRunning.jobFinishesOk": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "LOG Optimizer (background): 2 of 2 mod(s) to optimize: a.pack, b.pack",
+      "S {\"state\":\"running\",\"total\":2,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "-- setLaunchActive true",
+      "-- job a ok",
+      "LOG D a.pack ready",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- setLaunchActive false"
+    ],
+    "extra": {
+      "runNow": "ran",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "launch.jobRunning.jobPreempted": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "LOG Optimizer (background): 2 of 2 mod(s) to optimize: a.pack, b.pack",
+      "S {\"state\":\"running\",\"total\":2,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "-- setLaunchActive true",
+      "-- preempt (produce rejects AbortError: backend CANCELLED)",
+      "LOG D a.pack stopped",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- setLaunchActive false"
+    ],
+    "extra": {
+      "runNow": "ran"
+    }
+  },
+  "launch.preempted.thenRunNow": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "LOG Optimizer (background): 1 of 1 mod(s) to optimize: a.pack",
+      "S {\"state\":\"running\",\"total\":1,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "LOG D a.pack stopped",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- runNow after launch",
+      "PLAN s",
+      "RELEASE",
+      "LOG Optimizer (background): all 1 mod(s) are optimized already.",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":true}"
+    ],
+    "extra": {
+      "r": "nothingToDo"
+    }
+  },
+  "cancel.thenRunNow": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "LOG Optimizer (background): 1 of 1 mod(s) to optimize: a.pack",
+      "S {\"state\":\"running\",\"total\":1,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "LOG D a.pack stopped",
+      "AFTERJOB",
+      "RELEASE",
+      "-- runNow after cancel",
+      "PLAN s",
+      "RELEASE",
+      "LOG Optimizer (background): all 1 mod(s) are optimized already.",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":true}"
+    ],
+    "extra": {
+      "r": "nothingToDo"
+    }
+  },
+  "game.idleStartStop": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- game true",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- game true again",
+      "-- game false",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}"
+    ]
+  },
+  "game.noSnapshot": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}"
+    ]
+  },
+  "game.duringPlanning": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "-- game true",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- game false",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}"
+    ],
+    "extra": {
+      "runNow": "ran",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "game.duringJob": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "LOG Optimizer (background): 2 of 2 mod(s) to optimize: a.pack, b.pack",
+      "S {\"state\":\"running\",\"total\":2,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "S {\"state\":\"running\",\"total\":2,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0.2,\"stage\":\"Optimizing\",\"upToDate\":false}",
+      "-- game true",
+      "S {\"state\":\"paused\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "LOG D a.pack stopped",
+      "AFTERJOB",
+      "RELEASE",
+      "-- game false",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- runNow again",
+      "PLAN s",
+      "LOG Optimizer (background): 2 of 2 mod(s) to optimize: a.pack, b.pack",
+      "S {\"state\":\"running\",\"total\":2,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "LOG D a.pack ready",
+      "AFTERJOB",
+      "S {\"state\":\"running\",\"total\":2,\"done\":1,\"currentMod\":\"b.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE b.pack",
+      "LOG D b.pack ready",
+      "AFTERJOB",
+      "RELEASE",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":true}"
+    ],
+    "extra": {
+      "first": "ran",
+      "second": "ran",
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": true
+      }
+    }
+  },
+  "game.gameStartedAfterJobsFinishRace": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "LOG Optimizer (background): 1 of 1 mod(s) to optimize: a.pack",
+      "S {\"state\":\"running\",\"total\":1,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "-- game true (gameWasRunning only)",
+      "S {\"state\":\"paused\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- job a finishes (aborted already)",
+      "LOG D a.pack stopped",
+      "AFTERJOB",
+      "RELEASE"
+    ],
+    "extra": {
+      "runNow": "ran"
+    }
+  },
+  "game.afterPass": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "RELEASE",
+      "LOG Optimizer (background): all 1 mod(s) are optimized already.",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":true}",
+      "-- game true",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":true}",
+      "-- game false",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":true}"
+    ]
+  },
+  "game.runningWhenRunNowStartsButGameWasRunningFlag": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- runNow (isGameRunning true)"
+    ],
+    "extra": {
+      "result": "notStarted"
+    }
+  },
+  "markStale.notUpToDate": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- markStale"
+    ]
+  },
+  "markStale.upToDate": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "RELEASE",
+      "LOG Optimizer (background): all 1 mod(s) are optimized already.",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":true}",
+      "-- markStale",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- markStale again"
+    ],
+    "extra": {
+      "status": {
+        "state": "idle",
+        "total": 0,
+        "done": 0,
+        "upToDate": false
+      }
+    }
+  },
+  "markStale.duringRunningJobAfterUpToDate": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "PLAN s",
+      "LOG Optimizer (background): 1 of 1 mod(s) to optimize: a.pack",
+      "S {\"state\":\"running\",\"total\":1,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0,\"upToDate\":false}",
+      "PRODUCE a.pack",
+      "S {\"state\":\"running\",\"total\":1,\"done\":0,\"currentMod\":\"a.pack\",\"fraction\":0.5,\"stage\":\"Optimizing\",\"upToDate\":false}",
+      "-- markStale (upToDate false, no publish)",
+      "LOG D a.pack ready",
+      "AFTERJOB",
+      "RELEASE",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":true}"
+    ]
+  },
+  "release.skippedWhenLaunchActiveAtPassEnd": {
+    "timeline": [
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "S {\"state\":\"idle\",\"total\":0,\"done\":0,\"upToDate\":false}",
+      "-- launch active; runNow refused"
+    ],
+    "extra": {
+      "r": "notStarted"
+    }
+  }
+}
