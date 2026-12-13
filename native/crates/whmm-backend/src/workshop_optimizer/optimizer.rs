@@ -263,14 +263,14 @@ pub enum WorkshopOptimizerProduceResult {
     },
 }
 
-#[derive(Debug, Clone, Serialize, specta::Type)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct OptimizerSummary {
-    source_bytes: f64,
-    output_bytes: f64,
-    texture_bytes_saved: f64,
-    draw_calls_eliminated: f64,
-    merged_models_generated: f64,
+    pub(crate) source_bytes: f64,
+    pub(crate) output_bytes: f64,
+    pub(crate) texture_bytes_saved: f64,
+    pub(crate) draw_calls_eliminated: f64,
+    pub(crate) merged_models_generated: f64,
 }
 
 fn optimizer_summary(value: Option<&Json>) -> Option<OptimizerSummary> {

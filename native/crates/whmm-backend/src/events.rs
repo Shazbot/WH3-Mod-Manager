@@ -154,5 +154,9 @@ pub fn all_events() -> Vec<EventInfo> {
         info::<crate::asset_host_manager::AssetHostPainterSavePathRequest>(),
         info::<crate::workshop_optimizer::visual_check::WorkshopVisualCheckProgress>(),
         info::<crate::workshop_optimizer::optimizer::WorkshopOptimizerProgress>(),
+        info::<crate::workshop_optimizer::background::scheduler::BackgroundStatus>(),
+        info::<crate::workshop_optimizer::background::log_format::OptimizerLog>(),
+        info::<crate::workshop_optimizer::background::report::RunReportEvent>(),
+        info::<crate::workshop_optimizer::background::session_input::SessionInputRequested>(),
     ]
 }

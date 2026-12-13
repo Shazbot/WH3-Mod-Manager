@@ -1,0 +1,767 @@
+use crate::backend::CancelToken;
+use crate::backend::CommandContext;
+use crate::events::BackendEvent;
+use crate::workshop_optimizer::optimizer::WorkshopOptimizerOpenArgs;
+use crate::{collect_commands, error::CommandError, registry::Command};
+use serde::{Deserialize, Serialize};
+use std::sync::Mutex;
+use tokio::sync::watch;
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BackgroundStatus {
+    pub state: String,
+    pub total: u32,
+    pub done: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub up_to_date: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub current_mod: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub stage: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fraction: Option<f64>,
+}
+impl BackendEvent for BackgroundStatus {
+    const NAME: &'static str = "workshop_optimizer_background_status";
+}
+#[derive(Default)]
+pub struct Scheduler {
+    inner: Mutex<State>,
+    pub(super) session_input: super::session_input::SessionInputExchange,
+}
+#[derive(Default)]
+struct State {
+    pub status: Option<BackgroundStatus>,
+    pub context: Option<WorkshopOptimizerOpenArgs>,
+    pub update: Option<Vec<super::selection::SelectionMod>>,
+    pub data_pack_names: Vec<String>,
+    pub running: bool,
+    pub game_running: bool,
+    pub launch_active: bool,
+    pub staging_active: bool,
+    pub cancel: Option<CancelToken>,
+    pub done: Option<watch::Sender<bool>>,
+    pub housekeeping_running: bool,
+    pub startup_timer_started: bool,
+    pub identity_timer_started: bool,
+    pub game_identity: Option<String>,
+}
+impl Scheduler {
+    pub fn context(&self) -> Option<WorkshopOptimizerOpenArgs> {
+        self.inner.lock().ok()?.context.clone()
+    }
+    pub(super) fn pass_inputs(
+        &self,
+    ) -> Option<(
+        WorkshopOptimizerOpenArgs,
+        Vec<super::selection::SelectionMod>,
+        Vec<String>,
+    )> {
+        let state = self.inner.lock().ok()?;
+        Some((
+            state.context.clone()?,
+            state.update.clone()?,
+            state.data_pack_names.clone(),
+        ))
+    }
+    pub fn set_context(&self, v: Option<WorkshopOptimizerOpenArgs>, data_pack_names: Vec<String>) {
+        if let Ok(mut s) = self.inner.lock() {
+            s.context = v;
+            s.data_pack_names = data_pack_names;
+        }
+    }
+    pub(super) fn game_running(&self) -> bool {
+        self.inner.lock().is_ok_and(|state| state.game_running)
+    }
+
+    pub(super) fn launch_active(&self) -> bool {
+        self.inner.lock().is_ok_and(|state| state.launch_active)
+    }
+
+    #[cfg(test)]
+    fn pass_running(&self) -> bool {
+        self.inner.lock().is_ok_and(|state| state.running)
+    }
+
+    pub fn try_startup_timer(&self) -> bool {
+        if let Ok(mut s) = self.inner.lock() {
+            if s.startup_timer_started {
+                return false;
+            }
+            s.startup_timer_started = true;
+            return true;
+        }
+        false
+    }
+    pub fn try_identity_timer(&self) -> bool {
+        if let Ok(mut s) = self.inner.lock() {
+            if s.identity_timer_started {
+                return false;
+            }
+            s.identity_timer_started = true;
+            return true;
+        }
+        false
+    }
+    pub fn observe_identity(&self, value: String) -> Option<BackgroundStatus> {
+        let mut s = self.inner.lock().ok()?;
+        let changed = s
+            .game_identity
+            .as_ref()
+            .is_some_and(|previous| previous != &value);
+        s.game_identity = Some(value);
+        if !changed {
+            return None;
+        }
+        if let Some(token) = &s.cancel {
+            token.cancel();
+        }
+        let status = BackgroundStatus {
+            state: "idle".into(),
+            total: 0,
+            done: 0,
+            up_to_date: Some(false),
+            current_mod: None,
+            stage: None,
+            fraction: None,
+        };
+        s.status = Some(status.clone());
+        Some(status)
+    }
+    pub fn try_housekeeping(&self, after_job: bool) -> bool {
+        if let Ok(mut s) = self.inner.lock() {
+            let published_running = s
+                .status
+                .as_ref()
+                .is_some_and(|status| status.state == "running");
+            if s.housekeeping_running
+                || s.launch_active
+                || (!after_job && (published_running || s.game_running || s.staging_active))
+            {
+                return false;
+            }
+            s.housekeeping_running = true;
+            return true;
+        }
+        false
+    }
+    pub fn end_housekeeping(&self) {
+        if let Ok(mut s) = self.inner.lock() {
+            s.housekeeping_running = false;
+        }
+    }
+    pub fn set_flag(&self, which: &str, value: bool) {
+        if let Ok(mut s) = self.inner.lock() {
+            match which {
+                "game" => s.game_running = value,
+                "launch" => s.launch_active = value,
+                "staging" => s.staging_active = value,
+                _ => {}
+            }
+            if which == "game" && value {
+                if let Some(token) = &s.cancel {
+                    token.cancel();
+                }
+            }
+            if which == "launch"
+                && value
+                && s.status
+                    .as_ref()
+                    .is_none_or(|status| status.state != "running")
+            {
+                if let Some(token) = &s.cancel {
+                    token.cancel();
+                }
+            }
+        }
+    }
+    pub fn update(&self, v: Option<Vec<super::selection::SelectionMod>>) {
+        if let Ok(mut s) = self.inner.lock() {
+            s.update = v;
+            if let Some(token) = &s.cancel {
+                token.cancel();
+            }
+        }
+    }
+    pub fn status(&self) -> BackgroundStatus {
+        self.inner
+            .lock()
+            .ok()
+            .and_then(|s| s.status.clone())
+            .unwrap_or(BackgroundStatus {
+                state: "idle".into(),
+                total: 0,
+                done: 0,
+                up_to_date: None,
+                current_mod: None,
+                stage: None,
+                fraction: None,
+            })
+    }
+    pub fn publish(&self, status: BackgroundStatus) {
+        if let Ok(mut s) = self.inner.lock() {
+            s.status = Some(status);
+        }
+    }
+    pub fn begin_with_token(&self, token: CancelToken) -> bool {
+        if let Ok(mut s) = self.inner.lock() {
+            if s.running
+                || s.game_running
+                || s.launch_active
+                || s.update.is_none()
+                || s.context.is_none()
+            {
+                return false;
+            }
+            s.running = true;
+            s.cancel = Some(token);
+            s.done = Some(watch::channel(false).0);
+            return true;
+        }
+        false
+    }
+    pub fn cancel(&self) -> Option<watch::Receiver<bool>> {
+        let state = self.inner.lock().ok()?;
+        if let Some(token) = &state.cancel {
+            token.cancel();
+        }
+        state.done.as_ref().map(watch::Sender::subscribe)
+    }
+    async fn wait_for_completion(done: Option<watch::Receiver<bool>>) {
+        if let Some(mut done) = done {
+            let _ = done.wait_for(|finished| *finished).await;
+        }
+    }
+    pub fn end_and_notify(&self) {
+        let done = if let Ok(mut s) = self.inner.lock() {
+            s.running = false;
+            s.cancel = None;
+            s.done.take()
+        } else {
+            None
+        };
+        if let Some(done) = done {
+            done.send_replace(true);
+        }
+    }
+    pub fn mark_stale(&self) -> Option<BackgroundStatus> {
+        let mut s = self.inner.lock().ok()?;
+        if s.status.as_ref().and_then(|x| x.up_to_date) == Some(true) {
+            let mut v = s.status.clone()?;
+            v.up_to_date = Some(false);
+            s.status = Some(v.clone());
+            Some(v)
+        } else {
+            None
+        }
+    }
+}
+
+#[derive(Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ContextArgs {
+    pub open_args: WorkshopOptimizerOpenArgs,
+    #[serde(default)]
+    pub data_pack_names: Vec<String>,
+}
+#[derive(Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateArgs {
+    pub mods: Option<Vec<super::selection::SelectionMod>>,
+}
+#[derive(Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct FlagArgs {
+    pub active: bool,
+}
+#[derive(Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StagingCompletedArgs {
+    pub success: bool,
+}
+#[derive(Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RunArgs {
+    #[serde(default)]
+    pub foreground: bool,
+}
+#[derive(Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RunResult {
+    pub result: String,
+}
+#[derive(Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct StatusResult {
+    pub status: BackgroundStatus,
+}
+
+fn publish(ctx: &CommandContext, status: BackgroundStatus) {
+    ctx.backend()
+        .shared
+        .workshop_optimizer_background
+        .publish(status.clone());
+    ctx.emit(&status);
+}
+#[specta::specta]
+pub async fn workshop_optimizer_background_context(
+    ctx: CommandContext,
+    args: ContextArgs,
+) -> Result<(), CommandError> {
+    ctx.backend()
+        .shared
+        .workshop_optimizer_background
+        .set_context(Some(args.open_args), args.data_pack_names);
+    if ctx
+        .backend()
+        .shared
+        .workshop_optimizer_background
+        .try_startup_timer()
+    {
+        super::housekeeping::schedule_startup(&ctx);
+    }
+    if ctx
+        .backend()
+        .shared
+        .workshop_optimizer_background
+        .try_identity_timer()
+    {
+        super::housekeeping::schedule_identity(&ctx);
+    }
+    Ok(())
+}
+#[specta::specta]
+pub async fn workshop_optimizer_background_update(
+    ctx: CommandContext,
+    args: UpdateArgs,
+) -> Result<(), CommandError> {
+    let s = &ctx.backend().shared.workshop_optimizer_background;
+    s.update(args.mods);
+    publish(
+        &ctx,
+        BackgroundStatus {
+            state: "idle".into(),
+            total: 0,
+            done: 0,
+            up_to_date: Some(false),
+            current_mod: None,
+            stage: None,
+            fraction: None,
+        },
+    );
+    Ok(())
+}
+#[specta::specta]
+pub async fn workshop_optimizer_background_game_running(
+    ctx: CommandContext,
+    args: FlagArgs,
+) -> Result<(), CommandError> {
+    let s = &ctx.backend().shared.workshop_optimizer_background;
+    let previous = s.game_running();
+    if previous == args.active {
+        return Ok(());
+    }
+    let was_running = matches!(s.status().state.as_str(), "running" | "paused");
+    let has_snapshot = s.inner.lock().is_ok_and(|state| state.update.is_some());
+    s.set_flag("game", args.active);
+    if !args.active && !has_snapshot {
+        return Ok(());
+    }
+    let mut v = s.status();
+    v.up_to_date = Some(v.up_to_date.unwrap_or(false));
+    v.state = if args.active && was_running && has_snapshot {
+        "paused"
+    } else {
+        "idle"
+    }
+    .into();
+    v.total = 0;
+    v.done = 0;
+    v.current_mod = None;
+    v.stage = None;
+    v.fraction = None;
+    publish(&ctx, v);
+    Ok(())
+}
+#[specta::specta]
+pub async fn workshop_optimizer_background_launch_active(
+    ctx: CommandContext,
+    args: FlagArgs,
+) -> Result<(), CommandError> {
+    let scheduler = &ctx.backend().shared.workshop_optimizer_background;
+    let had_job = scheduler.status().state == "running";
+    scheduler.set_flag("launch", args.active);
+    if args.active && !had_job {
+        let current = scheduler.status();
+        publish(
+            &ctx,
+            BackgroundStatus {
+                state: "idle".into(),
+                total: 0,
+                done: 0,
+                up_to_date: Some(current.up_to_date.unwrap_or(false)),
+                current_mod: None,
+                stage: None,
+                fraction: None,
+            },
+        );
+    }
+    Ok(())
+}
+#[specta::specta]
+pub async fn workshop_optimizer_background_staging_active(
+    ctx: CommandContext,
+    args: FlagArgs,
+) -> Result<(), CommandError> {
+    ctx.backend()
+        .shared
+        .workshop_optimizer_background
+        .set_flag("staging", args.active);
+    Ok(())
+}
+#[specta::specta]
+pub async fn workshop_optimizer_background_staging_completed(
+    ctx: CommandContext,
+    args: StagingCompletedArgs,
+) -> Result<(), CommandError> {
+    if args.success {
+        super::housekeeping::schedule_after_launch(&ctx);
+    }
+    Ok(())
+}
+#[specta::specta]
+pub async fn workshop_optimizer_background_run_now(
+    ctx: CommandContext,
+    args: RunArgs,
+) -> Result<RunResult, CommandError> {
+    let s = &ctx.backend().shared.workshop_optimizer_background;
+    let result = if s.begin_with_token(ctx.cancel_token()) {
+        let pass = crate::workshop_optimizer::background::pass::run(&ctx, args.foreground).await;
+        s.end_and_notify();
+        match pass {
+            Ok(true) => "nothingToDo",
+            Ok(false) => "ran",
+            Err(error) if ctx.is_cancelled() || error.code == crate::error::CANCELLED => "ran",
+            Err(error) => {
+                let log = super::log_format::OptimizerLog::info(format!(
+                    "Optimizer (background): the pass failed ({}).",
+                    error.message
+                ));
+                ctx.emit(&log);
+                "ran"
+            }
+        }
+    } else {
+        "notStarted"
+    };
+    Ok(RunResult {
+        result: result.into(),
+    })
+}
+#[specta::specta]
+pub async fn workshop_optimizer_background_cancel(
+    ctx: CommandContext,
+    _args: (),
+) -> Result<(), CommandError> {
+    let s = &ctx.backend().shared.workshop_optimizer_background;
+    let _ = s.cancel();
+    let v = s.status();
+    publish(
+        &ctx,
+        BackgroundStatus {
+            state: "idle".into(),
+            total: 0,
+            done: 0,
+            up_to_date: Some(v.up_to_date.unwrap_or(false)),
+            current_mod: None,
+            stage: None,
+            fraction: None,
+        },
+    );
+    Ok(())
+}
+#[specta::specta]
+pub async fn workshop_optimizer_background_stop(
+    ctx: CommandContext,
+    _args: (),
+) -> Result<(), CommandError> {
+    let s = &ctx.backend().shared.workshop_optimizer_background;
+    let done = s.cancel();
+    let current = s.status();
+    publish(
+        &ctx,
+        BackgroundStatus {
+            state: "idle".into(),
+            total: 0,
+            done: 0,
+            up_to_date: Some(current.up_to_date.unwrap_or(false)),
+            current_mod: None,
+            stage: None,
+            fraction: None,
+        },
+    );
+    Scheduler::wait_for_completion(done).await;
+    Ok(())
+}
+#[specta::specta]
+pub async fn workshop_optimizer_background_mark_stale(
+    ctx: CommandContext,
+    _args: (),
+) -> Result<(), CommandError> {
+    if let Some(v) = ctx
+        .backend()
+        .shared
+        .workshop_optimizer_background
+        .mark_stale()
+    {
+        publish(&ctx, v);
+    }
+    Ok(())
+}
+#[specta::specta]
+pub async fn workshop_optimizer_background_status(
+    ctx: CommandContext,
+    _args: (),
+) -> Result<StatusResult, CommandError> {
+    Ok(StatusResult {
+        status: ctx.backend().shared.workshop_optimizer_background.status(),
+    })
+}
+pub fn commands() -> Vec<Command> {
+    collect_commands![
+        workshop_optimizer_background_context,
+        workshop_optimizer_background_update,
+        workshop_optimizer_background_game_running,
+        workshop_optimizer_background_launch_active,
+        workshop_optimizer_background_staging_active,
+        workshop_optimizer_background_staging_completed,
+        workshop_optimizer_background_run_now,
+        workshop_optimizer_background_cancel,
+        workshop_optimizer_background_stop,
+        workshop_optimizer_background_mark_stale,
+        workshop_optimizer_background_status
+    ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+
+    #[tokio::test]
+    async fn idle_command_statuses_match_the_frozen_typescript_sequences() {
+        use crate::events::EventSink;
+        use serde_json::{json, Value};
+
+        #[derive(Default)]
+        struct Sink(Mutex<Vec<Value>>);
+        impl EventSink for Sink {
+            fn emit(&self, name: &str, json: String) {
+                if name == BackgroundStatus::NAME {
+                    self.0
+                        .lock()
+                        .unwrap()
+                        .push(serde_json::from_str(&json).unwrap());
+                }
+            }
+        }
+
+        let fixture: Value = serde_json::from_str(include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../test/fixtures/s23OptimizerStatusGolden.json"
+        )))
+        .unwrap();
+        let update = ("update", json!({"mods":[]}));
+        let game_on = ("game_running", json!({"active":true}));
+        let game_off = ("game_running", json!({"active":false}));
+        for (scenario, commands) in [
+            (
+                "notifyChange.idleSnapshot",
+                vec![
+                    update.clone(),
+                    update.clone(),
+                    ("update", json!({"mods":null})),
+                ],
+            ),
+            (
+                "markStale.notUpToDate",
+                vec![update.clone(), ("mark_stale", Value::Null)],
+            ),
+            ("cancel.idle", vec![update.clone(), ("cancel", Value::Null)]),
+            ("stop.idle", vec![update.clone(), ("stop", Value::Null)]),
+            (
+                "game.idleStartStop",
+                vec![
+                    update.clone(),
+                    game_on.clone(),
+                    game_on.clone(),
+                    game_off.clone(),
+                ],
+            ),
+            ("game.noSnapshot", vec![game_on.clone(), game_off.clone()]),
+            (
+                "launch.noJob.idle",
+                vec![
+                    update.clone(),
+                    ("launch_active", json!({"active":true})),
+                    ("launch_active", json!({"active":false})),
+                ],
+            ),
+        ] {
+            let sink = Arc::new(Sink::default());
+            let backend = crate::Backend::new("test", sink.clone());
+            for (name, args) in commands {
+                backend
+                    .call(
+                        &format!("workshop_optimizer_background_{name}"),
+                        &args.to_string(),
+                        None,
+                    )
+                    .await
+                    .unwrap();
+            }
+            let expected: Vec<Value> = fixture[scenario]["timeline"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|line| line.as_str().unwrap().strip_prefix("S "))
+                .map(|line| serde_json::from_str(line).unwrap())
+                .collect();
+            assert_eq!(*sink.0.lock().unwrap(), expected, "{scenario}");
+        }
+    }
+
+    fn ready_scheduler() -> (Arc<Scheduler>, CommandContext) {
+        let context = CommandContext::for_test();
+        let scheduler = Arc::new(Scheduler::default());
+        scheduler.set_context(
+            Some(WorkshopOptimizerOpenArgs {
+                handle_id: String::new(),
+                game_folder_units: Vec::new(),
+                cache_root_units: None,
+                data_folder_units: Vec::new(),
+                host_exe_units: Vec::new(),
+                schema_path_units: None,
+                user_data_units: Vec::new(),
+                game: "wh3".into(),
+                vanilla_pack_names: Vec::new(),
+                wvfc_generation: 0,
+                options: Default::default(),
+                compress_rigid_models: false,
+                low_priority: true,
+                parent_pid: None,
+                load_order: Vec::new(),
+            }),
+            Vec::new(),
+        );
+        scheduler.update(Some(Vec::new()));
+        (scheduler, context)
+    }
+
+    #[tokio::test]
+    async fn cancel_signals_the_installed_pass_token_without_clearing_running_state() {
+        let (scheduler, ctx) = ready_scheduler();
+        assert!(scheduler.begin_with_token(ctx.cancel_token()));
+        let _ = scheduler.cancel();
+        assert!(ctx.is_cancelled());
+        assert!(scheduler.pass_running());
+        scheduler.end_and_notify();
+        assert!(!scheduler.pass_running());
+    }
+
+    #[tokio::test]
+    async fn stop_waits_for_the_pass_it_captured_not_a_later_pass() {
+        let (scheduler, ctx) = ready_scheduler();
+        assert!(scheduler.begin_with_token(ctx.cancel_token()));
+        let done = scheduler.cancel();
+        let second = scheduler.cancel();
+        let stop = tokio::spawn(Scheduler::wait_for_completion(done));
+        let second_stop = tokio::spawn(Scheduler::wait_for_completion(second));
+        scheduler.end_and_notify();
+        let next = CommandContext::for_test();
+        assert!(scheduler.begin_with_token(next.cancel_token()));
+        stop.await.unwrap();
+        second_stop.await.unwrap();
+        assert!(scheduler.pass_running());
+        scheduler.end_and_notify();
+    }
+
+    #[tokio::test]
+    async fn launch_preempts_the_registered_pass_job_and_drains_it_before_replacement() {
+        let backend = crate::Backend::new("test", std::sync::Arc::new(crate::events::NullSink));
+        let (pass_ctx, _guard) = backend.begin(Some("background-pass")).unwrap();
+        let scheduler = &backend.shared.workshop_optimizer_background;
+        scheduler.set_context(
+            Some(WorkshopOptimizerOpenArgs {
+                handle_id: String::new(),
+                game_folder_units: vec![],
+                cache_root_units: None,
+                data_folder_units: vec![],
+                host_exe_units: vec![],
+                schema_path_units: None,
+                user_data_units: vec![],
+                game: "wh3".into(),
+                vanilla_pack_names: vec![],
+                wvfc_generation: 0,
+                options: Default::default(),
+                compress_rigid_models: false,
+                low_priority: true,
+                parent_pid: None,
+                load_order: vec![],
+            }),
+            Vec::new(),
+        );
+        scheduler.update(Some(Vec::new()));
+        assert!(scheduler.begin_with_token(pass_ctx.cancel_token()));
+        let run = backend
+            .shared
+            .workshop_background
+            .register("pass-key".into(), "background-pass".into())
+            .unwrap();
+        let launch_ctx = CommandContext::for_test_on_backend(backend.clone(), "launch-takeover");
+        let join_backend = backend.clone();
+        let join = tokio::spawn(async move {
+            join_backend
+                .shared
+                .workshop_background
+                .join_or_preempt(&launch_ctx, "launch-key")
+                .await
+        });
+        while !pass_ctx.is_cancelled() {
+            tokio::task::yield_now().await;
+        }
+        assert!(scheduler.pass_running());
+        run.finish();
+        backend.shared.workshop_background.clear(&run);
+        assert!(matches!(
+            join.await.unwrap(),
+            Ok(crate::workshop_staging::background::JoinDecision::Start)
+        ));
+        scheduler.end_and_notify();
+        assert!(!scheduler.pass_running());
+    }
+
+    #[test]
+    fn game_running_and_launch_guard_reject_new_runs() {
+        let (scheduler, ctx) = ready_scheduler();
+        scheduler.set_flag("game", true);
+        assert!(!scheduler.begin_with_token(ctx.cancel_token()));
+        scheduler.set_flag("game", false);
+        scheduler.set_flag("launch", true);
+        assert!(!scheduler.begin_with_token(ctx.cancel_token()));
+    }
+
+    #[test]
+    fn identity_change_cancels_the_pass_and_publishes_stale_idle_status() {
+        let (scheduler, ctx) = ready_scheduler();
+        assert!(scheduler.begin_with_token(ctx.cancel_token()));
+        assert!(scheduler.observe_identity("base".into()).is_none());
+        assert!(scheduler.observe_identity("base".into()).is_none());
+        let status = scheduler.observe_identity("patched".into()).unwrap();
+        assert_eq!(status.state, "idle");
+        assert_eq!(status.up_to_date, Some(false));
+        assert!(ctx.is_cancelled());
+        scheduler.end_and_notify();
+    }
+}

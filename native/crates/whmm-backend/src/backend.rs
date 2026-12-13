@@ -80,6 +80,9 @@ pub(crate) struct Shared {
     /// One optimizer background run shared across all optimizer handles (S21).
     pub(crate) workshop_background: crate::workshop_staging::background::BackgroundOptimizer,
     pub(crate) workshop_staging_progress: crate::workshop_staging::progress::OptimizerProgressObservers,
+    /// Persistent Workshop optimizer scheduler (S23).
+    pub(crate) workshop_optimizer_background:
+        Arc<crate::workshop_optimizer::background::scheduler::Scheduler>,
     // App state / more caches / open packs go here.
 }
 
@@ -142,6 +145,7 @@ impl Backend {
                 pack_compression: Default::default(),
                 workshop_background: Default::default(),
                 workshop_staging_progress: Default::default(),
+                workshop_optimizer_background: Arc::default(),
             }),
         }
     }

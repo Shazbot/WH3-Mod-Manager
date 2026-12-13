@@ -633,6 +633,16 @@ export type AutoUnlock = {
 	skillLevel: number | null,
 };
 
+export type BackgroundStatus = {
+	state: string,
+	total: number,
+	done: number,
+	upToDate?: boolean | null,
+	currentMod?: string | null,
+	stage?: string | null,
+	fraction?: number | null,
+};
+
 export type BackupOptions = {
 	dir: string,
 };
@@ -1134,6 +1144,11 @@ export type ConfigWriteArgs = {
 };
 
 export type ConfigWriteResult = { status: "ok" } | { status: "error"; code: string | null; message: string };
+
+export type ContextArgs = {
+	openArgs: WorkshopOptimizerOpenArgs,
+	dataPackNames?: string[],
+};
 
 /**
  *  One entry TypeScript sends to `launch_write_copy_pack`: a replacement of a source entry with the same name, or an
@@ -1685,6 +1700,10 @@ export type Fingerprint = {
 	mtimeMs: number | null,
 };
 
+export type FlagArgs = {
+	active: boolean,
+};
+
 export type FlowAppDataArgs = {
 	currentGame: string,
 	enabledMods: FlowModRefArgs[],
@@ -2062,6 +2081,22 @@ export type InspectPlan = {
 	targetPath: string,
 	targetSha256?: string | null,
 	packages: InspectPackage[],
+};
+
+export type LaunchReportArgs = {
+	game: string,
+	userDataDir: string,
+	mods: SelectionMod[],
+	dataPackNames: string[],
+	stagedDirectories: string[],
+	records: OptimizerModRecord[],
+	outcomes: ReportOutcome[],
+	userSkipped: boolean,
+};
+
+export type LaunchReportResult = {
+	logLines: string[],
+	reportJson: string,
 };
 
 export type LegacyWorkshopMaterializeArgs = {
@@ -2627,6 +2662,12 @@ export type OptimizerLoadOrderItem = {
 	workshopId: string | null,
 	reqModIdToName: ([string, string])[] | null,
 	dependencyPacks: string[] | null,
+};
+
+export type OptimizerLog = {
+	level: string,
+	message: string,
+	detail?: string | null,
 };
 
 export type OptimizerMod = {
@@ -3217,6 +3258,21 @@ export type RemoveWorkshopFolderArgs = {
 	modPathUnits: number[],
 };
 
+export type ReportLoadArgs = {
+	userDataDir: string,
+};
+
+export type ReportOutcome = {
+	name: string,
+	status: ReportOutcomeStatus,
+	message: string | null,
+	summary: OptimizerSummary | null,
+	placement: string | null,
+	placementReason: string | null,
+};
+
+export type ReportOutcomeStatus = "optimized" | "restored" | "skipped" | "failed";
+
 export type ResultCounts = {
 	db: number,
 	loc: number,
@@ -3237,6 +3293,18 @@ export type RigidModelResult = {
 	excerpt: string,
 	matchStartInExcerpt: number,
 	matchEndInExcerpt: number,
+};
+
+export type RunArgs = {
+	foreground?: boolean,
+};
+
+export type RunReportEvent = {
+	reportJson: string,
+};
+
+export type RunResult = {
+	result: string,
 };
 
 export type SchemaDbVersionsArgs = {
@@ -3311,6 +3379,45 @@ export type SearchTarget = {
 	label: string,
 	kinds: ResultKind[],
 	hasUnsavedChanges?: boolean | null,
+};
+
+export type SelectionArgs = {
+	mods: SelectionMod[],
+	dataPackNames: string[],
+};
+
+export type SelectionMod = {
+	name: string,
+	humanName?: string | null,
+	path: string,
+	modDirectory: string,
+	sourceKind: string,
+	isInModding?: boolean,
+	isInData?: boolean,
+	workshopId: string | null,
+	reqModIdToName: ([string, string])[] | null,
+	dependencyPacks: string[] | null,
+};
+
+export type SelectionResult = {
+	mods: SelectionMod[],
+	stagedDirectories: string[],
+	folderReasons: ([string, string])[],
+};
+
+export type SessionInput = {
+	wvfcGeneration: number | null,
+	game: string,
+	userDataUnits: number[],
+};
+
+export type SessionInputArgs = {
+	requestId: string,
+	input: SessionInput,
+};
+
+export type SessionInputRequested = {
+	requestId: string,
 };
 
 export type SetRow = {
@@ -3547,6 +3654,10 @@ export type StagedPackState = {
 	deleted: string[],
 };
 
+export type StagingCompletedArgs = {
+	success: boolean,
+};
+
 export type StagingPlan = {
 	destinationPath: string,
 	manifestPath: string,
@@ -3598,6 +3709,10 @@ export type StartProcessResult = { status: "started" } | { status: "failed"; err
 export type StatIconBytes = {
 	path: string,
 	bytesBase64: string,
+};
+
+export type StatusResult = {
+	status: BackgroundStatus,
 };
 
 export type SteamCollectionLookupArgs = {
@@ -4535,6 +4650,10 @@ export type UnitViewerVmdCatalogResult = {
 	success: boolean,
 	error?: string | null,
 	catalog?: VariantMeshCatalog | null,
+};
+
+export type UpdateArgs = {
+	mods: SelectionMod[] | null,
 };
 
 export type Upgrade = {
@@ -5883,6 +6002,18 @@ export const COMMAND_NAMES = [
   "visuals_units",
   "visuals_vmd_catalog",
   "watch_start",
+  "workshop_optimizer_background_cancel",
+  "workshop_optimizer_background_context",
+  "workshop_optimizer_background_game_running",
+  "workshop_optimizer_background_launch_active",
+  "workshop_optimizer_background_mark_stale",
+  "workshop_optimizer_background_run_now",
+  "workshop_optimizer_background_session_input",
+  "workshop_optimizer_background_staging_active",
+  "workshop_optimizer_background_staging_completed",
+  "workshop_optimizer_background_status",
+  "workshop_optimizer_background_stop",
+  "workshop_optimizer_background_update",
   "workshop_optimizer_cache_clear",
   "workshop_optimizer_cache_evict",
   "workshop_optimizer_cache_housekeep",
@@ -5892,12 +6023,15 @@ export const COMMAND_NAMES = [
   "workshop_optimizer_close",
   "workshop_optimizer_game_identity",
   "workshop_optimizer_inspect",
+  "workshop_optimizer_launch_report",
   "workshop_optimizer_open",
   "workshop_optimizer_plan",
   "workshop_optimizer_prepare",
   "workshop_optimizer_produce",
   "workshop_optimizer_reset",
   "workshop_optimizer_restore",
+  "workshop_optimizer_run_report_load",
+  "workshop_optimizer_select_custom_folders",
   "workshop_staging_cleanup_root",
   "workshop_staging_folder_info",
   "workshop_staging_stage",
@@ -6095,6 +6229,18 @@ export interface Commands {
   visualsUnits(args: VisualsUnitsArgs, requestId?: string): Promise<VisualsUnitsResult>;
   visualsVmdCatalog(args: VisualsVmdCatalogArgs, requestId?: string): Promise<VisualsVmdCatalogResult>;
   watchStart(args: WatchStartArgs, requestId?: string): Promise<WatchStartResult>;
+  workshopOptimizerBackgroundCancel(args: null, requestId?: string): Promise<null>;
+  workshopOptimizerBackgroundContext(args: ContextArgs, requestId?: string): Promise<null>;
+  workshopOptimizerBackgroundGameRunning(args: FlagArgs, requestId?: string): Promise<null>;
+  workshopOptimizerBackgroundLaunchActive(args: FlagArgs, requestId?: string): Promise<null>;
+  workshopOptimizerBackgroundMarkStale(args: null, requestId?: string): Promise<null>;
+  workshopOptimizerBackgroundRunNow(args: RunArgs, requestId?: string): Promise<RunResult>;
+  workshopOptimizerBackgroundSessionInput(args: SessionInputArgs, requestId?: string): Promise<boolean>;
+  workshopOptimizerBackgroundStagingActive(args: FlagArgs, requestId?: string): Promise<null>;
+  workshopOptimizerBackgroundStagingCompleted(args: StagingCompletedArgs, requestId?: string): Promise<null>;
+  workshopOptimizerBackgroundStatus(args: null, requestId?: string): Promise<StatusResult>;
+  workshopOptimizerBackgroundStop(args: null, requestId?: string): Promise<null>;
+  workshopOptimizerBackgroundUpdate(args: UpdateArgs, requestId?: string): Promise<null>;
   workshopOptimizerCacheClear(args: WorkshopOptimizerCacheArgs, requestId?: string): Promise<boolean>;
   workshopOptimizerCacheEvict(args: WorkshopOptimizerCacheArgs, requestId?: string): Promise<WorkshopOptimizerEvictResult>;
   workshopOptimizerCacheHousekeep(args: WorkshopOptimizerCacheArgs, requestId?: string): Promise<WorkshopOptimizerHousekeepResult>;
@@ -6104,12 +6250,15 @@ export interface Commands {
   workshopOptimizerClose(args: WorkshopOptimizerHandleArgs, requestId?: string): Promise<WorkshopOptimizerCloseResult>;
   workshopOptimizerGameIdentity(args: WorkshopOptimizerGameIdentityArgs, requestId?: string): Promise<string>;
   workshopOptimizerInspect(args: WorkshopOptimizerInspectArgs, requestId?: string): Promise<boolean[]>;
+  workshopOptimizerLaunchReport(args: LaunchReportArgs, requestId?: string): Promise<LaunchReportResult>;
   workshopOptimizerOpen(args: WorkshopOptimizerOpenArgs, requestId?: string): Promise<WorkshopOptimizerOpenResult>;
   workshopOptimizerPlan(args: WorkshopOptimizerPlanArgs, requestId?: string): Promise<WorkshopOptimizerPlanResult>;
   workshopOptimizerPrepare(args: WorkshopOptimizerPrepareArgs, requestId?: string): Promise<WorkshopOptimizerSnapshot>;
   workshopOptimizerProduce(args: WorkshopOptimizerProduceArgs, requestId?: string): Promise<WorkshopOptimizerProduceEnvelope>;
   workshopOptimizerReset(args: WorkshopOptimizerResetArgs, requestId?: string): Promise<null>;
   workshopOptimizerRestore(args: WorkshopOptimizerPlanIdArgs, requestId?: string): Promise<WorkshopOptimizerRestoreResult>;
+  workshopOptimizerRunReportLoad(args: ReportLoadArgs, requestId?: string): Promise<string | null>;
+  workshopOptimizerSelectCustomFolders(args: SelectionArgs, requestId?: string): Promise<SelectionResult>;
   workshopStagingCleanupRoot(args: PathArgs, requestId?: string): Promise<boolean>;
   workshopStagingFolderInfo(args: PathArgs, requestId?: string): Promise<FolderInfo>;
   workshopStagingStage(args: StageArgs, requestId?: string): Promise<StageReply>;
@@ -6479,6 +6628,30 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("visuals_vmd_catalog", JSON.stringify(args), requestId)) as VisualsVmdCatalogResult,
   watchStart: async (args, requestId) =>
     JSON.parse(await transport("watch_start", JSON.stringify(args), requestId)) as WatchStartResult,
+  workshopOptimizerBackgroundCancel: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_background_cancel", JSON.stringify(args), requestId)) as null,
+  workshopOptimizerBackgroundContext: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_background_context", JSON.stringify(args), requestId)) as null,
+  workshopOptimizerBackgroundGameRunning: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_background_game_running", JSON.stringify(args), requestId)) as null,
+  workshopOptimizerBackgroundLaunchActive: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_background_launch_active", JSON.stringify(args), requestId)) as null,
+  workshopOptimizerBackgroundMarkStale: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_background_mark_stale", JSON.stringify(args), requestId)) as null,
+  workshopOptimizerBackgroundRunNow: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_background_run_now", JSON.stringify(args), requestId)) as RunResult,
+  workshopOptimizerBackgroundSessionInput: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_background_session_input", JSON.stringify(args), requestId)) as boolean,
+  workshopOptimizerBackgroundStagingActive: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_background_staging_active", JSON.stringify(args), requestId)) as null,
+  workshopOptimizerBackgroundStagingCompleted: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_background_staging_completed", JSON.stringify(args), requestId)) as null,
+  workshopOptimizerBackgroundStatus: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_background_status", JSON.stringify(args), requestId)) as StatusResult,
+  workshopOptimizerBackgroundStop: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_background_stop", JSON.stringify(args), requestId)) as null,
+  workshopOptimizerBackgroundUpdate: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_background_update", JSON.stringify(args), requestId)) as null,
   workshopOptimizerCacheClear: async (args, requestId) =>
     JSON.parse(await transport("workshop_optimizer_cache_clear", JSON.stringify(args), requestId)) as boolean,
   workshopOptimizerCacheEvict: async (args, requestId) =>
@@ -6497,6 +6670,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("workshop_optimizer_game_identity", JSON.stringify(args), requestId)) as string,
   workshopOptimizerInspect: async (args, requestId) =>
     JSON.parse(await transport("workshop_optimizer_inspect", JSON.stringify(args), requestId)) as boolean[],
+  workshopOptimizerLaunchReport: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_launch_report", JSON.stringify(args), requestId)) as LaunchReportResult,
   workshopOptimizerOpen: async (args, requestId) =>
     JSON.parse(await transport("workshop_optimizer_open", JSON.stringify(args), requestId)) as WorkshopOptimizerOpenResult,
   workshopOptimizerPlan: async (args, requestId) =>
@@ -6509,6 +6684,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("workshop_optimizer_reset", JSON.stringify(args), requestId)) as null,
   workshopOptimizerRestore: async (args, requestId) =>
     JSON.parse(await transport("workshop_optimizer_restore", JSON.stringify(args), requestId)) as WorkshopOptimizerRestoreResult,
+  workshopOptimizerRunReportLoad: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_run_report_load", JSON.stringify(args), requestId)) as string | null,
+  workshopOptimizerSelectCustomFolders: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_select_custom_folders", JSON.stringify(args), requestId)) as SelectionResult,
   workshopStagingCleanupRoot: async (args, requestId) =>
     JSON.parse(await transport("workshop_staging_cleanup_root", JSON.stringify(args), requestId)) as boolean,
   workshopStagingFolderInfo: async (args, requestId) =>
@@ -6579,7 +6758,11 @@ export const EVENT_NAMES = [
   "watch_error",
   "watch_events",
   "watch_ready",
+  "workshop_optimizer_background_session_input_requested",
+  "workshop_optimizer_background_status",
+  "workshop_optimizer_log",
   "workshop_optimizer_progress",
+  "workshop_optimizer_run_report",
   "workshop_staging_copy_progress",
   "workshop_staging_progress",
   "workshop_visual_check_progress",
@@ -6614,7 +6797,11 @@ export interface BackendEvents {
   watch_error: WatchError;
   watch_events: WatchEvents;
   watch_ready: WatchReady;
+  workshop_optimizer_background_session_input_requested: SessionInputRequested;
+  workshop_optimizer_background_status: BackgroundStatus;
+  workshop_optimizer_log: OptimizerLog;
   workshop_optimizer_progress: WorkshopOptimizerProgress;
+  workshop_optimizer_run_report: RunReportEvent;
   workshop_staging_copy_progress: WorkshopStagingCopyProgress;
   workshop_staging_progress: WorkshopStagingProgressEvent;
   workshop_visual_check_progress: WorkshopVisualCheckProgress;
