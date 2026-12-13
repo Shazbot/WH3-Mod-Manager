@@ -77,6 +77,8 @@ mod campaign_save_tests;
 #[cfg(test)]
 mod mixer_startpos_tests;
 #[cfg(test)]
+mod esf_removal_golden_tests;
+#[cfg(test)]
 mod index_test_support;
 #[cfg(test)]
 mod index_tests;

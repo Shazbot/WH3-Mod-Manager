@@ -16,7 +16,6 @@ pub mod error;
 pub mod js;
 pub mod map_extract;
 pub mod recompress;
-pub mod roundtrip;
 pub mod scalar;
 pub mod tree;
 pub mod writer;

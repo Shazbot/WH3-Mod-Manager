@@ -1,5 +1,5 @@
 import { gameToProcessName } from "./supportedGames";
-import { terminateMixerStartposWorker } from "./mixerStartpos";
+import { cancelActiveEsfRequests } from "./backend/esfRequests";
 import { exec, spawn, spawnSync } from "child_process";
 import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu } from "electron";
 import { openExternalNative } from "./backend/shellOpen";
@@ -760,7 +760,7 @@ exec ${quoteForShell(process.execPath)}
 
   app.on("before-quit", (event) => {
     isAppQuitting = true;
-    terminateMixerStartposWorker();
+    cancelActiveEsfRequests();
     if (isQuittingAfterConfigFlush) return;
 
     event.preventDefault();

@@ -1,13 +1,3 @@
-export interface CampaignSaveWorkerRequest {
-  filePath: string;
-  /** `slot_templates_tables` key (lower case) -> resource, used to fill building slot resource keys. */
-  resourceBySlotTemplate?: Record<string, string>;
-}
-
-export type CampaignSaveWorkerResponse =
-  | { ok: true; campaignKey: string | null; text: string; warnings: string[] }
-  | { ok: false; error: string };
-
 type Change<T> = { before: T; after: T };
 export interface CampaignEditBuildingSlot {
   building: string;
@@ -36,13 +26,3 @@ export interface CampaignSaveEdits {
   /** Campaign turn stamped into new vassal treaties; without it the Rust port uses the highest treaty turn in the save (at least 1). */
   turn?: number;
 }
-
-export interface CampaignSaveWriteWorkerRequest {
-  sourcePath: string;
-  outputPath: string;
-  edits: CampaignSaveEdits;
-}
-
-export type CampaignSaveWriteWorkerResponse =
-  | { ok: true; applied: string[]; skipped: string[] }
-  | { ok: false; error: string };

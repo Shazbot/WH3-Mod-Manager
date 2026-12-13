@@ -135,55 +135,6 @@ export interface NativeXmlCheckResult {
   error?: { code: string; msg: string; line: number; col?: number };
 }
 
-/** Shape of the TS `RemoveFactionsFromStartposReport` (`removeFactions` result plus `keptRegionOwners`). */
-export interface NativeRemoveFactionsReport {
-  requested: string[];
-  removedKeys: string[];
-  absentKeys: string[];
-  factionsBefore: number;
-  factionsAfter: number;
-  charactersRemoved: number;
-  mobilesRemoved: number;
-  unitsRemoved: number;
-  postsRemoved: number;
-  mobileDependents: { beliefsRemoved: number; mapsRemoved: number };
-  relationshipsRemoved: number;
-  pairsRemoved: number;
-  indexedLists: Record<string, number>;
-  factionIdFieldsRemapped: number;
-  stancesRemoved: number;
-  managersRemoved: number;
-  inactiveTargetsWithoutManager: number[];
-  historicalMapsRemoved: number;
-  beliefsRemoved: number;
-  familyRemoved: number;
-  namesRemoved: number;
-  componentsRemoved: number;
-  mobileReferencesRemoved: number;
-  dependentReferencesRemoved: number;
-  ownershipRowsRemoved: number;
-  regionReferencesTransferred: number;
-  regionOwnerIdsRemapped: number;
-  provinceOwnerIdsRemapped: number;
-  factionKeyedRows: { removed: number; remapped: number };
-  caiSettlementReferences: {
-    ownersRemapped: number;
-    garrisonReferencesCleared: number;
-    regionGroupArraysRemapped: number;
-  };
-  caiMilitaryForceBuildingSlotsRemoved: number;
-  caiTechnologiesRemoved: number;
-  transfers: Record<string, string>;
-  keptRegionOwners: string[];
-}
-
-export interface NativeEsfRoundTrip {
-  wasCompressed: boolean;
-  recordCount: number;
-  innerBytes: number;
-  outerBytes: number;
-}
-
 export interface NativeBinding {
   nativeVersion(): string;
   /** Main-process-only async tail read. Bypasses the generic backend JSON result envelope. */
@@ -269,15 +220,6 @@ export interface NativeBinding {
   removeDataLinkPointingAt(dataFolderUnits: number[], deletedPackPathUnits: number[]): NativeDataLinkOutcome;
   checkXmlFiles(files: NativeXmlFileInput[]): NativeXmlCheckResult[];
   checkLuaFiles(texts: string[]): NativeLuaCheckResult[];
-  removeFactionsFromStartposFile(
-    inputPath: string,
-    outputPath: string,
-    keys: string[],
-    options: { keepRegionOwners: boolean; transfers?: Record<string, string> },
-  ): Promise<NativeRemoveFactionsReport>;
-  roundTripEsfFile(inputPath: string, innerOutputPath: string, outerOutputPath: string): Promise<NativeEsfRoundTrip>;
-  readCampaignStateFile(path: string, resourceBySlotTemplateJson?: string | null): Promise<string>;
-  applyCampaignEditsFile(inputPath: string, outputPath: string, editsJson: string): Promise<string>;
   CancelToken: new () => NativeCancelToken;
   NativePackReader: NativePackReaderClass;
   NativeBackend: NativeBackendClass;

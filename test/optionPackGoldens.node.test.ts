@@ -206,12 +206,18 @@ const render = async (input: CaseInput): Promise<Buffer> => {
   const directory = await mkdtemp(path.join(tmpdir(), "whmm-option-pack-golden-"));
   try {
     const outPath = path.join(directory, "!!!!out.pack");
+    // The writer takes the startpos as a file (the Mixer cache file); the golden keeps the bytes as hex.
+    let startposPath: string | undefined;
+    if (input.mixerStartposHex) {
+      startposPath = path.join(directory, "startpos.esf");
+      await writeFile(startposPath, Buffer.from(input.mixerStartposHex, "hex"));
+    }
     const wrote = await writeStartGamePack(
       packsData,
       outPath,
       enabledMods as never,
       input.options as unknown as StartGameOptions,
-      input.mixerStartposHex ? Buffer.from(input.mixerStartposHex, "hex") : undefined,
+      startposPath,
       input.luaSocketLoader,
     );
     return await readFile(outPath);

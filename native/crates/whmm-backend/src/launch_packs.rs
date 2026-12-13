@@ -85,9 +85,6 @@ pub struct WriteOptionPackArgs {
     pub game: String,
     pub flags: OptionPackFlags,
     pub auto_start_scripts: Option<AutoStartScripts>,
-    /// Trimmed Mixer startpos bytes (base64). An empty one is still an entry. Superseded by `mixerStartposPath`
-    /// (S22-2 removes it); `mixerStartposPath` wins when both are given.
-    pub mixer_startpos_base64: Option<String>,
     /// The trimmed Mixer startpos file (the cache file `mixer_startpos_trim` answers), read when the pack is written.
     /// An empty file is still an entry; a file that is gone by then is skipped and reported in `notice`.
     #[serde(default)]
@@ -171,8 +168,6 @@ fn build_entries(
                 ))
             }
         }
-    } else if let Some(startpos) = &args.mixer_startpos_base64 {
-        entries.push((MIXER_STARTPOS_ENTRY, decode("mixerStartposBase64", startpos)?));
     }
     Ok((entries, notice))
 }
@@ -768,7 +763,6 @@ mod tests {
             game: game.to_owned(),
             flags: OptionPackFlags::default(),
             auto_start_scripts: None,
-            mixer_startpos_base64: None,
             mixer_startpos_path: None,
             lua_socket_loader: None,
             units_as_generals_base64: None,
@@ -816,7 +810,10 @@ mod tests {
         all.auto_start_scripts = Some(scripts());
         all.lua_socket_loader = Some("lua".into());
         all.units_as_generals_base64 = Some("AAEC".into());
-        all.mixer_startpos_base64 = Some(String::new());
+        let startpos_dir = temp_dir("order");
+        let startpos_file = startpos_dir.join("startpos.esf");
+        fs::write(&startpos_file, []).unwrap();
+        all.mixer_startpos_path = Some(startpos_file.to_string_lossy().into_owned());
         let order = names(&all, "wh3");
         assert_eq!(order.first(), Some(&LUASOCKET_ENTRY));
         assert_eq!(order[1], UNITS_AS_GENERALS_ENTRY);
@@ -834,6 +831,7 @@ mod tests {
         let entries = build_entries(PackGame::Wh3, &all).unwrap().0;
         assert_eq!(entries.iter().find(|(n, _)| *n == MIXER_STARTPOS_ENTRY).unwrap().1, Vec::<u8>::new());
         assert_eq!(entries.iter().find(|(n, _)| *n == UNITS_AS_GENERALS_ENTRY).unwrap().1, vec![0, 1, 2]);
+        fs::remove_dir_all(startpos_dir).unwrap();
     }
 
     #[test]
@@ -904,29 +902,37 @@ mod tests {
         all.auto_start_scripts = Some(scripts());
         all.lua_socket_loader = Some("x".into());
         all.units_as_generals_base64 = Some(String::new());
-        all.mixer_startpos_base64 = Some(String::new());
+        let startpos_dir = temp_dir("ascii");
+        let startpos_file = startpos_dir.join("startpos.esf");
+        fs::write(&startpos_file, []).unwrap();
+        all.mixer_startpos_path = Some(startpos_file.to_string_lossy().into_owned());
         for (name, _) in build_entries(PackGame::Wh3, &all).unwrap().0 {
             assert!(name.is_ascii(), "{name}");
         }
+        fs::remove_dir_all(startpos_dir).unwrap();
     }
 
     #[test]
-    fn a_startpos_file_gives_the_same_pack_as_base64_and_a_missing_one_is_skipped_with_a_notice() {
+    fn a_startpos_file_is_an_entry_and_a_missing_one_is_skipped_with_a_notice() {
         let dir = temp_dir("startpos");
         let startpos: Vec<u8> = (0..300_000u32).map(|i| ((i * 31 + 7) & 255) as u8).collect();
         for bytes in [startpos.as_slice(), &[]] {
             let file = dir.join("startpos.esf");
             fs::write(&file, bytes).unwrap();
-            let (by_path, by_base64) = (dir.join("by-path.pack"), dir.join("by-base64.pack"));
+            let by_path = dir.join("by-path.pack");
             let mut with_path = args("wh3");
             with_path.flags.script_logging = true;
             with_path.mixer_startpos_path = Some(file.to_string_lossy().into_owned());
-            let mut with_base64 = with_path.clone();
-            with_base64.mixer_startpos_path = None;
-            with_base64.mixer_startpos_base64 = Some(crate::packs::base64(bytes));
             assert_eq!(write(&by_path, "wh3", with_path.clone()).unwrap(), WriteOptionPackResult { written: true, notice: None });
-            write(&by_base64, "wh3", with_base64).unwrap();
-            assert_eq!(fs::read(&by_path).unwrap(), fs::read(&by_base64).unwrap());
+            let mut expected = Vec::new();
+            let mut plain = args("wh3");
+            plain.flags.script_logging = true;
+            let (plain_entries, _) = build_entries(PackGame::Wh3, &plain).unwrap();
+            for (name, data) in plain_entries {
+                expected.push((name, data));
+            }
+            expected.push((MIXER_STARTPOS_ENTRY, bytes.to_vec()));
+            assert_eq!(fs::read(&by_path).unwrap(), build_pack(PackGame::Wh3, &expected).unwrap().unwrap());
             assert!(names(&with_path, "wh3").contains(&MIXER_STARTPOS_ENTRY));
         }
         // the file is gone at write time: the entry is left out, the rest is written, and the notice says so

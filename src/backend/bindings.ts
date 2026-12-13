@@ -5645,11 +5645,6 @@ export type WriteOptionPackArgs = {
 	flags: OptionPackFlags,
 	autoStartScripts: AutoStartScripts | null,
 	/**
-	 *  Trimmed Mixer startpos bytes (base64). An empty one is still an entry. Superseded by `mixerStartposPath`
-	 *  (S22-2 removes it); `mixerStartposPath` wins when both are given.
-	 */
-	mixerStartposBase64: string | null,
-	/**
 	 *  The trimmed Mixer startpos file (the cache file `mixer_startpos_trim` answers), read when the pack is written.
 	 *  An empty file is still an entry; a file that is gone by then is skipped and reported in `notice`.
 	 */

@@ -82,20 +82,6 @@ vi.mock("electron", () => {
   };
 });
 
-// The app forks a webpack-built worker to read a save; there is none under vitest, so the same native reader runs here.
-vi.mock("../../src/esfMap/campaignSave", async () => {
-  const native = await import("../../src/esfMap/campaignSaveNative");
-  return {
-    readCampaignSaveMap: async (filePath: string, resourceBySlotTemplate?: Record<string, string>) => ({
-      ok: true,
-      ...(await native.readCampaignSaveState(filePath, resourceBySlotTemplate)),
-    }),
-    writeCampaignSave: async () => {
-      throw new Error("not used by this test");
-    },
-  };
-});
-
 // test/setup/node.ts stubs this module for every test; the builders need the real one.
 vi.unmock("../../src/packsDataLoader");
 vi.mock("electron-is-dev", () => ({ default: false }));

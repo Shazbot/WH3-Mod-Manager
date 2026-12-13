@@ -1948,8 +1948,9 @@ const writeStartGamePackNative = async (
   path: string,
   enabledMods: Mod[],
   startGameOptions: StartGameOptions,
-  mixerStartpos: Buffer | undefined,
+  mixerStartposPath: string | undefined,
   luaSocketLoaderScript: string | undefined,
+  onNotice: ((message: string) => void) | undefined,
 ): Promise<boolean> => {
   let unitsAsGenerals: Buffer | undefined;
   if (startGameOptions.isMakeUnitsGeneralsEnabled) {
@@ -1974,10 +1975,11 @@ const writeStartGamePackNative = async (
           newCampaignContinue: autoStartNewCampaignContinueScript,
         }
       : null,
-    mixerStartposBase64: mixerStartpos ? mixerStartpos.toString("base64") : null,
+    mixerStartposPath: mixerStartposPath ?? null,
     luaSocketLoader: luaSocketLoaderScript || null,
     unitsAsGeneralsBase64: unitsAsGenerals ? unitsAsGenerals.toString("base64") : null,
   });
+  if (result.notice) onNotice?.(result.notice);
   return result.written;
 };
 
@@ -1991,8 +1993,9 @@ export const writeStartGamePack = async (
   path: string,
   enabledMods: Mod[],
   startGameOptions: StartGameOptions,
-  mixerStartpos?: Buffer,
+  mixerStartposPath?: string,
   luaSocketLoaderScript?: string,
+  onNotice?: (message: string) => void,
 ): Promise<boolean> => {
   const native = optionPackNative.commands();
   if (native)
@@ -2002,8 +2005,9 @@ export const writeStartGamePack = async (
       path,
       enabledMods,
       startGameOptions,
-      mixerStartpos,
+      mixerStartposPath,
       luaSocketLoaderScript,
+      onNotice,
     );
   let outFile: BinaryFile | undefined;
   try {
@@ -2023,7 +2027,7 @@ export const writeStartGamePack = async (
       createModScriptData(packFiles, "pj_auto_new_campaign", autoStartNewCampaignScript);
       createModScriptData(packFiles, "pj_auto_new_campaign_continue", autoStartNewCampaignContinueScript, "campaign");
     }
-    if (mixerStartpos) createMixerStartposData(packFiles, mixerStartpos);
+    if (mixerStartposPath) createMixerStartposData(packFiles, await fs.promises.readFile(mixerStartposPath));
     if (packFiles.length < 1) return false;
     outFile = new BinaryFile(path, "w", true);
     await outFile.open();

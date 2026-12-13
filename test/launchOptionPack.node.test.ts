@@ -339,6 +339,6 @@ describe("startGame handler wiring", () => {
     expect(block).not.toContain("terminateCurrentGame()");
     expect(block).not.toContain("failedWriting");
     expect(block).toMatch(/optionPackOutcome === "written"[\s\S]*startGameTempPackPath = tempPackPath/);
-    expect(block).toMatch(/optionPackOutcome === "written"[\s\S]*buildExtraModLine\(tempPackName\)/);
+    expect(block).toMatch(/optionPackOutcome === "written"[\s\S]*extraModListLines\.push\([\s\S]*name: tempPackName/);
   });
 });

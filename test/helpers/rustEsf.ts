@@ -17,14 +17,24 @@ interface Captured {
 
 let backend: NativeBackendHandle | undefined;
 const captured: Captured[] = [];
+const listeners = new Set<(name: string, payloadJson: string) => void>();
 let counter = 0;
+
+/** What `subscribeBackendEvents` is in the Mixer adapter tests: every event of this helper's backend. */
+export const subscribeRustEvents = (listener: (name: string, payloadJson: string) => void): (() => void) => {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+};
 
 export const rustBackend = (): NativeBackendHandle => {
   if (backend) return backend;
   const binding = getNativeBinding();
   if (!binding) throw new Error("The native addon is not available");
   backend = new binding.NativeBackend(
-    (name, payloadJson) => captured.push({ name, payload: JSON.parse(payloadJson) as Record<string, unknown> }),
+    (name, payloadJson) => {
+      captured.push({ name, payload: JSON.parse(payloadJson) as Record<string, unknown> });
+      for (const listener of [...listeners]) listener(name, payloadJson);
+    },
     () => undefined,
   );
   return backend;

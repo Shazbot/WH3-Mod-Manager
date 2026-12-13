@@ -1,16 +1,22 @@
-//! File-level campaign save operations: what `campaignSaveWorker.ts` and `campaignSaveWriteWorker.ts` do around
-//! `extractCampaignState` and `applyCampaignEdits`.
+//! File-level campaign save operations around `extractCampaignState` and `applyCampaignEdits`; the backend commands
+//! `campaign_save_read` and `campaign_save_write` call the `*_with` entry points.
 
 use std::collections::HashMap;
 
 use crate::campaign_state::{extract_from_buffer, CampaignState};
 use crate::cancel::{checkpoint, with_cancel, CancelCheck};
 use crate::compressed::open_esf_buffer;
-use crate::edit::campaign_edits::{apply_campaign_edits, parse_edits, result_json, ApplyOptions};
-use crate::error::{EsfError, Result};
+use crate::edit::campaign_edits::{apply_campaign_edits, parse_edits, ApplyOptions};
+#[cfg(test)]
+use crate::edit::campaign_edits::result_json;
+#[cfg(test)]
+use crate::error::EsfError;
+use crate::error::Result;
+#[cfg(test)]
 use serde_json::Value;
 
-/// `slot_templates_tables` key (lower case) -> resource, as the worker receives it.
+/// `slot_templates_tables` key (lower case) -> resource, as the old worker received it. Test-only since S22-2.
+#[cfg(test)]
 pub fn parse_resource_map(text: &str) -> Result<HashMap<String, String>> {
     let value: Value = serde_json::from_str(text).map_err(|e| EsfError(format!("Invalid JSON: {e}")))?;
     let Value::Object(entries) = value else {
@@ -25,8 +31,9 @@ pub fn parse_resource_map(text: &str) -> Result<HashMap<String, String>> {
         .collect())
 }
 
-/// `readCampaignSaveMap`'s worker: opens the (possibly compressed) save and returns the extracted state as JSON.
-/// The compressed bytes are dropped as soon as the inner file exists.
+/// Opens the (possibly compressed) save and returns the extracted state as JSON. Test-only since S22-2 (the backend
+/// uses [`read_campaign_state_with`]).
+#[cfg(test)]
 pub fn read_campaign_state(outer: Vec<u8>, resource_by_slot_template: Option<&HashMap<String, String>>) -> Result<String> {
     Ok(read_campaign_state_with(outer, resource_by_slot_template, crate::cancel::never())?.to_json())
 }
@@ -55,7 +62,9 @@ pub fn read_campaign_state_with(
     })
 }
 
-/// `writeCampaignSave`'s worker: returns the bytes to write (None = write the input unchanged) and the result JSON.
+/// Returns the bytes to write (None = write the input unchanged) and the result JSON. Test-only since S22-2 (the
+/// backend uses [`apply_campaign_edits_json_with`]).
+#[cfg(test)]
 pub fn apply_campaign_edits_json(outer: &[u8], edits_json: &str) -> Result<(Option<Vec<u8>>, String)> {
     let outcome = apply_campaign_edits_json_with(outer, edits_json, crate::cancel::never())?;
     let json = result_json(&outcome.applied, &outcome.skipped);

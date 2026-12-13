@@ -65,12 +65,12 @@ import {
   isAncillariesModelGone,
 } from "./backend/ancillaries";
 import { resolveEsfMapCachedImage } from "./esfMap/cache";
-import { readCampaignSaveMap, writeCampaignSave } from "./esfMap/campaignSave";
+import { campaignEditsToJson } from "./esfMap/campaignEdits";
+import { runEsfRequest } from "./backend/esfRequests";
 import type { EsfMapDiplomacyIconUrls } from "./esfMap/types";
 import {
   buildEsfMapArgs,
   esfMapResponseText,
-  slotTemplateResourceMap,
   startposSlotTemplatesCachePath,
 } from "./backend/esfMap";
 import { getVanillaLocalisationPackPaths as getVanillaLocalisationPackPathsFor } from "./vanillaLocCache/packs";
@@ -610,19 +610,12 @@ type BuildingsHandle = {
 let buildingsHandle: BuildingsHandle | undefined;
 /** Reads a campaign `.save`/`.esf` into extended map JSON for the map panel. */
 const readSaveForMap = async (filePath: string) => {
-  // The map tab loads the map (and so the Buildings model) before it can import, so the model is normally there.
-  let resourceBySlotTemplate: Record<string, string> | undefined;
-  if (buildingsHandle) {
-    try {
-      const { resources } = await createMainCommands().buildingsSlotTemplateResources({
-        signature: buildingsHandle.signature,
-      });
-      resourceBySlotTemplate = slotTemplateResourceMap(resources);
-    } catch (error) {
-      console.log("readSaveForMap: buildings slot templates unavailable:", error);
-    }
-  }
-  const saved = await readCampaignSaveMap(filePath, resourceBySlotTemplate);
+  requireNativeBinding("Reading a campaign save");
+  // The map tab loads the map (and so the Buildings model) before it can import, so the model is normally there; the
+  // backend reads without the slot-template resources when the signature no longer resolves.
+  const saved = await runEsfRequest("campaign-save-read", 60 * 1000, "Timed out reading the save file", (commands, requestId) =>
+    commands.campaignSaveRead({ filePath, buildingsSignature: buildingsHandle?.signature ?? null }, requestId),
+  );
   return { success: true, text: saved.text, filePath, campaignKey: saved.campaignKey, warnings: saved.warnings };
 };
 
@@ -9535,9 +9528,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (startGameOptions.isMakeUnitsGeneralsEnabled) {
       tablesToRead.push("db\\units_custom_battle_permissions_tables\\");
     }
-    if (startGameOptions.isRemoveUnusedMixerFactionsEnabled) {
-      tablesToRead.push("db\\factions_tables\\");
-    }
     if (tablesToRead.length == 0) return;
     mainWindow?.webContents.send("addToast", {
       type: "info",
@@ -10256,11 +10246,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           );
           const tempPackName = "!!!!out.pack";
           const tempPackPath = nodePath.join(appDataPath, "tempPacks", tempPackName);
-          const mixerStartpos = startGameOptions.isRemoveUnusedMixerFactionsEnabled
+          const mixerStartposPath = startGameOptions.isRemoveUnusedMixerFactionsEnabled
             ? await getTrimmedMixerStartpos({
                 sortedMods,
                 vanillaMods: vanillaPacks,
-                packsData: appData.packsData,
                 userDataPath: appDataPath,
                 notify: (message, type = "info") =>
                   mainWindow?.webContents.send("addToast", {
@@ -10280,8 +10269,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
                 tempPackPath,
                 enabledModsForPack,
                 startGameOptions,
-                mixerStartpos,
+                mixerStartposPath,
                 luaSocketLoader,
+                (message) =>
+                  mainWindow?.webContents.send("addToast", {
+                    type: "warning",
+                    messages: [message],
+                    startTime: Date.now(),
+                  } as Toast),
               ),
             terminateGame: terminateCurrentGame,
             notifyRetry: (message) =>
@@ -11445,7 +11440,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         if (nodePath.resolve(savedPath).toLowerCase() === nodePath.resolve(sourcePath).toLowerCase()) {
           return { success: false, error: "Choose a different file; the source save is never overwritten" };
         }
-        const written = await writeCampaignSave(sourcePath, savedPath, edits);
+        requireNativeBinding("Writing a campaign save");
+        const written = await runEsfRequest(
+          "campaign-save-write",
+          2 * 60 * 1000,
+          "Timed out writing the save file",
+          (commands, requestId) =>
+            commands.campaignSaveWrite({ sourcePath, outputPath: savedPath, editsJson: campaignEditsToJson(edits) }, requestId),
+        );
         return { success: true, savedPath, applied: written.applied, skipped: written.skipped };
       } catch (error) {
         console.error("Error exporting campaign save:", error);

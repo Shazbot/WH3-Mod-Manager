@@ -51,6 +51,7 @@ export const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "steam_download_wait_update",
   "workshop_optimizer_progress",
   "workshop_visual_check_progress",
+  "mixer_startpos_progress",
 ]);
 
 /** Main-side subscription to every backend event. Returns the unsubscribe function. */

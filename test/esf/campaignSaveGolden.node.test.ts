@@ -1,21 +1,18 @@
 // S22-0 goldens of the campaign save read and write at the adapter level: read `text` (JSON.stringify of the parsed
 // native state: JS number formatting), campaignKey, warnings, with and without slot-template resources; write
-// applied / skipped / output sha256 for the existing edit scenarios; failure texts. Frozen from the current napi path in
-// test/fixtures/s22CampaignSaveGolden.json; S22-1 points the `rust` driver at `campaign_save_read` / `campaign_save_write`.
-// Regenerate only on purpose: WHMM_WRITE_S22_GOLDENS=1.
+// applied / skipped / output sha256 for the existing edit scenarios; failure texts. Frozen in
+// test/fixtures/s22CampaignSaveGolden.json from the TypeScript path the Rust commands replaced (S22-2 removed that path
+// and its napi calls, so the goldens can no longer be regenerated); the `campaign_save_read` / `campaign_save_write`
+// commands must reproduce them byte for byte.
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeAll, afterAll, describe, expect, it } from "vitest";
 
-import { campaignEditsToJson, readCampaignSaveState, writeCampaignSaveEdits } from "../../src/esfMap/campaignSaveNative";
+import { campaignEditsToJson } from "../../src/esfMap/campaignEdits";
 import { slotTemplateResourceMap } from "../../src/backend/esfMap";
-import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
-import {
-  legacyReadReply,
-  legacySlotTemplateResourceMap,
-  type LegacyEsfSaveBinding,
-} from "../helpers/legacyEsf/campaignSave";
+import { getNativeBinding, requireNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
+import { legacySlotTemplateResourceMap } from "../helpers/legacyEsf/campaignSave";
 import { buildSlotTemplateModel, runCommand } from "../helpers/rustEsf";
 import { buildMiniCampaignSave, MINI_CAMPAIGN_RESOURCES } from "../helpers/campaignSaveFixture";
 import { buildMiniCampaignState } from "../helpers/campaignStateFixture";
@@ -23,8 +20,7 @@ import { wrapCompressed } from "../helpers/esfFixture";
 import { campaignEditCases, campaignReadCases, sha256 } from "../helpers/nativeGoldenCases";
 
 const GOLDEN_PATH = path.join(__dirname, "..", "fixtures", "s22CampaignSaveGolden.json");
-const WRITE = process.env.WHMM_WRITE_S22_GOLDENS === "1";
-const binding = getNativeBinding() as unknown as LegacyEsfSaveBinding | undefined;
+const binding = getNativeBinding();
 
 type ReadRecord =
   | { ok: true; campaignKey: string | null; textLength: number; textSha256: string; warnings: string[]; textContains?: string[] }
@@ -89,19 +85,7 @@ interface Driver {
   read: (file: string, resources: Record<string, string> | undefined) => Promise<{ campaignKey: string | null; text: string; warnings: string[] }>;
   write: (source: string, output: string, edits: unknown) => Promise<{ applied: string[]; skipped: string[] }>;
 }
-const drivers: Array<Driver | { name: string; note: string }> = [
-  {
-    name: "typescript adapters (src/esfMap/campaignSaveNative)",
-    read: (file, resources) => readCampaignSaveState(file, resources),
-    write: (source, output, edits) => writeCampaignSaveEdits(source, output, edits as never),
-  },
-  {
-    name: "frozen oracle (legacyEsf over the napi calls)",
-    read: async (file, resources) =>
-      legacyReadReply(await binding!.readCampaignStateFile(file, resources ? JSON.stringify(resources) : null)),
-    write: async (source, output, edits) =>
-      JSON.parse(await binding!.applyCampaignEditsFile(source, output, campaignEditsToJson(edits as never))),
-  },
+const drivers: Driver[] = [
   {
     // `readSaveForMap` hands the resources over as the Buildings model's signature: each case with resources builds a
     // model whose `slot_templates_tables` holds them, the case without passes no signature.
@@ -197,39 +181,11 @@ const existingOutputCases = async (driver: Driver): Promise<Golden["existingOutp
   return out;
 };
 
-const RESOURCE_MAP_CASES: Golden["resourceMaps"] = [
-  {
-    id: "lower-case, later row wins, empty key or resource dropped",
-    rows: [
-      { key: "TPL_Main", resource: "res_main" },
-      { key: "", resource: "x" },
-      { key: "k", resource: "" },
-      { key: "tpl_main", resource: "res_override" },
-      { key: "Tpl_\u00c9", resource: "res_e" },
-    ],
-    map: {},
-  },
-];
-
 const golden: Golden | undefined = fs.existsSync(GOLDEN_PATH) ? (JSON.parse(fs.readFileSync(GOLDEN_PATH, "utf8")) as Golden) : undefined;
-const frozen = drivers[1] as Driver;
 
 describe("S22 campaign save goldens", () => {
-  if (WRITE) {
-    it.skipIf(!binding)("writes the goldens", async () => {
-      const g: Golden = { reads: {}, edits: {}, failures: {}, existingOutput: {}, resourceMaps: [] };
-      for (const input of await readInputs()) g.reads[input.id] = await record.read(frozen, input);
-      for (const c of await campaignEditCases()) g.edits[c.id] = await record.write(frozen, c.bytes, c.edits);
-      g.failures = await failureCases(frozen);
-      g.existingOutput = await existingOutputCases(frozen);
-      g.resourceMaps = RESOURCE_MAP_CASES.map((c) => ({ ...c, map: legacySlotTemplateResourceMap(c.rows) }));
-      fs.writeFileSync(GOLDEN_PATH, JSON.stringify(g, null, 2) + "\n");
-    });
-    return;
-  }
-
   it("has a golden file", () => {
-    expect(golden, "run once with WHMM_WRITE_S22_GOLDENS=1").toBeDefined();
+    expect(golden).toBeDefined();
   });
 
   it("slot template resource map: lower case keys, a later row wins, empty keys and resources dropped", () => {
@@ -255,10 +211,6 @@ describe("S22 campaign save goldens", () => {
   describe.skipIf(!binding)("with the addon", () => {
     for (const driver of drivers) {
       describe(driver.name, () => {
-        if (!("read" in driver)) {
-          it.skip(`runs every case (${driver.note})`, () => undefined);
-          return;
-        }
         it("reads every input like the golden (text sha256, campaignKey, warnings, with and without resources)", async () => {
           const inputs = await readInputs();
           expect(inputs.map((i) => i.id).sort()).toEqual(Object.keys(golden!.reads).sort());
@@ -281,11 +233,11 @@ describe("S22 campaign save goldens", () => {
 
   describe.skipIf(!!binding)("without the addon", () => {
     afterEach(() => resetNativeBindingForTests());
-    it("the adapters throw the addon error", async () => {
-      await expect(readCampaignSaveState(tempFile(buildMiniCampaignSave()), undefined)).rejects.toThrow(
+    it("the save adapters throw the addon error first", () => {
+      expect(() => requireNativeBinding("Reading a campaign save")).toThrow(
         "Reading a campaign save needs the WHMM native addon, which is unavailable",
       );
-      await expect(writeCampaignSaveEdits(tempFile(buildMiniCampaignSave()), tempFile(), { actions: [] })).rejects.toThrow(
+      expect(() => requireNativeBinding("Writing a campaign save")).toThrow(
         "Writing a campaign save needs the WHMM native addon, which is unavailable",
       );
     });

@@ -1,20 +1,16 @@
 // S22-0 goldens of the Mixer startpos orchestration: removal set (UTF-16 order), override check, cache key bytes,
-// prune, toast and log order. Frozen from the TypeScript path (`src/mixerStartpos`, forks replaced by the in-process napi
-// call) in test/fixtures/s22MixerStartposGolden.json; S22-1 points the `rust` driver at the `mixer_startpos_trim`
-// command and S22-2 deletes the TS drivers. Regenerate only on purpose: WHMM_WRITE_S22_GOLDENS=1.
+// prune, toast and log order. Frozen in test/fixtures/s22MixerStartposGolden.json from the TypeScript path the Rust
+// command replaced (S22-2 removed that path and its napi call, so the goldens can no longer be regenerated). Two
+// drivers must reproduce them: the `mixer_startpos_trim` command and the live `getTrimmedMixerStartpos` adapter over it.
 import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { getNativeBinding } from "../../src/native/loader";
+import { getNativeBinding, requireNativeBinding } from "../../src/native/loader";
 import * as live from "../../src/mixerStartpos";
-import {
-  getTrimmedMixerStartpos as frozenTrim,
-  legacyCacheKey,
-  legacyNativeWorker,
-} from "../helpers/legacyEsf/mixerStartpos";
+import { legacyCacheKey } from "../helpers/legacyEsf/mixerStartpos";
 import { rustMixerTrim } from "../helpers/rustEsf";
 import {
   buildMixerWorld,
@@ -25,33 +21,21 @@ import {
   type MixerWorld,
 } from "../helpers/mixerStartposWorld";
 
-// The live module forks `mixerStartposWorker.js` (a webpack entry); here the "child" runs the same napi call in-process.
-vi.mock("child_process", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("child_process")>();
-  const { EventEmitter } = await import("node:events");
-  const { legacyNativeWorker: worker } = await import("../helpers/legacyEsf/mixerStartpos");
+// The live adapter talks to the main-process backend; here that is the real addon through the helper's backend.
+vi.mock("../../src/backend/main", async () => {
+  const helper = await import("../helpers/rustEsf");
+  const { createBackendCommands } = await import("../../src/backend/client");
   return {
-    ...actual,
-    fork: () => {
-      type Child = import("node:events").EventEmitter & {
-        kill: () => boolean;
-        send: (request: { inputPath: string; outputPath: string; keys: string[] }) => void;
-      };
-      const child = new EventEmitter() as Child;
-      child.kill = () => true;
-      child.send = (request) => {
-        worker(request).then(
-          (result) => child.emit("message", { ok: true, ...result }),
-          (error) => child.emit("message", { ok: false, error: error instanceof Error ? error.message : String(error) }),
-        );
-      };
-      return child;
-    },
+    createMainCommands: () =>
+      createBackendCommands(async (name, argsJson, requestId) =>
+        helper.rustBackend().command(name, argsJson, requestId ?? null),
+      ),
+    getMainBackend: () => helper.rustBackend(),
+    subscribeBackendEvents: helper.subscribeRustEvents,
   };
 });
 
 const GOLDEN_PATH = path.join(__dirname, "..", "fixtures", "s22MixerStartposGolden.json");
-const WRITE = process.env.WHMM_WRITE_S22_GOLDENS === "1";
 const binding = getNativeBinding();
 const sha = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
 
@@ -105,44 +89,38 @@ const keyCaseInputs: KeyCase[] = [
   },
 ];
 
-const fillKeyCases = (): KeyCase[] =>
-  keyCaseInputs.map((c) => {
-    const { json, sha256 } = legacyCacheKey(c.input);
-    return { ...c, json, sha256 };
-  });
-
 // ---- scenario drivers ----
 type Call = (world: MixerWorld, push: (event: string) => void) => Promise<Buffer | undefined>;
 
 const errorText = (args: unknown[]) =>
   args.map((a) => (a instanceof Error ? a.message : String(a))).filter(Boolean).join(" ");
 
-const callFrozen: Call = (world, push) =>
-  frozenTrim({
-    sortedMods: world.sortedMods,
-    vanillaMods: world.vanillaMods,
-    packsData: world.packsData,
-    userDataPath: world.userData,
-    notify: (message, type) => push(`toast:${type ?? "info"}:${message}`),
-    log: (message) => push(`log:${message}`),
-    logError: (message, error) => push(`error:${errorText([message, error])}`),
-    runWorker: legacyNativeWorker,
-  });
+// Concurrent callers share one console, so the spies are installed once and feed the first caller's event list (the
+// concurrent scenario gives both callers the same list).
+let consoleDepth = 0;
+let consolePush: ((event: string) => void) | undefined;
+let consoleSpies: Array<{ mockRestore: () => void }> = [];
 
 const callLive: Call = async (world, push) => {
-  const log = vi.spyOn(console, "log").mockImplementation((...args) => void push(`log:${errorText(args)}`));
-  const error = vi.spyOn(console, "error").mockImplementation((...args) => void push(`error:${errorText(args)}`));
+  if (consoleDepth === 0) {
+    consolePush = push;
+    consoleSpies = [
+      vi.spyOn(console, "log").mockImplementation((...args) => void consolePush?.(`log:${errorText(args)}`)),
+      vi.spyOn(console, "error").mockImplementation((...args) => void consolePush?.(`error:${errorText(args)}`)),
+    ];
+  }
+  consoleDepth += 1;
   try {
-    return await live.getTrimmedMixerStartpos({
+    const file = await live.getTrimmedMixerStartpos({
       sortedMods: world.sortedMods,
       vanillaMods: world.vanillaMods,
-      packsData: world.packsData,
       userDataPath: world.userData,
       notify: (message, type) => push(`toast:${type ?? "info"}:${message}`),
     });
+    return file ? fs.readFileSync(file) : undefined;
   } finally {
-    log.mockRestore();
-    error.mockRestore();
+    consoleDepth -= 1;
+    if (consoleDepth === 0) for (const spy of consoleSpies) spy.mockRestore();
   }
 };
 
@@ -214,23 +192,13 @@ const golden: Golden | undefined = fs.existsSync(GOLDEN_PATH)
 
 // The driver seam: `rust` drives the `mixer_startpos_trim` command through a real backend (S22-1).
 const drivers: Array<{ name: string; call: Call | undefined; note?: string }> = [
-  { name: "typescript (live src/mixerStartpos)", call: callLive },
-  { name: "frozen oracle (test/helpers/legacyEsf)", call: callFrozen },
+  { name: "typescript adapter (live src/mixerStartpos over the backend)", call: callLive },
   { name: "rust command (mixer_startpos_trim)", call: callRust },
 ];
 
 describe("S22 Mixer startpos goldens", () => {
-  if (WRITE) {
-    it("writes the goldens", async () => {
-      const scenarios: Record<string, ScenarioRecord> = {};
-      for (const scenario of MIXER_SCENARIOS) scenarios[scenario.id] = (await runScenario(callFrozen, scenario)).record;
-      fs.writeFileSync(GOLDEN_PATH, JSON.stringify({ keyCases: fillKeyCases(), scenarios }, null, 2) + "\n");
-    });
-    return;
-  }
-
   beforeAll(() => {
-    expect(golden, "run once with WHMM_WRITE_S22_GOLDENS=1").toBeDefined();
+    expect(golden).toBeDefined();
   });
 
   it("lists every scenario and key case, with unchanged inputs", () => {
@@ -277,9 +245,9 @@ describe("S22 Mixer startpos goldens", () => {
     });
   }
 
-  it.skipIf(!!binding)("without the addon the in-process worker throws the addon error (the launch warns and continues)", async () => {
-    await expect(legacyNativeWorker({ inputPath: "a", outputPath: "b", keys: ["k"] })).rejects.toThrow(
-      "Removing factions from the startpos needs the WHMM native addon, which is unavailable",
+  it.skipIf(!!binding)("without the addon the backend is unavailable (the launch warns and continues)", () => {
+    expect(() => requireNativeBinding("Trimming the Mixer startpos")).toThrow(
+      "Trimming the Mixer startpos needs the WHMM native addon, which is unavailable",
     );
   });
 

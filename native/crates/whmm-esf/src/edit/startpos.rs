@@ -49,7 +49,9 @@ pub struct StartposOptions {
     pub transfers: Vec<(String, String)>,
 }
 
-/// `removeFactionsFromStartpos`: returns the re-packed bytes and the report.
+/// `removeFactionsFromStartpos`: returns the re-packed bytes and the report. Test-only since S22-2 (the backend uses
+/// [`remove_factions_from_startpos_with`]).
+#[cfg(test)]
 pub fn remove_factions_from_startpos(
     outer: &[u8],
     keys: &[String],
