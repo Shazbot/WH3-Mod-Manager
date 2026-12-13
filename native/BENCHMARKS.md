@@ -814,3 +814,22 @@ Release addon (SHA-256 `A89BBDFF…E52E59`), same scripts and method, Windows, N
 | Live optimizing stage, cold / warm | — | 28.3 s / 41 ms | Three real Workshop packs, real WH3AssetHost |
 
 Release analysis is faster than TypeScript on both scopes. Cold copy staging is about 7% slower than TypeScript on three small inputs and the warm run is faster. Single manual compress runs are slower than the TypeScript baseline (the largest by about 125 ms); they are single samples taken with a different cache state, so treat them as indicative only.
+
+## S22: Mixer startpos trim and campaign saves
+
+Before S22 these ran in Node worker forks that called the napi ESF functions. They are now backend commands in the Electron main process (decision D-MEM-INPROC), so the cost that matters is the process peak.
+
+Method (S22-3, Windows, Node 24.14.0, release addon SHA-256 `72964A3F…C6A7BF`): a harness in a bare Node process (no Electron) loads the addon, creates the `NativeBackend` and then runs one scenario through the production adapters (`getTrimmedMixerStartpos`, `runEsfRequest` and the commands). Inputs are copies in a temp folder with a temp userData: the installed `!b_mixer.pack` with `db.pack` for the factions, and a copy of `Reikland_Auto-save`. Each scenario runs in a fresh process, three times; the table has the medians. Baseline RSS is the process RSS right before the call (addon loaded, backend created). Peak RSS is `process.resourceUsage().maxRSS` (peak working set) after the call. The warm trim runs on the file the cold run wrote. The save write applies one character move.
+
+TypeScript fork numbers are from the S22 audit (`s22/audit.md`, same machine and inputs; method: peak RSS of the fork, `--max-old-space-size=256`, idle `node.exe` 33.6 MB). They used the release addon with SHA-256 `A89BBDFF…` (the S21-3 release build), which the audit had not verified as release at the time.
+
+| Scenario | TypeScript fork: time / peak RSS | Rust in process: time | Baseline RSS | Peak RSS | Peak above baseline |
+|---|---:|---:|---:|---:|---:|
+| Mixer trim, cold | 17.8 s / 1,008 MB | 16.98 s | 37.0 MB | 993.8 MB | 957 MB |
+| Mixer trim, warm (cache hit) | 29 ms | 37.2 ms | 37.2 MB | 63.6 MB | 26.6 MB |
+| Save read | 1.46 s / 414 MB | 1.35 s | 37.1 MB | 410.3 MB | 373 MB |
+| Save write (one edit) | 6.4 s / 471 MB | 6.24 s | 37.4 MB | 466.1 MB | 429 MB |
+
+The cold trim of the audit ran 17.8 s and 17.4 s on its two runs. The three runs here took 16.98 to 17.08 s. In-process peak RSS is within 1.5% of the fork peak in every scenario, and the process drops back to 40 to 47 MB afterwards. The cost moved from a forked process into the main process: during a cold trim, main's RSS rises by about 1 GB for 17 s; a save read adds about 370 MB and a save write about 430 MB. Real Electron main starts from a larger baseline than the bare Node process used here; that was not measured. The fresh-process warm hit (37 ms) includes first-use costs; a repeat in the same process as the cold trim took 5.7 ms in the live run.
+
+Live run (single runs, same harness, copies in `%TEMP%`): cold 17.1 s, warm 5.7 ms, save read 1.4 s, save write 6.2 s. A cancel by a 1.5 s timeout returned in 1.51 s and left no `.esf`, `.tmp` or `.input` file.

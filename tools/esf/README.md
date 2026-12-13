@@ -247,8 +247,8 @@ prototype.
 ### Batch removal
 
 Removed from this package: batch removal (`removeFactions`, `removeFactionsFromStartpos`, `cli/removeFactions.ts`)
-is native-only (`removeFactionsFromStartposFile` in `native/crates/whmm-esf`; `docs/NATIVE.md`, "Mixer startpos faction
-removal"). Use the app's "Remove unused factions" launch option or the headless tools. The `cai*`, `factionKeyedRows`,
+is native-only (`remove_factions_from_startpos_with` in `native/crates/whmm-esf`, run by the backend command
+`mixer_startpos_trim`; the napi function is gone; `docs/NATIVE.md`, "Mixer startpos faction removal" and "S22"). Use the app's "Remove unused factions" launch option or the headless tools. The `cai*`, `factionKeyedRows`,
 `provinceFactionIds` and `regionFactionIds` helpers stay because `removeFaction` uses them.
 
 Numeric ownership: REGION v3 direct scalar4 is a faction ID and must be compacted

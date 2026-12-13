@@ -31,8 +31,6 @@ module.exports = {
           "^src/cli/main\\.ts$",
           "^src/mcp/server\\.ts$",
           "^src/wh3AssetHostIpc\\.ts$",
-          "^src/mixerStartpos/worker\\.ts$",
-          "^src/esfMap/campaignSave(Write)?Worker\\.ts$",
         ],
       },
       to: {},
