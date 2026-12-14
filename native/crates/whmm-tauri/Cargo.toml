@@ -1,0 +1,39 @@
+[package]
+name = "whmm-tauri"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "WHMM Tauri v2 shell (T0 scaffold)"
+build = "build.rs"
+
+[[bin]]
+name = "wh3mm"
+path = "src/main.rs"
+
+[lib]
+name = "whmm_tauri"
+path = "src/lib.rs"
+
+[features]
+default = []
+# Serve the bundled frontend (release). `tauri build` sets it; a plain `cargo build` binary would load `devUrl`.
+custom-protocol = ["tauri/custom-protocol"]
+
+[dependencies]
+whmm-backend = { path = "../whmm-backend" }
+tauri = { version = "=2.13.1", features = [] }
+# Must stay on specta =2.0.0-rc.28 (the same pin whmm-backend uses), so the existing bindings do not change.
+tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
+specta = { version = "=2.0.0-rc.28", features = ["derive", "function"] }
+specta-typescript = "=0.0.15"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "raw_value"] }
+log = "0.4"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+winreg = "0.56"
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", features = [] }

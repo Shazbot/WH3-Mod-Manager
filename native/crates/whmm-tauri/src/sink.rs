@@ -1,0 +1,65 @@
+//! `EventSink` for Tauri: every backend event becomes one `backend_event` event to all webviews, carrying
+//! `{ name, payload }`. The payload is the JSON the backend serialised, embedded unchanged (not re-encoded).
+//! Nothing registers it for a feature group yet (T1+ routes per-window events with `emit_to`).
+use serde::Serialize;
+use serde_json::value::RawValue;
+use tauri::{AppHandle, Emitter, Runtime};
+use whmm_backend::EventSink;
+
+/// Name of the Tauri event all backend events travel on.
+pub const BACKEND_EVENT: &str = "backend_event";
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BackendEventMessage {
+    pub name: String,
+    pub payload: Box<RawValue>,
+}
+
+impl BackendEventMessage {
+    /// `None` when `payload_json` is not valid JSON (a backend bug; the event is dropped with a warning).
+    pub fn new(name: &str, payload_json: String) -> Option<Self> {
+        let payload = RawValue::from_string(payload_json).ok()?;
+        Some(Self { name: name.to_string(), payload })
+    }
+}
+
+pub struct TauriEventSink<R: Runtime = tauri::Wry> {
+    app: AppHandle<R>,
+}
+
+impl<R: Runtime> TauriEventSink<R> {
+    pub fn new(app: AppHandle<R>) -> Self {
+        Self { app }
+    }
+}
+
+impl<R: Runtime> EventSink for TauriEventSink<R> {
+    fn emit(&self, name: &str, payload_json: String) {
+        let Some(message) = BackendEventMessage::new(name, payload_json) else {
+            log::warn!("backend event {name} dropped: payload is not valid JSON");
+            return;
+        };
+        if let Err(error) = self.app.emit(BACKEND_EVENT, message) {
+            log::warn!("backend event {name} not delivered: {error}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn message_keeps_payload_text_unchanged() {
+        let m = BackendEventMessage::new("dev_tick", r#"{"n":1,"big":12345678901234567890}"#.into()).unwrap();
+        assert_eq!(
+            serde_json::to_string(&m).unwrap(),
+            r#"{"name":"dev_tick","payload":{"n":1,"big":12345678901234567890}}"#
+        );
+    }
+
+    #[test]
+    fn invalid_payload_is_rejected() {
+        assert!(BackendEventMessage::new("x", "{nope".into()).is_none());
+    }
+}

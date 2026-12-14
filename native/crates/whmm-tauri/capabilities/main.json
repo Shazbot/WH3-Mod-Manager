@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "webview-default",
+  "description": "What every WHMM webview may call: the shim commands and event listening, nothing else.",
+  "windows": ["main", "viewer", "skills", "tech_trees"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-app-info",
+    "allow-renderer-log",
+    "allow-smoke-ping",
+    "allow-smoke-report"
+  ]
+}

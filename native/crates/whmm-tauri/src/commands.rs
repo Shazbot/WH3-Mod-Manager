@@ -1,0 +1,183 @@
+//! The commands webviews may call. Every one is listed in `build.rs` (`WEBVIEW_COMMANDS`) and allowed in
+//! `capabilities/main.json`; the F1 backend commands are deliberately NOT exposed (a shim member that needs one
+//! gets a dedicated command here in its slice).
+use std::path::PathBuf;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
+
+use crate::sink::TauriEventSink;
+
+/// Name of the event `smoke_ping` makes the backend emit (through the real `EventSink`).
+pub const SMOKE_EVENT: &str = "smoke_pong";
+/// The smoke run gives up after this long.
+pub const SMOKE_TIMEOUT: Duration = Duration::from_secs(60);
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppInfo {
+    pub version: String,
+    pub is_dev: bool,
+    pub platform: String,
+    /// True when the process was started with `WHMM_TAURI_SMOKE` (the shim then reports to `smoke_report`).
+    pub smoke: bool,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn app_info(app: AppHandle, smoke: State<'_, std::sync::Arc<SmokeState>>) -> AppInfo {
+    AppInfo {
+        version: app.package_info().version.to_string(),
+        is_dev: tauri::is_dev(),
+        platform: std::env::consts::OS.to_string(),
+        smoke: smoke.enabled(),
+    }
+}
+
+/// electron-log's levels (the renderer logger maps `log` to `info`).
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "lowercase")]
+pub enum RendererLogLevel {
+    Error,
+    Warn,
+    Info,
+    Verbose,
+    Debug,
+    Silly,
+}
+
+impl RendererLogLevel {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Error => "error",
+            Self::Warn => "warn",
+            Self::Info => "info",
+            Self::Verbose => "verbose",
+            Self::Debug => "debug",
+            Self::Silly => "silly",
+        }
+    }
+}
+
+/// Renderer log line to stderr for now (the main.log sink in electron-log format is T1).
+#[tauri::command]
+#[specta::specta]
+pub fn renderer_log(window: WebviewWindow, level: RendererLogLevel, message: String) {
+    eprintln!("[renderer:{}] [{}] {}", window.label(), level.as_str(), message);
+}
+
+/// Process-wide smoke state. `path` is the `WHMM_TAURI_SMOKE` result file.
+pub struct SmokeState {
+    path: Option<PathBuf>,
+    started: Instant,
+    done: Mutex<bool>,
+}
+
+impl SmokeState {
+    pub fn from_env() -> Self {
+        let path = std::env::var_os("WHMM_TAURI_SMOKE").filter(|v| !v.is_empty()).map(PathBuf::from);
+        Self { path, started: Instant::now(), done: Mutex::new(false) }
+    }
+
+    pub fn enabled(&self) -> bool {
+        self.path.is_some()
+    }
+
+    /// Writes the result file once and returns whether this call wrote it.
+    fn finish(&self, result: &serde_json::Value) -> bool {
+        let Some(path) = &self.path else { return false };
+        let mut done = self.done.lock().unwrap_or_else(|e| e.into_inner());
+        if *done {
+            return false;
+        }
+        *done = true;
+        let text = serde_json::to_string_pretty(result).unwrap_or_else(|_| "{}".into());
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Err(error) = std::fs::write(path, text) {
+            eprintln!("smoke: cannot write {}: {error}", path.display());
+        }
+        true
+    }
+
+    /// Spawns the watchdog that fails the run after `SMOKE_TIMEOUT`.
+    pub fn start_watchdog(self: &std::sync::Arc<Self>, app: AppHandle) {
+        if !self.enabled() {
+            return;
+        }
+        let state = self.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(SMOKE_TIMEOUT);
+            let result = serde_json::json!({
+                "ok": false,
+                "error": format!("timeout after {} s", SMOKE_TIMEOUT.as_secs()),
+                "elapsedMs": state.started.elapsed().as_millis() as u64,
+            });
+            if state.finish(&result) {
+                app.exit(2);
+            }
+        });
+    }
+}
+
+/// What the main window's shim reports once it has mounted, called `app_info` and received the pong.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SmokeReport {
+    pub pathname: String,
+    pub mounted: bool,
+    pub app_info_ok: bool,
+    pub pong_received: bool,
+    /// Distinct `window.api` members that were called and are not available yet.
+    pub unavailable_members: Vec<String>,
+    pub errors: Vec<String>,
+}
+
+/// Smoke only: makes the backend emit one `smoke_pong` event through the Tauri `EventSink`.
+#[tauri::command]
+#[specta::specta]
+pub fn smoke_ping(
+    app: AppHandle,
+    smoke: State<'_, std::sync::Arc<SmokeState>>,
+) -> Result<(), String> {
+    if !smoke.enabled() {
+        return Err("smoke mode is off".into());
+    }
+    use whmm_backend::EventSink;
+    TauriEventSink::new(app).emit(SMOKE_EVENT, r#"{"n":1}"#.into());
+    Ok(())
+}
+
+/// Smoke only: writes the result file and exits (0 when the report shows every step done).
+#[tauri::command]
+#[specta::specta]
+pub fn smoke_report(
+    app: AppHandle,
+    smoke: State<'_, std::sync::Arc<SmokeState>>,
+    report: SmokeReport,
+) -> Result<(), String> {
+    if !smoke.enabled() {
+        return Err("smoke mode is off".into());
+    }
+    let ok = report.mounted && report.app_info_ok && report.pong_received && report.pathname.contains("/main_window");
+    let result = serde_json::json!({
+        "ok": ok,
+        "version": app.package_info().version.to_string(),
+        "elapsedMs": smoke.started.elapsed().as_millis() as u64,
+        "report": report,
+    });
+    if smoke.finish(&result) {
+        app.exit(if ok { 0 } else { 1 });
+    }
+    Ok(())
+}
+
+/// Managed state helper for `lib.rs`.
+pub fn manage(app: &AppHandle) -> std::sync::Arc<SmokeState> {
+    let state = std::sync::Arc::new(SmokeState::from_env());
+    app.manage(state.clone());
+    state
+}

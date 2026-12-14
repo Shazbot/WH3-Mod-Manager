@@ -9,6 +9,8 @@
     "temp/",
     "coverage/",
     "dist/",
+    "dist-tauri/",
+    "native/crates/whmm-tauri/gen/",
     "tools/esf/dist/",
     "locales/",
     "schema/",
@@ -18,6 +20,7 @@
     "dependency-report/",
     ".dependency-cruiser-known-violations.json",
     "src/backend/bindings.ts",
+    "src/platform/tauriBindings.ts",
     "test/fixtures/",
     "**/*.toml",
     "native/crates/whmm-esf/tests/fixtures/mini_campaign.golden.json"

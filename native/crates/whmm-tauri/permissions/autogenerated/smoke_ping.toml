@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-smoke-ping"
+description = "Enables the smoke_ping command without any pre-configured scope."
+commands.allow = ["smoke_ping"]
+
+[[permission]]
+identifier = "deny-smoke-ping"
+description = "Denies the smoke_ping command without any pre-configured scope."
+commands.deny = ["smoke_ping"]

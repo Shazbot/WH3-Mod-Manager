@@ -119,3 +119,7 @@ native/target/
 native/whmm-node-pkg/*.node
 native/whmm-steam-pkg/*.exe
 native/whmm-steam-pkg/whmm-steam
+
+# Tauri shell (T0)
+dist-tauri/
+native/crates/whmm-tauri/gen/

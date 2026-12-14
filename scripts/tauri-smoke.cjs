@@ -1,0 +1,46 @@
+// `yarn tauri:smoke`: runs the release Tauri exe once with a temp user data folder and `WHMM_TAURI_SMOKE`, then
+// prints the result file. Exit 0 when the main window mounted, called app_info and got one backend_event round trip.
+// Never touches the real %APPDATA%\wh3mm (WHMM_USER_DATA points at a fresh temp folder, removed afterwards).
+const { spawn } = require("child_process");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+
+const exe = path.join(
+  __dirname,
+  "..",
+  "native",
+  "target",
+  "release",
+  process.platform === "win32" ? "wh3mm.exe" : "wh3mm",
+);
+if (!fs.existsSync(exe)) {
+  console.error(`Missing ${exe}. Run: yarn tauri:build`);
+  process.exit(2);
+}
+
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-tauri-smoke-"));
+const resultFile = path.join(root, "result.json");
+const userData = path.join(root, "user-data");
+const limitMs = 90_000;
+
+const child = spawn(exe, [], {
+  env: { ...process.env, WHMM_USER_DATA: userData, WHMM_TAURI_SMOKE: resultFile },
+  stdio: "ignore",
+  windowsHide: false,
+});
+const killer = setTimeout(() => child.kill(), limitMs);
+
+child.on("exit", (code, signal) => {
+  clearTimeout(killer);
+  let result = "(no result file)";
+  try {
+    result = fs.readFileSync(resultFile, "utf8");
+  } catch {}
+  console.log(result);
+  console.log(`wh3mm exit code ${code}${signal ? ` (${signal})` : ""}`);
+  try {
+    fs.rmSync(root, { recursive: true, force: true });
+  } catch {}
+  process.exit(code === 0 ? 0 : code || 1);
+});

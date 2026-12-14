@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "wh3mm",
+  "version": "../../../package.json",
+  "identifier": "com.whmm.modmanager",
+  "build": {
+    "frontendDist": "../../../dist-tauri/renderer",
+    "devUrl": "http://localhost:3100",
+    "beforeDevCommand": "yarn build:renderer:tauri --serve",
+    "beforeBuildCommand": "yarn build:renderer:tauri"
+  },
+  "app": {
+    "windows": [],
+    "withGlobalTauri": false,
+    "security": {
+      "csp": "default-src 'self' 'unsafe-inline' data:; img-src 'self' data: blob: http://whmm.localhost; connect-src 'self' blob: data: ipc: http://ipc.localhost http://whmm.localhost; script-src 'self' 'unsafe-eval' 'unsafe-inline' data: blob:; worker-src 'self' blob:",
+      "devCsp": "default-src 'self' 'unsafe-inline' data:; img-src 'self' data: blob: http://whmm.localhost; connect-src 'self' blob: data: ipc: http://ipc.localhost http://whmm.localhost ws://localhost:3100; script-src 'self' 'unsafe-eval' 'unsafe-inline' data: blob:; worker-src 'self' blob:"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/icon.ico"]
+  }
+}

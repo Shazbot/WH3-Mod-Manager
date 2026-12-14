@@ -1,0 +1,51 @@
+/**
+ * Smoke check (`WHMM_TAURI_SMOKE`): after the main window mounted, call `app_info`, round-trip one backend event
+ * and report to Rust, which writes the result file and exits. Pure logic; `tauriShim.ts` supplies the calls.
+ */
+export interface SmokeDeps {
+  appInfo: () => Promise<unknown>;
+  ping: () => Promise<unknown>;
+  /** Resolves when a `smoke_pong` backend event arrives (subscribed before `ping` is called). */
+  pong: Promise<void>;
+  report: (report: {
+    pathname: string;
+    mounted: boolean;
+    appInfoOk: boolean;
+    pongReceived: boolean;
+    unavailableMembers: string[];
+    errors: string[];
+  }) => Promise<unknown>;
+  unavailableMembers: () => string[];
+  errors: () => string[];
+  pathname: string;
+  /** Lets startup calls that follow the mount reach the placeholders before the list is read. */
+  settle?: () => Promise<void>;
+}
+
+export async function runSmoke(deps: SmokeDeps): Promise<void> {
+  const errors: string[] = [];
+  let appInfoOk = false;
+  let pongReceived = false;
+  try {
+    await deps.appInfo();
+    appInfoOk = true;
+  } catch (error) {
+    errors.push(`app_info: ${String(error)}`);
+  }
+  try {
+    await deps.ping();
+    await deps.pong;
+    pongReceived = true;
+  } catch (error) {
+    errors.push(`backend event: ${String(error)}`);
+  }
+  await deps.settle?.();
+  await deps.report({
+    pathname: deps.pathname,
+    mounted: true,
+    appInfoOk,
+    pongReceived,
+    unavailableMembers: deps.unavailableMembers(),
+    errors: [...errors, ...deps.errors()],
+  });
+}
