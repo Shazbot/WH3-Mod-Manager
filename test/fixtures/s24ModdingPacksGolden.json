@@ -1,0 +1,2102 @@
+{
+  "schema": "s24-modding-packs/1",
+  "notes": [
+    "files/dirs: tree under <root>/data/modding; output goes to <root>/whmm_modding. enabledMods are packs written from raw files before the run (name = the Mod name).",
+    "expect.results: what createModdingFolderPacks resolved (folderName, packName, normalized packPath, matched enabled mod). expect.error replaces it when the call threw.",
+    "expect.outputs: every file in the output folder (sha256 of its bytes). expect.packs: the .pack files with their entry names/sizes via readPack(skipParsingTables).",
+    "schemas names a schema set from the RPFM TSV fixture (schemaSets). game is appData.currentGame, which sets the pack header game.",
+    "Pack bytes come from the real addon-backed writer with no compression (is_compressed false). Each case runs twice and must be byte-identical.",
+    "replaceEnabled: replaceEnabledModsWithGeneratedPacks over Mod-like {name, loadOrder} objects; expect is the resulting name order. This stays TS glue (S24 audit)."
+  ],
+  "cases": [
+    {
+      "id": "new-pack-from-folder-skips-backups",
+      "files": [
+        {
+          "path": "LooseMod/script/main.lua",
+          "content": "return 7"
+        },
+        {
+          "path": "LooseMod/whmm_backups/ignored.lua",
+          "content": "ignored"
+        },
+        {
+          "path": "LooseMod/readme.txt",
+          "content": "hello"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "LooseMod",
+            "packName": "LooseMod.pack",
+            "packPath": "$ROOT/whmm_modding/LooseMod.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "LooseMod.pack",
+            "size": 78,
+            "sha256": "77016aef75b43512b9f56d029b15797dc6af8e98fad4d666db860b009f7bf8c2",
+            "path": "$ROOT/whmm_modding/LooseMod.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "LooseMod.pack",
+            "size": 78,
+            "sha256": "77016aef75b43512b9f56d029b15797dc6af8e98fad4d666db860b009f7bf8c2",
+            "path": "$ROOT/whmm_modding/LooseMod.pack",
+            "entries": [
+              {
+                "name": "readme.txt",
+                "size": 5
+              },
+              {
+                "name": "script\\main.lua",
+                "size": 8
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "game-header-follows-current-game",
+      "game": "wh2",
+      "files": [
+        {
+          "path": "G/a.txt",
+          "content": "a"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "G",
+            "packName": "G.pack",
+            "packPath": "$ROOT/whmm_modding/G.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "G.pack",
+            "size": 40,
+            "sha256": "3aa502029c44b887aea04d6f8d5377bfa8df134eea965570b36d350907da111a",
+            "path": "$ROOT/whmm_modding/G.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "G.pack",
+            "size": 40,
+            "sha256": "3aa502029c44b887aea04d6f8d5377bfa8df134eea965570b36d350907da111a",
+            "path": "$ROOT/whmm_modding/G.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "folder-name-suffix-rules",
+      "files": [
+        {
+          "path": "Plain/a.txt",
+          "content": "x"
+        },
+        {
+          "path": "Has.pack/b.txt",
+          "content": "x"
+        },
+        {
+          "path": "Upper.PACK/c.txt",
+          "content": "x"
+        },
+        {
+          "path": "dotted.name/d.txt",
+          "content": "x"
+        },
+        {
+          "path": "pack/e.txt",
+          "content": "x"
+        },
+        {
+          "path": "x.packs/f.txt",
+          "content": "x"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "dotted.name",
+            "packName": "dotted.name.pack",
+            "packPath": "$ROOT/whmm_modding/dotted.name.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          },
+          {
+            "folderName": "Has.pack",
+            "packName": "Has.pack",
+            "packPath": "$ROOT/whmm_modding/Has.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          },
+          {
+            "folderName": "pack",
+            "packName": "pack.pack",
+            "packPath": "$ROOT/whmm_modding/pack.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          },
+          {
+            "folderName": "Plain",
+            "packName": "Plain.pack",
+            "packPath": "$ROOT/whmm_modding/Plain.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          },
+          {
+            "folderName": "Upper.PACK",
+            "packName": "Upper.PACK",
+            "packPath": "$ROOT/whmm_modding/Upper.PACK",
+            "sourceModName": null,
+            "sourceModIndex": null
+          },
+          {
+            "folderName": "x.packs",
+            "packName": "x.packs.pack",
+            "packPath": "$ROOT/whmm_modding/x.packs.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "Has.pack",
+            "size": 40,
+            "sha256": "03c162ba30616dcd885df71c224d4710141529c5e76fd037b1b56b1b50809ef1",
+            "path": "$ROOT/whmm_modding/Has.pack"
+          },
+          {
+            "name": "Plain.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/Plain.pack"
+          },
+          {
+            "name": "Upper.PACK",
+            "size": 40,
+            "sha256": "67a05835a789a2f1c030ecc786ab358f2bd7bd6f43e9d2c4b9ec9e7d823fbd83",
+            "path": "$ROOT/whmm_modding/Upper.PACK"
+          },
+          {
+            "name": "dotted.name.pack",
+            "size": 40,
+            "sha256": "6b5b0fac9ef3f2f894de7074b9eca34d6d990652b346566f870c4963df9b8f59",
+            "path": "$ROOT/whmm_modding/dotted.name.pack"
+          },
+          {
+            "name": "pack.pack",
+            "size": 40,
+            "sha256": "98d111a1f70b72d81ec07796d3a737ad3e1127f9042713d3dfebfa2674226a6c",
+            "path": "$ROOT/whmm_modding/pack.pack"
+          },
+          {
+            "name": "x.packs.pack",
+            "size": 40,
+            "sha256": "89c8ccc4ab553d9d76e235741b16cf469bea9ed844e8e457e3bda312b1fc6126",
+            "path": "$ROOT/whmm_modding/x.packs.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "Has.pack",
+            "size": 40,
+            "sha256": "03c162ba30616dcd885df71c224d4710141529c5e76fd037b1b56b1b50809ef1",
+            "path": "$ROOT/whmm_modding/Has.pack",
+            "entries": [
+              {
+                "name": "b.txt",
+                "size": 1
+              }
+            ]
+          },
+          {
+            "name": "Plain.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/Plain.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 1
+              }
+            ]
+          },
+          {
+            "name": "Upper.PACK",
+            "size": 40,
+            "sha256": "67a05835a789a2f1c030ecc786ab358f2bd7bd6f43e9d2c4b9ec9e7d823fbd83",
+            "path": "$ROOT/whmm_modding/Upper.PACK",
+            "entries": [
+              {
+                "name": "c.txt",
+                "size": 1
+              }
+            ]
+          },
+          {
+            "name": "dotted.name.pack",
+            "size": 40,
+            "sha256": "6b5b0fac9ef3f2f894de7074b9eca34d6d990652b346566f870c4963df9b8f59",
+            "path": "$ROOT/whmm_modding/dotted.name.pack",
+            "entries": [
+              {
+                "name": "d.txt",
+                "size": 1
+              }
+            ]
+          },
+          {
+            "name": "pack.pack",
+            "size": 40,
+            "sha256": "98d111a1f70b72d81ec07796d3a737ad3e1127f9042713d3dfebfa2674226a6c",
+            "path": "$ROOT/whmm_modding/pack.pack",
+            "entries": [
+              {
+                "name": "e.txt",
+                "size": 1
+              }
+            ]
+          },
+          {
+            "name": "x.packs.pack",
+            "size": 40,
+            "sha256": "89c8ccc4ab553d9d76e235741b16cf469bea9ed844e8e457e3bda312b1fc6126",
+            "path": "$ROOT/whmm_modding/x.packs.pack",
+            "entries": [
+              {
+                "name": "f.txt",
+                "size": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "folders-processed-in-sorted-order-with-mixed-case",
+      "files": [
+        {
+          "path": "b_mod/a.txt",
+          "content": "x"
+        },
+        {
+          "path": "A_mod/a.txt",
+          "content": "x"
+        },
+        {
+          "path": "a2_mod/a.txt",
+          "content": "x"
+        },
+        {
+          "path": "B2_mod/a.txt",
+          "content": "x"
+        },
+        {
+          "path": "10_mod/a.txt",
+          "content": "x"
+        },
+        {
+          "path": "9_mod/a.txt",
+          "content": "x"
+        },
+        {
+          "path": "_u/a.txt",
+          "content": "x"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "_u",
+            "packName": "_u.pack",
+            "packPath": "$ROOT/whmm_modding/_u.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          },
+          {
+            "folderName": "10_mod",
+            "packName": "10_mod.pack",
+            "packPath": "$ROOT/whmm_modding/10_mod.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          },
+          {
+            "folderName": "9_mod",
+            "packName": "9_mod.pack",
+            "packPath": "$ROOT/whmm_modding/9_mod.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          },
+          {
+            "folderName": "A_mod",
+            "packName": "A_mod.pack",
+            "packPath": "$ROOT/whmm_modding/A_mod.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          },
+          {
+            "folderName": "a2_mod",
+            "packName": "a2_mod.pack",
+            "packPath": "$ROOT/whmm_modding/a2_mod.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          },
+          {
+            "folderName": "b_mod",
+            "packName": "b_mod.pack",
+            "packPath": "$ROOT/whmm_modding/b_mod.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          },
+          {
+            "folderName": "B2_mod",
+            "packName": "B2_mod.pack",
+            "packPath": "$ROOT/whmm_modding/B2_mod.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "10_mod.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/10_mod.pack"
+          },
+          {
+            "name": "9_mod.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/9_mod.pack"
+          },
+          {
+            "name": "A_mod.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/A_mod.pack"
+          },
+          {
+            "name": "B2_mod.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/B2_mod.pack"
+          },
+          {
+            "name": "_u.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/_u.pack"
+          },
+          {
+            "name": "a2_mod.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/a2_mod.pack"
+          },
+          {
+            "name": "b_mod.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/b_mod.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "10_mod.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/10_mod.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 1
+              }
+            ]
+          },
+          {
+            "name": "9_mod.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/9_mod.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 1
+              }
+            ]
+          },
+          {
+            "name": "A_mod.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/A_mod.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 1
+              }
+            ]
+          },
+          {
+            "name": "B2_mod.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/B2_mod.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 1
+              }
+            ]
+          },
+          {
+            "name": "_u.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/_u.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 1
+              }
+            ]
+          },
+          {
+            "name": "a2_mod.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/a2_mod.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 1
+              }
+            ]
+          },
+          {
+            "name": "b_mod.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/b_mod.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "entries-are-sorted-in-a-new-pack",
+      "files": [
+        {
+          "path": "Sorted/B.txt",
+          "content": "x"
+        },
+        {
+          "path": "Sorted/a.txt",
+          "content": "x"
+        },
+        {
+          "path": "Sorted/_x",
+          "content": "x"
+        },
+        {
+          "path": "Sorted/10",
+          "content": "x"
+        },
+        {
+          "path": "Sorted/9",
+          "content": "x"
+        },
+        {
+          "path": "Sorted/é.txt",
+          "content": "x"
+        },
+        {
+          "path": "Sorted/z/deep/er.txt",
+          "content": "x"
+        },
+        {
+          "path": "Sorted/Z.txt",
+          "content": "x"
+        },
+        {
+          "path": "Sorted/sub/B",
+          "content": "x"
+        },
+        {
+          "path": "Sorted/sub.txt",
+          "content": "x"
+        }
+      ],
+      "changes": [
+        {
+          "field": "expect.packs[].entries",
+          "decision": "D-COLLATION"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "Sorted",
+            "packName": "Sorted.pack",
+            "packPath": "$ROOT/whmm_modding/Sorted.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "Sorted.pack",
+            "size": 149,
+            "sha256": "ac098d11fbdd4ad829fd1218595d8f9b8f7e7680cd3ff838ea6e3358a24e9ba1",
+            "path": "$ROOT/whmm_modding/Sorted.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "Sorted.pack",
+            "size": 149,
+            "sha256": "ac098d11fbdd4ad829fd1218595d8f9b8f7e7680cd3ff838ea6e3358a24e9ba1",
+            "path": "$ROOT/whmm_modding/Sorted.pack",
+            "entries": [
+              {
+                "name": "10",
+                "size": 1
+              },
+              {
+                "name": "9",
+                "size": 1
+              },
+              {
+                "name": "B.txt",
+                "size": 1
+              },
+              {
+                "name": "Z.txt",
+                "size": 1
+              },
+              {
+                "name": "_x",
+                "size": 1
+              },
+              {
+                "name": "a.txt",
+                "size": 1
+              },
+              {
+                "name": "sub.txt",
+                "size": 1
+              },
+              {
+                "name": "sub\\B",
+                "size": 1
+              },
+              {
+                "name": "z\\deep\\er.txt",
+                "size": 1
+              },
+              {
+                "name": "é.txt",
+                "size": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "binary-and-empty-files",
+      "files": [
+        {
+          "path": "Bin/all.bin",
+          "content": {
+            "base64": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+P0BBQkNERUZHSElKS0xNTk9QUVJTVFVWV1hZWltcXV5fYGFiY2RlZmdoaWprbG1ub3BxcnN0dXZ3eHl6e3x9fn+AgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYmZqbnJ2en6ChoqOkpaanqKmqq6ytrq+wsbKztLW2t7i5uru8vb6/wMHCw8TFxsfIycrLzM3Oz9DR0tPU1dbX2Nna29zd3t/g4eLj5OXm5+jp6uvs7e7v8PHy8/T19vf4+fr7/P3+/w=="
+          }
+        },
+        {
+          "path": "Bin/empty.dat",
+          "content": ""
+        },
+        {
+          "path": "Bin/big.txt",
+          "content": {
+            "repeat": "0123456789abcdef",
+            "count": 20000
+          }
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "Bin",
+            "packName": "Bin.pack",
+            "packPath": "$ROOT/whmm_modding/Bin.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "Bin.pack",
+            "size": 320325,
+            "sha256": "66289d57448f0bf58e76dcd872b71e5a0b2773c305c4ed0e794e3a3099cf8fda",
+            "path": "$ROOT/whmm_modding/Bin.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "Bin.pack",
+            "size": 320325,
+            "sha256": "66289d57448f0bf58e76dcd872b71e5a0b2773c305c4ed0e794e3a3099cf8fda",
+            "path": "$ROOT/whmm_modding/Bin.pack",
+            "entries": [
+              {
+                "name": "all.bin",
+                "size": 256
+              },
+              {
+                "name": "big.txt",
+                "size": 320000
+              },
+              {
+                "name": "empty.dat",
+                "size": 0
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "unicode-and-spaces-in-names",
+      "files": [
+        {
+          "path": "Ünï mod/dir with space/fïle é.txt",
+          "content": "ü"
+        },
+        {
+          "path": "Ünï mod/日本語.txt",
+          "content": "jp"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "Ünï mod",
+            "packName": "Ünï mod.pack",
+            "packPath": "$ROOT/whmm_modding/Ünï mod.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "Ünï mod.pack",
+            "size": 84,
+            "sha256": "98945d608350bfacf201a1963386058d5d712eef1e884ad3e4f9671fc1444778",
+            "path": "$ROOT/whmm_modding/Ünï mod.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "Ünï mod.pack",
+            "size": 84,
+            "sha256": "98945d608350bfacf201a1963386058d5d712eef1e884ad3e4f9671fc1444778",
+            "path": "$ROOT/whmm_modding/Ünï mod.pack",
+            "entries": [
+              {
+                "name": "dir with space\\fïle é.txt",
+                "size": 2
+              },
+              {
+                "name": "日本語.txt",
+                "size": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "empty-folders-and-backup-only-folders-produce-no-pack",
+      "files": [
+        {
+          "path": "OnlyBackups/whmm_backups/x.txt",
+          "content": "x"
+        },
+        {
+          "path": "Real/a.txt",
+          "content": "x"
+        }
+      ],
+      "dirs": [
+        "Empty",
+        "NestedEmpty/a/b",
+        "whmm_backups"
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "Real",
+            "packName": "Real.pack",
+            "packPath": "$ROOT/whmm_modding/Real.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "Real.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/Real.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "Real.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/Real.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "top-level-backups-folder-and-loose-files-ignored",
+      "files": [
+        {
+          "path": "loose.txt",
+          "content": "x"
+        },
+        {
+          "path": "whmm_backups/y.txt",
+          "content": "x"
+        },
+        {
+          "path": "Real/a.txt",
+          "content": "x"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "Real",
+            "packName": "Real.pack",
+            "packPath": "$ROOT/whmm_modding/Real.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "Real.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/Real.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "Real.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/Real.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "all-folders-empty-still-creates-output-folder",
+      "files": [],
+      "dirs": [
+        "Empty1",
+        "Empty2"
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [],
+        "packs": []
+      }
+    },
+    {
+      "id": "no-folders-does-not-create-the-output-folder",
+      "files": [
+        {
+          "path": "loose.txt",
+          "content": "x"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [],
+        "schemaReads": 0,
+        "outputFolderExists": false,
+        "outputs": null,
+        "packs": []
+      }
+    },
+    {
+      "id": "modding-folder-missing-returns-nothing",
+      "files": [],
+      "noModdingFolder": true,
+      "schemas": "main",
+      "expect": {
+        "results": [],
+        "schemaReads": 0,
+        "outputFolderExists": false,
+        "outputs": null,
+        "packs": []
+      }
+    },
+    {
+      "id": "modding-path-is-a-file-throws",
+      "files": [],
+      "moddingPathIsFile": true,
+      "changes": [
+        {
+          "field": "expect.error",
+          "decision": "D-LOG-TEXT"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "error": "ENOTDIR: not a directory, scandir '$ROOT/data/modding'",
+        "schemaReads": 0,
+        "outputFolderExists": false,
+        "outputs": null,
+        "packs": []
+      }
+    },
+    {
+      "id": "duplicate-pack-names-case-insensitive-throws-after-earlier-folders-written",
+      "note": "Folders are processed in order; packs written before the duplicate stay on disk.",
+      "files": [
+        {
+          "path": "Alpha/a.txt",
+          "content": "x"
+        },
+        {
+          "path": "Foo.pack/a.txt",
+          "content": "x"
+        },
+        {
+          "path": "foo/b.txt",
+          "content": "x"
+        },
+        {
+          "path": "Zeta/a.txt",
+          "content": "x"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "error": "Multiple modding folders would create the same pack: Foo.pack",
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "Alpha.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/Alpha.pack"
+          },
+          {
+            "name": "foo.pack",
+            "size": 40,
+            "sha256": "03c162ba30616dcd885df71c224d4710141529c5e76fd037b1b56b1b50809ef1",
+            "path": "$ROOT/whmm_modding/foo.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "Alpha.pack",
+            "size": 40,
+            "sha256": "093efbc8552775aeb0ab8ce5dc1033679fd13069ad1db4198955e0b01d58f6c3",
+            "path": "$ROOT/whmm_modding/Alpha.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 1
+              }
+            ]
+          },
+          {
+            "name": "foo.pack",
+            "size": 40,
+            "sha256": "03c162ba30616dcd885df71c224d4710141529c5e76fd037b1b56b1b50809ef1",
+            "path": "$ROOT/whmm_modding/foo.pack",
+            "entries": [
+              {
+                "name": "b.txt",
+                "size": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "duplicate-pack-names-even-when-the-second-folder-is-empty",
+      "note": "The duplicate check records the name before the empty-folder skip, so an empty folder still collides with a pack name written earlier (here foo sorts first).",
+      "files": [
+        {
+          "path": "foo/b.txt",
+          "content": "x"
+        }
+      ],
+      "dirs": [
+        "Foo.pack"
+      ],
+      "schemas": "main",
+      "expect": {
+        "error": "Multiple modding folders would create the same pack: Foo.pack",
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "foo.pack",
+            "size": 40,
+            "sha256": "03c162ba30616dcd885df71c224d4710141529c5e76fd037b1b56b1b50809ef1",
+            "path": "$ROOT/whmm_modding/foo.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "foo.pack",
+            "size": 40,
+            "sha256": "03c162ba30616dcd885df71c224d4710141529c5e76fd037b1b56b1b50809ef1",
+            "path": "$ROOT/whmm_modding/foo.pack",
+            "entries": [
+              {
+                "name": "b.txt",
+                "size": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "output-folder-keeps-unrelated-and-stale-files",
+      "files": [
+        {
+          "path": "Fresh/a.txt",
+          "content": "new"
+        }
+      ],
+      "outputFiles": [
+        {
+          "path": "Stale.pack",
+          "content": "old pack"
+        },
+        {
+          "path": "Fresh.pack",
+          "content": "garbage that will be replaced"
+        },
+        {
+          "path": "notes.txt",
+          "content": "keep"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "Fresh",
+            "packName": "Fresh.pack",
+            "packPath": "$ROOT/whmm_modding/Fresh.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "Fresh.pack",
+            "size": 42,
+            "sha256": "a8b081586fd056a3f535430e7e6dc32ce3a631d0e37dff1861381db1d1fb1ca3",
+            "path": "$ROOT/whmm_modding/Fresh.pack"
+          },
+          {
+            "name": "Stale.pack",
+            "size": 8,
+            "sha256": "cd01765313e20d6464b427384ea06c21488c8a49607c38ba8ab84794173e2268",
+            "path": "$ROOT/whmm_modding/Stale.pack"
+          },
+          {
+            "name": "notes.txt",
+            "size": 4,
+            "sha256": "6ca7ea2feefc88ecb5ed6356ed963f47dc9137f82526fdd25d618ea626d0803f",
+            "path": "$ROOT/whmm_modding/notes.txt"
+          }
+        ],
+        "packs": [
+          {
+            "name": "Fresh.pack",
+            "size": 42,
+            "sha256": "a8b081586fd056a3f535430e7e6dc32ce3a631d0e37dff1861381db1d1fb1ca3",
+            "path": "$ROOT/whmm_modding/Fresh.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 3
+              }
+            ]
+          },
+          {
+            "name": "Stale.pack",
+            "size": 8,
+            "sha256": "cd01765313e20d6464b427384ea06c21488c8a49607c38ba8ab84794173e2268",
+            "path": "$ROOT/whmm_modding/Stale.pack",
+            "entries": {
+              "notAPack": "Invalid pack $ROOT/whmm_modding/Stale.pack: header is truncated (8 bytes)"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "rpfm-tsv-converted-to-db-table",
+      "files": [
+        {
+          "path": "Tables/db/example_tables/data.tsv",
+          "content": "key\tamount\tenabled\tratio\topt\tbig\tsmall\tcolour\tprecise\ttitle\n#example_tables;3;db/example_tables/data__\nalpha\t12\ttrue\t1.5\topt\t10\t-7\t65280\t3.25\tTitle é\nbeta\t1\tfalse\t0\t\t0\t0\t0\t0\t"
+        },
+        {
+          "path": "Tables/readme.txt",
+          "content": "r"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "Tables",
+            "packName": "Tables.pack",
+            "packPath": "$ROOT/whmm_modding/Tables.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 1,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "Tables.pack",
+            "size": 188,
+            "sha256": "fa01b5b1bb3befb14d4d030f429426fcd1cd4c4a54a5c7fca3be82a98f3af032",
+            "path": "$ROOT/whmm_modding/Tables.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "Tables.pack",
+            "size": 188,
+            "sha256": "fa01b5b1bb3befb14d4d030f429426fcd1cd4c4a54a5c7fca3be82a98f3af032",
+            "path": "$ROOT/whmm_modding/Tables.pack",
+            "entries": [
+              {
+                "name": "db\\example_tables\\data__",
+                "size": 113
+              },
+              {
+                "name": "readme.txt",
+                "size": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "rpfm-tsv-metadata-name-and-loc",
+      "files": [
+        {
+          "path": "T2/anything/else.tsv",
+          "content": "key\tamount\tenabled\tratio\topt\tbig\tsmall\tcolour\tprecise\ttitle\n#example_tables;3;db/example_tables/renamed__\nrow\t1"
+        },
+        {
+          "path": "T2/text/loc_in.TSV",
+          "content": "key\ttext\ttooltip\r\n#Loc;1;text/db/mod.loc\r\nk\tv\ttrue\r\n"
+        },
+        {
+          "path": "T2/db/other_tables/fallback.tsv",
+          "content": "id\n#other_tables;1;\none\ntwo"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "T2",
+            "packName": "T2.pack",
+            "packPath": "$ROOT/whmm_modding/T2.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 1,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "T2.pack",
+            "size": 210,
+            "sha256": "1c418264ca68d8bbb4dbf6516d779543f2d50c331e5cb43e0649497b809aab74",
+            "path": "$ROOT/whmm_modding/T2.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "T2.pack",
+            "size": 210,
+            "sha256": "1c418264ca68d8bbb4dbf6516d779543f2d50c331e5cb43e0649497b809aab74",
+            "path": "$ROOT/whmm_modding/T2.pack",
+            "entries": [
+              {
+                "name": "db\\example_tables\\renamed__",
+                "size": 52
+              },
+              {
+                "name": "db\\other_tables\\fallback",
+                "size": 23
+              },
+              {
+                "name": "text\\db\\mod.loc",
+                "size": 23
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "tsv-without-usable-metadata-stays-a-raw-file",
+      "files": [
+        {
+          "path": "RawTsv/plain.tsv",
+          "content": "a\tb\n1\t2\n"
+        },
+        {
+          "path": "RawTsv/oneline.tsv",
+          "content": "header only"
+        },
+        {
+          "path": "RawTsv/twopart.tsv",
+          "content": "a\t b\n#example_tables;3\nrow\n"
+        },
+        {
+          "path": "RawTsv/hashonly.tsv",
+          "content": "a\n#\nrow\n"
+        },
+        {
+          "path": "RawTsv/notsv.txt",
+          "content": "a\n#example_tables;3;db/example_tables/x__\n"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "RawTsv",
+            "packName": "RawTsv.pack",
+            "packPath": "$ROOT/whmm_modding/RawTsv.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 1,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "RawTsv.pack",
+            "size": 206,
+            "sha256": "735930c94169e444895e7647243089a507c09b94fb502e6ab2b70058c2e063a3",
+            "path": "$ROOT/whmm_modding/RawTsv.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "RawTsv.pack",
+            "size": 206,
+            "sha256": "735930c94169e444895e7647243089a507c09b94fb502e6ab2b70058c2e063a3",
+            "path": "$ROOT/whmm_modding/RawTsv.pack",
+            "entries": [
+              {
+                "name": "hashonly.tsv",
+                "size": 8
+              },
+              {
+                "name": "notsv.txt",
+                "size": 42
+              },
+              {
+                "name": "oneline.tsv",
+                "size": 11
+              },
+              {
+                "name": "plain.tsv",
+                "size": 8
+              },
+              {
+                "name": "twopart.tsv",
+                "size": 27
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "tsv-schema-lookup-is-lazy-and-shared",
+      "note": "getTableSchemas is called once, only when the first converting TSV is reached.",
+      "files": [
+        {
+          "path": "Lazy/a/one.tsv",
+          "content": "key\tamount\tenabled\tratio\topt\tbig\tsmall\tcolour\tprecise\ttitle\n#example_tables;3;db/example_tables/one__\na\t1"
+        },
+        {
+          "path": "Lazy/b/two.tsv",
+          "content": "key\tamount\tenabled\tratio\topt\tbig\tsmall\tcolour\tprecise\ttitle\n#example_tables;3;db/example_tables/two__\nb\t2"
+        },
+        {
+          "path": "Other/c.txt",
+          "content": "c"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "Lazy",
+            "packName": "Lazy.pack",
+            "packPath": "$ROOT/whmm_modding/Lazy.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          },
+          {
+            "folderName": "Other",
+            "packName": "Other.pack",
+            "packPath": "$ROOT/whmm_modding/Other.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 1,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "Lazy.pack",
+            "size": 186,
+            "sha256": "ecb90a6018e2204f1c17d1637fbf2aa290273de7e7be7484dd3d8b53acf08528",
+            "path": "$ROOT/whmm_modding/Lazy.pack"
+          },
+          {
+            "name": "Other.pack",
+            "size": 40,
+            "sha256": "1599e510307cab9c0a573f19371f0cdabbba93b545284dc88893c7346c6abe2b",
+            "path": "$ROOT/whmm_modding/Other.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "Lazy.pack",
+            "size": 186,
+            "sha256": "ecb90a6018e2204f1c17d1637fbf2aa290273de7e7be7484dd3d8b53acf08528",
+            "path": "$ROOT/whmm_modding/Lazy.pack",
+            "entries": [
+              {
+                "name": "db\\example_tables\\one__",
+                "size": 50
+              },
+              {
+                "name": "db\\example_tables\\two__",
+                "size": 50
+              }
+            ]
+          },
+          {
+            "name": "Other.pack",
+            "size": 40,
+            "sha256": "1599e510307cab9c0a573f19371f0cdabbba93b545284dc88893c7346c6abe2b",
+            "path": "$ROOT/whmm_modding/Other.pack",
+            "entries": [
+              {
+                "name": "c.txt",
+                "size": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "tsv-no-schema-for-table-throws-with-disk-path",
+      "files": [
+        {
+          "path": "Bad/db/example_tables/data.tsv",
+          "content": "key\tamount\tenabled\tratio\topt\tbig\tsmall\tcolour\tprecise\ttitle\n#example_tables;3;db/example_tables/data__\na\t1"
+        }
+      ],
+      "schemas": "empty",
+      "expect": {
+        "error": "No schema for RPFM TSV example_tables version 3 in $ROOT/data/modding/Bad/db/example_tables/data.tsv",
+        "schemaReads": 1,
+        "outputFolderExists": true,
+        "outputs": [],
+        "packs": []
+      }
+    },
+    {
+      "id": "tsv-column-mismatch-throws-with-disk-path",
+      "files": [
+        {
+          "path": "Bad2/x.tsv",
+          "content": "key\tbogus\n#example_tables;3;db/example_tables/data__\na\t1"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "error": "RPFM TSV columns do not match the schema for example_tables: $ROOT/data/modding/Bad2/x.tsv",
+        "schemaReads": 1,
+        "outputFolderExists": true,
+        "outputs": [],
+        "packs": []
+      }
+    },
+    {
+      "id": "tsv-invalid-metadata-throws",
+      "files": [
+        {
+          "path": "Bad3/x.tsv",
+          "content": "key\n#example_tables;abc;db/example_tables/x__\na"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "error": "Invalid RPFM TSV metadata: #example_tables;abc;db/example_tables/x__",
+        "schemaReads": 1,
+        "outputFolderExists": true,
+        "outputs": [],
+        "packs": []
+      }
+    },
+    {
+      "id": "tsv-overflowing-cell-converts-but-the-pack-write-throws",
+      "changes": [
+        {
+          "field": "expect.error",
+          "decision": "TS-ODDITY-NODE-RANGE-ERROR-TEXT"
+        }
+      ],
+      "files": [
+        {
+          "path": "Bad4/x.tsv",
+          "content": "key\tamount\tenabled\tratio\topt\tbig\tsmall\tcolour\tprecise\ttitle\n#example_tables;3;db/example_tables/data__\na\t2147483648\ttrue\t0\t\t0\t0\t0\t0\t"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "error": "The value of \"value\" is out of range. It must be >= -2147483648 and <= 2147483647. Received 2147483648",
+        "schemaReads": 1,
+        "outputFolderExists": true,
+        "outputs": [],
+        "packs": []
+      }
+    },
+    {
+      "id": "tsv-and-raw-file-map-to-the-same-packed-name-throws",
+      "note": "A converted TSV and a raw file whose names differ only by case collide.",
+      "files": [
+        {
+          "path": "Dup/db/example_tables/data__",
+          "content": "raw"
+        },
+        {
+          "path": "Dup/other/x.tsv",
+          "content": "key\tamount\tenabled\tratio\topt\tbig\tsmall\tcolour\tprecise\ttitle\n#example_tables;3;db/example_tables/DATA__\na\t1"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "error": "Multiple files in modding folder would create the same packed file: db\\example_tables\\DATA__",
+        "schemaReads": 1,
+        "outputFolderExists": true,
+        "outputs": [],
+        "packs": []
+      }
+    },
+    {
+      "id": "two-tsv-with-the-same-metadata-name-throw",
+      "files": [
+        {
+          "path": "Dup2/a.tsv",
+          "content": "key\tamount\tenabled\tratio\topt\tbig\tsmall\tcolour\tprecise\ttitle\n#example_tables;3;db/example_tables/data__\na\t1"
+        },
+        {
+          "path": "Dup2/b.tsv",
+          "content": "key\tamount\tenabled\tratio\topt\tbig\tsmall\tcolour\tprecise\ttitle\n#example_tables;3;db/example_tables/data__\nb\t2"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "error": "Multiple files in modding folder would create the same packed file: db\\example_tables\\data__",
+        "schemaReads": 1,
+        "outputFolderExists": true,
+        "outputs": [],
+        "packs": []
+      }
+    },
+    {
+      "id": "enabled-mod-with-the-same-name-is-appended-to-and-duplicates-replaced",
+      "note": "Append path: existing entries keep their order, replaced entries take the new content, new entries follow in folder order.",
+      "files": [
+        {
+          "path": "base.pack/script/shared.lua",
+          "content": "folder version"
+        },
+        {
+          "path": "base.pack/script/new_b.lua",
+          "content": "nb"
+        },
+        {
+          "path": "base.pack/script/new_a.lua",
+          "content": "na"
+        },
+        {
+          "path": "base.pack/ui/Case.txt",
+          "content": "folder case"
+        }
+      ],
+      "enabledMods": [
+        {
+          "name": "base.pack",
+          "files": [
+            {
+              "name": "script\\shared.lua",
+              "content": "enabled version"
+            },
+            {
+              "name": "script\\keep.lua",
+              "content": "keep me"
+            },
+            {
+              "name": "ui\\case.txt",
+              "content": "enabled case"
+            },
+            {
+              "name": "zz\\last.txt",
+              "content": "last"
+            }
+          ]
+        }
+      ],
+      "changes": [
+        {
+          "field": "expect.packs[].entries",
+          "decision": "D-APPEND-ORDER"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "base.pack",
+            "packName": "base.pack",
+            "packPath": "$ROOT/whmm_modding/base.pack",
+            "sourceModName": "base.pack",
+            "sourceModIndex": 0
+          }
+        ],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "base.pack",
+            "size": 190,
+            "sha256": "567c8c63dc0209ba4f17991f11e888cf8cc44f05bcd3aa9e03cdc0bd3113863c",
+            "path": "$ROOT/whmm_modding/base.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "base.pack",
+            "size": 190,
+            "sha256": "567c8c63dc0209ba4f17991f11e888cf8cc44f05bcd3aa9e03cdc0bd3113863c",
+            "path": "$ROOT/whmm_modding/base.pack",
+            "entries": [
+              {
+                "name": "script\\keep.lua",
+                "size": 7
+              },
+              {
+                "name": "script\\new_a.lua",
+                "size": 2
+              },
+              {
+                "name": "script\\new_b.lua",
+                "size": 2
+              },
+              {
+                "name": "script\\shared.lua",
+                "size": 14
+              },
+              {
+                "name": "ui\\Case.txt",
+                "size": 11
+              },
+              {
+                "name": "zz\\last.txt",
+                "size": 4
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "enabled-mod-match-is-exact-on-the-pack-name",
+      "note": "Folder 'Base' makes Base.pack; the enabled mod is base.pack, so no merge happens.",
+      "files": [
+        {
+          "path": "Base/script/shared.lua",
+          "content": "folder"
+        }
+      ],
+      "enabledMods": [
+        {
+          "name": "base.pack",
+          "files": [
+            {
+              "name": "script\\keep.lua",
+              "content": "keep me"
+            }
+          ]
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "Base",
+            "packName": "Base.pack",
+            "packPath": "$ROOT/whmm_modding/Base.pack",
+            "sourceModName": null,
+            "sourceModIndex": null
+          }
+        ],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "Base.pack",
+            "size": 57,
+            "sha256": "c6949d46f303132d90ae573505502c7556e5b134b625793b4f9781f7108724ad",
+            "path": "$ROOT/whmm_modding/Base.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "Base.pack",
+            "size": 57,
+            "sha256": "c6949d46f303132d90ae573505502c7556e5b134b625793b4f9781f7108724ad",
+            "path": "$ROOT/whmm_modding/Base.pack",
+            "entries": [
+              {
+                "name": "script\\shared.lua",
+                "size": 6
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "enabled-mod-matches-folder-without-pack-suffix",
+      "files": [
+        {
+          "path": "merged/a.txt",
+          "content": "from folder"
+        }
+      ],
+      "enabledMods": [
+        {
+          "name": "merged.pack",
+          "files": [
+            {
+              "name": "b.txt",
+              "content": "from mod"
+            }
+          ]
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "merged",
+            "packName": "merged.pack",
+            "packPath": "$ROOT/whmm_modding/merged.pack",
+            "sourceModName": "merged.pack",
+            "sourceModIndex": 0
+          }
+        ],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "merged.pack",
+            "size": 69,
+            "sha256": "7937857aa6e1108928deb2c6ab34785407504fa880d7263ed272e258dcb79aca",
+            "path": "$ROOT/whmm_modding/merged.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "merged.pack",
+            "size": 69,
+            "sha256": "7937857aa6e1108928deb2c6ab34785407504fa880d7263ed272e258dcb79aca",
+            "path": "$ROOT/whmm_modding/merged.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 11
+              },
+              {
+                "name": "b.txt",
+                "size": 8
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "enabled-mod-first-match-wins",
+      "files": [
+        {
+          "path": "twin.pack/a.txt",
+          "content": "folder"
+        }
+      ],
+      "enabledMods": [
+        {
+          "name": "twin.pack",
+          "files": [
+            {
+              "name": "first.txt",
+              "content": "first"
+            }
+          ]
+        },
+        {
+          "name": "twin.pack",
+          "files": [
+            {
+              "name": "second.txt",
+              "content": "second"
+            }
+          ]
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "twin.pack",
+            "packName": "twin.pack",
+            "packPath": "$ROOT/whmm_modding/twin.pack",
+            "sourceModName": "twin.pack",
+            "sourceModIndex": 0
+          }
+        ],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "twin.pack",
+            "size": 65,
+            "sha256": "ec7c9faa24d44bb75c87eae0a1c1535672b32222f2390d309129b86e97aa5d5d",
+            "path": "$ROOT/whmm_modding/twin.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "twin.pack",
+            "size": 65,
+            "sha256": "ec7c9faa24d44bb75c87eae0a1c1535672b32222f2390d309129b86e97aa5d5d",
+            "path": "$ROOT/whmm_modding/twin.pack",
+            "entries": [
+              {
+                "name": "a.txt",
+                "size": 6
+              },
+              {
+                "name": "first.txt",
+                "size": 5
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "enabled-mod-with-tsv-conversion-merge",
+      "files": [
+        {
+          "path": "tabled.pack/db/example_tables/data__.tsv",
+          "content": "key\tamount\tenabled\tratio\topt\tbig\tsmall\tcolour\tprecise\ttitle\n#example_tables;3;db/example_tables/data__\nnew\t1"
+        }
+      ],
+      "enabledMods": [
+        {
+          "name": "tabled.pack",
+          "files": [
+            {
+              "name": "db\\example_tables\\data__",
+              "content": "old table bytes"
+            },
+            {
+              "name": "other.txt",
+              "content": "o"
+            }
+          ]
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [
+          {
+            "folderName": "tabled.pack",
+            "packName": "tabled.pack",
+            "packPath": "$ROOT/whmm_modding/tabled.pack",
+            "sourceModName": "tabled.pack",
+            "sourceModIndex": 0
+          }
+        ],
+        "schemaReads": 1,
+        "outputFolderExists": true,
+        "outputs": [
+          {
+            "name": "tabled.pack",
+            "size": 126,
+            "sha256": "890eeff6d2ecdfb4426d67c473e8769ddd5980a389f4892fdde789f4e95a447c",
+            "path": "$ROOT/whmm_modding/tabled.pack"
+          }
+        ],
+        "packs": [
+          {
+            "name": "tabled.pack",
+            "size": 126,
+            "sha256": "890eeff6d2ecdfb4426d67c473e8769ddd5980a389f4892fdde789f4e95a447c",
+            "path": "$ROOT/whmm_modding/tabled.pack",
+            "entries": [
+              {
+                "name": "db\\example_tables\\data__",
+                "size": 52
+              },
+              {
+                "name": "other.txt",
+                "size": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "enabled-mod-source-pack-missing-throws",
+      "files": [
+        {
+          "path": "ghost.pack/a.txt",
+          "content": "x"
+        }
+      ],
+      "enabledMods": [
+        {
+          "name": "ghost.pack",
+          "files": [],
+          "missingOnDisk": true
+        }
+      ],
+      "changes": [
+        {
+          "field": "expect.error",
+          "decision": "D-LOG-TEXT"
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "error": "ENOENT: no such file or directory, open '$ROOT/sources/0_ghost.pack'",
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [],
+        "packs": []
+      }
+    },
+    {
+      "id": "enabled-mod-ignored-when-the-folder-is-empty",
+      "files": [],
+      "dirs": [
+        "idle.pack"
+      ],
+      "enabledMods": [
+        {
+          "name": "idle.pack",
+          "files": [
+            {
+              "name": "a.txt",
+              "content": "a"
+            }
+          ]
+        }
+      ],
+      "schemas": "main",
+      "expect": {
+        "results": [],
+        "schemaReads": 0,
+        "outputFolderExists": true,
+        "outputs": [],
+        "packs": []
+      }
+    }
+  ],
+  "replaceEnabled": [
+    {
+      "id": "no-overlap",
+      "enabled": [
+        {
+          "name": "b.pack"
+        },
+        {
+          "name": "a.pack"
+        }
+      ],
+      "generated": [
+        {
+          "name": "gen.pack"
+        }
+      ],
+      "expect": [
+        "a.pack",
+        "b.pack",
+        "gen.pack"
+      ]
+    },
+    {
+      "id": "generated-replaces-same-name",
+      "enabled": [
+        {
+          "name": "a.pack"
+        },
+        {
+          "name": "gen.pack",
+          "loadOrder": 0
+        }
+      ],
+      "generated": [
+        {
+          "name": "gen.pack"
+        }
+      ],
+      "expect": [
+        "a.pack",
+        "gen.pack"
+      ]
+    },
+    {
+      "id": "load-order-of-the-generated-mod-wins",
+      "enabled": [
+        {
+          "name": "a.pack"
+        },
+        {
+          "name": "c.pack"
+        }
+      ],
+      "generated": [
+        {
+          "name": "gen.pack",
+          "loadOrder": 0
+        }
+      ],
+      "expect": [
+        "gen.pack",
+        "a.pack",
+        "c.pack"
+      ]
+    },
+    {
+      "id": "manual-load-orders-interleave",
+      "enabled": [
+        {
+          "name": "a.pack",
+          "loadOrder": 2
+        },
+        {
+          "name": "b.pack"
+        },
+        {
+          "name": "c.pack",
+          "loadOrder": 0
+        }
+      ],
+      "generated": [
+        {
+          "name": "d.pack"
+        },
+        {
+          "name": "e.pack",
+          "loadOrder": 1
+        }
+      ],
+      "expect": [
+        "c.pack",
+        "e.pack",
+        "a.pack",
+        "b.pack",
+        "d.pack"
+      ]
+    },
+    {
+      "id": "case-is-exact-for-replacement",
+      "enabled": [
+        {
+          "name": "Gen.pack"
+        }
+      ],
+      "generated": [
+        {
+          "name": "gen.pack"
+        }
+      ],
+      "expect": [
+        "Gen.pack",
+        "gen.pack"
+      ]
+    },
+    {
+      "id": "name-sort-is-collator-order",
+      "enabled": [
+        {
+          "name": "B.pack"
+        },
+        {
+          "name": "a.pack"
+        },
+        {
+          "name": "10.pack"
+        },
+        {
+          "name": "9.pack"
+        },
+        {
+          "name": "_x.pack"
+        }
+      ],
+      "generated": [
+        {
+          "name": "A.pack"
+        }
+      ],
+      "expect": [
+        "10.pack",
+        "9.pack",
+        "A.pack",
+        "B.pack",
+        "_x.pack",
+        "a.pack"
+      ]
+    },
+    {
+      "id": "empty-inputs",
+      "enabled": [],
+      "generated": [],
+      "expect": []
+    },
+    {
+      "id": "generated-only",
+      "enabled": [],
+      "generated": [
+        {
+          "name": "z.pack"
+        },
+        {
+          "name": "y.pack"
+        }
+      ],
+      "expect": [
+        "y.pack",
+        "z.pack"
+      ]
+    }
+  ]
+}

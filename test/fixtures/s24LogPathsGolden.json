@@ -1,0 +1,1736 @@
+{
+  "schema": "s24-log-paths/1",
+  "notes": [
+    "Files carry content specs (string | {repeat,count} | {base64} | {concat}); mtimeMs is set with utimes. Paths are $ROOT-relative with forward slashes.",
+    "timestamps: parseScriptLogTimestamp per time zone (process.env.TZ set before each batch). null means undefined.",
+    "Error messages are Node's text (ENOENT scandir) with the folder replaced by $ROOT."
+  ],
+  "fileNameFilter": [
+    {
+      "name": "script_log_010125_1200.txt",
+      "isGameLogFileName": true
+    },
+    {
+      "name": "lua_mod_log.txt",
+      "isGameLogFileName": true
+    },
+    {
+      "name": "Lua_mod_log.txt",
+      "isGameLogFileName": false
+    },
+    {
+      "name": "script_log_010125_1200.txt",
+      "isGameLogFileName": true
+    },
+    {
+      "name": "script_log_010125_1200.TXT",
+      "isGameLogFileName": false
+    },
+    {
+      "name": "script_log_foo.txt",
+      "isGameLogFileName": true
+    },
+    {
+      "name": "script_log_.txt",
+      "isGameLogFileName": true
+    },
+    {
+      "name": "script_log_",
+      "isGameLogFileName": false
+    },
+    {
+      "name": "script_log_x.bak",
+      "isGameLogFileName": false
+    },
+    {
+      "name": "Script_log_010125_1200.txt",
+      "isGameLogFileName": false
+    },
+    {
+      "name": "SCRIPT_LOG_010125_1200.txt",
+      "isGameLogFileName": false
+    },
+    {
+      "name": "script_log_010125_1200.txt.bak",
+      "isGameLogFileName": false
+    },
+    {
+      "name": "readme.txt",
+      "isGameLogFileName": false
+    },
+    {
+      "name": "",
+      "isGameLogFileName": false
+    },
+    {
+      "name": "lua_mod_log.txt.old",
+      "isGameLogFileName": false
+    },
+    {
+      "name": "script_log_é.txt",
+      "isGameLogFileName": true
+    },
+    {
+      "name": "script_log_a.txt",
+      "isGameLogFileName": true
+    }
+  ],
+  "timestamps": [
+    {
+      "tz": "UTC",
+      "rows": [
+        {
+          "name": "script_log_010125_1200.txt",
+          "epochMs": 1735732800000
+        },
+        {
+          "name": "script_log_311224_2359.txt",
+          "epochMs": 1735689540000
+        },
+        {
+          "name": "script_log_010100_0000.txt",
+          "epochMs": 946684800000
+        },
+        {
+          "name": "script_log_010199_2359.txt",
+          "epochMs": 4070995140000
+        },
+        {
+          "name": "script_log_290224_1200.txt",
+          "epochMs": 1709208000000
+        },
+        {
+          "name": "script_log_290225_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_310225_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_310425_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_000125_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_320125_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_011325_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010025_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_2400.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_2359.txt",
+          "epochMs": 1735775940000
+        },
+        {
+          "name": "script_log_010125_1260.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_1299.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_2359.TXT",
+          "epochMs": 1735775940000
+        },
+        {
+          "name": "SCRIPT_LOG_010125_1200.TXT",
+          "epochMs": 1735732800000
+        },
+        {
+          "name": "script_log_010125_1200.txt.bak",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_0101251200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_01012025_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_120.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_foo.txt",
+          "epochMs": null
+        },
+        {
+          "name": "lua_mod_log.txt",
+          "epochMs": null
+        },
+        {
+          "name": "xscript_log_010125_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_300325_0159.txt",
+          "epochMs": 1743299940000
+        },
+        {
+          "name": "script_log_300325_0200.txt",
+          "epochMs": 1743300000000
+        },
+        {
+          "name": "script_log_300325_0230.txt",
+          "epochMs": 1743301800000
+        },
+        {
+          "name": "script_log_300325_0300.txt",
+          "epochMs": 1743303600000
+        },
+        {
+          "name": "script_log_261025_0130.txt",
+          "epochMs": 1761442200000
+        },
+        {
+          "name": "script_log_261025_0230.txt",
+          "epochMs": 1761445800000
+        },
+        {
+          "name": "script_log_261025_0330.txt",
+          "epochMs": 1761449400000
+        },
+        {
+          "name": "script_log_090325_0230.txt",
+          "epochMs": 1741487400000
+        },
+        {
+          "name": "script_log_090325_0130.txt",
+          "epochMs": 1741483800000
+        },
+        {
+          "name": "script_log_021125_0130.txt",
+          "epochMs": 1762047000000
+        }
+      ]
+    },
+    {
+      "tz": "Europe/Berlin",
+      "rows": [
+        {
+          "name": "script_log_010125_1200.txt",
+          "epochMs": 1735729200000
+        },
+        {
+          "name": "script_log_311224_2359.txt",
+          "epochMs": 1735685940000
+        },
+        {
+          "name": "script_log_010100_0000.txt",
+          "epochMs": 946681200000
+        },
+        {
+          "name": "script_log_010199_2359.txt",
+          "epochMs": 4070991540000
+        },
+        {
+          "name": "script_log_290224_1200.txt",
+          "epochMs": 1709204400000
+        },
+        {
+          "name": "script_log_290225_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_310225_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_310425_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_000125_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_320125_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_011325_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010025_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_2400.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_2359.txt",
+          "epochMs": 1735772340000
+        },
+        {
+          "name": "script_log_010125_1260.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_1299.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_2359.TXT",
+          "epochMs": 1735772340000
+        },
+        {
+          "name": "SCRIPT_LOG_010125_1200.TXT",
+          "epochMs": 1735729200000
+        },
+        {
+          "name": "script_log_010125_1200.txt.bak",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_0101251200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_01012025_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_120.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_foo.txt",
+          "epochMs": null
+        },
+        {
+          "name": "lua_mod_log.txt",
+          "epochMs": null
+        },
+        {
+          "name": "xscript_log_010125_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_300325_0159.txt",
+          "epochMs": 1743296340000
+        },
+        {
+          "name": "script_log_300325_0200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_300325_0230.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_300325_0300.txt",
+          "epochMs": 1743296400000
+        },
+        {
+          "name": "script_log_261025_0130.txt",
+          "epochMs": 1761435000000
+        },
+        {
+          "name": "script_log_261025_0230.txt",
+          "epochMs": 1761438600000
+        },
+        {
+          "name": "script_log_261025_0330.txt",
+          "epochMs": 1761445800000
+        },
+        {
+          "name": "script_log_090325_0230.txt",
+          "epochMs": 1741483800000
+        },
+        {
+          "name": "script_log_090325_0130.txt",
+          "epochMs": 1741480200000
+        },
+        {
+          "name": "script_log_021125_0130.txt",
+          "epochMs": 1762043400000
+        }
+      ]
+    },
+    {
+      "tz": "America/New_York",
+      "rows": [
+        {
+          "name": "script_log_010125_1200.txt",
+          "epochMs": 1735750800000
+        },
+        {
+          "name": "script_log_311224_2359.txt",
+          "epochMs": 1735707540000
+        },
+        {
+          "name": "script_log_010100_0000.txt",
+          "epochMs": 946702800000
+        },
+        {
+          "name": "script_log_010199_2359.txt",
+          "epochMs": 4071013140000
+        },
+        {
+          "name": "script_log_290224_1200.txt",
+          "epochMs": 1709226000000
+        },
+        {
+          "name": "script_log_290225_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_310225_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_310425_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_000125_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_320125_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_011325_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010025_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_2400.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_2359.txt",
+          "epochMs": 1735793940000
+        },
+        {
+          "name": "script_log_010125_1260.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_1299.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_2359.TXT",
+          "epochMs": 1735793940000
+        },
+        {
+          "name": "SCRIPT_LOG_010125_1200.TXT",
+          "epochMs": 1735750800000
+        },
+        {
+          "name": "script_log_010125_1200.txt.bak",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_0101251200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_01012025_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_120.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_foo.txt",
+          "epochMs": null
+        },
+        {
+          "name": "lua_mod_log.txt",
+          "epochMs": null
+        },
+        {
+          "name": "xscript_log_010125_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_300325_0159.txt",
+          "epochMs": 1743314340000
+        },
+        {
+          "name": "script_log_300325_0200.txt",
+          "epochMs": 1743314400000
+        },
+        {
+          "name": "script_log_300325_0230.txt",
+          "epochMs": 1743316200000
+        },
+        {
+          "name": "script_log_300325_0300.txt",
+          "epochMs": 1743318000000
+        },
+        {
+          "name": "script_log_261025_0130.txt",
+          "epochMs": 1761456600000
+        },
+        {
+          "name": "script_log_261025_0230.txt",
+          "epochMs": 1761460200000
+        },
+        {
+          "name": "script_log_261025_0330.txt",
+          "epochMs": 1761463800000
+        },
+        {
+          "name": "script_log_090325_0230.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_090325_0130.txt",
+          "epochMs": 1741501800000
+        },
+        {
+          "name": "script_log_021125_0130.txt",
+          "epochMs": 1762061400000
+        }
+      ]
+    },
+    {
+      "tz": "Asia/Kolkata",
+      "rows": [
+        {
+          "name": "script_log_010125_1200.txt",
+          "epochMs": 1735713000000
+        },
+        {
+          "name": "script_log_311224_2359.txt",
+          "epochMs": 1735669740000
+        },
+        {
+          "name": "script_log_010100_0000.txt",
+          "epochMs": 946665000000
+        },
+        {
+          "name": "script_log_010199_2359.txt",
+          "epochMs": 4070975340000
+        },
+        {
+          "name": "script_log_290224_1200.txt",
+          "epochMs": 1709188200000
+        },
+        {
+          "name": "script_log_290225_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_310225_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_310425_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_000125_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_320125_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_011325_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010025_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_2400.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_2359.txt",
+          "epochMs": 1735756140000
+        },
+        {
+          "name": "script_log_010125_1260.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_1299.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_2359.TXT",
+          "epochMs": 1735756140000
+        },
+        {
+          "name": "SCRIPT_LOG_010125_1200.TXT",
+          "epochMs": 1735713000000
+        },
+        {
+          "name": "script_log_010125_1200.txt.bak",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_0101251200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_01012025_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_010125_120.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_foo.txt",
+          "epochMs": null
+        },
+        {
+          "name": "lua_mod_log.txt",
+          "epochMs": null
+        },
+        {
+          "name": "xscript_log_010125_1200.txt",
+          "epochMs": null
+        },
+        {
+          "name": "script_log_300325_0159.txt",
+          "epochMs": 1743280140000
+        },
+        {
+          "name": "script_log_300325_0200.txt",
+          "epochMs": 1743280200000
+        },
+        {
+          "name": "script_log_300325_0230.txt",
+          "epochMs": 1743282000000
+        },
+        {
+          "name": "script_log_300325_0300.txt",
+          "epochMs": 1743283800000
+        },
+        {
+          "name": "script_log_261025_0130.txt",
+          "epochMs": 1761422400000
+        },
+        {
+          "name": "script_log_261025_0230.txt",
+          "epochMs": 1761426000000
+        },
+        {
+          "name": "script_log_261025_0330.txt",
+          "epochMs": 1761429600000
+        },
+        {
+          "name": "script_log_090325_0230.txt",
+          "epochMs": 1741467600000
+        },
+        {
+          "name": "script_log_090325_0130.txt",
+          "epochMs": 1741464000000
+        },
+        {
+          "name": "script_log_021125_0130.txt",
+          "epochMs": 1762027200000
+        }
+      ]
+    }
+  ],
+  "environmentHeads": [
+    {
+      "id": "marker-at-0-frontend",
+      "head": "script libraries reloaded in frontend configuration",
+      "environment": "frontend"
+    },
+    {
+      "id": "marker-at-0-campaign",
+      "head": "script libraries reloaded in campaign configuration",
+      "environment": "campaign"
+    },
+    {
+      "id": "marker-at-0-battle",
+      "head": "script libraries reloaded in battle configuration",
+      "environment": "battle"
+    },
+    {
+      "id": "marker-mid-line",
+      "head": "line one\n<12.0s> script libraries reloaded in campaign configuration\nline three",
+      "environment": "campaign"
+    },
+    {
+      "id": "unknown-configuration",
+      "head": "script libraries reloaded in multiplayer configuration",
+      "environment": null
+    },
+    {
+      "id": "uppercase",
+      "head": "SCRIPT LIBRARIES RELOADED IN CAMPAIGN CONFIGURATION",
+      "environment": null
+    },
+    {
+      "id": "wrong-spacing",
+      "head": "script libraries reloaded  in campaign configuration",
+      "environment": null
+    },
+    {
+      "id": "partial-marker",
+      "head": "script libraries reloaded in campaign",
+      "environment": null
+    },
+    {
+      "id": "empty",
+      "head": "",
+      "environment": null
+    },
+    {
+      "id": "two-markers-first-wins",
+      "head": "script libraries reloaded in battle configuration\nscript libraries reloaded in campaign configuration",
+      "environment": "battle"
+    },
+    {
+      "id": "embedded-in-word",
+      "head": "xscript libraries reloaded in campaign configurationx",
+      "environment": "campaign"
+    },
+    {
+      "id": "marker-without-leading-text",
+      "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaascript libraries reloaded in frontend configuration",
+      "environment": "frontend"
+    }
+  ],
+  "listCases": [
+    {
+      "id": "mixed-parsed-and-mtime-ordering",
+      "tz": "UTC",
+      "note": "parsedDate (local filename time) competes with mtimeMs of unparseable names and lua_mod_log.txt.",
+      "files": [
+        {
+          "name": "script_log_010125_1200.txt",
+          "content": "script libraries reloaded in campaign configuration",
+          "mtimeMs": 1742224000000
+        },
+        {
+          "name": "script_log_150625_0930.txt",
+          "content": "script libraries reloaded in battle configuration",
+          "mtimeMs": 1741360000000
+        },
+        {
+          "name": "script_log_foo.txt",
+          "content": "",
+          "mtimeMs": 1745680000000
+        },
+        {
+          "name": "lua_mod_log.txt",
+          "content": "script libraries reloaded in campaign configuration",
+          "mtimeMs": 1750000005000
+        },
+        {
+          "name": "script_log_020125_1200.TXT",
+          "content": "uppercase ext: parses but is not a game log",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "readme.txt",
+          "content": "ignored",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log_x.bak",
+          "content": "ignored",
+          "mtimeMs": 1750000000000
+        }
+      ],
+      "dirs": [
+        "script_log_dir.txt",
+        "script_log_dir"
+      ],
+      "steps": [
+        {
+          "op": "list"
+        }
+      ],
+      "results": [
+        {
+          "op": "list",
+          "result": [
+            {
+              "name": "lua_mod_log.txt",
+              "path": "$ROOT/lua_mod_log.txt",
+              "size": 51,
+              "mtimeMs": 1750000005000,
+              "parsedDate": null,
+              "isScriptLog": false,
+              "environment": null
+            },
+            {
+              "name": "script_log_150625_0930.txt",
+              "path": "$ROOT/script_log_150625_0930.txt",
+              "size": 49,
+              "mtimeMs": 1741360000000,
+              "parsedDate": 1749979800000,
+              "isScriptLog": true,
+              "environment": "battle"
+            },
+            {
+              "name": "script_log_foo.txt",
+              "path": "$ROOT/script_log_foo.txt",
+              "size": 0,
+              "mtimeMs": 1745680000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_1200.txt",
+              "path": "$ROOT/script_log_010125_1200.txt",
+              "size": 51,
+              "mtimeMs": 1742224000000,
+              "parsedDate": 1735732800000,
+              "isScriptLog": true,
+              "environment": "campaign"
+            }
+          ],
+          "findLatest": {
+            "path": "$ROOT/script_log_x.bak"
+          }
+        }
+      ]
+    },
+    {
+      "id": "same-key-tie-break-by-name-desc",
+      "tz": "UTC",
+      "note": "Equal parsedDate/mtime keys fall back to name.localeCompare desc (en collation; ASCII-only here).",
+      "files": [
+        {
+          "name": "script_log_a.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log_B.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log_c.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log_9.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log_10.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log_Z1.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log_z1.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log__under.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log_-dash.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        }
+      ],
+      "dirs": [],
+      "steps": [
+        {
+          "op": "list"
+        }
+      ],
+      "results": [
+        {
+          "op": "list",
+          "result": [
+            {
+              "name": "script_log_Z1.txt",
+              "path": "$ROOT/script_log_Z1.txt",
+              "size": 0,
+              "mtimeMs": 1750000000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_c.txt",
+              "path": "$ROOT/script_log_c.txt",
+              "size": 0,
+              "mtimeMs": 1750000000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_B.txt",
+              "path": "$ROOT/script_log_B.txt",
+              "size": 0,
+              "mtimeMs": 1750000000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_a.txt",
+              "path": "$ROOT/script_log_a.txt",
+              "size": 0,
+              "mtimeMs": 1750000000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_9.txt",
+              "path": "$ROOT/script_log_9.txt",
+              "size": 0,
+              "mtimeMs": 1750000000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_10.txt",
+              "path": "$ROOT/script_log_10.txt",
+              "size": 0,
+              "mtimeMs": 1750000000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_-dash.txt",
+              "path": "$ROOT/script_log_-dash.txt",
+              "size": 0,
+              "mtimeMs": 1750000000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log__under.txt",
+              "path": "$ROOT/script_log__under.txt",
+              "size": 0,
+              "mtimeMs": 1750000000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            }
+          ],
+          "findLatest": {
+            "path": "$ROOT/script_log_Z1.txt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "same-key-non-ascii-name",
+      "tz": "UTC",
+      "note": "Non-ASCII tie-break depends on the ICU collator; Rust uses whmm_core::collation (code point after letters).",
+      "files": [
+        {
+          "name": "script_log_é.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log_f.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log_e.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        }
+      ],
+      "dirs": [],
+      "steps": [
+        {
+          "op": "list"
+        }
+      ],
+      "results": [
+        {
+          "op": "list",
+          "result": [
+            {
+              "name": "script_log_f.txt",
+              "path": "$ROOT/script_log_f.txt",
+              "size": 0,
+              "mtimeMs": 1750000000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_é.txt",
+              "path": "$ROOT/script_log_é.txt",
+              "size": 0,
+              "mtimeMs": 1750000000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_e.txt",
+              "path": "$ROOT/script_log_e.txt",
+              "size": 0,
+              "mtimeMs": 1750000000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            }
+          ],
+          "findLatest": {
+            "path": "$ROOT/script_log_f.txt"
+          }
+        }
+      ],
+      "changes": [
+        {
+          "field": "steps[0].result order",
+          "decision": "D-COLLATION"
+        }
+      ]
+    },
+    {
+      "id": "timezone-berlin-parsed-dates",
+      "tz": "Europe/Berlin",
+      "files": [
+        {
+          "name": "script_log_300325_0230.txt",
+          "content": "dst gap: parsedDate undefined, falls back to mtime",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log_261025_0230.txt",
+          "content": "ambiguous hour",
+          "mtimeMs": 1749999999000
+        },
+        {
+          "name": "script_log_010725_1200.txt",
+          "content": "summer",
+          "mtimeMs": 1749999998000
+        },
+        {
+          "name": "script_log_010125_1200.txt",
+          "content": "winter",
+          "mtimeMs": 1749999997000
+        }
+      ],
+      "dirs": [],
+      "steps": [
+        {
+          "op": "list"
+        }
+      ],
+      "results": [
+        {
+          "op": "list",
+          "result": [
+            {
+              "name": "script_log_261025_0230.txt",
+              "path": "$ROOT/script_log_261025_0230.txt",
+              "size": 14,
+              "mtimeMs": 1749999999000,
+              "parsedDate": 1761438600000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010725_1200.txt",
+              "path": "$ROOT/script_log_010725_1200.txt",
+              "size": 6,
+              "mtimeMs": 1749999998000,
+              "parsedDate": 1751364000000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_300325_0230.txt",
+              "path": "$ROOT/script_log_300325_0230.txt",
+              "size": 50,
+              "mtimeMs": 1750000000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_1200.txt",
+              "path": "$ROOT/script_log_010125_1200.txt",
+              "size": 6,
+              "mtimeMs": 1749999997000,
+              "parsedDate": 1735729200000,
+              "isScriptLog": true,
+              "environment": null
+            }
+          ],
+          "findLatest": {
+            "path": "$ROOT/script_log_300325_0230.txt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "empty-folder",
+      "tz": "UTC",
+      "files": [],
+      "dirs": [],
+      "steps": [
+        {
+          "op": "list"
+        }
+      ],
+      "results": [
+        {
+          "op": "list",
+          "result": [],
+          "findLatest": {
+            "path": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "only-ignored-names",
+      "tz": "UTC",
+      "files": [
+        {
+          "name": "readme.txt",
+          "content": "x",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "Lua_mod_log.txt",
+          "content": "x",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log_020125_1200.TXT",
+          "content": "x",
+          "mtimeMs": 1750000000000
+        }
+      ],
+      "dirs": [
+        "script_log_folder.txt"
+      ],
+      "steps": [
+        {
+          "op": "list"
+        }
+      ],
+      "results": [
+        {
+          "op": "list",
+          "result": [],
+          "findLatest": {
+            "path": "$ROOT/script_log_020125_1200.TXT"
+          }
+        }
+      ]
+    },
+    {
+      "id": "environment-head-boundaries",
+      "tz": "UTC",
+      "note": "Head is the first 8192 bytes read as latin1. A marker ending exactly at byte 8192 is found; one crossing it is not and, because the head was full, the missing result is cached for the path.",
+      "files": [
+        {
+          "name": "script_log_010125_0001.txt",
+          "content": {
+            "concat": [
+              {
+                "repeat": "a",
+                "count": 8141
+              },
+              "script libraries reloaded in campaign configuration"
+            ]
+          },
+          "mtimeMs": 1750000000001
+        },
+        {
+          "name": "script_log_010125_0002.txt",
+          "content": {
+            "concat": [
+              {
+                "repeat": "a",
+                "count": 8142
+              },
+              "script libraries reloaded in campaign configuration"
+            ]
+          },
+          "mtimeMs": 1750000000002
+        },
+        {
+          "name": "script_log_010125_0003.txt",
+          "content": {
+            "concat": [
+              {
+                "repeat": "a",
+                "count": 8192
+              },
+              "script libraries reloaded in campaign configuration"
+            ]
+          },
+          "mtimeMs": 1750000000003
+        },
+        {
+          "name": "script_log_010125_0004.txt",
+          "content": {
+            "concat": [
+              {
+                "repeat": "b",
+                "count": 8191
+              }
+            ]
+          },
+          "mtimeMs": 1750000000004
+        },
+        {
+          "name": "script_log_010125_0005.txt",
+          "content": "script libraries reloaded in battle configuration",
+          "mtimeMs": 1750000000005
+        },
+        {
+          "name": "script_log_010125_0006.txt",
+          "content": "",
+          "mtimeMs": 1750000000006
+        },
+        {
+          "name": "script_log_010125_0007.txt",
+          "content": "no marker yet",
+          "mtimeMs": 1750000000007
+        },
+        {
+          "name": "script_log_010125_0008.txt",
+          "content": {
+            "base64": "//6A"
+          },
+          "mtimeMs": 1750000000008
+        }
+      ],
+      "dirs": [],
+      "steps": [
+        {
+          "op": "list"
+        }
+      ],
+      "results": [
+        {
+          "op": "list",
+          "result": [
+            {
+              "name": "script_log_010125_0008.txt",
+              "path": "$ROOT/script_log_010125_0008.txt",
+              "size": 3,
+              "mtimeMs": 1750000000008,
+              "parsedDate": 1735690080000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_0007.txt",
+              "path": "$ROOT/script_log_010125_0007.txt",
+              "size": 13,
+              "mtimeMs": 1750000000007,
+              "parsedDate": 1735690020000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_0006.txt",
+              "path": "$ROOT/script_log_010125_0006.txt",
+              "size": 0,
+              "mtimeMs": 1750000000006,
+              "parsedDate": 1735689960000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_0005.txt",
+              "path": "$ROOT/script_log_010125_0005.txt",
+              "size": 49,
+              "mtimeMs": 1750000000005,
+              "parsedDate": 1735689900000,
+              "isScriptLog": true,
+              "environment": "battle"
+            },
+            {
+              "name": "script_log_010125_0004.txt",
+              "path": "$ROOT/script_log_010125_0004.txt",
+              "size": 8191,
+              "mtimeMs": 1750000000004,
+              "parsedDate": 1735689840000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_0003.txt",
+              "path": "$ROOT/script_log_010125_0003.txt",
+              "size": 8243,
+              "mtimeMs": 1750000000003,
+              "parsedDate": 1735689780000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_0002.txt",
+              "path": "$ROOT/script_log_010125_0002.txt",
+              "size": 8193,
+              "mtimeMs": 1750000000002,
+              "parsedDate": 1735689720000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_0001.txt",
+              "path": "$ROOT/script_log_010125_0001.txt",
+              "size": 8192,
+              "mtimeMs": 1750000000001,
+              "parsedDate": 1735689660000,
+              "isScriptLog": true,
+              "environment": "campaign"
+            }
+          ],
+          "findLatest": {
+            "path": "$ROOT/script_log_010125_0008.txt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "environment-cache-settling",
+      "tz": "UTC",
+      "note": "An unsettled head (short, no marker) is re-read on every list; a found marker or a full head without one is cached forever per path, even after the file changes (module-level cache, never evicted).",
+      "files": [
+        {
+          "name": "script_log_010125_0010.txt",
+          "content": "starting",
+          "mtimeMs": 1750000000010
+        },
+        {
+          "name": "script_log_010125_0011.txt",
+          "content": "script libraries reloaded in frontend configuration",
+          "mtimeMs": 1750000000011
+        },
+        {
+          "name": "script_log_010125_0012.txt",
+          "content": {
+            "repeat": "z",
+            "count": 8202
+          },
+          "mtimeMs": 1750000000012
+        },
+        {
+          "name": "script_log_010125_0013.txt",
+          "content": "empty at first",
+          "mtimeMs": 1750000000013
+        }
+      ],
+      "dirs": [],
+      "steps": [
+        {
+          "op": "list"
+        },
+        {
+          "op": "append",
+          "name": "script_log_010125_0010.txt",
+          "content": " script libraries reloaded in campaign configuration",
+          "mtimeMs": 1750000000100
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "rewrite",
+          "name": "script_log_010125_0010.txt",
+          "content": "script libraries reloaded in battle configuration",
+          "mtimeMs": 1750000000200
+        },
+        {
+          "op": "rewrite",
+          "name": "script_log_010125_0011.txt",
+          "content": "script libraries reloaded in battle configuration",
+          "mtimeMs": 1750000000201
+        },
+        {
+          "op": "rewrite",
+          "name": "script_log_010125_0012.txt",
+          "content": "script libraries reloaded in battle configuration",
+          "mtimeMs": 1750000000202
+        },
+        {
+          "op": "list"
+        },
+        {
+          "op": "remove",
+          "name": "script_log_010125_0013.txt"
+        },
+        {
+          "op": "list"
+        }
+      ],
+      "results": [
+        {
+          "op": "list",
+          "result": [
+            {
+              "name": "script_log_010125_0013.txt",
+              "path": "$ROOT/script_log_010125_0013.txt",
+              "size": 14,
+              "mtimeMs": 1750000000013,
+              "parsedDate": 1735690380000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_0012.txt",
+              "path": "$ROOT/script_log_010125_0012.txt",
+              "size": 8202,
+              "mtimeMs": 1750000000012,
+              "parsedDate": 1735690320000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_0011.txt",
+              "path": "$ROOT/script_log_010125_0011.txt",
+              "size": 51,
+              "mtimeMs": 1750000000011,
+              "parsedDate": 1735690260000,
+              "isScriptLog": true,
+              "environment": "frontend"
+            },
+            {
+              "name": "script_log_010125_0010.txt",
+              "path": "$ROOT/script_log_010125_0010.txt",
+              "size": 8,
+              "mtimeMs": 1750000000010,
+              "parsedDate": 1735690200000,
+              "isScriptLog": true,
+              "environment": null
+            }
+          ],
+          "findLatest": {
+            "path": "$ROOT/script_log_010125_0013.txt"
+          }
+        },
+        {
+          "op": "append"
+        },
+        {
+          "op": "list",
+          "result": [
+            {
+              "name": "script_log_010125_0013.txt",
+              "path": "$ROOT/script_log_010125_0013.txt",
+              "size": 14,
+              "mtimeMs": 1750000000013,
+              "parsedDate": 1735690380000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_0012.txt",
+              "path": "$ROOT/script_log_010125_0012.txt",
+              "size": 8202,
+              "mtimeMs": 1750000000012,
+              "parsedDate": 1735690320000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_0011.txt",
+              "path": "$ROOT/script_log_010125_0011.txt",
+              "size": 51,
+              "mtimeMs": 1750000000011,
+              "parsedDate": 1735690260000,
+              "isScriptLog": true,
+              "environment": "frontend"
+            },
+            {
+              "name": "script_log_010125_0010.txt",
+              "path": "$ROOT/script_log_010125_0010.txt",
+              "size": 60,
+              "mtimeMs": 1750000000100,
+              "parsedDate": 1735690200000,
+              "isScriptLog": true,
+              "environment": "campaign"
+            }
+          ],
+          "findLatest": {
+            "path": "$ROOT/script_log_010125_0010.txt"
+          }
+        },
+        {
+          "op": "rewrite"
+        },
+        {
+          "op": "rewrite"
+        },
+        {
+          "op": "rewrite"
+        },
+        {
+          "op": "list",
+          "result": [
+            {
+              "name": "script_log_010125_0013.txt",
+              "path": "$ROOT/script_log_010125_0013.txt",
+              "size": 14,
+              "mtimeMs": 1750000000013,
+              "parsedDate": 1735690380000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_0012.txt",
+              "path": "$ROOT/script_log_010125_0012.txt",
+              "size": 49,
+              "mtimeMs": 1750000000202,
+              "parsedDate": 1735690320000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_0011.txt",
+              "path": "$ROOT/script_log_010125_0011.txt",
+              "size": 49,
+              "mtimeMs": 1750000000201,
+              "parsedDate": 1735690260000,
+              "isScriptLog": true,
+              "environment": "frontend"
+            },
+            {
+              "name": "script_log_010125_0010.txt",
+              "path": "$ROOT/script_log_010125_0010.txt",
+              "size": 49,
+              "mtimeMs": 1750000000200,
+              "parsedDate": 1735690200000,
+              "isScriptLog": true,
+              "environment": "campaign"
+            }
+          ],
+          "findLatest": {
+            "path": "$ROOT/script_log_010125_0012.txt"
+          }
+        },
+        {
+          "op": "remove"
+        },
+        {
+          "op": "list",
+          "result": [
+            {
+              "name": "script_log_010125_0012.txt",
+              "path": "$ROOT/script_log_010125_0012.txt",
+              "size": 49,
+              "mtimeMs": 1750000000202,
+              "parsedDate": 1735690320000,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_010125_0011.txt",
+              "path": "$ROOT/script_log_010125_0011.txt",
+              "size": 49,
+              "mtimeMs": 1750000000201,
+              "parsedDate": 1735690260000,
+              "isScriptLog": true,
+              "environment": "frontend"
+            },
+            {
+              "name": "script_log_010125_0010.txt",
+              "path": "$ROOT/script_log_010125_0010.txt",
+              "size": 49,
+              "mtimeMs": 1750000000200,
+              "parsedDate": 1735690200000,
+              "isScriptLog": true,
+              "environment": "campaign"
+            }
+          ],
+          "findLatest": {
+            "path": "$ROOT/script_log_010125_0012.txt"
+          }
+        }
+      ]
+    },
+    {
+      "id": "findLatest-mtime-then-path-desc",
+      "tz": "UTC",
+      "note": "findLatestScriptLog takes any file starting with script_log_ (any extension) and orders by mtime then path desc.",
+      "files": [
+        {
+          "name": "script_log_a.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log_B.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "script_log_x.bak",
+          "content": "",
+          "mtimeMs": 1749999999999
+        },
+        {
+          "name": "script_log_new.TXT",
+          "content": "",
+          "mtimeMs": 1750000000050
+        },
+        {
+          "name": "script_log_new2.txt",
+          "content": "",
+          "mtimeMs": 1750000000050
+        },
+        {
+          "name": "lua_mod_log.txt",
+          "content": "",
+          "mtimeMs": 1750000000999
+        },
+        {
+          "name": "readme.txt",
+          "content": "",
+          "mtimeMs": 1750000000999
+        }
+      ],
+      "dirs": [
+        "script_log_dir"
+      ],
+      "steps": [
+        {
+          "op": "list"
+        }
+      ],
+      "results": [
+        {
+          "op": "list",
+          "result": [
+            {
+              "name": "lua_mod_log.txt",
+              "path": "$ROOT/lua_mod_log.txt",
+              "size": 0,
+              "mtimeMs": 1750000000999,
+              "parsedDate": null,
+              "isScriptLog": false,
+              "environment": null
+            },
+            {
+              "name": "script_log_new2.txt",
+              "path": "$ROOT/script_log_new2.txt",
+              "size": 0,
+              "mtimeMs": 1750000000050,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_B.txt",
+              "path": "$ROOT/script_log_B.txt",
+              "size": 0,
+              "mtimeMs": 1750000000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            },
+            {
+              "name": "script_log_a.txt",
+              "path": "$ROOT/script_log_a.txt",
+              "size": 0,
+              "mtimeMs": 1750000000000,
+              "parsedDate": null,
+              "isScriptLog": true,
+              "environment": null
+            }
+          ],
+          "findLatest": {
+            "path": "$ROOT/script_log_new2.txt"
+          }
+        }
+      ]
+    }
+  ],
+  "findLatestCases": [
+    {
+      "id": "no-script-logs",
+      "files": [
+        {
+          "name": "readme.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        },
+        {
+          "name": "lua_mod_log.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        }
+      ],
+      "dirs": [
+        "script_log_dir"
+      ],
+      "result": {
+        "path": null
+      }
+    },
+    {
+      "id": "single",
+      "files": [
+        {
+          "name": "script_log_only.txt",
+          "content": "",
+          "mtimeMs": 1750000000000
+        }
+      ],
+      "dirs": [],
+      "result": {
+        "path": "$ROOT/script_log_only.txt"
+      }
+    }
+  ],
+  "errors": {
+    "findLatestMissingFolder": {
+      "ok": false,
+      "error": "ENOENT: no such file or directory, scandir '$ROOT'"
+    },
+    "listMissingFolder": {
+      "ok": false,
+      "error": "ENOENT: no such file or directory, scandir '$ROOT'"
+    }
+  }
+}

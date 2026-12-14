@@ -1,0 +1,2236 @@
+{
+  "schema": "s24-pack-import-plan/1",
+  "notes": [
+    "files/dirs describe a synthetic tree under $ROOT; sources are root-relative unless raw. diskPath (and readdir error messages) are normalized: $ROOT for the temp root, forward slashes; pack paths in messages are verbatim.",
+    "readDir: dir entries are 'folder', everything else (files, symlinks) 'file'. readFileHead is the default (4096-byte reads until two newlines).",
+    "Fixture expectations: items in plan order, then errors in discovery order. conflictsWith null means absent."
+  ],
+  "cases": [
+    {
+      "id": "folder-and-loose-file-with-tsv-metadata-override",
+      "files": [
+        {
+          "path": "pack/db/example_tables/data__.tsv",
+          "content": "key\n#example_tables;3;db/example_tables/data__\n"
+        },
+        {
+          "path": "loose/loose.png",
+          "content": "png"
+        }
+      ],
+      "sources": [
+        {
+          "path": "pack",
+          "kind": "folder"
+        },
+        {
+          "path": "loose/loose.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "ui\\skins",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/pack/db/example_tables/data__.tsv",
+            "packFilePath": "db\\example_tables\\data__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/loose/loose.png",
+            "packFilePath": "ui\\skins\\loose.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "id": "target-folder-empty",
+      "files": [
+        {
+          "path": "a/first.png",
+          "content": "x"
+        },
+        {
+          "path": "a/sub/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "a",
+          "kind": "folder"
+        },
+        {
+          "path": "a/first.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "packFilePath": "first.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/a/sub/second.png",
+            "packFilePath": "sub\\second.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Multiple disk files map to first.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target-folder-single-segment",
+      "files": [
+        {
+          "path": "a/first.png",
+          "content": "x"
+        },
+        {
+          "path": "a/sub/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "a",
+          "kind": "folder"
+        },
+        {
+          "path": "a/first.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "ui",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "packFilePath": "ui\\first.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/a/sub/second.png",
+            "packFilePath": "ui\\sub\\second.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Multiple disk files map to ui\\first.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target-folder-backslashes",
+      "files": [
+        {
+          "path": "a/first.png",
+          "content": "x"
+        },
+        {
+          "path": "a/sub/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "a",
+          "kind": "folder"
+        },
+        {
+          "path": "a/first.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "ui\\skins",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "packFilePath": "ui\\skins\\first.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/a/sub/second.png",
+            "packFilePath": "ui\\skins\\sub\\second.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Multiple disk files map to ui\\skins\\first.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target-folder-forward-slashes-trailing",
+      "files": [
+        {
+          "path": "a/first.png",
+          "content": "x"
+        },
+        {
+          "path": "a/sub/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "a",
+          "kind": "folder"
+        },
+        {
+          "path": "a/first.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "ui/skins/",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "packFilePath": "ui\\skins\\first.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/a/sub/second.png",
+            "packFilePath": "ui\\skins\\sub\\second.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Multiple disk files map to ui\\skins\\first.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target-folder-leading-backslash",
+      "files": [
+        {
+          "path": "a/first.png",
+          "content": "x"
+        },
+        {
+          "path": "a/sub/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "a",
+          "kind": "folder"
+        },
+        {
+          "path": "a/first.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "\\ui\\",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "packFilePath": "ui\\first.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/a/sub/second.png",
+            "packFilePath": "ui\\sub\\second.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Multiple disk files map to ui\\first.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target-folder-leading-forward-slash",
+      "files": [
+        {
+          "path": "a/first.png",
+          "content": "x"
+        },
+        {
+          "path": "a/sub/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "a",
+          "kind": "folder"
+        },
+        {
+          "path": "a/first.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "/ui",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "packFilePath": "ui\\first.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/a/sub/second.png",
+            "packFilePath": "ui\\sub\\second.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Multiple disk files map to ui\\first.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target-folder-dot-prefix",
+      "files": [
+        {
+          "path": "a/first.png",
+          "content": "x"
+        },
+        {
+          "path": "a/sub/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "a",
+          "kind": "folder"
+        },
+        {
+          "path": "a/first.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": ".\\ui",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "packFilePath": ".\\ui\\first.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/a/sub/second.png",
+            "packFilePath": ".\\ui\\sub\\second.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Multiple disk files map to .\\ui\\first.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target-folder-doubled-separators",
+      "files": [
+        {
+          "path": "a/first.png",
+          "content": "x"
+        },
+        {
+          "path": "a/sub/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "a",
+          "kind": "folder"
+        },
+        {
+          "path": "a/first.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "ui//skins\\\\deep",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "packFilePath": "ui\\skins\\deep\\first.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/a/sub/second.png",
+            "packFilePath": "ui\\skins\\deep\\sub\\second.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Multiple disk files map to ui\\skins\\deep\\first.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target-folder-surrounding-spaces",
+      "files": [
+        {
+          "path": "a/first.png",
+          "content": "x"
+        },
+        {
+          "path": "a/sub/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "a",
+          "kind": "folder"
+        },
+        {
+          "path": "a/first.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "  ui  ",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "packFilePath": "ui\\first.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/a/sub/second.png",
+            "packFilePath": "ui\\sub\\second.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Multiple disk files map to ui\\first.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target-folder-parent-segment",
+      "files": [
+        {
+          "path": "a/first.png",
+          "content": "x"
+        },
+        {
+          "path": "a/sub/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "a",
+          "kind": "folder"
+        },
+        {
+          "path": "a/first.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "../ui",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [],
+        "errors": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Rejected path outside the pack: ..\\ui\\first.png"
+          },
+          {
+            "diskPath": "$ROOT/a/sub/second.png",
+            "message": "Rejected path outside the pack: ..\\ui\\sub\\second.png"
+          },
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Rejected path outside the pack: ..\\ui\\first.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target-folder-parent-segment-middle",
+      "files": [
+        {
+          "path": "a/first.png",
+          "content": "x"
+        },
+        {
+          "path": "a/sub/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "a",
+          "kind": "folder"
+        },
+        {
+          "path": "a/first.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "ui\\..\\x",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [],
+        "errors": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Rejected path outside the pack: ui\\..\\x\\first.png"
+          },
+          {
+            "diskPath": "$ROOT/a/sub/second.png",
+            "message": "Rejected path outside the pack: ui\\..\\x\\sub\\second.png"
+          },
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Rejected path outside the pack: ui\\..\\x\\first.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target-folder-parent-only",
+      "files": [
+        {
+          "path": "a/first.png",
+          "content": "x"
+        },
+        {
+          "path": "a/sub/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "a",
+          "kind": "folder"
+        },
+        {
+          "path": "a/first.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "..",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [],
+        "errors": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Rejected path outside the pack: ..\\first.png"
+          },
+          {
+            "diskPath": "$ROOT/a/sub/second.png",
+            "message": "Rejected path outside the pack: ..\\sub\\second.png"
+          },
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Rejected path outside the pack: ..\\first.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target-folder-dots-in-name-are-not-parent",
+      "files": [
+        {
+          "path": "a/first.png",
+          "content": "x"
+        },
+        {
+          "path": "a/sub/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "a",
+          "kind": "folder"
+        },
+        {
+          "path": "a/first.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "ui\\..hidden",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "packFilePath": "ui\\..hidden\\first.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/a/sub/second.png",
+            "packFilePath": "ui\\..hidden\\sub\\second.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Multiple disk files map to ui\\..hidden\\first.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "target-folder-unicode",
+      "files": [
+        {
+          "path": "a/first.png",
+          "content": "x"
+        },
+        {
+          "path": "a/sub/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "a",
+          "kind": "folder"
+        },
+        {
+          "path": "a/first.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "ui\\Ünï",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "packFilePath": "ui\\Ünï\\first.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/a/sub/second.png",
+            "packFilePath": "ui\\Ünï\\sub\\second.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/a/first.png",
+            "message": "Multiple disk files map to ui\\Ünï\\first.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "folder-walk-order-sorts-files-and-folders-together-by-name",
+      "note": "Entries are sorted with localeCompare by name only (files and folders interleave); recursion is depth-first in that order.",
+      "files": [
+        {
+          "path": "t/b.txt",
+          "content": "x"
+        },
+        {
+          "path": "t/A.txt",
+          "content": "x"
+        },
+        {
+          "path": "t/a2.txt",
+          "content": "x"
+        },
+        {
+          "path": "t/B2/inner.txt",
+          "content": "x"
+        },
+        {
+          "path": "t/10.txt",
+          "content": "x"
+        },
+        {
+          "path": "t/9.txt",
+          "content": "x"
+        },
+        {
+          "path": "t/_under.txt",
+          "content": "x"
+        },
+        {
+          "path": "t/-dash.txt",
+          "content": "x"
+        },
+        {
+          "path": "t/c/z.txt",
+          "content": "x"
+        },
+        {
+          "path": "t/c/Y.txt",
+          "content": "x"
+        },
+        {
+          "path": "t/c.txt",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "t",
+          "kind": "folder"
+        }
+      ],
+      "targetFolder": "",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/t/_under.txt",
+            "packFilePath": "_under.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/t/-dash.txt",
+            "packFilePath": "-dash.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/t/10.txt",
+            "packFilePath": "10.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/t/9.txt",
+            "packFilePath": "9.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/t/A.txt",
+            "packFilePath": "A.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/t/a2.txt",
+            "packFilePath": "a2.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/t/b.txt",
+            "packFilePath": "b.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/t/B2/inner.txt",
+            "packFilePath": "B2\\inner.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/t/c/Y.txt",
+            "packFilePath": "c\\Y.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/t/c/z.txt",
+            "packFilePath": "c\\z.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/t/c.txt",
+            "packFilePath": "c.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "id": "folder-walk-order-non-ascii",
+      "files": [
+        {
+          "path": "n/é.txt",
+          "content": "x"
+        },
+        {
+          "path": "n/e.txt",
+          "content": "x"
+        },
+        {
+          "path": "n/f.txt",
+          "content": "x"
+        },
+        {
+          "path": "n/Z.txt",
+          "content": "x"
+        },
+        {
+          "path": "n/ä.txt",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "n",
+          "kind": "folder"
+        }
+      ],
+      "targetFolder": "",
+      "changes": [
+        {
+          "field": "expect.items order",
+          "decision": "D-COLLATION"
+        }
+      ],
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/n/ä.txt",
+            "packFilePath": "ä.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/n/e.txt",
+            "packFilePath": "e.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/n/é.txt",
+            "packFilePath": "é.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/n/f.txt",
+            "packFilePath": "f.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/n/Z.txt",
+            "packFilePath": "Z.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "id": "source-order-is-preserved-across-sources",
+      "files": [
+        {
+          "path": "one/b.png",
+          "content": "x"
+        },
+        {
+          "path": "two/a.png",
+          "content": "x"
+        },
+        {
+          "path": "three.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "two",
+          "kind": "folder"
+        },
+        {
+          "path": "three.png",
+          "kind": "file"
+        },
+        {
+          "path": "one",
+          "kind": "folder"
+        }
+      ],
+      "targetFolder": "x",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/two/a.png",
+            "packFilePath": "x\\a.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/three.png",
+            "packFilePath": "x\\three.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/one/b.png",
+            "packFilePath": "x\\b.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "id": "existing-pack-and-unsaved-conflicts",
+      "note": "Conflict keys are normalized (slashes, case, trim); unsaved wins over pack when both match.",
+      "files": [
+        {
+          "path": "c/first.png",
+          "content": "x"
+        },
+        {
+          "path": "c/Second.png",
+          "content": "x"
+        },
+        {
+          "path": "c/third.png",
+          "content": "x"
+        },
+        {
+          "path": "c/fourth.png",
+          "content": "x"
+        },
+        {
+          "path": "c/fifth.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "c",
+          "kind": "folder"
+        }
+      ],
+      "targetFolder": "UI",
+      "existing": {
+        "pack": [
+          "ui\\first.png",
+          "UI/SECOND.PNG",
+          "ui\\third.png",
+          " /ui//Fifth.png "
+        ],
+        "unsaved": [
+          "Ui\\THIRD.png",
+          "ui\\fourth.png"
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/c/fifth.png",
+            "packFilePath": "UI\\fifth.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/c/first.png",
+            "packFilePath": "UI\\first.png",
+            "isRpfmTsv": false,
+            "conflictsWith": "pack"
+          },
+          {
+            "diskPath": "$ROOT/c/fourth.png",
+            "packFilePath": "UI\\fourth.png",
+            "isRpfmTsv": false,
+            "conflictsWith": "unsaved"
+          },
+          {
+            "diskPath": "$ROOT/c/Second.png",
+            "packFilePath": "UI\\Second.png",
+            "isRpfmTsv": false,
+            "conflictsWith": "pack"
+          },
+          {
+            "diskPath": "$ROOT/c/third.png",
+            "packFilePath": "UI\\third.png",
+            "isRpfmTsv": false,
+            "conflictsWith": "unsaved"
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "id": "existing-lists-with-unicode-case",
+      "files": [
+        {
+          "path": "c/Éa.png",
+          "content": "x"
+        },
+        {
+          "path": "c/ÉB.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "c",
+          "kind": "folder"
+        }
+      ],
+      "targetFolder": "",
+      "existing": {
+        "pack": [
+          "éa.png"
+        ],
+        "unsaved": [
+          "éb.png"
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/c/Éa.png",
+            "packFilePath": "Éa.png",
+            "isRpfmTsv": false,
+            "conflictsWith": "pack"
+          },
+          {
+            "diskPath": "$ROOT/c/ÉB.png",
+            "packFilePath": "ÉB.png",
+            "isRpfmTsv": false,
+            "conflictsWith": "unsaved"
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "id": "duplicate-destinations-case-insensitive",
+      "files": [
+        {
+          "path": "d1/foo.png",
+          "content": "x"
+        },
+        {
+          "path": "d2/FOO.png",
+          "content": "x"
+        },
+        {
+          "path": "d3/Foo.PNG",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "d1",
+          "kind": "folder"
+        },
+        {
+          "path": "d2",
+          "kind": "folder"
+        },
+        {
+          "path": "d3",
+          "kind": "folder"
+        }
+      ],
+      "targetFolder": "",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/d1/foo.png",
+            "packFilePath": "foo.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/d2/FOO.png",
+            "message": "Multiple disk files map to FOO.png"
+          },
+          {
+            "diskPath": "$ROOT/d3/Foo.PNG",
+            "message": "Multiple disk files map to Foo.PNG"
+          }
+        ]
+      }
+    },
+    {
+      "id": "duplicate-destinations-unicode-case",
+      "files": [
+        {
+          "path": "d1/É.png",
+          "content": "x"
+        },
+        {
+          "path": "d2/é.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "d1",
+          "kind": "folder"
+        },
+        {
+          "path": "d2",
+          "kind": "folder"
+        }
+      ],
+      "targetFolder": "",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/d1/É.png",
+            "packFilePath": "É.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/d2/é.png",
+            "message": "Multiple disk files map to é.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "same-file-picked-twice",
+      "files": [
+        {
+          "path": "s/a.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "s/a.png",
+          "kind": "file"
+        },
+        {
+          "path": "s/a.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "ui",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/s/a.png",
+            "packFilePath": "ui\\a.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/s/a.png",
+            "message": "Multiple disk files map to ui\\a.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "files-from-different-folders-same-name-conflict",
+      "files": [
+        {
+          "path": "p/x.png",
+          "content": "x"
+        },
+        {
+          "path": "q/x.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "p/x.png",
+          "kind": "file"
+        },
+        {
+          "path": "q/x.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/p/x.png",
+            "packFilePath": "x.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/q/x.png",
+            "message": "Multiple disk files map to x.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "traversal-and-duplicate-errors-keep-input-order",
+      "files": [
+        {
+          "path": "u/first.png",
+          "content": "x"
+        },
+        {
+          "path": "u/second.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "u/first.png",
+          "kind": "file"
+        },
+        {
+          "path": "u/second.png",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "../ui",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [],
+        "errors": [
+          {
+            "diskPath": "$ROOT/u/first.png",
+            "message": "Rejected path outside the pack: ..\\ui\\first.png"
+          },
+          {
+            "diskPath": "$ROOT/u/second.png",
+            "message": "Rejected path outside the pack: ..\\ui\\second.png"
+          }
+        ]
+      }
+    },
+    {
+      "id": "empty-name-source-is-rejected",
+      "sources": [
+        {
+          "path": "",
+          "kind": "file",
+          "raw": true
+        },
+        {
+          "path": "/",
+          "kind": "file",
+          "raw": true
+        }
+      ],
+      "files": [],
+      "targetFolder": "",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [],
+        "errors": [
+          {
+            "diskPath": "",
+            "message": "Rejected path outside the pack: "
+          },
+          {
+            "diskPath": "/",
+            "message": "Rejected path outside the pack: "
+          }
+        ]
+      }
+    },
+    {
+      "id": "raw-file-sources-use-basename-of-either-separator",
+      "note": "Sources need not exist when they are not .tsv: the basename is taken after normalizing both separators.",
+      "files": [],
+      "sources": [
+        {
+          "path": "C:\\Users\\someone\\My Mods\\pic.png",
+          "kind": "file",
+          "raw": true
+        },
+        {
+          "path": "/home/someone/other/Pic2.png",
+          "kind": "file",
+          "raw": true
+        },
+        {
+          "path": "relative/dir/pic3.png",
+          "kind": "file",
+          "raw": true
+        },
+        {
+          "path": "justname.png",
+          "kind": "file",
+          "raw": true
+        },
+        {
+          "path": "trailing/sep/",
+          "kind": "file",
+          "raw": true
+        }
+      ],
+      "targetFolder": "ui",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "C:/Users/someone/My Mods/pic.png",
+            "packFilePath": "ui\\pic.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "/home/someone/other/Pic2.png",
+            "packFilePath": "ui\\Pic2.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "relative/dir/pic3.png",
+            "packFilePath": "ui\\pic3.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "justname.png",
+            "packFilePath": "ui\\justname.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "trailing/sep/",
+            "packFilePath": "ui\\sep",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "id": "folder-source-missing-reports-readdir-error",
+      "note": "The message is Node's readdir error text (scandir); the Rust port must reproduce or map it.",
+      "files": [
+        {
+          "path": "ok/a.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "missing-folder",
+          "kind": "folder"
+        },
+        {
+          "path": "ok",
+          "kind": "folder"
+        }
+      ],
+      "targetFolder": "",
+      "changes": [
+        {
+          "field": "expect.errors[].message",
+          "decision": "D-LOG-TEXT"
+        }
+      ],
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/ok/a.png",
+            "packFilePath": "a.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/missing-folder",
+            "message": "ENOENT: no such file or directory, scandir '$ROOT/missing-folder'"
+          }
+        ]
+      }
+    },
+    {
+      "id": "folder-source-that-is-a-file-reports-error",
+      "files": [
+        {
+          "path": "plain.txt",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "plain.txt",
+          "kind": "folder"
+        }
+      ],
+      "targetFolder": "",
+      "changes": [
+        {
+          "field": "expect.errors[].message",
+          "decision": "D-LOG-TEXT"
+        }
+      ],
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [],
+        "errors": [
+          {
+            "diskPath": "$ROOT/plain.txt",
+            "message": "ENOTDIR: not a directory, scandir '$ROOT/plain.txt'"
+          }
+        ]
+      }
+    },
+    {
+      "id": "empty-folder-and-nested-empty-folders",
+      "files": [
+        {
+          "path": "keep/a.png",
+          "content": "x"
+        }
+      ],
+      "dirs": [
+        "empty",
+        "keep/also-empty",
+        "keep/deep/er/est"
+      ],
+      "sources": [
+        {
+          "path": "empty",
+          "kind": "folder"
+        },
+        {
+          "path": "keep",
+          "kind": "folder"
+        }
+      ],
+      "targetFolder": "",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/keep/a.png",
+            "packFilePath": "a.png",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "id": "file-source-that-is-really-a-folder-is-listed-as-a-file",
+      "files": [
+        {
+          "path": "dir/inner.png",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "dir",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "ui",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/dir",
+            "packFilePath": "ui\\dir",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "id": "tsv-metadata-variants",
+      "files": [
+        {
+          "path": "m/override.tsv",
+          "content": "key\ttext\n#example_tables;3;db/example_tables/data__\n"
+        },
+        {
+          "path": "m/fallback-empty-name.tsv",
+          "content": "key\ttext\n#example_tables;3;\n"
+        },
+        {
+          "path": "m/fallback-whitespace-name.tsv",
+          "content": "key\ttext\n#example_tables;3;   \n"
+        },
+        {
+          "path": "m/forward-and-dot.tsv",
+          "content": "key\ttext\n#example_tables;3;./db/example_tables/x__\n"
+        },
+        {
+          "path": "m/upper-ext-in-name.tsv",
+          "content": "key\ttext\n#example_tables;3;db/example_tables/x__.TSV\n"
+        },
+        {
+          "path": "m/leading-space.tsv",
+          "content": "key\ttext\n   # example_tables ; 3 ; db/example_tables/spaced__  \n"
+        },
+        {
+          "path": "m/two-parts.tsv",
+          "content": "key\ttext\n#example_tables;3\n"
+        },
+        {
+          "path": "m/bare-hash.tsv",
+          "content": "key\ttext\n#\n"
+        },
+        {
+          "path": "m/empty-table.tsv",
+          "content": "key\ttext\n#;3;db/x/y__\n"
+        },
+        {
+          "path": "m/bad-version-text.tsv",
+          "content": "key\ttext\n#t;abc;db/t/x__\n"
+        },
+        {
+          "path": "m/negative-version.tsv",
+          "content": "key\ttext\n#t;-1;db/t/x__\n"
+        },
+        {
+          "path": "m/fractional-version.tsv",
+          "content": "key\ttext\n#t;1.5;db/t/x__\n"
+        },
+        {
+          "path": "m/empty-version.tsv",
+          "content": "key\ttext\n#t;;db/t/x__\n"
+        },
+        {
+          "path": "m/zero-version.tsv",
+          "content": "key\ttext\n#t;0;db/t/zero__\n"
+        },
+        {
+          "path": "m/extra-parts.tsv",
+          "content": "key\ttext\n#t;1;db/t/extra__;more;parts\n"
+        },
+        {
+          "path": "m/traversal-in-metadata.tsv",
+          "content": "key\ttext\n#t;1;../../escape\n"
+        },
+        {
+          "path": "m/traversal-backslashes.tsv",
+          "content": "key\ttext\n#t;1;db\\..\\..\\escape\n"
+        },
+        {
+          "path": "m/dotdot-name.tsv",
+          "content": "key\ttext\n#t;1;db/t/..hidden\n"
+        },
+        {
+          "path": "m/loc.tsv",
+          "content": "key\ttext\n#Loc;1;text/db/example.loc\n"
+        },
+        {
+          "path": "m/not-metadata.tsv",
+          "content": "key\ttext\njust,data\n"
+        },
+        {
+          "path": "m/only-header.tsv",
+          "content": "key\ttext"
+        },
+        {
+          "path": "m/empty.tsv",
+          "content": ""
+        },
+        {
+          "path": "m/lone-newline.tsv",
+          "content": "\n"
+        },
+        {
+          "path": "m/two-newlines.tsv",
+          "content": "\n\n#t;1;db/t/third__\n"
+        },
+        {
+          "path": "m/crlf.tsv",
+          "content": "key\r\n#t;1;db/t/crlf__\r\nrow\r\n"
+        },
+        {
+          "path": "m/lone-cr.tsv",
+          "content": "key\r#t;1;db/t/cr__\rrow\r"
+        },
+        {
+          "path": "m/UPPER.TSV",
+          "content": "key\ttext\n#t;1;db/t/upper__\n"
+        },
+        {
+          "path": "m/mixed.TsV",
+          "content": "key\ttext\n#t;1;db/t/mixed__\n"
+        },
+        {
+          "path": "m/not-tsv.txt",
+          "content": "key\ttext\n#t;1;db/t/ignored__\n"
+        },
+        {
+          "path": "m/tsv-in-name.tsv.bak",
+          "content": "key\ttext\n#t;1;db/t/ignored__\n"
+        },
+        {
+          "path": "m/bom.tsv",
+          "content": "﻿key\n#t;1;db/t/bom__\n"
+        },
+        {
+          "path": "m/second-line-bom.tsv",
+          "content": "key\n﻿#t;1;db/t/bom2__\n"
+        },
+        {
+          "path": "m/long-first-line.tsv",
+          "content": {
+            "concat": [
+              {
+                "repeat": "k",
+                "count": 20000
+              },
+              "\n#t;1;db/t/long__\n"
+            ]
+          }
+        },
+        {
+          "path": "m/first-line-4095.tsv",
+          "content": {
+            "concat": [
+              {
+                "repeat": "k",
+                "count": 4095
+              },
+              "\n#t;1;db/t/edge4095__\n"
+            ]
+          }
+        },
+        {
+          "path": "m/first-line-4096.tsv",
+          "content": {
+            "concat": [
+              {
+                "repeat": "k",
+                "count": 4096
+              },
+              "\n#t;1;db/t/edge4096__\n"
+            ]
+          }
+        },
+        {
+          "path": "m/second-line-splits-reads.tsv",
+          "content": {
+            "concat": [
+              {
+                "repeat": "k",
+                "count": 4090
+              },
+              "\n#t;1;db/t/",
+              {
+                "repeat": "n",
+                "count": 30
+              },
+              "__\n"
+            ]
+          }
+        },
+        {
+          "path": "m/multibyte-split.tsv",
+          "content": {
+            "concat": [
+              {
+                "repeat": "é",
+                "count": 2047
+              },
+              "k\n#t;1;db/t/multibyte__\n"
+            ]
+          }
+        },
+        {
+          "path": "m/invalid-utf8-head.tsv",
+          "content": {
+            "concat": [
+              {
+                "base64": "//5rCg=="
+              },
+              "#t;1;db/t/badutf__\n"
+            ]
+          }
+        },
+        {
+          "path": "m/no-newline-metadata-last.tsv",
+          "content": "key\n#t;1;db/t/nonl__"
+        },
+        {
+          "path": "m/metadata-after-blank.tsv",
+          "content": "key\n\n#t;1;db/t/late__\n"
+        }
+      ],
+      "sources": [
+        {
+          "path": "m",
+          "kind": "folder"
+        }
+      ],
+      "targetFolder": "ui",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/m/bad-version-text.tsv",
+            "packFilePath": "ui\\bad-version-text.tsv",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/bare-hash.tsv",
+            "packFilePath": "ui\\bare-hash.tsv",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/bom.tsv",
+            "packFilePath": "db\\t\\bom__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/crlf.tsv",
+            "packFilePath": "db\\t\\crlf__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/dotdot-name.tsv",
+            "packFilePath": "db\\t\\..hidden",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/empty-table.tsv",
+            "packFilePath": "ui\\empty-table.tsv",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/empty-version.tsv",
+            "packFilePath": "db\\t\\x__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/empty.tsv",
+            "packFilePath": "ui\\empty.tsv",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/extra-parts.tsv",
+            "packFilePath": "db\\t\\extra__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/fallback-empty-name.tsv",
+            "packFilePath": "ui\\fallback-empty-name",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/fallback-whitespace-name.tsv",
+            "packFilePath": "ui\\fallback-whitespace-name",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/first-line-4095.tsv",
+            "packFilePath": "db\\t\\edge4095__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/first-line-4096.tsv",
+            "packFilePath": "db\\t\\edge4096__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/forward-and-dot.tsv",
+            "packFilePath": "db\\example_tables\\x__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/fractional-version.tsv",
+            "packFilePath": "ui\\fractional-version.tsv",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/invalid-utf8-head.tsv",
+            "packFilePath": "db\\t\\badutf__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/leading-space.tsv",
+            "packFilePath": "db\\example_tables\\spaced__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/loc.tsv",
+            "packFilePath": "text\\db\\example.loc",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/lone-cr.tsv",
+            "packFilePath": "ui\\lone-cr.tsv",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/lone-newline.tsv",
+            "packFilePath": "ui\\lone-newline.tsv",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/long-first-line.tsv",
+            "packFilePath": "db\\t\\long__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/metadata-after-blank.tsv",
+            "packFilePath": "ui\\metadata-after-blank.tsv",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/mixed.TsV",
+            "packFilePath": "db\\t\\mixed__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/multibyte-split.tsv",
+            "packFilePath": "db\\t\\multibyte__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/negative-version.tsv",
+            "packFilePath": "ui\\negative-version.tsv",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/no-newline-metadata-last.tsv",
+            "packFilePath": "db\\t\\nonl__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/not-metadata.tsv",
+            "packFilePath": "ui\\not-metadata.tsv",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/not-tsv.txt",
+            "packFilePath": "ui\\not-tsv.txt",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/only-header.tsv",
+            "packFilePath": "ui\\only-header.tsv",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/override.tsv",
+            "packFilePath": "db\\example_tables\\data__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/second-line-bom.tsv",
+            "packFilePath": "db\\t\\bom2__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/second-line-splits-reads.tsv",
+            "packFilePath": "db\\t\\nnnnnnnnnnnnnnnnnnnnnnnnnnnnnn__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/tsv-in-name.tsv.bak",
+            "packFilePath": "ui\\tsv-in-name.tsv.bak",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/two-newlines.tsv",
+            "packFilePath": "ui\\two-newlines.tsv",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/two-parts.tsv",
+            "packFilePath": "ui\\two-parts.tsv",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/UPPER.TSV",
+            "packFilePath": "db\\t\\upper__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/m/zero-version.tsv",
+            "packFilePath": "db\\t\\zero__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/m/traversal-backslashes.tsv",
+            "message": "Rejected path outside the pack: db\\..\\..\\escape"
+          },
+          {
+            "diskPath": "$ROOT/m/traversal-in-metadata.tsv",
+            "message": "Rejected path outside the pack: ..\\..\\escape"
+          },
+          {
+            "diskPath": "$ROOT/m/upper-ext-in-name.tsv",
+            "message": "Multiple disk files map to db\\example_tables\\x__"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tsv-metadata-override-collides-with-existing-and-each-other",
+      "files": [
+        {
+          "path": "n/a.tsv",
+          "content": "key\ttext\n#t;1;db/t/same__\n"
+        },
+        {
+          "path": "n/b.tsv",
+          "content": "key\ttext\n#t;1;DB/T/SAME__\n"
+        },
+        {
+          "path": "n/c.tsv",
+          "content": "key\ttext\n#t;1;db/t/taken__\n"
+        },
+        {
+          "path": "n/d.tsv",
+          "content": "key\ttext\n#t;1;db/t/unsaved__\n"
+        }
+      ],
+      "sources": [
+        {
+          "path": "n",
+          "kind": "folder"
+        }
+      ],
+      "targetFolder": "ignored-by-override",
+      "existing": {
+        "pack": [
+          "db\\t\\taken__"
+        ],
+        "unsaved": [
+          "db\\t\\unsaved__"
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/n/a.tsv",
+            "packFilePath": "db\\t\\same__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/n/c.tsv",
+            "packFilePath": "db\\t\\taken__",
+            "isRpfmTsv": true,
+            "conflictsWith": "pack"
+          },
+          {
+            "diskPath": "$ROOT/n/d.tsv",
+            "packFilePath": "db\\t\\unsaved__",
+            "isRpfmTsv": true,
+            "conflictsWith": "unsaved"
+          }
+        ],
+        "errors": [
+          {
+            "diskPath": "$ROOT/n/b.tsv",
+            "message": "Multiple disk files map to DB\\T\\SAME__"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tsv-unreadable-head-keeps-normal-file",
+      "note": "A .tsv file source that does not exist (or is a directory) cannot be read, so it stays a normal disk file.",
+      "files": [
+        {
+          "path": "dirtsv.tsv/inner.txt",
+          "content": "x"
+        }
+      ],
+      "sources": [
+        {
+          "path": "missing.tsv",
+          "kind": "file"
+        },
+        {
+          "path": "dirtsv.tsv",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "ui",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/missing.tsv",
+            "packFilePath": "ui\\missing.tsv",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          },
+          {
+            "diskPath": "$ROOT/dirtsv.tsv",
+            "packFilePath": "ui\\dirtsv.tsv",
+            "isRpfmTsv": false,
+            "conflictsWith": null
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "id": "tsv-source-file-at-top-level-uses-basename-for-fallback",
+      "files": [
+        {
+          "path": "top/data__.tsv",
+          "content": "key\ttext\n#example_tables;3;\n"
+        }
+      ],
+      "sources": [
+        {
+          "path": "top/data__.tsv",
+          "kind": "file"
+        }
+      ],
+      "targetFolder": "db\\example_tables",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [
+          {
+            "diskPath": "$ROOT/top/data__.tsv",
+            "packFilePath": "db\\example_tables\\data__",
+            "isRpfmTsv": true,
+            "conflictsWith": null
+          }
+        ],
+        "errors": []
+      }
+    },
+    {
+      "id": "no-sources",
+      "files": [],
+      "sources": [],
+      "targetFolder": "ui",
+      "existing": {
+        "pack": [],
+        "unsaved": []
+      },
+      "expect": {
+        "items": [],
+        "errors": []
+      }
+    }
+  ]
+}
