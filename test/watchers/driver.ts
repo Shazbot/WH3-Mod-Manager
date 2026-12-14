@@ -4,7 +4,6 @@ import * as nodePath from "node:path";
 import { performance } from "node:perf_hooks";
 
 import { getNativeBinding } from "../../src/native/loader";
-import { isGameLogFileName } from "../../src/utility/logPaths";
 import {
   CONTENT_FOLDER_FILTERS,
   GAME_LOG_FILTERS,
@@ -78,6 +77,10 @@ const isIgnoredInModFolder = (path: string, stats?: fs.Stats) =>
 const isIgnoredInContentFolder = (path: string, stats?: fs.Stats) =>
   /whmm_backups/.test(path) ||
   (!!stats && !stats.isDirectory() && !path.endsWith(".pack") && !LEGACY_WORKSHOP_BIN_REGEX.test(path));
+
+/** The game's own log names, as the Rust `game_log_is_file_name` command decides them. */
+const isGameLogFileName = (name: string) =>
+  name === "lua_mod_log.txt" || (name.startsWith("script_log_") && name.endsWith(".txt"));
 
 const ignoreFor = (root: WatchRoot, extra: WatchIgnore | undefined) => {
   if (extra?.none) return () => false;

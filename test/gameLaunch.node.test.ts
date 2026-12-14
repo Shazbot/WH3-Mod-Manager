@@ -392,7 +392,7 @@ describe("checkGameNotRunning", () => {
   });
 
   it("passes only after the stop sequence of a headless restart has finished (fakes)", async () => {
-    // Mirrors appControl/server.ts stopGame: kill, wait for the process to go, wait for the poll flag, then relaunch.
+    // Mirrors the Rust app-control stop loop (app_control/core.rs): kill, wait for the process to go, wait for the poll flag, then relaunch.
     let polled = true;
     let alive = true;
     const guard = () =>
@@ -402,14 +402,6 @@ describe("checkGameNotRunning", () => {
     expect(await guard()).toBe(GAME_ALREADY_RUNNING_MESSAGE);
     polled = false; // the poll noticed: stopGame's waits are over
     expect(await guard()).toBeUndefined(); // the relaunch's startGame is let through
-  });
-
-  it("restart stops the game by waiting for the same two signals the guard reads", () => {
-    const server = fs.readFileSync(path.join(process.cwd(), "src", "appControl", "server.ts"), "utf8");
-    const stop = server.slice(server.indexOf("const stopGame"), server.indexOf("const handleRequest"));
-    expect(stop).toContain("findGameProcessIds(processName)).length === 0");
-    expect(stop).toContain("waitUntil(() => !appData.isWH3Running");
-    expect(server).toContain("validateOnly: true");
   });
 
   it("runs first in the startGame handler, before staging or any write, and reports through launchOutcome", () => {

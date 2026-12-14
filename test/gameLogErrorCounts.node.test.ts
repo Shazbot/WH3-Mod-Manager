@@ -4,7 +4,7 @@ import * as nodePath from "node:path";
 import { afterEach, expect, it } from "vitest";
 
 import { scanGameLogErrorCount, type GameLogErrorCountEntry } from "../src/gameLogErrorCounts";
-import type { GameLogInfo } from "../src/utility/logPaths";
+import type { GameLogInfo } from "../src/utility/gameLogTypes";
 
 type FixtureStep = {
   mode: "replace" | "append";

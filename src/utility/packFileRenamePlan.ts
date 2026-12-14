@@ -1,4 +1,4 @@
-import type { ExistingPackFilePaths } from "./packImportPlan";
+import type { ExistingPackFilePaths } from "./packImportTypes";
 import { hasParentSegment, normalizePackFilePath, normalizePackFilePathKey } from "./packFilePathUtils";
 
 export type PackFileRenameScope = "name" | "folder" | "full";

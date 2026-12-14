@@ -10,7 +10,7 @@ import {
   type PackFileRenameEntry,
   type PackFileRenamePlan,
 } from "../../utility/packFileRenamePlan";
-import type { ExistingPackFilePaths } from "../../utility/packImportPlan";
+import type { ExistingPackFilePaths } from "../../utility/packImportTypes";
 import { normalizePackFilePath, normalizePackFilePathKey } from "../../utility/packFilePathUtils";
 import { getParentPackFolder } from "../../utility/packFolderPaths";
 import { runGuarded } from "../../utility/runGuarded";

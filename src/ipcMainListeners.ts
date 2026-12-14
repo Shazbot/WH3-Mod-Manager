@@ -8,7 +8,7 @@ import {
   parseLiveDBTablePath,
 } from "./utility/packFileHelpers";
 import { planSaveAs } from "./utility/saveAsPlan";
-import { planPackImport, type PackImportItem, type PackImportSource } from "./utility/packImportPlan";
+import type { PackImportItem, PackImportSource } from "./utility/packImportTypes";
 import { hasParentSegment, normalizePackFilePath, normalizePackFilePathKey } from "./utility/packFilePathUtils";
 import type { PackFileRenameEntry } from "./utility/packFileRenamePlan";
 import { resolveExportOutputPath } from "./utility/exportPaths";
@@ -322,7 +322,7 @@ import {
 } from "./supportedGames";
 import { writeLaunchOptionPack } from "./launchOptionPack";
 import { tryOpenFile } from "./utility/fileHelpers";
-import { findLatestScriptLog } from "./utility/logPaths";
+import { findLatestScriptLog } from "./utility/gameLogFilesNative";
 import {
   decodePackedTextBuffer,
   getPackedFileMimeType,
@@ -349,6 +349,7 @@ import {
   writeModListFile,
 } from "./utility/gameLaunch";
 import { beginGameLaunch } from "./appControl/launchOutcome";
+import { notifyAppControlStateChanged } from "./appControl/stateChange";
 import type { InspectIdentity, NativePatchesAttempt, NativePatchesSkipped } from "./backend/bindings";
 import { buildNativePatchLaunchPlan, readNativePatchPackEntry, type NativePatchPack } from "./nativePatches/planner";
 import type { NativePatchFlowRuntimeContribution } from "./nativePatches/flowTemplate";
@@ -2123,6 +2124,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
 
   const activateGameForScan = (game: SupportedGames) => {
     appData.currentGame = game;
+    notifyAppControlStateChanged();
     optimizerGameChanged();
     setMainLoadOrderRules(appData.gameToConfig[game]);
     initializeAllSchemaForGame(game);
@@ -3063,6 +3065,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       ]);
       appData.isChangingGameProcessPriority = appState.isChangingGameProcessPriority;
       appData.isAppControlEnabled = appState.isAppControlEnabled ?? true;
+      notifyAppControlStateChanged();
       appData.isFeaturesForModdersEnabled = appState.isFeaturesForModdersEnabled || false;
       appData.moddersPrefix = appState.moddersPrefix || "";
       appData.isRigidModelV2CompressionEnabled =
@@ -5407,6 +5410,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         }
         if (appData.gamesToGameFolderPaths[game].contentFolder) {
           appData.currentGame = game;
+          notifyAppControlStateChanged();
           initializeAllSchemaForGame(game);
           break;
         }
@@ -5492,6 +5496,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         const wh3FolderPath = dialogReturnValue.filePaths[0];
         const game = requestedGame || appData.currentGame;
         appData.gamesToGameFolderPaths[game].gamePath = wh3FolderPath;
+        notifyAppControlStateChanged();
         appData.gamesToGameFolderPaths[game].dataFolder = nodePath.join(wh3FolderPath, "/data/");
         mainWindow?.webContents.send("setWarhammer3Folder", wh3FolderPath);
         if (appData.gamesToGameFolderPaths[game].gamePath == undefined) return;
@@ -8145,6 +8150,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     console.log("ON requestOpenSkillsWindow");
     const enabledMods = mods.filter((mod) => mod.isEnabled);
     appData.enabledMods = enabledMods;
+    notifyAppControlStateChanged();
     if (windows.skillsWindow) {
       windows.skillsWindow.focus();
       return;
@@ -8168,6 +8174,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.on("requestSkillsData", (event, mods: Mod[]) => {
     console.log("ON requestSkillsData");
     appData.enabledMods = mods.filter((mod) => mod.isEnabled);
+    notifyAppControlStateChanged();
     getSkillsData(mods.filter((mod) => mod.isEnabled)).catch((error) => console.log("getSkillsData failed:", error));
   });
   ipcMain.on("requestOpenTechTreesWindow", () => {
@@ -10134,14 +10141,19 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           if (activeWorkshopStagingRun === workshopStagingRun)
             activeWorkshopStagingRun = undefined;
         }
-        const moddingFolderPacks = await createModdingFolderPacks(
-          nodePath.join(dataFolder, "modding"),
-          nodePath.join(gamePath, WHMM_MODDING_FOLDER),
-          sortedMods,
-          readPack,
-          writePack,
-          () => getSchemaForGame(appData.currentGame),
-        );
+        // Without the native addon the modding folders are not packed; the launch goes on without them.
+        const moddingFolderPacks = getNativeBinding()
+          ? await createModdingFolderPacks(
+              nodePath.join(dataFolder, "modding"),
+              nodePath.join(gamePath, WHMM_MODDING_FOLDER),
+              sortedMods,
+              appData.currentGame,
+              getSchemaFilePath(appData.currentGame),
+            )
+          : (console.warn(
+              `[modding] Skipped Data/modding folder packs: the WHMM native addon is unavailable (${getNativeUnavailableReason() ?? "unknown reason"}).`,
+            ),
+            []);
         if (moddingFolderPacks.length > 0) {
           const generatedModdingPacks = await Promise.all(
             moddingFolderPacks.map((result) => createGeneratedModdingPackMod(result)),
@@ -11556,19 +11568,21 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           ? (findPackByPath(packPath)?.packedFiles ?? []).map((file) => file.name)
           : await createMainCommands().packFilesList({ path: packPath, game: appData.currentGame });
 
-        return await planPackImport({
+        const plan = await createMainCommands().packImportPlan({
           sources,
           targetFolder,
           existingPackFilePaths: {
             pack: packFilePaths.filter((name) => !deletedKeys.has(normalizePackFilePathKey(name))),
             unsaved: unsavedPath.map((packedFile) => packedFile.name),
           },
-          readDir: async (directoryPath) =>
-            (await fs.promises.readdir(directoryPath, { withFileTypes: true })).map((entry) => ({
-              name: entry.name,
-              kind: entry.isDirectory() ? "folder" : "file",
-            })),
         });
+        return {
+          items: plan.items.map(({ conflictsWith, ...item }) => ({
+            ...item,
+            ...(conflictsWith ? { conflictsWith } : {}),
+          })),
+          errors: plan.errors,
+        };
       } catch (error) {
         console.error("Error planning pack import:", error);
         return {
@@ -11588,7 +11602,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     async (event, packPath: string, items: PackImportItem[]): Promise<PackImportApplyResult> => {
       const errors: Array<{ diskPath: string; message: string }> = [];
       let importedCount = 0;
-      let tableSchemasPromise: Promise<Record<string, DBVersion[]>> | undefined;
 
       try {
         if (!Array.isArray(items)) {
@@ -11602,12 +11615,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         for (const item of items) {
           try {
             const buffer = await fs.promises.readFile(item.diskPath);
-            // Only a TSV needs the schema, and loading it decompresses the whole schema file - a
-            // folder of loose assets must not pay for that.
-            const tableSchemas = item.isRpfmTsv
-              ? await (tableSchemasPromise ??= getSchemaForGame(appData.currentGame))
-              : {};
-            const importedFile = buildImportedPackedFile(item, buffer, tableSchemas, decodePackedFileText);
+            const importedFile = await buildImportedPackedFile(
+              item,
+              buffer,
+              getSchemaFilePath(appData.currentGame),
+              decodePackedFileText,
+              createMainCommands().rpfmTsvConvert,
+            );
             if (!importedFile.buffer) throw new Error("Imported file has no payload");
             await stagePackOperations(
               packPath,

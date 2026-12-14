@@ -1,50 +1,43 @@
-import { serializePackFileDataToBuffer } from "../packFileSerializer";
-import type { DBVersion, PackedFile } from "../packFileTypes";
-import type { PackImportItem } from "./packImportPlan";
+import type { PackedFile } from "../packFileTypes";
+import type { RpfmTsvConvertArgs, RpfmTsvConvertResult } from "../backend/bindings";
+import type { PackImportItem } from "./packImportTypes";
 import { normalizePackFilePath } from "./packFilePathUtils";
-import { convertRpfmTsvToPackedFile } from "./rpfmTsv";
 import { getPackedFileViewerKind } from "./packFileViewing";
+
+/** The Rust `rpfm_tsv_convert` command (`createMainCommands().rpfmTsvConvert`). */
+export type RpfmTsvConverter = (args: RpfmTsvConvertArgs) => Promise<RpfmTsvConvertResult>;
 
 export type PackedFileTextDecoder = (packedFile: PackedFile) => string | undefined;
 
 /**
  * The packed file an imported disk file is staged into `appData.unsavedPacksData` as.
  *
- * A converted table has to carry a serialized `buffer`, not just its parsed rows: both pack save
- * paths flatten an unsaved file with `file.buffer || Buffer.from(file.text || "")` and drop
- * `schemaFields`, so a table staged without one is written into the pack as zero bytes.
+ * A converted table carries the serialized `buffer` the Rust `rpfm_tsv_convert` command returns: both pack save
+ * paths flatten an unsaved file with `file.buffer || Buffer.from(file.text || "")` and drop `schemaFields`.
  *
  * `decodeText` is passed in because the main process decodes a UTF-8 BOM that the viewer's shared
  * `decodePackedTextBuffer` leaves in place.
  */
-export const buildImportedPackedFile = (
+export const buildImportedPackedFile = async (
   item: Pick<PackImportItem, "diskPath" | "packFilePath" | "isRpfmTsv">,
   buffer: Buffer,
-  tableSchemas: Record<string, DBVersion[]>,
+  schemaPath: string,
   decodeText: PackedFileTextDecoder,
-): PackedFile => {
+  convertRpfmTsv: RpfmTsvConverter,
+): Promise<PackedFile> => {
   if (item.isRpfmTsv) {
-    const convertedFile = convertRpfmTsvToPackedFile(
-      buffer.toString("utf8"),
-      item.packFilePath,
-      tableSchemas,
-      item.diskPath,
-    );
-    if (!convertedFile?.schemaFields || !convertedFile.tableSchema) {
-      throw new Error("The TSV did not contain an RPFM table metadata line");
-    }
-
-    const tableBuffer = serializePackFileDataToBuffer({
-      name: convertedFile.name,
-      schemaFields: convertedFile.schemaFields,
-      tableSchema: convertedFile.tableSchema,
-      version: convertedFile.version,
+    const { converted } = await convertRpfmTsv({
+      contents: buffer.toString("utf8"),
+      fallbackPackedFileName: item.packFilePath,
+      sourcePath: item.diskPath,
+      schemaPath,
     });
+    if (!converted) throw new Error("The TSV did not contain an RPFM table metadata line");
+
+    const tableBuffer = Buffer.from(converted.tableBytes);
     return {
-      name: convertedFile.name,
-      version: convertedFile.version,
-      tableSchema: convertedFile.tableSchema,
-      schemaFields: convertedFile.schemaFields,
+      name: converted.name,
+      version: converted.version ?? undefined,
       buffer: tableBuffer,
       file_size: tableBuffer.length,
       start_pos: -1,

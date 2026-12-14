@@ -1,4 +1,5 @@
 import appData from "../appData";
+import { notifyAppControlStateChanged } from "../appControl/stateChange";
 import { getEnabledMods } from "../modsHelpers";
 import { setMainLoadOrderRules } from "../mainLoadOrderRules";
 import { sanitizeRecentPackPaths } from "../utility/recentPackPaths";
@@ -26,6 +27,7 @@ export function applyConfigSavePayloadToAppData(payload: ConfigSavePayload) {
   appData.isUsingEnglishLocalizations = !!config.isUsingEnglishLocalizations;
   appData.isChangingGameProcessPriority = config.isChangingGameProcessPriority;
   appData.isAppControlEnabled = config.isAppControlEnabled ?? true;
+  notifyAppControlStateChanged();
   appData.isRigidModelV2CompressionEnabled =
     config.isRigidModelV2CompressionEnabled ?? appData.isRigidModelV2CompressionEnabled;
   appData.compressModsOnUpload = config.compressModsOnUpload ?? appData.compressModsOnUpload;

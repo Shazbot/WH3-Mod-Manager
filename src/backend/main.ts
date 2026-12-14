@@ -56,6 +56,9 @@ export const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "workshop_optimizer_run_report",
   "workshop_visual_check_progress",
   "mixer_startpos_progress",
+  "app_control_forward",
+  "app_control_after_game_exit",
+  "app_control_log",
 ]);
 
 /** Main-side subscription to every backend event. Returns the unsubscribe function. */

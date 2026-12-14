@@ -1,13 +1,27 @@
+import { rm } from "node:fs/promises";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { getNativeBinding } from "../src/native/loader";
+import { serializePackFileDataToBuffer } from "../src/packFileSerializer";
 import { buildRowFromValues } from "../src/utility/dbRowCells";
-import {
-  buildRpfmTsvContent,
-  convertRpfmTsvToPackedFile,
-  formatRpfmTsvCell,
-  getRpfmTsvExportPath,
-} from "../src/utility/rpfmTsv";
+import { buildRpfmTsvContent, formatRpfmTsvCell, getRpfmTsvExportPath } from "../src/utility/rpfmTsv";
 import { LocVersion, type DBVersion, type SchemaField } from "../src/packFileTypes";
+import { convertRpfmTsvNative, writeTestSchema } from "./helpers/rpfmTsvNative";
+
+/**
+ * The export text is TypeScript; reading it back is the Rust `rpfm_tsv_convert` command (its 70 fixture cases replay in
+ * `rpfm_tsv_tests.rs`). The round trips below prove the two agree: Rust's table bytes equal the TypeScript serializer's
+ * bytes for the same rows.
+ */
+const withSchema = async <T>(tables: Record<string, DBVersion[]>, run: (schemaPath: string) => Promise<T>) => {
+  const schemaPath = await writeTestSchema(tables);
+  try {
+    return await run(schemaPath);
+  } finally {
+    await rm(path.dirname(schemaPath), { recursive: true, force: true });
+  }
+};
 
 describe("RPFM disk export formatting", () => {
   it("keeps composite keys stable, escapes control characters, and preserves exact integers", () => {
@@ -179,7 +193,7 @@ describe("RPFM TSV serialization", () => {
     expect(formatRpfmTsvCell("OptionalStringU8", optionalString("0"))).toBe("0");
   });
 
-  it("round-trips an optional string holding the literal '0'", () => {
+  it.skipIf(!getNativeBinding())("round-trips an optional string holding the literal '0'", async () => {
     const optionalSchema: DBVersion = {
       version: 1,
       fields: [
@@ -187,21 +201,31 @@ describe("RPFM TSV serialization", () => {
         { ...schema.fields[0], name: "opt", field_type: "OptionalStringU8", is_key: false },
       ],
     };
+    const rows = [buildRowFromValues(optionalSchema, { key: "a", opt: "0" })];
     const content = buildRpfmTsvContent({
       packedFilePath: "db\\opt_tables\\data__",
       tableName: "opt_tables",
       version: 1,
       schema: optionalSchema,
-      rows: [buildRowFromValues(optionalSchema, { key: "a", opt: "0" })],
+      rows,
     });
     expect(content.split("\n")[2]).toBe("a\t0");
 
-    const packedFile = convertRpfmTsvToPackedFile(content, "x.tsv", { opt_tables: [optionalSchema] }, "x.tsv");
+    const { converted } = await withSchema({ opt_tables: [optionalSchema] }, (schemaPath) =>
+      convertRpfmTsvNative({ contents: content, fallbackPackedFileName: "x.tsv", sourcePath: "x.tsv", schemaPath }),
+    );
     // Present (flag 1), one character long, and that character is "0" - not an absent optional.
-    expect(packedFile?.schemaFields?.[1].fields.map((field) => field.val)).toEqual([1, 1, "0"]);
+    expect(Buffer.from(converted!.tableBytes)).toEqual(
+      serializePackFileDataToBuffer({
+        name: "db\\opt_tables\\data__",
+        schemaFields: rows.flat(),
+        tableSchema: optionalSchema,
+        version: 1,
+      }),
+    );
   });
 
-  it("round-trips an ordinary table with its real path", () => {
+  it.skipIf(!getNativeBinding())("round-trips an ordinary table with its real path", async () => {
     const rows = [buildRowFromValues(schema, { key: "unit_a", amount: "17", enabled: "true" })];
     const content = buildRpfmTsvContent({
       packedFilePath: "db\\example_tables\\data__",
@@ -212,12 +236,27 @@ describe("RPFM TSV serialization", () => {
     });
 
     expect(content.split("\n")[1]).toBe("#example_tables;3;db/example_tables/data__");
-    const packedFile = convertRpfmTsvToPackedFile(content, "fallback.tsv", { example_tables: [schema] }, "test.tsv");
-    expect(packedFile?.name).toBe("db\\example_tables\\data__");
-    expect(packedFile?.schemaFields?.map((cell) => cell.fields[0]?.val)).toEqual(["unit_a".length, 17, 1]);
+    const { converted } = await withSchema({ example_tables: [schema] }, (schemaPath) =>
+      convertRpfmTsvNative({
+        contents: content,
+        fallbackPackedFileName: "fallback.tsv",
+        sourcePath: "test.tsv",
+        schemaPath,
+      }),
+    );
+    expect(converted?.name).toBe("db\\example_tables\\data__");
+    expect(converted?.version).toBe(3);
+    expect(Buffer.from(converted!.tableBytes)).toEqual(
+      serializePackFileDataToBuffer({
+        name: "db\\example_tables\\data__",
+        schemaFields: rows.flat(),
+        tableSchema: schema,
+        version: 3,
+      }),
+    );
   });
 
-  it("keeps unused-table paths and uses the fixed Loc schema", () => {
+  it.skipIf(!getNativeBinding())("keeps unused-table paths and uses the fixed Loc schema", async () => {
     const spareContent = buildRpfmTsvContent({
       packedFilePath: "unusedtables\\example_tables\\data__",
       tableName: "example_tables",
@@ -227,17 +266,32 @@ describe("RPFM TSV serialization", () => {
     });
     expect(spareContent.split("\n")[1]).toBe("#example_tables;3;unusedtables/example_tables/data__");
 
+    const locRows = [buildRowFromValues(LocVersion, { key: "k", text: "Text", tooltip: "false" })];
     const locContent = buildRpfmTsvContent({
       packedFilePath: "text\\db\\abilities__.loc",
       tableName: "db",
       version: 99,
       schema: LocVersion,
-      rows: [buildRowFromValues(LocVersion, { key: "k", text: "Text", tooltip: "false" })],
+      rows: locRows,
     });
     expect(locContent.split("\n")[1]).toBe("#Loc;1;text/db/abilities__.loc");
     expect(getRpfmTsvExportPath("text\\db\\abilities__.loc")).toBe("text/db/abilities__.loc.tsv");
-    const packedLoc = convertRpfmTsvToPackedFile(locContent, "abilities__.loc.tsv", {}, "abilities__.loc.tsv");
-    expect(packedLoc?.name).toBe("text\\db\\abilities__.loc");
-    expect(packedLoc?.tableSchema).toBe(LocVersion);
+    const { converted } = await withSchema({}, (schemaPath) =>
+      convertRpfmTsvNative({
+        contents: locContent,
+        fallbackPackedFileName: "abilities__.loc.tsv",
+        sourcePath: "abilities__.loc.tsv",
+        schemaPath,
+      }),
+    );
+    expect(converted?.name).toBe("text\\db\\abilities__.loc");
+    expect(Buffer.from(converted!.tableBytes)).toEqual(
+      serializePackFileDataToBuffer({
+        name: "text\\db\\abilities__.loc",
+        schemaFields: locRows.flat(),
+        tableSchema: LocVersion,
+        version: 1,
+      }),
+    );
   });
 });

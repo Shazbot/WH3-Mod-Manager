@@ -678,10 +678,10 @@ declare global {
     game?: SupportedGames;
   }
 
-  type PackImportSource = import("./utility/packImportPlan").PackImportSource;
-  type PackImportItem = import("./utility/packImportPlan").PackImportItem;
-  type PackImportPlan = import("./utility/packImportPlan").PackImportPlan;
-  type PackImportPlanError = import("./utility/packImportPlan").PackImportPlanError;
+  type PackImportSource = import("./utility/packImportTypes").PackImportSource;
+  type PackImportItem = import("./utility/packImportTypes").PackImportItem;
+  type PackImportPlan = import("./utility/packImportTypes").PackImportPlan;
+  type PackImportPlanError = import("./utility/packImportTypes").PackImportPlanError;
   type PackFileRenameEntry = import("./utility/packFileRenamePlan").PackFileRenameEntry;
 
   interface PackImportApplyResult {

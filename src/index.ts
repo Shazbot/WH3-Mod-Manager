@@ -34,6 +34,7 @@ import { buildWindowsUpdateBootstrapScript, buildWindowsUpdateScript } from "./u
 import { buildUpdateTempDirPath, removeStaleUpdateTempDirs } from "./utility/updateTempDirs";
 import { isWindowsDeveloperModeEnabled } from "./utility/windowsDeveloperMode";
 import { startAppControlServer } from "./appControl/server";
+import { notifyAppControlStateChanged } from "./appControl/stateChange";
 
 //-------------- HOT RELOAD DOESN'T RELOAD INDEX.TS
 
@@ -649,6 +650,7 @@ exec ${quoteForShell(process.execPath)}
                 }
               }
               appData.isWH3Running = isGameRunning;
+              notifyAppControlStateChanged();
               optimizerGameRunningChanged(isGameRunning);
               windows.mainWindow?.webContents.send("setIsWH3Running", appData.isWH3Running);
               if (didGameStop) void cleanupWorkshopStagingAfterGameExit();

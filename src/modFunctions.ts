@@ -2,6 +2,7 @@ import Registry from "winreg";
 import * as VDF from "@node-steam/vdf";
 import * as dumbfs from "fs";
 import appData from "./appData";
+import { notifyAppControlStateChanged } from "./appControl/stateChange";
 import * as nodePath from "path";
 import * as fsExtra from "fs-extra";
 import { gameToGameFolder, gameToManifest, gameToSteamId, SupportedGames } from "./supportedGames";
@@ -484,6 +485,7 @@ export const getFolderPaths = async (log: (msg: string) => void, newGame?: Suppo
 
   const gamePath = nodePath.join(steamAppsFolderPath, "common", gameToGameFolder[game]);
   appData.gamesToGameFolderPaths[game].gamePath = gamePath;
+  notifyAppControlStateChanged();
   appData.gamesToGameFolderPaths[game].dataFolder = nodePath.join(gamePath, "data");
 
   log(`Content folder is at ${appData.gamesToGameFolderPaths[game].contentFolder}`);

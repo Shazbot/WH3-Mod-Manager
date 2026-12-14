@@ -8,7 +8,7 @@ import { scanGameLogErrorCount } from "../src/gameLogErrorCounts";
 import { GameLogTail } from "../src/gameLogTail";
 import { getNativeBinding } from "../src/native/loader";
 import { gameLogsNative } from "../src/utility/gameLogsNative";
-import type { GameLogInfo } from "../src/utility/logPaths";
+import type { GameLogInfo } from "../src/utility/gameLogTypes";
 
 const shouldBenchmark = process.env.WHMM_GAMELOG_BENCH === "1";
 let directory: string | undefined;

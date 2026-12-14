@@ -5,7 +5,7 @@ import { app } from "electron";
 import { countErrors, initialErrorCountState, type ErrorCountState } from "./gameLog/parse";
 import { readJsonDiskCache, writeJsonDiskCache } from "./utility/jsonDiskCache";
 import { gameLogsNative, toUtf16Units } from "./utility/gameLogsNative";
-import type { GameLogInfo } from "./utility/logPaths";
+import type { GameLogInfo } from "./utility/gameLogTypes";
 
 const CACHE_FILE_NAME = "game-log-error-counts.bin";
 const CACHE_VERSION = 1;

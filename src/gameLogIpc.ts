@@ -7,7 +7,8 @@ import { GAME_LOG_FILTERS, watchFiles, type WatchHandle } from "./utility/watchN
 import appData from "./appData";
 import { getCachedGameLogErrorCounts, scanGameLogErrorCounts } from "./gameLogErrorCounts";
 import { GameLogTail } from "./gameLogTail";
-import { isGameLogFileName, listGameLogs, type GameLogInfo } from "./utility/logPaths";
+import { isGameLogFileName, listGameLogs } from "./utility/gameLogFilesNative";
+import type { GameLogInfo } from "./utility/gameLogTypes";
 
 export type GameLogSearchMatch = { file: string; lineNumber: number; text: string };
 export type GameLogSearchResult = {
@@ -32,20 +33,24 @@ const LIST_CHANGED_DEBOUNCE_MS = 300;
 const getGamePath = () => appData.gamesToGameFolderPaths[appData.currentGame]?.gamePath || undefined;
 
 /** The renderer only gets to name a log; it must be one of the game's own logs directly in the game folder. */
-const resolveLogPath = (value: unknown): string | undefined => {
+const resolveLogPath = async (value: unknown): Promise<string | undefined> => {
   const gamePath = getGamePath();
   if (!gamePath || typeof value !== "string") return undefined;
   const resolved = nodePath.resolve(value);
   if (nodePath.dirname(resolved) !== nodePath.resolve(gamePath)) return undefined;
-  return isGameLogFileName(nodePath.basename(resolved)) ? resolved : undefined;
+  return (await isGameLogFileName(nodePath.basename(resolved))) ? resolved : undefined;
 };
 
 let tail: GameLogTail | undefined;
+/** Counts `gameLogOpen` requests: the name check is asynchronous, and only the newest request may open a tail. */
+let latestOpenRequest = 0;
 let listWatcher: WatchHandle | undefined;
 let listWatcherPath: string | undefined;
 let listChangedTimer: NodeJS.Timeout | undefined;
 
 const stopTail = (): Promise<void> => {
+  // An open still checking the log name must not start a tail after this.
+  latestOpenRequest++;
   const currentTail = tail;
   tail = undefined;
   return currentTail?.close() ?? Promise.resolve();
@@ -121,24 +126,30 @@ export const registerGameLogIpc = (mainWindow: BrowserWindow) => {
     }, LIST_CHANGED_DEBOUNCE_MS);
   };
 
+  const notifyIfGameLog = (path: string) => {
+    void isGameLogFileName(nodePath.basename(path))
+      .then((isGameLog) => isGameLog && sendListChanged())
+      .catch((error) => console.log("Game log name check failed:", error));
+  };
+
   const ensureListWatcher = (gamePath: string) => {
     if (listWatcher && listWatcherPath === gamePath) return;
     void stopListWatcher();
     listWatcherPath = gamePath;
     // The game holds the live log open, so native fs events are unreliable: poll.
-    listWatcher = watchFiles(
-      gamePath,
-      { depth: 0, backend: "polling", pollingInterval: 1000, ignoreInitial: true, filters: GAME_LOG_FILTERS },
-      (path: string, stats?: fs.Stats) => {
-        if (path === gamePath) return false;
-        return stats ? stats.isFile() && !isGameLogFileName(nodePath.basename(path)) : false;
-      },
-    )
+    listWatcher = watchFiles(gamePath, {
+      depth: 0,
+      backend: "polling",
+      pollingInterval: 1000,
+      ignoreInitial: true,
+      filters: GAME_LOG_FILTERS,
+    })
+      // Every .txt in the folder reaches these handlers; they ask Rust whether it is one of the game's logs.
       // Without an error listener chokidar's error event throws.
       .on("error", (error) => console.log("Game log watcher error:", error))
-      .on("add", (path) => isGameLogFileName(nodePath.basename(path)) && sendListChanged())
-      .on("unlink", (path) => isGameLogFileName(nodePath.basename(path)) && sendListChanged())
-      .on("change", (path) => isGameLogFileName(nodePath.basename(path)) && sendListChanged());
+      .on("add", notifyIfGameLog)
+      .on("unlink", notifyIfGameLog)
+      .on("change", notifyIfGameLog);
   };
 
   ipcMain.removeHandler("gameLogList");
@@ -160,7 +171,14 @@ export const registerGameLogIpc = (mainWindow: BrowserWindow) => {
 
   ipcMain.removeHandler("gameLogOpen");
   ipcMain.handle("gameLogOpen", async (event, path: unknown): Promise<GameLogOpenResult> => {
-    const logPath = resolveLogPath(path);
+    const openRequest = ++latestOpenRequest;
+    let logPath: string | undefined;
+    try {
+      logPath = await resolveLogPath(path);
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+    if (openRequest !== latestOpenRequest) return { success: false, error: "Game log open was cancelled." };
     if (!logPath) return { success: false, error: "Not a game log file." };
     const sender = event.sender;
     const newTail = new GameLogTail(logPath, {

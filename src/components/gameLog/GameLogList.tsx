@@ -1,7 +1,7 @@
 import { memo } from "react";
 import type { IconType } from "react-icons";
 import { LuHouse, LuMap, LuSwords } from "react-icons/lu";
-import type { GameLogEnvironment, GameLogInfo } from "../../utility/logPaths";
+import type { GameLogEnvironment, GameLogInfo } from "../../utility/gameLogTypes";
 
 export type GameLogListProps = {
   logs: GameLogInfo[];

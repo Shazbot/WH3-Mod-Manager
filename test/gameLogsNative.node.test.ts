@@ -7,7 +7,7 @@ import { scanGameLogErrorCount } from "../src/gameLogErrorCounts";
 import { GameLogTail } from "../src/gameLogTail";
 import { getNativeBinding } from "../src/native/loader";
 import { gameLogsNative } from "../src/utility/gameLogsNative";
-import type { GameLogInfo } from "../src/utility/logPaths";
+import type { GameLogInfo } from "../src/utility/gameLogTypes";
 
 let directory: string | undefined;
 

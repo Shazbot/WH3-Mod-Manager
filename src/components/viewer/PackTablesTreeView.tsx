@@ -34,7 +34,7 @@ import { isOpenablePackedFilePath } from "../../utility/packFileViewing";
 import CopyIntoSubmenu from "./CopyIntoSubmenu";
 import ContextMenuSubmenu from "./ContextMenuSubmenu";
 import PackFileRenameModal from "./PackFileRenameModal";
-import type { ExistingPackFilePaths } from "../../utility/packImportPlan";
+import type { ExistingPackFilePaths } from "../../utility/packImportTypes";
 import type { PackFileRenameEntry } from "../../utility/packFileRenamePlan";
 import { getPackFolderPaths, getParentPackFolder } from "../../utility/packFolderPaths";
 import { clearPackDataStoreForPack } from "./packDataStore";

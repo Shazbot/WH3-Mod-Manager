@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from "react";
-import type { GameLogInfo } from "../../utility/logPaths";
+import type { GameLogInfo } from "../../utility/gameLogTypes";
 
 const LIVE_WINDOW_MS = 60_000;
 

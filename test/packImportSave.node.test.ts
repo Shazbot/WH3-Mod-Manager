@@ -11,8 +11,10 @@ vi.mock("../src/native/zstd", () => ({
 import appData from "../src/appData";
 import { readPack, writePack } from "../src/packFileSerializer";
 import { buildImportedPackedFile } from "../src/utility/packImportStaging";
-import { LocVersion, type DBVersion } from "../src/packFileTypes";
+import { getNativeBinding } from "../src/native/loader";
+import { type DBVersion } from "../src/packFileTypes";
 import { DBNameToDBVersions } from "../src/schema";
+import { convertRpfmTsvNative, writeTestSchema } from "./helpers/rpfmTsvNative";
 
 const temporaryFolders: string[] = [];
 
@@ -38,7 +40,7 @@ const schema: DBVersion = {
   fields: [field("key", "StringU8", true), field("amount", "I32"), field("enabled", "Boolean")],
 };
 
-describe("importing an RPFM TSV and saving the pack", () => {
+describe.skipIf(!getNativeBinding())("importing an RPFM TSV and saving the pack", () => {
   /**
    * Both save handlers flatten an unsaved file with `file.buffer || Buffer.from(file.text || "")`
    * and drop schemaFields, so a staged table that carries only parsed rows is written out as a
@@ -51,6 +53,9 @@ describe("importing an RPFM TSV and saving the pack", () => {
 
     const previousGame = appData.currentGame;
     appData.currentGame = "wh3";
+    const schemaPath = await writeTestSchema({ example_tables: [schema] });
+    temporaryFolders.push(path.dirname(schemaPath));
+    // readPack below reads the saved table back with the TypeScript schema map.
     const previousSchemas = DBNameToDBVersions.wh3.example_tables;
     DBNameToDBVersions.wh3.example_tables = [schema];
     try {
@@ -62,11 +67,12 @@ describe("importing an RPFM TSV and saving the pack", () => {
       ].join("\n");
 
       // The same helper applyPackImportFromDisk stages with.
-      const staged = buildImportedPackedFile(
+      const staged = await buildImportedPackedFile(
         { diskPath: "data__.tsv", packFilePath: "db\\example_tables\\data__", isRpfmTsv: true },
         Buffer.from(tsv, "utf8"),
-        { example_tables: [schema] },
+        schemaPath,
         () => undefined,
+        convertRpfmTsvNative,
       );
 
       // What savePackWithUnsavedFiles / savePackAsWithUnsavedFiles then write.
@@ -105,17 +111,19 @@ describe("importing an RPFM TSV and saving the pack", () => {
 
     const previousGame = appData.currentGame;
     appData.currentGame = "wh3";
+    const schemaPath = await writeTestSchema({});
+    temporaryFolders.push(path.dirname(schemaPath));
     try {
       const tsv = ["key\ttext\ttooltip", "#Loc;1;text/db/mymod.LOC", "greeting\tHello\tfalse"].join("\n");
-      const staged = buildImportedPackedFile(
+      const staged = await buildImportedPackedFile(
         { diskPath: "mymod.LOC.tsv", packFilePath: "text\\db\\mymod.LOC", isRpfmTsv: true },
         Buffer.from(tsv, "utf8"),
-        {},
+        schemaPath,
         () => undefined,
+        convertRpfmTsvNative,
       );
 
       expect(staged.name).toBe("text\\db\\mymod.loc");
-      expect(staged.tableSchema).toBe(LocVersion);
       // The LOC preamble: BOM, "LOC", a null, then the loc version.
       expect(staged.buffer?.subarray(0, 6).toString("hex")).toBe("fffe4c4f4300");
 
@@ -130,15 +138,31 @@ describe("importing an RPFM TSV and saving the pack", () => {
     }
   });
 
-  it("rejects a Loc TSV whose metadata path is not a .loc file", () => {
+  it("rejects a Loc TSV whose metadata path is not a .loc file", async () => {
     const tsv = ["key\ttext\ttooltip", "#Loc;1;text/db/mymod", "greeting\tHello\tfalse"].join("\n");
-    expect(() =>
+    const schemaPath = await writeTestSchema({});
+    temporaryFolders.push(path.dirname(schemaPath));
+    await expect(
       buildImportedPackedFile(
         { diskPath: "mymod.tsv", packFilePath: "text\\db\\mymod", isRpfmTsv: true },
         Buffer.from(tsv, "utf8"),
-        {},
+        schemaPath,
         () => undefined,
+        convertRpfmTsvNative,
       ),
-    ).toThrow(/does not name a \.loc file/);
+    ).rejects.toThrow(/does not name a \.loc file/);
+  });
+
+  it("stages a plain file as is, without calling the converter", async () => {
+    const convert = vi.fn();
+    const staged = await buildImportedPackedFile(
+      { diskPath: "a.txt", packFilePath: "script\\a.txt", isRpfmTsv: false },
+      Buffer.from("hello"),
+      "unused",
+      () => "hello",
+      convert,
+    );
+    expect(convert).not.toHaveBeenCalled();
+    expect(staged).toMatchObject({ name: "script\\a.txt", file_size: 5, start_pos: -1, is_compressed: false });
   });
 });

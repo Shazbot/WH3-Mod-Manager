@@ -219,13 +219,16 @@ describe("B openDirectoryInExplorer and E openPack", () => {
   );
 });
 
+const nativeOff = process.env.WHMM_NATIVE?.trim().toLowerCase() === "off";
+
 describe("C openDiagnosticPath", () => {
   const call = (target: string, copy = false) => loaded.call("openDiagnosticPath", target, copy);
 
+  // The latest script log is found by the Rust `game_log_find_latest_script` command (the addon is required).
   it.each([
     ["appLogFile", "C:\\logs\\main.log"],
     ["appLogsFolder", "C:\\logs"],
-    ["latestGameScriptLog", path.join(GAME, "script_log_2024.txt")],
+    ...(!nativeOff ? [["latestGameScriptLog", path.join(GAME, "script_log_2024.txt")]] : []),
   ])("opens the %s path and answers success", async (target, expectedPath) => {
     expect(await call(target)).toEqual({ success: true, path: expectedPath });
     expect(openers.openPath).toHaveBeenCalledExactlyOnceWith(expectedPath);
@@ -262,16 +265,28 @@ describe("C openDiagnosticPath", () => {
         success: false,
         error: "The game folder is not configured.",
       });
-      const empty = path.join(ROOT, "no-logs");
-      fs.mkdirSync(empty, { recursive: true });
-      loaded.appData.gamesToGameFolderPaths.wh3.gamePath = empty;
-      expect(await call("latestGameScriptLog")).toEqual({
-        success: false,
-        error: `No script_log_* files were found in ${empty}.`,
-      });
+      if (!nativeOff) {
+        const empty = path.join(ROOT, "no-logs");
+        fs.mkdirSync(empty, { recursive: true });
+        loaded.appData.gamesToGameFolderPaths.wh3.gamePath = empty;
+        expect(await call("latestGameScriptLog")).toEqual({
+          success: false,
+          error: `No script_log_* files were found in ${empty}.`,
+        });
+      }
     } finally {
       loaded.appData.gamesToGameFolderPaths.wh3.gamePath = original;
     }
+    expect(openers.openPath).not.toHaveBeenCalled();
+  });
+});
+
+describe("C openDiagnosticPath without the native addon", () => {
+  it.skipIf(!nativeOff)("answers the native-binding error for the latest script log", async () => {
+    expect(await loaded.call("openDiagnosticPath", "latestGameScriptLog", false)).toMatchObject({
+      success: false,
+      error: expect.stringContaining("needs the WHMM native addon"),
+    });
     expect(openers.openPath).not.toHaveBeenCalled();
   });
 });
