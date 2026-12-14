@@ -27,6 +27,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
     tauri_specta::Builder::<tauri::Wry>::new()
         .commands(collect_commands![
             commands::app_info,
+            commands::app_send_api_exists,
+            commands::app_renderer_main_mounted,
             commands::renderer_log,
             commands::smoke_ping,
             commands::smoke_report
@@ -55,9 +57,20 @@ pub fn run() {
             std::fs::create_dir_all(&webview_dir)?;
             eprintln!("whmm-tauri: user data folder {}", user_data.display());
 
-            // The backend exists so the sink and crate link are exercised; no group is wired to it in T0.
             let sink = Arc::new(TauriEventSink::new(app.handle().clone()));
-            app.manage(whmm_backend::Backend::new(app.package_info().version.to_string(), sink));
+            let backend = whmm_backend::Backend::new(app.package_info().version.to_string(), sink);
+            backend
+                .app()
+                .state_init(whmm_backend::app::PlatformFacts {
+                    is_dev: tauri::is_dev(),
+                    app_version: app.package_info().version.to_string(),
+                    user_data_dir: user_data.to_string_lossy().into_owned(),
+                    start_args: std::env::args().skip(1).collect(),
+                })
+                .map_err(|e| e.message)?;
+            // `log` records (Rust code, plugins) go to the app log file, as electron-log's file transport did.
+            whmm_backend::log_bridge::install(backend.app().log_sink(), log::LevelFilter::Info);
+            app.manage(backend);
             app.manage(user_data::UserDataDir(user_data));
 
             let mut window = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::App(MAIN_PAGE.into()))
@@ -123,7 +136,7 @@ mod tests {
     #[test]
     fn bindings_expose_only_the_webview_commands() {
         let text = generate();
-        for needle in ["appInfo", "rendererLog", "smokePing", "smokeReport"] {
+        for needle in ["appInfo", "appSendApiExists", "appRendererMainMounted", "rendererLog", "smokePing", "smokeReport"] {
             assert!(text.contains(needle), "missing {needle}");
         }
         for banned in ["backendCommand", "nativeStatus", "devTicker"] {
@@ -136,7 +149,7 @@ mod tests {
     fn capability_and_manifest_list_the_same_commands() {
         let build_rs = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("build.rs")).unwrap();
         let cap = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities/main.json")).unwrap();
-        for name in ["app_info", "renderer_log", "smoke_ping", "smoke_report"] {
+        for name in ["app_info", "app_send_api_exists", "app_renderer_main_mounted", "renderer_log", "smoke_ping", "smoke_report"] {
             assert!(build_rs.contains(&format!("\"{name}\"")), "build.rs misses {name}");
             let perm = format!("allow-{}", name.replace('_', "-"));
             assert!(cap.contains(&perm), "capability misses {perm}");

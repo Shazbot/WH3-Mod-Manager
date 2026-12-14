@@ -85,7 +85,9 @@ pub(crate) struct Shared {
         Arc<crate::workshop_optimizer::background::scheduler::Scheduler>,
     /// The control server's pushed state and pending round trips (S24-1b).
     pub(crate) app_control: Arc<crate::app_control::hub::Hub>,
-    // App state / more caches / open packs go here.
+    /// The app shell state: platform facts, flags, the log file (T1).
+    pub(crate) app: Arc<crate::app::AppState>,
+    // More caches / open packs go here.
 }
 
 /// Long-lived backend: one per process (Electron main) or per app (Tauri).
@@ -122,6 +124,7 @@ impl Backend {
     ) -> Self {
         let commands = commands.into_iter().map(|c| (c.name, c)).collect();
         let asset_host_manager = crate::asset_host_manager::AssetHostManager::new(sink.clone());
+        let app = Arc::new(crate::app::AppState::new(sink.clone()));
         Self {
             shared: Arc::new(Shared {
                 version: version.into(),
@@ -149,6 +152,7 @@ impl Backend {
                 workshop_staging_progress: Default::default(),
                 workshop_optimizer_background: Arc::default(),
                 app_control: Arc::default(),
+                app,
             }),
         }
     }

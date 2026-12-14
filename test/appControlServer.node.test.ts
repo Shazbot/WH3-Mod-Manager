@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import appData from "../src/appData";
+import { setAppStateMirrorForTest } from "../src/appStateMirror";
 import { beginGameLaunch } from "../src/appControl/launchOutcome";
 import { type AppControlRequest, type AppControlResponse } from "../src/appControl/protocol";
 import { startAppControlServer } from "../src/appControl/server";
@@ -101,7 +102,7 @@ describe.skipIf(!getNativeBinding())("app control server adapter", () => {
   beforeEach(async () => {
     rendererRequests.length = 0;
     appData.isAppControlEnabled = true;
-    appData.isWH3Running = false;
+    setAppStateMirrorForTest({ isWH3Running: false });
     appData.enabledMods = [];
     rendererReply = (request) => {
       const params = request.params as { validateOnly?: boolean };
@@ -119,7 +120,7 @@ describe.skipIf(!getNativeBinding())("app control server adapter", () => {
   });
 
   it("reports the state the adapter pushed", async () => {
-    appData.isWH3Running = true;
+    setAppStateMirrorForTest({ isWH3Running: true });
     appData.enabledMods = [{ name: "a.pack" }, { name: "b.pack" }] as never;
     await pushState();
     expect(await send("status", {})).toMatchObject({
@@ -171,7 +172,7 @@ describe.skipIf(!getNativeBinding())("app control server adapter", () => {
   });
 
   it("refuses to launch over a running game unless asked to restart", async () => {
-    appData.isWH3Running = true;
+    setAppStateMirrorForTest({ isWH3Running: true });
     await pushState();
     expect(await send("launch", {})).toMatchObject({ ok: false, error: { code: "CONFLICT" } });
     expect(rendererRequests).toHaveLength(0);

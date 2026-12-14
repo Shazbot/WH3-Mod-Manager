@@ -17,6 +17,17 @@ export const unavailableMessage = (name: string): string => `${name} is not avai
 export interface TauriApiDeps {
   /** Subscribes to every `backend_event`; returns the unsubscribe function. */
   subscribeBackendEvents: (callback: (name: string, payloadJson: string) => void) => () => void;
+  /**
+   * Subscribes to one legacy window channel (`setIsDev`...) Rust sends with `emit_to`; the callback gets the payload.
+   * Returns the unsubscribe function. Registration is asynchronous in Tauri: `listenersReady` settles it.
+   */
+  listenChannel?: (channel: string, callback: (payload: unknown) => void) => () => void;
+  /** Resolves once every `listenChannel` registration made so far (and any made while waiting) has completed. */
+  listenersReady?: () => Promise<void>;
+  /** The ported shell commands. */
+  commands?: { appSendApiExists: () => Promise<unknown> };
+  /** Reports a failure of a fire-and-forget call. */
+  onError?: (message: string) => void;
   /** Called the first time a member that is not ported is used (also for `invoke`s, every time they reject). */
   onUnavailable?: (name: string, kind: ApiMemberKind) => void;
   warn?: (message: string) => void;
@@ -24,6 +35,16 @@ export interface TauriApiDeps {
 
 /** Members the Tauri build really implements (the rest stay placeholders). */
 export type ImplementedMembers = Partial<{ [K in WhmmApiMember]: WhmmApi[K] }>;
+
+/** Event members (`ipcRenderer.on` in Electron) the Tauri build delivers from Rust through `emit_to`. */
+export const WINDOW_CHANNEL_MEMBERS = [
+  "handleLog",
+  "setIsDev",
+  "setIsAdmin",
+  "setCanCreateSymbolicLinks",
+  "setIsWH3Running",
+  "setStartArgs",
+] as const satisfies readonly WhmmApiMember[];
 
 /** A stand-in for the `ipcRenderer` that Electron's `on` members return. */
 const ipcRendererStub = new Proxy(
@@ -73,7 +94,29 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     api[name] = placeholder(name, kind);
   }
 
+  const channelMembers: Record<string, unknown> = {};
+  for (const channel of WINDOW_CHANNEL_MEMBERS) {
+    channelMembers[channel] = (callback: (event: never, payload: unknown) => void) => {
+      if (deps.listenChannel) deps.listenChannel(channel, (payload) => callback(placeholderIpcEvent, payload));
+      else noteUnavailable(channel, "on");
+      return ipcRendererStub;
+    };
+  }
+
   const implemented: ImplementedMembers = {
+    ...(channelMembers as ImplementedMembers),
+    // The renderer registered its listeners synchronously, but Tauri registers them asynchronously: the handshake
+    // must not start before every registration finished, or the first events would be lost.
+    sendApiExists: () => {
+      const { commands, listenersReady } = deps;
+      if (!commands) {
+        noteUnavailable("sendApiExists", "send");
+        return;
+      }
+      void (listenersReady?.() ?? Promise.resolve())
+        .then(() => commands.appSendApiExists())
+        .catch((error) => deps.onError?.(`sendApiExists: ${String(error)}`));
+    },
     onBackendEvent: (callback: (name: string, payloadJson: string) => void) => {
       const off = deps.subscribeBackendEvents(callback);
       // Electron's remover returns the ipcRenderer (`removeListener`); nobody uses it.

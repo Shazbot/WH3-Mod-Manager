@@ -6,7 +6,8 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Manager, State};
+use whmm_backend::Backend;
 
 use crate::sink::TauriEventSink;
 
@@ -61,11 +62,26 @@ impl RendererLogLevel {
     }
 }
 
-/// Renderer log line to stderr for now (the main.log sink in electron-log format is T1).
+/// Renderer log line into the app log file (`<userData>\logs\main.log`), like electron-log's renderer transport.
 #[tauri::command]
 #[specta::specta]
-pub fn renderer_log(window: WebviewWindow, level: RendererLogLevel, message: String) {
-    eprintln!("[renderer:{}] [{}] {}", window.label(), level.as_str(), message);
+pub fn renderer_log(backend: State<'_, Backend>, level: RendererLogLevel, message: String) {
+    backend.app().log_write_now(level.as_str(), &message);
+}
+
+/// `sendApiExists`: the main renderer's listeners exist; sends the start-up facts and starts the game poll. Async so
+/// it runs on the tokio runtime (the poll task is spawned there, a sync command would run on the main thread).
+#[tauri::command]
+#[specta::specta]
+pub async fn app_send_api_exists(backend: State<'_, Backend>) -> Result<(), String> {
+    backend.app().send_api_exists().map_err(|e| e.message)
+}
+
+/// `rendererMainMounted` (diagnostic only).
+#[tauri::command]
+#[specta::specta]
+pub fn app_renderer_main_mounted(backend: State<'_, Backend>) {
+    backend.app().renderer_main_mounted();
 }
 
 /// Process-wide smoke state. `path` is the `WHMM_TAURI_SMOKE` result file.
@@ -134,6 +150,8 @@ pub struct SmokeReport {
     /// Distinct `window.api` members that were called and are not available yet.
     pub unavailable_members: Vec<String>,
     pub errors: Vec<String>,
+    /// Start-up channels (`setIsDev`...) the window received after `sendApiExists`, in arrival order.
+    pub handshake_events: Vec<String>,
 }
 
 /// Smoke only: makes the backend emit one `smoke_pong` event through the Tauri `EventSink`.
@@ -162,7 +180,14 @@ pub fn smoke_report(
     if !smoke.enabled() {
         return Err("smoke mode is off".into());
     }
-    let ok = report.mounted && report.app_info_ok && report.pong_received && report.pathname.contains("/main_window");
+    let handshake_ok = ["setIsDev", "setStartArgs", "setIsAdmin", "setCanCreateSymbolicLinks"]
+        .iter()
+        .all(|channel| report.handshake_events.iter().any(|seen| seen == channel));
+    let ok = report.mounted
+        && report.app_info_ok
+        && report.pong_received
+        && handshake_ok
+        && report.pathname.contains("/main_window");
     let result = serde_json::json!({
         "ok": ok,
         "version": app.package_info().version.to_string(),

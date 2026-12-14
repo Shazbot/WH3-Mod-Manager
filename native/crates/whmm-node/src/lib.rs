@@ -1214,7 +1214,8 @@ pub fn check_lua_files(texts: Vec<String>) -> Result<Vec<LuaCheckOutput>> {
 
 use whmm_backend::{Backend, EventSink, LogSink};
 
-type EventArgs = FnArgs<(String, String)>;
+/// `(name, payloadJson, target)`: `target` is set for a legacy window channel (`main`, `viewer`, `skills`, `tech_trees`, `all`).
+type EventArgs = FnArgs<(String, String, Option<String>)>;
 type EventFn = ThreadsafeFunction<EventArgs, (), EventArgs, Status, false, true>;
 type LogArgs = FnArgs<(String, String, String)>;
 type LogFn = ThreadsafeFunction<LogArgs, (), LogArgs, Status, false, true>;
@@ -1228,7 +1229,14 @@ struct JsSink {
 
 impl EventSink for JsSink {
     fn emit(&self, name: &str, payload_json: String) {
-        self.on_event.call(FnArgs::from((name.to_string(), payload_json)), ThreadsafeFunctionCallMode::NonBlocking);
+        self.on_event.call(FnArgs::from((name.to_string(), payload_json, None)), ThreadsafeFunctionCallMode::NonBlocking);
+    }
+
+    fn emit_window(&self, target: whmm_backend::WindowTarget, channel: &str, payload_json: String) {
+        self.on_event.call(
+            FnArgs::from((channel.to_string(), payload_json, Some(target.as_str().to_string()))),
+            ThreadsafeFunctionCallMode::NonBlocking,
+        );
     }
 }
 
@@ -1263,6 +1271,24 @@ impl NativeBackend {
             let sink = Arc::new(JsSink { on_event, on_log });
             whmm_backend::log_bridge::install(sink.clone(), log::LevelFilter::Info);
             Ok(Self { backend: Backend::new(whmm_core::version(), sink) })
+        })
+    }
+
+    /// Records the platform facts (`PlatformFacts` JSON), opens the app log and returns the first `AppState` snapshot
+    /// (`{ version, changes }`). Synchronous: the main process needs the mirror before any handler runs. Once per process.
+    #[napi]
+    pub fn app_state_init(&self, facts_json: String) -> Result<String> {
+        guarded(|| {
+            self.backend.app().state_init_json(&facts_json).map_err(|e| Error::new(Status::GenericFailure, e.to_json()))
+        })
+    }
+
+    /// Writes one record to the app log file (`<userData>\logs\main.log`). Synchronous like electron-log's file transport.
+    #[napi]
+    pub fn app_log_write(&self, level: String, at_ms: f64, text: String) -> Result<()> {
+        guarded(|| {
+            self.backend.app().log_write(&level, at_ms as i64, &text);
+            Ok(())
         })
     }
 

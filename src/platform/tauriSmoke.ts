@@ -14,9 +14,12 @@ export interface SmokeDeps {
     pongReceived: boolean;
     unavailableMembers: string[];
     errors: string[];
+    handshakeEvents: string[];
   }) => Promise<unknown>;
   unavailableMembers: () => string[];
   errors: () => string[];
+  /** Start-up channels received after `sendApiExists`, in arrival order. */
+  handshakeEvents: () => string[];
   pathname: string;
   /** Lets startup calls that follow the mount reach the placeholders before the list is read. */
   settle?: () => Promise<void>;
@@ -47,5 +50,6 @@ export async function runSmoke(deps: SmokeDeps): Promise<void> {
     pongReceived,
     unavailableMembers: deps.unavailableMembers(),
     errors: [...errors, ...deps.errors()],
+    handshakeEvents: deps.handshakeEvents(),
   });
 }

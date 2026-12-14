@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-send-api-exists"
+description = "Enables the app_send_api_exists command without any pre-configured scope."
+commands.allow = ["app_send_api_exists"]
+
+[[permission]]
+identifier = "deny-app-send-api-exists"
+description = "Denies the app_send_api_exists command without any pre-configured scope."
+commands.deny = ["app_send_api_exists"]

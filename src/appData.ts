@@ -3,7 +3,21 @@ import { SupportedGames, supportedGames, SupportedLanguage } from "./supportedGa
 import { emptyGameConfig } from "./config/migrateAppConfig";
 import type { DegradedState } from "./utility/degradedHandle";
 
-interface AppData {
+/**
+ * The fields Rust owns (`native/crates/whmm-backend/src/app`). They are written ONLY by `applyAppStateDelta`
+ * (`src/appStateMirror.ts`); everywhere else they are read-only (`Readonly` below, and a test greps for writes).
+ * T1 moves more fields here as each sub-step ports its group.
+ */
+export interface MirroredAppData {
+  startArgs: string[];
+  isAdmin: boolean;
+  canCreateSymbolicLinks: boolean;
+  isWH3Running: boolean;
+}
+
+type AppData = OwnedAppData & Readonly<MirroredAppData>;
+
+interface OwnedAppData {
   /**
    * The skills model lives in the Rust backend; this is its handle: the signature every skills command passes back,
    * the icon asset generation the tree URLs carry and the tree the first build selects.
@@ -62,13 +76,9 @@ interface AppData {
   loadOrderRules: LoadOrderRule[];
   disabledModLoadOrderRules: string[];
   loadOrderRuleDisabledPacks: string[];
-  startArgs: string[];
-  isAdmin: boolean;
-  canCreateSymbolicLinks: boolean;
   workshopStagingCleanupPending: boolean;
   workshopStagingCleanupGamePath?: string;
   gameUpdates: GameUpdateData[];
-  isWH3Running: boolean;
   currentGame: SupportedGames;
   gameToConfig: Record<SupportedGames, GameConfig>;
   vanillaPacksDBFileNames: string[];

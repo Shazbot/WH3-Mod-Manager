@@ -32,6 +32,30 @@ const subscribeBackendEvents = (callback: Listener): (() => void) => {
   };
 };
 
+// Tauri registers a listener asynchronously. `pendingListens` lets `sendApiExists` wait for all of them.
+const pendingListens = new Set<Promise<unknown>>();
+const handshakeEvents: string[] = [];
+const HANDSHAKE_CHANNELS = new Set(["setIsDev", "setStartArgs", "setIsAdmin", "setCanCreateSymbolicLinks"]);
+
+const listenChannel = (channel: string, callback: (payload: unknown) => void): (() => void) => {
+  const registration = listen<unknown>(channel, (event) => {
+    if (HANDSHAKE_CHANNELS.has(channel)) handshakeEvents.push(channel);
+    callback(event.payload);
+  });
+  pendingListens.add(registration);
+  registration
+    .catch((error) => errors.push(`listen ${channel}: ${String(error)}`))
+    .finally(() => pendingListens.delete(registration));
+  return () => {
+    void registration.then((off) => off()).catch(() => {});
+  };
+};
+
+/** Settles when no registration is pending, including ones made while waiting. */
+const listenersReady = async (): Promise<void> => {
+  while (pendingListens.size > 0) await Promise.allSettled([...pendingListens]);
+};
+
 const onUnavailable = (name: string, kind: string) => unavailable.add(`${kind}:${name}`);
 
 const smokeInfo = commands.appInfo().catch(() => undefined);
@@ -55,22 +79,37 @@ const startSmoke = async () => {
     report: (report) => commands.smokeReport(report),
     unavailableMembers: () => [...unavailable].sort(),
     errors: () => errors.slice(0, 20),
+    handshakeEvents: () => [...handshakeEvents],
     pathname: window.location.pathname,
     settle: () => new Promise((resolve) => setTimeout(resolve, 1500)),
   });
 };
 
-window.addEventListener("error", (e) => errors.push(`error: ${e.message}`));
+/** Uncaught renderer errors also go to the app log file (main.log), where electron-log's renderer errors would be. */
+const logRendererError = (message: string) => {
+  errors.push(message);
+  commands.rendererLog("error", message).catch(() => {});
+};
+
+window.addEventListener("error", (e) => logRendererError(`error: ${e.message} (${e.filename}:${e.lineno})`));
 window.addEventListener("unhandledrejection", (e) => {
   const message = e.reason instanceof Error ? e.reason.message : String(e.reason);
   // The "not available" rejections are expected (and listed separately).
-  if (!message.includes("is not available in the Tauri build yet")) errors.push(`unhandledrejection: ${message}`);
+  if (!message.includes("is not available in the Tauri build yet")) logRendererError(`unhandledrejection: ${message}`);
 });
 
 window.api = createTauriApi(
-  { subscribeBackendEvents, onUnavailable },
+  {
+    subscribeBackendEvents,
+    onUnavailable,
+    listenChannel,
+    listenersReady,
+    commands: { appSendApiExists: () => commands.appSendApiExists() },
+    onError: (message) => errors.push(message),
+  },
   {
     rendererMainMounted: () => {
+      commands.appRendererMainMounted().catch((error) => errors.push(`rendererMainMounted: ${String(error)}`));
       void startSmoke().catch((error) => errors.push(`smoke: ${String(error)}`));
     },
   },

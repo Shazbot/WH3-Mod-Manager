@@ -3,6 +3,51 @@ use serde::{Deserialize, Serialize};
 /// Receives every event a command emits. `payload_json` is the serialised payload; the sink forwards it unchanged.
 pub trait EventSink: Send + Sync {
     fn emit(&self, name: &str, payload_json: String);
+
+    /// Sends a legacy window channel (`setIsDev`, `modsPopulated`...) to one window, or to all of them. The payload is
+    /// the JSON of the single argument the renderer callback receives. Sinks that know windows override this; the
+    /// default delivers it like any other event (a headless consumer sees it by channel name).
+    fn emit_window(&self, target: WindowTarget, channel: &str, payload_json: String) {
+        let _ = target;
+        self.emit(channel, payload_json);
+    }
+
+    /// Hands a versioned `AppState` delta to the Electron main process (its `appData` mirror). Shells without a mirror
+    /// (Tauri) override it with a no-op, so they pay nothing for it.
+    fn emit_state_delta(&self, delta_json: String) {
+        self.emit(APP_STATE_DELTA_EVENT, delta_json);
+    }
+}
+
+/// Name of the main-only event that carries an `AppState` delta (`src/appStateMirror.ts`).
+pub const APP_STATE_DELTA_EVENT: &str = "app_state_delta";
+
+/// Which window a legacy channel goes to. The labels are the Tauri window labels (`capabilities/main.json`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowTarget {
+    All,
+    Main,
+    Viewer,
+    Skills,
+    TechTrees,
+}
+
+impl WindowTarget {
+    /// The window label, `None` for every window.
+    pub fn label(self) -> Option<&'static str> {
+        match self {
+            Self::All => None,
+            Self::Main => Some("main"),
+            Self::Viewer => Some("viewer"),
+            Self::Skills => Some("skills"),
+            Self::TechTrees => Some("tech_trees"),
+        }
+    }
+
+    /// Wire name used on the napi callback (`all` for every window).
+    pub fn as_str(self) -> &'static str {
+        self.label().unwrap_or("all")
+    }
 }
 
 /// Sink that drops everything.

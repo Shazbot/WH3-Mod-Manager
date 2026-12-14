@@ -7,6 +7,7 @@ import {
   createTauriApi,
   placeholderIpcEvent,
   unavailableMessage,
+  WINDOW_CHANNEL_MEMBERS,
 } from "../src/platform/tauriApi";
 import { runSmoke } from "../src/platform/tauriSmoke";
 
@@ -33,6 +34,89 @@ const makeApi = (extra?: Parameters<typeof createTauriApi>[1]) => {
   );
   return { api: api as unknown as Record<string, (...args: unknown[]) => unknown>, unavailable, warn, subscribe };
 };
+
+describe("tauri handshake members (listen barrier)", () => {
+  /** A fake `listen`: each registration completes only when the test releases it, like Tauri's asynchronous `listen`. */
+  const makeHandshake = () => {
+    const order: string[] = [];
+    const releases: (() => void)[] = [];
+    const pending = new Set<Promise<void>>();
+    const callbacks = new Map<string, (payload: unknown) => void>();
+    const listenChannel = (channel: string, callback: (payload: unknown) => void) => {
+      order.push(`listen:${channel}`);
+      const registration = new Promise<void>((resolve) => releases.push(resolve)).then(() => {
+        callbacks.set(channel, callback);
+        order.push(`registered:${channel}`);
+      });
+      pending.add(registration);
+      void registration.finally(() => pending.delete(registration));
+      return () => {};
+    };
+    const listenersReady = async () => {
+      while (pending.size > 0) await Promise.allSettled([...pending]);
+    };
+    const appSendApiExists = vi.fn(async () => {
+      order.push("invoke:appSendApiExists");
+      return null;
+    });
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      listenChannel,
+      listenersReady,
+      commands: { appSendApiExists },
+    }) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    return { api, order, releases, callbacks, appSendApiExists };
+  };
+
+  it("does not send sendApiExists before every listen registration finished, even one made while waiting", async () => {
+    const { api, order, releases, callbacks, appSendApiExists } = makeHandshake();
+    const onIsDev = vi.fn();
+    api.setIsDev(onIsDev);
+    api.setStartArgs(vi.fn());
+    api.sendApiExists();
+    await Promise.resolve();
+    expect(appSendApiExists).not.toHaveBeenCalled();
+    releases[0]();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(appSendApiExists, "one registration is still pending").not.toHaveBeenCalled();
+    // A registration made while the barrier waits is waited for as well.
+    api.setIsAdmin(vi.fn());
+    releases[1]();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(appSendApiExists).not.toHaveBeenCalled();
+    releases[2]();
+    await vi.waitFor(() => expect(appSendApiExists).toHaveBeenCalledTimes(1));
+    const invokeAt = order.indexOf("invoke:appSendApiExists");
+    for (const channel of ["setIsDev", "setStartArgs", "setIsAdmin"]) {
+      expect(order.indexOf(`registered:${channel}`), channel).toBeGreaterThan(-1);
+      expect(order.indexOf(`registered:${channel}`), channel).toBeLessThan(invokeAt);
+    }
+    // Events then reach the callback with the Electron-shaped (event, payload) arguments.
+    callbacks.get("setIsDev")?.(false);
+    expect(onIsDev).toHaveBeenCalledWith(placeholderIpcEvent, false);
+  });
+
+  it("sends at once when nothing is pending, and a failing send is reported, not thrown", async () => {
+    const onError = vi.fn();
+    const appSendApiExists = vi.fn(async () => {
+      throw new Error("denied");
+    });
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      listenChannel: () => () => {},
+      listenersReady: async () => {},
+      commands: { appSendApiExists },
+      onError,
+    }) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    api.sendApiExists();
+    await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining("denied")));
+  });
+
+  it("implements the six handshake event members as listeners", () => {
+    const { api } = makeHandshake();
+    for (const name of WINDOW_CHANNEL_MEMBERS) expect(() => api[name](vi.fn())).not.toThrow();
+  });
+});
 
 describe("tauri window.api shim", () => {
   it("lists exactly the members of the Electron preload api", () => {
@@ -64,7 +148,7 @@ describe("tauri window.api shim", () => {
   it("registers nothing for on members and returns a no-op unsubscribe for subscribe members", () => {
     const { api, subscribe } = makeApi();
     const callback = vi.fn();
-    expect(() => api.setIsDev(callback)).not.toThrow();
+    expect(() => api.modsPopulated(callback)).not.toThrow();
     const off = api.onGameLogAppend(callback) as () => void;
     expect(typeof off).toBe("function");
     expect(() => off()).not.toThrow();
@@ -111,6 +195,7 @@ describe("tauri smoke sequence", () => {
     report: vi.fn(async () => null),
     unavailableMembers: () => ["invoke:translate"],
     errors: () => [],
+    handshakeEvents: () => ["setIsDev", "setStartArgs"],
     pathname: "/main_window/index.html",
   });
 
@@ -124,6 +209,7 @@ describe("tauri smoke sequence", () => {
       pongReceived: true,
       unavailableMembers: ["invoke:translate"],
       errors: [],
+      handshakeEvents: ["setIsDev", "setStartArgs"],
     });
   });
 

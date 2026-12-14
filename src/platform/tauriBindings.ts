@@ -7,7 +7,14 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 /** Commands */
 export const commands = {
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("app_info", undefined, options),
-	/**  Renderer log line to stderr for now (the main.log sink in electron-log format is T1). */
+	/**
+	 *  `sendApiExists`: the main renderer's listeners exist; sends the start-up facts and starts the game poll. Async so
+	 *  it runs on the tokio runtime (the poll task is spawned there, a sync command would run on the main thread).
+	 */
+	appSendApiExists: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_send_api_exists", undefined, options),
+	/**  `rendererMainMounted` (diagnostic only). */
+	appRendererMainMounted: (options?: InvokeOptions) => __TAURI_INVOKE<void>("app_renderer_main_mounted", undefined, options),
+	/**  Renderer log line into the app log file (`<userData>\logs\main.log`), like electron-log's renderer transport. */
 	rendererLog: (level: RendererLogLevel, message: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("renderer_log", { level, message }, options),
 	/**  Smoke only: makes the backend emit one `smoke_pong` event through the Tauri `EventSink`. */
 	smokePing: (options?: InvokeOptions) => __TAURI_INVOKE<null>("smoke_ping", undefined, options),
@@ -36,4 +43,6 @@ export type SmokeReport = {
 	/**  Distinct `window.api` members that were called and are not available yet. */
 	unavailableMembers: string[],
 	errors: string[],
+	/**  Start-up channels (`setIsDev`...) the window received after `sendApiExists`, in arrival order. */
+	handshakeEvents: string[],
 };

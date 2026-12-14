@@ -37,13 +37,17 @@ export interface NativeBackendHandle {
   ): Promise<{ json: string; buffers: Uint8Array[] }>;
   cancel(requestId: string): void;
   commandNames(): string[];
+  /** Records the `PlatformFacts` JSON, opens the app log, returns the first `AppState` snapshot JSON. Once per process. */
+  appStateInit(factsJson: string): string;
+  /** Writes one record to the app log file (`main.log`). */
+  appLogWrite(level: string, atMs: number, text: string): void;
   /** Drops the models and open readers; the backend stays usable. For tests and benchmarks. */
   releaseMemory?(): void;
 }
 
 export interface NativeBackendClass {
   new (
-    onEvent: (name: string, payloadJson: string) => void,
+    onEvent: (name: string, payloadJson: string, target?: string | null) => void,
     onLog: (level: string, target: string, message: string) => void,
   ): NativeBackendHandle;
 }

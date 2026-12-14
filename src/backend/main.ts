@@ -4,6 +4,7 @@ import { createBackendCommands, describeBackend, type Commands } from "./client"
 import { createNativeBackend, logToConsole } from "./native";
 import type { NativeBackendHandle } from "../native/loader";
 import { setCacheHandleBackend } from "./cacheHandles";
+import { windows } from "../mainWindows";
 
 const MAX_REQUEST_ID_LENGTH = 200;
 /**
@@ -59,6 +60,8 @@ export const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "app_control_forward",
   "app_control_after_game_exit",
   "app_control_log",
+  // The versioned AppState delta for the appData mirror (src/appStateMirror.ts).
+  "app_state_delta",
 ]);
 
 /** Main-side subscription to every backend event. Returns the unsubscribe function. */
@@ -69,8 +72,35 @@ export const subscribeBackendEvents = (listener: BackendEventListener): (() => v
   };
 };
 
-/** Strings go to every window unchanged (the renderer parses them) and to the main-side listeners. */
-const forwardEvent = (name: string, payloadJson: string) => {
+const liveWindow = (window: BrowserWindow | undefined) =>
+  window && !window.isDestroyed() && !window.webContents.isDestroyed() ? window : undefined;
+
+/**
+ * A legacy window channel Rust sends (`setIsDev`...): the payload is the JSON of the one argument the renderer callback
+ * receives. `target` names the window (`all`: every open one); a window that is not open gets nothing.
+ */
+const sendToWindows = (channel: string, payloadJson: string, target: string) => {
+  const targets: Record<string, (BrowserWindow | undefined)[]> = {
+    main: [windows.mainWindow],
+    viewer: [windows.viewerWindow],
+    skills: [windows.skillsWindow],
+    tech_trees: [windows.techTreesWindow],
+    all: [windows.mainWindow, windows.viewerWindow, windows.skillsWindow, windows.techTreesWindow],
+  };
+  const payload: unknown = JSON.parse(payloadJson);
+  for (const window of targets[target] ?? []) liveWindow(window)?.webContents.send(channel, payload);
+};
+
+/**
+ * What the Rust event callback calls. A plain event goes to the main-side listeners and, unless it is main-only, to
+ * every window unchanged as `backendEvent` (the renderer parses the string). An event with a `target` is a legacy
+ * window channel and goes to that window only.
+ */
+export const forwardBackendEvent = (name: string, payloadJson: string, target?: string | null) => {
+  if (target) {
+    sendToWindows(name, payloadJson, target);
+    return;
+  }
   for (const listener of [...eventListeners]) {
     try {
       listener(name, payloadJson);
@@ -88,7 +118,7 @@ const forwardEvent = (name: string, payloadJson: string) => {
 /** The one backend of this process, created on first use. Throws the clear addon error when it is unavailable. */
 export const getMainBackend = (): NativeBackendHandle => {
   if (!backend) {
-    backend = createNativeBackend(forwardEvent, logToConsole);
+    backend = createNativeBackend(forwardBackendEvent, logToConsole);
     knownNames = new Set(backend.commandNames());
     setCacheHandleBackend(backend);
   }

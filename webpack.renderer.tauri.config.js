@@ -6,6 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 
+const webpack = require("webpack");
 const base = require("./webpack.renderer.config");
 const isProduction = process.argv[process.argv.indexOf("--mode") + 1] === "production";
 
@@ -60,6 +61,10 @@ module.exports = {
   module: { rules },
   plugins: [
     new StaticHtmlPlugin(),
+    // The asset relocator loader (shared rules) appends `__webpack_require__.ab = __dirname + "/native_modules"` to every
+    // runtime. Electron's renderer has `__dirname`; a browser page does not, and the first statement would throw before
+    // any entry code ran. An empty base makes it `/native_modules/`, where this build emits those assets.
+    new webpack.BannerPlugin({ banner: 'var __dirname = "";', raw: true, entryOnly: true }),
     // React Refresh only helps the dev server, and its runtime must not ship.
     ...(isProduction ? [] : base.plugins),
   ],

@@ -4,7 +4,7 @@
 use serde::Serialize;
 use serde_json::value::RawValue;
 use tauri::{AppHandle, Emitter, Runtime};
-use whmm_backend::EventSink;
+use whmm_backend::{EventSink, WindowTarget};
 
 /// Name of the Tauri event all backend events travel on.
 pub const BACKEND_EVENT: &str = "backend_event";
@@ -41,6 +41,30 @@ impl<R: Runtime> EventSink for TauriEventSink<R> {
         };
         if let Err(error) = self.app.emit(BACKEND_EVENT, message) {
             log::warn!("backend event {name} not delivered: {error}");
+        }
+    }
+
+    fn emit_window(&self, target: WindowTarget, channel: &str, payload_json: String) {
+        self.send_channel(target, channel, payload_json);
+    }
+
+    /// There is no TypeScript `appData` mirror in this shell.
+    fn emit_state_delta(&self, _delta_json: String) {}
+}
+
+impl<R: Runtime> TauriEventSink<R> {
+    /// Name of the event a legacy window channel travels on: the channel itself (`setIsDev`...), payload = its argument.
+    fn send_channel(&self, target: WindowTarget, channel: &str, payload_json: String) {
+        let Ok(payload) = RawValue::from_string(payload_json) else {
+            log::warn!("window event {channel} dropped: payload is not valid JSON");
+            return;
+        };
+        let result = match target.label() {
+            Some(label) => self.app.emit_to(label, channel, payload),
+            None => self.app.emit(channel, payload),
+        };
+        if let Err(error) = result {
+            log::warn!("window event {channel} not delivered: {error}");
         }
     }
 }

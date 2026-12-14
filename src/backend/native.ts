@@ -2,7 +2,11 @@
 import { requireNativeBinding } from "../native/loader";
 import type { NativeBackendHandle } from "../native/loader";
 
-export type BackendEventCallback = (name: string, payloadJson: string) => void;
+/**
+ * `target` is set for a legacy window channel Rust sends to one window (`main`, `viewer`, `skills`, `tech_trees`) or to all
+ * (`all`); plain backend events have none.
+ */
+export type BackendEventCallback = (name: string, payloadJson: string, target?: string | null) => void;
 export type BackendLogCallback = (level: string, target: string, message: string) => void;
 
 /** Creates a Rust `NativeBackend`. Throws the clear `requireNativeBinding` error when the addon is unavailable. */

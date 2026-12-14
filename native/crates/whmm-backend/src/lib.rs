@@ -2,6 +2,7 @@
 //! log bridge and specta-generated TypeScript bindings. Pure Rust (no napi); `whmm-node` adapts it to Node and a
 //! future Tauri shell registers the same `#[specta::specta]` commands directly.
 mod ancillaries;
+pub mod app;
 mod app_control;
 mod asset_editor_ipc;
 #[cfg_attr(not(windows), allow(dead_code))] // the serve client is Windows only (named pipe); its codec and session core build everywhere
@@ -75,7 +76,7 @@ pub use backend::{Backend, CancelToken, CommandContext};
 pub use error::{
     CommandError, CACHE_INTEGRITY, CACHE_INVALID, CACHE_MISS, CANCELLED, INTERNAL, INVALID_ARGS, UNKNOWN_COMMAND,
 };
-pub use events::{BackendEvent, EventSink, NullSink};
+pub use events::{BackendEvent, EventSink, NullSink, WindowTarget};
 pub use log_bridge::LogSink;
 pub use registry::{Command, CommandSignature};
 

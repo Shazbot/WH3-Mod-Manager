@@ -39,8 +39,22 @@ child.on("exit", (code, signal) => {
   } catch {}
   console.log(result);
   console.log(`wh3mm exit code ${code}${signal ? ` (${signal})` : ""}`);
+  // The app log file (electron-log's path and line format) must exist with the start-up lines.
+  let logOk = false;
+  try {
+    const text = fs.readFileSync(path.join(userData, "logs", "main.log"), "utf8");
+    const lines = text.split(/\r?\n/).filter(Boolean);
+    logOk =
+      /^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\] \[info\]  isAdmin: (true|false)$/m.test(text) &&
+      text.includes("[startup] Main renderer React mounted after");
+    console.log(
+      `main.log: ${lines.length} lines, format ${logOk ? "ok" : "MISSING START-UP LINES"}; first: ${lines[0]}`,
+    );
+  } catch (error) {
+    console.log(`main.log: unreadable (${error.message})`);
+  }
   try {
     fs.rmSync(root, { recursive: true, force: true });
   } catch {}
-  process.exit(code === 0 ? 0 : code || 1);
+  process.exit(code === 0 ? (logOk ? 0 : 3) : code || 1);
 });

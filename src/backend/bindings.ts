@@ -399,6 +399,12 @@ export type AppControlSetStateArgs = {
 	enabledModCount: number,
 };
 
+export type AppNoArgs = Record<string, never>;
+
+export type AppSetCurrentGameArgs = {
+	game: string,
+};
+
 export type AssetEditorOpenArgs = {
 	sessionId: string,
 	packInternalPath: string,
@@ -6077,6 +6083,9 @@ export const COMMAND_NAMES = [
   "app_control_launch_outcome",
   "app_control_serve",
   "app_control_set_state",
+  "app_renderer_main_mounted",
+  "app_send_api_exists",
+  "app_set_current_game",
   "asset_editor_open",
   "asset_host_animation_catalog",
   "asset_host_decision_respond",
@@ -6324,6 +6333,9 @@ export interface Commands {
   appControlLaunchOutcome(args: AppControlLaunchOutcomeArgs, requestId?: string): Promise<AppControlMatched>;
   appControlServe(args: AppControlServeArgs, requestId?: string): Promise<AppControlServeResult>;
   appControlSetState(args: AppControlSetStateArgs, requestId?: string): Promise<AppControlEmptyResult>;
+  appRendererMainMounted(args: AppNoArgs, requestId?: string): Promise<null>;
+  appSendApiExists(args: AppNoArgs, requestId?: string): Promise<null>;
+  appSetCurrentGame(args: AppSetCurrentGameArgs, requestId?: string): Promise<null>;
   assetEditorOpen(args: AssetEditorOpenArgs, requestId?: string): Promise<AssetEditorOpenResult>;
   assetHostAnimationCatalog(args: AssetHostAnimationCatalogArgs, requestId?: string): Promise<AssetHostCatalogResult>;
   assetHostDecisionRespond(args: AssetHostDecisionRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
@@ -6567,6 +6579,12 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_control_serve", JSON.stringify(args), requestId)) as AppControlServeResult,
   appControlSetState: async (args, requestId) =>
     JSON.parse(await transport("app_control_set_state", JSON.stringify(args), requestId)) as AppControlEmptyResult,
+  appRendererMainMounted: async (args, requestId) =>
+    JSON.parse(await transport("app_renderer_main_mounted", JSON.stringify(args), requestId)) as null,
+  appSendApiExists: async (args, requestId) =>
+    JSON.parse(await transport("app_send_api_exists", JSON.stringify(args), requestId)) as null,
+  appSetCurrentGame: async (args, requestId) =>
+    JSON.parse(await transport("app_set_current_game", JSON.stringify(args), requestId)) as null,
   assetEditorOpen: async (args, requestId) =>
     JSON.parse(await transport("asset_editor_open", JSON.stringify(args), requestId)) as AssetEditorOpenResult,
   assetHostAnimationCatalog: async (args, requestId) =>

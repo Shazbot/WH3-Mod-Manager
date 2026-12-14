@@ -7,6 +7,8 @@
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "allow-app-info",
+    "allow-app-send-api-exists",
+    "allow-app-renderer-main-mounted",
     "allow-renderer-log",
     "allow-smoke-ping",
     "allow-smoke-report"

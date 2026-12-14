@@ -1,6 +1,5 @@
-import { gameToProcessName } from "./supportedGames";
 import { cancelActiveEsfRequests } from "./backend/esfRequests";
-import { exec, spawn, spawnSync } from "child_process";
+import { spawn, spawnSync } from "child_process";
 import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu } from "electron";
 import { openExternalNative } from "./backend/shellOpen";
 import installExtension, { REACT_DEVELOPER_TOOLS, REDUX_DEVTOOLS } from "electron-devtools-installer";
@@ -14,27 +13,25 @@ import { isMainThread } from "worker_threads";
 import { formatNativeStatus, getNativeStatus } from "./native";
 import { describeMainBackend } from "./backend/main";
 import electronLog from "electron-log/main";
-import i18n, { getLocaleDirectory } from "./configs/i18next.config";
+import i18n from "./configs/i18next.config";
+import { startAppState } from "./appStateBridge";
+import { registerAppChannels } from "./appBridge";
 import {
   cleanupWorkshopStagingAfterGameExit,
   closeWatchersForQuit,
   registerIpcMainListeners,
 } from "./ipcMainListeners";
 import { windows } from "./mainWindows";
-import { optimizerGameRunningChanged } from "./workshopModOptimizer/backgroundRuntime";
 import * as https from "https";
 import { Extract } from "unzipper";
 import { isSupportedLanguage } from "./utility/sharedHelpers";
 import { flushAppConfigWrites } from "./appConfigFunctions";
 import { checkGithubAppUpdate } from "./utility/githubAppUpdate";
 import { registerAssetSchemeAsPrivileged } from "./assetProtocol";
-import { findGameProcessIds, setGameProcessPriority } from "./utility/gameProcess";
 import { closeDownloadWaitsForQuit } from "./steamDownloadWait";
 import { buildWindowsUpdateBootstrapScript, buildWindowsUpdateScript } from "./utility/updateScripts";
 import { buildUpdateTempDirPath, removeStaleUpdateTempDirs } from "./utility/updateTempDirs";
-import { isWindowsDeveloperModeEnabled } from "./utility/windowsDeveloperMode";
 import { startAppControlServer } from "./appControl/server";
-import { notifyAppControlStateChanged } from "./appControl/stateChange";
 
 //-------------- HOT RELOAD DOESN'T RELOAD INDEX.TS
 
@@ -60,25 +57,6 @@ if (!gotTheLock) {
   // Has to happen before the app is ready, so it cannot live beside the handler registered later.
   registerAssetSchemeAsPrivileged();
 
-  appData.startArgs = process.argv.slice(1);
-
-  if (process.platform === "win32") {
-    exec("NET SESSION", function (err, so, se) {
-      appData.isAdmin = se.length === 0;
-      console.log("isAdmin:", appData.isAdmin);
-      void isWindowsDeveloperModeEnabled().then((isDeveloperModeEnabled) => {
-        appData.canCreateSymbolicLinks = appData.isAdmin || isDeveloperModeEnabled;
-        windows.mainWindow?.webContents.send("setCanCreateSymbolicLinks", appData.canCreateSymbolicLinks);
-        console.log("canCreateSymbolicLinks:", appData.canCreateSymbolicLinks);
-      });
-    });
-  } else {
-    // Creating symbolic links does not require an elevated process on Unix-like systems.
-    appData.isAdmin = true;
-    appData.canCreateSymbolicLinks = true;
-    console.log("isAdmin: true (Unix symbolic links do not require elevation)");
-  }
-
   if (process.argv.find((arg) => arg == "-nogpu")) {
     console.log("DISABLED HARDWARE ACCELERATION");
     app.disableHardwareAcceleration();
@@ -95,7 +73,10 @@ if (!gotTheLock) {
   if (isMainThread) {
     process.umask(0);
 
-    if (isDev) electronLog.transports.file.maxSize = 500 * 1024 * 1024; // 500 MB
+    // Rust owns the app state and the main.log writer (src/appStateBridge.ts); electron-log only captures `console`
+    // and the renderers' logs. Without the addon electron-log keeps writing the file itself.
+    const hasRustAppState = startAppState({ isDev, onGameStopped: () => void cleanupWorkshopStagingAfterGameExit() });
+    if (!hasRustAppState && isDev) electronLog.transports.file.maxSize = 500 * 1024 * 1024; // 500 MB
 
     console.log = (...args) => {
       electronLog.info(...args);
@@ -110,10 +91,6 @@ if (!gotTheLock) {
     };
   }
 
-  let checkWH3RunningInterval: NodeJS.Timer;
-  // Reported once per run: the answer is the same every time the game starts, so repeating it on
-  // each launch would just be noise.
-  let hasReportedProcessPriorityRefusal = false;
   let isAppQuitting = false;
   let isQuittingAfterConfigFlush = false;
 
@@ -187,26 +164,6 @@ if (!gotTheLock) {
     const mainWindow = windows.mainWindow;
     const mainWebContents = mainWindow.webContents;
     const startupStartedAt = Date.now();
-    let hasRendererMainMounted = false;
-    const startupDiagnosticTimeout = setTimeout(() => {
-      if (!hasRendererMainMounted && !mainWindow.isDestroyed()) {
-        console.log("[startup] Main renderer did not report a React mount within 10 seconds", {
-          url: mainWebContents.getURL(),
-          isLoading: mainWebContents.isLoading(),
-          isCrashed: mainWebContents.isCrashed(),
-        });
-      }
-    }, 10_000);
-
-    const onRendererMainMounted = (event: Electron.IpcMainEvent) => {
-      if (event.sender.id !== mainWebContents.id) return;
-      hasRendererMainMounted = true;
-      clearTimeout(startupDiagnosticTimeout);
-      ipcMain.removeListener("rendererMainMounted", onRendererMainMounted);
-      console.log(`[startup] Main renderer React mounted after ${Date.now() - startupStartedAt}ms`);
-    };
-
-    ipcMain.on("rendererMainMounted", onRendererMainMounted);
 
     mainWebContents.on("dom-ready", () => {
       console.log(`[startup] Main renderer DOM ready after ${Date.now() - startupStartedAt}ms`);
@@ -314,8 +271,6 @@ if (!gotTheLock) {
     });
 
     mainWindow.on("closed", () => {
-      clearTimeout(startupDiagnosticTimeout);
-      ipcMain.removeListener("rendererMainMounted", onRendererMainMounted);
       if (isAppQuitting) return;
       if (windows.viewerWindow && !windows.viewerWindow.isDestroyed()) windows.viewerWindow.close();
       if (windows.skillsWindow && !windows.skillsWindow.isDestroyed()) windows.skillsWindow.close();
@@ -594,76 +549,7 @@ exec ${quoteForShell(process.execPath)}
       }
     });
 
-    ipcMain.on("sendApiExists", async () => {
-      windows.mainWindow?.webContents.send("handleLog", "API now exists");
-      windows.mainWindow?.webContents.send("setIsDev", isDev);
-      windows.mainWindow?.webContents.send("setStartArgs", appData.startArgs);
-      windows.mainWindow?.webContents.send("setIsAdmin", appData.isAdmin);
-      windows.mainWindow?.webContents.send("setCanCreateSymbolicLinks", appData.canCreateSymbolicLinks);
-      windows.mainWindow?.webContents.send("setSkillsViewOptions", {
-        isShowingSkillNodeSetNames: appData.isShowingSkillNodeSetNames,
-        isShowingSkillsRankPanel: appData.isShowingSkillsRankPanel,
-        isShowingSkillDbKeys: appData.isShowingSkillDbKeys,
-        hideRepeatedKeyPrefixes: appData.hideRepeatedKeyPrefixes,
-        isGroupingSkillSetsByCulture: appData.isGroupingSkillSetsByCulture,
-        isShowingHiddenSkills: appData.isShowingHiddenSkills,
-        isShowingHiddenModifiersInsideSkills: appData.isShowingHiddenModifiersInsideSkills,
-        isCheckingSkillRequirements: appData.isCheckingSkillRequirements,
-      } as SkillsViewOptions);
-
-      try {
-        const localesPath = getLocaleDirectory();
-        const availableLocalizations = (await fs.readdirSync(localesPath, { withFileTypes: true }))
-          .filter((dirent) => dirent.isDirectory())
-          .map((dirent) => dirent.name);
-
-        windows.mainWindow?.webContents.send("setAvailableLanguages", availableLocalizations);
-        // eslint-disable-next-line no-empty
-      } catch (e) {}
-
-      if (!checkWH3RunningInterval) {
-        const isGameRuningCheck = async () => {
-          try {
-            const processName = gameToProcessName[appData.currentGame];
-            const processIds = await findGameProcessIds(processName);
-            const isGameRunning = processIds.length > 0;
-
-            if (appData.isWH3Running !== isGameRunning) {
-              const didGameStop = appData.isWH3Running && !isGameRunning;
-              if (appData.isChangingGameProcessPriority && isGameRunning && !appData.isWH3Running) {
-                console.log("Setting process priority to high...");
-                try {
-                  const priority = await setGameProcessPriority(processName, processIds);
-                  if (!priority.changed && priority.error && !hasReportedProcessPriorityRefusal) {
-                    hasReportedProcessPriorityRefusal = true;
-                    const message = `Could not raise the game's process priority: ${priority.error}`;
-                    console.error(message);
-                    windows.mainWindow?.webContents.send("handleLog", message);
-                    windows.mainWindow?.webContents.send("addToast", {
-                      type: "warning",
-                      messages: [message],
-                      startTime: Date.now(),
-                    } as Toast);
-                  }
-                } catch (error) {
-                  console.error("Failed to set game process priority:", error);
-                }
-              }
-              appData.isWH3Running = isGameRunning;
-              notifyAppControlStateChanged();
-              optimizerGameRunningChanged(isGameRunning);
-              windows.mainWindow?.webContents.send("setIsWH3Running", appData.isWH3Running);
-              if (didGameStop) void cleanupWorkshopStagingAfterGameExit();
-            }
-          } catch (e) {
-            console.log("Game process check failed:", e);
-          }
-          if (checkWH3RunningInterval) checkWH3RunningInterval.refresh();
-        };
-        // Each check spawns tasklist/ps, so don't run it more often than the UI needs.
-        checkWH3RunningInterval = setTimeout(isGameRuningCheck, 2000);
-      }
-    });
+    registerAppChannels();
   };
 
   app.on("second-instance", () => {

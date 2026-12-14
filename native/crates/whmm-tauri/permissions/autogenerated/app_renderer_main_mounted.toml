@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-renderer-main-mounted"
+description = "Enables the app_renderer_main_mounted command without any pre-configured scope."
+commands.allow = ["app_renderer_main_mounted"]
+
+[[permission]]
+identifier = "deny-app-renderer-main-mounted"
+description = "Denies the app_renderer_main_mounted command without any pre-configured scope."
+commands.deny = ["app_renderer_main_mounted"]
