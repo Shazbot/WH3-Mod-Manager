@@ -317,21 +317,34 @@ pub struct CampaignLoadWaitArgs {
     pub exit_grace_ms: Option<f64>,
 }
 
-/// Waits for the campaign load time in the script logs, polling until a result, the game exiting or the timeout.
-/// Cancellable with the request id.
-#[specta::specta]
-pub async fn campaign_load_wait(
-    ctx: CommandContext,
-    args: CampaignLoadWaitArgs,
+/// Polls the script logs of `game_path` modified at or after `since_ms` until a result, the game exiting or the
+/// timeout. Cancellable through the command's request id. Shared with the control server (S24-1b).
+pub(crate) async fn wait_for_campaign_load(
+    ctx: &CommandContext,
+    game_path: PathBuf,
+    since_ms: f64,
+    timeout_ms: f64,
 ) -> Result<CampaignLoadResult, CommandError> {
-    let game_path = path_from_units(&args.game_path_units)
-        .ok_or_else(|| CommandError::new("INVALID_PATH", "The path is not valid on this platform"))?;
-    let options = WaitOptions {
-        timeout_ms: args.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS),
-        poll_interval_ms: args.poll_interval_ms.filter(|ms| ms.is_finite()).unwrap_or(DEFAULT_POLL_INTERVAL_MS).max(1.0),
-        exit_grace_ms: args.exit_grace_ms.filter(|ms| ms.is_finite()).unwrap_or(DEFAULT_EXIT_GRACE_MS),
-    };
-    let mut env = FsEnv { game_path, since_ms: args.since_ms };
+    wait_with_options(
+        ctx,
+        game_path,
+        since_ms,
+        WaitOptions {
+            timeout_ms,
+            poll_interval_ms: DEFAULT_POLL_INTERVAL_MS,
+            exit_grace_ms: DEFAULT_EXIT_GRACE_MS,
+        },
+    )
+    .await
+}
+
+async fn wait_with_options(
+    ctx: &CommandContext,
+    game_path: PathBuf,
+    since_ms: f64,
+    options: WaitOptions,
+) -> Result<CampaignLoadResult, CommandError> {
+    let mut env = FsEnv { game_path, since_ms };
     let mut waiter = CampaignWaiter::new(env.now_ms(), options);
     let backend = ctx.backend();
     loop {
@@ -351,6 +364,23 @@ pub async fn campaign_load_wait(
             },
         }
     }
+}
+
+/// Waits for the campaign load time in the script logs, polling until a result, the game exiting or the timeout.
+/// Cancellable with the request id.
+#[specta::specta]
+pub async fn campaign_load_wait(
+    ctx: CommandContext,
+    args: CampaignLoadWaitArgs,
+) -> Result<CampaignLoadResult, CommandError> {
+    let game_path = path_from_units(&args.game_path_units)
+        .ok_or_else(|| CommandError::new("INVALID_PATH", "The path is not valid on this platform"))?;
+    let options = WaitOptions {
+        timeout_ms: args.timeout_ms.unwrap_or(DEFAULT_TIMEOUT_MS),
+        poll_interval_ms: args.poll_interval_ms.filter(|ms| ms.is_finite()).unwrap_or(DEFAULT_POLL_INTERVAL_MS).max(1.0),
+        exit_grace_ms: args.exit_grace_ms.filter(|ms| ms.is_finite()).unwrap_or(DEFAULT_EXIT_GRACE_MS),
+    };
+    wait_with_options(&ctx, game_path, args.since_ms, options).await
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]

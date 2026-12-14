@@ -376,7 +376,7 @@ fn tasklist_find_args(process_name: &str) -> Vec<String> {
     ]
 }
 
-fn find_game_processes(process_name: &str, platform: &str) -> Result<Vec<f64>, CommandError> {
+pub(crate) fn find_game_processes(process_name: &str, platform: &str) -> Result<Vec<f64>, CommandError> {
     if platform == "win32" {
         let stdout = run_tool("tasklist", &tasklist_find_args(process_name), DEFAULT_MAX_BUFFER)?;
         return Ok(parse_windows_find(&stdout, process_name));
@@ -390,7 +390,7 @@ pub(crate) fn is_windows_process_running(image_name: &str) -> Option<bool> {
     run_tool("tasklist", &args, DEFAULT_MAX_BUFFER).ok().map(|stdout| parse_windows_running(&stdout, image_name))
 }
 
-fn terminate_game_process(process_name: &str, platform: &str) -> Result<(), CommandError> {
+pub(crate) fn terminate_game_process(process_name: &str, platform: &str) -> Result<(), CommandError> {
     let (program, args): (&str, Vec<String>) = match platform {
         "win32" => ("taskkill", vec!["/f".into(), "/t".into(), "/im".into(), process_name.to_owned()]),
         "linux" => ("pkill", vec!["-f".into(), process_name.to_owned()]),

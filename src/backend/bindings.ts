@@ -319,6 +319,86 @@ export type AncillaryUniquenessGrouping = {
 	uiState?: string | null,
 };
 
+/**  The game was stopped on request: run the post-exit work (Workshop staging cleanup) and reply. */
+export type AppControlAfterGameExit = {
+	requestId: string | null,
+	exitId: number,
+};
+
+export type AppControlAfterGameExitReplyArgs = {
+	exitId: number,
+	/**  The message of the error the cleanup threw; absent on success. */
+	error?: string | null,
+};
+
+export type AppControlEmptyResult = Record<string, never>;
+
+/**  Send `request` to the main window as `appControlRequest`; the renderer answers `appControlResponse`. */
+export type AppControlForward = {
+	requestId: string | null,
+	request: unknown,
+};
+
+export type AppControlForwardReplyArgs = {
+	/**  The renderer's `AppControlResponse`, exactly as it sent it. */
+	response: unknown,
+};
+
+export type AppControlInfoFileArgs = {
+	/**  UTF-16 code units of `<userData>/app-control.json`. */
+	pathUnits: number[],
+	/**  `process.execPath`. */
+	exePath: string,
+};
+
+export type AppControlLaunchBeginArgs = {
+	launchId: number,
+};
+
+export type AppControlLaunchOutcomeArgs = {
+	launchId: number,
+	started: boolean,
+	message?: string | null,
+};
+
+/**  One main.log line: `console.log(text, detail)` (`detail` only when present). */
+export type AppControlLog = {
+	requestId: string | null,
+	text: string,
+	detail?: string | null,
+};
+
+export type AppControlMatched = {
+	/**  Whether the reply matched a pending request. */
+	matched: boolean,
+};
+
+export type AppControlServeArgs = {
+	/**  `\\.\pipe\wh3mm-control-<user>` or `<runtimeDir>/wh3mm-control-<user>.sock` (`endpoint.ts` stays the one source). */
+	endpoint: string,
+	/**  Packaged builds only: record the app path for the CLI after listening. */
+	infoFile?: AppControlInfoFileArgs | null,
+};
+
+export type AppControlServeResult = {
+	/**  False when the endpoint could not be bound (a log event says why). */
+	listening: boolean,
+};
+
+export type AppControlSetStateArgs = {
+	appVersion: string,
+	/**  The main window's renderer reported ready and has not navigated or crashed since. */
+	ready: boolean,
+	controlEnabled: boolean,
+	game: string,
+	/**  `gameToProcessName[game]`. */
+	processName: string,
+	/**  UTF-16 units of the current game's folder, or null when it is not set. */
+	gamePathUnits: number[] | null,
+	isGameRunning: boolean,
+	enabledModCount: number,
+};
+
 export type AssetEditorOpenArgs = {
 	sessionId: string,
 	packInternalPath: string,
@@ -5991,6 +6071,12 @@ export const COMMAND_NAMES = [
   "ancillaries_catalog",
   "ancillaries_detail",
   "ancillary_ability_tooltips",
+  "app_control_after_game_exit_reply",
+  "app_control_forward_reply",
+  "app_control_launch_begin",
+  "app_control_launch_outcome",
+  "app_control_serve",
+  "app_control_set_state",
   "asset_editor_open",
   "asset_host_animation_catalog",
   "asset_host_decision_respond",
@@ -6232,6 +6318,12 @@ export interface Commands {
   ancillariesCatalog(args: AncillariesCatalogArgs, requestId?: string): Promise<AncillariesCatalog>;
   ancillariesDetail(args: AncillariesDetailArgs, requestId?: string): Promise<AncillariesDetailResult>;
   ancillaryAbilityTooltips(args: AncillaryAbilityTooltipsArgs, requestId?: string): Promise<AncillaryAbilityTooltips>;
+  appControlAfterGameExitReply(args: AppControlAfterGameExitReplyArgs, requestId?: string): Promise<AppControlMatched>;
+  appControlForwardReply(args: AppControlForwardReplyArgs, requestId?: string): Promise<AppControlMatched>;
+  appControlLaunchBegin(args: AppControlLaunchBeginArgs, requestId?: string): Promise<AppControlEmptyResult>;
+  appControlLaunchOutcome(args: AppControlLaunchOutcomeArgs, requestId?: string): Promise<AppControlMatched>;
+  appControlServe(args: AppControlServeArgs, requestId?: string): Promise<AppControlServeResult>;
+  appControlSetState(args: AppControlSetStateArgs, requestId?: string): Promise<AppControlEmptyResult>;
   assetEditorOpen(args: AssetEditorOpenArgs, requestId?: string): Promise<AssetEditorOpenResult>;
   assetHostAnimationCatalog(args: AssetHostAnimationCatalogArgs, requestId?: string): Promise<AssetHostCatalogResult>;
   assetHostDecisionRespond(args: AssetHostDecisionRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
@@ -6463,6 +6555,18 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("ancillaries_detail", JSON.stringify(args), requestId)) as AncillariesDetailResult,
   ancillaryAbilityTooltips: async (args, requestId) =>
     JSON.parse(await transport("ancillary_ability_tooltips", JSON.stringify(args), requestId)) as AncillaryAbilityTooltips,
+  appControlAfterGameExitReply: async (args, requestId) =>
+    JSON.parse(await transport("app_control_after_game_exit_reply", JSON.stringify(args), requestId)) as AppControlMatched,
+  appControlForwardReply: async (args, requestId) =>
+    JSON.parse(await transport("app_control_forward_reply", JSON.stringify(args), requestId)) as AppControlMatched,
+  appControlLaunchBegin: async (args, requestId) =>
+    JSON.parse(await transport("app_control_launch_begin", JSON.stringify(args), requestId)) as AppControlEmptyResult,
+  appControlLaunchOutcome: async (args, requestId) =>
+    JSON.parse(await transport("app_control_launch_outcome", JSON.stringify(args), requestId)) as AppControlMatched,
+  appControlServe: async (args, requestId) =>
+    JSON.parse(await transport("app_control_serve", JSON.stringify(args), requestId)) as AppControlServeResult,
+  appControlSetState: async (args, requestId) =>
+    JSON.parse(await transport("app_control_set_state", JSON.stringify(args), requestId)) as AppControlEmptyResult,
   assetEditorOpen: async (args, requestId) =>
     JSON.parse(await transport("asset_editor_open", JSON.stringify(args), requestId)) as AssetEditorOpenResult,
   assetHostAnimationCatalog: async (args, requestId) =>
@@ -6937,6 +7041,9 @@ export const createBufferCommands = (transport: BufferCommandTransport): BufferC
 });
 
 export const EVENT_NAMES = [
+  "app_control_after_game_exit",
+  "app_control_forward",
+  "app_control_log",
   "asset_host_decision_cancelled",
   "asset_host_decision_request",
   "asset_host_line",
@@ -6976,6 +7083,9 @@ export const EVENT_NAMES = [
 ] as const;
 
 export interface BackendEvents {
+  app_control_after_game_exit: AppControlAfterGameExit;
+  app_control_forward: AppControlForward;
+  app_control_log: AppControlLog;
   asset_host_decision_cancelled: AssetHostDecisionCancelled;
   asset_host_decision_request: AssetHostDecisionRequest;
   asset_host_line: AssetHostLine;

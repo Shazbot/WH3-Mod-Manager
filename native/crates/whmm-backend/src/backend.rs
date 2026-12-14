@@ -83,6 +83,8 @@ pub(crate) struct Shared {
     /// Persistent Workshop optimizer scheduler (S23).
     pub(crate) workshop_optimizer_background:
         Arc<crate::workshop_optimizer::background::scheduler::Scheduler>,
+    /// The control server's pushed state and pending round trips (S24-1b).
+    pub(crate) app_control: Arc<crate::app_control::hub::Hub>,
     // App state / more caches / open packs go here.
 }
 
@@ -146,6 +148,7 @@ impl Backend {
                 workshop_background: Default::default(),
                 workshop_staging_progress: Default::default(),
                 workshop_optimizer_background: Arc::default(),
+                app_control: Arc::default(),
             }),
         }
     }
