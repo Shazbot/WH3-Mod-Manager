@@ -1019,6 +1019,39 @@ export type BuildingsUpgradeEdge = {
 	isImplicit: boolean,
 };
 
+export type CampaignLoadFailed = {
+	/**  Always `false`. */
+	measured: boolean,
+	reason: string,
+};
+
+export type CampaignLoadMeasured = {
+	/**  Always `true`. */
+	measured: boolean,
+	seconds: number | null,
+	scriptLog: string,
+};
+
+/**  `AppControlCampaignLoad`. */
+export type CampaignLoadResult = CampaignLoadMeasured | CampaignLoadFailed;
+
+export type CampaignLoadSetGameRunningArgs = {
+	running: boolean,
+};
+
+export type CampaignLoadSetGameRunningResult = Record<string, never>;
+
+export type CampaignLoadWaitArgs = {
+	gamePathUnits: number[],
+	/**  Only script logs modified at or after this time (epoch ms) are read. */
+	sinceMs: number | null,
+	/**  Default 10 minutes; a non-finite value falls back to it and anything above 7 days is capped. */
+	timeoutMs?: number | null,
+	pollIntervalMs?: number | null,
+	/**  How long the game may look stopped before giving up (default 5 s). */
+	exitGraceMs?: number | null,
+};
+
 export type CampaignSaveReadArgs = {
 	filePath: string,
 	/**  The signature of the Buildings model to take the slot-template resources from; absent reads without them. */
@@ -1650,6 +1683,12 @@ export type EsfMapTiming = {
 	ms: number | null,
 };
 
+/**  The two places a destination can already be taken, kept apart so the modal can say which. */
+export type ExistingPackFilePaths = {
+	pack: string[],
+	unsaved: string[],
+};
+
 export type ExplosionData = {
 	key: string,
 	totalDamage?: number | null,
@@ -1875,9 +1914,45 @@ export type GameLogCountErrorsResult = {
 	scannedBytes: number | null,
 };
 
+export type GameLogEnvironment = "frontend" | "campaign" | "battle";
+
 export type GameLogErrorCountState = {
 	errors: number | null,
 	linesSinceMatch: number | null,
+};
+
+export type GameLogFileNameArgs = {
+	names: string[],
+};
+
+export type GameLogFileNameResult = {
+	/**  One flag per name, in order. */
+	isGameLogFileName: boolean[],
+};
+
+export type GameLogFindLatestArgs = {
+	gamePathUnits: number[],
+};
+
+export type GameLogFindLatestResult = {
+	/**  `null` when the folder has no script log. */
+	path: string | null,
+};
+
+export type GameLogInfo = {
+	name: string,
+	path: string,
+	size: number | null,
+	mtimeMs: number | null,
+	/**  Local time parsed from a `script_log_DDMMYY_HHMM` filename, as epoch ms. */
+	parsedDate?: number | null,
+	isScriptLog: boolean,
+	/**  Script environment from the log's lib_header line; absent until the game writes it. */
+	environment?: GameLogEnvironment | null,
+};
+
+export type GameLogListArgs = {
+	gamePathUnits: number[],
 };
 
 export type GameLogReadTailArgs = {
@@ -2329,6 +2404,33 @@ export type ModScanResult = {
 	/**  Manifest tokens in file order, including non-pack tokens. The adapter applies the existing `.pack` filter. */
 	vanillaPackNames: string[],
 	records: ModScanRecord[],
+};
+
+export type ModdingEnabledMod = {
+	name: string,
+	pathUnits: number[],
+};
+
+export type ModdingFolderPackView = {
+	folderPath: string,
+	packName: string,
+	packPath: string,
+	/**  Index into `enabledMods` of the mod that was appended to. */
+	sourceModIndex?: number | null,
+};
+
+export type ModdingFolderPacksArgs = {
+	moddingPathUnits: number[],
+	outputPathUnits: number[],
+	/**  The pack game id (`wh3`, `wh2`, ...), also the game of the packs written. */
+	game: string,
+	enabledMods: ModdingEnabledMod[],
+	/**  `schema_<game>.json.zst`, needed only when a folder holds an RPFM TSV. */
+	schemaPath?: string | null,
+};
+
+export type ModdingFolderPacksResult = {
+	packs: ModdingFolderPackView[],
 };
 
 export type ModdingPackCopy = {
@@ -2890,6 +2992,38 @@ export type PackHeadersScanResult = {
 	cacheHits: number,
 };
 
+export type PackImportConflict = "pack" | "unsaved";
+
+export type PackImportItem = {
+	diskPath: string,
+	packFilePath: string,
+	isRpfmTsv: boolean,
+	conflictsWith?: PackImportConflict | null,
+};
+
+export type PackImportPlan = {
+	items: PackImportItem[],
+	errors: PackImportPlanError[],
+};
+
+export type PackImportPlanArgs = {
+	sources: PackImportSource[],
+	targetFolder: string,
+	existingPackFilePaths: ExistingPackFilePaths,
+};
+
+export type PackImportPlanError = {
+	diskPath: string,
+	message: string,
+};
+
+export type PackImportSource = {
+	path: string,
+	kind: PackImportSourceKind,
+};
+
+export type PackImportSourceKind = "file" | "folder";
+
 export type PackIndexIdentityArgs = {
 	game: string,
 	dataFolder: string,
@@ -3293,6 +3427,43 @@ export type RigidModelResult = {
 	excerpt: string,
 	matchStartInExcerpt: number,
 	matchEndInExcerpt: number,
+};
+
+export type RpfmTsvConvertArgs = {
+	contents: string,
+	fallbackPackedFileName: string,
+	/**  The disk path of the TSV, used in error messages. */
+	sourcePath: string,
+	/**  `schema_<game>.json.zst`. */
+	schemaPath: string,
+};
+
+export type RpfmTsvConvertResult = {
+	/**  `null` when the file is not an RPFM TSV (the caller imports it as a plain file). */
+	converted: RpfmTsvConverted | null,
+};
+
+export type RpfmTsvConverted = {
+	name: string,
+	version: number | null,
+	/**  The serialized DB or Loc table. */
+	tableBytes: number[],
+};
+
+export type RpfmTsvMetadataArgs = {
+	line: string,
+	fallbackPackedFileName: string,
+};
+
+export type RpfmTsvMetadataResult = {
+	/**  `null` when the line is not RPFM metadata. */
+	metadata: RpfmTsvMetadataView | null,
+};
+
+export type RpfmTsvMetadataView = {
+	tableName: string,
+	version: number | null,
+	packedFileName: string,
 };
 
 export type RunArgs = {
@@ -5842,6 +6013,8 @@ export const COMMAND_NAMES = [
   "buildings_catalog",
   "buildings_region_view",
   "buildings_slot_template_resources",
+  "campaign_load_set_game_running",
+  "campaign_load_wait",
   "campaign_save_read",
   "campaign_save_write",
   "compat_check",
@@ -5866,6 +6039,9 @@ export const COMMAND_NAMES = [
   "flows_onnx_probe",
   "flows_run_launch",
   "game_log_count_errors",
+  "game_log_find_latest_script",
+  "game_log_is_file_name",
+  "game_log_list",
   "game_log_read_tail",
   "game_log_tail_start",
   "github_app_update_check",
@@ -5902,6 +6078,7 @@ export const COMMAND_NAMES = [
   "mod_files_stat_kinds",
   "mod_files_symlink",
   "mod_scan",
+  "modding_folder_packs_create",
   "native_patches_decode_entry",
   "native_patches_discard",
   "native_patches_inspect_plan",
@@ -5918,6 +6095,7 @@ export const COMMAND_NAMES = [
   "pack_files_list",
   "pack_headers_invalidate",
   "pack_headers_scan",
+  "pack_import_plan",
   "pack_invalidate",
   "pack_open",
   "pack_read_file",
@@ -5929,6 +6107,8 @@ export const COMMAND_NAMES = [
   "pack_view",
   "pack_write_committed_flow",
   "pack_write_generated",
+  "rpfm_tsv_convert",
+  "rpfm_tsv_metadata",
   "schema_db_versions",
   "shell_open",
   "skills_build",
@@ -6071,6 +6251,8 @@ export interface Commands {
   buildingsCatalog(args: BuildingsCatalogArgs, requestId?: string): Promise<BuildingsCatalog>;
   buildingsRegionView(args: BuildingsRegionViewArgs, requestId?: string): Promise<BuildingsRegionViewResult>;
   buildingsSlotTemplateResources(args: BuildingsSlotTemplateResourcesArgs, requestId?: string): Promise<BuildingsSlotTemplateResourcesResult>;
+  campaignLoadSetGameRunning(args: CampaignLoadSetGameRunningArgs, requestId?: string): Promise<CampaignLoadSetGameRunningResult>;
+  campaignLoadWait(args: CampaignLoadWaitArgs, requestId?: string): Promise<CampaignLoadResult>;
   campaignSaveRead(args: CampaignSaveReadArgs, requestId?: string): Promise<CampaignSaveReadResult>;
   campaignSaveWrite(args: CampaignSaveWriteArgs, requestId?: string): Promise<CampaignSaveWriteResult>;
   compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
@@ -6095,6 +6277,9 @@ export interface Commands {
   flowsOnnxProbe(args: FlowsOnnxProbeArgs, requestId?: string): Promise<FlowsOnnxProbeResult>;
   flowsRunLaunch(args: FlowsRunLaunchArgs, requestId?: string): Promise<FlowsRunLaunchResult>;
   gameLogCountErrors(args: GameLogCountErrorsArgs, requestId?: string): Promise<GameLogCountErrorsResult>;
+  gameLogFindLatestScript(args: GameLogFindLatestArgs, requestId?: string): Promise<GameLogFindLatestResult>;
+  gameLogIsFileName(args: GameLogFileNameArgs, requestId?: string): Promise<GameLogFileNameResult>;
+  gameLogList(args: GameLogListArgs, requestId?: string): Promise<GameLogInfo[]>;
   gameLogReadTail(args: GameLogReadTailArgs, requestId?: string): Promise<GameLogReadTailResult>;
   gameLogTailStart(args: GameLogTailStartArgs, requestId?: string): Promise<GameLogTailStartResult>;
   githubAppUpdateCheck(args: GithubAppUpdateCheckArgs, requestId?: string): Promise<GithubAppUpdateCheckResult>;
@@ -6131,6 +6316,7 @@ export interface Commands {
   modFilesStatKinds(args: ModFileStatKindsArgs, requestId?: string): Promise<ModFileStatKindsResult>;
   modFilesSymlink(args: ModFileSymlinkArgs, requestId?: string): Promise<ModFileActionResult>;
   modScan(args: ModScanArgs, requestId?: string): Promise<ModScanResult>;
+  moddingFolderPacksCreate(args: ModdingFolderPacksArgs, requestId?: string): Promise<ModdingFolderPacksResult>;
   nativePatchesDecodeEntry(args: NativePatchesDecodeEntryArgs, requestId?: string): Promise<NativePatchesDecodeEntryResult>;
   nativePatchesDiscard(args: NativePatchesDiscardArgs, requestId?: string): Promise<NativePatchesDiscardResult>;
   nativePatchesInspectPlan(args: NativePatchesInspectPlanArgs, requestId?: string): Promise<NativePatchesInspectPlanResult>;
@@ -6147,6 +6333,7 @@ export interface Commands {
   packFilesList(args: PackFilesListArgs, requestId?: string): Promise<string[]>;
   packHeadersInvalidate(args: PackHeadersInvalidateArgs, requestId?: string): Promise<number>;
   packHeadersScan(args: PackHeadersScanArgs, requestId?: string): Promise<PackHeadersScanResult>;
+  packImportPlan(args: PackImportPlanArgs, requestId?: string): Promise<PackImportPlan>;
   packInvalidate(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
   packOpen(args: PackOpenArgs, requestId?: string): Promise<PackOpenResult>;
   packReadFile(args: PackReadFileArgs, requestId?: string): Promise<PackReadFileResult>;
@@ -6158,6 +6345,8 @@ export interface Commands {
   packView(args: PackViewArgs, requestId?: string): Promise<PackViewJson>;
   packWriteCommittedFlow(args: PackWriteCommittedFlowArgs, requestId?: string): Promise<PackWriteCommittedFlowResult>;
   packWriteGenerated(args: PackWriteGeneratedArgs, requestId?: string): Promise<PackCreateEmptyResult>;
+  rpfmTsvConvert(args: RpfmTsvConvertArgs, requestId?: string): Promise<RpfmTsvConvertResult>;
+  rpfmTsvMetadata(args: RpfmTsvMetadataArgs, requestId?: string): Promise<RpfmTsvMetadataResult>;
   schemaDbVersions(args: SchemaDbVersionsArgs, requestId?: string): Promise<SchemaDbVersionsResult>;
   shellOpen(args: ShellOpenArgs, requestId?: string): Promise<ShellOpenResult>;
   skillsBuild(args: SkillsBuildArgs, requestId?: string): Promise<SkillsBuildResult>;
@@ -6312,6 +6501,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("buildings_region_view", JSON.stringify(args), requestId)) as BuildingsRegionViewResult,
   buildingsSlotTemplateResources: async (args, requestId) =>
     JSON.parse(await transport("buildings_slot_template_resources", JSON.stringify(args), requestId)) as BuildingsSlotTemplateResourcesResult,
+  campaignLoadSetGameRunning: async (args, requestId) =>
+    JSON.parse(await transport("campaign_load_set_game_running", JSON.stringify(args), requestId)) as CampaignLoadSetGameRunningResult,
+  campaignLoadWait: async (args, requestId) =>
+    JSON.parse(await transport("campaign_load_wait", JSON.stringify(args), requestId)) as CampaignLoadResult,
   campaignSaveRead: async (args, requestId) =>
     JSON.parse(await transport("campaign_save_read", JSON.stringify(args), requestId)) as CampaignSaveReadResult,
   campaignSaveWrite: async (args, requestId) =>
@@ -6360,6 +6553,12 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("flows_run_launch", JSON.stringify(args), requestId)) as FlowsRunLaunchResult,
   gameLogCountErrors: async (args, requestId) =>
     JSON.parse(await transport("game_log_count_errors", JSON.stringify(args), requestId)) as GameLogCountErrorsResult,
+  gameLogFindLatestScript: async (args, requestId) =>
+    JSON.parse(await transport("game_log_find_latest_script", JSON.stringify(args), requestId)) as GameLogFindLatestResult,
+  gameLogIsFileName: async (args, requestId) =>
+    JSON.parse(await transport("game_log_is_file_name", JSON.stringify(args), requestId)) as GameLogFileNameResult,
+  gameLogList: async (args, requestId) =>
+    JSON.parse(await transport("game_log_list", JSON.stringify(args), requestId)) as GameLogInfo[],
   gameLogReadTail: async (args, requestId) =>
     JSON.parse(await transport("game_log_read_tail", JSON.stringify(args), requestId)) as GameLogReadTailResult,
   gameLogTailStart: async (args, requestId) =>
@@ -6432,6 +6631,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("mod_files_symlink", JSON.stringify(args), requestId)) as ModFileActionResult,
   modScan: async (args, requestId) =>
     JSON.parse(await transport("mod_scan", JSON.stringify(args), requestId)) as ModScanResult,
+  moddingFolderPacksCreate: async (args, requestId) =>
+    JSON.parse(await transport("modding_folder_packs_create", JSON.stringify(args), requestId)) as ModdingFolderPacksResult,
   nativePatchesDecodeEntry: async (args, requestId) =>
     JSON.parse(await transport("native_patches_decode_entry", JSON.stringify(args), requestId)) as NativePatchesDecodeEntryResult,
   nativePatchesDiscard: async (args, requestId) =>
@@ -6464,6 +6665,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("pack_headers_invalidate", JSON.stringify(args), requestId)) as number,
   packHeadersScan: async (args, requestId) =>
     JSON.parse(await transport("pack_headers_scan", JSON.stringify(args), requestId)) as PackHeadersScanResult,
+  packImportPlan: async (args, requestId) =>
+    JSON.parse(await transport("pack_import_plan", JSON.stringify(args), requestId)) as PackImportPlan,
   packInvalidate: async (args, requestId) =>
     JSON.parse(await transport("pack_invalidate", JSON.stringify(args), requestId)) as PackClosed,
   packOpen: async (args, requestId) =>
@@ -6486,6 +6689,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("pack_write_committed_flow", JSON.stringify(args), requestId)) as PackWriteCommittedFlowResult,
   packWriteGenerated: async (args, requestId) =>
     JSON.parse(await transport("pack_write_generated", JSON.stringify(args), requestId)) as PackCreateEmptyResult,
+  rpfmTsvConvert: async (args, requestId) =>
+    JSON.parse(await transport("rpfm_tsv_convert", JSON.stringify(args), requestId)) as RpfmTsvConvertResult,
+  rpfmTsvMetadata: async (args, requestId) =>
+    JSON.parse(await transport("rpfm_tsv_metadata", JSON.stringify(args), requestId)) as RpfmTsvMetadataResult,
   schemaDbVersions: async (args, requestId) =>
     JSON.parse(await transport("schema_db_versions", JSON.stringify(args), requestId)) as SchemaDbVersionsResult,
   shellOpen: async (args, requestId) =>

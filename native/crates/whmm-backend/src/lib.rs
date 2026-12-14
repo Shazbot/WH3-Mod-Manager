@@ -28,11 +28,17 @@ mod file_identity;
 mod flows;
 pub mod game_paths;
 pub mod game_logs;
+mod game_log_list;
+mod campaign_load;
+mod rpfm_tsv;
+mod pack_import_plan;
+mod modding_packs;
 mod http_lookup;
 pub mod events;
 pub mod log_bridge;
 mod launch_io;
 mod launch_packs;
+mod node_fs_error;
 mod native_patch_handles;
 mod native_patch_templates;
 mod native_patches;
@@ -72,6 +78,8 @@ pub use events::{BackendEvent, EventSink, NullSink};
 pub use log_bridge::LogSink;
 pub use registry::{Command, CommandSignature};
 
+#[cfg(test)]
+mod s24_test_support;
 #[cfg(test)]
 mod campaign_save_tests;
 #[cfg(test)]
