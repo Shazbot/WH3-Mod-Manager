@@ -126,8 +126,9 @@ fn loc_version() -> TsvVersion {
 struct RawField {
     name: String,
     field_type: String,
+    /// The bundled schemas carry `null` for most columns; the TypeScript read that as "".
     #[serde(default)]
-    default_value: String,
+    default_value: Option<String>,
     #[serde(default)]
     is_key: bool,
 }
@@ -179,7 +180,7 @@ impl TsvSchema {
                     .map(|field| TsvField {
                         name: field.name,
                         field_type: FieldType::from_name(&field.field_type),
-                        default_value: field.default_value,
+                        default_value: field.default_value.unwrap_or_default(),
                         is_key: field.is_key,
                     })
                     .collect(),

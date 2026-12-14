@@ -184,3 +184,21 @@ fn convert_command_reports_not_a_tsv_and_errors() {
         .unwrap();
     assert_eq!(serde_json::from_str::<Value>(&metadata).unwrap()["metadata"]["packedFileName"], "a\\B");
 }
+
+/// The bundled `schema_wh3.json.zst` holds `"default_value": null` for most columns (1738 of 1745 tables); the
+/// conversion must treat that as an empty default, not a schema error.
+#[test]
+fn null_default_values_in_the_schema_mean_an_empty_default() {
+    let schema = TsvSchema::from_json_bytes(
+        json!({ "definitions": { "example_tables": [{ "version": 1, "fields": [
+            { "name": "key", "field_type": "StringU8", "default_value": null, "is_key": true },
+            { "name": "amount", "field_type": "I32", "default_value": null, "is_key": false },
+        ] }] } })
+        .to_string()
+        .as_bytes(),
+    )
+    .unwrap();
+    let version = schema.find("example_tables", 1).unwrap().unwrap();
+    assert_eq!(version.fields.len(), 2);
+    assert!(version.fields.iter().all(|field| field.default_value.is_empty()));
+}

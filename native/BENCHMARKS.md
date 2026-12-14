@@ -852,3 +852,16 @@ Windows Node v24.14.0 loaded the release addon with SHA-256 `ce1ba2371ee8dbb486a
 Prepare and plan time includes session prepare and each plan call. Optimize now time spans the scheduler request, with asynchronous report writes drained outside the measurement. Each result is the median of seven samples after one warm-up.
 
 Report medians use 20 operations at each size. The S22 save row times the TypeScript store directly. The S23 row includes the launch-report command, per-mod log formatting, events, and the atomic write. The S23 load timer includes native validation and transport of the raw JSON text. Report handling and its command boundary differ across those columns. These are isolated harness observations.
+
+## S24: app control, game logs, pack import and modding packs
+
+Windows Node v24.14.0 loaded the release addon with SHA-256 `1fb4bfb1b92342e034193936a66db74584f7c3b5c7a56ffb67c84752e4eb7e25`. The TypeScript column ran the pre-S24 modules from a temporary worktree at `16323b7c` with the same synthetic inputs, in the same process shape (adapter-level for Rust, so the Rust rows include JSON transport). Each result is the median of seven samples after one warm-up; raw samples are in `3-bench.json` and the scripts in `s24/3-harness/` (`bench.ts`, `bench-old.ts`).
+
+| Operation | Input | TypeScript (ms) | Rust release (ms) |
+| --- | --- | ---: | ---: |
+| `game_log_list` | 200 script logs of about 4 KB plus `lua_mod_log.txt` | 5.7 | 8.0 |
+| `pack_import_plan` | folder of 2,000 files (40 directories, 5 percent TSV) | 72.5 | 20.1 |
+| `rpfm_tsv_convert` | 40,000 rows, 1.68 MB TSV, `unit_variants_tables` v5 from the bundled schema | 307.0 | 85.7 |
+| `modding_folder_packs_create` | 20 folders of 101 files, 20 small TSVs | 1,006.5 | 265.5 |
+
+The TypeScript conversion row includes `serializePackFileDataToBuffer`; Rust returns the serialized table bytes directly (both gave 1,839,473 bytes). `game_log_list` is the one row where Rust is slower: both sides read the first 8 KB of each log, and Rust pays an extra command round trip (JSON args and result) for a result that takes a few milliseconds either way; the difference was not investigated further because listing is not a hot path. The app-control pipe is not benchmarked: a status round trip over the real pipe with the dist CLI is dominated by starting the CLI process. These are isolated harness observations on one machine.
