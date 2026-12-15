@@ -104,7 +104,7 @@ window.api = createTauriApi(
     onUnavailable,
     listenChannel,
     listenersReady,
-    commands: { appSendApiExists: () => commands.appSendApiExists() },
+    commands,
     onError: (message) => errors.push(message),
   },
   {

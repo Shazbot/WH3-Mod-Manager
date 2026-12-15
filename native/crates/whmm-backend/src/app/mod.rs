@@ -1,18 +1,33 @@
-//! The app shell state (T1): platform facts, the versioned `AppState`, the app log file and the game-running poll.
-//! Shells call [`AppApi`] (`Backend::app()`); Electron also reaches it through the `app_*` backend commands and the two
-//! synchronous napi functions of `whmm-node`.
+//! The app shell state (T1): platform facts, the versioned `AppState`, the app log file, the game-running poll and the
+//! config/game flows of the main window. Shells call [`AppApi`] (`Backend::app()`); Electron also reaches it through the
+//! `app_*` backend commands and the synchronous napi functions of `whmm-node`.
 pub mod commands;
+pub mod config;
+mod config_store;
+mod folders;
+pub mod game;
+pub mod games;
+mod hooks;
+pub mod lang;
 pub mod log;
 pub mod platform;
 mod poll;
 pub mod state;
 
+#[cfg(test)]
+mod config_golden_tests;
+#[cfg(test)]
+mod game_tests;
+
 use std::sync::Arc;
+
+use whmm_core::json::{Json, JsonObject};
 
 use crate::backend::Backend;
 use crate::error::CommandError;
 use crate::log_bridge::LogSink;
-pub use state::{AppStateDelta, PlatformFacts};
+pub use folders::{find_steam_app_location, find_steam_install_path, steam_install_candidates, SteamAppLocation};
+pub use state::{mirrored_field_names, AppStateDelta, PlatformFacts};
 
 pub(crate) use state::AppState;
 
@@ -27,50 +42,184 @@ impl Backend {
     }
 }
 
+fn state(backend: &Backend) -> &Arc<AppState> {
+    &backend.shared.app
+}
+
+fn delta_text(delta: &AppStateDelta) -> String {
+    delta.to_json_string()
+}
+
+fn invalid(message: impl Into<String>) -> CommandError {
+    CommandError::invalid_args(message)
+}
+
 impl AppApi<'_> {
+    fn state(&self) -> &Arc<AppState> {
+        state(self.backend)
+    }
+
     /// Records the platform facts and returns the snapshot JSON (`{ version, changes }`). Once per process, first thing.
     pub fn state_init(&self, facts: PlatformFacts) -> Result<String, CommandError> {
-        let snapshot = self.backend.shared.app.init(facts)?;
-        serde_json::to_string(&snapshot).map_err(|e| CommandError::internal(e.to_string()))
+        let snapshot = self.state().init(facts)?;
+        Ok(delta_text(&snapshot))
     }
 
     /// [`Self::state_init`] from the facts JSON (the napi entry).
     pub fn state_init_json(&self, facts_json: &str) -> Result<String, CommandError> {
-        let facts: PlatformFacts = serde_json::from_str(facts_json)
-            .map_err(|e| CommandError::invalid_args(format!("invalid platform facts: {e}")))?;
+        let facts: PlatformFacts = serde_json::from_str(facts_json).map_err(|e| invalid(format!("invalid platform facts: {e}")))?;
         self.state_init(facts)
     }
 
     /// `sendApiExists`: start-up facts to the main window and the game poll (needs a tokio runtime).
     pub fn send_api_exists(&self) -> Result<(), CommandError> {
-        self.backend.shared.app.send_api_exists()?;
+        self.state().send_api_exists()?;
         poll::start(self.backend)
     }
 
     pub fn renderer_main_mounted(&self) {
-        self.backend.shared.app.renderer_main_mounted();
+        self.state().renderer_main_mounted();
     }
 
     /// Writes one log record (`level` is an electron-log level, `at_ms` the epoch milliseconds of the call).
     pub fn log_write(&self, level: &str, at_ms: i64, text: &str) {
-        if let Some(log) = self.backend.shared.app.log() {
+        if let Some(log) = self.state().log() {
             log.write(level, at_ms, text);
         }
     }
 
     pub fn log_write_now(&self, level: &str, text: &str) {
-        if let Some(log) = self.backend.shared.app.log() {
+        if let Some(log) = self.state().log() {
             log.write_now(level, text);
         }
     }
 
     pub fn log_path(&self) -> Option<std::path::PathBuf> {
-        self.backend.shared.app.log().map(|log| log.path().to_path_buf())
+        self.state().log().map(|log| log.path().to_path_buf())
     }
 
     /// A `log` bridge sink that writes the app log file (the Tauri shell installs it; Electron routes through `console`).
     pub fn log_sink(&self) -> Arc<dyn LogSink> {
         Arc::new(FileLogSink { backend: self.backend.clone() })
+    }
+
+    // ---- State access ----------------------------------------------------------------------------------------
+
+    /// The fields that changed after version `since` (`{ version, changes }`): what a caller needs to catch up.
+    pub fn changes_since(&self, since: u64) -> String {
+        delta_text(&self.state().changes_since(since))
+    }
+
+    /// `saveConfig` on the calling thread. Applies the payload, queues the file write and returns the delta since `since`.
+    pub fn save_config_sync(&self, payload_json: &str, since: u64) -> Result<String, CommandError> {
+        self.state().save_config_sync(payload_json, since).map(|delta| delta_text(&delta)).map_err(invalid)
+    }
+
+    pub async fn read_config(&self) {
+        self.state().read_app_config().await;
+    }
+
+    pub async fn request_game_change(&self, game: &str, payload_json: &str) -> Result<(), CommandError> {
+        self.state().request_game_change(game, payload_json).await.map_err(invalid)
+    }
+
+    pub fn request_language_change(&self, language: &str) {
+        self.state().request_language_change(language);
+    }
+
+    pub fn sync_features_for_modders(&self, enabled: bool) {
+        self.state().sync_features_for_modders(enabled);
+    }
+
+    pub fn sync_modders_prefix(&self, prefix: &str) {
+        self.state().sync_modders_prefix(prefix);
+    }
+
+    pub fn sync_tree_display_modes(&self, skills: &str, technology: &str) {
+        self.state().sync_tree_display_modes(skills, technology);
+    }
+
+    pub fn set_skills_view_options(&self, options_json: &str) -> Result<(), CommandError> {
+        match Json::parse(options_json) {
+            Ok(Json::Obj(options)) => {
+                self.state().set_skills_view_options(&options);
+                Ok(())
+            }
+            _ => Err(invalid("the skills view options must be an object")),
+        }
+    }
+
+    pub fn add_recent_pack_path(&self, pack_path: &str, known_vanilla_names: &[String]) -> bool {
+        self.state().add_recent_pack_path(pack_path, known_vanilla_names)
+    }
+
+    pub fn set_vanilla_pack_names(&self, names: Vec<String>) {
+        self.state().set_vanilla_pack_names(names);
+    }
+
+    pub async fn set_content_folder(&self, game: Option<&str>, path: &str) {
+        self.state().set_content_folder(game, path).await;
+    }
+
+    pub async fn set_game_folder(&self, game: Option<&str>, path: &str) {
+        self.state().set_game_folder(game, path).await;
+    }
+
+    pub async fn update_custom_mod_sources(&self, data_json: &str) -> Result<String, CommandError> {
+        let data = Json::parse(data_json).map_err(|e| invalid(format!("invalid custom mod sources: {e}")))?;
+        Ok(self.state().update_custom_mod_sources(&data).await.to_json_string())
+    }
+
+    pub fn validate_custom_mod_folders(&self, game: &str, folders_json: &str) -> Result<Option<String>, CommandError> {
+        match Json::parse(folders_json) {
+            Ok(Json::Arr(folders)) => Ok(self.state().validate_custom_mod_folders(game, &folders)),
+            _ => Err(invalid("the custom mod folders must be a list")),
+        }
+    }
+
+    pub fn add_custom_mod_folder(&self, game: &str, id: &str, path: &str) -> String {
+        self.state().add_custom_mod_folder(game, id, path).to_json_string()
+    }
+
+    pub fn custom_mod_folder_statuses(&self, paths: &[String]) -> String {
+        AppState::custom_mod_folder_statuses(paths).to_json_string()
+    }
+
+    /// The current game's data folder (`getDataFolder`).
+    pub fn data_folder(&self) -> Option<String> {
+        let game = self.state().current_game();
+        self.state().read(|inner| {
+            inner.fields.get("gamesToGameFolderPaths").and_then(|all| all.get(&game)).and_then(|paths| paths.get("dataFolder")).and_then(Json::as_str).map(str::to_owned)
+        })
+    }
+
+    /// `getSteamAppsFolder`: the `steamapps` folder of a game (remembered).
+    pub async fn steam_apps_folder(&self, game: &str) -> Option<String> {
+        self.state().steam_apps_folder(game).await
+    }
+
+    /// `getFolderPaths`: discovers `game`'s folders from Steam and returns them (`{}` when not found).
+    pub async fn discover_game_folders(&self, game: &str) -> String {
+        self.state().get_folder_paths(game).await;
+        let paths: JsonObject = self.state().read(|inner| {
+            inner.fields.get("gamesToGameFolderPaths").and_then(|all| all.get(game)).and_then(Json::as_obj).cloned().unwrap_or_default()
+        });
+        Json::Obj(paths).to_json_string()
+    }
+
+    /// The test seam of `app_test_boot`.
+    pub(crate) fn test_boot(&self, user_data_dir: &str, fields: &JsonObject) -> Result<String, CommandError> {
+        self.state().test_boot(user_data_dir, fields).map(|delta| delta_text(&delta))
+    }
+
+    /// TypeScript answers a hook request.
+    pub fn hook_done(&self, id: u64) {
+        self.state().hooks.done(id);
+    }
+
+    /// `flushAppConfigWrites` (blocking): waits for the pending config write.
+    pub fn flush_config_writes(&self) {
+        self.state().config_io.flush(self.state());
     }
 }
 

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-request-game-change"
+description = "Enables the app_request_game_change command without any pre-configured scope."
+commands.allow = ["app_request_game_change"]
+
+[[permission]]
+identifier = "deny-app-request-game-change"
+description = "Denies the app_request_game_change command without any pre-configured scope."
+commands.deny = ["app_request_game_change"]

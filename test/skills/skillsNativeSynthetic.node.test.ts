@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildSkillsWorld } from "../helpers/skillsWorld";
 import { DBNameToDBVersions, initializeAllSchemaForGame } from "../../src/schema";
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
+import { asWritable } from "../helpers/writableAppData";
 
 const state = vi.hoisted(() => ({
   userData: "",
@@ -105,8 +106,8 @@ const loadFresh = async (userData: string, dataFolder: string): Promise<Loaded> 
   const { default: appData } = await import("../../src/appData");
   const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
   await (await import("../../src/schema")).initializeAllSchemaForGame("wh3");
-  appData.currentGame = "wh3";
-  appData.currentLanguage = "en" as never;
+  asWritable(appData).currentGame = "wh3";
+  asWritable(appData).currentLanguage = "en" as never;
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: path.dirname(dataFolder),
     dataFolder,

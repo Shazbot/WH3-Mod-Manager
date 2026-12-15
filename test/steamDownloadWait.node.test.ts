@@ -31,11 +31,12 @@ import {
   waitForModDownloads,
   type SteamDownloadWaitNativeCommands,
 } from "../src/steamDownloadWait";
+import { writableAppData } from "./helpers/writableAppData";
 
 let content: string;
 
 const setGame = (game: "wh3" | "wh2", folder: string) => {
-  appData.currentGame = game;
+  writableAppData().currentGame = game;
   appData.gamesToGameFolderPaths[game] = { ...appData.gamesToGameFolderPaths[game], contentFolder: folder } as never;
 };
 

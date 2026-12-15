@@ -24,6 +24,7 @@ import {
   parseUnitPainterProjectManifest,
   UNIT_PAINTER_PROJECT_MANIFEST_PATH,
 } from "../src/visuals/unitPainterPack";
+import { writableAppData } from "./helpers/writableAppData";
 
 const tempDirectories: string[] = [];
 
@@ -105,7 +106,7 @@ describe("unit painter pack staging", () => {
     const packFiles = await buildUnitPainterPackFiles(generated, [vmdPath, wsModelPath, texturePath], vmdPath);
 
     const previousGame = appData.currentGame;
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     try {
       await writePack(packFiles, packPath);
       const saved = await readPack(packPath, { skipParsingTables: true, skipSorting: true });
@@ -114,7 +115,7 @@ describe("unit painter pack staging", () => {
       );
       expect(saved.packedFiles.some((file) => file.name === vmdPath)).toBe(true);
     } finally {
-      appData.currentGame = previousGame;
+      writableAppData().currentGame = previousGame;
     }
   });
 
@@ -233,7 +234,7 @@ describe("unit painter pack staging", () => {
 
     const storedTexture = manifest.layers[1].textures[0];
     const previousGame = appData.currentGame;
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     try {
       await writePack(projectFiles, packPath);
       const saved = await readPack(packPath, {
@@ -251,7 +252,7 @@ describe("unit painter pack staging", () => {
       expect(decoded[UNIT_PAINTER_PROJECT_TILE_BYTES + 4]).toBe(77);
       expect(decoded[UNIT_PAINTER_PROJECT_TILE_BYTES + 7]).toBe(255);
     } finally {
-      appData.currentGame = previousGame;
+      writableAppData().currentGame = previousGame;
     }
   });
 

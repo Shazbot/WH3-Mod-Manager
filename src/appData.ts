@@ -1,6 +1,6 @@
 import { Pack, PackCollisions, PackedFile } from "./packFileTypes";
 import { SupportedGames, supportedGames, SupportedLanguage } from "./supportedGames";
-import { emptyGameConfig } from "./config/migrateAppConfig";
+import { emptyGameConfig } from "./config/emptyGameConfig";
 import type { DegradedState } from "./utility/degradedHandle";
 
 /**
@@ -13,6 +13,34 @@ export interface MirroredAppData {
   isAdmin: boolean;
   canCreateSymbolicLinks: boolean;
   isWH3Running: boolean;
+  gamesToGameFolderPaths: Record<string, GameFolderPaths>;
+  gamesToSteamAppsFolderPaths: Record<string, string>;
+  isFeaturesForModdersEnabled: boolean;
+  moddersPrefix: string;
+  isRigidModelV2CompressionEnabled: boolean;
+  compressModsOnUpload: boolean;
+  isShowingSkillNodeSetNames: boolean;
+  isShowingSkillsRankPanel: boolean;
+  isShowingSkillDbKeys: boolean;
+  hideRepeatedKeyPrefixes: boolean;
+  isGroupingSkillSetsByCulture: boolean;
+  isShowingHiddenSkills: boolean;
+  isShowingHiddenModifiersInsideSkills: boolean;
+  isCheckingSkillRequirements: boolean;
+  skillTreesDisplayMode: TreeDisplayMode;
+  technologyTreesDisplayMode: TreeDisplayMode;
+  recentPackPaths: string[];
+  loadOrderRules: LoadOrderRule[];
+  disabledModLoadOrderRules: string[];
+  loadOrderRuleDisabledPacks: string[];
+  currentGame: SupportedGames;
+  gameToConfig: Record<SupportedGames, GameConfig>;
+  isUsingEnglishLocalizations: boolean;
+  isChangingGameProcessPriority: boolean;
+  isAppControlEnabled: boolean;
+  isCompatCheckingVanillaPacks: boolean;
+  /** Never null once Rust initialised the state (it starts from the OS language). */
+  currentLanguage?: SupportedLanguage;
 }
 
 type AppData = OwnedAppData & Readonly<MirroredAppData>;
@@ -35,34 +63,13 @@ interface OwnedAppData {
   // gamePaths: Record<string, string>;
   // contentFolders: Record<string, string>;
   // dataFolders: Record<string, string>;
-  gamesToGameFolderPaths: Record<string, GameFolderPaths>;
-  gamesToSteamAppsFolderPaths: Record<string, string>;
   gameSaves: GameSave[];
   /** The game the saves watcher is set up for; undefined until the first scan sets it up. */
   savesWatchedGame: string | undefined;
   isMakeUnitsGeneralsEnabled: boolean;
-  isFeaturesForModdersEnabled: boolean;
-  moddersPrefix: string;
-  /** Include eligible .rigid_model_v2 files when compressing packs from the analysis panel. */
-  isRigidModelV2CompressionEnabled: boolean;
-  /** Compress mod packs in place before updating them on the Steam Workshop. */
-  compressModsOnUpload: boolean;
-  isShowingSkillNodeSetNames: boolean;
-  isShowingSkillsRankPanel: boolean;
-  isShowingSkillDbKeys: boolean;
-  hideRepeatedKeyPrefixes: boolean;
-  isGroupingSkillSetsByCulture: boolean;
-  isShowingHiddenSkills: boolean;
-  isShowingHiddenModifiersInsideSkills: boolean;
-  isCheckingSkillRequirements: boolean;
-  skillTreesDisplayMode: TreeDisplayMode;
-  technologyTreesDisplayMode: TreeDisplayMode;
-  hasReadConfig: boolean;
   packsData: Pack[];
   unsavedPacksData: Record<string, PackedFile[]>;
   deletedPackFilePaths: Record<string, string[]>;
-  /** Physical packs most recently opened in the mod viewer, newest first. */
-  recentPackPaths: string[];
   compatData: PackCollisions;
   vanillaPacks: Pack[];
   allVanillaPackNames: Set<string>;
@@ -72,20 +79,12 @@ interface OwnedAppData {
   allMods: Mod[];
   /** Pack name -> the rules that pack ships inside itself, from the last mod scan. */
   modLoadOrderRules: Record<string, LoadOrderRule[]>;
-  /** The current game's rules, mirrored from the last config payload the renderer sent. */
-  loadOrderRules: LoadOrderRule[];
-  disabledModLoadOrderRules: string[];
-  loadOrderRuleDisabledPacks: string[];
   workshopStagingCleanupPending: boolean;
   workshopStagingCleanupGamePath?: string;
   gameUpdates: GameUpdateData[];
-  currentGame: SupportedGames;
-  gameToConfig: Record<SupportedGames, GameConfig>;
   vanillaPacksDBFileNames: string[];
   waitForModIds: string[];
   subscribedModIds: string[];
-  isCompatCheckingVanillaPacks: boolean;
-  isUsingEnglishLocalizations: boolean;
   /** Workshop ids waiting for their force resubscribe; re-resolved against the current game when replayed. */
   modsToResubscribeTo: { workshopId: string; game: string }[];
   isViewerReady: boolean;
@@ -102,10 +101,6 @@ interface OwnedAppData {
     currentSubtypeIndex: number;
   };
   lastSkillsDataSignature?: string;
-  isChangingGameProcessPriority: boolean;
-  /** Whether the CLI/MCP control pipe accepts mod and launch requests (src/appControl/server.ts). */
-  isAppControlEnabled: boolean;
-  currentLanguage?: SupportedLanguage;
   lastGetCustomizableMods?: string[];
   customizableMods: Record<string, string[]>;
   packMetaData: Record<string, { size: number; lastChangedLocal: number }>;
@@ -142,7 +137,6 @@ const appData = {
   isCheckingSkillRequirements: true,
   skillTreesDisplayMode: "window",
   technologyTreesDisplayMode: "window",
-  hasReadConfig: false,
   packsData: [],
   unsavedPacksData: {},
   deletedPackFilePaths: {},
@@ -193,8 +187,10 @@ const appData = {
   customizableMods: {},
   packMetaData: {},
 } as Omit<AppData, "gameToConfig">;
+// The first snapshot from Rust replaces all of this; it is what unit tests without the backend see.
+const initialMirror = appData as unknown as MirroredAppData;
 for (const supportedGame of supportedGames) {
-  appData.gamesToGameFolderPaths[supportedGame] = {
+  initialMirror.gamesToGameFolderPaths[supportedGame] = {
     gamePath: undefined,
     dataFolder: undefined,
     contentFolder: undefined,
@@ -203,8 +199,9 @@ for (const supportedGame of supportedGames) {
   };
 }
 
-(appData as AppData).gameToConfig = Object.fromEntries(
-  supportedGames.map((game) => [game, emptyGameConfig()]),
-) as Record<SupportedGames, GameConfig>;
+initialMirror.gameToConfig = Object.fromEntries(supportedGames.map((game) => [game, emptyGameConfig()])) as Record<
+  SupportedGames,
+  GameConfig
+>;
 
 export default appData as AppData;

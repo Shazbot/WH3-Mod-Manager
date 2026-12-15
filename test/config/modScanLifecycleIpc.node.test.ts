@@ -5,6 +5,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SupportedGames } from "../../src/supportedGames";
+import { asWritable } from "../helpers/writableAppData";
+import { runAppHookForTest } from "../helpers/appHooks";
 
 type Listener = (...args: unknown[]) => unknown;
 // The first import of the main listeners is slow.
@@ -275,7 +277,6 @@ afterEach(async () => {
   ] as const)
     h[key] = undefined;
   // Config writes that a test started must not land in a folder that is already gone.
-  await import("../../src/appConfigFunctions").then((m) => m.flushAppConfigWrites()).catch(() => undefined);
   if (h.root) await fs.rm(h.root, { recursive: true, force: true, maxRetries: 3 });
   // h.root keeps pointing at the removed folder, so a late config write fails there instead of landing in the working directory.
   h.main.clear();
@@ -337,12 +338,10 @@ const boot = async (games: SupportedGames[] = ["wh3", "rome2", "attila"]) => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   const { default: appData } = await import("../../src/appData");
   const { default: initialState } = await import("../../src/initialAppState");
-  const { emptyGameConfig } = await import("../../src/config/migrateAppConfig");
-  const { selectConfigSavePayload } = await import("../../src/config/configSavePayload");
+  const { emptyGameConfig } = await import("../../src/config/emptyGameConfig");
   const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
   const folders = {} as Record<SupportedGames, { gamePath: string; dataFolder: string; contentFolder: string }>;
-  appData.currentGame = games[0];
-  appData.hasReadConfig = true;
+  asWritable(appData).currentGame = games[0];
   for (const game of games) {
     const base = path.join(h.root, game);
     folders[game] = {
@@ -369,9 +368,13 @@ const boot = async (games: SupportedGames[] = ["wh3", "rome2", "attila"]) => {
     } as never,
     false,
   );
-  const state = { ...initialState, currentGame: games[0] } as AppState;
-  const switchTo = (game: SupportedGames) =>
-    h.main.get("requestGameChange")!({}, game, structuredClone(selectConfigSavePayload(state)));
+  // The game switch itself is Rust (`app/game.rs`, tested there); what these tests are about is what the TypeScript does
+  // when Rust activates a game and asks for a scan, so they ask for exactly that.
+  const switchTo = async (game: SupportedGames) => {
+    asWritable(appData).currentGame = game;
+    await runAppHookForTest("gameActivating", { game, clearPacks: false });
+    await runAppHookForTest("scan", { game });
+  };
   const sentNames = (...names: string[]) => h.sent.filter(([name]) => names.includes(name));
   return { appData, folders, switchTo, sentNames };
 };
@@ -512,7 +515,6 @@ describe("overlapping scans", () => {
     await vi.waitFor(() => expect(h.scans).toHaveLength(2));
     h.scans[1].resolve([await packMod(app.folders.wh3.dataFolder, "new.pack")]);
     await newer;
-    expect(app.sentNames("setAppFolderPaths")).toHaveLength(1);
     await flush();
     const before = snapshot(app);
     if (stage === "subscription wait") h.forks[0].child.emit("exit", 0);
@@ -584,11 +586,7 @@ describe("callers and failures", () => {
     h.scans[2].resolve([await packMod(app.folders.wh3.dataFolder, "c.pack")]);
     await Promise.all(calls);
     expect(done).toHaveLength(3);
-    expect(app.sentNames("modsPopulated", "setAppFolderPaths", "setCurrentGame").map(([name]) => name)).toEqual([
-      "modsPopulated",
-      "setAppFolderPaths",
-      "setCurrentGame",
-    ]);
+    expect(app.sentNames("modsPopulated").map(([name]) => name)).toEqual(["modsPopulated"]);
     expect(app.appData.allMods.map((m) => m.name)).toEqual(["c.pack"]);
     expect(liveWatchers()).toHaveLength(3);
   });
@@ -608,108 +606,6 @@ describe("callers and failures", () => {
     expect(app.sentNames("modsPopulated")).toHaveLength(0);
     expect(app.appData.allMods).toBe(old);
     expect(liveWatchers()).toHaveLength(3);
-  });
-});
-
-describe("game switches", () => {
-  type Stage = "scan" | "headers" | "vanilla pack read" | "folder lookup";
-  const stages: Stage[] = ["scan", "headers", "vanilla pack read", "folder lookup"];
-  const publishedGames = (app: App) =>
-    app.sentNames("setCurrentGame").map(([, payload]) => (payload as { game: string }).game);
-
-  it.each(stages)("A to B to C with B late at the %s: B never reactivates or publishes", async (stage) => {
-    const app = await boot();
-    const gate = oneShot();
-    if (stage === "headers") h.onHeaders = gate.hook;
-    if (stage === "vanilla pack read") h.onReadPack = gate.hook;
-    if (stage === "folder lookup") {
-      h.onFolderPaths = gate.hook;
-      app.appData.gamesToGameFolderPaths.rome2.gamePath = undefined;
-      app.appData.gamesToGameFolderPaths.rome2.dataFolder = undefined;
-    }
-    h.hold = true;
-    const b = app.switchTo("rome2");
-    if (stage === "folder lookup") await gate.reached;
-    else await vi.waitFor(() => expect(h.scans).toHaveLength(1));
-    if (stage !== "scan" && stage !== "folder lookup") {
-      h.scans[0].resolve([]);
-      await gate.reached;
-    }
-    const c = app.switchTo("attila");
-    const firstOfC = stage === "folder lookup" ? 0 : 1;
-    await vi.waitFor(() => expect(h.scans).toHaveLength(firstOfC + 1));
-    h.scans[firstOfC].resolve([]);
-    await c;
-    await flush();
-    const before = snapshot(app);
-    expect(before.game).toBe("attila");
-    if (stage === "scan") h.scans[0].resolve([await packMod(app.folders.rome2.dataFolder, "b.pack")]);
-    else gate.release();
-    await b;
-    const after = snapshot(app);
-    expect(after).toEqual({ ...before, allMods: after.allMods });
-    expect(after.allMods).toBe(before.allMods);
-    expect(h.sent.some(([name]) => name === "requestGameFolderPaths")).toBe(false);
-    expect(publishedGames(app)).toEqual(["attila"]);
-    expect(app.sentNames("setAppFolderPaths").map(([, p]) => (p as { gamePath: string }).gamePath)).toEqual([
-      app.folders.attila.gamePath,
-    ]);
-    expect(liveWatchers().every((w) => String(w.paths).includes("attila"))).toBe(true);
-  });
-
-  it("lets B finish and publish when the later request for C cannot activate", async () => {
-    const app = await boot();
-    app.appData.gamesToGameFolderPaths.attila.contentFolder = undefined;
-    app.appData.gamesToGameFolderPaths.attila.gamePath = undefined;
-    app.appData.gamesToGameFolderPaths.attila.dataFolder = undefined;
-    h.hold = true;
-    const b = app.switchTo("rome2");
-    await vi.waitFor(() => expect(h.scans).toHaveLength(1));
-    await app.switchTo("attila");
-    expect(app.sentNames("requestGameFolderPaths").map(([, game]) => game)).toEqual(["attila"]);
-    expect(publishedGames(app)).toEqual([]);
-    h.scans[0].resolve([]);
-    await b;
-    expect(app.appData.currentGame).toBe("rome2");
-    expect(publishedGames(app)).toEqual(["rome2"]);
-    expect(app.sentNames("setAppFolderPaths")).toHaveLength(1);
-  });
-
-  it("scans twice, in the normal event order, for a game whose folders are found during the switch", async () => {
-    const app = await boot();
-    app.appData.gamesToGameFolderPaths.rome2.gamePath = undefined;
-    app.appData.gamesToGameFolderPaths.rome2.dataFolder = undefined;
-    h.onFolderPaths = async () => {
-      app.appData.gamesToGameFolderPaths.rome2.gamePath = app.folders.rome2.gamePath;
-      app.appData.gamesToGameFolderPaths.rome2.dataFolder = app.folders.rome2.dataFolder;
-    };
-    await app.switchTo("rome2");
-    expect(h.getModsCalls).toBe(2);
-    expect(app.sentNames("modsPopulated", "setAppFolderPaths", "setCurrentGame").map(([name]) => name)).toEqual([
-      "modsPopulated",
-      "modsPopulated",
-      "setAppFolderPaths",
-      "setCurrentGame",
-    ]);
-  });
-
-  it("publishes the last of two requests for the same game once its mods are in", async () => {
-    const app = await boot();
-    h.hold = true;
-    const first = app.switchTo("rome2");
-    const second = app.switchTo("rome2");
-    await vi.waitFor(() => expect(h.scans).toHaveLength(2));
-    h.scans[1].resolve([await packMod(app.folders.rome2.dataFolder, "r.pack")]);
-    await second;
-    expect(app.sentNames("modsPopulated", "setAppFolderPaths", "setCurrentGame").map(([name]) => name)).toEqual([
-      "modsPopulated",
-      "setAppFolderPaths",
-      "setCurrentGame",
-    ]);
-    h.scans[0].resolve([]);
-    await first;
-    expect(publishedGames(app)).toEqual(["rome2"]);
-    expect(app.sentNames("setAppFolderPaths")).toHaveLength(1);
   });
 });
 
@@ -872,7 +768,7 @@ describe("events", () => {
       app.appData.allMods = [];
       const handled = data.fire("add", file);
       await gate.reached;
-      app.appData.currentGame = "rome2";
+      asWritable(app.appData).currentGame = "rome2";
       gate.release();
       await handled;
       await flush();
@@ -886,7 +782,7 @@ describe("events", () => {
       h.onInvalidate = gate.hook;
       const handled = data.fire("unlink", file);
       await gate.reached;
-      app.appData.currentGame = "rome2";
+      asWritable(app.appData).currentGame = "rome2";
       gate.release();
       await handled;
       expect(sentSince(mark)).toEqual([]);
@@ -899,7 +795,7 @@ describe("events", () => {
       h.onInvalidate = gate.hook;
       const handled = data.fire("change", file);
       await gate.reached;
-      app.appData.currentGame = "rome2";
+      asWritable(app.appData).currentGame = "rome2";
       gate.release();
       await handled;
       await flush();
@@ -1005,7 +901,7 @@ describe("deleting a Workshop pack", () => {
     h.onInvalidate = gate.hook;
     const handled = content.fire("unlink", packPath);
     await gate.reached;
-    app.appData.currentGame = "rome2";
+    asWritable(app.appData).currentGame = "rome2";
     gate.release();
     await handled;
     await settleFileWork();
@@ -1146,7 +1042,7 @@ describe("the check after the watchers are ready", () => {
   it("does not run after the game changed", async () => {
     const app = await boot();
     await runWith(app, []);
-    app.appData.currentGame = "rome2";
+    asWritable(app.appData).currentGame = "rome2";
     readyAll(setOf(0));
     await flush();
     expect(h.scans).toHaveLength(1);
@@ -1248,7 +1144,7 @@ describe("the first-run import", () => {
     const app = await boot();
     await fs.writeFile(path.join(app.folders.wh3.gamePath, "used_mods.txt"), 'mod "a.pack";\n');
     h.hold = true;
-    const startup = h.main.get("readAppConfig")!({});
+    const startup = runAppHookForTest("scan", { game: "wh3", importMods: ["a.pack"] });
     await vi.waitFor(() => expect(h.scans).toHaveLength(1));
     return { app, startup };
   };
@@ -1388,7 +1284,7 @@ describe("handlers keep their scope", () => {
     await Promise.race([gate.reached, handled]);
     if (realpaths < 3) context.skip("the recent-write check was not reached");
     const mark = h.sent.length;
-    app.appData.currentGame = "rome2";
+    asWritable(app.appData).currentGame = "rome2";
     gate.release();
     await handled;
     expect(sentSince(mark)).toEqual([]);

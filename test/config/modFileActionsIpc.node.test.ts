@@ -2,11 +2,13 @@ import { EventEmitter } from "node:events";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getNativeBinding } from "../../src/native/loader";
 
 import type { GameFolderPaths } from "../../src/appData";
 import { writeRawPack } from "../../src/packCore";
 import { expectNativeNotRan, expectNativeRan, resetNativeRuns, watchNativeCommands } from "../helpers/expectNativeRan";
+import { bootRustAppState, registerAppChannelsForTest } from "../helpers/rustAppState";
 
 /**
  * The file-action IPC handlers of `src/ipcMainListeners.ts` that copy, link or back up packs: pinned as they are today
@@ -198,14 +200,13 @@ const boot = async () => {
   const consoleLog = vi.spyOn(console, "log").mockImplementation(() => undefined);
   const { default: appData } = await import("../../src/appData");
   const { default: initialState } = await import("../../src/initialAppState");
-  const { emptyGameConfig } = await import("../../src/config/migrateAppConfig");
+  const { emptyGameConfig } = await import("../../src/config/emptyGameConfig");
   const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
   const { modFileActionsNative } = await import("../../src/utility/modFileActionsNative");
   watchNativeCommands(modFileActionsNative);
   const folders = {} as Record<string, { gamePath: string; dataFolder: string; contentFolder: string }>;
-  appData.currentGame = "wh3";
-  appData.hasReadConfig = true;
-  appData.compressModsOnUpload = false;
+  const seededFolderPaths: Record<string, unknown> = {};
+  const seededGameConfigs: Record<string, unknown> = {};
   for (const game of ["wh3", "rome2"] as const) {
     const base = path.join(ipc.root, game);
     folders[game] = {
@@ -215,24 +216,37 @@ const boot = async () => {
     };
     await fs.mkdir(path.join(folders[game].dataFolder, "modding"), { recursive: true });
     await fs.mkdir(folders[game].contentFolder, { recursive: true });
-    appData.gameToConfig[game] = { ...emptyGameConfig() };
-    appData.gamesToGameFolderPaths[game] = { ...initialState.appFolderPaths, ...folders[game], customModFolders: [] };
+    seededGameConfigs[game] = { ...emptyGameConfig() };
+    seededFolderPaths[game] = { ...initialState.appFolderPaths, ...folders[game], customModFolders: [] };
   }
   const custom = path.join(ipc.root, "custom");
   await fs.mkdir(custom);
-  appData.gamesToGameFolderPaths.wh3.customModFolders = [{ id: "c1", path: custom }];
+  (seededFolderPaths.wh3 as { customModFolders: unknown }).customModFolders = [{ id: "c1", path: custom }];
   const send = (name: string, ...args: unknown[]) => {
     ipc.sent.push([name, ...structuredClone(args)] as [string, ...unknown[]]);
   };
-  registerIpcMainListeners(
-    {
-      webContents: { send, isDestroyed: () => false },
-      isDestroyed: () => false,
-      setTitle: vi.fn(),
-      once: vi.fn(),
-    } as never,
-    false,
-  );
+  const mainWindow = {
+    webContents: { send, isDestroyed: () => false },
+    isDestroyed: () => false,
+    setTitle: vi.fn(),
+    once: vi.fn(),
+  };
+  await bootRustAppState({
+    userDataDir: path.join(ipc.root, "user-data"),
+    mainWindow,
+    fields: {
+      currentGame: "wh3",
+      compressModsOnUpload: false,
+      gamesToGameFolderPaths: seededFolderPaths,
+      gameToConfig: seededGameConfigs,
+      hasReadConfig: true,
+    },
+  });
+  registerIpcMainListeners(mainWindow as never, false);
+  await registerAppChannelsForTest();
+  // The mirror's first delta already ran the TypeScript reactions to a new language; the tests count what they cause.
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  ipc.sent.length = 0;
   /** `ipcMain.on` handler (no reply). */
   const call = (name: string, ...args: unknown[]) => ipc.main.get(name)!({}, ...args);
   /** `ipcMain.handle` handler (the reply is the return value). */
@@ -242,6 +256,10 @@ const boot = async () => {
   return { appData, folders, custom, call, invoke, toasts, logs, consoleLog };
 };
 type App = Awaited<ReturnType<typeof boot>>;
+// The app state and the folder logic are Rust (no TypeScript fallback): without the addon there is nothing to test.
+beforeEach((context) => {
+  if (!getNativeBinding()) context.skip();
+});
 const warning = (message: string) => ({ type: "warning", messages: [message], startTime: expect.any(Number) });
 const forksOf = (verb: string) => ipc.forks.filter((entry) => entry.args[1] === verb);
 const settle = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));

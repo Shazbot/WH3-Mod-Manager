@@ -20,6 +20,7 @@ import { parseDBTablePath, resolveParsedDBVersion } from "../../src/utility/pack
 import { buildVanillaDbCache } from "../helpers/tsVanillaCacheBuilders";
 import { createMemorySource, openVanillaDbCache } from "../../src/vanillaDbCache/read";
 import type { DBVersion, SchemaField } from "../../src/packFileTypes";
+import { writableAppData } from "../helpers/writableAppData";
 
 /**
  * Opt in with `WHMM_FIDELITY=1 npx vitest run test/vanillaDbCache/fidelity.node.test.ts`.
@@ -66,7 +67,7 @@ const chunkIntoRows = (schemaFields: SchemaField[], columnCount: number): Schema
 describe.skipIf(!havePackAndSchema)("vanilla db cache fidelity against the real pack", () => {
   it("gives back exactly what readPack parsed, for every table", async () => {
     loadSchema();
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
 
     const indexOnly = await readPack(DB_PACK_PATH, { skipParsingTables: true });
     const tablePaths = indexOnly.packedFiles
@@ -152,7 +153,7 @@ describe.skipIf(!havePackAndSchema)("vanilla db cache fidelity against the real 
   it("serves one table far faster than parsing the pack for it", async () => {
     // The point of the whole exercise, measured rather than assumed.
     loadSchema();
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
 
     const tablePath = "db\\main_units_tables\\data__";
     const indexOnly = await readPack(DB_PACK_PATH, { skipParsingTables: true });

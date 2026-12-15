@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import appData from "../../src/appData";
 import { buildDBIndirectReferences, buildDBReferenceTree } from "../../src/DBClone";
 import type { DbCloneIndirectRefsArgs, DbCloneTreeArgs, DbCloneTreeWireNode } from "../../src/backend/bindings";
+import { writableAppData } from "../helpers/writableAppData";
 
 const h = vi.hoisted(() => ({
   command: vi.fn<(name: string, args: string, id: string | null) => Promise<string>>(),
@@ -76,7 +77,7 @@ beforeEach(() => {
   h.command.mockReset().mockResolvedValue(reply([wire("key", null), wire("a", 0)]));
   h.index.mockReset().mockResolvedValue(undefined);
   h.schemaPath.mockReset().mockImplementation((game) => `C:\\schema-${game}.zst`);
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   setFolder("wh3", "C:\\game\\data");
   setFolder("rome2", "C:\\rome\\data");
 });
@@ -216,7 +217,7 @@ describe("vanilla pack index", () => {
     h.index.mockImplementation(() => new Promise<string>((resolve) => (answer = resolve)));
     const pending = build();
     expect(h.index).toHaveBeenCalledTimes(1); // synchronously, for the game of the call
-    appData.currentGame = "rome2";
+    writableAppData().currentGame = "rome2";
     answer("C:\\userdata\\index-wh3.bin");
     await pending;
     expect(treeArgs()).toMatchObject({
@@ -236,7 +237,7 @@ describe("vanilla pack index", () => {
     h.index.mockClear().mockResolvedValue("C:\\userdata\\index-wh3.bin");
     const second = buildDBReferenceTree("p2", selection(), { row: 0, col: 0 }, [], []);
     expect(h.index).toHaveBeenCalledTimes(1); // while still queued
-    appData.currentGame = "rome2";
+    writableAppData().currentGame = "rome2";
     release();
     await first;
     await second;
@@ -279,7 +280,7 @@ describe("early exits", () => {
     const first = build();
     await vi.waitFor(() => expect(h.command).toHaveBeenCalledTimes(1));
     const second = buildDBReferenceTree("p2", selection(), { row: 0, col: 0 }, [], []);
-    appData.currentGame = "rome2"; // switched while the second one waits in the queue
+    writableAppData().currentGame = "rome2"; // switched while the second one waits in the queue
     release();
     await first;
     await second;

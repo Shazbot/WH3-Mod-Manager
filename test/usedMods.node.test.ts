@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { sortByNameAndLoadOrder } from "../src/modSortingHelpers";
-import { getUsedModImport, parseUsedMods } from "../src/usedMods";
+import { getUsedModImport } from "../src/usedMods";
 
 const sortImport = (names: string[]) => {
   const imported = getUsedModImport(names, names);
@@ -14,19 +14,6 @@ const getPermutations = (names: string[]): string[][] =>
     : names.flatMap((name, index) =>
         getPermutations(names.filter((_, otherIndex) => otherIndex !== index)).map((rest) => [name, ...rest]),
       );
-
-describe("parseUsedMods", () => {
-  it("reads mod statements in file order and ignores working directories", () => {
-    const text = [
-      'add_working_directory "C:\\workshop";',
-      'mod "zeta.pack";',
-      '  MOD "alpha.pack";\r',
-      'mod "zeta.pack";',
-    ].join("\n");
-
-    expect(parseUsedMods(text)).toEqual(["zeta.pack", "alpha.pack"]);
-  });
-});
 
 describe("getUsedModImport", () => {
   it("does not add load orders when file order is automatic", () => {

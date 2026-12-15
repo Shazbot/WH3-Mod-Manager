@@ -15,6 +15,7 @@ import { inspectStandaloneOnnxBytes } from "../src/nodeGraph/onnxInference";
 import { flowsNative, inspectOnnxPackNatively } from "../src/utility/flowsNative";
 import { packBytes, textEntry } from "./helpers/flowParity/cases/lib";
 import { tinySigmoidModel } from "./helpers/onnxTinyModel";
+import { writableAppData } from "./helpers/writableAppData";
 
 const schemas = vi.hoisted(() => ({
   main_units_tables: [
@@ -64,7 +65,7 @@ describe.skipIf(!getNativeBinding())("native ONNX pack inspection", () => {
     const directory = await mkdtemp(path.join(tmpdir(), "whmm-onnx-inspect-"));
     const packPath = path.join(directory, "fixture.pack");
     const previousGame = appData.currentGame;
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     const versions = vi.spyOn(flowsNative, "defaultTableVersions").mockResolvedValue({ main_units_tables: 2 });
     try {
       const models = JSON.stringify({ delta_main_units__value: { constant: 2 }, weapons__key: { file: "test.onnx" } });
@@ -126,7 +127,7 @@ describe.skipIf(!getNativeBinding())("native ONNX pack inspection", () => {
       ).rejects.toThrow("Source pack is missing 'missing.json'");
     } finally {
       versions.mockRestore();
-      appData.currentGame = previousGame;
+      writableAppData().currentGame = previousGame;
       await rm(directory, { recursive: true, force: true });
     }
   });

@@ -16,6 +16,7 @@ import {
   type WatchRoot,
   type WatchSession,
 } from "./watchers/driver";
+import { asWritable } from "./helpers/writableAppData";
 
 /**
  * S11 benchmark harness (opt-in: WHMM_BENCH=s11). It drives the real IPC handlers (`copyToData`, `fakeUpdatePack`) and
@@ -216,7 +217,7 @@ const boot = async (base: string) => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   const { default: appData } = await import("../src/appData");
   const { default: initialState } = await import("../src/initialAppState");
-  const { emptyGameConfig } = await import("../src/config/migrateAppConfig");
+  const { emptyGameConfig } = await import("../src/config/emptyGameConfig");
   const { registerIpcMainListeners } = await import("../src/ipcMainListeners");
   const folders = {
     gamePath: path.join(base, "game"),
@@ -225,8 +226,7 @@ const boot = async (base: string) => {
   };
   await fs.mkdir(folders.dataFolder, { recursive: true });
   await fs.mkdir(folders.contentFolder, { recursive: true });
-  appData.currentGame = "wh3";
-  appData.hasReadConfig = true;
+  asWritable(appData).currentGame = "wh3";
   appData.gameToConfig.wh3 = { ...emptyGameConfig() };
   appData.gamesToGameFolderPaths.wh3 = { ...initialState.appFolderPaths, ...folders, customModFolders: [] };
   ipc.sent.length = 0;

@@ -1,0 +1,178 @@
+{
+  "usedMods": [
+    {
+      "text": "mod \"a.pack\";\nmod \"b c.pack\" ;\n  MOD   \"a.pack\";\n",
+      "expected": ["a.pack", "b c.pack"]
+    },
+    {
+      "text": "# comment\nmod \"x.pack\";\nnot a mod line\r\nmod \"y.pack\";\r\nmod \"\"; \nmod \"z.pack\"\n",
+      "expected": ["x.pack", "y.pack"]
+    },
+    {
+      "text": "mod\"nospace.pack\";\nmod \"q.pack\"; mod \"same_line.pack\";\n\n\n   mod\t\"tab.pack\"\t;",
+      "expected": ["q.pack", "tab.pack"]
+    },
+    {
+      "text": "",
+      "expected": []
+    }
+  ],
+  "sourceOrder": [
+    {
+      "customIds": [],
+      "order": [],
+      "canReorder": false,
+      "expected": ["data", "workshop"]
+    },
+    {
+      "customIds": [],
+      "order": [],
+      "canReorder": true,
+      "expected": ["data", "workshop"]
+    },
+    {
+      "customIds": ["c1"],
+      "order": ["workshop", "c1"],
+      "canReorder": true,
+      "expected": ["data", "workshop", "c1"]
+    },
+    {
+      "customIds": ["c1"],
+      "order": ["workshop", "data", "c1"],
+      "canReorder": true,
+      "expected": ["workshop", "data", "c1"]
+    },
+    {
+      "customIds": ["c1"],
+      "order": ["workshop", "data", "c1"],
+      "canReorder": false,
+      "expected": ["data", "workshop", "c1"]
+    },
+    {
+      "customIds": ["c1", "c2"],
+      "order": ["data", "gone", "data", "workshop"],
+      "canReorder": true,
+      "expected": ["data", "c1", "c2", "workshop"]
+    },
+    {
+      "customIds": ["c1", "c2"],
+      "order": ["c2"],
+      "canReorder": false,
+      "expected": ["data", "c1", "c2", "workshop"]
+    }
+  ],
+  "recents": [
+    {
+      "list": ["C:/a.pack", "c:\\A.pack", " b.pack ", "memory://x", "data.pack", 5, ""],
+      "expected": ["C:/a.pack", "b.pack"]
+    },
+    {
+      "list": [
+        "D:\\p0.pack",
+        "D:\\p1.pack",
+        "D:\\p2.pack",
+        "D:\\p3.pack",
+        "D:\\p4.pack",
+        "D:\\p5.pack",
+        "D:\\p6.pack",
+        "D:\\p7.pack",
+        "D:\\p8.pack",
+        "D:\\p9.pack",
+        "D:\\p10.pack",
+        "D:\\p11.pack",
+        "D:\\p12.pack",
+        "D:\\p13.pack",
+        "D:\\p14.pack",
+        "D:\\p15.pack",
+        "D:\\p16.pack",
+        "D:\\p17.pack",
+        "D:\\p18.pack",
+        "D:\\p19.pack",
+        "D:\\p20.pack",
+        "D:\\p21.pack",
+        "D:\\p22.pack",
+        "D:\\p23.pack",
+        "D:\\p24.pack",
+        "D:\\p25.pack",
+        "D:\\p26.pack",
+        "D:\\p27.pack",
+        "D:\\p28.pack",
+        "D:\\p29.pack"
+      ],
+      "expected": [
+        "D:\\p0.pack",
+        "D:\\p1.pack",
+        "D:\\p2.pack",
+        "D:\\p3.pack",
+        "D:\\p4.pack",
+        "D:\\p5.pack",
+        "D:\\p6.pack",
+        "D:\\p7.pack",
+        "D:\\p8.pack",
+        "D:\\p9.pack",
+        "D:\\p10.pack",
+        "D:\\p11.pack",
+        "D:\\p12.pack",
+        "D:\\p13.pack",
+        "D:\\p14.pack",
+        "D:\\p15.pack",
+        "D:\\p16.pack",
+        "D:\\p17.pack",
+        "D:\\p18.pack",
+        "D:\\p19.pack"
+      ]
+    }
+  ],
+  "enabled": [
+    {
+      "mods": [
+        {
+          "name": "a",
+          "isEnabled": false
+        },
+        {
+          "name": "b",
+          "isEnabled": true
+        },
+        {
+          "name": "c"
+        }
+      ],
+      "always": ["a", "c"],
+      "canDisable": false,
+      "expected": [
+        {
+          "name": "a",
+          "isEnabled": false
+        },
+        {
+          "name": "b",
+          "isEnabled": true
+        },
+        {
+          "name": "c"
+        }
+      ]
+    },
+    {
+      "mods": [
+        {
+          "name": "a",
+          "isEnabled": false
+        },
+        {
+          "name": "b",
+          "isEnabled": true
+        }
+      ],
+      "always": ["a"],
+      "canDisable": true,
+      "expected": [
+        {
+          "name": "b",
+          "isEnabled": true
+        }
+      ]
+    }
+  ]
+}

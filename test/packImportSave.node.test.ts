@@ -15,6 +15,7 @@ import { getNativeBinding } from "../src/native/loader";
 import { type DBVersion } from "../src/packFileTypes";
 import { DBNameToDBVersions } from "../src/schema";
 import { convertRpfmTsvNative, writeTestSchema } from "./helpers/rpfmTsvNative";
+import { writableAppData } from "./helpers/writableAppData";
 
 const temporaryFolders: string[] = [];
 
@@ -52,7 +53,7 @@ describe.skipIf(!getNativeBinding())("importing an RPFM TSV and saving the pack"
     const packPath = path.join(root, "Imported.pack");
 
     const previousGame = appData.currentGame;
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     const schemaPath = await writeTestSchema({ example_tables: [schema] });
     temporaryFolders.push(path.dirname(schemaPath));
     // readPack below reads the saved table back with the TypeScript schema map.
@@ -93,7 +94,7 @@ describe.skipIf(!getNativeBinding())("importing an RPFM TSV and saving the pack"
         0,
       ]);
     } finally {
-      appData.currentGame = previousGame;
+      writableAppData().currentGame = previousGame;
       if (previousSchemas) DBNameToDBVersions.wh3.example_tables = previousSchemas;
       else delete DBNameToDBVersions.wh3.example_tables;
     }
@@ -110,7 +111,7 @@ describe.skipIf(!getNativeBinding())("importing an RPFM TSV and saving the pack"
     const packPath = path.join(root, "Loc.pack");
 
     const previousGame = appData.currentGame;
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     const schemaPath = await writeTestSchema({});
     temporaryFolders.push(path.dirname(schemaPath));
     try {
@@ -134,7 +135,7 @@ describe.skipIf(!getNativeBinding())("importing an RPFM TSV and saving the pack"
       const savedLoc = saved.packedFiles.find((packedFile) => packedFile.name === "text\\db\\mymod.loc");
       expect(savedLoc?.schemaFields?.map((cell) => cell.fields.at(-1)?.val)).toEqual(["greeting", "Hello", 0]);
     } finally {
-      appData.currentGame = previousGame;
+      writableAppData().currentGame = previousGame;
     }
   });
 

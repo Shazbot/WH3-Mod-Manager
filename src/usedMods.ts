@@ -5,22 +5,6 @@ export type UsedModImport = {
   loadOrder?: number;
 };
 
-export const parseUsedMods = (text: string): string[] => {
-  const names: string[] = [];
-  const seenNames = new Set<string>();
-  const modLinePattern = /^\s*mod\s+"([^"]+)"\s*;/gim;
-
-  for (const match of text.matchAll(modLinePattern)) {
-    const name = match[1];
-    if (!seenNames.has(name)) {
-      seenNames.add(name);
-      names.push(name);
-    }
-  }
-
-  return names;
-};
-
 const getLongestIncreasingSubsequenceIndices = (values: number[]): Set<number> => {
   const predecessorIndices = new Array<number>(values.length).fill(-1);
   const tailIndices: number[] = [];

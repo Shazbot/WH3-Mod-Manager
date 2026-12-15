@@ -17,20 +17,14 @@ const fromUtf16Units = (units: number[]): string => {
   return value;
 };
 
-/** Uses Rust file reads when the addon is available and retains the TS startup fallback. */
-export const findSteamAppLocationForMain = async (
+/** The Steam library of an app, found by the Rust discovery of the main backend. */
+export const findSteamAppLocationForMain = (
   appId: string,
   steamInstallPath?: string,
   platform = process.platform,
   homeDirectory?: string,
-): Promise<SteamAppLocation | undefined> => {
-  if (!getNativeBinding()) return findSteamAppLocation(appId, steamInstallPath, platform, homeDirectory);
-  const commands = createMainCommands();
-  return findSteamAppLocation(appId, steamInstallPath, platform, homeDirectory, {
-    readLibraryFolders: async (path) => commands.steamLibraryFolders({ pathUnits: toUtf16Units(path) }),
-    manifestExists: async (path) => commands.steamManifestExists({ pathUnits: toUtf16Units(path) }),
-  });
-};
+): Promise<SteamAppLocation | undefined> =>
+  findSteamAppLocation(appId, steamInstallPath, platform, homeDirectory, createMainCommands());
 
 /** Returns null when native discovery ran but Steam was not in HKLM; undefined means addon unavailable. */
 export const getSteamInstallPathFromMain = async (

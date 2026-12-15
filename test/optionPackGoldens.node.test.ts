@@ -9,6 +9,7 @@ import { getNativeBinding } from "../src/native/loader";
 import { optionPackNative, writeStartGamePack } from "../src/packFileSerializer";
 import { DBNameToDBVersions } from "../src/schema";
 import type { DBVersion, Pack, PackedFile, SchemaField } from "../src/packFileTypes";
+import { writableAppData } from "./helpers/writableAppData";
 
 vi.mock("../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
@@ -194,13 +195,13 @@ beforeEach(() => {
 });
 afterEach(() => {
   optionPackNative.commands = realNativeCommands;
-  appData.currentGame = originalGame;
+  writableAppData().currentGame = originalGame;
   if (originalSchema) DBNameToDBVersions.wh3[PERMISSIONS_TABLE] = originalSchema;
   else delete DBNameToDBVersions.wh3[PERMISSIONS_TABLE];
 });
 
 const render = async (input: CaseInput): Promise<Buffer> => {
-  appData.currentGame = input.game;
+  writableAppData().currentGame = input.game;
   DBNameToDBVersions.wh3[PERMISSIONS_TABLE] = [permissionsSchema()];
   const { packsData, enabledMods } = buildPermissionPacks(input.battlePermissionRows ?? [["f", "u", false]]);
   const directory = await mkdtemp(path.join(tmpdir(), "whmm-option-pack-golden-"));

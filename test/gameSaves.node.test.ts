@@ -2,6 +2,7 @@ import * as path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import appData from "../src/appData";
 import { closeSavesWatcher, getSavesFolderPath, setupSavesWatcher } from "../src/gameSaves";
+import { writableAppData } from "./helpers/writableAppData";
 
 const watched = vi.hoisted(() => ({ opened: 0, closed: 0 }));
 vi.mock("../src/utility/watchNative", () => ({
@@ -26,7 +27,7 @@ const setPlatform = (value: NodeJS.Platform) => Object.defineProperty(process, "
 
 afterEach(() => {
   setPlatform(realPlatform);
-  appData.gamesToSteamAppsFolderPaths = {} as typeof appData.gamesToSteamAppsFolderPaths;
+  writableAppData().gamesToSteamAppsFolderPaths = {} as typeof appData.gamesToSteamAppsFolderPaths;
 });
 
 const savesTail = path.join("The Creative Assembly", "Warhammer3", "save_games");

@@ -8,6 +8,7 @@ import type { Pack } from "../../src/packFileTypes";
 import { DBNameToDBVersions, initializeAllSchemaForGame } from "../../src/schema";
 import { buildMiniStartpos } from "./esfFixture";
 import { metadata, table } from "./visualsUnitsWorld";
+import { asWritable } from "./writableAppData";
 
 export const STARTPOS_ENTRY = "campaigns\\wh3_main_combi\\startpos.esf";
 const MTIME_SEC = 1700000000.1234567;
@@ -310,7 +311,7 @@ export const withFabricatedFactionsSchema = async <T>(fn: () => Promise<T>): Pro
   const { default: appData } = await import("../../src/appData");
   const original = DBNameToDBVersions.wh3.factions_tables;
   const previousGame = appData.currentGame;
-  appData.currentGame = "wh3";
+  asWritable(appData).currentGame = "wh3";
   DBNameToDBVersions.wh3.factions_tables = [
     {
       version: 7,
@@ -323,7 +324,7 @@ export const withFabricatedFactionsSchema = async <T>(fn: () => Promise<T>): Pro
   try {
     return await fn();
   } finally {
-    appData.currentGame = previousGame;
+    asWritable(appData).currentGame = previousGame;
     if (original) DBNameToDBVersions.wh3.factions_tables = original;
     else delete DBNameToDBVersions.wh3.factions_tables;
   }

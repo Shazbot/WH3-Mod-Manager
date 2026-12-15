@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getNativeBinding } from "../../src/native/loader";
 import { compress } from "../../src/native/zstd";
 import { writeRawPack } from "../../src/packCore/packFile";
+import { asWritable } from "../helpers/writableAppData";
 
 const state = vi.hoisted(() => {
   type Listener = (...args: unknown[]) => unknown;
@@ -150,7 +151,7 @@ const makeFixture = async () => {
   await writeRawPack(path.join(dir, "db.pack"), [], metadata);
   const { default: appData } = await import("../../src/appData");
   const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
-  appData.currentGame = "wh3";
+  asWritable(appData).currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: dir,
     dataFolder: dir,
@@ -686,11 +687,11 @@ const withScenario = async <T>(
     const folderA = appData.gamesToGameFolderPaths.wh3;
     const english = !!appData.isUsingEnglishLocalizations;
     appData.allVanillaPackNames = new Set(["db.pack", "local_en.pack"]);
-    appData.currentLanguage = "en";
+    asWritable(appData).currentLanguage = "en";
     ctx.switchToB = () => {
-      appData.currentGame = "rome2";
-      appData.currentLanguage = "fr";
-      appData.isUsingEnglishLocalizations = !english;
+      asWritable(appData).currentGame = "rome2";
+      asWritable(appData).currentLanguage = "fr";
+      asWritable(appData).isUsingEnglishLocalizations = !english;
       appData.allVanillaPackNames = new Set(["other.pack", "local_fr.pack"]);
       appData.gamesToGameFolderPaths.wh3 = { ...folderA, dataFolder: path.join(fx.dir, "other-data") };
       appData.gamesToGameFolderPaths.rome2 = { ...folderA, dataFolder: path.join(fx.dir, "other-data") };
@@ -1103,7 +1104,7 @@ describe.skipIf(!getNativeBinding())("campaign map index confirmation through El
       try {
         const { default: appData } = await import("../../src/appData");
         appData.allVanillaPackNames = new Set(["db.pack", "extra.pack"]);
-        appData.currentLanguage = "en";
+        asWritable(appData).currentLanguage = "en";
         await fs.writeFile(path.join(fx.dir, "manifest.txt"), "db.pack\nextra.pack\n");
         await fs.utimes(path.join(fx.dir, "manifest.txt"), new Date(0), new Date(0));
         await writeRawPack(

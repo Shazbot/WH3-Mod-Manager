@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-sync-features-for-modders"
+description = "Enables the app_sync_features_for_modders command without any pre-configured scope."
+commands.allow = ["app_sync_features_for_modders"]
+
+[[permission]]
+identifier = "deny-app-sync-features-for-modders"
+description = "Denies the app_sync_features_for_modders command without any pre-configured scope."
+commands.deny = ["app_sync_features_for_modders"]

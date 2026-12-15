@@ -10,6 +10,7 @@ import { compress } from "../../src/native/zstd";
 import { serializeDbTable } from "../../src/packCore/dbCodec";
 import type { DBField, DBVersion, Field } from "../../src/packFileTypes";
 import { writeRawPack } from "../../src/packCore/packFile";
+import { asWritable } from "../helpers/writableAppData";
 
 const state = vi.hoisted(() => {
   type Listener = (...args: unknown[]) => unknown;
@@ -204,7 +205,7 @@ const makeFixture = async (): Promise<Fixture> => {
   await writeRawPack(path.join(dir, "db.pack"), [], metadata);
   const { default: appData } = await import("../../src/appData");
   const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
-  appData.currentGame = "wh3";
+  asWritable(appData).currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: dir,
     dataFolder: dir,
@@ -684,15 +685,15 @@ describe.skipIf(!getNativeBinding())("campaign map index capture through Electro
       try {
         const { default: appData } = await import("../../src/appData");
         appData.allVanillaPackNames = new Set(["db.pack"]);
-        appData.currentLanguage = "en";
+        asWritable(appData).currentLanguage = "en";
         const mods = [{ name: "original.pack", path: path.join(fx.dir, "original.pack"), loadOrder: 1 }];
         const originalModPath = mods[0].path;
         const result = Promise.resolve(state.handlers.get("getEsfMap")!(state.event, mods, "test_campaign"));
         await vi.waitFor(() => expect(resolveIndex).toHaveBeenCalledTimes(1));
-        appData.currentGame = "rome2";
-        appData.currentLanguage = "fr";
+        asWritable(appData).currentGame = "rome2";
+        asWritable(appData).currentLanguage = "fr";
         appData.allVanillaPackNames = new Set(["other.pack"]);
-        appData.isUsingEnglishLocalizations = !appData.isUsingEnglishLocalizations;
+        asWritable(appData).isUsingEnglishLocalizations = !appData.isUsingEnglishLocalizations;
         mods[0].path = path.join(fx.dir, "changed.pack");
         const index = {
           identity: { game: "wh3", dataFolder: fx.dir, manifestSize: 1, manifestMtimeMs: 2, packCount: 1 },
@@ -813,20 +814,20 @@ describe.skipIf(!getNativeBinding())("degraded model handles through Electron IP
         const initialLanguage = "en";
         const initialEnglish = appData.isUsingEnglishLocalizations;
         appData.allVanillaPackNames = initialPacks;
-        appData.currentLanguage = initialLanguage;
+        asWritable(appData).currentLanguage = initialLanguage;
         appData.enabledMods = initialMods;
         switchGame = () => {
-          appData.currentGame = "rome2";
-          appData.currentLanguage = "fr";
-          appData.isUsingEnglishLocalizations = !initialEnglish;
+          asWritable(appData).currentGame = "rome2";
+          asWritable(appData).currentLanguage = "fr";
+          asWritable(appData).isUsingEnglishLocalizations = !initialEnglish;
           appData.allVanillaPackNames = new Set(["other.pack"]);
           enabledMod.path = path.join(fx.dir, "changed.pack");
           appData.gamesToGameFolderPaths.wh3 = { ...initialGame, dataFolder: path.join(fx.dir, "other") };
         };
         restoreGame = () => {
-          appData.currentGame = "wh3";
-          appData.currentLanguage = initialLanguage;
-          appData.isUsingEnglishLocalizations = initialEnglish;
+          asWritable(appData).currentGame = "wh3";
+          asWritable(appData).currentLanguage = initialLanguage;
+          asWritable(appData).isUsingEnglishLocalizations = initialEnglish;
           appData.allVanillaPackNames = initialPacks;
           enabledMod.path = originalModPath;
           appData.gamesToGameFolderPaths.wh3 = initialGame;

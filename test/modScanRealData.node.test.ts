@@ -16,6 +16,7 @@ import https from "node:https";
 import path from "node:path";
 import * as zlib from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
+import { asWritable } from "./helpers/writableAppData";
 
 const MODE = process.env.WHMM_MODSCAN_MODE;
 const GAME = process.env.WHMM_MODSCAN_GAME;
@@ -442,7 +443,7 @@ describe.skipIf(!ENABLED)("mod scan real data", () => {
     const appData = (await import("../src/appData")).default;
     const modFunctions = await import("../src/modFunctions");
     const loader = await import("../src/native/loader");
-    appData.currentGame = GAME as "wh3" | "rome2";
+    asWritable(appData).currentGame = GAME as "wh3" | "rome2";
     appData.gamesToGameFolderPaths[GAME!] = {
       gamePath: roots.game,
       dataFolder: dataRoot,

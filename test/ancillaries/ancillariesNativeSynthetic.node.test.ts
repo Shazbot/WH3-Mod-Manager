@@ -14,6 +14,7 @@ import { buildAncillariesWorld } from "../helpers/ancillariesWorld";
 import { ancillariesEditReducer, emptyAncillariesEditState } from "../../src/ancillariesData/edits";
 import { DBNameToDBVersions, initializeAllSchemaForGame } from "../../src/schema";
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
+import { asWritable } from "../helpers/writableAppData";
 
 const state = vi.hoisted(() => ({
   userData: "",
@@ -106,9 +107,9 @@ const loadFresh = async (userData: string, dataFolder: string, language = "en", 
   const { default: appData } = await import("../../src/appData");
   const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
   await (await import("../../src/schema")).initializeAllSchemaForGame("wh3");
-  appData.currentGame = "wh3";
-  appData.currentLanguage = language as never;
-  appData.isUsingEnglishLocalizations = english;
+  asWritable(appData).currentGame = "wh3";
+  asWritable(appData).currentLanguage = language as never;
+  asWritable(appData).isUsingEnglishLocalizations = english;
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: path.dirname(dataFolder),
     dataFolder,

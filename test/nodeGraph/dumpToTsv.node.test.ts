@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import appData from "../../src/appData";
 import { executeNodeAction } from "../../src/nodeExecutor";
+import { writableAppData } from "../helpers/writableAppData";
 
 vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
@@ -39,7 +40,7 @@ const originalCurrentGame = appData.currentGame;
 const originalGamePath = appData.gamesToGameFolderPaths.wh3.gamePath;
 
 afterEach(async () => {
-  appData.currentGame = originalCurrentGame;
+  writableAppData().currentGame = originalCurrentGame;
   appData.gamesToGameFolderPaths.wh3.gamePath = originalGamePath;
   if (outputDirectory) {
     await rm(outputDirectory, { recursive: true, force: true });
@@ -50,7 +51,7 @@ afterEach(async () => {
 describe("dump to TSV node", () => {
   it("exports complete adjusted rows from ChangedColumnSelection input", async () => {
     outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-dump-to-tsv-"));
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
 
     const columns = ["key", "category", "num_mounts", "num_engines", "rank_depth", "primary_ammo"];

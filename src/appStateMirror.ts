@@ -1,10 +1,12 @@
 // Electron main only. The read-only mirror of the state Rust owns (`native/crates/whmm-backend/src/app`).
 //
 // Rust changes its `AppState` under one lock and emits a versioned delta (`app_state_delta`, main-only event) before it
-// releases it, so deltas arrive in version order. A command that changes state may also return its delta; applying one
-// that was already applied (or an older one) is a no-op. This module is the ONLY writer of the mirrored `appData`
-// fields (`MirroredAppData` in `appData.ts`, `Readonly` everywhere else); `test/appStateMirror.node.test.ts` greps
-// the sources for any other write.
+// releases it, so event deltas arrive in version order. A command may also return `changes_since(version)`: every field
+// changed after that version, stamped with the newest version. Applying a delta that is not newer than the mirror does
+// nothing, which is safe because a newer delta carries every field an older one changed (the result of a command that
+// overtook an event never loses that event's fields, and the late event is dropped as stale). This module is the ONLY
+// writer of the mirrored `appData` fields (`MirroredAppData` in `appData.ts`, `Readonly` everywhere else);
+// `test/appStateMirror.node.test.ts` greps the sources for any other write.
 import appData, { type MirroredAppData } from "./appData";
 
 export interface AppStateDelta {
@@ -14,19 +16,51 @@ export interface AppStateDelta {
 
 export type MirrorChangeListener = (changes: Partial<MirroredAppData>, previous: Readonly<MirroredAppData>) => void;
 
-const MIRRORED_KEYS = ["startArgs", "isAdmin", "canCreateSymbolicLinks", "isWH3Running"] as const;
+/** Every field of `MirroredAppData` (`mirrored_field_names` in Rust is the same list: the addon test compares them). */
+export const MIRRORED_KEYS = [
+  "startArgs",
+  "isAdmin",
+  "canCreateSymbolicLinks",
+  "isWH3Running",
+  "currentGame",
+  "gamesToGameFolderPaths",
+  "gamesToSteamAppsFolderPaths",
+  "gameToConfig",
+  "currentLanguage",
+  "isUsingEnglishLocalizations",
+  "isFeaturesForModdersEnabled",
+  "moddersPrefix",
+  "isRigidModelV2CompressionEnabled",
+  "compressModsOnUpload",
+  "isShowingSkillNodeSetNames",
+  "isShowingSkillsRankPanel",
+  "isShowingSkillDbKeys",
+  "hideRepeatedKeyPrefixes",
+  "isGroupingSkillSetsByCulture",
+  "isShowingHiddenSkills",
+  "isShowingHiddenModifiersInsideSkills",
+  "isCheckingSkillRequirements",
+  "skillTreesDisplayMode",
+  "technologyTreesDisplayMode",
+  "isChangingGameProcessPriority",
+  "isAppControlEnabled",
+  "isCompatCheckingVanillaPacks",
+  "recentPackPaths",
+  "loadOrderRules",
+  "disabledModLoadOrderRules",
+  "loadOrderRuleDisabledPacks",
+] as const satisfies readonly (keyof MirroredAppData)[];
 
 let mirrorVersion = 0;
 const listeners = new Set<MirrorChangeListener>();
 
-const writable = () => appData as unknown as MirroredAppData;
+const writable = () => appData as unknown as Record<string, unknown>;
 
-const pick = (): MirroredAppData => ({
-  startArgs: appData.startArgs,
-  isAdmin: appData.isAdmin,
-  canCreateSymbolicLinks: appData.canCreateSymbolicLinks,
-  isWH3Running: appData.isWH3Running,
-});
+const pick = (): MirroredAppData => {
+  const values: Record<string, unknown> = {};
+  for (const key of MIRRORED_KEYS) values[key] = (appData as unknown as Record<string, unknown>)[key];
+  return values as unknown as MirroredAppData;
+};
 
 /** The version of the newest delta applied (0 before the first snapshot). */
 export const getAppStateMirrorVersion = () => mirrorVersion;
@@ -44,12 +78,13 @@ export const applyAppStateDelta = (delta: AppStateDelta): boolean => {
   if (!(delta.version > mirrorVersion)) return false;
   mirrorVersion = delta.version;
   const previous = pick();
-  const applied: Partial<MirroredAppData> = {};
+  const applied: Record<string, unknown> = {};
   for (const key of MIRRORED_KEYS) {
     if (!(key in delta.changes)) continue;
-    // One typed assignment per key; the value comes from Rust with the type of `MirroredAppData`.
-    (writable() as unknown as Record<string, unknown>)[key] = delta.changes[key];
-    (applied as Record<string, unknown>)[key] = delta.changes[key];
+    // A Rust null is "no value": the optional fields of the type are undefined.
+    const value = (delta.changes as Record<string, unknown>)[key] ?? undefined;
+    writable()[key] = value;
+    applied[key] = value;
   }
   for (const key of Object.keys(delta.changes)) {
     if (!(MIRRORED_KEYS as readonly string[]).includes(key)) console.warn(`app state delta: unknown field ${key}`);
@@ -57,7 +92,7 @@ export const applyAppStateDelta = (delta: AppStateDelta): boolean => {
   if (Object.keys(applied).length > 0) {
     for (const listener of [...listeners]) {
       try {
-        listener(applied, previous);
+        listener(applied as Partial<MirroredAppData>, previous);
       } catch (error) {
         console.error("app state mirror listener failed:", error);
       }

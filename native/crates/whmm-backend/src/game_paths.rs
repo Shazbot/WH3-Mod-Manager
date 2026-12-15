@@ -39,7 +39,7 @@ pub(crate) fn path_from_units(units: &[u16]) -> Option<PathBuf> {
     }
 }
 
-fn read_steam_library_folders(path: &PathBuf) -> Vec<String> {
+pub(crate) fn read_steam_library_folders(path: &PathBuf) -> Vec<String> {
     let Ok(contents) = std::fs::read_to_string(path) else {
         return Vec::new();
     };
@@ -47,7 +47,7 @@ fn read_steam_library_folders(path: &PathBuf) -> Vec<String> {
     whmm_core::game_paths::parse_library_folders(&contents).unwrap_or_default()
 }
 
-fn steam_app_manifest_exists(path: &PathBuf) -> bool {
+pub(crate) fn steam_app_manifest_exists(path: &PathBuf) -> bool {
     // TS used fs.stat, which treats a directory as present too.
     std::fs::metadata(path).is_ok()
 }
@@ -79,7 +79,7 @@ where
     None
 }
 
-fn registry_install_path() -> Option<Vec<u16>> {
+pub(crate) fn registry_install_path() -> Option<Vec<u16>> {
     #[cfg(windows)]
     {
         use winreg::enums::{HKEY_LOCAL_MACHINE, REG_EXPAND_SZ, REG_SZ};

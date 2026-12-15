@@ -12,6 +12,7 @@ import {
 
 import type { DBVersion } from "../../../src/packFileTypes";
 import type { FlowParityEnvironment } from "./types";
+import { writableAppData } from "../writableAppData";
 
 /** The reference graphs schema.ts builds lazily and keeps per process: a fixture must see the ones of its own schemas. */
 const resetReferenceGraphs = () => {
@@ -92,7 +93,7 @@ export const createFlowRoots = async (
     moddersPrefix: appData.moddersPrefix,
     schemas: new Map(),
   };
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   folders.gamePath = gamePath;
   folders.dataFolder = dataFolder;
   appData.enabledMods = toMods(
@@ -102,7 +103,7 @@ export const createFlowRoots = async (
     environment.allMods ?? [...environment.modPacks, ...(environment.dataModPacks ?? [])],
   ) as any;
   appData.allVanillaPackNames = new Set(environment.vanillaPackNames ?? []);
-  appData.moddersPrefix = environment.moddersPrefix ?? "";
+  writableAppData().moddersPrefix = environment.moddersPrefix ?? "";
   for (const [table, versions] of Object.entries(environment.schemas)) {
     previous.schemas.set(table, DBNameToDBVersions.wh3[table]);
     DBNameToDBVersions.wh3[table] = versions;
@@ -116,13 +117,13 @@ export const createFlowRoots = async (
     modsFolder,
     modPath,
     dispose: async () => {
-      appData.currentGame = previous.currentGame;
+      writableAppData().currentGame = previous.currentGame;
       folders.gamePath = previous.gamePath;
       folders.dataFolder = previous.dataFolder;
       appData.enabledMods = previous.enabledMods;
       appData.allMods = previous.allMods;
       appData.allVanillaPackNames = previous.allVanillaPackNames;
-      appData.moddersPrefix = previous.moddersPrefix;
+      writableAppData().moddersPrefix = previous.moddersPrefix;
       for (const [table, versions] of previous.schemas) {
         if (versions) DBNameToDBVersions.wh3[table] = versions;
         else delete DBNameToDBVersions.wh3[table];

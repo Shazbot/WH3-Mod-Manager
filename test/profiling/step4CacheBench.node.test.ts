@@ -11,6 +11,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { GAME_DIR, resolveCompatPackPaths } from "../helpers/compatPacks";
 import { computeVanillaPackPaths } from "../../src/utility/vanillaPackPaths";
+import { asWritable } from "../helpers/writableAppData";
 
 const state = vi.hoisted(() => ({ userData: "" }));
 vi.mock("electron", () => ({ app: { getPath: () => state.userData } }));
@@ -135,7 +136,7 @@ const configure = async (keepUserData = false) => {
   if (!keepUserData) userData = await fs.mkdtemp(path.join(tempBenchRoot, "s9-userData-"));
   state.userData = userData;
   const appData = (await import("../../src/appData")).default;
-  appData.currentGame = "wh3";
+  asWritable(appData).currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: GAME_DIR,
     dataFolder,

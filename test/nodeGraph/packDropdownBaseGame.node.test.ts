@@ -11,6 +11,7 @@ import { executeNodeAction } from "../../src/nodeExecutor";
 import { serializeNodeGraphState } from "../../src/nodeGraph/graphSerialization";
 import { serializeNodeConfigForExecution } from "../../src/nodeGraphExecutor";
 import { prepareNodeConfig } from "../../src/launchFlows";
+import { writableAppData } from "../helpers/writableAppData";
 
 const originalGame = appData.currentGame;
 const originalFolder = appData.gamesToGameFolderPaths.wh3.dataFolder;
@@ -20,13 +21,13 @@ let folder: string;
 beforeEach(async () => {
   folder = await mkdtemp(path.join(tmpdir(), "whmm-pack-dropdown-"));
   await writeFile(path.join(folder, "db.pack"), "");
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3.dataFolder = folder;
   appData.enabledMods = [{ name: "mod.pack", path: path.join(folder, "mod.pack") } as Mod];
 });
 
 afterEach(async () => {
-  appData.currentGame = originalGame;
+  writableAppData().currentGame = originalGame;
   appData.gamesToGameFolderPaths.wh3.dataFolder = originalFolder;
   appData.enabledMods = originalEnabledMods;
   await rm(folder, { recursive: true, force: true });

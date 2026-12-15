@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-sync-modders-prefix"
+description = "Enables the app_sync_modders_prefix command without any pre-configured scope."
+commands.allow = ["app_sync_modders_prefix"]
+
+[[permission]]
+identifier = "deny-app-sync-modders-prefix"
+description = "Denies the app_sync_modders_prefix command without any pre-configured scope."
+commands.deny = ["app_sync_modders_prefix"]

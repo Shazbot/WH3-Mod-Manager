@@ -1,0 +1,262 @@
+//! Game folder discovery and the mod source order (`steamPaths.ts`, `getFolderPaths` and `normalizeModSourceOrder`).
+use std::path::{Path, PathBuf};
+
+use super::games;
+use crate::game_paths::{read_steam_library_folders, registry_install_path, steam_app_manifest_exists};
+
+pub const DATA_SOURCE_ID: &str = "data";
+pub const WORKSHOP_SOURCE_ID: &str = "workshop";
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SteamAppLocation {
+    pub steam_install_path: String,
+    pub steam_apps_folder: String,
+}
+
+fn unique(paths: Vec<PathBuf>) -> Vec<PathBuf> {
+    let mut seen: Vec<PathBuf> = Vec::new();
+    for path in paths {
+        if !seen.contains(&path) {
+            seen.push(path);
+        }
+    }
+    seen
+}
+
+/// `getSteamInstallCandidates`: the conventional Steam roots of native, Flatpak and Snap installs.
+pub fn steam_install_candidates(platform: &str, home: &Path) -> Vec<PathBuf> {
+    match platform {
+        "linux" => unique(vec![
+            home.join(".steam").join("steam"),
+            home.join(".steam").join("root"),
+            home.join(".steam").join("debian-installation"),
+            home.join(".local").join("share").join("Steam"),
+            home.join(".var").join("app").join("com.valvesoftware.Steam").join(".local").join("share").join("Steam"),
+            home.join(".var").join("app").join("com.valvesoftware.Steam").join(".steam").join("steam"),
+            home.join("snap").join("steam").join("common").join(".local").join("share").join("Steam"),
+            home.join("snap").join("steam").join("common").join(".steam").join("steam"),
+        ]),
+        "darwin" => vec![home.join("Library").join("Application Support").join("Steam")],
+        _ => Vec::new(),
+    }
+}
+
+/// `findSteamInstallPath`: the first candidate that is a folder.
+pub fn find_steam_install_path(platform: &str, home: &Path) -> Option<PathBuf> {
+    steam_install_candidates(platform, home).into_iter().find(|candidate| candidate.is_dir())
+}
+
+/// `findSteamAppLocation`: the Steam library that holds the app's manifest. `steam_install_path` limits the search to one
+/// install; without it every conventional install of the platform is searched.
+pub fn find_steam_app_location(
+    app_id: &str,
+    steam_install_path: Option<&str>,
+    platform: &str,
+    home: &Path,
+) -> Option<SteamAppLocation> {
+    let installs: Vec<PathBuf> = match steam_install_path {
+        Some(path) if !path.is_empty() => vec![PathBuf::from(path)],
+        _ => steam_install_candidates(platform, home),
+    };
+    for install in installs {
+        let library_file = install.join("steamapps").join("libraryfolders.vdf");
+        let mut roots = vec![install.clone()];
+        roots.extend(read_steam_library_folders(&library_file).into_iter().map(PathBuf::from));
+        for root in unique(roots) {
+            let manifest = root.join("steamapps").join(format!("appmanifest_{app_id}.acf"));
+            if steam_app_manifest_exists(&manifest) {
+                return Some(SteamAppLocation {
+                    steam_install_path: install.to_string_lossy().into_owned(),
+                    steam_apps_folder: root.join("steamapps").to_string_lossy().into_owned(),
+                });
+            }
+        }
+    }
+    None
+}
+
+pub fn home_dir() -> PathBuf {
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from).unwrap_or_default()
+}
+
+pub fn platform_name() -> &'static str {
+    if cfg!(windows) {
+        "win32"
+    } else if cfg!(target_os = "macos") {
+        "darwin"
+    } else {
+        "linux"
+    }
+}
+
+/// The Windows registry's Steam `InstallPath` (None elsewhere).
+pub fn registry_steam_install_path() -> Option<String> {
+    registry_install_path().map(|units| String::from_utf16_lossy(&units))
+}
+
+/// `getSteamAppsFolder` without the bookkeeping: the `steamapps` folder holding `game`'s manifest.
+pub fn discover_steam_apps_folder(game: &str) -> Option<String> {
+    let info = games::game(game)?;
+    let platform = platform_name();
+    // Windows obtains its install root from the registry. Unix discovery inspects every conventional installation,
+    // because native, Flatpak and Snap Steam can coexist.
+    let install = if cfg!(windows) { Some(registry_steam_install_path()?) } else { None };
+    let location = find_steam_app_location(info.steam_id, install.as_deref(), platform, &home_dir())?;
+    Some(location.steam_apps_folder)
+}
+
+/// Lexical `path.join`/`path.resolve` normalisation: joins the parts with the platform separator, resolves `.` and
+/// `..` and drops repeated separators. A trailing separator of the last part is kept (Node's `path.join` does).
+pub fn node_join(parts: &[&str]) -> String {
+    let separator = std::path::MAIN_SEPARATOR;
+    let separator_text = separator.to_string();
+    let trailing = parts.last().is_some_and(|last| last.ends_with(['/', '\\']));
+    let joined =
+        parts.iter().filter(|part| !part.is_empty()).map(|part| part.replace(['/', '\\'], &separator_text)).collect::<Vec<_>>().join(&separator_text);
+    // The root: a drive (`C:`, with or without a following separator) or a leading separator.
+    let bytes = joined.as_bytes();
+    let has_drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
+    let mut prefix = String::new();
+    let mut rest = joined.as_str();
+    if has_drive {
+        prefix.push_str(&joined[..2]);
+        rest = &joined[2..];
+    }
+    let absolute = rest.starts_with(separator);
+    if absolute {
+        prefix.push(separator);
+    }
+    let mut stack: Vec<&str> = Vec::new();
+    for segment in rest.split(separator) {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                if stack.last().is_some_and(|last| *last != "..") {
+                    stack.pop();
+                } else if !absolute {
+                    stack.push("..");
+                }
+            }
+            other => stack.push(other),
+        }
+    }
+    let mut out = format!("{prefix}{}", stack.join(&separator_text));
+    if out.is_empty() {
+        out.push('.');
+    }
+    if trailing && !out.ends_with(separator) {
+        out.push(separator);
+    }
+    out
+}
+
+/// `path.resolve(path)`: absolute, lexically normalised, without a trailing separator (except for a root).
+pub fn node_resolve(path: &str) -> String {
+    let absolute = std::path::absolute(path).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| path.to_owned());
+    let joined = node_join(&[&absolute]);
+    let separator = std::path::MAIN_SEPARATOR;
+    let is_root = joined.len() <= 3 && (joined.ends_with(separator) && (joined.len() == 1 || joined.as_bytes().get(1) == Some(&b':')));
+    if !is_root && joined.len() > 1 && joined.ends_with(separator) {
+        joined[..joined.len() - 1].to_owned()
+    } else {
+        joined
+    }
+}
+
+/// `normalizeModSourceOrder` (`modSources.ts`).
+pub fn normalize_mod_source_order(custom_ids: &[String], order: &[String], can_reorder_built_in: bool) -> Vec<String> {
+    let mut valid: Vec<&str> = vec![DATA_SOURCE_ID, WORKSHOP_SOURCE_ID];
+    valid.extend(custom_ids.iter().map(String::as_str));
+    let mut result: Vec<String> = Vec::new();
+    for id in order {
+        if valid.contains(&id.as_str()) && !result.contains(id) {
+            result.push(id.clone());
+        }
+    }
+    if !result.iter().any(|id| id == DATA_SOURCE_ID) {
+        result.insert(0, DATA_SOURCE_ID.to_owned());
+    }
+    if !result.iter().any(|id| id == WORKSHOP_SOURCE_ID) {
+        result.push(WORKSHOP_SOURCE_ID.to_owned());
+    }
+    let mut next_insert = result.iter().position(|id| id == DATA_SOURCE_ID).unwrap_or(0) + 1;
+    for id in custom_ids {
+        if !result.contains(id) {
+            result.insert(next_insert, id.clone());
+            next_insert += 1;
+        }
+    }
+    if !can_reorder_built_in {
+        let data = result.iter().position(|id| id == DATA_SOURCE_ID);
+        let workshop = result.iter().position(|id| id == WORKSHOP_SOURCE_ID);
+        if let (Some(data), Some(workshop)) = (data, workshop) {
+            if workshop < data {
+                result.swap(workshop, data);
+            }
+        }
+    }
+    result
+}
+
+/// `insertCustomSourceAfterData` (`modSources.ts`).
+pub fn insert_custom_source_after_data(order: &[String], source_id: &str) -> Vec<String> {
+    let mut remaining: Vec<String> = order.iter().filter(|id| id.as_str() != source_id).cloned().collect();
+    let index = remaining.iter().position(|id| id == DATA_SOURCE_ID).map(|index| index + 1).unwrap_or(0);
+    remaining.insert(index, source_id.to_owned());
+    remaining
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn s(values: &[&str]) -> Vec<String> {
+        values.iter().map(|value| (*value).to_owned()).collect()
+    }
+
+    #[test]
+    fn source_order_matches_the_typescript_rules() {
+        assert_eq!(normalize_mod_source_order(&[], &[], false), s(&["data", "workshop"]));
+        assert_eq!(normalize_mod_source_order(&s(&["c1"]), &s(&["workshop", "c1"]), true), s(&["data", "workshop", "c1"]));
+        assert_eq!(normalize_mod_source_order(&s(&["c1"]), &s(&["workshop", "data", "c1"]), true), s(&["workshop", "data", "c1"]));
+        assert_eq!(normalize_mod_source_order(&s(&["c1"]), &s(&["workshop", "data", "c1"]), false), s(&["data", "workshop", "c1"]));
+        assert_eq!(normalize_mod_source_order(&s(&["c1", "c2"]), &s(&["data", "gone", "data", "workshop"]), true), s(&["data", "c1", "c2", "workshop"]));
+        assert_eq!(insert_custom_source_after_data(&s(&["data", "workshop"]), "c9"), s(&["data", "c9", "workshop"]));
+        assert_eq!(insert_custom_source_after_data(&s(&["data", "c9", "workshop"]), "c9"), s(&["data", "c9", "workshop"]));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn node_join_normalises_like_path_join() {
+        assert_eq!(node_join(&[r"C:\Games\WH3", "/data/"]), r"C:\Games\WH3\data\");
+        assert_eq!(node_join(&[r"K:\SteamLibrary\steamapps\common\Total War WARHAMMER III", "..", "..", "workshop", "content", "1142710"]), r"K:\SteamLibrary\steamapps\workshop\content\1142710");
+        assert_eq!(node_join(&[r"C:\a", "data"]), r"C:\a\data");
+    }
+
+    #[test]
+    fn finds_the_library_holding_the_manifest() {
+        let root = std::env::temp_dir().join(format!("whmm-steam-{}", std::process::id()));
+        let install = root.join("steam");
+        let library = root.join("lib");
+        std::fs::create_dir_all(install.join("steamapps")).unwrap();
+        std::fs::create_dir_all(library.join("steamapps")).unwrap();
+        std::fs::write(library.join("steamapps").join("appmanifest_1142710.acf"), "x").unwrap();
+        let vdf = format!("\"libraryfolders\"\n{{\n\t\"0\"\n\t{{\n\t\t\"path\"\t\t\"{}\"\n\t}}\n}}\n", library.to_string_lossy().replace('\\', "\\\\"));
+        std::fs::write(install.join("steamapps").join("libraryfolders.vdf"), vdf).unwrap();
+        let found = find_steam_app_location("1142710", Some(install.to_str().unwrap()), "win32", &root).unwrap();
+        assert_eq!(found.steam_apps_folder, library.join("steamapps").to_string_lossy());
+        assert_eq!(found.steam_install_path, install.to_string_lossy());
+        assert!(find_steam_app_location("999", Some(install.to_str().unwrap()), "win32", &root).is_none());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn linux_candidates_are_the_conventional_roots() {
+        let home = Path::new("/home/u");
+        let candidates = steam_install_candidates("linux", home);
+        assert_eq!(candidates.len(), 8);
+        assert!(candidates[0].ends_with(".steam/steam") || candidates[0].ends_with(r".steam\steam"));
+        assert!(steam_install_candidates("win32", home).is_empty());
+        assert_eq!(steam_install_candidates("darwin", home).len(), 1);
+    }
+}

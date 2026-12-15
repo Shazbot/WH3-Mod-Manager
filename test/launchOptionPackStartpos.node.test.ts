@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import appData from "../src/appData";
 import { getNativeBinding } from "../src/native/loader";
 import { optionPackNative, writeStartGamePack } from "../src/packFileSerializer";
+import { writableAppData } from "./helpers/writableAppData";
 
 vi.mock("../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
@@ -52,7 +53,7 @@ interface Record_ {
 type Golden = Record<string, Record_>;
 
 const render = async (input: CaseInput): Promise<Record_> => {
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   const directory = await mkdtemp(path.join(tmpdir(), "whmm-s22-0-optionpack-"));
   try {
     const outPath = path.join(directory, "!!!!out.pack");
@@ -86,7 +87,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   optionPackNative.commands = realNativeCommands;
-  appData.currentGame = originalGame;
+  writableAppData().currentGame = originalGame;
 });
 
 describe("launch option pack with a Mixer startpos entry", () => {
@@ -120,7 +121,7 @@ describe("launch option pack with a Mixer startpos entry", () => {
 
   // D-MISSING-STARTPOS-SKIP: a startpos file that is gone at write time is left out of the pack and reported.
   it.skipIf(!nativeExpected())("a missing startpos file is skipped with a notice, and the rest of the pack equals the pack without it", async () => {
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     const directory = await mkdtemp(path.join(tmpdir(), "whmm-s22-1-optionpack-"));
     try {
       const notices: string[] = [];

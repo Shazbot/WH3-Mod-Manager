@@ -7,6 +7,19 @@ const WEBVIEW_COMMANDS: &[&str] = &[
     "renderer_log",
     "smoke_ping",
     "smoke_report",
+    "app_read_config",
+    "app_save_config",
+    "app_request_game_change",
+    "app_request_language_change",
+    "app_sync_features_for_modders",
+    "app_sync_modders_prefix",
+    "app_sync_tree_display_modes",
+    "app_set_skills_view_options",
+    "app_get_data_folder",
+    "app_custom_mod_folder_statuses",
+    "app_update_custom_mod_sources",
+    "app_select_content_folder",
+    "app_select_game_folder",
 ];
 
 fn main() {

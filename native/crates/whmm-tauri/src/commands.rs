@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use whmm_backend::Backend;
 
 use crate::sink::TauriEventSink;
@@ -82,6 +82,146 @@ pub async fn app_send_api_exists(backend: State<'_, Backend>) -> Result<(), Stri
 #[specta::specta]
 pub fn app_renderer_main_mounted(backend: State<'_, Backend>) {
     backend.app().renderer_main_mounted();
+}
+
+// ---- Config and game (T1b): thin wrappers over `whmm_backend::app` ----------------------------------------------------
+
+type Backends<'a> = State<'a, Backend>;
+
+/// `readAppConfig`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_read_config(backend: Backends<'_>) -> Result<(), String> {
+    backend.app().read_config().await;
+    Ok(())
+}
+
+/// `saveConfig`: `payload_json` is the renderer's `{ currentGame, config }` (without the mod lists), as JSON text so key
+/// order survives into `config.json`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_save_config(backend: Backends<'_>, payload_json: String) -> Result<(), String> {
+    backend.app().save_config_sync(&payload_json, 0).map(|_| ()).map_err(|e| e.message)
+}
+
+/// `requestGameChange`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_request_game_change(backend: Backends<'_>, game: String, payload_json: String) -> Result<(), String> {
+    backend.app().request_game_change(&game, &payload_json).await.map_err(|e| e.message)
+}
+
+/// `requestLanguageChange`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_request_language_change(backend: Backends<'_>, language: String) -> Result<(), String> {
+    backend.app().request_language_change(&language);
+    Ok(())
+}
+
+/// `syncIsFeaturesForModdersEnabled`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_sync_features_for_modders(backend: Backends<'_>, enabled: bool) -> Result<(), String> {
+    backend.app().sync_features_for_modders(enabled);
+    Ok(())
+}
+
+/// `syncModdersPrefix`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_sync_modders_prefix(backend: Backends<'_>, prefix: String) -> Result<(), String> {
+    backend.app().sync_modders_prefix(&prefix);
+    Ok(())
+}
+
+/// `syncTreeDisplayModes`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_sync_tree_display_modes(backend: Backends<'_>, skills: String, technology: String) -> Result<(), String> {
+    backend.app().sync_tree_display_modes(&skills, &technology);
+    Ok(())
+}
+
+/// `setSkillsViewOptions` (the options object as JSON text).
+#[tauri::command]
+#[specta::specta]
+pub async fn app_set_skills_view_options(backend: Backends<'_>, json: String) -> Result<(), String> {
+    backend.app().set_skills_view_options(&json).map_err(|e| e.message)
+}
+
+/// `getDataFolder`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_data_folder(backend: Backends<'_>) -> Result<Option<String>, String> {
+    Ok(backend.app().data_folder())
+}
+
+/// `getCustomModFolderStatuses`: `{ path: isFolder }` JSON.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_custom_mod_folder_statuses(backend: Backends<'_>, paths: Vec<String>) -> Result<String, String> {
+    Ok(backend.app().custom_mod_folder_statuses(&paths))
+}
+
+/// `updateCustomModSources` (the request and the answer as JSON text).
+#[tauri::command]
+#[specta::specta]
+pub async fn app_update_custom_mod_sources(backend: Backends<'_>, json: String) -> Result<String, String> {
+    backend.app().update_custom_mod_sources(&json).await.map_err(|e| e.message)
+}
+
+/// The folder dialog: remembers the last directory like `showOpenDialog` did (default: Documents).
+#[derive(Default)]
+pub struct LastDialogDirectory(Mutex<Option<PathBuf>>);
+
+async fn pick_folder(app: &AppHandle, window: &WebviewWindow, last: &LastDialogDirectory) -> Option<PathBuf> {
+    use tauri_plugin_dialog::DialogExt;
+    let default = last.0.lock().unwrap_or_else(|e| e.into_inner()).clone().or_else(|| app.path().document_dir().ok());
+    let (sender, receiver) = tokio::sync::oneshot::channel();
+    let mut dialog = app.dialog().file().set_parent(window);
+    if let Some(default) = default {
+        dialog = dialog.set_directory(default);
+    }
+    dialog.pick_folder(move |path| {
+        let _ = sender.send(path);
+    });
+    let picked = receiver.await.ok().flatten()?;
+    let path = picked.into_path().ok()?;
+    *last.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(path.clone());
+    Some(path)
+}
+
+/// `selectContentFolder`: the dialog, then the shared state logic.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_select_content_folder(
+    app: AppHandle,
+    window: WebviewWindow,
+    backend: Backends<'_>,
+    last: State<'_, LastDialogDirectory>,
+    game: Option<String>,
+) -> Result<(), String> {
+    if let Some(path) = pick_folder(&app, &window, &last).await {
+        backend.app().set_content_folder(game.as_deref(), &path.to_string_lossy()).await;
+    }
+    Ok(())
+}
+
+/// `selectWarhammer3Folder`: the dialog, then the shared state logic.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_select_game_folder(
+    app: AppHandle,
+    window: WebviewWindow,
+    backend: Backends<'_>,
+    last: State<'_, LastDialogDirectory>,
+    game: Option<String>,
+) -> Result<(), String> {
+    if let Some(path) = pick_folder(&app, &window, &last).await {
+        backend.app().set_game_folder(game.as_deref(), &path.to_string_lossy()).await;
+    }
+    Ok(())
 }
 
 /// Process-wide smoke state. `path` is the `WHMM_TAURI_SMOKE` result file.
@@ -202,6 +342,7 @@ pub fn smoke_report(
 
 /// Managed state helper for `lib.rs`.
 pub fn manage(app: &AppHandle) -> std::sync::Arc<SmokeState> {
+    app.manage(LastDialogDirectory::default());
     let state = std::sync::Arc::new(SmokeState::from_env());
     app.manage(state.clone());
     state

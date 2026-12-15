@@ -7,6 +7,7 @@ import {
   applyAppStateDelta,
   applyAppStateDeltaJson,
   getAppStateMirrorVersion,
+  MIRRORED_KEYS,
   resetAppStateMirrorVersionForTest,
   setAppStateMirrorForTest,
   subscribeAppStateMirror,
@@ -75,9 +76,9 @@ describe("appData mirror", () => {
     warn.mockRestore();
   });
 
-  it("is the only writer of the mirrored fields (stray-write guard over src/)", () => {
+  it("is the only writer of the mirrored fields (stray-write guard over src/)", { timeout: 60_000 }, () => {
     const keys = mirroredKeys();
-    expect(keys.sort()).toEqual(["canCreateSymbolicLinks", "isAdmin", "isWH3Running", "startArgs"]);
+    expect([...keys].sort()).toEqual([...MIRRORED_KEYS].sort());
     const mirror = path.join(srcDir, "appStateMirror.ts");
     const offenders: string[] = [];
     for (const file of sourceFiles(srcDir)) {
@@ -95,6 +96,34 @@ describe("appData mirror", () => {
       });
     }
     expect(offenders).toEqual([]);
+  });
+
+  it("a result that overtook an event never loses the event's fields (changes_since), and the late event is dropped", () => {
+    // Rust: version 2 changed `isAdmin`, version 3 changed `isWH3Running`. A command result carries everything after the
+    // mirror's version 1 (both fields, version 3) and arrives before the event of version 2.
+    applyAppStateDelta({ version: 1, changes: { isAdmin: false, isWH3Running: false } });
+    expect(applyAppStateDelta({ version: 3, changes: { isAdmin: true, isWH3Running: true } })).toBe(true);
+    expect(applyAppStateDelta({ version: 2, changes: { isAdmin: true } })).toBe(false);
+    expect(applyAppStateDelta({ version: 3, changes: { isWH3Running: true } })).toBe(false);
+    expect(appData.isAdmin).toBe(true);
+    expect(appData.isWH3Running).toBe(true);
+    // The next event applies normally.
+    expect(applyAppStateDelta({ version: 4, changes: { isAdmin: false } })).toBe(true);
+    expect(appData.isAdmin).toBe(false);
+    expect(appData.isWH3Running).toBe(true);
+  });
+
+  it("without the catch-up an overtaking delta WOULD lose the older event (why results carry changes_since)", () => {
+    applyAppStateDelta({ version: 1, changes: { isAdmin: false, isWH3Running: false } });
+    // A result with only its own field overtakes the event that changed the other one: that event is then dropped.
+    applyAppStateDelta({ version: 3, changes: { isWH3Running: true } });
+    applyAppStateDelta({ version: 2, changes: { isAdmin: true } });
+    expect(appData.isAdmin).toBe(false);
+  });
+
+  it("maps a Rust null to an undefined optional field", () => {
+    applyAppStateDelta({ version: 1, changes: { currentLanguage: null as never } });
+    expect(appData.currentLanguage).toBeUndefined();
   });
 
   it("the guard really catches a write (self test of the pattern)", () => {

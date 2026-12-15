@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getNativeBinding } from "../../src/native/loader";
 import { writeRawPack } from "../../src/packCore/packFile";
+import { asWritable } from "../helpers/writableAppData";
 
 const hooks = vi.hoisted(() => ({
   userData: "",
@@ -85,7 +86,7 @@ const load = async () => {
   const format = await import("../../src/vanillaPackIndex/format");
   const { decompress } = await import("../../src/native/zstd");
   const switchTo = (game: "wh3" | "attila") => {
-    appData.currentGame = game;
+    asWritable(appData).currentGame = game;
     appData.gamesToGameFolderPaths[game] = {
       gamePath: folderOf[game],
       dataFolder: folderOf[game],

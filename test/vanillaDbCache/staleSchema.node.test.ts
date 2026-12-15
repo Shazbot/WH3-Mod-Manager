@@ -12,6 +12,7 @@ import { parseDBTablePath, resolveParsedDBVersion } from "../../src/utility/pack
 import { buildVanillaDbCache } from "../helpers/tsVanillaCacheBuilders";
 import { createMemorySource, openVanillaDbCache } from "../../src/vanillaDbCache/read";
 import type { DBField, DBVersion, NewPackedFile, PackedFile } from "../../src/packFileTypes";
+import { writableAppData } from "../helpers/writableAppData";
 
 /** The app's zstd is a native Electron prebuild; node's own reads the same frames. */
 vi.mock("../../src/native/zstd", () => ({
@@ -93,7 +94,7 @@ let dataFolder: string | undefined;
 const originalCurrentGame = appData.currentGame;
 
 afterEach(async () => {
-  appData.currentGame = originalCurrentGame;
+  writableAppData().currentGame = originalCurrentGame;
   for (const name of ALL_TABLES) {
     delete DBNameToDBVersions.wh3[parseDBTablePath(name)!.dbName];
   }
@@ -110,7 +111,7 @@ afterEach(async () => {
  */
 const writeStalePack = async (): Promise<string> => {
   dataFolder = await mkdtemp(nodePath.join(tmpdir(), "whmm-stale-schema-"));
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
 
   for (const name of ALL_TABLES) {
     DBNameToDBVersions.wh3[parseDBTablePath(name)!.dbName] = [name === MISSING_COLUMN ? threeColumnSchema : oldSchema];

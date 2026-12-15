@@ -10,6 +10,7 @@ import { type AppControlRequest, type AppControlResponse } from "../src/appContr
 import { startAppControlServer } from "../src/appControl/server";
 import { notifyAppControlStateChanged } from "../src/appControl/stateChange";
 import { getNativeBinding } from "../src/native/loader";
+import { writableAppData } from "./helpers/writableAppData";
 
 // Adapter test: the real Rust server (through the native addon) with a fake Electron. The protocol gates, stop and
 // launch waits and transport are replayed in `native/crates/whmm-backend/src/app_control/tests/`.
@@ -101,7 +102,7 @@ describe.skipIf(!getNativeBinding())("app control server adapter", () => {
 
   beforeEach(async () => {
     rendererRequests.length = 0;
-    appData.isAppControlEnabled = true;
+    writableAppData().isAppControlEnabled = true;
     setAppStateMirrorForTest({ isWH3Running: false });
     appData.enabledMods = [];
     rendererReply = (request) => {
@@ -148,7 +149,7 @@ describe.skipIf(!getNativeBinding())("app control server adapter", () => {
   });
 
   it("answers DISABLED once the control switch is off", async () => {
-    appData.isAppControlEnabled = false;
+    writableAppData().isAppControlEnabled = false;
     await pushState();
     expect(await send("listMods", {})).toMatchObject({ ok: false, error: { code: "DISABLED" } });
   });

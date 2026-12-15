@@ -18,6 +18,7 @@ import { monitorEventLoopDelay } from "node:perf_hooks";
 import { describe, it, vi } from "vitest";
 
 import { GAME_DIR, resolveCompatPackPaths } from "../helpers/compatPacks";
+import { asWritable } from "../helpers/writableAppData";
 
 const state = vi.hoisted(() => ({
   userData: "",
@@ -206,8 +207,8 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[]): Promi
   // The app loads the schema at startup, not when a tab opens, so it is outside every timed region.
   await (await import("../../src/schema")).initializeAllSchemaForGame("wh3");
   const dataFolder = path.join(GAME_DIR, "data");
-  appData.currentGame = "wh3";
-  appData.currentLanguage = "en" as never;
+  asWritable(appData).currentGame = "wh3";
+  asWritable(appData).currentLanguage = "en" as never;
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: GAME_DIR,
     dataFolder,

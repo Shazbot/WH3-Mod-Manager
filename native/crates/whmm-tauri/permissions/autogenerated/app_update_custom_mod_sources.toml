@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-update-custom-mod-sources"
+description = "Enables the app_update_custom_mod_sources command without any pre-configured scope."
+commands.allow = ["app_update_custom_mod_sources"]
+
+[[permission]]
+identifier = "deny-app-update-custom-mod-sources"
+description = "Denies the app_update_custom_mod_sources command without any pre-configured scope."
+commands.deny = ["app_update_custom_mod_sources"]

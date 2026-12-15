@@ -21,6 +21,7 @@ import {
 } from "../src/packFileSerializer";
 import { DBNameToDBVersions, getSchemaFilePath, getSchemaForGame } from "../src/schema";
 import { parseDBTablePath, resolveParsedDBVersion } from "../src/utility/packFileHelpers";
+import { writableAppData } from "./helpers/writableAppData";
 
 const env = process.env;
 const gameDir = env.WHMM_ROME2_DIR;
@@ -75,7 +76,7 @@ describe.skipIf(!enabled)("Rome 2 tables in both readers", () => {
     async () => {
       fs.mkdirSync(logDir, { recursive: true });
       fs.writeFileSync(logPath, "");
-      appData.currentGame = "rome2";
+      writableAppData().currentGame = "rome2";
       await getSchemaForGame("rome2");
       const schemaPath = getSchemaFilePath("rome2");
       const versionsByTable = DBNameToDBVersions.rome2;

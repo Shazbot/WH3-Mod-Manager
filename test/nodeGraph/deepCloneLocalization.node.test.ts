@@ -7,6 +7,7 @@ import appData from "../../src/appData";
 import { getVanillaLocLookup } from "../../src/packsDataLoader";
 import { executeNodeAction } from "../../src/nodeExecutor";
 import type { AmendedSchemaField, DBField, DBVersion, Pack, PackedFile } from "../../src/packFileTypes";
+import { writableAppData } from "../helpers/writableAppData";
 
 vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
@@ -42,13 +43,13 @@ let gameFolder: string | undefined;
 beforeEach(async () => {
   gameFolder = await mkdtemp(path.join(tmpdir(), "whmm-deep-clone-loc-"));
   await writeFile(path.join(gameFolder, "local_en.pack"), "cache-backed test fixture");
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3.dataFolder = gameFolder;
   vi.mocked(getVanillaLocLookup).mockReset();
 });
 
 afterEach(async () => {
-  appData.currentGame = originalCurrentGame;
+  writableAppData().currentGame = originalCurrentGame;
   appData.gamesToGameFolderPaths.wh3.dataFolder = originalDataFolder;
   vi.mocked(getVanillaLocLookup).mockReset();
   if (gameFolder) await rm(gameFolder, { recursive: true, force: true });

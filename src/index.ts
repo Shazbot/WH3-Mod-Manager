@@ -6,12 +6,11 @@ import installExtension, { REACT_DEVELOPER_TOOLS, REDUX_DEVTOOLS } from "electro
 import electronIsDev from "electron-is-dev";
 import * as fs from "fs";
 import { version } from "../package.json";
-import appData from "./appData";
 import windowStateKeeper from "electron-window-state";
 import * as nodePath from "path";
 import { isMainThread } from "worker_threads";
 import { formatNativeStatus, getNativeStatus } from "./native";
-import { describeMainBackend } from "./backend/main";
+import { createMainCommands, describeMainBackend } from "./backend/main";
 import electronLog from "electron-log/main";
 import i18n from "./configs/i18next.config";
 import { startAppState } from "./appStateBridge";
@@ -24,8 +23,6 @@ import {
 import { windows } from "./mainWindows";
 import * as https from "https";
 import { Extract } from "unzipper";
-import { isSupportedLanguage } from "./utility/sharedHelpers";
-import { flushAppConfigWrites } from "./appConfigFunctions";
 import { checkGithubAppUpdate } from "./utility/githubAppUpdate";
 import { registerAssetSchemeAsPrivileged } from "./assetProtocol";
 import { closeDownloadWaitsForQuit } from "./steamDownloadWait";
@@ -112,26 +109,13 @@ if (!gotTheLock) {
     }, 250);
   };
 
+  /** The config write queue is Rust's: waits for the pending write (quit). */
+  const flushAppConfigWrites = () =>
+    createMainCommands()
+      .appFlushConfigWrites({})
+      .catch((error) => console.error(error));
+
   const createWindow = (): void => {
-    i18n.on("loaded", async () => {
-      // Get the OS locale and check if it's supported
-      const osLocale = app.getLocale();
-      const primaryLanguage = osLocale.split("-")[0]; // Extract primary language (e.g., 'en' from 'en-US')
-
-      // Check if the primary language is in our supported languages list
-      const osLanguageToUse = isSupportedLanguage(primaryLanguage) ? primaryLanguage : "en";
-
-      const languageToUse = appData.currentLanguage ? appData.currentLanguage : osLanguageToUse;
-      appData.currentLanguage = languageToUse;
-
-      console.log(`OS Locale: ${osLocale}, Primary Language: ${primaryLanguage}, Using: ${languageToUse}`);
-
-      i18n.changeLanguage(languageToUse);
-      i18n.off("loaded");
-
-      console.log("I18N initialized with language:", languageToUse);
-    });
-
     const mainWindowState = windowStateKeeper({
       file: "main_window.json",
       defaultWidth: 1280,

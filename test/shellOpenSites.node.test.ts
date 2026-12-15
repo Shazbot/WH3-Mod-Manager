@@ -13,6 +13,7 @@ import * as path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadFresh, type DriverState, type Loaded } from "./helpers/visualsSessionDriver";
 import { openers, resetOpeners } from "./helpers/shellOpenMock";
+import { asWritable } from "./helpers/writableAppData";
 
 const state = vi.hoisted(() => ({
   userData: "",
@@ -413,7 +414,7 @@ describe("J openSavedFileForManualRun (Save changes node)", () => {
       import("../src/appData"),
       import("../src/nodeExecutor"),
     ]);
-    appData.currentGame = "wh3";
+    asWritable(appData).currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
     const result = await executeNodeAction({
       nodeId: "save_changes_1",
@@ -531,7 +532,7 @@ describe("L Dump to TSV opens the file", () => {
       import("../src/nodeExecutor"),
     ]);
     const outputDirectory = fs.mkdtempSync(path.join(ROOT, "l-"));
-    appData.currentGame = "wh3";
+    asWritable(appData).currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
     const result = await executeNodeAction({
       nodeId: "dump_1",

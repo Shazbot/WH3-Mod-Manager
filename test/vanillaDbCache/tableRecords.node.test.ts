@@ -17,6 +17,7 @@ import {
   type VanillaDbCacheIdentity,
 } from "../../src/vanillaDbCache/format";
 import { closeVanillaDbCacheReaders, readVanillaTablesAsTypedRows } from "../../src/vanillaDbCache/store";
+import { writableAppData } from "../helpers/writableAppData";
 
 const electronState = vi.hoisted(() => ({ userDataPath: "" }));
 
@@ -69,13 +70,13 @@ describe("typed vanilla table reads", () => {
     electronState.userDataPath = userDataPath;
     previousDataFolder = appData.gamesToGameFolderPaths.wh3.dataFolder;
     previousGame = appData.currentGame;
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.dataFolder = dataFolder;
   });
 
   afterEach(async () => {
     closeVanillaDbCacheReaders();
-    appData.currentGame = previousGame;
+    writableAppData().currentGame = previousGame;
     appData.gamesToGameFolderPaths.wh3.dataFolder = previousDataFolder;
     electronState.userDataPath = "";
     if (root) await rm(root, { recursive: true, force: true });

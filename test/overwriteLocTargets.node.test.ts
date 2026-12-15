@@ -10,6 +10,7 @@ import { copyPackNative, createOverwritePack, readPack } from "../src/packFileSe
 import { getNativeBinding } from "../src/native/loader";
 import { DBNameToDBVersions } from "../src/schema";
 import { field } from "./helpers/partialFlowFixtures";
+import { writableAppData } from "./helpers/writableAppData";
 
 vi.mock("../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
@@ -76,7 +77,7 @@ beforeEach(() => {
       }
     );
   });
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   for (const name of ["hdr_tables", "neighbour_tables"]) {
     registered.push({ name, original: DBNameToDBVersions.wh3[name] });
     DBNameToDBVersions.wh3[name] = [{ version: 0, fields: [field("key"), field("val")] } as never];
@@ -86,7 +87,7 @@ beforeEach(() => {
 afterEach(async () => {
   if (getNativeBinding()) expect(nodeWrites).not.toHaveBeenCalled();
   vi.restoreAllMocks();
-  appData.currentGame = originalGame;
+  writableAppData().currentGame = originalGame;
   for (const { name, original } of registered.splice(0)) {
     if (original) DBNameToDBVersions.wh3[name] = original as never;
     else delete DBNameToDBVersions.wh3[name];

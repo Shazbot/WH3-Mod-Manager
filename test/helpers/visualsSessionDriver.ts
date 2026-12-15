@@ -6,6 +6,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import * as zlib from "node:zlib";
 import { vi } from "vitest";
+import { asWritable } from "./writableAppData";
 
 /** What the test file's electron mock records; the driver reads it. */
 export interface DriverState {
@@ -82,8 +83,8 @@ export const loadFresh = async (state: DriverState, options: LoadOptions): Promi
   const { default: appData } = await import("../../src/appData");
   const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
   if (!options.skipSchema) await (await import("../../src/schema")).initializeAllSchemaForGame("wh3");
-  appData.currentGame = "wh3";
-  appData.currentLanguage = "en" as never;
+  asWritable(appData).currentGame = "wh3";
+  asWritable(appData).currentLanguage = "en" as never;
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: path.dirname(options.dataFolder),
     dataFolder: options.dataFolder,

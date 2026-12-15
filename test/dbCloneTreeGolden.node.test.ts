@@ -20,6 +20,7 @@ import { getNativeBinding } from "../src/native/loader";
 import { compress } from "../src/native/zstd";
 import { serializeDbTable, writeRawPack } from "../src/packCore";
 import type { DBField, DBVersion, Field } from "../src/packFileTypes";
+import { asWritable } from "./helpers/writableAppData";
 
 const state = vi.hoisted(() => ({ userData: "", schemaPath: "" }));
 
@@ -710,7 +711,7 @@ describeNative("DB Clone tree adapters and commands against the TypeScript golde
       const commands = createMainCommands();
       const dataFolder = path.join(dir, "data");
       await fs.mkdir(dataFolder);
-      appData.currentGame = "wh3";
+      asWritable(appData).currentGame = "wh3";
       appData.gamesToGameFolderPaths.wh3 = {
         gamePath: dir,
         dataFolder,

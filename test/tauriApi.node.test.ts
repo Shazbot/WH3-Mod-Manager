@@ -8,6 +8,7 @@ import {
   placeholderIpcEvent,
   unavailableMessage,
   WINDOW_CHANNEL_MEMBERS,
+  type TauriAppCommands,
 } from "../src/platform/tauriApi";
 import { runSmoke } from "../src/platform/tauriSmoke";
 
@@ -34,6 +35,11 @@ const makeApi = (extra?: Parameters<typeof createTauriApi>[1]) => {
   );
   return { api: api as unknown as Record<string, (...args: unknown[]) => unknown>, unavailable, warn, subscribe };
 };
+
+const fakeCommands = (overrides: Partial<TauriAppCommands> = {}): TauriAppCommands =>
+  new Proxy(overrides, {
+    get: (target, property: string) => (target as Record<string, unknown>)[property] ?? vi.fn(async () => null),
+  }) as TauriAppCommands;
 
 describe("tauri handshake members (listen barrier)", () => {
   /** A fake `listen`: each registration completes only when the test releases it, like Tauri's asynchronous `listen`. */
@@ -63,7 +69,7 @@ describe("tauri handshake members (listen barrier)", () => {
       subscribeBackendEvents: () => () => {},
       listenChannel,
       listenersReady,
-      commands: { appSendApiExists },
+      commands: fakeCommands({ appSendApiExists }),
     }) as unknown as Record<string, (...args: unknown[]) => unknown>;
     return { api, order, releases, callbacks, appSendApiExists };
   };
@@ -105,16 +111,80 @@ describe("tauri handshake members (listen barrier)", () => {
       subscribeBackendEvents: () => () => {},
       listenChannel: () => () => {},
       listenersReady: async () => {},
-      commands: { appSendApiExists },
+      commands: fakeCommands({ appSendApiExists }),
       onError,
     }) as unknown as Record<string, (...args: unknown[]) => unknown>;
     api.sendApiExists();
     await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(expect.stringContaining("denied")));
   });
 
-  it("implements the six handshake event members as listeners", () => {
+  it("implements the event members as listeners on the channel the renderer expects", () => {
     const { api } = makeHandshake();
-    for (const name of WINDOW_CHANNEL_MEMBERS) expect(() => api[name](vi.fn())).not.toThrow();
+    for (const name of Object.keys(WINDOW_CHANNEL_MEMBERS)) expect(() => api[name](vi.fn())).not.toThrow();
+  });
+});
+
+describe("tauri config and game members", () => {
+  const make = (overrides: Partial<TauriAppCommands> = {}) => {
+    const channels: string[] = [];
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      listenChannel: (channel) => {
+        channels.push(channel);
+        return () => {};
+      },
+      listenersReady: async () => {},
+      commands: fakeCommands(overrides),
+    }) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    return { api, channels };
+  };
+
+  it("keeps the order of the two start-up sends", async () => {
+    const order: string[] = [];
+    const { api } = make({
+      appSendApiExists: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        order.push("sendApiExists");
+      },
+      appReadConfig: async () => {
+        order.push("readAppConfig");
+      },
+    });
+    api.sendApiExists();
+    api.readAppConfig();
+    await vi.waitFor(() => expect(order).toEqual(["sendApiExists", "readAppConfig"]));
+  });
+
+  it("sends the settings of a save without the mod lists, as JSON text in the renderer's key order", async () => {
+    const appSaveConfig = vi.fn(async () => null);
+    const { api } = make({ appSaveConfig });
+    api.saveConfig({
+      currentGame: "wh3",
+      config: { zeta: 1, alpha: 2 },
+      mods: { allMods: [{ name: "a" }], currentPresetMods: [] },
+    });
+    expect(appSaveConfig).toHaveBeenCalledWith('{"currentGame":"wh3","config":{"zeta":1,"alpha":2}}');
+  });
+
+  it("maps the members that differ from their channel and passes undefined games as null", async () => {
+    const appSelectContentFolder = vi.fn(async () => null);
+    const { api, channels } = make({ appSelectContentFolder });
+    api.onSkillsViewOptions(vi.fn());
+    expect(channels).toEqual(["setSkillsViewOptions"]);
+    api.selectContentFolder(undefined);
+    api.selectContentFolder("wh2");
+    expect(appSelectContentFolder.mock.calls).toEqual([[null], ["wh2"]]);
+  });
+
+  it("parses the JSON answers of the invoke members", async () => {
+    const { api } = make({
+      appCustomModFolderStatuses: async () => JSON.stringify({ "C:\\a": true }),
+      appUpdateCustomModSources: async () => '{"success":true,"folderPaths":{}}',
+      appGetDataFolder: async () => null,
+    });
+    await expect(api.getCustomModFolderStatuses(["C:\\a"])).resolves.toEqual({ "C:\\a": true });
+    await expect(api.updateCustomModSources({ game: "wh3" })).resolves.toEqual({ success: true, folderPaths: {} });
+    await expect(api.getDataFolder()).resolves.toBeUndefined();
   });
 });
 

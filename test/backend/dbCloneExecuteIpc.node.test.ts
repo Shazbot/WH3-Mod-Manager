@@ -8,6 +8,7 @@ import { compress } from "../../src/native/zstd";
 import { serializeDbTable, serializePackFileDataToBuffer } from "../../src/packCore/dbCodec";
 import { LocVersion, type AmendedSchemaField, type DBField, type DBVersion, type Field } from "../../src/packFileTypes";
 import { writeRawPack } from "../../src/packCore/packFile";
+import { asWritable } from "../helpers/writableAppData";
 
 const state = vi.hoisted(() => {
   type Listener = (...args: unknown[]) => unknown;
@@ -200,7 +201,7 @@ const makeFixture = async (options: { withLoc?: boolean } = {}): Promise<Fixture
   }
   const { default: appData } = await import("../../src/appData");
   const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
-  appData.currentGame = "wh3";
+  asWritable(appData).currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: dir,
     dataFolder: dir,

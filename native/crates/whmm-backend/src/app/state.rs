@@ -1,14 +1,20 @@
 //! `AppState`: the main-process state that Rust owns (T1). Every change goes through [`AppState::txn`]: the closure
-//! mutates the state, and when it changed a mirrored field the version is bumped once and the delta (plus the window
+//! mutates the mirrored fields, and when it changed any, the version is bumped once and the delta (plus the window
 //! events the closure queued) is emitted before the lock is released. Event order therefore equals version order, and a
 //! check-then-publish (the newest scan, the game switch) is atomic, which TypeScript got from being single threaded.
+//!
+//! The mirrored fields are one ordered JSON object (`fields`) with the `appData` field names. Each remembers the version
+//! that last changed it, so [`AppState::changes_since`] can hand a caller everything it may have missed: the mirror
+//! never loses a field when a command result overtakes an event (see `src/appStateMirror.ts`).
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use whmm_core::json::{Json, JsonObject};
 
+use super::games::GAMES;
 use super::log::{AppLog, DEFAULT_MAX_SIZE, DEV_MAX_SIZE};
 use super::platform;
 use crate::error::CommandError;
@@ -22,63 +28,181 @@ pub struct PlatformFacts {
     pub app_version: String,
     /// `%APPDATA%\wh3mm` (Electron `app.getPath("userData")`, the Tauri `user_data` resolver).
     pub user_data_dir: String,
+    /// Folder of the running executable (the legacy second copy of `config.json` lives there on Windows).
+    #[serde(default)]
+    pub exe_dir: String,
     /// `process.argv.slice(1)` / `std::env::args().skip(1)`.
     #[serde(default)]
     pub start_args: Vec<String>,
+    /// The OS locale (`en-US`); Rust asks the OS when the shell has none (Tauri).
+    #[serde(default)]
+    pub os_locale: Option<String>,
+    /// True in Electron: unported TypeScript reacts to game switches and runs the mod scan through hooks. Without it the
+    /// hooks are no-ops (the Tauri build has no scan until 1c).
+    #[serde(default)]
+    pub external_hooks: bool,
 }
 
-/// A versioned set of changed `appData` fields (camelCase keys, whole new values). The snapshot is a delta with every field.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+/// A versioned set of changed `appData` fields (whole new values, `appData` names). The snapshot has every field.
+#[derive(Debug, Clone, PartialEq)]
 pub struct AppStateDelta {
     pub version: u64,
-    pub changes: Map<String, Value>,
+    pub changes: JsonObject,
 }
 
-struct Inner {
+impl AppStateDelta {
+    pub fn to_json(&self) -> Json {
+        let mut object = JsonObject::new();
+        object.insert("version", Json::Num(self.version as f64));
+        object.insert("changes", Json::Obj(self.changes.clone()));
+        Json::Obj(object)
+    }
+
+    pub fn to_json_string(&self) -> String {
+        self.to_json().to_json_string()
+    }
+
+    pub fn from_json(text: &str) -> Result<Self, String> {
+        let json = Json::parse(text).map_err(|e| e.to_string())?;
+        let version = match json.get("version") {
+            Some(Json::Num(version)) => *version as u64,
+            _ => return Err("delta without a version".into()),
+        };
+        let changes = json.get("changes").and_then(Json::as_obj).cloned().ok_or("delta without changes")?;
+        Ok(Self { version, changes })
+    }
+}
+
+pub(crate) struct Inner {
     version: u64,
-    facts: Option<PlatformFacts>,
-    is_admin: bool,
-    can_create_symbolic_links: bool,
-    start_args: Vec<String>,
-    is_wh3_running: bool,
-    /// Transitional: pushed by TypeScript until 1b moves the game into this state.
-    current_game: String,
+    field_versions: HashMap<String, u64>,
+    /// The mirrored fields, `appData` names.
+    pub(crate) fields: JsonObject,
+    pub(crate) facts: Option<PlatformFacts>,
     /// Set by `sendApiExists`: main-window events before it are dropped (the renderer has no listeners yet).
-    main_ready: bool,
+    pub(crate) main_ready: bool,
+    pub(crate) has_read_config: bool,
+    /// Transitional (until the scan moves to Rust in 1c): vanilla pack names the TypeScript scan found.
+    pub(crate) all_vanilla_pack_names: Vec<String>,
+    /// The newest config the renderer sent, or the one read at start (`lastAcceptedConfig`).
+    pub(crate) last_accepted_config: Option<Json>,
+    pub(crate) switch_requests: u64,
+    pub(crate) last_activated: u64,
+    pub(crate) last_session_key: Option<String>,
+    pub(crate) session_key_known: bool,
 }
 
 /// One state transaction: field changes plus queued window events.
 pub(crate) struct Txn<'a> {
-    inner: &'a mut Inner,
-    changes: Map<String, Value>,
+    pub(crate) inner: &'a mut Inner,
+    changes: JsonObject,
     windows: Vec<(WindowTarget, String, String)>,
 }
 
 impl Txn<'_> {
-    fn change<T: Serialize>(&mut self, key: &str, value: &T) {
-        if let Ok(value) = serde_json::to_value(value) {
-            self.changes.insert(key.to_owned(), value);
+    /// Sets a mirrored field; returns whether the value changed.
+    pub(crate) fn set(&mut self, key: &str, value: Json) -> bool {
+        if self.inner.fields.get(key) == Some(&value) {
+            return false;
         }
+        self.inner.fields.insert(key, value.clone());
+        self.changes.insert(key, value);
+        true
+    }
+
+    pub(crate) fn set_bool(&mut self, key: &str, value: bool) -> bool {
+        self.set(key, Json::Bool(value))
+    }
+
+    pub(crate) fn get(&self, key: &str) -> Option<&Json> {
+        self.inner.fields.get(key)
+    }
+
+    pub(crate) fn get_str(&self, key: &str) -> String {
+        self.inner.fields.get(key).and_then(Json::as_str).unwrap_or_default().to_owned()
+    }
+
+    pub(crate) fn get_bool(&self, key: &str) -> bool {
+        matches!(self.inner.fields.get(key), Some(Json::Bool(true)))
     }
 
     /// Queues `channel` for the main window; dropped while the renderer has not said hello.
-    pub(crate) fn to_main<T: Serialize>(&mut self, channel: &str, payload: &T) {
+    pub(crate) fn send_main<T: Serialize>(&mut self, channel: &str, payload: &T) {
         if !self.inner.main_ready {
             return;
         }
+        self.send_window(WindowTarget::Main, channel, payload);
+    }
+
+    /// Queues `channel` for a window (no readiness gate: the secondary windows say hello on their own).
+    pub(crate) fn send_window<T: Serialize>(&mut self, target: WindowTarget, channel: &str, payload: &T) {
         if let Ok(json) = serde_json::to_string(payload) {
-            self.windows.push((WindowTarget::Main, channel.to_owned(), json));
+            self.windows.push((target, channel.to_owned(), json));
         }
     }
 }
 
 pub(crate) struct AppState {
-    sink: Arc<dyn EventSink>,
+    pub(crate) sink: Arc<dyn EventSink>,
     inner: Mutex<Inner>,
     log: OnceLock<Arc<AppLog>>,
     poll_started: AtomicBool,
     mounted: Arc<AtomicBool>,
     started: OnceLock<Instant>,
+    pub(crate) config_io: super::config_store::ConfigIo,
+    pub(crate) hooks: super::hooks::Hooks,
+}
+
+fn initial_fields() -> JsonObject {
+    let mut folder_paths = JsonObject::new();
+    let mut game_config = JsonObject::new();
+    for game in GAMES {
+        folder_paths.insert(game.id, Json::Obj(super::config::empty_game_folder_paths()));
+        game_config.insert(game.id, super::config::empty_game_config());
+    }
+    let empty_array = || Json::Arr(vec![]);
+    let mut fields = JsonObject::new();
+    for (key, value) in [
+        ("startArgs", empty_array()),
+        ("isAdmin", false.into()),
+        ("canCreateSymbolicLinks", false.into()),
+        ("isWH3Running", false.into()),
+        ("currentGame", "wh3".into()),
+        ("gamesToGameFolderPaths", Json::Obj(folder_paths)),
+        ("gamesToSteamAppsFolderPaths", Json::Obj(JsonObject::new())),
+        ("gameToConfig", Json::Obj(game_config)),
+        ("currentLanguage", Json::Null),
+        ("isUsingEnglishLocalizations", false.into()),
+        ("isFeaturesForModdersEnabled", false.into()),
+        ("moddersPrefix", "".into()),
+        ("isRigidModelV2CompressionEnabled", true.into()),
+        ("compressModsOnUpload", true.into()),
+        ("isShowingSkillNodeSetNames", false.into()),
+        ("isShowingSkillsRankPanel", false.into()),
+        ("isShowingSkillDbKeys", false.into()),
+        ("hideRepeatedKeyPrefixes", true.into()),
+        ("isGroupingSkillSetsByCulture", true.into()),
+        ("isShowingHiddenSkills", true.into()),
+        ("isShowingHiddenModifiersInsideSkills", true.into()),
+        ("isCheckingSkillRequirements", true.into()),
+        ("skillTreesDisplayMode", "window".into()),
+        ("technologyTreesDisplayMode", "window".into()),
+        ("isChangingGameProcessPriority", false.into()),
+        ("isAppControlEnabled", true.into()),
+        ("isCompatCheckingVanillaPacks", false.into()),
+        ("recentPackPaths", empty_array()),
+        ("loadOrderRules", empty_array()),
+        ("disabledModLoadOrderRules", empty_array()),
+        ("loadOrderRuleDisabledPacks", empty_array()),
+    ] {
+        fields.insert(key, value);
+    }
+    fields
+}
+
+/// Names of the mirrored fields (`MirroredAppData` in `src/appData.ts` lists the same ones; a test compares them).
+pub fn mirrored_field_names() -> Vec<String> {
+    initial_fields().keys().cloned().collect()
 }
 
 impl AppState {
@@ -87,33 +211,44 @@ impl AppState {
             sink,
             inner: Mutex::new(Inner {
                 version: 0,
+                field_versions: HashMap::new(),
+                fields: initial_fields(),
                 facts: None,
-                is_admin: false,
-                can_create_symbolic_links: false,
-                start_args: Vec::new(),
-                is_wh3_running: false,
-                current_game: "wh3".to_owned(),
                 main_ready: false,
+                has_read_config: false,
+                all_vanilla_pack_names: Vec::new(),
+                last_accepted_config: None,
+                switch_requests: 0,
+                last_activated: 0,
+                last_session_key: None,
+                session_key_known: false,
             }),
             log: OnceLock::new(),
             poll_started: AtomicBool::new(false),
             mounted: Arc::new(AtomicBool::new(false)),
             started: OnceLock::new(),
+            config_io: Default::default(),
+            hooks: Default::default(),
         }
+    }
+
+    pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
+        self.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// Runs `f` under the lock; emits the delta and the queued window events before unlocking.
     pub(crate) fn txn<R>(&self, f: impl FnOnce(&mut Txn<'_>) -> R) -> R {
-        let mut guard = self.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-        let mut txn = Txn { inner: &mut guard, changes: Map::new(), windows: Vec::new() };
+        let mut guard = self.lock();
+        let mut txn = Txn { inner: &mut guard, changes: JsonObject::new(), windows: Vec::new() };
         let result = f(&mut txn);
         let Txn { changes, windows, .. } = txn;
         if !changes.is_empty() {
             guard.version += 1;
-            let delta = AppStateDelta { version: guard.version, changes };
-            if let Ok(json) = serde_json::to_string(&delta) {
-                self.sink.emit_state_delta(json);
+            let version = guard.version;
+            for key in changes.keys() {
+                guard.field_versions.insert(key.clone(), version);
             }
+            self.sink.emit_state_delta(AppStateDelta { version, changes }.to_json_string());
         }
         for (target, channel, json) in windows {
             self.sink.emit_window(target, &channel, json);
@@ -121,22 +256,40 @@ impl AppState {
         result
     }
 
-    fn snapshot_of(inner: &Inner) -> AppStateDelta {
-        let mut changes = Map::new();
-        changes.insert("startArgs".into(), serde_json::to_value(&inner.start_args).unwrap_or(Value::Null));
-        changes.insert("isAdmin".into(), Value::Bool(inner.is_admin));
-        changes.insert("canCreateSymbolicLinks".into(), Value::Bool(inner.can_create_symbolic_links));
-        changes.insert("isWH3Running".into(), Value::Bool(inner.is_wh3_running));
-        AppStateDelta { version: inner.version, changes }
+    /// Reads under the lock.
+    pub(crate) fn read<R>(&self, f: impl FnOnce(&Inner) -> R) -> R {
+        f(&self.lock())
     }
 
+    fn snapshot_of(inner: &Inner) -> AppStateDelta {
+        AppStateDelta { version: inner.version, changes: inner.fields.clone() }
+    }
+
+    /// Every mirrored field with the current version (the init snapshot).
     #[cfg(test)]
     pub(crate) fn snapshot(&self) -> AppStateDelta {
-        Self::snapshot_of(&self.inner.lock().unwrap_or_else(|p| p.into_inner()))
+        Self::snapshot_of(&self.lock())
+    }
+
+    /// The fields that changed after `since`, with the current version. A caller that applies it (the mirror) cannot
+    /// miss a field whose own event is still in flight: that event, now older than the mirror, is dropped as stale.
+    pub(crate) fn changes_since(&self, since: u64) -> AppStateDelta {
+        let inner = self.lock();
+        let mut changes = JsonObject::new();
+        for (key, value) in inner.fields.iter() {
+            if inner.field_versions.get(key).copied().unwrap_or(0) > since {
+                changes.insert(key.clone(), value.clone());
+            }
+        }
+        AppStateDelta { version: inner.version, changes }
     }
 
     pub(crate) fn log(&self) -> Option<&Arc<AppLog>> {
         self.log.get()
+    }
+
+    pub(crate) fn facts(&self) -> Option<PlatformFacts> {
+        self.lock().facts.clone()
     }
 
     /// Records `facts`, detects admin and symlink rights, opens the log file and returns the full snapshot. Once per process.
@@ -146,8 +299,13 @@ impl AppState {
         self.init_with(facts, is_admin, can_symlink)
     }
 
-    fn init_with(&self, facts: PlatformFacts, is_admin: bool, can_symlink: bool) -> Result<AppStateDelta, CommandError> {
-        let mut guard = self.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    pub(crate) fn init_with(
+        &self,
+        facts: PlatformFacts,
+        is_admin: bool,
+        can_symlink: bool,
+    ) -> Result<AppStateDelta, CommandError> {
+        let mut guard = self.lock();
         if guard.facts.is_some() {
             return Err(CommandError::invalid_args("The app state is already initialised"));
         }
@@ -158,9 +316,12 @@ impl AppState {
             }
             Err(error) => eprintln!("whmm: the log file could not be opened under {}: {error}", facts.user_data_dir),
         }
-        guard.start_args = facts.start_args.clone();
-        guard.is_admin = is_admin;
-        guard.can_create_symbolic_links = can_symlink;
+        let language = super::lang::default_language(facts.os_locale.clone().or_else(platform::os_locale).as_deref());
+        guard.fields.insert("startArgs", Json::Arr(facts.start_args.iter().map(|arg| Json::from(arg.as_str())).collect()));
+        guard.fields.insert("isAdmin", is_admin.into());
+        guard.fields.insert("canCreateSymbolicLinks", can_symlink.into());
+        guard.fields.insert("currentLanguage", language.into());
+        self.hooks.set_enabled(facts.external_hooks);
         guard.facts = Some(facts);
         guard.version = 1;
         let snapshot = Self::snapshot_of(&guard);
@@ -172,6 +333,35 @@ impl AppState {
         }
         self.start_mount_watchdog();
         Ok(snapshot)
+    }
+
+    /// Test seam (`app_test_boot`, only with `WHMM_TEST_STATE=1`): initialises the state if nobody did, with hooks on and the
+    /// main window ready, then sets the given mirrored fields. Returns every field with the current version.
+    pub(crate) fn test_boot(&self, user_data_dir: &str, fields: &JsonObject) -> Result<AppStateDelta, CommandError> {
+        if self.facts().is_none() {
+            let mut facts = PlatformFacts {
+                is_dev: false,
+                app_version: "0.0.0-test".into(),
+                user_data_dir: user_data_dir.to_owned(),
+                exe_dir: String::new(),
+                start_args: Vec::new(),
+                os_locale: Some("en-US".into()),
+                external_hooks: true,
+            };
+            facts.exe_dir = String::new();
+            self.init_with(facts, true, true)?;
+        }
+        self.txn(|tx| {
+            tx.inner.main_ready = true;
+            for (key, value) in fields.iter() {
+                if key == "hasReadConfig" {
+                    tx.inner.has_read_config = value.is_truthy();
+                } else if tx.inner.fields.contains_key(key) {
+                    tx.set(key, value.clone());
+                }
+            }
+        });
+        Ok(self.changes_since(0))
     }
 
     /// Logs once when the main renderer has not reported its React mount within ten seconds.
@@ -203,22 +393,20 @@ impl AppState {
 
     /// `sendApiExists`: the renderer's listeners exist. Sends the start-up facts. The first call also starts the game poll.
     pub(crate) fn send_api_exists(&self) -> Result<(), CommandError> {
-        let facts = {
-            let guard = self.inner.lock().unwrap_or_else(|p| p.into_inner());
-            guard.facts.clone()
-        };
-        let Some(facts) = facts else {
+        let Some(facts) = self.facts() else {
             return Err(CommandError::internal("The app state was not initialised before sendApiExists"));
         };
         self.txn(|tx| {
             tx.inner.main_ready = true;
-            let (is_admin, can_symlink) = (tx.inner.is_admin, tx.inner.can_create_symbolic_links);
-            let start_args = tx.inner.start_args.clone();
-            tx.to_main("handleLog", &"API now exists");
-            tx.to_main("setIsDev", &facts.is_dev);
-            tx.to_main("setStartArgs", &start_args);
-            tx.to_main("setIsAdmin", &is_admin);
-            tx.to_main("setCanCreateSymbolicLinks", &can_symlink);
+            let start_args = tx.get("startArgs").cloned().unwrap_or(Json::Arr(vec![]));
+            let (is_admin, can_symlink) = (tx.get_bool("isAdmin"), tx.get_bool("canCreateSymbolicLinks"));
+            let skills = skills_view_options(tx);
+            tx.send_main("handleLog", &"API now exists");
+            tx.send_main("setIsDev", &facts.is_dev);
+            tx.send_main("setStartArgs", &start_args);
+            tx.send_main("setIsAdmin", &is_admin);
+            tx.send_main("setCanCreateSymbolicLinks", &can_symlink);
+            tx.send_main("setSkillsViewOptions", &skills);
         });
         Ok(())
     }
@@ -229,40 +417,53 @@ impl AppState {
     }
 
     pub(crate) fn current_game(&self) -> String {
-        self.inner.lock().unwrap_or_else(|p| p.into_inner()).current_game.clone()
-    }
-
-    pub(crate) fn set_current_game(&self, game: &str) {
-        self.txn(|tx| tx.inner.current_game = game.to_owned());
+        self.read(|inner| inner.fields.get("currentGame").and_then(Json::as_str).unwrap_or("wh3").to_owned())
     }
 
     /// Records whether the game runs. A change is mirrored and sent to the main window; returns whether it changed.
     pub(crate) fn set_game_running(&self, running: bool) -> bool {
         self.txn(|tx| {
-            if tx.inner.is_wh3_running == running {
+            if !tx.set_bool("isWH3Running", running) {
                 return false;
             }
-            tx.inner.is_wh3_running = running;
-            tx.change("isWH3Running", &running);
-            tx.to_main("setIsWH3Running", &running);
+            tx.send_main("setIsWH3Running", &running);
             true
         })
     }
+
+    /// Sends a main-window event with no state change.
+    pub(crate) fn send_to_main<T: Serialize>(&self, channel: &str, payload: &T) {
+        self.txn(|tx| tx.send_main(channel, payload));
+    }
+
+    /// A warning toast (and log line) for the main window, like `reportConfigProblem`.
+    pub(crate) fn report_config_problem(&self, messages: &[String]) {
+        let toast = serde_json::json!({
+            "type": "warning",
+            "messages": messages,
+            "startTime": super::log::now_ms(),
+        });
+        self.txn(|tx| {
+            for message in messages {
+                tx.send_main("handleLog", message);
+            }
+            tx.send_main("addToast", &toast);
+        });
+    }
 }
 
-/// `gameToProcessName` of `supportedGames.ts`.
-pub(crate) fn game_process_name(game: &str) -> Option<&'static str> {
-    Some(match game {
-        "wh2" => "Warhammer2.exe",
-        "wh3" => "Warhammer3.exe",
-        "threeKingdoms" => "Three_Kingdoms.exe",
-        "attila" => "Attila.exe",
-        "troy" => "Troy.exe",
-        "pharaoh" | "dynasties" => "Pharaoh.exe",
-        "rome2" => "Rome2.exe",
-        "shogun2" => "shogun2.exe",
-        "thrones" => "Thrones.exe",
-        _ => return None,
+/// The eight skills-view flags, as the renderer's `SkillsViewOptions`.
+pub(crate) fn skills_view_options(tx: &Txn<'_>) -> serde_json::Value {
+    let flag = |key: &str| tx.get_bool(key);
+    serde_json::json!({
+        "isShowingSkillNodeSetNames": flag("isShowingSkillNodeSetNames"),
+        "isShowingSkillsRankPanel": flag("isShowingSkillsRankPanel"),
+        "isShowingSkillDbKeys": flag("isShowingSkillDbKeys"),
+        "hideRepeatedKeyPrefixes": flag("hideRepeatedKeyPrefixes"),
+        "isGroupingSkillSetsByCulture": flag("isGroupingSkillSetsByCulture"),
+        "isShowingHiddenSkills": flag("isShowingHiddenSkills"),
+        "isShowingHiddenModifiersInsideSkills": flag("isShowingHiddenModifiersInsideSkills"),
+        "isCheckingSkillRequirements": flag("isCheckingSkillRequirements"),
     })
 }
 
@@ -271,7 +472,7 @@ pub(crate) mod test_support {
     use super::*;
     use std::sync::Mutex as StdMutex;
 
-    /// Records every sink call in order: `("delta", json)`, `("window:main", "channel", json)`, `("event", name, json)`.
+    /// Records every sink call in order: `("delta", "", json)`, `("window:main", channel, json)`, `("event", name, json)`.
     #[derive(Default)]
     pub struct Recorder(pub StdMutex<Vec<(String, String, String)>>);
 
@@ -297,15 +498,19 @@ pub(crate) mod test_support {
             is_dev: false,
             app_version: "9.9.9".into(),
             user_data_dir: dir.to_string_lossy().into_owned(),
+            exe_dir: dir.join("exe").to_string_lossy().into_owned(),
             start_args: vec!["-nogpu".into(), "x".into()],
+            os_locale: Some("de-DE".into()),
+            external_hooks: false,
         }
     }
 
     pub fn temp_dir(tag: &str) -> std::path::PathBuf {
         let dir = std::env::temp_dir().join(format!(
-            "whmm-appstate-{tag}-{}-{:?}",
+            "whmm-appstate-{tag}-{}-{:?}-{}",
             std::process::id(),
-            std::thread::current().id()
+            std::thread::current().id(),
+            super::super::log::now_ms()
         ));
         std::fs::create_dir_all(&dir).unwrap();
         dir
@@ -333,10 +538,12 @@ mod tests {
         let (state, _) = state();
         let snapshot = state.init_for_test(&dir, true, true);
         assert_eq!(snapshot.version, 1);
-        assert_eq!(snapshot.changes["isAdmin"], Value::Bool(true));
-        assert_eq!(snapshot.changes["canCreateSymbolicLinks"], Value::Bool(true));
-        assert_eq!(snapshot.changes["isWH3Running"], Value::Bool(false));
-        assert_eq!(snapshot.changes["startArgs"], serde_json::json!(["-nogpu", "x"]));
+        assert_eq!(snapshot.changes.get("isAdmin"), Some(&Json::Bool(true)));
+        assert_eq!(snapshot.changes.get("canCreateSymbolicLinks"), Some(&Json::Bool(true)));
+        assert_eq!(snapshot.changes.get("isWH3Running"), Some(&Json::Bool(false)));
+        assert_eq!(snapshot.changes.get("startArgs").unwrap().to_json_string(), r#"["-nogpu","x"]"#);
+        assert_eq!(snapshot.changes.get("currentLanguage"), Some(&Json::from("de")));
+        assert_eq!(snapshot.changes.get("currentGame"), Some(&Json::from("wh3")));
         assert!(state.init_with(facts(&dir), false, false).is_err());
         assert!(dir.join("logs").join("main.log").exists());
         std::fs::remove_dir_all(dir).unwrap();
@@ -349,17 +556,15 @@ mod tests {
         assert!(state.send_api_exists().is_err(), "needs init first");
         state.init_for_test(&dir, false, true);
         state.send_api_exists().unwrap();
-        let channels: Vec<_> = recorded(&recorder).into_iter().map(|(kind, channel, json)| (kind, channel, json)).collect();
+        let events = recorded(&recorder);
+        let channels: Vec<_> = events.iter().map(|(_, channel, _)| channel.as_str()).collect();
         assert_eq!(
             channels,
-            vec![
-                ("window:main".to_owned(), "handleLog".to_owned(), "\"API now exists\"".to_owned()),
-                ("window:main".to_owned(), "setIsDev".to_owned(), "false".to_owned()),
-                ("window:main".to_owned(), "setStartArgs".to_owned(), "[\"-nogpu\",\"x\"]".to_owned()),
-                ("window:main".to_owned(), "setIsAdmin".to_owned(), "false".to_owned()),
-                ("window:main".to_owned(), "setCanCreateSymbolicLinks".to_owned(), "true".to_owned()),
-            ]
+            ["handleLog", "setIsDev", "setStartArgs", "setIsAdmin", "setCanCreateSymbolicLinks", "setSkillsViewOptions"]
         );
+        assert_eq!(events[2].2, r#"["-nogpu","x"]"#);
+        assert_eq!(events[3].2, "false");
+        assert!(events[5].2.contains(r#""isShowingHiddenSkills":true"#));
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -417,7 +622,7 @@ mod tests {
         let versions: Vec<u64> = recorded(&recorder)
             .iter()
             .filter(|event| event.0 == "delta")
-            .map(|event| serde_json::from_str::<AppStateDelta>(&event.2).unwrap().version)
+            .map(|event| AppStateDelta::from_json(&event.2).unwrap().version)
             .collect();
         assert!(versions.len() > 100, "contention produced {} deltas", versions.len());
         assert!(versions.windows(2).all(|pair| pair[1] == pair[0] + 1), "versions must be consecutive in emit order");
@@ -426,21 +631,32 @@ mod tests {
     }
 
     #[test]
+    fn changes_since_returns_every_field_changed_after_the_version() {
+        let dir = temp_dir("since");
+        let (state, _) = state();
+        state.init_for_test(&dir, true, true);
+        state.txn(|tx| {
+            tx.set("currentGame", "wh2".into());
+        });
+        state.txn(|tx| {
+            tx.set("moddersPrefix", "x_".into());
+        });
+        state.set_game_running(true);
+        let delta = state.changes_since(1);
+        assert_eq!(delta.version, 4);
+        let keys: Vec<&String> = delta.changes.keys().collect();
+        assert_eq!(keys, ["isWH3Running", "currentGame", "moddersPrefix"], "in field order");
+        let later = state.changes_since(2);
+        assert_eq!(later.changes.keys().cloned().collect::<Vec<_>>(), ["isWH3Running", "moddersPrefix"]);
+        assert!(state.changes_since(4).changes.is_empty());
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn claim_poll_is_true_once() {
         let (state, _) = state();
         assert!(state.claim_poll());
         assert!(!state.claim_poll());
-    }
-
-    #[test]
-    fn process_names_match_the_typescript_table() {
-        assert_eq!(game_process_name("wh3"), Some("Warhammer3.exe"));
-        assert_eq!(game_process_name("dynasties"), Some("Pharaoh.exe"));
-        assert_eq!(game_process_name("shogun2"), Some("shogun2.exe"));
-        assert_eq!(game_process_name("nope"), None);
-        for game in ["wh2", "wh3", "threeKingdoms", "attila", "troy", "pharaoh", "dynasties", "rome2", "shogun2", "thrones"] {
-            assert!(game_process_name(game).is_some(), "{game}");
-        }
     }
 
     #[test]
@@ -453,5 +669,13 @@ mod tests {
         let text = std::fs::read_to_string(dir.join("logs").join("main.log")).unwrap();
         assert_eq!(text.matches("Main renderer React mounted").count(), 1);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn mirrored_field_names_are_the_appdata_names() {
+        let names = mirrored_field_names();
+        for expected in ["currentGame", "gamesToGameFolderPaths", "gameToConfig", "isWH3Running", "recentPackPaths"] {
+            assert!(names.iter().any(|name| name == expected), "{expected}");
+        }
     }
 }

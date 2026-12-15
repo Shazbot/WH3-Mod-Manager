@@ -55,6 +55,7 @@ vi.mock("../../src/schema", async (importOriginal) => {
 
 import appData from "../../src/appData";
 import { executeDBDuplication } from "../../src/DBClone";
+import { writableAppData } from "../helpers/writableAppData";
 
 const node = (name: string): IViewerTreeNodeWithData =>
   ({ name, children: [], tableName: "t_tables", columnName: "key", value: "a" }) as IViewerTreeNodeWithData;
@@ -104,7 +105,7 @@ beforeEach(() => {
   h.index.mockReset().mockResolvedValue(undefined);
   h.existing.clear();
   h.createBackend = undefined;
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: "C:\\game",
     dataFolder: "C:\\game\\data",
@@ -210,7 +211,7 @@ describe("failures", () => {
     };
     const fresh = await import("../../src/DBClone");
     const freshAppData = (await import("../../src/appData")).default;
-    freshAppData.currentGame = "wh3";
+    (freshAppData as unknown as { currentGame: string }).currentGame = "wh3";
     freshAppData.gamesToGameFolderPaths.wh3 = appData.gamesToGameFolderPaths.wh3;
     const reports: DBDuplicationProgress[] = [];
     const result = await fresh.executeDBDuplication(
@@ -261,7 +262,7 @@ describe("arguments", () => {
   it("reads the current game once, even when it changes while the caches are prepared", async () => {
     h.command.mockResolvedValue(JSON.stringify({ status: "done", message: "x" }));
     h.locCache.mockImplementation(async () => {
-      appData.currentGame = "wh2";
+      writableAppData().currentGame = "wh2";
       return { path: "C:\\userdata\\loc.bin" };
     });
     await run().result;

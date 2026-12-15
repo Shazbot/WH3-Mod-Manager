@@ -19,6 +19,8 @@ vi.mock("../src/backend/main", () => ({
   getMainBackend: vi.fn(),
   subscribeBackendEvents: vi.fn(),
 }));
+vi.mock("../src/configs/i18next.config", () => ({ default: { changeLanguage: vi.fn() } }));
+vi.mock("../src/mainLoadOrderRules", () => ({ refreshMainLoadOrderRules: vi.fn() }));
 vi.mock("electron-log/main", () => ({ default: { transports: { file: {} } } }));
 
 import appData from "../src/appData";

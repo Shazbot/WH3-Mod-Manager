@@ -1,7 +1,8 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { getNativeBinding } from "../src/native/loader";
 import * as VDF from "@node-steam/vdf";
 
 import { findSteamAppLocation, findSteamAppsFolder, getSteamInstallCandidates } from "../src/steamPaths";
@@ -15,6 +16,11 @@ const makeHomeDirectory = async () => {
   return directory;
 };
 
+// Discovery is Rust (the addon): there is no TypeScript fallback.
+beforeEach((context) => {
+  if (!getNativeBinding()) context.skip();
+});
+
 afterEach(async () => {
   await Promise.all(
     temporaryDirectories.splice(0).map((directory) => fs.promises.rm(directory, { recursive: true, force: true })),
@@ -22,15 +28,19 @@ afterEach(async () => {
 });
 
 describe("Steam Linux path discovery", () => {
-  it("includes native, Flatpak, and Snap locations", () => {
+  it("includes native, Flatpak, and Snap locations", async () => {
     const homeDirectory = "/home/test-user";
-    const candidates = getSteamInstallCandidates("linux", homeDirectory);
-
-    expect(candidates).toContain(path.join(homeDirectory, ".local", "share", "Steam"));
-    expect(candidates).toContain(
-      path.join(homeDirectory, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
+    // Rust joins with the host separator; compare the layout, not the separator (the test fakes a Linux home on any host).
+    const candidates = (await getSteamInstallCandidates("linux", homeDirectory)).map((candidate) =>
+      candidate.replaceAll("\\", "/"),
     );
-    expect(candidates).toContain(path.join(homeDirectory, "snap", "steam", "common", ".steam", "steam"));
+    const posix = (...parts: string[]) => path.posix.join(...parts);
+
+    expect(candidates).toContain(posix(homeDirectory, ".local", "share", "Steam"));
+    expect(candidates).toContain(
+      posix(homeDirectory, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
+    );
+    expect(candidates).toContain(posix(homeDirectory, "snap", "steam", "common", ".steam", "steam"));
   });
 
   it("finds a game in a secondary Steam library", async () => {
@@ -67,7 +77,7 @@ describe("Steam Linux path discovery", () => {
     });
   });
 
-  it("keeps Rust and TypeScript discovery ordering on multiple libraries", async () => {
+  it("keeps the discovery ordering on multiple libraries", async () => {
     const homeDirectory = await makeHomeDirectory();
     const steamInstallPath = path.join(homeDirectory, "Steam");
     const firstLibrary = path.join(homeDirectory, "LibraryTwo");

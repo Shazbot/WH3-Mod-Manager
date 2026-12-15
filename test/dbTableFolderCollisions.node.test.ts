@@ -11,6 +11,7 @@ import appData from "../src/appData";
 import { findPackTableCollisionsBetweenPacks } from "../src/modCompat/packTableCollisions";
 import { DBNameToDBVersions } from "../src/schema";
 import type { Pack, PackTableCollision, PackedFile } from "../src/packFileTypes";
+import { writableAppData } from "./helpers/writableAppData";
 
 const tableSchema = {
   version: 0,
@@ -49,12 +50,12 @@ describe("collisions between packs", () => {
   const withSchema = (run: () => void) => {
     const originalGame = appData.currentGame;
     const originalVersions = DBNameToDBVersions.wh3.main_units_tables;
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     DBNameToDBVersions.wh3.main_units_tables = [tableSchema] as never;
     try {
       run();
     } finally {
-      appData.currentGame = originalGame;
+      writableAppData().currentGame = originalGame;
       if (originalVersions) DBNameToDBVersions.wh3.main_units_tables = originalVersions;
       else delete DBNameToDBVersions.wh3.main_units_tables;
     }

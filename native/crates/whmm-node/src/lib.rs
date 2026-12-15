@@ -1283,6 +1283,19 @@ impl NativeBackend {
         })
     }
 
+    /// `saveConfig` on the JS thread: applies the renderer's payload to the app state, queues the config write and returns
+    /// the `{ version, changes }` JSON of every field that changed after version `since`. Synchronous so the handlers
+    /// that run after it in the same IPC burst see the new state (the mirror applies the result before returning).
+    #[napi]
+    pub fn app_save_config_sync(&self, payload_json: String, since: f64) -> Result<String> {
+        guarded(|| {
+            self.backend
+                .app()
+                .save_config_sync(&payload_json, since as u64)
+                .map_err(|e| Error::new(Status::GenericFailure, e.to_json()))
+        })
+    }
+
     /// Writes one record to the app log file (`<userData>\logs\main.log`). Synchronous like electron-log's file transport.
     #[napi]
     pub fn app_log_write(&self, level: String, at_ms: f64, text: String) -> Result<()> {

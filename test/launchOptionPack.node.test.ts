@@ -15,6 +15,7 @@ import {
 import { getNativeBinding } from "../src/native/loader";
 import { optionPackNative, writeStartGamePack } from "../src/packFileSerializer";
 import { tryOpenFile } from "../src/utility/fileHelpers";
+import { writableAppData } from "./helpers/writableAppData";
 
 vi.mock("../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
@@ -30,7 +31,7 @@ const directories: string[] = [];
 const children: ChildProcess[] = [];
 const originalGame = appData.currentGame;
 afterEach(async () => {
-  appData.currentGame = originalGame;
+  writableAppData().currentGame = originalGame;
   for (const child of children.splice(0)) {
     if (child.exitCode !== null || child.signalCode !== null) continue;
     const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
@@ -127,7 +128,7 @@ describe("launch option pack decisions", () => {
     const packPath = path.join(directory, "!!!!out.pack");
     const oldBytes = Buffer.from("PFH5 old pack from an earlier launch");
     await writeFile(packPath, oldBytes);
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     // "Remove unused mixer factions" alone, with no trimmed startpos coming back.
     const options = { isRemoveUnusedMixerFactionsEnabled: true } as unknown as StartGameOptions;
     const outcome = await writeLaunchOptionPack({
@@ -271,7 +272,7 @@ describe("writing the real option pack over a held file", () => {
     const packPath = path.join(directory, "!!!!out.pack");
     await writeFile(packPath, "held");
     await holdOpenWithoutSharing(packPath);
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     let nativeCalls = 0;
     const realCommands = optionPackNative.commands;
     optionPackNative.commands = () => {
@@ -308,7 +309,7 @@ describe("writing the real option pack over a held file", () => {
 
   it("rejects a missing folder with ENOENT, which is not a lock", async () => {
     const directory = await makeDirectory();
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     const error = await writeStartGamePack(
       [],
       path.join(directory, "missing", "!!!!out.pack"),

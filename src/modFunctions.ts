@@ -2,14 +2,15 @@ import Registry from "winreg";
 import * as VDF from "@node-steam/vdf";
 import * as dumbfs from "fs";
 import appData from "./appData";
-import { notifyAppControlStateChanged } from "./appControl/stateChange";
 import * as nodePath from "path";
+import * as os from "os";
 import * as fsExtra from "fs-extra";
-import { gameToGameFolder, gameToManifest, gameToSteamId, SupportedGames } from "./supportedGames";
+import { gameToManifest, gameToSteamId, SupportedGames } from "./supportedGames";
 import { DATA_MOD_SOURCE_ID, WORKSHOP_MOD_SOURCE_ID } from "./modSources";
 import { registerModThumbnailPath } from "./modThumbnailAssets";
 import { parseWorkshopSubscriptionTimes } from "./workshopSubscriptions";
 import { findSteamInstallPath } from "./steamPaths";
+import { discoverGameFolders } from "./appStateSync";
 import { forkSteamWorker as fork } from "./steamWorker";
 import { ensureLegacyWorkshopPack } from "./utility/legacyWorkshopPack";
 import { findSteamAppLocationForMain, getLastUpdatedFromMain, getSteamInstallPathFromMain } from "./gamePathDiscovery";
@@ -164,7 +165,7 @@ export function fetchModData(
 
 async function getDataPath(log: (msg: string) => void, game = appData.currentGame): Promise<string> {
   if (!appData.gamesToGameFolderPaths[game].dataFolder) {
-    await getFolderPaths(log, game);
+    await discoverGameFolders(game);
   }
   return appData.gamesToGameFolderPaths[game].dataFolder as string;
 }
@@ -343,7 +344,7 @@ const getSteamInstallPath = async (): Promise<string | undefined> => {
     return;
   }
 
-  const steamPath = await findSteamInstallPath();
+  const steamPath = await findSteamInstallPath(process.platform, os.homedir(), createMainCommands());
   if (steamPath) return steamPath;
 
   console.log("Unable to find Steam installation directory");
@@ -433,27 +434,12 @@ const getWorkshopSubscriptionTimes = async (
   return subscriptionTimes;
 };
 
-// Find the steamapps folder, e.g. K:\SteamLibrary\steamapps\
-const getSteamAppsFolder = async (newGame?: SupportedGames) => {
-  const game = newGame || appData.currentGame;
-  // Windows obtains its install root from the registry. Unix discovery must inspect every
-  // conventional installation because native, Flatpak, and Snap Steam can coexist.
-  const installPath = process.platform === "win32" ? await getSteamInstallPath() : undefined;
-  if (process.platform === "win32" && !installPath) return;
-
-  const steamAppsFolderPath = (await findSteamAppLocationForMain(gameToSteamId[game], installPath))?.steamAppsFolder;
-  if (!steamAppsFolderPath) return;
-
-  const appManifestPath = nodePath.join(steamAppsFolderPath, `appmanifest_${gameToSteamId[game]}.acf`);
-  console.log(`Found ${appManifestPath}`);
-  appData.gamesToSteamAppsFolderPaths[game] = steamAppsFolderPath;
-  return steamAppsFolderPath;
-};
-
 export const getLastUpdated = async () => {
   try {
     const steamAppsFolderPath =
-      appData.gamesToSteamAppsFolderPaths[appData.currentGame] || (await getSteamAppsFolder());
+      appData.gamesToSteamAppsFolderPaths[appData.currentGame] ||
+      (await createMainCommands().appSteamAppsFolder({ game: appData.currentGame })) ||
+      undefined;
     if (!steamAppsFolderPath) return;
 
     const appmanifestFilePath = nodePath.join(
@@ -472,26 +458,6 @@ export const getLastUpdated = async () => {
   }
 };
 
-export const getFolderPaths = async (log: (msg: string) => void, newGame?: SupportedGames) => {
-  const game = newGame || appData.currentGame;
-  console.log(`getFolderPaths for ${game}`);
-  const steamAppsFolderPath = appData.gamesToSteamAppsFolderPaths[game] || (await getSteamAppsFolder(newGame));
-
-  appData.gamesToGameFolderPaths[game] = appData.gamesToGameFolderPaths[game] || {};
-  if (!steamAppsFolderPath) return;
-
-  const contentFolder = nodePath.join(steamAppsFolderPath, "workshop", "content", gameToSteamId[game]);
-  appData.gamesToGameFolderPaths[game].contentFolder = contentFolder;
-
-  const gamePath = nodePath.join(steamAppsFolderPath, "common", gameToGameFolder[game]);
-  appData.gamesToGameFolderPaths[game].gamePath = gamePath;
-  notifyAppControlStateChanged();
-  appData.gamesToGameFolderPaths[game].dataFolder = nodePath.join(gamePath, "data");
-
-  log(`Content folder is at ${appData.gamesToGameFolderPaths[game].contentFolder}`);
-  log(`Game path is at ${appData.gamesToGameFolderPaths[game].gamePath}`);
-};
-
 export async function getContentModInFolder(
   contentSubFolderName: string,
   log: (msg: string) => void,
@@ -500,7 +466,7 @@ export async function getContentModInFolder(
   source?: ScanSource,
 ): Promise<Mod> {
   if (!source && !appData.gamesToGameFolderPaths[appData.currentGame].contentFolder) {
-    await getFolderPaths(log);
+    await discoverGameFolders(appData.currentGame);
   }
   const contentFolder = source?.contentFolder ?? appData.gamesToGameFolderPaths[appData.currentGame].contentFolder;
   if (!contentFolder) throw new Error("Content folder not found");
@@ -698,6 +664,10 @@ const publishVanillaNames = (setup: ScanSetup, dataFolder: string, names: Set<st
     return;
   lastNamesScan = setup.scanId;
   appData.allVanillaPackNames = names;
+  // Rust sanitises the recent packs and the saved config against these names (until the scan is Rust's, 1c).
+  createMainCommands()
+    .appSetVanillaPackNames({ names: [...names] })
+    .catch((error: unknown) => console.warn("Could not tell the app state the vanilla pack names:", error));
 };
 
 const scanWithTypeScript = async (setup: ScanSetup, log: (msg: string) => void): Promise<Mod[]> => {
@@ -839,7 +809,7 @@ async function getModsWith(log: (msg: string) => void, scan: (setup: ScanSetup) 
   const customFolders = [...(appData.gamesToGameFolderPaths[game].customModFolders || [])];
 
   if (!appData.gamesToGameFolderPaths[game].contentFolder) {
-    await getFolderPaths(log, game);
+    await discoverGameFolders(game);
   }
   if (!appData.gamesToGameFolderPaths[game].contentFolder) throw new Error("Content folder not found");
   const contentFolder = appData.gamesToGameFolderPaths[game].contentFolder as string;

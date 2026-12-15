@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-custom-mod-folder-statuses"
+description = "Enables the app_custom_mod_folder_statuses command without any pre-configured scope."
+commands.allow = ["app_custom_mod_folder_statuses"]
+
+[[permission]]
+identifier = "deny-app-custom-mod-folder-statuses"
+description = "Denies the app_custom_mod_folder_statuses command without any pre-configured scope."
+commands.deny = ["app_custom_mod_folder_statuses"]

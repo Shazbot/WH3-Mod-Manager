@@ -11,6 +11,19 @@
     "allow-app-renderer-main-mounted",
     "allow-renderer-log",
     "allow-smoke-ping",
-    "allow-smoke-report"
+    "allow-smoke-report",
+    "allow-app-read-config",
+    "allow-app-save-config",
+    "allow-app-request-game-change",
+    "allow-app-request-language-change",
+    "allow-app-sync-features-for-modders",
+    "allow-app-sync-modders-prefix",
+    "allow-app-sync-tree-display-modes",
+    "allow-app-set-skills-view-options",
+    "allow-app-get-data-folder",
+    "allow-app-custom-mod-folder-statuses",
+    "allow-app-update-custom-mod-sources",
+    "allow-app-select-content-folder",
+    "allow-app-select-game-folder"
   ]
 }

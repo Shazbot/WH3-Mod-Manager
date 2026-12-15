@@ -4,15 +4,18 @@
 import electronLog from "electron-log/main";
 import { app } from "electron";
 import appData from "./appData";
-import { notifyAppControlStateChanged, addAppStateChangeListener } from "./appControl/stateChange";
+import * as nodePath from "node:path";
+import { notifyAppControlStateChanged } from "./appControl/stateChange";
+import i18n from "./configs/i18next.config";
+import { refreshMainLoadOrderRules } from "./mainLoadOrderRules";
 import { applyAppStateDeltaJson, subscribeAppStateMirror } from "./appStateMirror";
-import { createMainCommands, getMainBackend, subscribeBackendEvents } from "./backend/main";
+import { wireAppStateEvents } from "./appStateEvents";
+import { getMainBackend } from "./backend/main";
 import { gameToProcessName } from "./supportedGames";
 import { findGameProcessIds, setGameProcessPriority } from "./utility/gameProcess";
 import { windows } from "./mainWindows";
 import { optimizerGameRunningChanged } from "./workshopModOptimizer/backgroundRuntime";
 
-const APP_STATE_DELTA_EVENT = "app_state_delta";
 const HEADER_SENTINEL = "\u0001HDR";
 
 interface LoggedMessage {
@@ -107,10 +110,20 @@ export const onGameRunningChanged = async (
   if (wasRunning && !isGameRunning) hooks.onGameStopped();
 };
 
+/** The reactions of unported TypeScript to a state change that need no handler state. */
+const reactToMirrorChanges: Parameters<typeof subscribeAppStateMirror>[0] = (changes) => {
+  if (changes.loadOrderRules || changes.disabledModLoadOrderRules || changes.loadOrderRuleDisabledPacks) {
+    refreshMainLoadOrderRules();
+  }
+  if (changes.currentGame || changes.gamesToGameFolderPaths || changes.isAppControlEnabled !== undefined) {
+    notifyAppControlStateChanged();
+  }
+  if (changes.currentLanguage) void i18n.changeLanguage(changes.currentLanguage);
+};
+
 /**
  * Starts the Rust app state for this process: first snapshot into the mirror, delta subscription, log writer, game
- * reactions, and the transitional push of the current game (the game poll needs it until the game moves to Rust in 1b).
- * Returns false (and leaves electron-log's own file transport on) when the addon is unavailable.
+ * reactions. Returns false (and leaves electron-log's own file transport on) when the addon is unavailable.
  */
 export const startAppState = (hooks: AppStateHooks): boolean => {
   let backend;
@@ -120,19 +133,8 @@ export const startAppState = (hooks: AppStateHooks): boolean => {
     console.error("The Rust app state is unavailable:", error);
     return false;
   }
-  subscribeBackendEvents((name, payloadJson) => {
-    if (name === APP_STATE_DELTA_EVENT) applyAppStateDeltaJson(payloadJson);
-  });
-  const snapshot = backend.appStateInit(
-    JSON.stringify({
-      isDev: hooks.isDev,
-      appVersion: app.getVersion(),
-      userDataDir: app.getPath("userData"),
-      startArgs: process.argv.slice(1),
-    }),
-  );
-  applyAppStateDeltaJson(snapshot);
-  installLogWriter((level, atMs, text) => backend.appLogWrite(level, atMs, text));
+  wireAppStateEvents();
+  subscribeAppStateMirror(reactToMirrorChanges);
   subscribeAppStateMirror((changes, previous) => {
     if (changes.isWH3Running === undefined || changes.isWH3Running === previous.isWH3Running) return;
     void onGameRunningChanged(changes.isWH3Running, previous.isWH3Running, {
@@ -140,15 +142,18 @@ export const startAppState = (hooks: AppStateHooks): boolean => {
       getMainWindow: hooks.getMainWindow ?? (() => windows.mainWindow),
     });
   });
-  let pushedGame: string | undefined;
-  const pushGame = () => {
-    if (pushedGame === appData.currentGame) return;
-    pushedGame = appData.currentGame;
-    createMainCommands()
-      .appSetCurrentGame({ game: pushedGame })
-      .catch((error: unknown) => console.error("Could not tell the game poll the current game:", error));
-  };
-  addAppStateChangeListener(pushGame);
-  pushGame();
+  const snapshot = backend.appStateInit(
+    JSON.stringify({
+      isDev: hooks.isDev,
+      appVersion: app.getVersion(),
+      userDataDir: app.getPath("userData"),
+      exeDir: nodePath.dirname(app.getPath("exe")),
+      startArgs: process.argv.slice(1),
+      osLocale: app.getLocale(),
+      externalHooks: true,
+    }),
+  );
+  applyAppStateDeltaJson(snapshot);
+  installLogWriter((level, atMs, text) => backend.appLogWrite(level, atMs, text));
   return true;
 };

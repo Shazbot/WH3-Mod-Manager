@@ -3,6 +3,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { asWritable } from "./helpers/writableAppData";
 
 type ModScanHook = (
   args: unknown,
@@ -37,6 +38,8 @@ vi.mock("../src/backend/main", async (importOriginal) => {
   };
 });
 
+// Folder discovery is Rust and would find the Steam install of the machine running the test.
+vi.mock("../src/appStateSync", () => ({ discoverGameFolders: async () => ({}) }));
 vi.mock("../src/gamePathDiscovery", () => ({
   findSteamAppLocationForMain: async () => ({
     steamInstallPath: scanMocks.steamRoot,
@@ -134,7 +137,7 @@ beforeEach(async () => {
   const funcs = await import("../src/modFunctions");
   appData = app.default;
   modFunctions = { ...funcs, appData: appData } as ScanModules;
-  appData.currentGame = "wh3";
+  asWritable(appData).currentGame = "wh3";
   appData.allVanillaPackNames = new Set();
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: gameDir,
@@ -265,11 +268,11 @@ describe("getMods TypeScript scan baseline", () => {
     expect([...appData.allVanillaPackNames]).toEqual(["first.pack", "second.pack"]);
 
     await fs.rm(path.join(dataDir, "manifest.txt"));
-    appData.currentGame = "wh3";
+    asWritable(appData).currentGame = "wh3";
     await modFunctions.getMods(quiet);
     expect([...appData.allVanillaPackNames]).toContain(gameToManifest.wh3![0]);
 
-    appData.currentGame = "rome2";
+    asWritable(appData).currentGame = "rome2";
     appData.gamesToGameFolderPaths.rome2 = {
       ...appData.gamesToGameFolderPaths.wh3,
       gamePath: gameDir,
@@ -281,7 +284,7 @@ describe("getMods TypeScript scan baseline", () => {
       expect.arrayContaining(["gaul.pack", "blood_rome2.pack", "punic.pack"]),
     );
 
-    appData.currentGame = "attila";
+    asWritable(appData).currentGame = "attila";
     appData.gamesToGameFolderPaths.attila = {
       ...appData.gamesToGameFolderPaths.wh3,
       gamePath: gameDir,
@@ -839,7 +842,7 @@ describe("getMods TypeScript scan baseline", () => {
     await writeSubscriptions("wh3", {});
     scanMocks.modScan = async (_args, real) => {
       const result = await real();
-      appData.currentGame = "rome2";
+      asWritable(appData).currentGame = "rome2";
       appData.gamesToGameFolderPaths.rome2 = other;
       await writeSubscriptions("wh3", { "77": 111 });
       await writeSubscriptions("rome2", { "77": 222 });
@@ -873,7 +876,7 @@ describe("getMods TypeScript scan baseline", () => {
     await write(path.join(romeData, "rome-vanilla.pack"));
     await write(path.join(romeData, "rome-mod.pack"));
     return () => {
-      appData.currentGame = "rome2";
+      asWritable(appData).currentGame = "rome2";
       appData.gamesToGameFolderPaths.rome2 = {
         gamePath: rome,
         dataFolder: romeData,
@@ -1000,7 +1003,7 @@ describe("getMods TypeScript scan baseline", () => {
         const held = holdFirstLookup();
         const older = run();
         await held.reached;
-        appData.currentGame = "rome2";
+        asWritable(appData).currentGame = "rome2";
         appData.gamesToGameFolderPaths.rome2 = { ...appData.gamesToGameFolderPaths.wh3 };
         held.release();
         await older;

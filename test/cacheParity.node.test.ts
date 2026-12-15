@@ -37,6 +37,7 @@ import wdbcStoreInput from "./fixtures/cacheParity/wdbc/store/input.json";
 import wlccInput from "./fixtures/cacheParity/wlcc/ordered-overrides/input.json";
 import pathMemoInput from "./fixtures/cacheParity/wvpi/path-memo/input.json";
 import { metadata, i32, versionBlock } from "./helpers/vanillaCacheSynthetic";
+import { asWritable } from "./helpers/writableAppData";
 
 const electronState = vi.hoisted(() => ({ userData: "" }));
 vi.mock("electron", () => ({ app: { getPath: () => electronState.userData } }));
@@ -216,7 +217,7 @@ describe("S9 cache reader parity fixtures", () => {
     const previousGamePaths = appData.gamesToGameFolderPaths.wh3;
     const previousVanillaNames = appData.allVanillaPackNames;
     electronState.userData = userData;
-    appData.currentGame = "wh3";
+    asWritable(appData).currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3 = { ...previousGamePaths, dataFolder };
     appData.allVanillaPackNames = new Set(["a.pack", "b.pack"]);
     const makeEntry = async (packPath: string) => {
@@ -304,7 +305,7 @@ describe("S9 cache reader parity fixtures", () => {
       expect(afterStat.mtimeMs).toBe(beforeStat.mtimeMs);
     } finally {
       electronState.userData = previousUserData;
-      appData.currentGame = previousGame;
+      asWritable(appData).currentGame = previousGame;
       appData.gamesToGameFolderPaths.wh3 = previousGamePaths;
       appData.allVanillaPackNames = previousVanillaNames;
     }
@@ -399,7 +400,7 @@ describe("S9 cache reader parity fixtures", () => {
     let store: typeof import("../src/vanillaDbCache/store") | undefined;
     try {
       electronState.userData = userData;
-      appData.currentGame = "wh3";
+      asWritable(appData).currentGame = "wh3";
       appData.gamesToGameFolderPaths.wh3 = { ...originalFolder, dataFolder };
       const { DBNameToDBVersions, initializeAllSchemaForGame } = await import("../src/schema");
       await initializeAllSchemaForGame("wh3");
@@ -495,7 +496,7 @@ describe("S9 cache reader parity fixtures", () => {
       expect(await dumpRustDb(cachePath)).toEqual(ts);
     } finally {
       store?.closeVanillaDbCacheReaders();
-      appData.currentGame = originalGame;
+      asWritable(appData).currentGame = originalGame;
       appData.gamesToGameFolderPaths.wh3 = originalFolder;
       electronState.userData = previousUserData;
     }

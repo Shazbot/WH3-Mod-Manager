@@ -16,6 +16,35 @@ export const commands = {
 	appRendererMainMounted: (options?: InvokeOptions) => __TAURI_INVOKE<void>("app_renderer_main_mounted", undefined, options),
 	/**  Renderer log line into the app log file (`<userData>\logs\main.log`), like electron-log's renderer transport. */
 	rendererLog: (level: RendererLogLevel, message: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("renderer_log", { level, message }, options),
+	/**  `readAppConfig`. */
+	appReadConfig: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_read_config", undefined, options),
+	/**
+	 *  `saveConfig`: `payload_json` is the renderer's `{ currentGame, config }` (without the mod lists), as JSON text so key
+	 *  order survives into `config.json`.
+	 */
+	appSaveConfig: (payloadJson: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_save_config", { payloadJson }, options),
+	/**  `requestGameChange`. */
+	appRequestGameChange: (game: string, payloadJson: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_request_game_change", { game, payloadJson }, options),
+	/**  `requestLanguageChange`. */
+	appRequestLanguageChange: (language: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_request_language_change", { language }, options),
+	/**  `syncIsFeaturesForModdersEnabled`. */
+	appSyncFeaturesForModders: (enabled: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_sync_features_for_modders", { enabled }, options),
+	/**  `syncModdersPrefix`. */
+	appSyncModdersPrefix: (prefix: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_sync_modders_prefix", { prefix }, options),
+	/**  `syncTreeDisplayModes`. */
+	appSyncTreeDisplayModes: (skills: string, technology: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_sync_tree_display_modes", { skills, technology }, options),
+	/**  `setSkillsViewOptions` (the options object as JSON text). */
+	appSetSkillsViewOptions: (json: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_set_skills_view_options", { json }, options),
+	/**  `getDataFolder`. */
+	appGetDataFolder: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("app_get_data_folder", undefined, options),
+	/**  `getCustomModFolderStatuses`: `{ path: isFolder }` JSON. */
+	appCustomModFolderStatuses: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<string>("app_custom_mod_folder_statuses", { paths }, options),
+	/**  `updateCustomModSources` (the request and the answer as JSON text). */
+	appUpdateCustomModSources: (json: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_update_custom_mod_sources", { json }, options),
+	/**  `selectContentFolder`: the dialog, then the shared state logic. */
+	appSelectContentFolder: (game: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_select_content_folder", { game }, options),
+	/**  `selectWarhammer3Folder`: the dialog, then the shared state logic. */
+	appSelectGameFolder: (game: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_select_game_folder", { game }, options),
 	/**  Smoke only: makes the backend emit one `smoke_pong` event through the Tauri `EventSink`. */
 	smokePing: (options?: InvokeOptions) => __TAURI_INVOKE<null>("smoke_ping", undefined, options),
 	/**  Smoke only: writes the result file and exits (0 when the report shows every step done). */

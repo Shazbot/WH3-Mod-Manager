@@ -10,6 +10,7 @@ import { getNativeBinding } from "../../src/native/loader";
 import { writeRawPack } from "../../src/packCore/packFile";
 import storeBuildInput from "../fixtures/cacheParity/wvpi/store-build/input.json";
 import { assertOrRegenerateGolden, verifyFixtureManifest } from "../helpers/cacheParity/manifest";
+import { asWritable } from "../helpers/writableAppData";
 
 const hooks = vi.hoisted(() => ({
   userData: "",
@@ -102,7 +103,7 @@ const load = async () => {
   const store = await import("../../src/vanillaPackIndex/store");
   const format = await import("../../src/vanillaPackIndex/format");
   const { decompress } = await import("../../src/native/zstd");
-  appData.currentGame = "wh3";
+  asWritable(appData).currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: dir,
     dataFolder: dir,
@@ -495,7 +496,7 @@ describe.skipIf(!getNativeBinding())("resolveVanillaPackIndex", { timeout: 30_00
     });
     await fs.writeFile(path.join(other, "manifest.txt"), "db.pack\n# other\n");
     const switchToOther = () => {
-      appData.currentGame = "attila";
+      asWritable(appData).currentGame = "attila";
       appData.gamesToGameFolderPaths.attila = {
         gamePath: other,
         dataFolder: other,
@@ -523,7 +524,7 @@ describe.skipIf(!getNativeBinding())("resolveVanillaPackIndex", { timeout: 30_00
     hooks.decompressHold = new Promise<void>((resolve) => (release = resolve));
     const pending = store.resolveVanillaPackIndex(store.captureVanillaPackIndexRequest());
     await vi.waitFor(() => expect(hooks.decompressCalls).toBeGreaterThan(0), { timeout: 20_000 });
-    appData.currentGame = "attila";
+    asWritable(appData).currentGame = "attila";
     appData.gamesToGameFolderPaths.attila = {
       gamePath: "x",
       dataFolder: path.join(dir, "elsewhere"),

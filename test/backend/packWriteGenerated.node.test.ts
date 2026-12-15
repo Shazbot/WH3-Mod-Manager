@@ -8,6 +8,7 @@ import { getNativeBinding } from "../../src/native/loader";
 import golden from "../fixtures/packWriteGeneratedGolden.json";
 import { writePack } from "../../src/packFileSerializer";
 import { LocVersion } from "../../src/packFileTypes";
+import { writableAppData } from "../helpers/writableAppData";
 
 vi.mock("electron", () => ({
   app: { getPath: () => os.tmpdir(), getVersion: () => "0.0.0", getAppPath: () => process.cwd() },
@@ -32,7 +33,7 @@ it.skipIf(!getNativeBinding())("matches the complete packs captured from the Typ
   const oldGame = appData.currentGame;
   try {
     for (const { key, game, entries } of cases) {
-      appData.currentGame = game;
+      writableAppData().currentGame = game;
       const target = path.join(dir, key + ".pack");
       if (key === "replacement") await writePack([{ name: "old.txt", buffer: Buffer.from("old") }], target);
       await expect(writeGeneratedPack([...entries], target)).resolves.toEqual({ savedPath: target });
@@ -51,7 +52,7 @@ it.skipIf(!getNativeBinding())("matches the complete packs captured from the Typ
     await writeGeneratedPack([loc], rustPath);
     expect(await fs.readFile(rustPath)).toEqual(await fs.readFile(tsPath));
   } finally {
-    appData.currentGame = oldGame;
+    writableAppData().currentGame = oldGame;
     await fs.rm(dir, { recursive: true, force: true });
   }
 });

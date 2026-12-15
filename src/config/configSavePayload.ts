@@ -1,7 +1,7 @@
 import hash from "object-hash";
 import type { SupportedGames } from "../supportedGames";
 import { toSnapshotEntries } from "./presetEntries";
-import { CONFIG_VERSION } from "./migrateAppConfig";
+import { CONFIG_VERSION } from "./emptyGameConfig";
 
 /**
  * Per-mod data the config keeps for the current game. Built from the live mod list so it stays in

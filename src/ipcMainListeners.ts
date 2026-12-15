@@ -68,11 +68,7 @@ import { resolveEsfMapCachedImage } from "./esfMap/cache";
 import { campaignEditsToJson } from "./esfMap/campaignEdits";
 import { runEsfRequest } from "./backend/esfRequests";
 import type { EsfMapDiplomacyIconUrls } from "./esfMap/types";
-import {
-  buildEsfMapArgs,
-  esfMapResponseText,
-  startposSlotTemplatesCachePath,
-} from "./backend/esfMap";
+import { buildEsfMapArgs, esfMapResponseText, startposSlotTemplatesCachePath } from "./backend/esfMap";
 import { getVanillaLocalisationPackPaths as getVanillaLocalisationPackPathsFor } from "./vanillaLocCache/packs";
 import { ensureMainVanillaLocCachePath } from "./vanillaLocCache/main";
 import { resolveSearchTargets } from "./globalSearch/plan";
@@ -83,9 +79,7 @@ import type {
   GlobalSearchResponse,
   GlobalSearchResultBatch,
 } from "./globalSearch/types";
-import {
-  VISUALS_CACHE_DIR,
-} from "./visuals/cache";
+import { VISUALS_CACHE_DIR } from "./visuals/cache";
 import { buildVisualsUnitsArgs, buildVisualsUnitsResponse, visualsUnitsCacheFileName } from "./backend/visualsUnits";
 import {
   buildVisualsPackLists,
@@ -129,13 +123,13 @@ import { getTrimmedMixerStartpos } from "./mixerStartpos";
 import { ensureLuaSocketDll, luaSocketDllResourcePath, luaSocketLoaderScript } from "./luaSocket";
 import { version } from "react";
 import {
-  blockAppConfigWrites,
-  readAppConfig,
-  setAppConfigErrorReporter,
-  setStartingConfig,
-  writeAppConfig,
-} from "./appConfigFunctions";
-import { applyConfigSavePayloadToAppData } from "./config/applyConfigSavePayload";
+  setAppHookHandlers,
+  type ConfigReadPayload,
+  type GameActivatingPayload,
+  type ScanPayload,
+} from "./appStateEvents";
+import { saveConfigToRust } from "./appBridge";
+import { subscribeAppStateMirror } from "./appStateMirror";
 import appData, { GameFolderPaths } from "./appData";
 import type { SerializedNode, SerializedConnection } from "./nodeGraph/types";
 import { writeGeneratedPack } from "./backend/generatedPack";
@@ -150,7 +144,6 @@ import {
   getContentModInFolder,
   getCustomMod,
   getDataMod,
-  getFolderPaths,
   getLastUpdated,
   getMods,
   type ScanSource,
@@ -190,7 +183,6 @@ import {
   type ModdingFolderPackResult,
 } from "./moddingFolderPacks";
 import { serializeSharedModList } from "./sharedModList";
-import { parseUsedMods } from "./usedMods";
 import { readPackHeader } from "./packFileHandler";
 import { executeFlowsForPack } from "./launchFlows";
 import {
@@ -329,7 +321,7 @@ import {
   getPackedFileViewerKind,
   isDdsPackedFilePath,
 } from "./utility/packFileViewing";
-import { refreshMainLoadOrderRules, setMainLoadOrderRules } from "./mainLoadOrderRules";
+import { refreshMainLoadOrderRules } from "./mainLoadOrderRules";
 import { replaceModLoadOrderRules } from "./loadOrderRules";
 import {
   isLoadOrderRulesPackedFilePath,
@@ -413,15 +405,9 @@ import {
   removeLegacyOptimizerCacheOnce,
   resetWorkshopOptimizerSessions,
 } from "./workshopModOptimizer/runtime";
-import {
-  formatSavedBytes,
-  totalOptimizations,
-} from "./workshopModOptimizer/summary";
+import { formatSavedBytes, totalOptimizations } from "./workshopModOptimizer/summary";
 import { type OptimizerRunReport } from "./workshopModOptimizer/runReport";
-import {
-  findGameProcessIds,
-  terminateGameProcess,
-} from "./utility/gameProcess";
+import { findGameProcessIds, terminateGameProcess } from "./utility/gameProcess";
 import { packFileContains } from "./utility/packSearch";
 import steamCollectionScript from "./utility/steamCollectionScript";
 import {
@@ -608,8 +594,12 @@ const readSaveForMap = async (filePath: string) => {
   requireNativeBinding("Reading a campaign save");
   // The map tab loads the map (and so the Buildings model) before it can import, so the model is normally there; the
   // backend reads without the slot-template resources when the signature no longer resolves.
-  const saved = await runEsfRequest("campaign-save-read", 60 * 1000, "Timed out reading the save file", (commands, requestId) =>
-    commands.campaignSaveRead({ filePath, buildingsSignature: buildingsHandle?.signature ?? null }, requestId),
+  const saved = await runEsfRequest(
+    "campaign-save-read",
+    60 * 1000,
+    "Timed out reading the save file",
+    (commands, requestId) =>
+      commands.campaignSaveRead({ filePath, buildingsSignature: buildingsHandle?.signature ?? null }, requestId),
   );
   return { success: true, text: saved.text, filePath, campaignKey: saved.campaignKey, warnings: saved.warnings };
 };
@@ -629,16 +619,14 @@ interface ActiveWorkshopStagingRun {
   preemptedByLaunch?: boolean;
 }
 /** Set while a user-started "Optimize now" run reports through the launch progress card. */
-let foregroundOptimizerStatus:
-  ((status: import("./backend/bindings").BackgroundStatus) => void) | undefined;
+let foregroundOptimizerStatus: ((status: import("./backend/bindings").BackgroundStatus) => void) | undefined;
 let activeWorkshopStagingRun: ActiveWorkshopStagingRun | undefined;
 type CustomFolderStaging = {
   mods: Array<{ path: string }>;
   stagedDirectories: Set<string>;
   folderReasons: Map<string, string>;
 };
-const comparableDirectory = (directory: string) =>
-  nodePath.resolve(directory).toLowerCase();
+const comparableDirectory = (directory: string) => nodePath.resolve(directory).toLowerCase();
 interface GlobalSearchRunState {
   canceled: boolean;
   /** The `global_search` request id the backend run is cancelled by. */
@@ -2122,126 +2110,77 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     },
   );
 
-  const activateGameForScan = (game: SupportedGames) => {
-    appData.currentGame = game;
-    notifyAppControlStateChanged();
-    optimizerGameChanged();
-    setMainLoadOrderRules(appData.gameToConfig[game]);
-    initializeAllSchemaForGame(game);
-  };
-  const publishCurrentGame = (game: SupportedGames) => {
-    const payload: SetCurrentGamePayload = { game, ...appData.gameToConfig[game] };
-    mainWindow?.webContents.send("setCurrentGame", payload);
-  };
-  // Each switch request is numbered when it starts; `lastActivated` is the newest one that activated a game.
-  // A request that finds a later one already activated stops, so an old request cannot bring its game back.
-  let switchRequests = 0;
-  let lastActivated = 0;
-  /** The `{game, data folder}` pair the sessions were last reset (or first set up) for; the folder compares normalised. */
-  let lastSessionKey: string | undefined;
-  let sessionKeyKnown = false;
-  const getVisualsSessionKey = (game: SupportedGames) => {
-    const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
-    return dataFolder ? `${game}\0${nodePath.resolve(dataFolder).toLowerCase()}` : undefined;
-  };
-  const setCurrentGame = async (newGame: SupportedGames, request = ++switchRequests): Promise<boolean> => {
-    let didSwitchGame = false;
-    let superseded = false;
-    try {
-      // Readers hold an open handle and only check the pack and schema when they open, so drop them
-      // here: coming back to this game later should revalidate rather than serve what was true before.
-      closeVanillaDbCacheReaders();
-      // Every registered icon belongs to the game being left, and the features that registered them
-      // register again when they rebuild for the new one.
-      clearIconAssets();
-      // The buildings data is cached under a signature that includes the game, so coming back here
-      // would otherwise serve icon URLs built with a generation clearIconAssets has just dropped.
-      console.log("Buildings cache: clearing in-memory cache because the game/folders changed", { game: newGame });
-      buildingsHandle = undefined;
-      // Same reasoning for Ancillaries: its icon URLs carry a generation clearIconAssets just
-      // dropped, and its vanilla half is keyed on the game being left.
-      ancillariesHandle = undefined;
-      if (!appData.gamesToGameFolderPaths[newGame]) {
-        await getFolderPaths(log, newGame);
-      }
-      // The Visuals, hover preview and Unit Viewer sessions read the game's packs, so they only go when the game or its
-      // data folder changed; picking the same folder again keeps them (and the URLs the open tabs hold). An unresolved
-      // folder resets, the conservative choice.
-      const sessionKey = getVisualsSessionKey(newGame);
-      // Nothing recorded yet (startup): only a game other than the current one resets, and the pair is recorded either way.
-      const changed = sessionKeyKnown ? sessionKey !== lastSessionKey : newGame !== appData.currentGame;
-      if (!sessionKey || changed) {
-        await resetVisualsSessions();
-        await resetWorkshopOptimizerSessions();
-        // The backend's sessions are gone, so the slim map must not keep ids it can no longer answer for.
-        unitViewerSessions.clear();
-      }
-      // A superseded switch records nothing: the newer one decides against what it finds. An unresolved folder
-      // forgets the pair, so the next switch compares by game alone.
-      if (!sessionKey) {
-        sessionKeyKnown = false;
-      } else if (switchRequests === request && lastActivated <= request) {
-        lastSessionKey = sessionKey;
-        sessionKeyKnown = true;
-      }
-      const dataFolder = appData.gamesToGameFolderPaths[newGame].dataFolder;
-      const contentFolder = appData.gamesToGameFolderPaths[newGame].contentFolder;
-      const gamePath = appData.gamesToGameFolderPaths[newGame].gamePath;
-      if (!gamePath || !contentFolder || !dataFolder) {
-        await getFolderPaths(log, newGame);
-        if (appData.gamesToGameFolderPaths[newGame].contentFolder) {
-          if (lastActivated > request) {
-            superseded = true;
-          } else {
-            appData.packsData = [];
-            appData.savesWatchedGame = undefined;
-            console.log("Setting current game 1");
-            lastActivated = request;
-            activateGameForScan(newGame);
-            await getAllMods();
-          }
-        }
-      }
-    } finally {
-      let contentFolder = "",
-        gamePath = "";
-      if (superseded || lastActivated > request) {
-        // A later request already activated its game.
-      } else if (appData.gamesToGameFolderPaths[newGame].contentFolder) {
-        contentFolder = appData.gamesToGameFolderPaths[newGame].contentFolder ?? "";
-        gamePath = appData.gamesToGameFolderPaths[newGame].gamePath ?? "";
-        console.log("Setting current game 2");
-        lastActivated = request;
-        activateGameForScan(newGame);
-        await getAllMods();
-        // The scan waited for the newest scan, which may belong to a later request.
-        if (lastActivated === request) {
-          console.log("SENDING setAppFolderPaths", gamePath, contentFolder);
-          // mainWindow?.webContents.send("setCurrentGameNaive", newGame);
-          mainWindow?.webContents.send("setAppFolderPaths", {
-            ...appData.gamesToGameFolderPaths[newGame],
-            gamePath: gamePath || "",
-            contentFolder: contentFolder || "",
-          } as GameFolderPaths);
-          didSwitchGame = true;
-        }
-      } else {
-        mainWindow?.webContents.send("requestGameFolderPaths", newGame);
-      }
+  // Rust (native app::game) asks for these when it switches the game or reads the config: what the unported groups
+  // still do around a game change (their sessions and handles, the schema, the optimizer, the mod scan).
+  subscribeAppStateMirror((changes) => {
+    // The technology data is built with the language and the English option.
+    if (changes.currentLanguage !== undefined || changes.isUsingEnglishLocalizations !== undefined) {
+      invalidateTechnologyData();
     }
-    return didSwitchGame;
-  };
-  /** Switches and, if this request is still the last to activate, tells the window (checked where it is sent). */
-  const switchToGame = async (game: SupportedGames) => {
-    const request = ++switchRequests;
-    const didSwitchGame = await setCurrentGame(game, request);
-    // Until the requested game's folders are configured, main and renderer both remain on the old
-    // game. A folder selection completes the switch.
-    if (didSwitchGame && lastActivated === request) publishCurrentGame(game);
-  };
-  const refreshModsIfFoldersValid = async (requestedGame: SupportedGames | undefined) => {
-    await switchToGame(requestedGame || appData.currentGame);
-  };
+  });
+  setAppHookHandlers({
+    closeHandles: () => {
+      // Readers hold an open handle and only check the pack and schema when they open, so drop them here: coming back to
+      // this game later should revalidate rather than serve what was true before.
+      closeVanillaDbCacheReaders();
+      // Every registered icon belongs to the game being left, and the features that registered them register again when
+      // they rebuild for the new one.
+      clearIconAssets();
+      // The buildings and ancillaries data is cached under a signature that includes the game, so coming back here would
+      // otherwise serve icon URLs built with a generation clearIconAssets has just dropped.
+      buildingsHandle = undefined;
+      ancillariesHandle = undefined;
+    },
+    resetSessions: async () => {
+      // The Visuals, hover preview and Unit Viewer sessions read the game's packs: they only go when the game or its data
+      // folder changed (Rust decides).
+      await resetVisualsSessions();
+      await resetWorkshopOptimizerSessions();
+      // The backend's sessions are gone, so the slim map must not keep ids it can no longer answer for.
+      unitViewerSessions.clear();
+    },
+    gameActivating: ({ game, clearPacks, schemaOnly, optimizerOnly }: GameActivatingPayload) => {
+      if (clearPacks) {
+        appData.packsData = [];
+        appData.savesWatchedGame = undefined;
+      }
+      if (optimizerOnly) {
+        optimizerGameChanged();
+        return;
+      }
+      notifyAppControlStateChanged();
+      if (!schemaOnly) {
+        optimizerGameChanged();
+        refreshMainLoadOrderRules();
+      }
+      initializeAllSchemaForGame(game as SupportedGames);
+    },
+    configRead: async ({ currentGame, cleanUpWorkshopModStagingAfterGameExit, appFolderPaths }: ConfigReadPayload) => {
+      initializeAllSchemaForGame(currentGame as SupportedGames);
+      await checkWorkshopStagingCleanupOnStartup({
+        currentGame: currentGame as SupportedGames,
+        cleanUpWorkshopModStagingAfterGameExit,
+        appFolderPaths,
+      });
+    },
+    scan: async ({ importMods }: ScanPayload) => {
+      await getAllMods(
+        importMods
+          ? () => {
+              console.log("config doesn't exist, importing mods from used_mods.txt:", importMods);
+              mainWindow?.webContents.send("importModsFromUsedMods", importMods);
+            }
+          : undefined,
+      );
+    },
+    afterConfigRead: () => {
+      // for testing, automatically opens db.pack
+      if (appData.startArgs.includes("-testDBClone")) {
+        const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
+        if (dataFolder) ipcMain.emit("requestOpenModInViewer", null, nodePath.join(dataFolder, "db.pack"));
+      }
+    },
+  });
   const setLastGameUpdateTimeUsingAppManifest = async (game: SupportedGames) => {
     try {
       const timeOfLastGameUpdate = await getLastUpdated();
@@ -2980,125 +2919,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
     } catch (error) {
       console.log("Mod list check after the watchers started failed:", error);
-    }
-  };
-  const reportConfigProblem = (messages: string[]) => {
-    for (const message of messages) mainWindow?.webContents.send("handleLog", message);
-    mainWindow?.webContents.send("addToast", {
-      type: "warning",
-      messages,
-      startTime: Date.now(),
-    } as Toast);
-  };
-  setAppConfigErrorReporter(reportConfigProblem);
-  const readConfig = async (): Promise<ConfigForRenderer> => {
-    try {
-      // readAppConfig has already migrated anything older than the current config version
-      let result: Awaited<ReturnType<typeof readAppConfig>>;
-      try {
-        result = await readAppConfig();
-      } catch (error) {
-        // Not one of the classified results: treat it like unreadable so a bad read can never lead to overwriting the file.
-        const message = error instanceof Error ? error.message : String(error);
-        blockAppConfigWrites(`reading the app config failed unexpectedly: ${message}`);
-        reportConfigProblem([
-          `Could not read the app config: ${message}`,
-          "Starting with default settings. Saving the config is turned off for this session so the file is not overwritten. Fix the problem and restart WHMM.",
-        ]);
-        throw error;
-      }
-      if (result.status !== "ok") {
-        // Either way the renderer gets the first-run flow ("failedReadingConfig"); only the message differs.
-        if (result.status === "unreadable") {
-          reportConfigProblem([
-            `Could not read the app config ${result.path}: ${result.error}`,
-            "Starting with default settings. Saving the config is turned off for this session so the file is not overwritten. Fix the problem and restart WHMM.",
-          ]);
-        } else if (result.status === "invalid") {
-          reportConfigProblem([
-            `The app config ${result.path} is not valid: ${result.error}`,
-            `A copy was saved to ${result.backupPath}. Starting with default settings.`,
-          ]);
-        }
-        throw new Error(`App config unavailable (${result.status})`);
-      }
-      const appState = result.config;
-      if (!appData.hasReadConfig) {
-        // No separate "justRun" helper: getAllMods runs right after this and its getSubscribedIds helper
-        // connects to Steam too, which is what nudges the Workshop into downloading mods.
-        setStartingConfig(appState);
-      }
-      appData.gamesToGameFolderPaths = appState.gameFolderPaths;
-      for (const game of supportedGames) {
-        const folderPaths = appData.gamesToGameFolderPaths[game];
-        // Older Shogun 2 configs used the game directory as a placeholder for Workshop content.
-        if (game === "shogun2" && folderPaths.gamePath && folderPaths.contentFolder === folderPaths.gamePath) {
-          folderPaths.contentFolder = nodePath.resolve(
-            folderPaths.gamePath,
-            "..",
-            "..",
-            "workshop",
-            "content",
-            gameToSteamId[game],
-          );
-        }
-        folderPaths.customModFolders = folderPaths.customModFolders || [];
-        folderPaths.modSourceOrder = normalizeModSourceOrder(
-          folderPaths,
-          appState.isFeaturesForModdersEnabled || false,
-        );
-      }
-      const currentGameFolderPaths = appData.gamesToGameFolderPaths[appState.currentGame];
-      if (currentGameFolderPaths.contentFolder && !fs.existsSync(currentGameFolderPaths.contentFolder)) {
-        currentGameFolderPaths.contentFolder = "";
-      }
-      if (currentGameFolderPaths.gamePath && !fs.existsSync(currentGameFolderPaths.gamePath)) {
-        currentGameFolderPaths.gamePath = "";
-      }
-
-      appData.currentGame = appState.currentGame;
-      initializeAllSchemaForGame(appData.currentGame);
-      appData.gameToConfig = appState.games;
-      appData.recentPackPaths = sanitizeRecentPackPaths(appState.recentPackPaths, [
-        ...vanillaPackNames,
-        ...appData.allVanillaPackNames,
-      ]);
-      appData.isChangingGameProcessPriority = appState.isChangingGameProcessPriority;
-      appData.isAppControlEnabled = appState.isAppControlEnabled ?? true;
-      notifyAppControlStateChanged();
-      appData.isFeaturesForModdersEnabled = appState.isFeaturesForModdersEnabled || false;
-      appData.moddersPrefix = appState.moddersPrefix || "";
-      appData.isRigidModelV2CompressionEnabled =
-        appState.isRigidModelV2CompressionEnabled ?? appData.isRigidModelV2CompressionEnabled;
-      appData.compressModsOnUpload = appState.compressModsOnUpload ?? appData.compressModsOnUpload;
-      appData.isShowingSkillNodeSetNames = appState.isShowingSkillNodeSetNames ?? appData.isShowingSkillNodeSetNames;
-      appData.isShowingSkillsRankPanel = appState.isShowingSkillsRankPanel ?? appData.isShowingSkillsRankPanel;
-      appData.isShowingSkillDbKeys = appState.isShowingSkillDbKeys ?? appData.isShowingSkillDbKeys;
-      appData.hideRepeatedKeyPrefixes = appState.hideRepeatedKeyPrefixes ?? appData.hideRepeatedKeyPrefixes;
-      appData.isGroupingSkillSetsByCulture =
-        appState.isGroupingSkillSetsByCulture ?? appData.isGroupingSkillSetsByCulture;
-      appData.isShowingHiddenSkills = appState.isShowingHiddenSkills ?? appData.isShowingHiddenSkills;
-      appData.isShowingHiddenModifiersInsideSkills =
-        appState.isShowingHiddenModifiersInsideSkills ?? appData.isShowingHiddenModifiersInsideSkills;
-      appData.isCheckingSkillRequirements = appState.isCheckingSkillRequirements ?? appData.isCheckingSkillRequirements;
-      appData.skillTreesDisplayMode = appState.skillTreesDisplayMode ?? appData.skillTreesDisplayMode;
-      appData.technologyTreesDisplayMode = appState.technologyTreesDisplayMode ?? appData.technologyTreesDisplayMode;
-
-      await checkWorkshopStagingCleanupOnStartup({
-        currentGame: appState.currentGame,
-        cleanUpWorkshopModStagingAfterGameExit: appState.cleanUpWorkshopModStagingAfterGameExit,
-        appFolderPaths: currentGameFolderPaths,
-      });
-
-      // flatten to the single-game view the renderer works with
-      const { games, gameFolderPaths, ...options } = appState;
-      return {
-        ...options,
-        ...games[appState.currentGame],
-        appFolderPaths: gameFolderPaths[appState.currentGame],
-      };
-    } finally {
-      appData.hasReadConfig = true;
     }
   };
   ipcMain.on("getAllModData", (event, ids: string[]) => {
@@ -5373,151 +5193,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
     },
   );
-  ipcMain.on("readAppConfig", async () => {
-    let doesConfigExist = true;
-    try {
-      try {
-        const appState = await readConfig();
-        mainWindow?.webContents.send("fromAppConfig", appState);
-        const nextUseEnglishLocalizations = !!appState.isUsingEnglishLocalizations;
-        if (appData.isUsingEnglishLocalizations !== nextUseEnglishLocalizations) {
-          invalidateTechnologyData();
-        }
-        appData.isUsingEnglishLocalizations = nextUseEnglishLocalizations;
-        console.log("appState.currentLanguage:", appState.currentLanguage);
-        if (appState.currentLanguage) {
-          const languageInConfig = appState.currentLanguage || "en";
-          if (i18n.language != languageInConfig || appData.currentLanguage != languageInConfig) {
-            appData.currentLanguage = languageInConfig;
-            i18n.changeLanguage(languageInConfig).then(() => {
-              mainWindow?.webContents.send("setCurrentLanguage", languageInConfig);
-            });
-          }
-        }
-      } catch (err) {
-        mainWindow?.webContents.send("failedReadingConfig");
-        if (err instanceof Error) console.log(err.message);
-        doesConfigExist = false;
-      }
-      const gamesToCheck = doesConfigExist ? [appData.currentGame] : supportedGames;
-      for (const game of gamesToCheck) {
-        console.log(`checking game: ${game}`);
-        const dataFolder = appData.gamesToGameFolderPaths[game].dataFolder;
-        const contentFolder = appData.gamesToGameFolderPaths[game].contentFolder;
-        const gamePath = appData.gamesToGameFolderPaths[game].gamePath;
-        if (!gamePath || !contentFolder || !dataFolder) {
-          await getFolderPaths(log, game);
-        }
-        if (appData.gamesToGameFolderPaths[game].contentFolder) {
-          appData.currentGame = game;
-          notifyAppControlStateChanged();
-          initializeAllSchemaForGame(game);
-          break;
-        }
-      }
-      let modsToImport: string[] | undefined;
-      if (!doesConfigExist) {
-        try {
-          const gamePath = appData.gamesToGameFolderPaths[appData.currentGame].gamePath;
-          if (gamePath) {
-            const usedModsFilePath = nodePath.join(gamePath, "used_mods.txt");
-            const encoding = appData.currentGame == "shogun2" ? "utf16le" : "utf8";
-            const usedModsData = await fs.promises.readFile(usedModsFilePath, encoding);
-            modsToImport = parseUsedMods(usedModsData);
-          }
-        } catch {
-          // Ignore a missing used_mods fallback file.
-        }
-      }
-      getAllMods(
-        modsToImport
-          ? () => {
-              console.log("config doesn't exist, importing mods from used_mods.txt:", modsToImport);
-              mainWindow?.webContents.send("importModsFromUsedMods", modsToImport);
-            }
-          : undefined,
-      );
-    } finally {
-      const contentFolder =
-        appData.gamesToGameFolderPaths[appData.currentGame].contentFolder;
-      const gamePath =
-        appData.gamesToGameFolderPaths[appData.currentGame].gamePath;
-      optimizerGameChanged();
-      console.log("SENDING setAppFolderPaths", gamePath, contentFolder);
-      mainWindow?.webContents.send("setAppFolderPaths", {
-        ...appData.gamesToGameFolderPaths[appData.currentGame],
-        gamePath: gamePath || "",
-        contentFolder: contentFolder || "",
-      } as GameFolderPaths);
-      if (!doesConfigExist) {
-        mainWindow?.webContents.send("setCurrentGame", { game: appData.currentGame } satisfies SetCurrentGamePayload);
-      }
-      mainWindow?.webContents.send("setCurrentLanguage", appData.currentLanguage);
-    }
-    console.log(
-      "NUM MODS IN APPDATA",
-      appData.currentGame,
-      appData.gameToConfig[appData.currentGame]?.currentPreset.mods.length,
-    );
-    // for testing, automatically opens db.pack
-    if (appData.startArgs.includes("-testDBClone")) {
-      if (appData.gamesToGameFolderPaths[appData.currentGame].dataFolder)
-        ipcMain.emit(
-          "requestOpenModInViewer",
-          null,
-          nodePath.join(appData.gamesToGameFolderPaths[appData.currentGame].dataFolder!, "db.pack"),
-        );
-    }
-  });
-  ipcMain.on("selectContentFolder", async (event, requestedGame: SupportedGames | undefined) => {
-    try {
-      if (!mainWindow) return;
-      const dialogReturnValue = await showOpenDialog(mainWindow, {
-        properties: ["openDirectory", "showHiddenFiles"],
-      });
-      if (!dialogReturnValue.canceled) {
-        const contentFolderPath = dialogReturnValue.filePaths[0];
-        const game = requestedGame || appData.currentGame;
-        appData.gamesToGameFolderPaths[game].contentFolder = contentFolderPath;
-        mainWindow?.webContents.send("setContentFolder", contentFolderPath);
-        refreshModsIfFoldersValid(requestedGame);
-      }
-    } catch (e) {
-      console.log(e);
-    }
-  });
-  ipcMain.on("selectWarhammer3Folder", async (event, requestedGame: SupportedGames | undefined) => {
-    try {
-      if (!mainWindow) return;
-      const dialogReturnValue = await showOpenDialog(mainWindow, {
-        properties: ["openDirectory", "showHiddenFiles"],
-      });
-      if (!dialogReturnValue.canceled) {
-        const wh3FolderPath = dialogReturnValue.filePaths[0];
-        const game = requestedGame || appData.currentGame;
-        appData.gamesToGameFolderPaths[game].gamePath = wh3FolderPath;
-        notifyAppControlStateChanged();
-        appData.gamesToGameFolderPaths[game].dataFolder = nodePath.join(wh3FolderPath, "/data/");
-        mainWindow?.webContents.send("setWarhammer3Folder", wh3FolderPath);
-        if (appData.gamesToGameFolderPaths[game].gamePath == undefined) return;
-        const calculatedContentPath = nodePath.join(
-          appData.gamesToGameFolderPaths[game].gamePath as string,
-          "..",
-          "..",
-          "workshop",
-          "content",
-          gameToSteamId[game],
-        );
-        if (fs.existsSync(calculatedContentPath)) {
-          appData.gamesToGameFolderPaths[game].contentFolder = calculatedContentPath;
-          mainWindow?.webContents.send("setContentFolder", calculatedContentPath);
-        }
-        refreshModsIfFoldersValid(requestedGame);
-      }
-    } catch (e) {
-      console.log(e);
-    }
-  });
   const getCurrentGameFolder = () => appData.gamesToGameFolderPaths[appData.currentGame]?.gamePath;
   const isCurrentGameRunning = async () => {
     if (appData.isWH3Running) return true;
@@ -5770,69 +5445,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       reportFileOperationFailures("Copy to Data", [error]);
     }
   });
-  const normalizeComparablePath = (folderPath: string) => {
-    const normalizedPath = nodePath.resolve(folderPath);
-    return process.platform === "win32" ? normalizedPath.toLowerCase() : normalizedPath;
-  };
-  const sourcePathsOverlap = (firstPath: string, secondPath: string) => {
-    const first = normalizeComparablePath(firstPath);
-    const second = normalizeComparablePath(secondPath);
-    const firstToSecond = nodePath.relative(first, second);
-    const secondToFirst = nodePath.relative(second, first);
-    const isInside = (relativePath: string) =>
-      relativePath === "" || (!relativePath.startsWith("..") && !nodePath.isAbsolute(relativePath));
-    return isInside(firstToSecond) || isInside(secondToFirst);
-  };
-  const validateCustomModFolders = async (game: SupportedGames, customFolders: CustomModFolder[]) => {
-    const gameFolderPaths = appData.gamesToGameFolderPaths[game];
-    const existingCustomIds = new Set((gameFolderPaths.customModFolders || []).map((folder) => folder.id));
-    const seenIds = new Set<string>();
-    const paths: Array<{ id: string; path: string }> = [];
-    if (gameFolderPaths.dataFolder) paths.push({ id: DATA_MOD_SOURCE_ID, path: gameFolderPaths.dataFolder });
-    if (gameFolderPaths.contentFolder) {
-      paths.push({ id: WORKSHOP_MOD_SOURCE_ID, path: gameFolderPaths.contentFolder });
-    }
-
-    for (const folder of customFolders) {
-      if (!folder.id || !folder.path) return "Custom mod folders must have an ID and path.";
-      if (seenIds.has(folder.id)) return `Duplicate custom folder ID: ${folder.id}`;
-      seenIds.add(folder.id);
-      if (!existingCustomIds.has(folder.id)) {
-        const [stat] = await modFileActionsNative.commands().statKinds([folder.path]);
-        if (stat.kind === "file") return `Not a directory: ${folder.path}`;
-        if (stat.kind !== "directory") return `Folder does not exist: ${folder.path}`;
-      }
-      const overlappingSource = paths.find((source) => sourcePathsOverlap(source.path, folder.path));
-      if (overlappingSource) return `Folder overlaps another mod source: ${overlappingSource.path}`;
-      paths.push(folder);
-    }
-    return undefined;
-  };
-  ipcMain.handle(
-    "updateCustomModSources",
-    async (event, data: { game: SupportedGames; customModFolders: CustomModFolder[]; modSourceOrder: string[] }) => {
-      const error = await validateCustomModFolders(data.game, data.customModFolders);
-      if (error) return { success: false, error };
-
-      const folderPaths = appData.gamesToGameFolderPaths[data.game];
-      const didFolderListChange =
-        JSON.stringify(folderPaths.customModFolders || []) !== JSON.stringify(data.customModFolders);
-      folderPaths.customModFolders = data.customModFolders;
-      folderPaths.modSourceOrder = normalizeModSourceOrder(
-        { ...folderPaths, modSourceOrder: data.modSourceOrder },
-        appData.isFeaturesForModdersEnabled,
-      );
-      if (data.game === appData.currentGame) {
-        mainWindow?.webContents.send("setAppFolderPaths", folderPaths);
-        if (didFolderListChange) await getAllMods();
-      }
-      return { success: true, folderPaths };
-    },
-  );
-  ipcMain.handle("getCustomModFolderStatuses", async (event, folderPaths: string[]) => {
-    const stats = await modFileActionsNative.commands().statKinds(folderPaths);
-    return Object.fromEntries(folderPaths.map((folderPath, index) => [folderPath, stats[index].kind === "directory"]));
-  });
   ipcMain.handle(
     "copyModsToNewCustomFolder",
     async (event, data: { destinationPath: string; modPaths: string[]; overwrite: boolean }) => {
@@ -5840,10 +5452,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const game = appData.currentGame;
       const folderPaths = appData.gamesToGameFolderPaths[game];
       const candidateFolder = { id: `custom-${randomUUID()}`, path: data.destinationPath };
-      const validationError = await validateCustomModFolders(game, [
-        ...(folderPaths.customModFolders || []),
-        candidateFolder,
-      ]);
+      const validationError = await createMainCommands().appValidateCustomModFolders({
+        game,
+        foldersJson: JSON.stringify([...(folderPaths.customModFolders || []), candidateFolder]),
+      });
       if (validationError) return { success: false, error: validationError };
 
       if (appData.currentGame !== game) return { success: false, error: "The current game changed." };
@@ -5902,14 +5514,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
 
       if (copied.length === 0) return { success: false, error: "No mods could be copied.", failed };
 
-      folderPaths.customModFolders = [...(folderPaths.customModFolders || []), candidateFolder];
-      folderPaths.modSourceOrder = insertCustomSourceAfterData(
-        normalizeModSourceOrder(folderPaths, appData.isFeaturesForModdersEnabled),
-        candidateFolder.id,
-      );
-      mainWindow?.webContents.send("setAppFolderPaths", folderPaths);
+      // Rust adds the folder after Data and tells the window; the scan below then lists its mods.
+      const updatedFolderPaths = JSON.parse(
+        await createMainCommands().appAddCustomModFolder({ game, id: candidateFolder.id, path: candidateFolder.path }),
+      ) as GameFolderPaths;
       await getAllMods();
-      return { success: true, copied, failed, folderPaths };
+      return { success: true, copied, failed, folderPaths: updatedFolderPaths };
     },
   );
   ipcMain.handle(
@@ -6075,7 +5685,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.on("saveConfig", (event, payload: ConfigSavePayload) => {
     const { config } = payload;
 
-    applyConfigSavePayloadToAppData(payload);
+    saveConfigToRust(payload);
 
     const hiddenModNames = new Set(config.hiddenModNames);
     const hiddenAndEnabledCount = appData.enabledMods.filter((mod) => hiddenModNames.has(mod.name)).length;
@@ -6084,7 +5694,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         (hiddenAndEnabledCount > 0 ? ` (${hiddenAndEnabledCount} of those hidden)` : "") +
         ` for ${gameToGameName[appData.currentGame]}`,
     );
-    writeAppConfig(payload);
   });
   ipcMain.on("getSkillsForSubtype", async (event, subtype: string, subtypeIndex: number, requestId?: string) => {
     // A click should not wait behind stale hover builds. The renderer asks again for any it dropped.
@@ -8082,13 +7691,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     });
   };
   const updateRecentPackPaths = (packPath: string) => {
-    const knownVanillaPackNames = [...vanillaPackNames, ...appData.allVanillaPackNames];
-    const nextRecentPackPaths = addRecentPackPath(appData.recentPackPaths, packPath, knownVanillaPackNames);
-    if (recentPackPathsEqual(appData.recentPackPaths, nextRecentPackPaths)) return;
-
-    appData.recentPackPaths = nextRecentPackPaths;
-    mainWindow?.webContents.send("setRecentPackPaths", nextRecentPackPaths);
-    windows.viewerWindow?.webContents.send("setRecentPackPaths", nextRecentPackPaths);
+    // Rust keeps the history, sends `setRecentPackPaths` to the main and viewer windows when it changed.
+    createMainCommands()
+      .appAddRecentPackPath({ packPath, knownVanillaNames: [...appData.allVanillaPackNames] })
+      .catch((error: unknown) => console.warn("Could not update the recent packs:", error));
   };
   const openModInViewerWindow = (modPath: string) => {
     for (const vanillaPackData of gameToVanillaPacksData[appData.currentGame]) {
@@ -8185,38 +7791,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     } else {
       createTechTreesWindow();
     }
-  });
-  ipcMain.on("setSkillsViewOptions", (event, skillsViewOptions: SkillsViewOptions) => {
-    appData.isShowingSkillNodeSetNames = skillsViewOptions.isShowingSkillNodeSetNames;
-    appData.isShowingSkillsRankPanel = skillsViewOptions.isShowingSkillsRankPanel;
-    appData.isShowingSkillDbKeys = skillsViewOptions.isShowingSkillDbKeys;
-    appData.hideRepeatedKeyPrefixes = skillsViewOptions.hideRepeatedKeyPrefixes;
-    appData.isGroupingSkillSetsByCulture = skillsViewOptions.isGroupingSkillSetsByCulture;
-    appData.isShowingHiddenSkills = skillsViewOptions.isShowingHiddenSkills;
-    appData.isShowingHiddenModifiersInsideSkills = skillsViewOptions.isShowingHiddenModifiersInsideSkills;
-    appData.isCheckingSkillRequirements = skillsViewOptions.isCheckingSkillRequirements;
-    windows.mainWindow?.webContents.send("setSkillsViewOptions", skillsViewOptions);
-    windows.skillsWindow?.webContents.send("setSkillsViewOptions", skillsViewOptions);
-  });
-  ipcMain.on("requestLanguageChange", async (event, language: string) => {
-    console.log("requestLanguageChange:", language);
-    await i18n.changeLanguage(language);
-    appData.currentLanguage = language as SupportedLanguage;
-    invalidateTechnologyData();
-    windows.mainWindow?.webContents.send("setCurrentLanguage", language);
-    windows.skillsWindow?.webContents.send("setCurrentLanguage", language);
-    windows.viewerWindow?.webContents.send("setCurrentLanguage", language);
-    windows.techTreesWindow?.webContents.send("setCurrentLanguage", language);
-  });
-  ipcMain.on("requestGameChange", async (event, game: SupportedGames, payload: ConfigSavePayload) => {
-    // console.log("game before change is", appData.currentGame, "to", game);
-    console.log(`Requesting game change to ${game}`);
-    console.log(`Current game is ${payload.currentGame}`);
-    // Capture even a not-yet-debounced edit before leaving. writeAppConfig updates gameToConfig
-    // synchronously before its queued disk write, so returning later uses this exact state.
-    applyConfigSavePayloadToAppData(payload);
-    writeAppConfig(payload);
-    await switchToGame(game);
   });
   const terminateCurrentGame = () => {
     terminateGameProcess(gameToProcessName[appData.currentGame]).catch((error) =>
@@ -9673,18 +9247,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.handle("getDefaultTableVersions", async (event) => {
     return await getDefaultTableVersionsForGame(appData.currentGame);
   });
-  /** The current game's data folder, so windows other than the main one can offer it as a default. */
-  ipcMain.handle("getDataFolder", async (event) => {
-    return appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
-  });
-  const getRealDataPackNames = async (
-    dataFolder: string,
-  ): Promise<Set<string>> => {
-    const names = new Set(
-      appData.allMods
-        .filter((mod) => mod.isInData)
-        .map((mod) => mod.name.toLowerCase()),
-    );
+  const getRealDataPackNames = async (dataFolder: string): Promise<Set<string>> => {
+    const names = new Set(appData.allMods.filter((mod) => mod.isInData).map((mod) => mod.name.toLowerCase()));
     const collectPackNames = async (folderPath: string) => {
       try {
         const entries = await fs.promises.readdir(folderPath, { withFileTypes: true });
@@ -9703,15 +9267,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     !!activeWorkshopStagingRun ||
     appData.isWH3Running ||
     (status ?? getOptimizerBackground()?.getStatus())?.state === "running";
-  const reportOptimizerSummary = (
-    outcomes: WorkshopStagingOptimizerOutcome[],
-  ) => {
+  const reportOptimizerSummary = (outcomes: WorkshopStagingOptimizerOutcome[]) => {
     const totals = totalOptimizations(
       outcomes
-        .filter(
-          (outcome) =>
-            outcome.status === "optimized" || outcome.status === "restored",
-        )
+        .filter((outcome) => outcome.status === "optimized" || outcome.status === "restored")
         .map((outcome) => outcome.summary),
     );
     if (!totals) return;
@@ -9787,10 +9346,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         appData.currentGame === "wh3" &&
         startGameOptions?.workshopModStagingMode === "copy" &&
         startGameOptions?.optimizeWorkshopModsOnStart === true;
-      if (
-        takeoverEligible &&
-        activeWorkshopStagingRun?.source === "optimizer"
-      ) {
+      if (takeoverEligible && activeWorkshopStagingRun?.source === "optimizer") {
         // The launch optimizer takes over the native join slot. Let its open command preempt the pass; aborting the
         // old UI controller here would also send a scheduler cancel and could stop the launch job.
         activeWorkshopStagingRun.canceled = true;
@@ -9958,39 +9514,33 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           realDataPackNames = await getRealDataPackNames(dataFolder);
           stagedGamePath = gamePath;
           if (workshopOptimizer) {
-            const selection =
-              await createMainCommands().workshopOptimizerSelectCustomFolders({
-                mods: sortedMods.map((mod) => ({
-                  name: mod.name,
-                  path: mod.path,
-                  modDirectory: mod.modDirectory,
-                  sourceKind: getModSourceKind(mod),
-                  isInModding: mod.isInModding,
-                  isInData: mod.isInData,
-                  humanName: mod.humanName,
-                  workshopId: mod.workshopId ?? null,
-                  reqModIdToName: mod.reqModIdToName ?? null,
-                  dependencyPacks: mod.dependencyPacks ?? null,
-                })),
-                dataPackNames: [...realDataPackNames],
-              });
+            const selection = await createMainCommands().workshopOptimizerSelectCustomFolders({
+              mods: sortedMods.map((mod) => ({
+                name: mod.name,
+                path: mod.path,
+                modDirectory: mod.modDirectory,
+                sourceKind: getModSourceKind(mod),
+                isInModding: mod.isInModding,
+                isInData: mod.isInData,
+                humanName: mod.humanName,
+                workshopId: mod.workshopId ?? null,
+                reqModIdToName: mod.reqModIdToName ?? null,
+                dependencyPacks: mod.dependencyPacks ?? null,
+              })),
+              dataPackNames: [...realDataPackNames],
+            });
             stagedCustomFolders = {
               mods: selection.mods,
               stagedDirectories: new Set(selection.stagedDirectories),
               folderReasons: new Map(selection.folderReasons),
             };
-            for (const [
-              directory,
-              reason,
-            ] of stagedCustomFolders.folderReasons) {
+            for (const [directory, reason] of stagedCustomFolders.folderReasons) {
               console.log(
                 `Optimizer: custom folder ${directory} is staged this launch (${reason}); its line is dropped.`,
               );
             }
           }
-          const stagedCustomPaths = new Set(
-            stagedCustomFolders?.mods.map((mod) => mod.path) ?? [],
-          );
+          const stagedCustomPaths = new Set(stagedCustomFolders?.mods.map((mod) => mod.path) ?? []);
           let optimizerOpened = false;
           try {
             const optimizerHandle =
@@ -10019,12 +9569,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           } finally {
             await workshopOptimizer
               ?.close()
-              .catch((error) =>
-                console.warn(
-                  "Could not close the workshop optimizer session:",
-                  error,
-                ),
-              );
+              .catch((error) => console.warn("Could not close the workshop optimizer session:", error));
           }
           for (const warning of workshopOptimizer?.warnings ?? []) {
             workshopStagingResult.compressionWarnings.push(warning);
@@ -10063,26 +9608,19 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
                 dependencyPacks: mod.dependencyPacks ?? null,
               })),
               dataPackNames: [...realDataPackNames],
-              stagedDirectories: [
-                ...(stagedCustomFolders?.stagedDirectories ??
-                  new Set<string>()),
-              ],
+              stagedDirectories: [...(stagedCustomFolders?.stagedDirectories ?? new Set<string>())],
               records: sortedMods
                 .map((mod) => workshopOptimizer.getRecord(mod.path))
                 .filter((record) => record !== undefined),
-              outcomes: workshopStagingResult.optimizerResults.map(
-                (outcome) => ({
-                  name: outcome.name,
-                  status: outcome.status,
-                  message: outcome.message ?? null,
-                  summary: outcome.summary ?? null,
-                  placement: outcome.placement ?? null,
-                  placementReason: outcome.placementReason ?? null,
-                }),
-              ),
-              userSkipped:
-                workshopStagingRun?.skipOptimizationController.signal
-                  .aborted === true,
+              outcomes: workshopStagingResult.optimizerResults.map((outcome) => ({
+                name: outcome.name,
+                status: outcome.status,
+                message: outcome.message ?? null,
+                summary: outcome.summary ?? null,
+                placement: outcome.placement ?? null,
+                placementReason: outcome.placementReason ?? null,
+              })),
+              userSkipped: workshopStagingRun?.skipOptimizationController.signal.aborted === true,
             });
             reportOptimizerSummary(workshopStagingResult.optimizerResults);
           } else if (startGameOptions.optimizeWorkshopModsOnStart === true) {
@@ -10107,13 +9645,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             "complete",
             { stage: "complete", percent: 100, detail: "Workshop mods ready" },
           );
-          if (optimizerOpened)
-            await optimizerBackground?.stagingCompleted(true);
-          stagedWorkshopModNames = new Set(
-            workshopStagingResult.stagedModNames.map((name) =>
-              name.toLowerCase(),
-            ),
-          );
+          if (optimizerOpened) await optimizerBackground?.stagingCompleted(true);
+          stagedWorkshopModNames = new Set(workshopStagingResult.stagedModNames.map((name) => name.toLowerCase()));
           log(
             `Prepared ${stagedWorkshopModNames.size} Workshop mod(s) in ${workshopStagingResult.destinationPath}; ` +
               `${workshopStagingResult.changedEntries.length} changed entr${
@@ -10138,8 +9671,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
             await optimizerBackground?.setStagingActive(false);
             backgroundStagingActive = false;
           }
-          if (activeWorkshopStagingRun === workshopStagingRun)
-            activeWorkshopStagingRun = undefined;
+          if (activeWorkshopStagingRun === workshopStagingRun) activeWorkshopStagingRun = undefined;
         }
         // Without the native addon the modding folders are not packed; the launch goes on without them.
         const moddingFolderPacks = getNativeBinding()
@@ -11074,21 +10606,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         if (backgroundLaunchActive) {
           await optimizerBackground
             ?.setLaunchActive(false)
-            .catch((error) =>
-              console.warn("Could not release optimizer launch state:", error),
-            );
+            .catch((error) => console.warn("Could not release optimizer launch state:", error));
         }
         if (backgroundStagingActive) {
           await optimizerBackground
             ?.setStagingActive(false)
-            .catch((error) =>
-              console.warn("Could not release optimizer staging state:", error),
-            );
+            .catch((error) => console.warn("Could not release optimizer staging state:", error));
         }
-        for (const handle of [
-          nativePatchContributionsHandle,
-          nativePatchPlanHandle,
-        ]) {
+        for (const handle of [nativePatchContributionsHandle, nativePatchPlanHandle]) {
           if (!handle) continue;
           try {
             await discardNativePatchHandle(handle);
@@ -11160,13 +10685,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   });
   ipcMain.handle("getWorkshopOptimizerRunReport", async () => {
     if (!lastOptimizerRunReport && isWorkshopOptimizerNativeAvailable()) {
-      const reportJson =
-        await createMainCommands().workshopOptimizerRunReportLoad({
-          userDataDir: app.getPath("userData"),
-        });
-      lastOptimizerRunReport = reportJson
-        ? (JSON.parse(reportJson) as OptimizerRunReport)
-        : undefined;
+      const reportJson = await createMainCommands().workshopOptimizerRunReportLoad({
+        userDataDir: app.getPath("userData"),
+      });
+      lastOptimizerRunReport = reportJson ? (JSON.parse(reportJson) as OptimizerRunReport) : undefined;
     }
     return lastOptimizerRunReport;
   });
@@ -11220,8 +10742,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       },
     ) => {
       const gamePath = getCurrentGamePath();
-      const dataFolder =
-        appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
+      const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
       if (!gamePath || !dataFolder) return;
       const payload: BackgroundModsPayload = {
         gamePath,
@@ -11287,9 +10808,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       totalMods: 0,
       detail: "Preparing…",
     });
-    const reportForegroundStatus = (
-      status: import("./backend/bindings").BackgroundStatus,
-    ) => {
+    const reportForegroundStatus = (status: import("./backend/bindings").BackgroundStatus) => {
       if (run.canceled || status.state !== "running") return;
       send("running", {
         percent: status.total > 0 ? Math.round(((status.done + (status.fraction ?? 0)) / status.total) * 100) : 0,
@@ -11303,10 +10822,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     try {
       outcome = await background.runNow(true);
     } finally {
-      if (foregroundOptimizerStatus === reportForegroundStatus)
-        foregroundOptimizerStatus = undefined;
-      if (activeWorkshopStagingRun === run)
-        activeWorkshopStagingRun = undefined;
+      if (foregroundOptimizerStatus === reportForegroundStatus) foregroundOptimizerStatus = undefined;
+      if (activeWorkshopStagingRun === run) activeWorkshopStagingRun = undefined;
       send(run.canceled ? "cancelled" : "complete", {
         stage: run.canceled ? "cleaning" : "complete",
         percent: 100,
@@ -11327,8 +10844,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   registerBackendIpc();
   ipcMain.handle("getWorkshopOptimizerBackgroundStatus", async () => {
     if (!isWorkshopOptimizerNativeAvailable()) return undefined;
-    return (await createMainCommands().workshopOptimizerBackgroundStatus(null))
-      .status;
+    return (await createMainCommands().workshopOptimizerBackgroundStatus(null)).status;
   });
   ipcMain.on("cancelWorkshopModStaging", (event, requestedRunId?: string) => {
     const run = activeWorkshopStagingRun;
@@ -11498,7 +11014,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           2 * 60 * 1000,
           "Timed out writing the save file",
           (commands, requestId) =>
-            commands.campaignSaveWrite({ sourcePath, outputPath: savedPath, editsJson: campaignEditsToJson(edits) }, requestId),
+            commands.campaignSaveWrite(
+              { sourcePath, outputPath: savedPath, editsJson: campaignEditsToJson(edits) },
+              requestId,
+            ),
         );
         return { success: true, savedPath, applied: written.applied, skipped: written.skipped };
       } catch (error) {
@@ -12011,39 +11530,4 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       };
     }
   });
-  ipcMain.on("syncIsFeaturesForModdersEnabled", (event, isFeaturesForModdersEnabled: boolean) => {
-    console.log("syncIsFeaturesForModdersEnabled:", isFeaturesForModdersEnabled);
-    appData.isFeaturesForModdersEnabled = isFeaturesForModdersEnabled;
-    if (!isFeaturesForModdersEnabled) appData.isCompatCheckingVanillaPacks = false;
-    // Send to viewer window
-    windows.viewerWindow?.webContents.send("setIsFeaturesForModdersEnabled", isFeaturesForModdersEnabled);
-    windows.skillsWindow?.webContents.send("setIsFeaturesForModdersEnabled", isFeaturesForModdersEnabled);
-    windows.techTreesWindow?.webContents.send("setIsFeaturesForModdersEnabled", isFeaturesForModdersEnabled);
-  });
-  ipcMain.on("syncModdersPrefix", (event, moddersPrefix: string) => {
-    appData.moddersPrefix = moddersPrefix;
-    windows.viewerWindow?.webContents.send("setModdersPrefix", moddersPrefix);
-    windows.skillsWindow?.webContents.send("setModdersPrefix", moddersPrefix);
-    windows.techTreesWindow?.webContents.send("setModdersPrefix", moddersPrefix);
-  });
-  ipcMain.on(
-    "syncTreeDisplayModes",
-    (
-      event,
-      treeDisplayModes: {
-        skillTreesDisplayMode: TreeDisplayMode;
-        technologyTreesDisplayMode: TreeDisplayMode;
-      },
-    ) => {
-      appData.skillTreesDisplayMode = treeDisplayModes.skillTreesDisplayMode;
-      appData.technologyTreesDisplayMode = treeDisplayModes.technologyTreesDisplayMode;
-
-      if (treeDisplayModes.skillTreesDisplayMode !== "window" && windows.skillsWindow) {
-        windows.skillsWindow.close();
-      }
-      if (treeDisplayModes.technologyTreesDisplayMode !== "window" && windows.techTreesWindow) {
-        windows.techTreesWindow.close();
-      }
-    },
-  );
 };

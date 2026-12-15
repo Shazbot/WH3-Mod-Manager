@@ -31,6 +31,7 @@ import { dumpRustDb, dumpRustLoc, dumpTsDb, dumpTsLoc } from "./helpers/vanillaC
 import { locTable, metadata, i32, versionBlock } from "./helpers/vanillaCacheSynthetic";
 import wdbcStoreInput from "./fixtures/cacheParity/wdbc/store/input.json";
 import wdbcStoreGolden from "./fixtures/cacheParity/wdbc/store/golden.json";
+import { asWritable } from "./helpers/writableAppData";
 
 /**
  * The Rust-owned WDBC and WLCC stores through the main-process adapter (`vanillaCacheNative.ts`): the addon builds, TS
@@ -60,7 +61,7 @@ const setupDb = async () => {
   await fs.mkdir(dataFolder);
   state.userData = userData;
   const { default: appData } = await import("../src/appData");
-  appData.currentGame = "wh3";
+  asWritable(appData).currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3 = { ...appData.gamesToGameFolderPaths.wh3, dataFolder };
   const { DBNameToDBVersions, initializeAllSchemaForGame } = await import("../src/schema");
   await initializeAllSchemaForGame("wh3");

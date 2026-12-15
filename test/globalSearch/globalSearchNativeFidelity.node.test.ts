@@ -33,6 +33,7 @@ import {
 import type { GlobalSearchRequest } from "../../src/globalSearch/types";
 import { GAME_DIR, resolveCompatPackPaths } from "../helpers/compatPacks";
 import { flatten, runRust, wire, type SearchWorld } from "../helpers/globalSearchNative";
+import { writableAppData } from "../helpers/writableAppData";
 
 const env = process.env;
 const appDataDir = env.WHMM_APPDATA ?? path.join(env.APPDATA ?? "", "wh3mm");
@@ -96,7 +97,7 @@ describe.skipIf(!enabled)("Rust global_search on the real game", () => {
     const wdbcPath = path.join(root, "vanilla-db-cache-wh3.bin");
     writeFileSync(wdbcPath, built.bytes);
 
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     await initializeSchemaForGame("wh3");
 
     const indexBytes = Buffer.from(await decompress(fs.readFileSync(indexFile)));

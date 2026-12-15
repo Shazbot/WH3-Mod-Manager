@@ -8,6 +8,7 @@ import { writeRawPack } from "../../src/packCore";
 import { DBNameToDBVersions } from "../../src/schema";
 import type { DBVersion } from "../../src/packFileTypes";
 import { executeNodeGraph } from "../../src/nodeGraphExecutor";
+import { writableAppData } from "./writableAppData";
 
 export const field = (name: string) => ({
   name,
@@ -93,7 +94,7 @@ export const createEnvironment = async (
   extraPacks: Record<string, Array<{ name: string; buffer: Buffer }>> = {},
 ): Promise<TestEnvironment> => {
   const directory = await mkdtemp(path.join(tmpdir(), "whmm-partial-taint-"));
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3.gamePath = directory;
   // Packs live in their own folder so snapshots of the game folder only show what a flow wrote.
   const packFolder = path.join(directory, "..", `${path.basename(directory)}-packs`);
@@ -118,7 +119,7 @@ export const createEnvironment = async (
 };
 
 export const restoreEnvironment = () => {
-  appData.currentGame = originalCurrentGame;
+  writableAppData().currentGame = originalCurrentGame;
   appData.gamesToGameFolderPaths.wh3.gamePath = originalGamePath;
   (appData as any).allMods = originalAllMods;
   for (const [tableName, schema] of originalSchemas) {

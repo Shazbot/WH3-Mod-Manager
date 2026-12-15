@@ -7,6 +7,7 @@ import appData from "../src/appData";
 import { clearSchemaCache, initializeAllSchemaForGame } from "../src/schema";
 import { assertOrRegenerateGolden } from "./helpers/cacheParity/manifest";
 import input from "./fixtures/cacheParity/default-versions/real-wh3/input.json";
+import { writableAppData } from "./helpers/writableAppData";
 
 const state = vi.hoisted(() => ({ userData: "" }));
 vi.mock("electron", () => ({ app: { getPath: () => state.userData } }));
@@ -57,7 +58,7 @@ describe("S9 real WH3 default table versions check", () => {
       const previousFolder = appData.gamesToGameFolderPaths.wh3.dataFolder;
       const previousPacks = appData.packsData;
       try {
-        appData.currentGame = "wh3";
+        writableAppData().currentGame = "wh3";
         appData.gamesToGameFolderPaths.wh3.dataFolder = path.dirname(database);
         appData.packsData = [];
         clearSchemaCache();
@@ -83,7 +84,7 @@ describe("S9 real WH3 default table versions check", () => {
           },
         );
       } finally {
-        appData.currentGame = previousGame;
+        writableAppData().currentGame = previousGame;
         appData.gamesToGameFolderPaths.wh3.dataFolder = previousFolder;
         appData.packsData = previousPacks;
       }

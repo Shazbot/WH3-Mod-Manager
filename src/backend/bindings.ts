@@ -319,6 +319,17 @@ export type AncillaryUniquenessGrouping = {
 	uiState?: string | null,
 };
 
+export type AppAddCustomFolderArgs = {
+	game: string,
+	id: string,
+	path: string,
+};
+
+export type AppConfigFoldersArgs = {
+	configText: string,
+	game: string,
+};
+
 /**  The game was stopped on request: run the post-exit work (Workshop staging cleanup) and reply. */
 export type AppControlAfterGameExit = {
 	requestId: string | null,
@@ -399,10 +410,72 @@ export type AppControlSetStateArgs = {
 	enabledModCount: number,
 };
 
+export type AppEnabledArgs = {
+	enabled: boolean,
+};
+
+export type AppFolderArgs = {
+	game: string | null,
+	path: string,
+};
+
+export type AppGameArgs = {
+	game: string,
+};
+
+export type AppGameChangeArgs = {
+	game: string,
+	payloadJson: string,
+};
+
+export type AppHookDoneArgs = {
+	id: number | null,
+};
+
+export type AppJsonArgs = {
+	json: string,
+};
+
+export type AppLanguageArgs = {
+	language: string,
+};
+
+export type AppNamesArgs = {
+	names: string[],
+};
+
 export type AppNoArgs = Record<string, never>;
 
-export type AppSetCurrentGameArgs = {
+export type AppPathsArgs = {
+	paths: string[],
+};
+
+export type AppPrefixArgs = {
+	prefix: string,
+};
+
+export type AppRecentPackArgs = {
+	packPath: string,
+	knownVanillaNames: string[],
+};
+
+export type AppSinceArgs = {
+	since: number | null,
+};
+
+export type AppTestBootArgs = {
+	userDataDir: string,
+	fieldsJson: string,
+};
+
+export type AppTreeModesArgs = {
+	skillTreesDisplayMode: string,
+	technologyTreesDisplayMode: string,
+};
+
+export type AppValidateFoldersArgs = {
 	game: string,
+	foldersJson: string,
 };
 
 export type AssetEditorOpenArgs = {
@@ -3972,6 +4045,16 @@ export type StatusResult = {
 	status: BackgroundStatus,
 };
 
+export type SteamAppLocationResult = {
+	steamInstallPath: string,
+	steamAppsFolder: string,
+};
+
+export type SteamCandidatesArgs = {
+	platform: string,
+	home: string,
+};
+
 export type SteamCollectionLookupArgs = {
 	collectionId: string,
 	includeItems: boolean,
@@ -4007,6 +4090,13 @@ export type SteamDownloadWaitUpdate = {
 	pendingIds: string[],
 };
 
+export type SteamFindAppArgs = {
+	appId: string,
+	steamInstallPath: string | null,
+	platform: string,
+	home: string,
+};
+
 export type SteamInstallPathArgs = Record<string, never>;
 
 export type SteamLegacyPackNameArgs = {
@@ -4015,6 +4105,10 @@ export type SteamLegacyPackNameArgs = {
 
 export type SteamLegacyPackNameResult = {
 	packName: string,
+};
+
+export type SteamParseLibraryArgs = {
+	contents: string,
 };
 
 export type SteamPathArgs = {
@@ -6077,15 +6171,37 @@ export const COMMAND_NAMES = [
   "ancillaries_catalog",
   "ancillaries_detail",
   "ancillary_ability_tooltips",
+  "app_add_custom_mod_folder",
+  "app_add_recent_pack_path",
+  "app_changes_since",
+  "app_config_game_folders",
   "app_control_after_game_exit_reply",
   "app_control_forward_reply",
   "app_control_launch_begin",
   "app_control_launch_outcome",
   "app_control_serve",
   "app_control_set_state",
+  "app_custom_mod_folder_statuses",
+  "app_discover_game_folders",
+  "app_flush_config_writes",
+  "app_get_data_folder",
+  "app_hook_done",
+  "app_read_config",
   "app_renderer_main_mounted",
+  "app_request_game_change",
+  "app_request_language_change",
   "app_send_api_exists",
-  "app_set_current_game",
+  "app_set_content_folder",
+  "app_set_game_folder",
+  "app_set_skills_view_options",
+  "app_set_vanilla_pack_names",
+  "app_steam_apps_folder",
+  "app_sync_features_for_modders",
+  "app_sync_modders_prefix",
+  "app_sync_tree_display_modes",
+  "app_test_boot",
+  "app_update_custom_mod_sources",
+  "app_validate_custom_mod_folders",
   "asset_editor_open",
   "asset_host_animation_catalog",
   "asset_host_decision_respond",
@@ -6214,11 +6330,14 @@ export const COMMAND_NAMES = [
   "steam_collection_lookup",
   "steam_download_wait_add",
   "steam_download_wait_start",
+  "steam_find_app_location",
+  "steam_install_candidates",
   "steam_install_path",
   "steam_last_updated",
   "steam_legacy_pack_name",
   "steam_library_folders",
   "steam_manifest_exists",
+  "steam_parse_library_folders",
   "steam_worker_run",
   "steam_workshop_read_subscriptions",
   "tech_build",
@@ -6327,15 +6446,37 @@ export interface Commands {
   ancillariesCatalog(args: AncillariesCatalogArgs, requestId?: string): Promise<AncillariesCatalog>;
   ancillariesDetail(args: AncillariesDetailArgs, requestId?: string): Promise<AncillariesDetailResult>;
   ancillaryAbilityTooltips(args: AncillaryAbilityTooltipsArgs, requestId?: string): Promise<AncillaryAbilityTooltips>;
+  appAddCustomModFolder(args: AppAddCustomFolderArgs, requestId?: string): Promise<string>;
+  appAddRecentPackPath(args: AppRecentPackArgs, requestId?: string): Promise<boolean>;
+  appChangesSince(args: AppSinceArgs, requestId?: string): Promise<string>;
+  appConfigGameFolders(args: AppConfigFoldersArgs, requestId?: string): Promise<string | null>;
   appControlAfterGameExitReply(args: AppControlAfterGameExitReplyArgs, requestId?: string): Promise<AppControlMatched>;
   appControlForwardReply(args: AppControlForwardReplyArgs, requestId?: string): Promise<AppControlMatched>;
   appControlLaunchBegin(args: AppControlLaunchBeginArgs, requestId?: string): Promise<AppControlEmptyResult>;
   appControlLaunchOutcome(args: AppControlLaunchOutcomeArgs, requestId?: string): Promise<AppControlMatched>;
   appControlServe(args: AppControlServeArgs, requestId?: string): Promise<AppControlServeResult>;
   appControlSetState(args: AppControlSetStateArgs, requestId?: string): Promise<AppControlEmptyResult>;
+  appCustomModFolderStatuses(args: AppPathsArgs, requestId?: string): Promise<string>;
+  appDiscoverGameFolders(args: AppGameArgs, requestId?: string): Promise<string>;
+  appFlushConfigWrites(args: AppNoArgs, requestId?: string): Promise<null>;
+  appGetDataFolder(args: AppNoArgs, requestId?: string): Promise<string | null>;
+  appHookDone(args: AppHookDoneArgs, requestId?: string): Promise<null>;
+  appReadConfig(args: AppNoArgs, requestId?: string): Promise<null>;
   appRendererMainMounted(args: AppNoArgs, requestId?: string): Promise<null>;
+  appRequestGameChange(args: AppGameChangeArgs, requestId?: string): Promise<null>;
+  appRequestLanguageChange(args: AppLanguageArgs, requestId?: string): Promise<null>;
   appSendApiExists(args: AppNoArgs, requestId?: string): Promise<null>;
-  appSetCurrentGame(args: AppSetCurrentGameArgs, requestId?: string): Promise<null>;
+  appSetContentFolder(args: AppFolderArgs, requestId?: string): Promise<null>;
+  appSetGameFolder(args: AppFolderArgs, requestId?: string): Promise<null>;
+  appSetSkillsViewOptions(args: AppJsonArgs, requestId?: string): Promise<null>;
+  appSetVanillaPackNames(args: AppNamesArgs, requestId?: string): Promise<null>;
+  appSteamAppsFolder(args: AppGameArgs, requestId?: string): Promise<string | null>;
+  appSyncFeaturesForModders(args: AppEnabledArgs, requestId?: string): Promise<null>;
+  appSyncModdersPrefix(args: AppPrefixArgs, requestId?: string): Promise<null>;
+  appSyncTreeDisplayModes(args: AppTreeModesArgs, requestId?: string): Promise<null>;
+  appTestBoot(args: AppTestBootArgs, requestId?: string): Promise<string>;
+  appUpdateCustomModSources(args: AppJsonArgs, requestId?: string): Promise<string>;
+  appValidateCustomModFolders(args: AppValidateFoldersArgs, requestId?: string): Promise<string | null>;
   assetEditorOpen(args: AssetEditorOpenArgs, requestId?: string): Promise<AssetEditorOpenResult>;
   assetHostAnimationCatalog(args: AssetHostAnimationCatalogArgs, requestId?: string): Promise<AssetHostCatalogResult>;
   assetHostDecisionRespond(args: AssetHostDecisionRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
@@ -6461,11 +6602,14 @@ export interface Commands {
   steamCollectionLookup(args: SteamCollectionLookupArgs, requestId?: string): Promise<SteamCollectionLookupResult>;
   steamDownloadWaitAdd(args: SteamDownloadWaitAddArgs, requestId?: string): Promise<SteamDownloadWaitAddResult>;
   steamDownloadWaitStart(args: SteamDownloadWaitStartArgs, requestId?: string): Promise<SteamDownloadWaitStartResult>;
+  steamFindAppLocation(args: SteamFindAppArgs, requestId?: string): Promise<SteamAppLocationResult | null>;
+  steamInstallCandidates(args: SteamCandidatesArgs, requestId?: string): Promise<string[]>;
   steamInstallPath(args: SteamInstallPathArgs, requestId?: string): Promise<SteamPathResult>;
   steamLastUpdated(args: SteamPathArgs, requestId?: string): Promise<string>;
   steamLegacyPackName(args: SteamLegacyPackNameArgs, requestId?: string): Promise<SteamLegacyPackNameResult>;
   steamLibraryFolders(args: SteamPathArgs, requestId?: string): Promise<string[]>;
   steamManifestExists(args: SteamPathArgs, requestId?: string): Promise<boolean>;
+  steamParseLibraryFolders(args: SteamParseLibraryArgs, requestId?: string): Promise<string[]>;
   steamWorkerRun(args: SteamWorkerRunArgs, requestId?: string): Promise<SteamWorkerExit>;
   steamWorkshopReadSubscriptions(args: SteamWorkshopSubscriptionsArgs, requestId?: string): Promise<SteamWorkshopSubscriptionsResult>;
   techBuild(args: TechBuildArgs, requestId?: string): Promise<TechBuildResult>;
@@ -6567,6 +6711,14 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("ancillaries_detail", JSON.stringify(args), requestId)) as AncillariesDetailResult,
   ancillaryAbilityTooltips: async (args, requestId) =>
     JSON.parse(await transport("ancillary_ability_tooltips", JSON.stringify(args), requestId)) as AncillaryAbilityTooltips,
+  appAddCustomModFolder: async (args, requestId) =>
+    JSON.parse(await transport("app_add_custom_mod_folder", JSON.stringify(args), requestId)) as string,
+  appAddRecentPackPath: async (args, requestId) =>
+    JSON.parse(await transport("app_add_recent_pack_path", JSON.stringify(args), requestId)) as boolean,
+  appChangesSince: async (args, requestId) =>
+    JSON.parse(await transport("app_changes_since", JSON.stringify(args), requestId)) as string,
+  appConfigGameFolders: async (args, requestId) =>
+    JSON.parse(await transport("app_config_game_folders", JSON.stringify(args), requestId)) as string | null,
   appControlAfterGameExitReply: async (args, requestId) =>
     JSON.parse(await transport("app_control_after_game_exit_reply", JSON.stringify(args), requestId)) as AppControlMatched,
   appControlForwardReply: async (args, requestId) =>
@@ -6579,12 +6731,48 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_control_serve", JSON.stringify(args), requestId)) as AppControlServeResult,
   appControlSetState: async (args, requestId) =>
     JSON.parse(await transport("app_control_set_state", JSON.stringify(args), requestId)) as AppControlEmptyResult,
+  appCustomModFolderStatuses: async (args, requestId) =>
+    JSON.parse(await transport("app_custom_mod_folder_statuses", JSON.stringify(args), requestId)) as string,
+  appDiscoverGameFolders: async (args, requestId) =>
+    JSON.parse(await transport("app_discover_game_folders", JSON.stringify(args), requestId)) as string,
+  appFlushConfigWrites: async (args, requestId) =>
+    JSON.parse(await transport("app_flush_config_writes", JSON.stringify(args), requestId)) as null,
+  appGetDataFolder: async (args, requestId) =>
+    JSON.parse(await transport("app_get_data_folder", JSON.stringify(args), requestId)) as string | null,
+  appHookDone: async (args, requestId) =>
+    JSON.parse(await transport("app_hook_done", JSON.stringify(args), requestId)) as null,
+  appReadConfig: async (args, requestId) =>
+    JSON.parse(await transport("app_read_config", JSON.stringify(args), requestId)) as null,
   appRendererMainMounted: async (args, requestId) =>
     JSON.parse(await transport("app_renderer_main_mounted", JSON.stringify(args), requestId)) as null,
+  appRequestGameChange: async (args, requestId) =>
+    JSON.parse(await transport("app_request_game_change", JSON.stringify(args), requestId)) as null,
+  appRequestLanguageChange: async (args, requestId) =>
+    JSON.parse(await transport("app_request_language_change", JSON.stringify(args), requestId)) as null,
   appSendApiExists: async (args, requestId) =>
     JSON.parse(await transport("app_send_api_exists", JSON.stringify(args), requestId)) as null,
-  appSetCurrentGame: async (args, requestId) =>
-    JSON.parse(await transport("app_set_current_game", JSON.stringify(args), requestId)) as null,
+  appSetContentFolder: async (args, requestId) =>
+    JSON.parse(await transport("app_set_content_folder", JSON.stringify(args), requestId)) as null,
+  appSetGameFolder: async (args, requestId) =>
+    JSON.parse(await transport("app_set_game_folder", JSON.stringify(args), requestId)) as null,
+  appSetSkillsViewOptions: async (args, requestId) =>
+    JSON.parse(await transport("app_set_skills_view_options", JSON.stringify(args), requestId)) as null,
+  appSetVanillaPackNames: async (args, requestId) =>
+    JSON.parse(await transport("app_set_vanilla_pack_names", JSON.stringify(args), requestId)) as null,
+  appSteamAppsFolder: async (args, requestId) =>
+    JSON.parse(await transport("app_steam_apps_folder", JSON.stringify(args), requestId)) as string | null,
+  appSyncFeaturesForModders: async (args, requestId) =>
+    JSON.parse(await transport("app_sync_features_for_modders", JSON.stringify(args), requestId)) as null,
+  appSyncModdersPrefix: async (args, requestId) =>
+    JSON.parse(await transport("app_sync_modders_prefix", JSON.stringify(args), requestId)) as null,
+  appSyncTreeDisplayModes: async (args, requestId) =>
+    JSON.parse(await transport("app_sync_tree_display_modes", JSON.stringify(args), requestId)) as null,
+  appTestBoot: async (args, requestId) =>
+    JSON.parse(await transport("app_test_boot", JSON.stringify(args), requestId)) as string,
+  appUpdateCustomModSources: async (args, requestId) =>
+    JSON.parse(await transport("app_update_custom_mod_sources", JSON.stringify(args), requestId)) as string,
+  appValidateCustomModFolders: async (args, requestId) =>
+    JSON.parse(await transport("app_validate_custom_mod_folders", JSON.stringify(args), requestId)) as string | null,
   assetEditorOpen: async (args, requestId) =>
     JSON.parse(await transport("asset_editor_open", JSON.stringify(args), requestId)) as AssetEditorOpenResult,
   assetHostAnimationCatalog: async (args, requestId) =>
@@ -6835,6 +7023,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("steam_download_wait_add", JSON.stringify(args), requestId)) as SteamDownloadWaitAddResult,
   steamDownloadWaitStart: async (args, requestId) =>
     JSON.parse(await transport("steam_download_wait_start", JSON.stringify(args), requestId)) as SteamDownloadWaitStartResult,
+  steamFindAppLocation: async (args, requestId) =>
+    JSON.parse(await transport("steam_find_app_location", JSON.stringify(args), requestId)) as SteamAppLocationResult | null,
+  steamInstallCandidates: async (args, requestId) =>
+    JSON.parse(await transport("steam_install_candidates", JSON.stringify(args), requestId)) as string[],
   steamInstallPath: async (args, requestId) =>
     JSON.parse(await transport("steam_install_path", JSON.stringify(args), requestId)) as SteamPathResult,
   steamLastUpdated: async (args, requestId) =>
@@ -6845,6 +7037,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("steam_library_folders", JSON.stringify(args), requestId)) as string[],
   steamManifestExists: async (args, requestId) =>
     JSON.parse(await transport("steam_manifest_exists", JSON.stringify(args), requestId)) as boolean,
+  steamParseLibraryFolders: async (args, requestId) =>
+    JSON.parse(await transport("steam_parse_library_folders", JSON.stringify(args), requestId)) as string[],
   steamWorkerRun: async (args, requestId) =>
     JSON.parse(await transport("steam_worker_run", JSON.stringify(args), requestId)) as SteamWorkerExit,
   steamWorkshopReadSubscriptions: async (args, requestId) =>

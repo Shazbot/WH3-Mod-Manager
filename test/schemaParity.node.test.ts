@@ -19,6 +19,7 @@ import {
 } from "../src/schema";
 import { assertOrRegenerateGolden, verifyFixtureManifest } from "./helpers/cacheParity/manifest";
 import { tsDeepCloneReferences } from "./helpers/cacheParity/deepCloneRequest";
+import { writableAppData } from "./helpers/writableAppData";
 
 vi.mock("../src/native/zstd", () => ({
   decompress: async (bytes: Buffer) => zlib.zstdDecompressSync(bytes),
@@ -92,7 +93,7 @@ describe("S9 schema and deep-clone parity fixtures", () => {
   it("pins the exact TypeScript Deep Clone request object in key order", async () => {
     await initializeAllSchemaForGame("wh3");
     const priorGame = (await import("../src/appData")).default.currentGame;
-    (await import("../src/appData")).default.currentGame = "wh3";
+    ((await import("../src/appData")).default as unknown as { currentGame: string }).currentGame = "wh3";
     try {
       const request = await tsDeepCloneReferences("wh3");
       const rust = {
@@ -122,7 +123,7 @@ describe("S9 schema and deep-clone parity fixtures", () => {
       ]);
       expect(request.numericIdFieldByTable).toEqual(gameToTablesWithNumericIds.wh3);
     } finally {
-      (await import("../src/appData")).default.currentGame = priorGame;
+      ((await import("../src/appData")).default as unknown as { currentGame: string }).currentGame = priorGame;
     }
   });
 

@@ -1,0 +1,206 @@
+[
+  {
+    "name": "current_game_slot_replaced",
+    "payload": "{\"currentGame\":\"wh3\",\"config\":{\"configVersion\":3,\"currentGame\":\"wh3\",\"alwaysEnabledModNames\":[\"a.pack\"],\"hiddenModNames\":[],\"moddersPrefix\":\"p_\",\"zoom\":1.5,\"currentPreset\":{\"name\":\"n\",\"mods\":[{\"name\":\"a.pack\"},{\"name\":\"b.pack\",\"loadOrder\":3}],\"version\":2},\"presets\":[{\"name\":\"q\",\"mods\":[{\"name\":\"a.pack\"}],\"version\":2}],\"modUserData\":{\"a.pack\":{\"humanName\":\"A\"}},\"loadOrderRules\":[{\"before\":\"a\",\"after\":\"b\"}],\"disabledModLoadOrderRules\":[\"k\"],\"loadOrderRuleDisabledPacks\":[],\"recentPackPaths\":[\"C:/x/new.pack\"]}}",
+    "state": {
+      "currentGame": "wh3",
+      "gameToConfig": {
+        "wh3": {
+          "currentPreset": {
+            "name": "old",
+            "mods": [],
+            "version": 2
+          },
+          "presets": [],
+          "modUserData": {},
+          "loadOrderRules": [],
+          "disabledModLoadOrderRules": [],
+          "loadOrderRuleDisabledPacks": []
+        },
+        "wh2": {
+          "currentPreset": {
+            "name": "w2",
+            "mods": [
+              {
+                "name": "x.pack"
+              }
+            ],
+            "version": 2
+          },
+          "presets": [],
+          "modUserData": {},
+          "loadOrderRules": [],
+          "disabledModLoadOrderRules": [],
+          "loadOrderRuleDisabledPacks": []
+        }
+      },
+      "gamesToGameFolderPaths": {
+        "wh3": {
+          "gamePath": "C:\\g",
+          "customModFolders": [],
+          "modSourceOrder": ["data", "workshop"]
+        },
+        "wh2": {
+          "customModFolders": [],
+          "modSourceOrder": ["data", "workshop"]
+        }
+      },
+      "recentPackPaths": ["D:\\old.pack", "c:\\x\\NEW.pack"],
+      "allVanillaPackNames": ["Custom_Vanilla.pack"]
+    },
+    "expected": "{\"configVersion\":3,\"currentGame\":\"wh3\",\"alwaysEnabledModNames\":[\"a.pack\"],\"hiddenModNames\":[],\"moddersPrefix\":\"p_\",\"zoom\":1.5,\"recentPackPaths\":[\"D:\\\\old.pack\",\"c:\\\\x\\\\NEW.pack\"],\"games\":{\"wh3\":{\"currentPreset\":{\"name\":\"n\",\"mods\":[{\"name\":\"a.pack\"},{\"name\":\"b.pack\",\"loadOrder\":3}],\"version\":2},\"presets\":[{\"name\":\"q\",\"mods\":[{\"name\":\"a.pack\"}],\"version\":2}],\"modUserData\":{\"a.pack\":{\"humanName\":\"A\"}},\"loadOrderRules\":[{\"before\":\"a\",\"after\":\"b\"}],\"disabledModLoadOrderRules\":[\"k\"],\"loadOrderRuleDisabledPacks\":[]},\"wh2\":{\"currentPreset\":{\"name\":\"w2\",\"mods\":[{\"name\":\"x.pack\"}],\"version\":2},\"presets\":[],\"modUserData\":{},\"loadOrderRules\":[],\"disabledModLoadOrderRules\":[],\"loadOrderRuleDisabledPacks\":[]}},\"gameFolderPaths\":{\"wh3\":{\"gamePath\":\"C:\\\\g\",\"customModFolders\":[],\"modSourceOrder\":[\"data\",\"workshop\"]},\"wh2\":{\"customModFolders\":[],\"modSourceOrder\":[\"data\",\"workshop\"]}}}"
+  },
+  {
+    "name": "renderer_lags_on_other_game",
+    "payload": "{\"currentGame\":\"wh2\",\"config\":{\"configVersion\":3,\"currentGame\":\"wh2\",\"alwaysEnabledModNames\":[\"a.pack\"],\"hiddenModNames\":[],\"moddersPrefix\":\"p_\",\"zoom\":1.5,\"currentPreset\":{\"name\":\"n\",\"mods\":[{\"name\":\"a.pack\"},{\"name\":\"b.pack\",\"loadOrder\":3}],\"version\":2},\"presets\":[{\"name\":\"q\",\"mods\":[{\"name\":\"a.pack\"}],\"version\":2}],\"modUserData\":{\"a.pack\":{\"humanName\":\"A\"}},\"loadOrderRules\":[{\"before\":\"a\",\"after\":\"b\"}],\"disabledModLoadOrderRules\":[\"k\"],\"loadOrderRuleDisabledPacks\":[],\"recentPackPaths\":[\"C:/x/new.pack\"]}}",
+    "state": {
+      "currentGame": "wh3",
+      "gameToConfig": {
+        "wh3": {
+          "currentPreset": {
+            "name": "old",
+            "mods": [],
+            "version": 2
+          },
+          "presets": [],
+          "modUserData": {},
+          "loadOrderRules": [],
+          "disabledModLoadOrderRules": [],
+          "loadOrderRuleDisabledPacks": []
+        },
+        "wh2": {
+          "currentPreset": {
+            "name": "w2",
+            "mods": [
+              {
+                "name": "x.pack"
+              }
+            ],
+            "version": 2
+          },
+          "presets": [],
+          "modUserData": {},
+          "loadOrderRules": [],
+          "disabledModLoadOrderRules": [],
+          "loadOrderRuleDisabledPacks": []
+        }
+      },
+      "gamesToGameFolderPaths": {
+        "wh3": {
+          "gamePath": "C:\\g",
+          "customModFolders": [],
+          "modSourceOrder": ["data", "workshop"]
+        },
+        "wh2": {
+          "customModFolders": [],
+          "modSourceOrder": ["data", "workshop"]
+        }
+      },
+      "recentPackPaths": ["D:\\old.pack", "c:\\x\\NEW.pack"],
+      "allVanillaPackNames": ["Custom_Vanilla.pack"]
+    },
+    "expected": "{\"configVersion\":3,\"currentGame\":\"wh2\",\"alwaysEnabledModNames\":[\"a.pack\"],\"hiddenModNames\":[],\"moddersPrefix\":\"p_\",\"zoom\":1.5,\"recentPackPaths\":[\"D:\\\\old.pack\",\"c:\\\\x\\\\NEW.pack\"],\"games\":{\"wh3\":{\"currentPreset\":{\"name\":\"old\",\"mods\":[],\"version\":2},\"presets\":[],\"modUserData\":{},\"loadOrderRules\":[],\"disabledModLoadOrderRules\":[],\"loadOrderRuleDisabledPacks\":[]},\"wh2\":{\"currentPreset\":{\"name\":\"w2\",\"mods\":[{\"name\":\"x.pack\"}],\"version\":2},\"presets\":[],\"modUserData\":{},\"loadOrderRules\":[],\"disabledModLoadOrderRules\":[],\"loadOrderRuleDisabledPacks\":[]}},\"gameFolderPaths\":{\"wh3\":{\"gamePath\":\"C:\\\\g\",\"customModFolders\":[],\"modSourceOrder\":[\"data\",\"workshop\"]},\"wh2\":{\"customModFolders\":[],\"modSourceOrder\":[\"data\",\"workshop\"]}}}"
+  },
+  {
+    "name": "missing_game_slot_fields",
+    "payload": "{\"currentGame\":\"wh3\",\"config\":{\"configVersion\":3,\"currentGame\":\"wh3\",\"currentPreset\":{\"name\":\"n\",\"mods\":[],\"version\":2},\"recentPackPaths\":[]}}",
+    "state": {
+      "currentGame": "wh3",
+      "gameToConfig": {
+        "wh3": {
+          "currentPreset": {
+            "name": "old",
+            "mods": [],
+            "version": 2
+          },
+          "presets": [],
+          "modUserData": {},
+          "loadOrderRules": [],
+          "disabledModLoadOrderRules": [],
+          "loadOrderRuleDisabledPacks": []
+        },
+        "wh2": {
+          "currentPreset": {
+            "name": "w2",
+            "mods": [
+              {
+                "name": "x.pack"
+              }
+            ],
+            "version": 2
+          },
+          "presets": [],
+          "modUserData": {},
+          "loadOrderRules": [],
+          "disabledModLoadOrderRules": [],
+          "loadOrderRuleDisabledPacks": []
+        }
+      },
+      "gamesToGameFolderPaths": {
+        "wh3": {
+          "gamePath": "C:\\g",
+          "customModFolders": [],
+          "modSourceOrder": ["data", "workshop"]
+        },
+        "wh2": {
+          "customModFolders": [],
+          "modSourceOrder": ["data", "workshop"]
+        }
+      },
+      "recentPackPaths": ["D:\\old.pack", "c:\\x\\NEW.pack"],
+      "allVanillaPackNames": ["Custom_Vanilla.pack"]
+    },
+    "expected": "{\"configVersion\":3,\"currentGame\":\"wh3\",\"recentPackPaths\":[\"D:\\\\old.pack\",\"c:\\\\x\\\\NEW.pack\"],\"games\":{\"wh3\":{\"currentPreset\":{\"name\":\"n\",\"mods\":[],\"version\":2}},\"wh2\":{\"currentPreset\":{\"name\":\"w2\",\"mods\":[{\"name\":\"x.pack\"}],\"version\":2},\"presets\":[],\"modUserData\":{},\"loadOrderRules\":[],\"disabledModLoadOrderRules\":[],\"loadOrderRuleDisabledPacks\":[]}},\"gameFolderPaths\":{\"wh3\":{\"gamePath\":\"C:\\\\g\",\"customModFolders\":[],\"modSourceOrder\":[\"data\",\"workshop\"]},\"wh2\":{\"customModFolders\":[],\"modSourceOrder\":[\"data\",\"workshop\"]}}}"
+  },
+  {
+    "name": "vanilla_and_memory_recent",
+    "payload": "{\"currentGame\":\"wh3\",\"config\":{\"configVersion\":3,\"currentGame\":\"wh3\",\"alwaysEnabledModNames\":[\"a.pack\"],\"hiddenModNames\":[],\"moddersPrefix\":\"p_\",\"zoom\":1.5,\"currentPreset\":{\"name\":\"n\",\"mods\":[{\"name\":\"a.pack\"},{\"name\":\"b.pack\",\"loadOrder\":3}],\"version\":2},\"presets\":[{\"name\":\"q\",\"mods\":[{\"name\":\"a.pack\"}],\"version\":2}],\"modUserData\":{\"a.pack\":{\"humanName\":\"A\"}},\"loadOrderRules\":[{\"before\":\"a\",\"after\":\"b\"}],\"disabledModLoadOrderRules\":[\"k\"],\"loadOrderRuleDisabledPacks\":[],\"recentPackPaths\":[\"data.pack\",\"custom_vanilla.PACK\",\"memory://x\",\"E:\\\\ok.pack\"]}}",
+    "state": {
+      "currentGame": "wh3",
+      "gameToConfig": {
+        "wh3": {
+          "currentPreset": {
+            "name": "old",
+            "mods": [],
+            "version": 2
+          },
+          "presets": [],
+          "modUserData": {},
+          "loadOrderRules": [],
+          "disabledModLoadOrderRules": [],
+          "loadOrderRuleDisabledPacks": []
+        },
+        "wh2": {
+          "currentPreset": {
+            "name": "w2",
+            "mods": [
+              {
+                "name": "x.pack"
+              }
+            ],
+            "version": 2
+          },
+          "presets": [],
+          "modUserData": {},
+          "loadOrderRules": [],
+          "disabledModLoadOrderRules": [],
+          "loadOrderRuleDisabledPacks": []
+        }
+      },
+      "gamesToGameFolderPaths": {
+        "wh3": {
+          "gamePath": "C:\\g",
+          "customModFolders": [],
+          "modSourceOrder": ["data", "workshop"]
+        },
+        "wh2": {
+          "customModFolders": [],
+          "modSourceOrder": ["data", "workshop"]
+        }
+      },
+      "recentPackPaths": ["D:\\old.pack", "c:\\x\\NEW.pack"],
+      "allVanillaPackNames": ["Custom_Vanilla.pack"]
+    },
+    "expected": "{\"configVersion\":3,\"currentGame\":\"wh3\",\"alwaysEnabledModNames\":[\"a.pack\"],\"hiddenModNames\":[],\"moddersPrefix\":\"p_\",\"zoom\":1.5,\"recentPackPaths\":[\"D:\\\\old.pack\",\"c:\\\\x\\\\NEW.pack\",\"E:\\\\ok.pack\"],\"games\":{\"wh3\":{\"currentPreset\":{\"name\":\"n\",\"mods\":[{\"name\":\"a.pack\"},{\"name\":\"b.pack\",\"loadOrder\":3}],\"version\":2},\"presets\":[{\"name\":\"q\",\"mods\":[{\"name\":\"a.pack\"}],\"version\":2}],\"modUserData\":{\"a.pack\":{\"humanName\":\"A\"}},\"loadOrderRules\":[{\"before\":\"a\",\"after\":\"b\"}],\"disabledModLoadOrderRules\":[\"k\"],\"loadOrderRuleDisabledPacks\":[]},\"wh2\":{\"currentPreset\":{\"name\":\"w2\",\"mods\":[{\"name\":\"x.pack\"}],\"version\":2},\"presets\":[],\"modUserData\":{},\"loadOrderRules\":[],\"disabledModLoadOrderRules\":[],\"loadOrderRuleDisabledPacks\":[]}},\"gameFolderPaths\":{\"wh3\":{\"gamePath\":\"C:\\\\g\",\"customModFolders\":[],\"modSourceOrder\":[\"data\",\"workshop\"]},\"wh2\":{\"customModFolders\":[],\"modSourceOrder\":[\"data\",\"workshop\"]}}}"
+  }
+]

@@ -9,6 +9,7 @@ import { writeRawPack } from "../src/packCore";
 import { DBNameToDBVersions } from "../src/schema";
 import { readFromExistingPack, readPack } from "../src/packFileSerializer";
 import type { DBVersion } from "../src/packFileTypes";
+import { writableAppData } from "./helpers/writableAppData";
 
 vi.mock("electron-is-dev", () => ({ default: false }));
 vi.mock("electron", () => {
@@ -43,7 +44,7 @@ const binding = getNativeBinding();
 const originalGame = appData.currentGame;
 let dir: string | undefined;
 afterEach(async () => {
-  appData.currentGame = originalGame;
+  writableAppData().currentGame = originalGame;
   delete DBNameToDBVersions.wh3.probe_tables;
   vi.restoreAllMocks();
   if (dir) await rm(dir, { recursive: true, force: true });
@@ -52,7 +53,7 @@ afterEach(async () => {
 
 describe("readPack native GUI partial codecs", () => {
   it.skipIf(!binding)("dispatches through Rust and preserves raw JS cells and partial rows", async () => {
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     const field = (name: string, field_type: DBVersion["fields"][number]["field_type"], is_key = false) => ({
       name,
       field_type,

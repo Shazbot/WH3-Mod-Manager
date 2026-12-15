@@ -1,4 +1,5 @@
-//! `app_*` backend commands for the Electron main process (the Tauri shell calls [`super::AppApi`] directly).
+//! `app_*` backend commands for the Electron main process (the Tauri shell calls [`super::AppApi`] directly and exposes its
+//! own webview commands). Complex payloads travel as JSON text so key order survives (the config is written in it).
 use serde::{Deserialize, Serialize};
 
 use crate::backend::CommandContext;
@@ -25,17 +26,378 @@ pub async fn app_renderer_main_mounted(ctx: CommandContext, _args: AppNoArgs) ->
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub struct AppSetCurrentGameArgs {
-    pub game: String,
+pub struct AppSinceArgs {
+    pub since: f64,
 }
 
-/// Transitional (removed in 1b, when the game moves into `AppState`): TypeScript tells the game poll which game is current.
+/// The `appData` fields that changed after version `since`, as `{ version, changes }` JSON: how a caller that awaited a
+/// state-changing command makes sure its mirror has everything the command did.
 #[specta::specta]
-pub async fn app_set_current_game(ctx: CommandContext, args: AppSetCurrentGameArgs) -> Result<(), CommandError> {
-    ctx.backend().shared.app.set_current_game(&args.game);
+pub async fn app_changes_since(ctx: CommandContext, args: AppSinceArgs) -> Result<String, CommandError> {
+    Ok(ctx.backend().app().changes_since(args.since as u64))
+}
+
+/// `readAppConfig`: reads and classifies `config.json`, answers `fromAppConfig`/`failedReadingConfig` and starts the scan.
+#[specta::specta]
+pub async fn app_read_config(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+    ctx.backend().app().read_config().await;
     Ok(())
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppGameChangeArgs {
+    pub game: String,
+    pub payload_json: String,
+}
+
+/// `requestGameChange`: saves what the renderer sent, then switches the game.
+#[specta::specta]
+pub async fn app_request_game_change(ctx: CommandContext, args: AppGameChangeArgs) -> Result<(), CommandError> {
+    ctx.backend().app().request_game_change(&args.game, &args.payload_json).await
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppLanguageArgs {
+    pub language: String,
+}
+
+#[specta::specta]
+pub async fn app_request_language_change(ctx: CommandContext, args: AppLanguageArgs) -> Result<(), CommandError> {
+    ctx.backend().app().request_language_change(&args.language);
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppEnabledArgs {
+    pub enabled: bool,
+}
+
+#[specta::specta]
+pub async fn app_sync_features_for_modders(ctx: CommandContext, args: AppEnabledArgs) -> Result<(), CommandError> {
+    ctx.backend().app().sync_features_for_modders(args.enabled);
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPrefixArgs {
+    pub prefix: String,
+}
+
+#[specta::specta]
+pub async fn app_sync_modders_prefix(ctx: CommandContext, args: AppPrefixArgs) -> Result<(), CommandError> {
+    ctx.backend().app().sync_modders_prefix(&args.prefix);
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppTreeModesArgs {
+    pub skill_trees_display_mode: String,
+    pub technology_trees_display_mode: String,
+}
+
+#[specta::specta]
+pub async fn app_sync_tree_display_modes(ctx: CommandContext, args: AppTreeModesArgs) -> Result<(), CommandError> {
+    ctx.backend().app().sync_tree_display_modes(&args.skill_trees_display_mode, &args.technology_trees_display_mode);
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppJsonArgs {
+    pub json: String,
+}
+
+#[specta::specta]
+pub async fn app_set_skills_view_options(ctx: CommandContext, args: AppJsonArgs) -> Result<(), CommandError> {
+    ctx.backend().app().set_skills_view_options(&args.json)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppRecentPackArgs {
+    pub pack_path: String,
+    pub known_vanilla_names: Vec<String>,
+}
+
+/// Puts a pack at the front of the recent packs. Answers whether the list changed.
+#[specta::specta]
+pub async fn app_add_recent_pack_path(ctx: CommandContext, args: AppRecentPackArgs) -> Result<bool, CommandError> {
+    Ok(ctx.backend().app().add_recent_pack_path(&args.pack_path, &args.known_vanilla_names))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppNamesArgs {
+    pub names: Vec<String>,
+}
+
+/// Transitional (until the scan moves to Rust in 1c): the vanilla pack names the TypeScript scan found.
+#[specta::specta]
+pub async fn app_set_vanilla_pack_names(ctx: CommandContext, args: AppNamesArgs) -> Result<(), CommandError> {
+    ctx.backend().app().set_vanilla_pack_names(args.names);
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppFolderArgs {
+    pub game: Option<String>,
+    pub path: String,
+}
+
+/// The state half of `selectContentFolder` (the dialog is the shell's).
+#[specta::specta]
+pub async fn app_set_content_folder(ctx: CommandContext, args: AppFolderArgs) -> Result<(), CommandError> {
+    ctx.backend().app().set_content_folder(args.game.as_deref(), &args.path).await;
+    Ok(())
+}
+
+/// The state half of `selectWarhammer3Folder` (the dialog is the shell's).
+#[specta::specta]
+pub async fn app_set_game_folder(ctx: CommandContext, args: AppFolderArgs) -> Result<(), CommandError> {
+    ctx.backend().app().set_game_folder(args.game.as_deref(), &args.path).await;
+    Ok(())
+}
+
+#[specta::specta]
+pub async fn app_update_custom_mod_sources(ctx: CommandContext, args: AppJsonArgs) -> Result<String, CommandError> {
+    ctx.backend().app().update_custom_mod_sources(&args.json).await
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppValidateFoldersArgs {
+    pub game: String,
+    pub folders_json: String,
+}
+
+/// The first problem with a custom mod folder list, or null.
+#[specta::specta]
+pub async fn app_validate_custom_mod_folders(
+    ctx: CommandContext,
+    args: AppValidateFoldersArgs,
+) -> Result<Option<String>, CommandError> {
+    ctx.backend().app().validate_custom_mod_folders(&args.game, &args.folders_json)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppAddCustomFolderArgs {
+    pub game: String,
+    pub id: String,
+    pub path: String,
+}
+
+/// Adds a custom mod folder after Data once its mods were copied (`copyModsToNewCustomFolder`). Answers the folder paths JSON.
+#[specta::specta]
+pub async fn app_add_custom_mod_folder(ctx: CommandContext, args: AppAddCustomFolderArgs) -> Result<String, CommandError> {
+    Ok(ctx.backend().app().add_custom_mod_folder(&args.game, &args.id, &args.path))
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPathsArgs {
+    pub paths: Vec<String>,
+}
+
+/// `{ path: isFolder }` JSON.
+#[specta::specta]
+pub async fn app_custom_mod_folder_statuses(ctx: CommandContext, args: AppPathsArgs) -> Result<String, CommandError> {
+    Ok(ctx.backend().app().custom_mod_folder_statuses(&args.paths))
+}
+
+/// `getDataFolder`: the current game's data folder.
+#[specta::specta]
+pub async fn app_get_data_folder(ctx: CommandContext, _args: AppNoArgs) -> Result<Option<String>, CommandError> {
+    Ok(ctx.backend().app().data_folder())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppGameArgs {
+    pub game: String,
+}
+
+/// The `steamapps` folder of a game (remembered), or null.
+#[specta::specta]
+pub async fn app_steam_apps_folder(ctx: CommandContext, args: AppGameArgs) -> Result<Option<String>, CommandError> {
+    Ok(ctx.backend().app().steam_apps_folder(&args.game).await)
+}
+
+/// `getFolderPaths`: discovers a game's folders from Steam; answers the folder paths JSON.
+#[specta::specta]
+pub async fn app_discover_game_folders(ctx: CommandContext, args: AppGameArgs) -> Result<String, CommandError> {
+    Ok(ctx.backend().app().discover_game_folders(&args.game).await)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHookDoneArgs {
+    pub id: f64,
+}
+
+/// TypeScript finished the `app_hook` request `id`.
+#[specta::specta]
+pub async fn app_hook_done(ctx: CommandContext, args: AppHookDoneArgs) -> Result<(), CommandError> {
+    ctx.backend().app().hook_done(args.id as u64);
+    Ok(())
+}
+
+/// `flushAppConfigWrites`: waits for the pending config write (quit).
+#[specta::specta]
+pub async fn app_flush_config_writes(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+    let backend = ctx.backend().clone();
+    ctx.backend().spawn_cpu(move || backend.app().flush_config_writes()).await
+}
+
+// ---- Steam discovery and config reading for the headless tools (CLI/MCP) ---------------------------------------------
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamCandidatesArgs {
+    pub platform: String,
+    pub home: String,
+}
+
+/// `getSteamInstallCandidates`: the conventional Steam roots of a platform (`linux`, `darwin`, else none).
+#[specta::specta]
+pub async fn steam_install_candidates(ctx: CommandContext, args: SteamCandidatesArgs) -> Result<Vec<String>, CommandError> {
+    ctx.backend().spawn_cpu(move || {
+        super::folders::steam_install_candidates(&args.platform, std::path::Path::new(&args.home))
+            .into_iter()
+            .map(|path| path.to_string_lossy().into_owned())
+            .collect()
+    })
+    .await
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamParseLibraryArgs {
+    pub contents: String,
+}
+
+/// `parseLibraryFolders`: the library paths of a `libraryfolders.vdf` text (empty when it does not parse).
+#[specta::specta]
+pub async fn steam_parse_library_folders(
+    ctx: CommandContext,
+    args: SteamParseLibraryArgs,
+) -> Result<Vec<String>, CommandError> {
+    ctx.backend().spawn_cpu(move || whmm_core::game_paths::parse_library_folders(&args.contents).unwrap_or_default()).await
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamFindAppArgs {
+    pub app_id: String,
+    pub steam_install_path: Option<String>,
+    pub platform: String,
+    pub home: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct SteamAppLocationResult {
+    pub steam_install_path: String,
+    pub steam_apps_folder: String,
+}
+
+/// `findSteamAppLocation`: the Steam library that holds the app's manifest.
+#[specta::specta]
+pub async fn steam_find_app_location(
+    ctx: CommandContext,
+    args: SteamFindAppArgs,
+) -> Result<Option<SteamAppLocationResult>, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || {
+            super::folders::find_steam_app_location(&args.app_id, args.steam_install_path.as_deref(), &args.platform, std::path::Path::new(&args.home))
+                .map(|found| SteamAppLocationResult { steam_install_path: found.steam_install_path, steam_apps_folder: found.steam_apps_folder })
+        })
+        .await
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppConfigFoldersArgs {
+    pub config_text: String,
+    pub game: String,
+}
+
+/// The folders a game has in a stored `config.json` text, migrated like the app does (`{ dataFolder?, contentFolder? }`
+/// JSON), or null when the text is not a valid config.
+#[specta::specta]
+pub async fn app_config_game_folders(ctx: CommandContext, args: AppConfigFoldersArgs) -> Result<Option<String>, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || {
+            let parsed = whmm_core::json::Json::parse(&args.config_text).ok()?;
+            let migrated = super::config::migrate_app_config(parsed).ok()?;
+            let paths = migrated.get("gameFolderPaths")?.get(&args.game)?;
+            let mut out = whmm_core::json::JsonObject::new();
+            for key in ["dataFolder", "contentFolder"] {
+                if let Some(value) = paths.get(key) {
+                    out.insert(key, value.clone());
+                }
+            }
+            Some(whmm_core::json::Json::Obj(out).to_json_string())
+        })
+        .await
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppTestBootArgs {
+    pub user_data_dir: String,
+    pub fields_json: String,
+}
+
+/// Test seam for the Electron integration tests: initialises the state and sets mirrored fields. Refuses unless the
+/// process was started with `WHMM_TEST_STATE=1`, so the app never exposes it. Answers the `{ version, changes }` JSON.
+#[specta::specta]
+pub async fn app_test_boot(ctx: CommandContext, args: AppTestBootArgs) -> Result<String, CommandError> {
+    if std::env::var("WHMM_TEST_STATE").as_deref() != Ok("1") {
+        return Err(CommandError::invalid_args("app_test_boot is only available with WHMM_TEST_STATE=1"));
+    }
+    let fields = match whmm_core::json::Json::parse(&args.fields_json) {
+        Ok(whmm_core::json::Json::Obj(fields)) => fields,
+        _ => return Err(CommandError::invalid_args("the fields must be an object")),
+    };
+    ctx.backend().app().test_boot(&args.user_data_dir, &fields)
+}
+
 pub fn commands() -> Vec<Command> {
-    collect_commands![app_send_api_exists, app_renderer_main_mounted, app_set_current_game]
+    collect_commands![
+        app_send_api_exists,
+        app_renderer_main_mounted,
+        app_changes_since,
+        app_read_config,
+        app_request_game_change,
+        app_request_language_change,
+        app_sync_features_for_modders,
+        app_sync_modders_prefix,
+        app_sync_tree_display_modes,
+        app_set_skills_view_options,
+        app_add_recent_pack_path,
+        app_set_vanilla_pack_names,
+        app_set_content_folder,
+        app_set_game_folder,
+        app_update_custom_mod_sources,
+        app_validate_custom_mod_folders,
+        app_add_custom_mod_folder,
+        app_custom_mod_folder_statuses,
+        app_get_data_folder,
+        app_steam_apps_folder,
+        app_discover_game_folders,
+        app_hook_done,
+        app_flush_config_writes,
+        steam_install_candidates,
+        steam_parse_library_folders,
+        steam_find_app_location,
+        app_config_game_folders,
+        app_test_boot,
+    ]
 }

@@ -84,7 +84,7 @@ pub(crate) fn error_code(error: &io::Error) -> Option<String> {
     }
 }
 
-fn read_config_file(path: &Path) -> ConfigReadResult {
+pub(crate) fn read_config_file(path: &Path) -> ConfigReadResult {
     match std::fs::read(path) {
         // Node's `readFile(path, "utf8")`: BOM kept, each invalid sequence becomes U+FFFD (maximal subpart rule).
         Ok(bytes) => ConfigReadResult::Ok { text: String::from_utf8_lossy(&bytes).into_owned() },

@@ -7,6 +7,7 @@ import appData from "../src/appData";
 import { writeRawPack } from "../src/packCore";
 import { readPackIndexNative } from "../src/packCore/nativePackReader";
 import { readPack } from "../src/packFileSerializer";
+import { writableAppData } from "./helpers/writableAppData";
 
 vi.mock("electron-is-dev", () => ({ default: false }));
 vi.mock("electron", () => {
@@ -40,7 +41,7 @@ vi.mock("electron", () => {
 const originalGame = appData.currentGame;
 let dir: string | undefined;
 afterEach(async () => {
-  appData.currentGame = originalGame;
+  writableAppData().currentGame = originalGame;
   appData.packsData = [];
   if (dir) await rm(dir, { recursive: true, force: true });
   dir = undefined;
@@ -77,7 +78,7 @@ const BAD = {
 
 describe("readPack on a pack whose index does not fit", () => {
   it.each(Object.keys(BAD) as (keyof typeof BAD)[])("rejects with the pack name: %s", async (kind) => {
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     const packPath = await makePack("bad.pack");
     await BAD[kind](packPath);
     await expect(readPack(packPath, { skipParsingTables: true, skipVanillaIndexCache: true })).rejects.toThrow(
@@ -95,7 +96,7 @@ describe("readPack on a pack whose index does not fit", () => {
   });
 
   it("still reads a missing file as an empty pack and a good pack in full", async () => {
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     const good = await makePack("good.pack");
     const read = await readPack(good, { skipParsingTables: true, skipVanillaIndexCache: true });
     expect(read.packedFiles.map((file) => file.name)).toEqual(["a\\one.txt", "b\\two.bin"]);
@@ -104,7 +105,7 @@ describe("readPack on a pack whose index does not fit", () => {
   });
 
   it("the mod load skips the bad pack and still reads the others", async () => {
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     const first = await makePack("first.pack");
     const bad = await makePack("bad.pack");
     const last = await makePack("last.pack");

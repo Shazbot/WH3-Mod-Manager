@@ -30,6 +30,19 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_send_api_exists,
             commands::app_renderer_main_mounted,
             commands::renderer_log,
+            commands::app_read_config,
+            commands::app_save_config,
+            commands::app_request_game_change,
+            commands::app_request_language_change,
+            commands::app_sync_features_for_modders,
+            commands::app_sync_modders_prefix,
+            commands::app_sync_tree_display_modes,
+            commands::app_set_skills_view_options,
+            commands::app_get_data_folder,
+            commands::app_custom_mod_folder_statuses,
+            commands::app_update_custom_mod_sources,
+            commands::app_select_content_folder,
+            commands::app_select_game_folder,
             commands::smoke_ping,
             commands::smoke_report
         ])
@@ -48,6 +61,7 @@ pub fn run() {
     }
     let builder = specta_builder();
     let result = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
@@ -65,7 +79,11 @@ pub fn run() {
                     is_dev: tauri::is_dev(),
                     app_version: app.package_info().version.to_string(),
                     user_data_dir: user_data.to_string_lossy().into_owned(),
+                    exe_dir: std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.to_string_lossy().into_owned())).unwrap_or_default(),
                     start_args: std::env::args().skip(1).collect(),
+                    os_locale: None,
+                    // No TypeScript runs next to the Tauri shell: game switches have no unported side effects to wait for.
+                    external_hooks: false,
                 })
                 .map_err(|e| e.message)?;
             // `log` records (Rust code, plugins) go to the app log file, as electron-log's file transport did.
@@ -136,7 +154,7 @@ mod tests {
     #[test]
     fn bindings_expose_only_the_webview_commands() {
         let text = generate();
-        for needle in ["appInfo", "appSendApiExists", "appRendererMainMounted", "rendererLog", "smokePing", "smokeReport"] {
+        for needle in ["appInfo", "appSendApiExists", "appRendererMainMounted", "appReadConfig", "appSaveConfig", "appSelectContentFolder", "rendererLog", "smokePing", "smokeReport"] {
             assert!(text.contains(needle), "missing {needle}");
         }
         for banned in ["backendCommand", "nativeStatus", "devTicker"] {
@@ -149,7 +167,7 @@ mod tests {
     fn capability_and_manifest_list_the_same_commands() {
         let build_rs = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("build.rs")).unwrap();
         let cap = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities/main.json")).unwrap();
-        for name in ["app_info", "app_send_api_exists", "app_renderer_main_mounted", "renderer_log", "smoke_ping", "smoke_report"] {
+        for name in std::iter::once("app_info").chain(["renderer_log", "smoke_ping", "smoke_report"]).chain(["app_send_api_exists", "app_renderer_main_mounted", "app_read_config", "app_save_config", "app_request_game_change", "app_request_language_change", "app_sync_features_for_modders", "app_sync_modders_prefix", "app_sync_tree_display_modes", "app_set_skills_view_options", "app_get_data_folder", "app_custom_mod_folder_statuses", "app_update_custom_mod_sources", "app_select_content_folder", "app_select_game_folder"]) {
             assert!(build_rs.contains(&format!("\"{name}\"")), "build.rs misses {name}");
             let perm = format!("allow-{}", name.replace('_', "-"));
             assert!(cap.contains(&perm), "capability misses {perm}");

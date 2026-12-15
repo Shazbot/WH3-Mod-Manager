@@ -12,6 +12,7 @@ import { getNativeBinding } from "../src/native/loader";
 import { addFakeUpdate, copyPackNative, createOverwritePack, readPack, writeCopyPack } from "../src/packFileSerializer";
 import { DBNameToDBVersions } from "../src/schema";
 import { field } from "./helpers/partialFlowFixtures";
+import { writableAppData } from "./helpers/writableAppData";
 
 vi.mock("../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
@@ -317,7 +318,7 @@ beforeEach(() => {
 const registered: Array<{ game: PackGame; name: string; original: unknown }> = [];
 afterEach(() => {
   vi.restoreAllMocks();
-  appData.currentGame = originalGame;
+  writableAppData().currentGame = originalGame;
   for (const { game, name, original } of registered.splice(0)) {
     if (original) DBNameToDBVersions[game][name] = original as never;
     else delete DBNameToDBVersions[game][name];
@@ -355,7 +356,7 @@ const textEntry = (spec: TextSpec) => ({
 
 /** Runs one case and returns the output pack's bytes, or undefined when none is written. */
 const render = async (input: CaseInput): Promise<Buffer | undefined> => {
-  appData.currentGame = input.game;
+  writableAppData().currentGame = input.game;
   for (const spec of schemaTables(input.entries)) {
     const tableName = spec.name.split("\\")[1];
     registered.push({ game: input.game, name: tableName, original: DBNameToDBVersions[input.game][tableName] });

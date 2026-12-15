@@ -62,6 +62,8 @@ export const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "app_control_log",
   // The versioned AppState delta for the appData mirror (src/appStateMirror.ts).
   "app_state_delta",
+  // Rust asking unported TypeScript to do its part of a game switch (src/appStateBridge.ts).
+  "app_hook",
 ]);
 
 /** Main-side subscription to every backend event. Returns the unsubscribe function. */

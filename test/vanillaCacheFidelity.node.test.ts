@@ -10,6 +10,7 @@ import { afterAll, expect, it, vi } from "vitest";
 
 import { GAME_DIR, resolveCompatPackPaths } from "./helpers/compatPacks";
 import { firstDifference } from "./helpers/vanillaCacheParity";
+import { asWritable } from "./helpers/writableAppData";
 
 const state = vi.hoisted(() => ({ userData: "", tsStores: false }));
 // The TS stores build through `requireNativeBinding` (the Rust builder), so `WHMM_NATIVE=off` cannot run them. Hiding the
@@ -51,7 +52,7 @@ const configure = async (native: boolean, userData: string, allVanillaPackNames:
   fs.mkdirSync(userData, { recursive: true });
   state.userData = userData;
   const appData = (await import("../src/appData")).default;
-  appData.currentGame = "wh3";
+  asWritable(appData).currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: GAME_DIR,
     dataFolder,

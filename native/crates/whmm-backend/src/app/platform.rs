@@ -39,6 +39,35 @@ pub fn developer_mode_enabled() -> bool {
     }
 }
 
+/// The OS UI language (`en-US`): `GetUserPreferredUILanguages` on Windows, the locale variables elsewhere.
+pub fn os_locale() -> Option<String> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
+        let mut count = 0u32;
+        let mut length = 0u32;
+        // SAFETY: the first call only asks for the buffer length.
+        let sized = unsafe { GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, std::ptr::null_mut(), &mut length) };
+        if sized == 0 || length == 0 {
+            return None;
+        }
+        let mut buffer = vec![0u16; length as usize];
+        // SAFETY: `buffer` holds `length` UTF-16 units.
+        let read = unsafe { GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut count, buffer.as_mut_ptr(), &mut length) };
+        if read == 0 {
+            return None;
+        }
+        // A double-NUL terminated list; the first entry is the preferred language.
+        let first = buffer.split(|unit| *unit == 0).next()?;
+        let text = String::from_utf16_lossy(first);
+        (!text.is_empty()).then_some(text)
+    }
+    #[cfg(not(windows))]
+    {
+        ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|name| std::env::var(name).ok().filter(|value| !value.is_empty()))
+    }
+}
+
 /// An elevated process can always create links; otherwise Developer Mode decides (read only when needed).
 pub fn can_create_symbolic_links(is_admin: bool, developer_mode: impl FnOnce() -> bool) -> bool {
     is_admin || developer_mode()
@@ -63,5 +92,6 @@ mod tests {
     fn probes_do_not_panic() {
         let _ = is_admin();
         let _ = developer_mode_enabled();
+        let _ = os_locale();
     }
 }

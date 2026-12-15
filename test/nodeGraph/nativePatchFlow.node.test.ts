@@ -24,6 +24,7 @@ import {
 } from "../../src/nodeGraph/graphSerialization";
 import appData from "../../src/appData";
 import { executeFlowsForPack } from "../../src/launchFlows";
+import { writableAppData } from "../helpers/writableAppData";
 
 const packMocks = vi.hoisted(() => ({ readPack: vi.fn() }));
 const vanillaMocks = vi.hoisted(() => ({ readVanillaPackFromCache: vi.fn() }));
@@ -228,7 +229,7 @@ describe("Native Patch flow node", () => {
 
     const previousGame = appData.currentGame;
     const previousGamePath = appData.gamesToGameFolderPaths.wh3.gamePath;
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = temporaryDirectory;
     try {
       const result = await executeFlowsForPack(templatePackPath, "", {}, "owner.pack", templatePack);
@@ -274,7 +275,7 @@ describe("Native Patch flow node", () => {
         { flag: "example_flag", unit_set: "example_unit_set_b" },
       ]);
     } finally {
-      appData.currentGame = previousGame;
+      writableAppData().currentGame = previousGame;
       appData.gamesToGameFolderPaths.wh3.gamePath = previousGamePath;
     }
   });
@@ -731,7 +732,7 @@ describe("Native Patch flow node", () => {
     fs.writeFileSync(blockedGamePath, "file");
     const previousGame = appData.currentGame;
     const previousGamePath = appData.gamesToGameFolderPaths.wh3.gamePath;
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = blockedGamePath;
     const flow = {
       version: "1",
@@ -808,7 +809,7 @@ describe("Native Patch flow node", () => {
       expect(result.nativePatchFlowError).toContain("owner.pack :: whmmflows\\save_failure.json :: node patch:");
       expect(result.nativePatchFlowError).toContain("ENOTDIR");
     } finally {
-      appData.currentGame = previousGame;
+      writableAppData().currentGame = previousGame;
       appData.gamesToGameFolderPaths.wh3.gamePath = previousGamePath;
     }
   });

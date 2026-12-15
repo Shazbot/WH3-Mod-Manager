@@ -4,6 +4,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
+import { asWritable } from "../helpers/writableAppData";
 
 type Listener = (...args: unknown[]) => unknown;
 // The first import of the main listeners is slow.
@@ -154,12 +155,11 @@ const boot = async () => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
   const { default: appData } = await import("../../src/appData");
   const { default: initialState } = await import("../../src/initialAppState");
-  const { emptyGameConfig } = await import("../../src/config/migrateAppConfig");
+  const { emptyGameConfig } = await import("../../src/config/emptyGameConfig");
   const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
   const folders = {} as Record<string, { gamePath: string; dataFolder: string; contentFolder: string }>;
-  appData.currentGame = "wh3";
-  appData.hasReadConfig = true;
-  appData.compressModsOnUpload = false;
+  asWritable(appData).currentGame = "wh3";
+  asWritable(appData).compressModsOnUpload = false;
   for (const game of ["wh3", "rome2"] as const) {
     const base = path.join(ipc.root, game);
     folders[game] = {

@@ -25,7 +25,7 @@ export interface TauriApiDeps {
   /** Resolves once every `listenChannel` registration made so far (and any made while waiting) has completed. */
   listenersReady?: () => Promise<void>;
   /** The ported shell commands. */
-  commands?: { appSendApiExists: () => Promise<unknown> };
+  commands?: TauriAppCommands;
   /** Reports a failure of a fire-and-forget call. */
   onError?: (message: string) => void;
   /** Called the first time a member that is not ported is used (also for `invoke`s, every time they reject). */
@@ -36,15 +36,50 @@ export interface TauriApiDeps {
 /** Members the Tauri build really implements (the rest stay placeholders). */
 export type ImplementedMembers = Partial<{ [K in WhmmApiMember]: WhmmApi[K] }>;
 
-/** Event members (`ipcRenderer.on` in Electron) the Tauri build delivers from Rust through `emit_to`. */
-export const WINDOW_CHANNEL_MEMBERS = [
-  "handleLog",
-  "setIsDev",
-  "setIsAdmin",
-  "setCanCreateSymbolicLinks",
-  "setIsWH3Running",
-  "setStartArgs",
-] as const satisfies readonly WhmmApiMember[];
+/**
+ * Event members (`ipcRenderer.on` in Electron) the Tauri build delivers from Rust through `emit_to`, with the channel each
+ * listens on (the preload names a few differently: `onSkillsViewOptions` listens on `setSkillsViewOptions`).
+ */
+export const WINDOW_CHANNEL_MEMBERS = {
+  handleLog: "handleLog",
+  setIsDev: "setIsDev",
+  setIsAdmin: "setIsAdmin",
+  setCanCreateSymbolicLinks: "setCanCreateSymbolicLinks",
+  setIsWH3Running: "setIsWH3Running",
+  setStartArgs: "setStartArgs",
+  onSkillsViewOptions: "setSkillsViewOptions",
+  fromAppConfig: "fromAppConfig",
+  failedReadingConfig: "failedReadingConfig",
+  importModsFromUsedMods: "importModsFromUsedMods",
+  addToast: "addToast",
+  setAppFolderPaths: "setAppFolderPaths",
+  requestGameFolderPaths: "requestGameFolderPaths",
+  setContentFolder: "setContentFolder",
+  setWarhammer3Folder: "setWarhammer3Folder",
+  setCurrentLanguage: "setCurrentLanguage",
+  setCurrentGame: "setCurrentGame",
+  setIsFeaturesForModdersEnabled: "setIsFeaturesForModdersEnabled",
+  setModdersPrefix: "setModdersPrefix",
+  setRecentPackPaths: "setRecentPackPaths",
+} as const satisfies Partial<Record<WhmmApiMember, string>>;
+
+/** The Rust commands the Tauri build calls for the ported members (`tauriBindings.ts` has them all). */
+export interface TauriAppCommands {
+  appSendApiExists(): Promise<unknown>;
+  appReadConfig(): Promise<unknown>;
+  appSaveConfig(payloadJson: string): Promise<unknown>;
+  appRequestGameChange(game: string, payloadJson: string): Promise<unknown>;
+  appRequestLanguageChange(language: string): Promise<unknown>;
+  appSyncFeaturesForModders(enabled: boolean): Promise<unknown>;
+  appSyncModdersPrefix(prefix: string): Promise<unknown>;
+  appSyncTreeDisplayModes(skills: string, technology: string): Promise<unknown>;
+  appSetSkillsViewOptions(json: string): Promise<unknown>;
+  appGetDataFolder(): Promise<string | null>;
+  appCustomModFolderStatuses(paths: string[]): Promise<string>;
+  appUpdateCustomModSources(json: string): Promise<string>;
+  appSelectContentFolder(game: string | null): Promise<unknown>;
+  appSelectGameFolder(game: string | null): Promise<unknown>;
+}
 
 /** A stand-in for the `ipcRenderer` that Electron's `on` members return. */
 const ipcRendererStub = new Proxy(
@@ -95,28 +130,92 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
   }
 
   const channelMembers: Record<string, unknown> = {};
-  for (const channel of WINDOW_CHANNEL_MEMBERS) {
-    channelMembers[channel] = (callback: (event: never, payload: unknown) => void) => {
+  for (const [member, channel] of Object.entries(WINDOW_CHANNEL_MEMBERS)) {
+    channelMembers[member] = (callback: (event: never, payload: unknown) => void) => {
       if (deps.listenChannel) deps.listenChannel(channel, (payload) => callback(placeholderIpcEvent, payload));
-      else noteUnavailable(channel, "on");
+      else noteUnavailable(member, "on");
       return ipcRendererStub;
     };
   }
 
-  const implemented: ImplementedMembers = {
-    ...(channelMembers as ImplementedMembers),
-    // The renderer registered its listeners synchronously, but Tauri registers them asynchronously: the handshake
-    // must not start before every registration finished, or the first events would be lost.
-    sendApiExists: () => {
-      const { commands, listenersReady } = deps;
+  // Tauri registers listeners asynchronously, but the renderer registered its own synchronously: nothing may be sent
+  // to Rust before every registration finished, or the first events would be lost. The two start-up sends also run in
+  // order (`sendApiExists` makes Rust start sending to the main window; `readAppConfig` answers through it).
+  let startup: Promise<unknown> = Promise.resolve();
+  const afterListeners = (name: string, call: (commands: TauriAppCommands) => Promise<unknown>) => {
+    const { commands, listenersReady } = deps;
+    if (!commands) {
+      noteUnavailable(name, "send");
+      return;
+    }
+    startup = startup
+      .then(() => listenersReady?.())
+      .then(() => call(commands))
+      .catch((error) => deps.onError?.(`${name}: ${String(error)}`));
+  };
+  /** Fire and forget, like `ipcRenderer.send`. */
+  const send =
+    <A extends unknown[]>(name: string, call: (commands: TauriAppCommands, ...args: A) => Promise<unknown>) =>
+    (...args: A) => {
+      const { commands } = deps;
       if (!commands) {
-        noteUnavailable("sendApiExists", "send");
+        noteUnavailable(name, "send");
         return;
       }
-      void (listenersReady?.() ?? Promise.resolve())
-        .then(() => commands.appSendApiExists())
-        .catch((error) => deps.onError?.(`sendApiExists: ${String(error)}`));
-    },
+      call(commands, ...args).catch((error) => deps.onError?.(`${name}: ${String(error)}`));
+    };
+  const invoke =
+    <A extends unknown[], R>(name: string, call: (commands: TauriAppCommands, ...args: A) => Promise<R>) =>
+    (...args: A): Promise<R> => {
+      const { commands } = deps;
+      if (!commands) {
+        noteUnavailable(name, "invoke");
+        return Promise.reject(new Error(unavailableMessage(name)));
+      }
+      return call(commands, ...args);
+    };
+  /** What the renderer's `ConfigSavePayload` sends Rust: the settings, without the (large) mod lists. */
+  const settingsJson = (payload: ConfigSavePayload) =>
+    JSON.stringify({ currentGame: payload.currentGame, config: payload.config });
+
+  const implemented: ImplementedMembers = {
+    ...(channelMembers as ImplementedMembers),
+    sendApiExists: () => afterListeners("sendApiExists", (commands) => commands.appSendApiExists()),
+    readAppConfig: () => afterListeners("readAppConfig", (commands) => commands.appReadConfig()),
+    saveConfig: send("saveConfig", (commands, payload: ConfigSavePayload) =>
+      commands.appSaveConfig(settingsJson(payload)),
+    ),
+    requestGameChange: send("requestGameChange", (commands, game: string, payload: ConfigSavePayload) =>
+      commands.appRequestGameChange(game, settingsJson(payload)),
+    ),
+    requestLanguageChange: send("requestLanguageChange", (commands, language: string) =>
+      commands.appRequestLanguageChange(language),
+    ),
+    selectContentFolder: send("selectContentFolder", (commands, game: string | undefined) =>
+      commands.appSelectContentFolder(game ?? null),
+    ),
+    selectWarhammer3Folder: send("selectWarhammer3Folder", (commands, game: string | undefined) =>
+      commands.appSelectGameFolder(game ?? null),
+    ),
+    syncIsFeaturesForModdersEnabled: send("syncIsFeaturesForModdersEnabled", (commands, enabled: boolean) =>
+      commands.appSyncFeaturesForModders(enabled),
+    ),
+    syncModdersPrefix: send("syncModdersPrefix", (commands, prefix: string) => commands.appSyncModdersPrefix(prefix)),
+    syncTreeDisplayModes: send(
+      "syncTreeDisplayModes",
+      (commands, modes: { skillTreesDisplayMode: string; technologyTreesDisplayMode: string }) =>
+        commands.appSyncTreeDisplayModes(modes.skillTreesDisplayMode, modes.technologyTreesDisplayMode),
+    ),
+    setSkillsViewOptions: send("setSkillsViewOptions", (commands, options: SkillsViewOptions) =>
+      commands.appSetSkillsViewOptions(JSON.stringify(options)),
+    ),
+    getDataFolder: invoke("getDataFolder", async (commands) => (await commands.appGetDataFolder()) ?? undefined),
+    getCustomModFolderStatuses: invoke("getCustomModFolderStatuses", async (commands, paths: string[]) =>
+      JSON.parse(await commands.appCustomModFolderStatuses(paths)),
+    ),
+    updateCustomModSources: invoke("updateCustomModSources", async (commands, data: unknown) =>
+      JSON.parse(await commands.appUpdateCustomModSources(JSON.stringify(data))),
+    ),
     onBackendEvent: (callback: (name: string, payloadJson: string) => void) => {
       const off = deps.subscribeBackendEvents(callback);
       // Electron's remover returns the ipcRenderer (`removeListener`); nobody uses it.

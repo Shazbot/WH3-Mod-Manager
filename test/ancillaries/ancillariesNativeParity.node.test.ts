@@ -24,6 +24,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { GAME_DIR, resolveCompatPackPaths } from "../helpers/compatPacks";
 import { ancillariesEditReducer, emptyAncillariesEditState } from "../../src/ancillariesData/edits";
+import { asWritable } from "../helpers/writableAppData";
 
 const state = vi.hoisted(() => ({
   userData: "",
@@ -154,8 +155,8 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[]): Promi
   const { default: appData } = await import("../../src/appData");
   const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
   await (await import("../../src/schema")).initializeAllSchemaForGame("wh3");
-  appData.currentGame = "wh3";
-  appData.currentLanguage = "en" as never;
+  asWritable(appData).currentGame = "wh3";
+  asWritable(appData).currentLanguage = "en" as never;
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: GAME_DIR,
     dataFolder: path.join(GAME_DIR, "data"),

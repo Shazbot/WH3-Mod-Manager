@@ -2,8 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import appReducer, { setFromConfig, toggleIsUsingEnglishLocalizations } from "../src/appSlice";
 import initialState from "../src/initialAppState";
-import { applyConfigSavePayloadToAppData } from "../src/config/applyConfigSavePayload";
-import appData from "../src/appData";
 
 describe("english localizations option", () => {
   it("is off by default, so the player's language is used", () => {
@@ -25,19 +23,5 @@ describe("english localizations option", () => {
     delete legacyConfig.isUsingEnglishLocalizations;
     const fromLegacy = appReducer(initialState, setFromConfig(legacyConfig as AppState));
     expect(fromLegacy.isUsingEnglishLocalizations).toBe(false);
-  });
-
-  it("reaches the main process, which is where the loc packs are chosen", () => {
-    applyConfigSavePayloadToAppData({
-      config: { ...initialState, isUsingEnglishLocalizations: true } as never,
-      currentGame: "wh3",
-    });
-    expect(appData.isUsingEnglishLocalizations).toBe(true);
-
-    applyConfigSavePayloadToAppData({
-      config: { ...initialState, isUsingEnglishLocalizations: false } as never,
-      currentGame: "wh3",
-    });
-    expect(appData.isUsingEnglishLocalizations).toBe(false);
   });
 });

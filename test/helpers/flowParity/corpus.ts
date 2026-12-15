@@ -24,6 +24,7 @@ import {
 import { runLaunchSection } from "./launchDriver";
 import { createPathNormalizer, describeOutputFiles, snapshotFolder } from "./normalize";
 import type { FlowOutputFile, FlowParityObservation } from "./types";
+import { writableAppData } from "../writableAppData";
 
 /**
  * Real-corpus goldens (S7-0 step 3). Opt-in (`WHMM_FLOW_CORPUS=1`), read only: the installed mods and the real game's
@@ -233,7 +234,7 @@ export const runCorpusCase = async (
     allMods: appData.allMods,
     allVanillaPackNames: appData.allVanillaPackNames,
   };
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   folders.gamePath = gamePath;
   folders.dataFolder = DATA_FOLDER;
   appData.enabledMods = corpusCase.mods.map((mod) => ({ name: mod.name, path: mod.path })) as any;
@@ -311,7 +312,7 @@ export const runCorpusCase = async (
     return { runs: [], launch, files };
   } finally {
     restoreDeterminism?.();
-    appData.currentGame = previous.currentGame;
+    writableAppData().currentGame = previous.currentGame;
     folders.gamePath = previous.gamePath;
     folders.dataFolder = previous.dataFolder;
     appData.enabledMods = previous.enabledMods;
@@ -397,7 +398,7 @@ export const compareCorpusFlowsLive = async (
     allVanillaPackNames: appData.allVanillaPackNames,
   };
   const vanillaNames = readVanillaPackNames();
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   folders.gamePath = gamePath;
   folders.dataFolder = DATA_FOLDER;
   appData.enabledMods = corpusCase.mods.map((mod) => ({ name: mod.name, path: mod.path })) as any;
@@ -507,7 +508,7 @@ export const compareCorpusFlowsLive = async (
   } finally {
     (globalThis as { __whmmFlowLiveNoCache?: boolean }).__whmmFlowLiveNoCache = false;
     restoreDeterminism();
-    appData.currentGame = previous.currentGame;
+    writableAppData().currentGame = previous.currentGame;
     folders.gamePath = previous.gamePath;
     folders.dataFolder = previous.dataFolder;
     appData.enabledMods = previous.enabledMods;
@@ -545,7 +546,7 @@ export const checkVanillaCacheAgainstParse = async (tableNames: string[]): Promi
     allVanillaPackNames: appData.allVanillaPackNames,
   };
   const vanillaNames = readVanillaPackNames();
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   folders.gamePath = gamePath;
   folders.dataFolder = DATA_FOLDER;
   appData.enabledMods = [] as any;
@@ -638,7 +639,7 @@ export const checkVanillaCacheAgainstParse = async (tableNames: string[]): Promi
       },
     };
   } finally {
-    appData.currentGame = previous.currentGame;
+    writableAppData().currentGame = previous.currentGame;
     folders.gamePath = previous.gamePath;
     folders.dataFolder = previous.dataFolder;
     appData.enabledMods = previous.enabledMods;

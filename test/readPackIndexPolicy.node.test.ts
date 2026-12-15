@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readPackIndex, writeRawPack } from "../src/packCore";
 import { collator } from "../src/utility/packFileSorting";
+import { asWritable } from "./helpers/writableAppData";
 
 const cacheState = vi.hoisted(() => ({ userDataPath: "", decompressCount: 0, nativeEnabled: false }));
 
@@ -44,7 +45,7 @@ const loadRuntimeModules = async () => {
   cacheState.decompressCount = 0;
   cacheState.nativeEnabled = false;
   appData = (await import("../src/appData")).default;
-  appData.currentGame = "wh3";
+  asWritable(appData).currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3.dataFolder = dataFolder;
   appData.allVanillaPackNames = new Set(["ui.pack"]);
   cacheApi = await import("../src/vanillaPackFilesCache");

@@ -21,6 +21,7 @@ import { executeManualGraphNatively, flowsNative, runLaunchFlows } from "../../.
 import { CORPUS_CASES, DATA_FOLDER, listWatchedFolders, readVanillaPackNames } from "./corpus";
 import { tsDeepCloneReferences } from "../cacheParity/deepCloneRequest";
 import { runLaunchSection } from "./launchDriver";
+import { writableAppData } from "../writableAppData";
 
 const resolutionMs = 5;
 
@@ -103,7 +104,7 @@ export async function benchmarkLaunchFlows(userDataPath: string, caseName = "cor
     all: appData.allMods,
     vanilla: appData.allVanillaPackNames,
   };
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   folders.dataFolder = DATA_FOLDER;
   appData.allVanillaPackNames = new Set(readVanillaPackNames());
   const setMods = (mods: typeof corpusCase.mods) => {
@@ -277,7 +278,7 @@ export async function benchmarkLaunchFlows(userDataPath: string, caseName = "cor
       },
     };
   } finally {
-    appData.currentGame = previous.game;
+    writableAppData().currentGame = previous.game;
     folders.gamePath = previous.gamePath;
     folders.dataFolder = previous.dataFolder;
     appData.enabledMods = previous.enabled;

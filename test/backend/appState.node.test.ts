@@ -8,6 +8,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { createNativeBackend } from "../../src/backend/native";
 import { createBackendCommands } from "../../src/backend/client";
 import { getNativeBinding } from "../../src/native/loader";
+import { MIRRORED_KEYS } from "../../src/appStateMirror";
 
 const root = path.join(os.tmpdir(), `app-state-${process.pid}`);
 
@@ -32,7 +33,9 @@ describe.skipIf(!getNativeBinding())("Rust app state through the addon", () => {
       ),
     );
     expect(snapshot.version).toBe(1);
-    expect(snapshot.changes).toMatchObject({ startArgs: ["-nogpu"], isWH3Running: false });
+    expect(snapshot.changes).toMatchObject({ startArgs: ["-nogpu"], isWH3Running: false, currentGame: "wh3" });
+    // The mirror's field list and Rust's are the same.
+    expect(Object.keys(snapshot.changes).sort()).toEqual([...MIRRORED_KEYS].sort());
     expect(typeof snapshot.changes.isAdmin).toBe("boolean");
     expect(typeof snapshot.changes.canCreateSymbolicLinks).toBe("boolean");
     expect(() => backend.appStateInit("{}")).toThrow();
@@ -45,9 +48,25 @@ describe.skipIf(!getNativeBinding())("Rust app state through the addon", () => {
       ["setStartArgs", "main", '["-nogpu"]'],
       ["setIsAdmin", "main", JSON.stringify(snapshot.changes.isAdmin)],
       ["setCanCreateSymbolicLinks", "main", JSON.stringify(snapshot.changes.canCreateSymbolicLinks)],
+      ["setSkillsViewOptions", "main", expect.stringContaining('"isShowingHiddenSkills":true')],
     ]);
     // Plain backend events carry no target.
     expect(events.filter((event) => !event.target).every((event) => event.name !== "setIsDev")).toBe(true);
+
+    // `saveConfig` on the calling thread: before the config was read nothing is written, but the settings apply and the
+    // result carries every field changed after the version the mirror has.
+    const payload = JSON.stringify({
+      currentGame: "wh3",
+      config: { moddersPrefix: "mp_", currentGame: "wh3", skillTreesDisplayMode: "docked" },
+    });
+    const delta = JSON.parse(backend.appSaveConfigSync(payload, snapshot.version));
+    expect(delta.version).toBeGreaterThan(snapshot.version);
+    expect(delta.changes.skillTreesDisplayMode).toBe("docked");
+    expect(delta.changes.currentGame).toBeUndefined();
+    expect(fs.existsSync(path.join(userData, "config.json"))).toBe(false);
+    const caughtUp = JSON.parse(await commands.appChangesSince({ since: snapshot.version }));
+    expect(caughtUp.changes.skillTreesDisplayMode).toBe("docked");
+    expect(JSON.parse(await commands.appChangesSince({ since: delta.version })).changes).toEqual({});
 
     backend.appLogWrite("info", Date.now(), "hello from the test");
     backend.appLogWrite("error", Date.now(), "bad thing");

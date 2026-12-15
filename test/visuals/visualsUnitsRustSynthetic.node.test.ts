@@ -12,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildVisualsWorld, type VisualsWorld } from "../helpers/visualsUnitsWorld";
 import { DBNameToDBVersions, initializeAllSchemaForGame } from "../../src/schema";
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
+import { asWritable } from "../helpers/writableAppData";
 
 const state = vi.hoisted(() => ({
   userData: "",
@@ -128,8 +129,8 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[], dataFo
   const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
   // The app loads the schema at startup, not when a tab opens, so it is outside every timed region.
   await (await import("../../src/schema")).initializeAllSchemaForGame("wh3");
-  appData.currentGame = "wh3";
-  appData.currentLanguage = "en" as never;
+  asWritable(appData).currentGame = "wh3";
+  asWritable(appData).currentLanguage = "en" as never;
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: path.dirname(dataFolder),
     dataFolder,

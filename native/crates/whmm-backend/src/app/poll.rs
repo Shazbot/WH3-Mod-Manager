@@ -2,7 +2,8 @@
 //! for the current game's process; a change goes through `AppState::set_game_running` (mirror + `setIsWH3Running`).
 use std::time::Duration;
 
-use super::state::{game_process_name, AppState};
+use super::games;
+use super::state::AppState;
 use crate::backend::Backend;
 use crate::error::CommandError;
 
@@ -11,7 +12,7 @@ const INTERVAL: Duration = Duration::from_secs(2);
 /// One check with an injectable process probe (`process name -> running?`). A game without a known process name counts as not running.
 pub(crate) fn check_once(state: &AppState, probe: &dyn Fn(&str) -> Result<bool, CommandError>) {
     let game = state.current_game();
-    let running = match game_process_name(&game) {
+    let running = match games::process_name(&game) {
         Some(name) => match probe(name) {
             Ok(running) => running,
             Err(error) => {
@@ -67,7 +68,9 @@ mod tests {
             asked.borrow_mut().push(name.to_owned());
             Ok(true)
         });
-        state.set_current_game("attila");
+        state.txn(|tx| {
+            tx.set("currentGame", "attila".into());
+        });
         check_once(&state, &|name| {
             asked.borrow_mut().push(name.to_owned());
             Ok(true)
@@ -88,7 +91,7 @@ mod tests {
         state.init_for_test(&dir, true, true);
         check_once(&state, &|_| Ok(true));
         check_once(&state, &|_| Err(CommandError::internal("tasklist failed")));
-        assert_eq!(state.snapshot().changes["isWH3Running"], serde_json::Value::Bool(true));
+        assert_eq!(state.snapshot().changes.get("isWH3Running"), Some(&whmm_core::json::Json::Bool(true)));
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -98,9 +101,11 @@ mod tests {
         let (state, _) = state();
         state.init_for_test(&dir, true, true);
         check_once(&state, &|_| Ok(true));
-        state.set_current_game("nonsense");
+        state.txn(|tx| {
+            tx.set("currentGame", "nonsense".into());
+        });
         check_once(&state, &|_| panic!("no process to probe"));
-        assert_eq!(state.snapshot().changes["isWH3Running"], serde_json::Value::Bool(false));
+        assert_eq!(state.snapshot().changes.get("isWH3Running"), Some(&whmm_core::json::Json::Bool(false)));
         std::fs::remove_dir_all(dir).unwrap();
     }
 }

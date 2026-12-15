@@ -1,21 +1,19 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import appData from "../src/appData";
 import appReducer, {
   setFromConfig,
   setIsRigidModelV2CompressionEnabled,
   toggleCompressModsOnUpload,
 } from "../src/appSlice";
-import { applyConfigSavePayloadToAppData } from "../src/config/applyConfigSavePayload";
 import { selectConfigSavePayload, resetConfigSavePayloadCache } from "../src/config/configSavePayload";
-import { migrateAppConfig } from "../src/config/migrateAppConfig";
 import initialState from "../src/initialAppState";
+import { writableAppData } from "./helpers/writableAppData";
 
 describe("rigid-model compression option", () => {
   beforeEach(() => {
     resetConfigSavePayloadCache();
-    appData.isRigidModelV2CompressionEnabled = true;
-    appData.compressModsOnUpload = true;
+    writableAppData().isRigidModelV2CompressionEnabled = true;
+    writableAppData().compressModsOnUpload = true;
   });
 
   it("defaults on and can be changed in app state", () => {
@@ -36,20 +34,14 @@ describe("rigid-model compression option", () => {
     expect(appReducer(initialState, setFromConfig(legacyConfig as AppState)).isRigidModelV2CompressionEnabled).toBe(
       true,
     );
-
-    expect(migrateAppConfig({}).isRigidModelV2CompressionEnabled).toBe(true);
-    expect(migrateAppConfig({ isRigidModelV2CompressionEnabled: false }).isRigidModelV2CompressionEnabled).toBe(false);
   });
 
-  it("is included in the renderer payload and mirrored by main", () => {
+  it("is included in the renderer payload", () => {
     const payload = selectConfigSavePayload({
       ...initialState,
       isRigidModelV2CompressionEnabled: false,
     });
     expect(payload.config.isRigidModelV2CompressionEnabled).toBe(false);
-
-    applyConfigSavePayloadToAppData(payload);
-    expect(appData.isRigidModelV2CompressionEnabled).toBe(false);
   });
 
   it("persists the automatic upload compression preference", () => {
@@ -63,12 +55,7 @@ describe("rigid-model compression option", () => {
     delete legacyConfig.compressModsOnUpload;
     expect(appReducer(initialState, setFromConfig(legacyConfig as AppState)).compressModsOnUpload).toBe(true);
 
-    expect(migrateAppConfig({}).compressModsOnUpload).toBe(true);
-    expect(migrateAppConfig({ compressModsOnUpload: true }).compressModsOnUpload).toBe(true);
-
     const payload = selectConfigSavePayload({ ...initialState, compressModsOnUpload: true });
     expect(payload.config.compressModsOnUpload).toBe(true);
-    applyConfigSavePayloadToAppData(payload);
-    expect(appData.compressModsOnUpload).toBe(true);
   });
 });

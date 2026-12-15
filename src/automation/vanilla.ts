@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { execFile } from "node:child_process";
 import * as VDF from "@node-steam/vdf";
 import { z } from "zod";
+import { createHeadlessCommands } from "../backend/headless";
 import { getSteamInstallCandidates, parseLibraryFolders } from "../steamPaths";
 import { AutomationError, throwIfAborted } from "./errors";
 import type { AutomationContext } from "./operations";
@@ -105,11 +106,15 @@ export const discoverGameFolders = async (
     try {
       const configPath = path.join(await localPath(root), "wh3mm", "config.json");
       searchedPaths.push(configPath);
-      const config = JSON.parse((await context.policy.readFile(configPath)).bytes.toString("utf8"));
-      const value = config?.gameFolderPaths?.wh3?.dataFolder ?? config?.appFolderPaths?.dataFolder;
+      // The stored config is read and migrated by the app's own Rust code (the same one the Electron and Tauri shells use).
+      const configText = (await context.policy.readFile(configPath)).bytes.toString("utf8");
+      const folders = JSON.parse(
+        (await createHeadlessCommands().appConfigGameFolders({ configText, game: "wh3" })) ?? "{}",
+      ) as { dataFolder?: unknown; contentFolder?: unknown };
+      const value = folders.dataFolder;
       const dataPath = typeof value === "string" && value.length ? await availableData(value) : undefined;
       if (!dataPath) return undefined;
-      const content = config?.gameFolderPaths?.wh3?.contentFolder;
+      const content = folders.contentFolder;
       let contentFolder: string | undefined;
       if (typeof content === "string" && content.length) {
         try {
@@ -166,7 +171,7 @@ export const discoverGameFolders = async (
     if (windowsConfigured) return windowsConfigured;
   }
 
-  const steamRoots = getSteamInstallCandidates(platform, home);
+  const steamRoots = await getSteamInstallCandidates(platform, home);
   const windowsSteamPaths = [windows.steamPath];
   for (const programFiles of [
     env["ProgramFiles(x86)"],
@@ -191,7 +196,7 @@ export const discoverGameFolders = async (
       const libraryPath = path.join(steamRoot, "steamapps", "libraryfolders.vdf");
       searchedPaths.push(libraryPath);
       const contents = (await context.policy.readFile(libraryPath)).bytes.toString("utf8");
-      libraryRoots = [...libraryRoots, ...parseLibraryFolders(contents)];
+      libraryRoots = [...libraryRoots, ...(await parseLibraryFolders(contents))];
     } catch {
       throwIfAborted(context.signal);
     }

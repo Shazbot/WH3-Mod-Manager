@@ -19,6 +19,7 @@ import * as zlib from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 
 import { GAME_DIR, resolveCompatPackPaths } from "./helpers/compatPacks";
+import { asWritable } from "./helpers/writableAppData";
 
 const state = vi.hoisted(() => ({
   userData: "",
@@ -459,8 +460,8 @@ const loadFresh = async (allVanillaPackNames: string[]) => {
   const { default: appData } = await import("../src/appData");
   const schema = await import("../src/schema");
   await schema.initializeAllSchemaForGame("wh3");
-  appData.currentGame = "wh3";
-  appData.currentLanguage = "en" as never;
+  asWritable(appData).currentGame = "wh3";
+  asWritable(appData).currentLanguage = "en" as never;
   // The REAL data folder: nothing writes there (the folder snapshots of the run check it).
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: GAME_DIR,

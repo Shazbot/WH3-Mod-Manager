@@ -13,6 +13,7 @@ import { DBNameToDBVersions } from "../../src/schema";
 import { parseEditedCellValue } from "../../src/utility/dbRowCells";
 import { findUnsupportedFieldType } from "../../src/packCore/dbCodec";
 import type { DBVersion, NewPackedFile, Pack, PackedFile } from "../../src/packFileTypes";
+import { writableAppData } from "../helpers/writableAppData";
 
 vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
@@ -72,13 +73,13 @@ const originalVersions = Object.fromEntries(Object.keys(versions).map((name) => 
 beforeEach(async () => {
   outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-unsupported-"));
   await mkdir(path.join(outputDirectory, "data"));
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
   for (const [name, tableVersions] of Object.entries(versions)) DBNameToDBVersions.wh3[name] = tableVersions;
 });
 
 afterEach(async () => {
-  appData.currentGame = originalGame;
+  writableAppData().currentGame = originalGame;
   appData.gamesToGameFolderPaths.wh3.gamePath = originalGamePath;
   for (const [name, tableVersions] of Object.entries(originalVersions)) {
     if (tableVersions) DBNameToDBVersions.wh3[name] = tableVersions;

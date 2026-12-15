@@ -1,44 +1,35 @@
+// Steam discovery for the CLI/MCP and the main process: adapters over the Rust discovery
+// (`native/crates/whmm-backend/src/app/folders.rs`, commands `steam_*`). The candidates, the `libraryfolders.vdf`
+// parsing and the manifest search are Rust; the tools and the app share one implementation. Pass the commands of the
+// process you are in (`createMainCommands()` in the Electron main process; the default is the headless backend).
 import * as fs from "fs";
 import * as os from "os";
-import * as nodePath from "path";
-import * as VDF from "@node-steam/vdf";
+import type { Commands } from "./backend/client";
+import { createHeadlessCommands } from "./backend/headless";
 
-type SteamLibraryFolders = {
-  libraryfolders?: Record<string, { path?: string } | string>;
+export type SteamAppLocation = {
+  steamInstallPath: string;
+  steamAppsFolder: string;
 };
 
-const uniquePaths = (paths: string[]) => [...new Set(paths)];
+export type SteamCommands = Pick<
+  Commands,
+  "steamInstallCandidates" | "steamParseLibraryFolders" | "steamFindAppLocation"
+>;
 
-/**
- * Returns the conventional Steam roots used by native, Flatpak, and Snap installs.
- * The caller still needs to verify that a candidate exists.
- */
-export const getSteamInstallCandidates = (platform = process.platform, homeDirectory = os.homedir()): string[] => {
-  if (platform === "linux") {
-    return uniquePaths([
-      nodePath.join(homeDirectory, ".steam", "steam"),
-      nodePath.join(homeDirectory, ".steam", "root"),
-      nodePath.join(homeDirectory, ".steam", "debian-installation"),
-      nodePath.join(homeDirectory, ".local", "share", "Steam"),
-      nodePath.join(homeDirectory, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
-      nodePath.join(homeDirectory, ".var", "app", "com.valvesoftware.Steam", ".steam", "steam"),
-      nodePath.join(homeDirectory, "snap", "steam", "common", ".local", "share", "Steam"),
-      nodePath.join(homeDirectory, "snap", "steam", "common", ".steam", "steam"),
-    ]);
-  }
-
-  if (platform === "darwin") {
-    return [nodePath.join(homeDirectory, "Library", "Application Support", "Steam")];
-  }
-
-  return [];
-};
+/** The conventional Steam roots of native, Flatpak and Snap installs (the caller still verifies that a candidate exists). */
+export const getSteamInstallCandidates = (
+  platform: string = process.platform,
+  homeDirectory = os.homedir(),
+  commands: SteamCommands = createHeadlessCommands(),
+): Promise<string[]> => commands.steamInstallCandidates({ platform, home: homeDirectory });
 
 export const findSteamInstallPath = async (
-  platform = process.platform,
+  platform: string = process.platform,
   homeDirectory = os.homedir(),
+  commands: SteamCommands = createHeadlessCommands(),
 ): Promise<string | undefined> => {
-  for (const candidate of getSteamInstallCandidates(platform, homeDirectory)) {
+  for (const candidate of await getSteamInstallCandidates(platform, homeDirectory, commands)) {
     try {
       if ((await fs.promises.stat(candidate)).isDirectory()) return candidate;
     } catch {
@@ -48,90 +39,32 @@ export const findSteamInstallPath = async (
   return undefined;
 };
 
-export const parseLibraryFolders = (contents: string): string[] => {
-  try {
-    const parsed = VDF.parse(contents) as SteamLibraryFolders;
-    return Object.entries(parsed.libraryfolders ?? {})
-      .filter(([key]) => /^\d+$/.test(key))
-      .map(([, entry]) => (typeof entry === "string" ? entry : entry.path))
-      .filter((libraryPath): libraryPath is string => Boolean(libraryPath))
-      .map((libraryPath) => libraryPath.replaceAll("\\\\", "\\").replaceAll("//", "/"));
-  } catch {
-    return [];
-  }
-};
+/** The library paths of a `libraryfolders.vdf` text (empty when it does not parse). */
+export const parseLibraryFolders = (
+  contents: string,
+  commands: SteamCommands = createHeadlessCommands(),
+): Promise<string[]> => commands.steamParseLibraryFolders({ contents });
 
-const getSteamLibraryRoots = async (steamInstallPath: string): Promise<string[]> => {
-  const libraryFoldersPath = nodePath.join(steamInstallPath, "steamapps", "libraryfolders.vdf");
-  try {
-    return uniquePaths([
-      steamInstallPath,
-      ...parseLibraryFolders(await fs.promises.readFile(libraryFoldersPath, "utf8")),
-    ]);
-  } catch {
-    return [steamInstallPath];
-  }
-};
-
-const appManifestPath = (libraryRoot: string, appId: string) =>
-  nodePath.join(libraryRoot, "steamapps", `appmanifest_${appId}.acf`);
-
-export type SteamAppLocation = {
-  steamInstallPath: string;
-  steamAppsFolder: string;
-};
-
-export type SteamDiscoveryFileIo = {
-  readLibraryFolders(path: string): Promise<string[]>;
-  manifestExists(path: string): Promise<boolean>;
-};
-
-const getInstallPathsToSearch = (
-  steamInstallPath: string | undefined,
-  platform: NodeJS.Platform,
-  homeDirectory: string,
-) => (steamInstallPath ? [steamInstallPath] : getSteamInstallCandidates(platform, homeDirectory));
-
+/** The Steam library that holds the app's manifest, searching one install or every conventional one. */
 export const findSteamAppLocation = async (
   appId: string,
   steamInstallPath?: string,
-  platform = process.platform,
+  platform: string = process.platform,
   homeDirectory = os.homedir(),
-  fileIo?: SteamDiscoveryFileIo,
-): Promise<SteamAppLocation | undefined> => {
-  for (const installPath of getInstallPathsToSearch(steamInstallPath, platform, homeDirectory)) {
-    let roots: string[];
-    if (fileIo) {
-      const libraryFoldersPath = nodePath.join(installPath, "steamapps", "libraryfolders.vdf");
-      let extraLibraries: string[] = [];
-      try {
-        extraLibraries = await fileIo.readLibraryFolders(libraryFoldersPath);
-      } catch {
-        // The install root is still searched when the VDF cannot be read.
-      }
-      roots = uniquePaths([installPath, ...extraLibraries]);
-    } else {
-      roots = await getSteamLibraryRoots(installPath);
-    }
-    for (const libraryRoot of roots) {
-      try {
-        const manifestPath = appManifestPath(libraryRoot, appId);
-        const exists = fileIo
-          ? await fileIo.manifestExists(manifestPath)
-          : await fs.promises.stat(manifestPath).then(() => true);
-        if (exists) return { steamInstallPath: installPath, steamAppsFolder: nodePath.join(libraryRoot, "steamapps") };
-      } catch {
-        // Try the next library, then the next Steam installation.
-      }
-    }
-  }
-  return undefined;
-};
+  commands: SteamCommands = createHeadlessCommands(),
+): Promise<SteamAppLocation | undefined> =>
+  (await commands.steamFindAppLocation({
+    appId,
+    steamInstallPath: steamInstallPath ?? null,
+    platform,
+    home: homeDirectory,
+  })) ?? undefined;
 
 export const findSteamAppsFolder = async (
   appId: string,
   steamInstallPath?: string,
-  platform = process.platform,
+  platform: string = process.platform,
   homeDirectory = os.homedir(),
+  commands: SteamCommands = createHeadlessCommands(),
 ): Promise<string | undefined> =>
-  (await findSteamAppLocation(appId, steamInstallPath, platform, homeDirectory))?.steamAppsFolder;
+  (await findSteamAppLocation(appId, steamInstallPath, platform, homeDirectory, commands))?.steamAppsFolder;

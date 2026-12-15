@@ -14,6 +14,7 @@ import { DBNameToDBVersions } from "../../src/schema";
 import { parseEditedCellValue } from "../../src/utility/dbRowCells";
 import { writeRawPack } from "../../src/packCore";
 import type { DBVersion, Pack, PackedFile } from "../../src/packFileTypes";
+import { writableAppData } from "../helpers/writableAppData";
 
 vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
@@ -33,7 +34,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  appData.currentGame = originalCurrentGame;
+  writableAppData().currentGame = originalCurrentGame;
   appData.gamesToGameFolderPaths.wh3.gamePath = originalGamePath;
   if (originalMainUnitsSchema) DBNameToDBVersions.wh3.main_units_tables = originalMainUnitsSchema;
   else delete DBNameToDBVersions.wh3.main_units_tables;
@@ -50,7 +51,7 @@ const executeTextSave = async (
   inputData: any = { type: "Text", text: "saved text" },
 ) => {
   outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-save-changes-"));
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
 
   return executeNodeAction({
@@ -144,7 +145,7 @@ const moviePackOutputInputs = [
 describe("save changes node", () => {
   it("treats an empty TableSelection as a successful no-op", async () => {
     outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-save-changes-"));
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
 
     const result = await executeNodeAction({
@@ -220,7 +221,7 @@ describe("save changes node", () => {
 
   it("reads a partial table, refuses to save it, and still saves an independent complete table", async () => {
     outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-flow-partial-sibling-"));
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
     const field = (name: string) => ({
       name,
@@ -298,7 +299,7 @@ describe("save changes node", () => {
 
   it("preserves partial DB and LOC payloads when appending to an output pack", async () => {
     outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-save-partial-"));
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
     const dbName = "db\\main_units_tables\\partial";
     const locName = "text\\db\\existing.loc";
@@ -339,7 +340,7 @@ describe("save changes node", () => {
 
   it("leaves the existing output unchanged when a required raw partial payload is unavailable", async () => {
     outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-save-short-read-"));
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
     const dbName = "db\\main_units_tables\\partial";
     const bytes = Buffer.from([1, 2, 3, 4]);
@@ -408,7 +409,7 @@ describe("save changes node", () => {
     "regenerates output between manual runs but merges saves within one run (shared context=%s)",
     async (sharedContext) => {
       outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-repeat-flow-"));
-      appData.currentGame = "wh3";
+      writableAppData().currentGame = "wh3";
       appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
       const schema = {
         version: 7,
@@ -474,7 +475,7 @@ describe("save changes node", () => {
 
   it("preserves prior raw native patch contributions when appending to an existing output pack", async () => {
     outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-save-changes-"));
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
 
     const rawContribution = (name: string, contents: string) => ({
@@ -505,7 +506,7 @@ describe("save changes node", () => {
 
   it.each(moviePackOutputInputs)("writes $name output as a movie pack when enabled", async ({ name, inputData }) => {
     outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-save-changes-"));
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
 
     const result = await executeNodeAction({
@@ -531,7 +532,7 @@ describe("save changes node", () => {
 
   it("routes a table carrying an output path prefix outside db\\, leaving other tables untouched", async () => {
     outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-save-changes-"));
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
 
     const tableSchema = {
@@ -605,7 +606,7 @@ describe("save changes node", () => {
 
   it("writes a raw payload at its exact path when the table names one", async () => {
     outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-save-changes-"));
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
 
     const artPath = "ui\\units\\minspec_portholes\\my_new_unit.png";
@@ -647,7 +648,7 @@ describe("save changes node", () => {
 
   it("reports the packs it replaces, so the mod list can leave the originals out", async () => {
     outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-save-changes-"));
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
 
     const copiedFile = (name: string, replacesSourcePackPath?: string) => ({
@@ -695,7 +696,7 @@ describe("save changes node", () => {
 
   it("uses the original pack name when writing a single pack replacement", async () => {
     outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-save-changes-"));
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
 
     const originalPackPath = "C:\\workshop\\content\\123\\my_mod.pack";
@@ -737,7 +738,7 @@ describe("save changes node", () => {
 
   it("reports nothing replaced when no table claims to stand in for a pack", async () => {
     outputDirectory = await mkdtemp(path.join(tmpdir(), "whmm-save-changes-"));
-    appData.currentGame = "wh3";
+    writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
 
     const artPath = "ui\\generated.png";

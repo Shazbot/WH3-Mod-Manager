@@ -8,6 +8,7 @@ import { executeNodeAction } from "../../src/nodeExecutor";
 import { getVanillaPackPathsInLoadOrder } from "../../src/utility/vanillaPackPaths";
 import { buildPackPriority, resolveFileSourcePacks } from "../../src/nodeGraph/packPriority";
 import type { Mod } from "../../src/packFileTypes";
+import { writableAppData } from "../helpers/writableAppData";
 
 vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
@@ -23,7 +24,7 @@ const originalVanillaPackNames = appData.allVanillaPackNames;
 const originalEnabledMods = appData.enabledMods;
 
 afterEach(async () => {
-  appData.currentGame = originalCurrentGame;
+  writableAppData().currentGame = originalCurrentGame;
   appData.gamesToGameFolderPaths.wh3.dataFolder = originalDataFolder;
   appData.allVanillaPackNames = originalVanillaPackNames;
   appData.enabledMods = originalEnabledMods;
@@ -39,7 +40,7 @@ const setUpVanillaDataFolder = async (packNames: string[]): Promise<string> => {
   for (const packName of packNames) {
     await writeFile(path.join(dataFolder, packName), "");
   }
-  appData.currentGame = "wh3";
+  writableAppData().currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3.dataFolder = dataFolder;
   // A fresh Set each time, because the listing is memoized on the folder and the name count.
   appData.allVanillaPackNames = new Set(packNames);

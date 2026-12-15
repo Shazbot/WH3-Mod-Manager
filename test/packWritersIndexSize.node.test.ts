@@ -8,13 +8,14 @@ import appData from "../src/appData";
 import type { PackGame } from "../src/packCore";
 import { writeRawPack } from "../src/packCore";
 import { readPack, renamePackedFilesWithOptions, writePackLegacy, writePackStream } from "../src/packFileSerializer";
+import { writableAppData } from "./helpers/writableAppData";
 
 vi.mock("electron-is-dev", () => ({ default: false }));
 
 const originalGame = appData.currentGame;
 let dir: string | undefined;
 afterEach(async () => {
-  appData.currentGame = originalGame;
+  writableAppData().currentGame = originalGame;
   if (dir) await rm(dir, { recursive: true, force: true });
   dir = undefined;
 });
@@ -60,7 +61,7 @@ for (const [writerName, writer] of Object.entries(writers) as [keyof typeof writ
   describe(`${writerName} writer index size`, () => {
     it.each<PackGame>(["attila", "shogun2", "wh3"])("writes a %s pack that reads back", async (game) => {
       dir = await mkdtemp(path.join(tmpdir(), "whmm-index-size-"));
-      appData.currentGame = game;
+      writableAppData().currentGame = game;
       const target = path.join(dir, "out.pack");
       await writer(newFiles() as never, target, undefined, DEPENDENCIES);
       expect(await readBack(target, game)).toEqual(expected);
@@ -72,7 +73,7 @@ for (const [writerName, writer] of Object.entries(writers) as [keyof typeof writ
 describe("writePackStream appending to an existing pack", () => {
   it.each<PackGame>(["attila", "shogun2", "wh3"])("keeps the old entries in a %s pack", async (game) => {
     dir = await mkdtemp(path.join(tmpdir(), "whmm-index-size-"));
-    appData.currentGame = game;
+    writableAppData().currentGame = game;
     const source = path.join(dir, "source.pack");
     await writeRawPack(source, [{ name: "c\\old.txt", buffer: Buffer.from("old"), is_compressed: false }], {
       game,
@@ -93,7 +94,7 @@ describe("writePackStream appending to an existing pack", () => {
 describe("renamePackedFilesWithOptions", () => {
   it.each<PackGame>(["attila", "shogun2", "wh3"])("keeps a %s pack readable", async (game) => {
     dir = await mkdtemp(path.join(tmpdir(), "whmm-index-size-"));
-    appData.currentGame = game;
+    writableAppData().currentGame = game;
     const target = path.join(dir, "rename.pack");
     await writeRawPack(
       target,
@@ -118,7 +119,7 @@ describe("renamePackedFilesWithOptions with the 0x40 filename hash bit", () => {
   const HASHES = [0xa0b0c0d0, 0xa0b0c0d1];
   const hashedPack = async (game: PackGame) => {
     dir = await mkdtemp(path.join(tmpdir(), "whmm-rename-hash-"));
-    appData.currentGame = game;
+    writableAppData().currentGame = game;
     const target = path.join(dir, "rename.pack");
     await writeRawPack(
       target,

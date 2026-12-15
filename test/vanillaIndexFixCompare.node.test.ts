@@ -19,6 +19,7 @@ import * as zlib from "node:zlib";
 import { describe, expect, it, vi } from "vitest";
 
 import { GAME_DIR, DEFAULT_MODS, resolveCompatPackPaths } from "./helpers/compatPacks";
+import { asWritable } from "./helpers/writableAppData";
 
 interface RecordedCommand {
   name: string;
@@ -321,8 +322,8 @@ const loadSession = async (userData: string, allVanillaPackNames: string[], mods
   const { registerIpcMainListeners } = await import("../src/ipcMainListeners");
   await (await import("../src/schema")).initializeAllSchemaForGame("wh3");
   const store = await import("../src/vanillaPackIndex/store");
-  appData.currentGame = "wh3";
-  appData.currentLanguage = "en" as never;
+  asWritable(appData).currentGame = "wh3";
+  asWritable(appData).currentLanguage = "en" as never;
   appData.gamesToGameFolderPaths.wh3 = {
     gamePath: GAME_DIR,
     dataFolder: path.join(GAME_DIR, "data"),

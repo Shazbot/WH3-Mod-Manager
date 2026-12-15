@@ -9,7 +9,6 @@ import appReducer, {
 } from "../src/appSlice";
 import initialState from "../src/initialAppState";
 import { selectConfigSavePayload, resetConfigSavePayloadCache } from "../src/config/configSavePayload";
-import { migrateAppConfig } from "../src/config/migrateAppConfig";
 
 describe("automatic Workshop mod staging settings", () => {
   beforeEach(resetConfigSavePayloadCache);
@@ -69,15 +68,6 @@ describe("automatic Workshop mod staging settings", () => {
     ).toBe(false);
   });
 
-  it("migrates the optimize setting only for copy mode and defaults it off", () => {
-    expect(migrateAppConfig({}).optimizeWorkshopModsOnStart).toBe(false);
-    expect(migrateAppConfig({ optimizeWorkshopModsOnStart: true }).optimizeWorkshopModsOnStart).toBe(false);
-    expect(
-      migrateAppConfig({ workshopModStagingMode: "copy", optimizeWorkshopModsOnStart: true })
-        .optimizeWorkshopModsOnStart,
-    ).toBe(true);
-  });
-
   it("keeps copy and symlink modes mutually exclusive", () => {
     const copyState = appReducer(initialState, setWorkshopModStagingMode("copy"));
     expect(copyState.workshopModStagingMode).toBe("copy");
@@ -109,20 +99,5 @@ describe("automatic Workshop mod staging settings", () => {
     expect(fromLegacy.workshopModStagingMode).toBe("disabled");
     expect(fromLegacy.compressWorkshopModsOnStart).toBe(false);
     expect(fromLegacy.cleanUpWorkshopModStagingAfterGameExit).toBe(false);
-
-    expect(migrateAppConfig({}).workshopModStagingMode).toBe("disabled");
-    expect(migrateAppConfig({ compressWorkshopModsOnStart: true }).compressWorkshopModsOnStart).toBe(false);
-    expect(
-      migrateAppConfig({ workshopModStagingMode: "copy", compressWorkshopModsOnStart: true })
-        .compressWorkshopModsOnStart,
-    ).toBe(true);
-    expect(
-      migrateAppConfig({ workshopModStagingMode: "symlink", compressWorkshopModsOnStart: true })
-        .compressWorkshopModsOnStart,
-    ).toBe(false);
-    expect(migrateAppConfig({ workshopModStagingMode: "unexpected" }).workshopModStagingMode).toBe("disabled");
-    expect(migrateAppConfig({ cleanUpWorkshopModStagingAfterGameExit: 1 }).cleanUpWorkshopModStagingAfterGameExit).toBe(
-      false,
-    );
   });
 });

@@ -41,6 +41,8 @@ export interface NativeBackendHandle {
   appStateInit(factsJson: string): string;
   /** Writes one record to the app log file (`main.log`). */
   appLogWrite(level: string, atMs: number, text: string): void;
+  /** `saveConfig` on the JS thread: applies the payload, queues the write, returns `{ version, changes }` since `since`. */
+  appSaveConfigSync(payloadJson: string, since: number): string;
   /** Drops the models and open readers; the backend stays usable. For tests and benchmarks. */
   releaseMemory?(): void;
 }
