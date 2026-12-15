@@ -619,7 +619,11 @@ pub(crate) fn skipped_messages(skipped: &[String]) -> Option<Vec<String>> {
     if folders.is_empty() {
         return None;
     }
-    Some(folders.into_iter().map(|(folder, count)| format!("{count} entr{} in {folder} could not be listed because the name cannot be read, and was skipped.", if count == 1 { "y" } else { "ies" })).collect())
+    Some(folders.into_iter().map(|(folder, count)| if count == 1 {
+        format!("1 entry in {folder} could not be listed because its name cannot be read, and was skipped.")
+    } else {
+        format!("{count} entries in {folder} could not be listed because their names cannot be read, and were skipped.")
+    }).collect())
 }
 
 /// `packPathKey` for disk paths: resolved, lower case.
@@ -658,7 +662,7 @@ mod tests {
         assert_eq!(skipped_messages(&[]), None);
         let messages = skipped_messages(&["/g/data/a\u{FFFD}.pack".to_owned(), "/g/data/b\u{FFFD}.pack".to_owned(), "/g/content/1\u{FFFD}".to_owned()]).unwrap();
         assert_eq!(messages.len(), 2);
-        assert!(messages[0].starts_with("2 entries in ") && messages[0].contains("data"));
-        assert!(messages[1].starts_with("1 entry in ") && messages[1].contains("content"));
+        assert!(messages[0].starts_with("2 entries in ") && messages[0].contains("data") && messages[0].ends_with("were skipped."));
+        assert!(messages[1].starts_with("1 entry in ") && messages[1].contains("content") && messages[1].ends_with("was skipped."));
     }
 }

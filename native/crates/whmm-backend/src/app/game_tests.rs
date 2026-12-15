@@ -566,6 +566,6 @@ async fn an_unrepresentable_name_is_skipped_with_a_toast_and_the_other_mods_publ
     assert_eq!(names_of(&recorder, "modsPopulated").len(), 1);
     let toasts = names_of(&recorder, "addToast");
     assert_eq!(toasts.len(), 1);
-    assert!(toasts[0].contains("could not be listed") && toasts[0].contains("data"), "{toasts:?}");
+    assert!(toasts[0].contains("1 entry in") && toasts[0].contains("was skipped.") && toasts[0].contains("data"), "{toasts:?}");
     std::fs::remove_dir_all(dir).unwrap();
 }
