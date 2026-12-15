@@ -12,6 +12,7 @@ export type PackMetadataCommands = Pick<
   | "customizableModsScan"
   | "customizableModsCacheCurrent"
   | "customizableModsInvalidate"
+  | "appReadMods"
 >;
 
 /** Tests can replace this to verify the native route and its failure behavior. */

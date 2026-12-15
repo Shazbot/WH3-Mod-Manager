@@ -5,6 +5,7 @@ pub mod asset_url;
 pub mod commands;
 pub mod config;
 mod config_store;
+mod customizable;
 mod folders;
 pub mod game;
 pub mod games;
@@ -13,6 +14,7 @@ pub mod lang;
 pub mod log;
 pub mod platform;
 mod poll;
+mod readmods;
 pub(crate) mod game_manifests;
 pub(crate) mod mods;
 mod saves;
@@ -24,6 +26,8 @@ mod watchers;
 mod config_golden_tests;
 #[cfg(test)]
 mod game_tests;
+#[cfg(test)]
+mod readmods_tests;
 #[cfg(test)]
 mod saves_tests;
 #[cfg(test)]
@@ -37,6 +41,7 @@ use crate::backend::Backend;
 use crate::error::CommandError;
 use crate::log_bridge::LogSink;
 pub use folders::{find_steam_app_location, find_steam_install_path, steam_install_candidates, SteamAppLocation};
+pub use readmods::ReadModArg;
 pub use state::{mirrored_field_names, AppStateDelta, PlatformFacts};
 
 pub(crate) use state::AppState;
@@ -223,6 +228,21 @@ impl AppApi<'_> {
         let state = self.state();
         let game = state.current_game();
         state.saves_folder(&game).await.to_string_lossy().into_owned()
+    }
+
+    /// `readMods`: analyses the packs and answers the paths the TypeScript side still has to read into `packsData`.
+    pub async fn read_mods(&self, mods: Vec<ReadModArg>, skip_collision_check: bool, can_use_customizable_cache: bool) -> Vec<String> {
+        self.state().read_mods(mods, skip_collision_check, can_use_customizable_cache).await
+    }
+
+    /// `getCustomizableMods`: answers `setCustomizableMods` when the customizable tables of `paths` changed it.
+    pub async fn get_customizable_mods(&self, paths: Vec<String>, tables: Vec<String>) {
+        self.state().get_customizable_mods(paths, tables).await;
+    }
+
+    /// A pack changed or went: its customizable entry, its cache record and its analysis go.
+    pub async fn forget_pack(&self, path: &str) {
+        self.state().forget_pack(path).await;
     }
 
     /// Stops the mod folder watchers and the saves watcher (quit).

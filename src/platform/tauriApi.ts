@@ -8,6 +8,7 @@
  */
 import { API_MEMBER_KINDS, type ApiMemberKind } from "./apiMembers";
 import type { WhmmApi, WhmmApiMember } from "./apiContract";
+import debounce from "just-debounce-it";
 
 /** Stands in for the `IpcRendererEvent` first argument of Electron callbacks (renderers never read it). */
 export const placeholderIpcEvent = Object.freeze({}) as never;
@@ -33,6 +34,8 @@ export interface TauriApiDeps {
   warn?: (message: string) => void;
 }
 
+type ReadModPayload = NonNullable<Parameters<WhmmApi["readMods"]>[0]>;
+
 /** Members the Tauri build really implements (the rest stay placeholders). */
 export type ImplementedMembers = Partial<{ [K in WhmmApiMember]: WhmmApi[K] }>;
 
@@ -50,6 +53,7 @@ export const WINDOW_CHANNEL_MEMBERS = {
   onSkillsViewOptions: "setSkillsViewOptions",
   fromAppConfig: "fromAppConfig",
   failedReadingConfig: "failedReadingConfig",
+  modsPopulated: "modsPopulated",
   importModsFromUsedMods: "importModsFromUsedMods",
   addToast: "addToast",
   setAppFolderPaths: "setAppFolderPaths",
@@ -63,6 +67,12 @@ export const WINDOW_CHANNEL_MEMBERS = {
   setRecentPackPaths: "setRecentPackPaths",
   savesPopulated: "savesPopulated",
   packsInSave: "packsInSave",
+  setCustomizableMods: "setCustomizableMods",
+  setPacksDataRead: "setPacksDataRead",
+  setOverwrittenDataPackedFiles: "setOverwrittenDataPackedFiles",
+  setOutdatedPackFiles: "setOutdatedPackFiles",
+  setCurrentlyReadingMod: "setCurrentlyReadingMod",
+  setLastModThatWasRead: "setLastModThatWasRead",
 } as const satisfies Partial<Record<WhmmApiMember, string>>;
 
 /** The Rust commands the Tauri build calls for the ported members (`tauriBindings.ts` has them all). */
@@ -77,6 +87,8 @@ export interface TauriAppCommands {
   appSyncTreeDisplayModes(skills: string, technology: string): Promise<unknown>;
   appSetSkillsViewOptions(json: string): Promise<unknown>;
   appGetDataFolder(): Promise<string | null>;
+  appReadMods(mods: ReadModPayload, skipCollisionCheck: boolean, canUseCustomizableCache: boolean): Promise<string[]>;
+  appGetCustomizableMods(paths: string[], tables: string[]): Promise<unknown>;
   appRequestSaves(): Promise<unknown>;
   appGetPacksInSave(saveName: string): Promise<unknown>;
   appGetListOfPacksInSave(saveName: string): Promise<string[]>;
@@ -215,6 +227,15 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       commands.appSetSkillsViewOptions(JSON.stringify(options)),
     ),
     getDataFolder: invoke("getDataFolder", async (commands) => (await commands.appGetDataFolder()) ?? undefined),
+    readMods: debounce(send(
+      "readMods",
+      (commands, mods: ReadModPayload, skipCollisionCheck: boolean = true, canUseCustomizableCache: boolean = true) =>
+        commands.appReadMods(mods, skipCollisionCheck, canUseCustomizableCache),
+    ), 100),
+    getCustomizableMods: debounce(send(
+      "getCustomizableMods",
+      (commands, paths: string[], tables: string[]) => commands.appGetCustomizableMods(paths, tables),
+    ), 100),
     requestSaves: send("requestSaves", (commands) => commands.appRequestSaves()),
     getPacksInSave: send("getPacksInSave", (commands, saveName: string) => commands.appGetPacksInSave(saveName)),
     getListOfPacksInSave: invoke("getListOfPacksInSave", (commands, saveName: string) =>

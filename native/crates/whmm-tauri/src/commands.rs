@@ -157,6 +157,26 @@ pub async fn app_get_data_folder(backend: Backends<'_>) -> Result<Option<String>
     Ok(backend.app().data_folder())
 }
 
+/// `readMods`: analyses enabled pack indexes and answers with paths the Electron adapter still needs to read fully.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_read_mods(
+    backend: Backends<'_>,
+    mods: Vec<whmm_backend::app::ReadModArg>,
+    skip_collision_check: bool,
+    can_use_customizable_cache: bool,
+) -> Result<Vec<String>, String> {
+    Ok(backend.app().read_mods(mods, skip_collision_check, can_use_customizable_cache).await)
+}
+
+/// `getCustomizableMods`: refreshes the renderer-owned customizable table map through the shared Rust app state.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_customizable_mods(backend: Backends<'_>, paths: Vec<String>, tables: Vec<String>) -> Result<(), String> {
+    backend.app().get_customizable_mods(paths, tables).await;
+    Ok(())
+}
+
 /// `requestSaves`: Rust answers with `savesPopulated`.
 #[tauri::command]
 #[specta::specta]

@@ -159,7 +159,7 @@ fn matches_cache_scope(entry: &CacheEntry, tables: &[String]) -> bool {
     }
 }
 
-fn scan(args: CustomizableModsScanArgs) -> Result<Vec<CustomizableModsMatch>, CommandError> {
+pub(crate) fn scan(args: CustomizableModsScanArgs) -> Result<Vec<CustomizableModsMatch>, CommandError> {
     let game = PackGame::from_id(&args.game)
         .ok_or_else(|| CommandError::invalid_args("unknown pack game"))?;
     let path = cache_path(&args.user_data_path);
@@ -254,7 +254,7 @@ fn scan(args: CustomizableModsScanArgs) -> Result<Vec<CustomizableModsMatch>, Co
     Ok(result)
 }
 
-fn cache_current(
+pub(crate) fn cache_current(
     args: CustomizableModsCacheCurrentArgs,
 ) -> Result<Vec<CustomizableModsCacheCurrent>, CommandError> {
     let path = cache_path(&args.user_data_path);
@@ -297,7 +297,7 @@ fn cache_current(
     Ok(result)
 }
 
-fn invalidate(args: CustomizableModsCacheCurrentArgs) -> Result<u32, CommandError> {
+pub(crate) fn invalidate(args: CustomizableModsCacheCurrentArgs) -> Result<u32, CommandError> {
     let path = cache_path(&args.user_data_path);
     let mut caches = CACHE
         .get_or_init(|| Mutex::new(HashMap::new()))

@@ -29,6 +29,8 @@ notify = { version = "=8.2.0", default-features = false }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
 scraper = { version = "0.22", default-features = false }
 semver = "=1.0.28"
+# The JavaScript regex engine of the other crates (WH3 patch rules are JavaScript regexes), same pin.
+regress = { version = "=0.12.0", features = ["utf16"] }
 
 [target.'cfg(unix)'.dependencies]
 # Already in Cargo.lock (locked 0.2.x); `statfs` for the free-space command.

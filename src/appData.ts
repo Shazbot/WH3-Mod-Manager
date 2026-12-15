@@ -103,9 +103,6 @@ interface OwnedAppData {
     currentSubtypeIndex: number;
   };
   lastSkillsDataSignature?: string;
-  lastGetCustomizableMods?: string[];
-  customizableMods: Record<string, string[]>;
-  packMetaData: Record<string, { size: number; lastChangedLocal: number }>;
 }
 
 export type GameFolderPaths = {
@@ -185,8 +182,6 @@ const appData = {
   lastSkillsDataSignature: undefined,
   isChangingGameProcessPriority: false,
   isAppControlEnabled: true,
-  customizableMods: {},
-  packMetaData: {},
 } as Omit<AppData, "gameToConfig">;
 // The first snapshot from Rust replaces all of this; it is what unit tests without the backend see.
 const initialMirror = appData as unknown as MirroredAppData;

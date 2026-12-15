@@ -34,6 +34,26 @@ pub const VANILLA_PACK_NAMES: &[&str] = &[
     "data_fots.pack",
 ];
 
+/// `gameToVanillaPacksData`: the vanilla pack files of each game's data folder, in the TypeScript order.
+/// `test/appVanillaPacksTable.node.test.ts` compares these lines with `supportedGames.ts`.
+pub const GAME_VANILLA_PACKS: &[(&str, &[&str])] = &[
+    ("wh2", &["data.pack"]),
+    ("wh3", &["data.pack", "db.pack", "data_script.pack"]),
+    ("threeKingdoms", &["data.pack", "database.pack"]),
+    ("attila", &["data.pack"]),
+    ("troy", &["data.pack"]),
+    ("pharaoh", &["data.pack"]),
+    ("dynasties", &["data_db.pack"]),
+    ("rome2", &["data_rome2.pack"]),
+    ("shogun2", &["data.pack", "data_fots.pack"]),
+    ("thrones", &["data.pack"]),
+];
+
+/// The vanilla pack file names of `id`'s data folder.
+pub fn vanilla_packs(id: &str) -> &'static [&'static str] {
+    GAME_VANILLA_PACKS.iter().find(|(game, _)| *game == id).map_or(&[], |(_, packs)| packs)
+}
+
 pub fn game(id: &str) -> Option<&'static GameInfo> {
     GAMES.iter().find(|game| game.id == id)
 }

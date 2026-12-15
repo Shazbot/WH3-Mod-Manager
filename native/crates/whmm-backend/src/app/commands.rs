@@ -182,6 +182,42 @@ pub async fn app_close_watchers(ctx: CommandContext, _args: AppNoArgs) -> Result
     Ok(())
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppReadModsArgs {
+    pub mods: Vec<super::ReadModArg>,
+    pub skip_collision_check: bool,
+    pub can_use_customizable_cache: bool,
+}
+
+/// `readMods`: analyses the packs (`setPacksDataRead`, `setOverwrittenDataPackedFiles`, `setOutdatedPackFiles`) and answers
+/// the paths of the mods the TypeScript side still has to read into `appData.packsData`.
+#[specta::specta]
+pub async fn app_read_mods(ctx: CommandContext, args: AppReadModsArgs) -> Result<Vec<String>, CommandError> {
+    Ok(ctx.backend().app().read_mods(args.mods, args.skip_collision_check, args.can_use_customizable_cache).await)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppCustomizableModsArgs {
+    pub paths: Vec<String>,
+    pub tables: Vec<String>,
+}
+
+/// `getCustomizableMods`: answers `setCustomizableMods` when the map changed.
+#[specta::specta]
+pub async fn app_get_customizable_mods(ctx: CommandContext, args: AppCustomizableModsArgs) -> Result<(), CommandError> {
+    ctx.backend().app().get_customizable_mods(args.paths, args.tables).await;
+    Ok(())
+}
+
+/// `invalidateCachedPackData`, Rust's part: the pack's customizable entry, cache record and analysis go.
+#[specta::specta]
+pub async fn app_forget_pack(ctx: CommandContext, args: AppPathArgs) -> Result<(), CommandError> {
+    ctx.backend().app().forget_pack(&args.path).await;
+    Ok(())
+}
+
 /// `requestSaves`: answers `savesPopulated` with the saves of the current game.
 #[specta::specta]
 pub async fn app_request_saves(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
@@ -484,6 +520,9 @@ pub fn commands() -> Vec<Command> {
         app_pack_found,
         app_pack_deleted,
         app_close_watchers,
+        app_read_mods,
+        app_get_customizable_mods,
+        app_forget_pack,
         app_request_saves,
         app_send_packs_in_save,
         app_packs_in_save,

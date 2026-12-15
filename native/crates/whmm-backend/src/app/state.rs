@@ -164,6 +164,10 @@ pub(crate) struct AppState {
     /// The live mod folder watchers.
     pub(crate) watchers: super::watchers::WatcherOwner,
     pub(crate) saves: super::saves::SavesOwner,
+    /// The customizable mods map the renderer shows.
+    pub(crate) customizable: super::customizable::CustomizableOwner,
+    /// What the main window learned of the packs `readMods` read.
+    pub(crate) analysis: super::readmods::PackAnalysis,
     /// Wakes the callers waiting for the newest scan.
     pub(crate) scan_done: tokio::sync::Notify,
     /// Workshop metadata waiting to be sent (`setModData` is debounced): the queue and the number of the last addition.
@@ -260,6 +264,8 @@ impl AppState {
             hooks: Default::default(),
             watchers: super::watchers::WatcherOwner::new(),
             saves: super::saves::SavesOwner::new(),
+            customizable: Default::default(),
+            analysis: Default::default(),
             scan_done: Default::default(),
             mod_data: Mutex::new((Vec::new(), 0)),
         }
@@ -430,6 +436,8 @@ impl AppState {
         let Some(facts) = self.facts() else {
             return Err(CommandError::internal("The app state was not initialised before sendApiExists"));
         };
+        // The renderer starts over with an empty customizable mods map.
+        self.customizable.forget_sent();
         self.txn(|tx| {
             tx.inner.main_ready = true;
             let start_args = tx.get("startArgs").cloned().unwrap_or(Json::Arr(vec![]));

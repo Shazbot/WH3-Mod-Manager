@@ -39,6 +39,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_sync_tree_display_modes,
             commands::app_set_skills_view_options,
             commands::app_get_data_folder,
+            commands::app_read_mods,
+            commands::app_get_customizable_mods,
             commands::app_request_saves,
             commands::app_get_packs_in_save,
             commands::app_get_list_of_packs_in_save,
@@ -213,7 +215,7 @@ mod tests {
     fn capability_and_manifest_list_the_same_commands() {
         let build_rs = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("build.rs")).unwrap();
         let cap = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities/main.json")).unwrap();
-        for name in std::iter::once("app_info").chain(["renderer_log", "smoke_ping", "smoke_report"]).chain(["app_send_api_exists", "app_renderer_main_mounted", "app_read_config", "app_save_config", "app_request_game_change", "app_request_language_change", "app_sync_features_for_modders", "app_sync_modders_prefix", "app_sync_tree_display_modes", "app_set_skills_view_options", "app_get_data_folder", "app_request_saves", "app_get_packs_in_save", "app_get_list_of_packs_in_save", "app_custom_mod_folder_statuses", "app_update_custom_mod_sources", "app_select_content_folder", "app_select_game_folder"]) {
+        for name in std::iter::once("app_info").chain(["renderer_log", "smoke_ping", "smoke_report"]).chain(["app_send_api_exists", "app_renderer_main_mounted", "app_read_config", "app_save_config", "app_request_game_change", "app_request_language_change", "app_sync_features_for_modders", "app_sync_modders_prefix", "app_sync_tree_display_modes", "app_set_skills_view_options", "app_get_data_folder", "app_read_mods", "app_get_customizable_mods", "app_request_saves", "app_get_packs_in_save", "app_get_list_of_packs_in_save", "app_custom_mod_folder_statuses", "app_update_custom_mod_sources", "app_select_content_folder", "app_select_game_folder"]) {
             assert!(build_rs.contains(&format!("\"{name}\"")), "build.rs misses {name}");
             let perm = format!("allow-{}", name.replace('_', "-"));
             assert!(cap.contains(&perm), "capability misses {perm}");

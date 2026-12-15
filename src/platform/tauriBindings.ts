@@ -37,6 +37,10 @@ export const commands = {
 	appSetSkillsViewOptions: (json: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_set_skills_view_options", { json }, options),
 	/**  `getDataFolder`. */
 	appGetDataFolder: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("app_get_data_folder", undefined, options),
+	/**  `readMods`: analyses enabled pack indexes and answers with paths the Electron adapter still needs to read fully. */
+	appReadMods: (mods: ReadModArg_Deserialize[], skipCollisionCheck: boolean, canUseCustomizableCache: boolean, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("app_read_mods", { mods, skipCollisionCheck, canUseCustomizableCache }, options),
+	/**  `getCustomizableMods`: refreshes the renderer-owned customizable table map through the shared Rust app state. */
+	appGetCustomizableMods: (paths: string[], tables: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("app_get_customizable_mods", { paths, tables }, options),
 	/**  `requestSaves`: Rust answers with `savesPopulated`. */
 	appRequestSaves: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_request_saves", undefined, options),
 	/**  `getPacksInSave`: Rust answers with `packsInSave`. */
@@ -64,6 +68,25 @@ export type AppInfo = {
 	platform: string,
 	/**  True when the process was started with `WHMM_TAURI_SMOKE` (the shim then reports to `smoke_report`). */
 	smoke: boolean,
+};
+
+/**  What `readMods` needs of a renderer `Mod`. */
+export type ReadModArg = ReadModArg_Serialize | ReadModArg_Deserialize;
+
+/**  What `readMods` needs of a renderer `Mod`. */
+export type ReadModArg_Deserialize = {
+	path: string,
+	name?: string,
+	lastChanged?: number | null,
+	lastChangedLocal?: number | null,
+};
+
+/**  What `readMods` needs of a renderer `Mod`. */
+export type ReadModArg_Serialize = {
+	path: string,
+	name: string,
+	lastChanged: number | null,
+	lastChangedLocal: number | null,
 };
 
 /**  electron-log's levels (the renderer logger maps `log` to `info`). */

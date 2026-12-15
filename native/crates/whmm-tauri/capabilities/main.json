@@ -21,6 +21,8 @@
     "allow-app-sync-tree-display-modes",
     "allow-app-set-skills-view-options",
     "allow-app-get-data-folder",
+    "allow-app-read-mods",
+    "allow-app-get-customizable-mods",
     "allow-app-request-saves",
     "allow-app-get-packs-in-save",
     "allow-app-get-list-of-packs-in-save",

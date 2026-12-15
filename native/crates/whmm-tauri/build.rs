@@ -16,6 +16,8 @@ const WEBVIEW_COMMANDS: &[&str] = &[
     "app_sync_tree_display_modes",
     "app_set_skills_view_options",
     "app_get_data_folder",
+    "app_read_mods",
+    "app_get_customizable_mods",
     "app_request_saves",
     "app_get_packs_in_save",
     "app_get_list_of_packs_in_save",

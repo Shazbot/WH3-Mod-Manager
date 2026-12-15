@@ -16,7 +16,6 @@ import { buildRpfmTsvContent, getRpfmTsvExportPath } from "./utility/rpfmTsv";
 import { buildImportedPackedFile } from "./utility/packImportStaging";
 import { compareFilesByteForByte } from "./utility/fileComparison";
 import { createSharedAsyncLoader, forEachWithConcurrency } from "./utility/packHeaderStartup";
-import { invalidateCustomizableModPath } from "./utility/customizableModsState";
 import { packMetadataNative } from "./utility/packMetadataNative";
 import { encodeDdsAsPng } from "./esfMap/dds";
 import { createInFlightTableRequests } from "./components/viewer/inFlightTableRequests";
@@ -1665,7 +1664,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           console.error("icon packs: skipping unreadable pack", packPath, error);
           continue;
         }
-        if (appData.currentGame === game) appendPacksData(pack, undefined, false);
+        if (appData.currentGame === game) await appendPacksData(pack, undefined, false);
       }
       packs.push(pack);
     }
@@ -2280,7 +2279,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               if (dataPackData) {
                 appData.vanillaPacks.push(dataPackData);
                 if (appData.packsData.every((iterPack) => iterPack.path != dataPackData.path)) {
-                  appendPacksData(dataPackData);
+                  await appendPacksData(dataPackData);
                 }
                 packedFileNames = dataPackData.packedFiles.map((pf) => pf.name);
               } else {
@@ -2301,7 +2300,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
               };
               appData.vanillaPacks.push(reconstructedPack);
               if (appData.packsData.every((iterPack) => iterPack.path != dataPackPath)) {
-                appendPacksData(reconstructedPack);
+                await appendPacksData(reconstructedPack);
               }
             }
             const vanillaDBFileNames = packedFileNames.flatMap((name) => {
@@ -2413,50 +2412,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       .appFetchModData({ ids })
       .catch((error: unknown) => console.warn("Could not fetch the Workshop metadata:", error));
   });
-  // Cache management for getCustomizableMods
-  // This cache stores which tables each pack contains to avoid expensive file scanning
-  // Cache entries are invalidated when pack size or lastChangedLocal changes
-  interface CustomizableModsCacheEntry {
-    size: number;
-    lastChangedLocal: number;
-    customizableTables: string[]; // Tables found in this pack (e.g., ["db\\abilities\\", "whmmflows\\"])
-  }
-  type CustomizableModsCache = Record<string, CustomizableModsCacheEntry>; // packPath -> cache entry
-  const CACHE_FILE_NAME = "customizable-mods-cache.json";
-  // In-memory cache - loaded once and kept in memory
-  let customizableModsCache: CustomizableModsCache | null = null;
-  let nativeCustomizableRequestId = 0;
-  /**
-   * Loads the customizable mods cache from disk into memory (only called once)
-   * @returns Cache object, or empty object if cache doesn't exist or is invalid
-   */
-  const loadCustomizableModsCache = async (): Promise<CustomizableModsCache> => {
-    if (customizableModsCache !== null) {
-      return customizableModsCache;
-    }
-    try {
-      const cacheFilePath = nodePath.join(app.getPath("userData"), CACHE_FILE_NAME);
-      const data = await fs.promises.readFile(cacheFilePath, "utf8");
-      customizableModsCache = JSON.parse(data);
-      return customizableModsCache!;
-    } catch (err) {
-      // Cache file doesn't exist or is invalid, return empty cache
-      customizableModsCache = {};
-      return customizableModsCache;
-    }
-  };
-  /**
-   * Saves the customizable mods cache to disk
-   * @param cache Cache object to save
-   */
-  const saveCustomizableModsCache = async (cache: CustomizableModsCache): Promise<void> => {
-    try {
-      const cacheFilePath = nodePath.join(app.getPath("userData"), CACHE_FILE_NAME);
-      await fs.promises.writeFile(cacheFilePath, JSON.stringify(cache, null, 2), "utf8");
-    } catch (err) {
-      console.error("Failed to save customizable mods cache:", err);
-    }
-  };
   // Cache for cheap pack index metadata keyed by pack path.
   // Entries are invalidated when the file's size or mtime changes
   interface PackHeaderCacheEntry {
@@ -2819,178 +2774,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     };
     return hash(signaturePayload);
   };
-  ipcMain.on(
-    "getCustomizableMods",
-    async (event, modPaths: string[], tables: string[], customizableModsHash: string) => {
-      const nativeCommands = packMetadataNative.commands();
-      if (nativeCommands) {
-        if (modPaths.length === 0) return;
-        const requestId = ++nativeCustomizableRequestId;
-        const game = appData.currentGame;
-        const sortedPaths = [...modPaths].sort((firstPath, secondPath) => firstPath.localeCompare(secondPath));
-        try {
-          const matches = await nativeCommands.customizableModsScan({
-            game,
-            userDataPath: packMetadataNative.userDataPath(),
-            tables,
-            packs: sortedPaths.map((path) => ({ path })),
-          });
-          if (requestId !== nativeCustomizableRequestId || appData.currentGame !== game) return;
-          for (const path of sortedPaths) delete appData.customizableMods[path];
-          for (const match of matches) appData.customizableMods[match.path] = match.tables;
-          appData.lastGetCustomizableMods = sortedPaths;
-          if (hash(appData.customizableMods) !== customizableModsHash)
-            mainWindow?.webContents.send("setCustomizableMods", appData.customizableMods);
-        } catch (error) {
-          console.error("Native customizable mods scan failed:", error);
-        }
-        return;
-      }
-      // Load cache
-      const cache = await loadCustomizableModsCache();
-      const customizableMods = {} as Record<string, string[]>;
-      for (const modPath of modPaths) {
-        if (!appData.packMetaData[modPath]) {
-          const stats = await fsExtra.stat(modPath);
-          appData.packMetaData[modPath] = { size: stats.size, lastChangedLocal: stats.mtimeMs };
-        }
-      }
-      if (modPaths.length == 0) return;
-      // console.log("getCustomizableMods:", modPaths);
-      modPaths.sort((firstPath, secondPath) => firstPath.localeCompare(secondPath));
-      const newPaths = [] as string[];
-      if (appData.lastGetCustomizableMods) {
-        for (let i = 0, j = 0; i < modPaths.length + appData.lastGetCustomizableMods.length;) {
-          if (i == modPaths.length) {
-            break;
-          }
-          if (j == appData.lastGetCustomizableMods.length) {
-            newPaths.push(...modPaths.slice(i));
-            break;
-          }
-          const firstMod = modPaths[i];
-          const secondMod = appData.lastGetCustomizableMods[j];
-          const comparison = firstMod.localeCompare(secondMod);
-          // console.log("comparing", firstMod, secondMod, comparison);
-          if (comparison == 0) {
-            i++;
-            j++;
-          } else if (comparison < 1) {
-            newPaths.push(firstMod);
-            i++;
-          } else {
-            j++;
-          }
-        }
-        // console.log("old getCustomizableMods paths:", modPaths);
-        // console.log("new getCustomizableMods paths:", newPaths);
-        if (newPaths.length == 0) {
-          appData.lastGetCustomizableMods = modPaths;
-          return;
-        }
-      } else {
-        newPaths.push(...modPaths);
-      }
-      const pathToPack = {} as Record<string, Pack>;
-      const modPathsFromCache = [] as string[];
-      const modPathsRead = [] as string[];
-      for (const modPath of modPaths) {
-        const cacheEntry = cache[modPath];
-        const packMetaData = appData.packMetaData[modPath];
-        // console.log(
-        //   "COMPARING:",
-        //   cacheEntry,
-        //   packMetaData,
-        //   cacheEntry.size === packMetaData.size &&
-        //     cacheEntry.lastChangedLocal === packMetaData.lastChangedLocal
-        // );
-        if (
-          cacheEntry &&
-          packMetaData &&
-          cacheEntry.size === packMetaData.size &&
-          cacheEntry.lastChangedLocal === packMetaData.lastChangedLocal
-        ) {
-          customizableMods[modPath] = cacheEntry.customizableTables;
-          modPathsFromCache.push(modPath);
-          continue;
-        }
-        const pack = appData.packsData.find((pack) => pack.path == modPath);
-        if (pack) {
-          pathToPack[modPath] = pack;
-        } else {
-          modPathsRead.push(modPath);
-          const pack = await readModsByPath([modPath], { skipParsingTables: true });
-          if (pack[0]) pathToPack[modPath] = pack[0];
-        }
-      }
-      console.log("getCustomizableMods modPathsFromCache:", modPathsFromCache);
-      console.log("getCustomizableMods modPathsRead:", modPathsRead);
-      const newPacks = Object.entries(pathToPack)
-        .filter(([path]) => {
-          return newPaths.includes(path);
-        })
-        .map(([, pack]) => pack);
-      // const packs = appData.packsData.filter((pack) => newPaths.includes(pack.path));
-      // if (newPacks.length != newPaths.length) {
-      //   console.log("Some of the mods not yet read for getCustomizableMods.");
-      //   console.log("newPacks:", newPacks);
-      //   console.log("newPaths:", newPaths);
-      //   return;
-      // }
-      const pathsWithPackedFiles = [];
-      for (const path of modPaths) {
-        const pack = pathToPack[path];
-        if (pack && pack.packedFiles.length > 0) pathsWithPackedFiles.push(path);
-      }
-      appData.lastGetCustomizableMods = pathsWithPackedFiles;
-      const tablesForMatching = tables.map((table) => `db\\${table}\\`);
-      tablesForMatching.push("whmmflows\\");
-      let cacheModified = false;
-      for (const currentPack of newPacks) {
-        const cacheEntry = cache[currentPack.path];
-        let foundTables: string[] | undefined;
-        // Check if cache is valid for this pack
-        if (
-          cacheEntry &&
-          cacheEntry.size === currentPack.size &&
-          cacheEntry.lastChangedLocal === currentPack.lastChangedLocal
-        ) {
-          // Use cached result
-          foundTables = cacheEntry.customizableTables;
-        } else {
-          // Calculate and update cache
-          foundTables = tablesForMatching.filter((tableForMatching) =>
-            currentPack.packedFiles.some((packedFile) =>
-              tableForMatching === "whmmflows\\"
-                ? isPackedFlowName(packedFile.name)
-                : packedFile.name.startsWith(tableForMatching),
-            ),
-          );
-          cache[currentPack.path] = {
-            size: currentPack.size,
-            lastChangedLocal: currentPack.lastChangedLocal,
-            customizableTables: foundTables,
-          };
-          cacheModified = true;
-        }
-        if (foundTables.length > 0) {
-          customizableMods[currentPack.path] = foundTables;
-        }
-      }
-      // Save cache if modified
-      if (cacheModified) {
-        await saveCustomizableModsCache(cache);
-      }
-      for (const [packPath, tables] of Object.entries(customizableMods)) {
-        appData.customizableMods[packPath] = tables;
-      }
-      if (hash(appData.customizableMods) == customizableModsHash) {
-        console.log("customizableModsHash is the same as customizableMods, don't send it");
-      } else {
-        mainWindow?.webContents.send("setCustomizableMods", appData.customizableMods);
-      }
-    },
-  );
   ipcMain.handle("getPackFilesList", async (event, packPath: string) => {
     try {
       if (packPath.startsWith("memory://"))
@@ -3383,32 +3166,25 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       console.warn("Could not invalidate Rust pack reader:", packPath, error);
     }
     appData.packsData = appData.packsData.filter((packData) => packData.path !== packPath);
-    const hadCustomizableMod = packPath in appData.customizableMods;
-    invalidateCustomizableModPath(appData, packPath);
-    if (hadCustomizableMod) {
-      mainWindow?.webContents.send("setCustomizableMods", appData.customizableMods);
+    try {
+      // The customizable mods entry, its cache record and the fact that the pack was analysed (Rust owns them).
+      await createMainCommands().appForgetPack({ path: packPath });
+    } catch (error) {
+      console.warn("Could not drop the customizable mods data of a pack:", packPath, error);
     }
     const nativeMetadataCommands = packMetadataNative.commands();
     if (nativeMetadataCommands) {
-      const userDataPath = packMetadataNative.userDataPath();
-      const outcomes = await Promise.allSettled([
-        nativeMetadataCommands.packHeadersInvalidate({ userDataPath, paths: [packPath] }),
-        nativeMetadataCommands.customizableModsInvalidate({ userDataPath, paths: [packPath] }),
-      ]);
-      for (const outcome of outcomes) {
-        if (outcome.status === "rejected")
-          console.warn("Could not invalidate native pack metadata:", packPath, outcome.reason);
+      try {
+        await nativeMetadataCommands.packHeadersInvalidate({
+          userDataPath: packMetadataNative.userDataPath(),
+          paths: [packPath],
+        });
+      } catch (error) {
+        console.warn("Could not invalidate native pack metadata:", packPath, error);
       }
-    } else {
-      const customizableModsCache = await loadCustomizableModsCache();
-      if (packPath in customizableModsCache) {
-        delete customizableModsCache[packPath];
-        await saveCustomizableModsCache(customizableModsCache);
-      }
-      if (packHeaderCache) {
-        delete packHeaderCache[packPath];
-        await savePackHeaderCache();
-      }
+    } else if (packHeaderCache) {
+      delete packHeaderCache[packPath];
+      await savePackHeaderCache();
     }
     // The cache is lazy-loaded. Load it before invalidating so a persisted entry cannot survive a
     // save merely because this process has not needed the cache yet.
@@ -7543,116 +7319,111 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
     },
   );
-  const readMods = async (
+  /**
+   * Fills `appData.packsData` with the packs `readMods` named, for the main-process readers that still look packs up
+   * there (flows, the viewer, the serializer; until T4/T5). Rust analyses the packs and sends what the renderer shows of
+   * them, so nothing is computed here.
+   */
+  const fillPacksData = async (
     mods: Mod[],
-    skipParsingTables = true,
-    skipCollisionCheck = true,
-    readScripts = false,
-    readLocs = false,
-    tablesToRead?: string[],
-    filesToRead?: string[],
-    emitToMainWindow = true,
+    skipParsingTables: boolean,
+    scope: { game: SupportedGames; scanRunId: number; dataFolder: string | undefined },
+    legacyAnalysis: boolean,
   ) => {
+    const isCurrent = () =>
+      appData.currentGame === scope.game &&
+      appData.scanRunId === scope.scanRunId &&
+      appData.gamesToGameFolderPaths[scope.game]?.dataFolder === scope.dataFolder;
+    if (!isCurrent()) return;
     if (!skipParsingTables) {
       appData.packsData = appData.packsData.filter((pack) => !mods.some((mod) => mod.path == pack.path));
     }
     for (const mod of mods) {
+      if (!isCurrent()) return;
       // Wait for a read of this mod already in flight before deciding. Skipping on it left the mod
       // out of packsData entirely when parsing was asked for, since the filter above has already
       // dropped it - a catalog built here would then be missing that mod altogether.
       if (!(await packReads.waitUntilFree(mod.path))) {
         console.log("readMods: waited too long for a read of", mod.path, "to end, reading it anyway");
       }
+      if (!isCurrent()) return;
       if (appData.packsData.every((pack) => pack.path != mod.path)) {
         console.log("READING " + mod.name);
-        if (!skipParsingTables && emitToMainWindow) mainWindow?.webContents.send("setCurrentlyReadingMod", mod.name);
+        if (legacyAnalysis && !skipParsingTables) mainWindow?.webContents.send("setCurrentlyReadingMod", mod.name);
         let newPack: Pack;
         try {
-          newPack = await readPackRegistered(mod.path, {
-            skipParsingTables,
-            readScripts,
-            tablesToRead,
-            filesToRead,
-            readLocs,
-          });
+          newPack = await readPackRegistered(mod.path, { skipParsingTables });
         } catch (error) {
           // One pack with a bad index must not stop the rest of the scan.
           console.error("readMods: skipping unreadable pack", mod.path, error);
-          if (!skipParsingTables && emitToMainWindow) mainWindow?.webContents.send("setLastModThatWasRead", mod.name);
+          if (legacyAnalysis && !skipParsingTables) mainWindow?.webContents.send("setLastModThatWasRead", mod.name);
           continue;
         }
-        if (!skipParsingTables && emitToMainWindow) mainWindow?.webContents.send("setLastModThatWasRead", mod.name);
+        if (!isCurrent()) return;
+        if (legacyAnalysis && !skipParsingTables) mainWindow?.webContents.send("setLastModThatWasRead", mod.name);
         if (appData.packsData.every((pack) => pack.path != mod.path)) {
-          appendPacksData(newPack, mod, emitToMainWindow);
+          // Rust owns the pack-read flags and overwrite/outdated analyses. This call only keeps
+          // the full Pack object available to the remaining Electron consumers until T4/T5.
+          await appendPacksData(newPack, undefined, true, legacyAnalysis);
         }
-        if (!skipCollisionCheck) {
-          appendCollisions(newPack);
+        if (!skipParsingTables) {
+          await appendCollisions(newPack);
         }
       }
     }
-    if (!skipCollisionCheck) {
+    if (!skipParsingTables && isCurrent()) {
       mainWindow?.webContents.send("setPackCollisions", {
         packFileCollisions: appData.compatData.packFileCollisions,
         packTableCollisions: appData.compatData.packTableCollisions,
       } as PackCollisions);
     }
   };
-  let lastReadModsReceived = [];
   ipcMain.on(
     "readMods",
-    async (
-      event,
-      mods: Mod[],
-      skipCollisionCheck = true,
-      canUseCustomizableCache = true,
-      customizableModsHash?: string,
-    ) => {
-      let modsToRead = mods;
-      if (canUseCustomizableCache) {
-        const nativeCommands = packMetadataNative.commands();
-        if (nativeCommands) {
-          try {
-            const current = await nativeCommands.customizableModsCacheCurrent({
-              userDataPath: packMetadataNative.userDataPath(),
-              paths: mods.map((mod) => mod.path),
-            });
-            const currentByPath = new Map(current.map((item) => [item.path, item.current]));
-            modsToRead = mods.filter((mod) => currentByPath.get(mod.path) !== true);
-            if (modsToRead.length === 0) {
-              console.log("Skipping readMods, all are current in the customizable mods cache!");
-              if (customizableModsHash !== hash(appData.customizableMods))
-                mainWindow?.webContents.send("setCustomizableMods", appData.customizableMods);
-              return;
-            }
-          } catch (error) {
-            console.error("Could not check native customizable mods cache freshness:", error);
-            modsToRead = mods;
-          }
-        } else {
-          const customizableModsCache = await loadCustomizableModsCache();
-          const customizableModsCachePaths = Object.keys(customizableModsCache);
-          const modsNotInCustomizableCache = mods.filter((mod) => !customizableModsCachePaths.includes(mod.path));
-          if (modsNotInCustomizableCache.length == 0) {
-            console.log("Skipping readMods, all are already in the customizable mods cache!");
-            if (customizableModsHash != hash(appData.customizableMods)) {
-              console.log("Skipping setCustomizableMods in readMods, hash is the same!");
-              mainWindow?.webContents.send("setCustomizableMods", appData.customizableMods);
-            }
-            return;
-          }
-          modsToRead = modsNotInCustomizableCache;
-        }
+    async (event, mods: Mod[], skipCollisionCheck = true, canUseCustomizableCache = true) => {
+      const scope = {
+        game: appData.currentGame,
+        scanRunId: appData.scanRunId,
+        dataFolder: appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder,
+      };
+      let pathsToRead: string[];
+      const hasNativeReadMods = packMetadataNative.commands() !== undefined;
+      try {
+        pathsToRead = hasNativeReadMods
+          ? await createMainCommands().appReadMods({
+              mods: mods.map(({ name, path, lastChanged, lastChangedLocal }) => ({ name, path, lastChanged, lastChangedLocal })),
+              skipCollisionCheck,
+              canUseCustomizableCache,
+            })
+          : mods.map((mod) => mod.path);
+      } catch (error) {
+        console.error("readMods failed:", error);
+        return;
       }
-      if (lastReadModsReceived.length != mods.length) {
-        console.log(
-          "READ MODS RECEIVED",
-          mods.map((mod) => mod.name),
-        );
-        lastReadModsReceived = [...mods];
+      if (
+        appData.currentGame !== scope.game ||
+        appData.scanRunId !== scope.scanRunId ||
+        appData.gamesToGameFolderPaths[scope.game]?.dataFolder !== scope.dataFolder
+      ) {
+        return;
       }
-      readMods(modsToRead, skipCollisionCheck, skipCollisionCheck);
+      const wanted = new Set(pathsToRead);
+      // The renderer's hash of its customizable mods is no longer needed: Rust remembers what it sent.
+      fillPacksData(
+        mods.filter((mod) => wanted.has(mod.path)),
+        skipCollisionCheck,
+        scope,
+        !hasNativeReadMods,
+      );
     },
   );
+  ipcMain.on("getCustomizableMods", async (_event, modPaths: string[], tables: string[]) => {
+    try {
+      await createMainCommands().appGetCustomizableMods({ paths: modPaths, tables });
+    } catch (error) {
+      console.error("getCustomizableMods failed:", error);
+    }
+  });
   /**
    * Replays every open pack to a viewer that has just come up. The renderer activates whichever pack
    * it hears about last, so the active one is sent last and the title it produces stays true.
@@ -8573,7 +8344,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           continue;
         }
       }
-      appendPacksData(newPack, mod);
+      await appendPacksData(newPack, mod);
     }
   };
   const getDBsForGameStartOptions = async (mods: Mod[], startGameOptions: StartGameOptions) => {

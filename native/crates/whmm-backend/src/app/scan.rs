@@ -46,7 +46,7 @@ pub(super) fn is_workshop(mod_: &JsonObject) -> bool {
 }
 
 /// `parseInt` of a decimal string: the leading digits, or 0.
-fn js_parse_int(value: &str) -> f64 {
+pub(super) fn js_parse_int(value: &str) -> f64 {
     let trimmed = value.trim_start();
     let digits: String = trimmed.chars().take_while(char::is_ascii_digit).collect();
     digits.parse().unwrap_or(0.0)
@@ -307,7 +307,10 @@ impl AppState {
         }
         let game_owned = game.to_owned();
         let updates = self.clone();
-        tokio::spawn(async move { updates.fetch_game_updates(&game_owned).await });
+        tokio::spawn(async move {
+            updates.fetch_game_updates(&game_owned).await;
+            updates.acceptance_read_mods().await;
+        });
         // The saves of this game (once per game; the TypeScript tail used to start it).
         let saves = self.clone();
         let saves_game = game.to_owned();

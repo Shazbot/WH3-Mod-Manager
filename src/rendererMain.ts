@@ -139,7 +139,7 @@ const saveConfig = (appState: AppState) => {
 
   if (enabledMods.length != appState.currentPreset.mods.length && lastReadModsSignature !== readModsSignature) {
     lastReadModsSignature = readModsSignature;
-    window.api?.readMods(enabledMods, true, true, customizableModsHash);
+    window.api?.readMods(enabledMods, true, true);
   }
 };
 
@@ -345,7 +345,6 @@ window.api?.setPacksDataRead((event, packPaths: string[]) => {
 
   const appState = store.getState().app;
   const presetMods = appState.currentPreset.mods;
-  const customizableMods = appState.customizableMods;
   const enabledMods = getEnabledMods(presetMods, appState.alwaysEnabledModNames, appState.canDisableAlwaysEnabledMods);
   const customizableTables = [
     "units_to_groupings_military_permissions_tables",
@@ -356,7 +355,6 @@ window.api?.setPacksDataRead((event, packPaths: string[]) => {
   window.api?.getCustomizableMods(
     enabledMods.map((mod) => mod.path),
     customizableTables,
-    hash(customizableMods),
   );
 });
 

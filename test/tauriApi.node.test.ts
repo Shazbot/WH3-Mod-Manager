@@ -121,6 +121,15 @@ describe("tauri handshake members (listen barrier)", () => {
   it("implements the event members as listeners on the channel the renderer expects", () => {
     const { api } = makeHandshake();
     for (const name of Object.keys(WINDOW_CHANNEL_MEMBERS)) expect(() => api[name](vi.fn())).not.toThrow();
+    expect(WINDOW_CHANNEL_MEMBERS).toMatchObject({
+      modsPopulated: "modsPopulated",
+      setPacksDataRead: "setPacksDataRead",
+      setOverwrittenDataPackedFiles: "setOverwrittenDataPackedFiles",
+      setOutdatedPackFiles: "setOutdatedPackFiles",
+      setCustomizableMods: "setCustomizableMods",
+      setCurrentlyReadingMod: "setCurrentlyReadingMod",
+      setLastModThatWasRead: "setLastModThatWasRead",
+    });
   });
 });
 
@@ -153,6 +162,19 @@ describe("tauri config and game members", () => {
     api.sendApiExists();
     api.readAppConfig();
     await vi.waitFor(() => expect(order).toEqual(["sendApiExists", "readAppConfig"]));
+  });
+
+  it("routes readMods and customizable discovery through the shared Rust commands", async () => {
+    const appReadMods = vi.fn(async () => []);
+    const appGetCustomizableMods = vi.fn(async () => null);
+    const { api } = make({ appReadMods, appGetCustomizableMods });
+    const mods = [{ path: "C:\\mods\\one.pack", name: "One", lastChanged: 1, lastChangedLocal: 2 }];
+    api.readMods(mods, true, true);
+    api.getCustomizableMods([mods[0].path], ["units_tables"]);
+    await vi.waitFor(() => {
+      expect(appReadMods).toHaveBeenCalledWith(mods, true, true);
+      expect(appGetCustomizableMods).toHaveBeenCalledWith([mods[0].path], ["units_tables"]);
+    });
   });
 
   it("sends the settings of a save with the mod lists, as JSON text in the renderer's key order", async () => {

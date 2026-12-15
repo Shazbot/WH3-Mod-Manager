@@ -519,7 +519,6 @@ const ModRows = memo((props: ModRowsProps) => {
     window.api?.getCustomizableMods(
       enabledMods.map((mod) => mod.path),
       customizableTables,
-      hash(customizableMods),
     );
   }, [enabledMods, customizableMods]);
 

@@ -149,6 +149,7 @@ impl AppState {
         });
         if clear_packs {
             self.saves.forget_watched_game();
+            self.analysis.forget_all();
         }
         self.hooks.run(&self.sink, "gameActivating", json!({ "game": game, "clearPacks": clear_packs })).await;
     }

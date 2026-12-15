@@ -4906,6 +4906,7 @@ dependencies = [
  "log",
  "notify",
  "rayon",
+ "regress",
  "reqwest 0.12.28",
  "scraper",
  "semver",

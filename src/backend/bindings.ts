@@ -410,6 +410,11 @@ export type AppControlSetStateArgs = {
 	enabledModCount: number,
 };
 
+export type AppCustomizableModsArgs = {
+	paths: string[],
+	tables: string[],
+};
+
 export type AppEnabledArgs = {
 	enabled: boolean,
 };
@@ -458,6 +463,12 @@ export type AppPathsArgs = {
 
 export type AppPrefixArgs = {
 	prefix: string,
+};
+
+export type AppReadModsArgs = {
+	mods: ReadModArg[],
+	skipCollisionCheck: boolean,
+	canUseCustomizableCache: boolean,
 };
 
 export type AppRecentPackArgs = {
@@ -3528,6 +3539,14 @@ export type ProtocolPlan = {
 	packages: ProtocolPackage[],
 };
 
+/**  What `readMods` needs of a renderer `Mod`. */
+export type ReadModArg = {
+	path: string,
+	name?: string,
+	lastChanged?: number | null,
+	lastChangedLocal?: number | null,
+};
+
 export type RegionSlot = {
 	campaign: string,
 	region: string,
@@ -6197,6 +6216,8 @@ export const COMMAND_NAMES = [
   "app_discover_game_folders",
   "app_fetch_mod_data",
   "app_flush_config_writes",
+  "app_forget_pack",
+  "app_get_customizable_mods",
   "app_get_data_folder",
   "app_hook_done",
   "app_list_mods",
@@ -6205,6 +6226,7 @@ export const COMMAND_NAMES = [
   "app_pack_found",
   "app_packs_in_save",
   "app_read_config",
+  "app_read_mods",
   "app_renderer_main_mounted",
   "app_request_game_change",
   "app_request_language_change",
@@ -6485,6 +6507,8 @@ export interface Commands {
   appDiscoverGameFolders(args: AppGameArgs, requestId?: string): Promise<string>;
   appFetchModData(args: AppIdsArgs, requestId?: string): Promise<null>;
   appFlushConfigWrites(args: AppNoArgs, requestId?: string): Promise<null>;
+  appForgetPack(args: AppPathArgs, requestId?: string): Promise<null>;
+  appGetCustomizableMods(args: AppCustomizableModsArgs, requestId?: string): Promise<null>;
   appGetDataFolder(args: AppNoArgs, requestId?: string): Promise<string | null>;
   appHookDone(args: AppHookDoneArgs, requestId?: string): Promise<null>;
   appListMods(args: AppNoArgs, requestId?: string): Promise<string>;
@@ -6493,6 +6517,7 @@ export interface Commands {
   appPackFound(args: AppPathArgs, requestId?: string): Promise<null>;
   appPacksInSave(args: AppSaveNameArgs, requestId?: string): Promise<string[]>;
   appReadConfig(args: AppNoArgs, requestId?: string): Promise<null>;
+  appReadMods(args: AppReadModsArgs, requestId?: string): Promise<string[]>;
   appRendererMainMounted(args: AppNoArgs, requestId?: string): Promise<null>;
   appRequestGameChange(args: AppGameChangeArgs, requestId?: string): Promise<null>;
   appRequestLanguageChange(args: AppLanguageArgs, requestId?: string): Promise<null>;
@@ -6779,6 +6804,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_fetch_mod_data", JSON.stringify(args), requestId)) as null,
   appFlushConfigWrites: async (args, requestId) =>
     JSON.parse(await transport("app_flush_config_writes", JSON.stringify(args), requestId)) as null,
+  appForgetPack: async (args, requestId) =>
+    JSON.parse(await transport("app_forget_pack", JSON.stringify(args), requestId)) as null,
+  appGetCustomizableMods: async (args, requestId) =>
+    JSON.parse(await transport("app_get_customizable_mods", JSON.stringify(args), requestId)) as null,
   appGetDataFolder: async (args, requestId) =>
     JSON.parse(await transport("app_get_data_folder", JSON.stringify(args), requestId)) as string | null,
   appHookDone: async (args, requestId) =>
@@ -6795,6 +6824,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_packs_in_save", JSON.stringify(args), requestId)) as string[],
   appReadConfig: async (args, requestId) =>
     JSON.parse(await transport("app_read_config", JSON.stringify(args), requestId)) as null,
+  appReadMods: async (args, requestId) =>
+    JSON.parse(await transport("app_read_mods", JSON.stringify(args), requestId)) as string[],
   appRendererMainMounted: async (args, requestId) =>
     JSON.parse(await transport("app_renderer_main_mounted", JSON.stringify(args), requestId)) as null,
   appRequestGameChange: async (args, requestId) =>

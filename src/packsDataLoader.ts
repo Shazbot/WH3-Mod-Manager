@@ -20,6 +20,7 @@ import { parseLiveDBTablePath } from "./utility/packFileHelpers";
 import { createPackReadRegistry } from "./utility/packReadRegistry";
 import Trie, { type KeyedLookup } from "./utility/trie";
 import { openMainVanillaLocReader } from "./vanillaLocCache/main";
+import { packMetadataNative } from "./utility/packMetadataNative";
 
 export const appendCollisions = async (newPack: Pack) => {
   while (!appData.compatData) {
@@ -39,14 +40,32 @@ export const appendCollisions = async (newPack: Pack) => {
   }
 };
 const isLiveDBPackedFileName = (packedFileName: string) => parseLiveDBTablePath(packedFileName) != undefined;
-export const appendPacksData = (newPack: Pack, mod?: Mod, emitToMainWindow = true) => {
+export const appendPacksData = async (newPack: Pack, mod?: Mod, emitToMainWindow = true, analyze = true) => {
   const existingPack = appData.packsData.find((pack) => pack.path == newPack.path);
   console.log("appendPacksData: appending", newPack.name);
   if (!existingPack) {
+    const nativeCommands = analyze && emitToMainWindow ? packMetadataNative.commands() : undefined;
+    let didNativeAnalysis = false;
+    if (nativeCommands) {
+      try {
+        await nativeCommands.appReadMods({
+          mods: [{ name: mod?.name ?? newPack.name, path: newPack.path, lastChanged: mod?.lastChanged, lastChangedLocal: mod?.lastChangedLocal }],
+          skipCollisionCheck: true,
+          canUseCustomizableCache: false,
+        });
+        didNativeAnalysis = true;
+      } catch (error) {
+        console.warn("Could not analyze an appended pack in Rust:", newPack.path, error);
+      }
+    }
     appData.packsData.push(newPack);
-    if (emitToMainWindow) {
+    if (analyze && emitToMainWindow && !didNativeAnalysis) {
       windows.mainWindow?.webContents.send("setPacksDataRead", [newPack.path]);
     }
+    if (!analyze) return;
+    // Rust owns these maps in addon-enabled runs. Keep the former TypeScript work only as the
+    // explicit addon-off compatibility path; non-emitting reads stay local as they did before.
+    if (didNativeAnalysis) return;
     const candidateFileNames = newPack.packedFiles
       .map((packedFile) => packedFile.name)
       .filter((packedFileName) => isLiveDBPackedFileName(packedFileName) || packedFileName.endsWith(".lua"));
@@ -306,7 +325,7 @@ export const readModsByPath = async (
       windows.mainWindow?.webContents.send("setLastModThatWasRead", modPath);
     }
     // if (appData.packsData.every((pack) => pack.path != modPath)) {
-    appendPacksData(newPack, undefined, emitToMainWindow);
+    await appendPacksData(newPack, undefined, emitToMainWindow);
     // }
     if (!skipCollisionCheck) {
       appendCollisions(newPack);

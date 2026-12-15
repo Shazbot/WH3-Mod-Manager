@@ -223,9 +223,6 @@ const sourcePinPrivateClosures = () => {
     "const readPackHeaderCached = async (path: string)",
     "entry.size === stat.size",
     "const getPackSignatureCached = async (",
-    'ipcMain.on(\n    "getCustomizableMods"',
-    "const tablesForMatching = tables.map((table) => `db\\\\${table}\\\\`)",
-    "if (hash(appData.customizableMods) == customizableModsHash)",
   ]) {
     expect(source).toContain(marker);
   }

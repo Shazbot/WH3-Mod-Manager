@@ -216,69 +216,18 @@ describe("S9 header and customizable cache closure source pins", () => {
     expect(invalidate).toContain("delete packHeaderCache[packPath]");
   });
 
-  it.each([
-    {
-      name: "tables-list-change",
-      golden: {
-        differenceId: "D-CUSTOMIZABLE-CACHE",
-        ts: {
-          previousPaths: ["old.pack"],
-          currentPaths: ["example.pack"],
-          cachedTables: ["db\\units\\"],
-          requestedTables: ["units", "effects"],
-          result: ["db\\units\\"],
-        },
-        expectedRust: ["db\\units\\", "db\\effects\\"],
-      },
-      sourceNeedle: "cacheEntry.customizableTables",
-    },
-    {
-      name: "empty-hit",
-      golden: {
-        differenceId: "D-CUSTOMIZABLE-CACHE",
-        ts: { cachedEmptyHit: { packPath: [] }, freshEmptyResult: {} },
-        expectedRust: { cachedEmptyHit: {}, freshEmptyResult: {} },
-      },
-      sourceNeedle: "if (foundTables.length > 0)",
-    },
-  ])("pins customizable-mod cache difference: $name", async ({ name, golden, sourceNeedle }) => {
-    verifyFixtureManifest(path.join(root, "manifest.json"));
+  it("keeps the Electron adapter limited to filling packsData while Rust owns customizable discovery", async () => {
     const handler = await readSource();
-    const customizable = sourceBlock(
-      handler,
-      'ipcMain.on(\n    "getCustomizableMods"',
-      'ipcMain.handle("getPackFilesList"',
-    );
-    assertOrRegenerateGolden(path.join(root, `customizable/${name}/golden.json`), golden);
-    expect(customizable).toContain(sourceNeedle);
-    expect(customizable).toContain("tables.map((table) => `db\\\\${table}\\\\`)");
-    expect(customizable).toContain("isPackedFlowName(packedFile.name)");
-    expect(customizable).toContain("firstPath.localeCompare(secondPath)");
-    expect(customizable).toContain("if (newPaths.length == 0)");
-    expect(customizable).toContain("appData.lastGetCustomizableMods = pathsWithPackedFiles");
-    expect(customizable).toContain("if (hash(appData.customizableMods) == customizableModsHash)");
-    expect(customizable).toContain('send("setCustomizableMods", appData.customizableMods)');
-    expect(handler).toContain("JSON.stringify(cache, null, 2)");
-  });
-
-  it("pins that a vanished mod throws during the initial metadata stat before the handler's read fallback", async () => {
-    const handler = await readSource();
-    const customizable = sourceBlock(
-      handler,
-      'ipcMain.on(\n    "getCustomizableMods"',
-      'ipcMain.handle("getPackFilesList"',
-    );
-    const golden = {
-      differenceId: "D-CUSTOMIZABLE-CACHE",
-      ts: { vanishedAfterList: "unhandled fsExtra.stat rejection" },
-      expectedRust: { vanishedAfterList: "skip missing pack and send current result" },
-    };
-    assertOrRegenerateGolden(path.join(root, "customizable/vanished-mod/golden.json"), golden);
-    expect(customizable).toContain("const stats = await fsExtra.stat(modPath)");
-    expect(customizable.indexOf("await fsExtra.stat(modPath)")).toBeLessThan(
-      customizable.indexOf("if (modPaths.length == 0)"),
-    );
-    expect(customizable).not.toMatch(/fsExtra\.stat\(modPath\)[\s\S]{0,80}catch/);
+    const readModsAdapter = sourceBlock(handler, "const fillPacksData =", 'ipcMain.on("getCustomizableMods"');
+    const customizableHandler = sourceBlock(handler, 'ipcMain.on("getCustomizableMods"', 'ipcMain.handle("getPackFilesList"');
+    expect(readModsAdapter).toContain("appReadMods({");
+    expect(readModsAdapter).toContain("await appendPacksData(newPack, undefined, true, legacyAnalysis)");
+    expect(readModsAdapter).not.toContain('"setOverwrittenDataPackedFiles"');
+    expect(readModsAdapter).not.toContain('"setOutdatedPackFiles"');
+    expect(customizableHandler).toContain("appGetCustomizableMods({ paths: modPaths, tables }");
+    const tauriSource = await fs.readFile(path.join(process.cwd(), "src/platform/tauriApi.ts"), "utf8");
+    for (const channel of ["setPacksDataRead", "setOverwrittenDataPackedFiles", "setOutdatedPackFiles", "setCustomizableMods"])
+      expect(tauriSource).toContain(`${channel}: "${channel}"`);
   });
 });
 

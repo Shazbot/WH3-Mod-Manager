@@ -639,6 +639,9 @@ impl AppState {
     /// `onPackDeleted`: takes the pack out of the list and tells the renderer. `from_content` is a Workshop pack that left
     /// the content folder: the link to it in the data folder goes too, when it points at the deleted pack.
     pub(crate) async fn pack_deleted(self: &Arc<Self>, path: &str, from_content: bool, scope: &Scope) {
+        // The pack's customizable entry, its cache record and its analysis go in both shells (TypeScript's hook below
+        // still drops its own caches).
+        self.forget_pack(path).await;
         self.hooks.run(&self.sink, "packInvalidate", json!({ "path": path })).await;
         if !self.scope_is_valid(scope) {
             return;

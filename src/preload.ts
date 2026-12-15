@@ -215,8 +215,8 @@ const api = {
   }> => ipcRenderer.invoke("searchVanillaPackFiles", packPath, query),
   saveConfig: (payload: ConfigSavePayload) => ipcRenderer.send("saveConfig", payload),
   readMods: debounce(
-    (mods: Mod[], skipCollisionCheck = true, canUseCustomizableCache = true, customizableModsHash?: string) =>
-      ipcRenderer.send("readMods", mods, skipCollisionCheck, canUseCustomizableCache, customizableModsHash),
+    (mods: Mod[], skipCollisionCheck = true, canUseCustomizableCache = true) =>
+      ipcRenderer.send("readMods", mods, skipCollisionCheck, canUseCustomizableCache),
     100,
   ),
   getUpdateData: () => ipcRenderer.invoke("getUpdateData"),
@@ -446,8 +446,7 @@ const api = {
     ipcRenderer.on("requestGameFolderPaths", callback),
   getAllModData: (ids: string[]) => ipcRenderer.send("getAllModData", ids),
   getCustomizableMods: debounce(
-    (modPaths: string[], tables: string[], customizableModsHash: string) =>
-      ipcRenderer.send("getCustomizableMods", modPaths, tables, customizableModsHash),
+    (modPaths: string[], tables: string[]) => ipcRenderer.send("getCustomizableMods", modPaths, tables),
     100,
   ),
   setCustomizableMods: (
