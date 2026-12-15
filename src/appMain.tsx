@@ -1,4 +1,4 @@
-import React, { StrictMode, useEffect, useRef, useState } from "react";
+import React, { StrictMode, useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
 import { ErrorBoundary } from "react-error-boundary";
@@ -15,7 +15,8 @@ import WorkshopOptimizerBackground from "./components/WorkshopOptimizerBackgroun
 import Wh3AssetHostDecisionModal from "./components/Wh3AssetHostDecisionModal";
 import VisualAssetCheckModal from "./components/VisualAssetCheckModal";
 
-import LocalizationContext, { staticTextIds, useLocalizations } from "./localizationContext";
+import LocalizationContext, { useLocalizations } from "./localizationContext";
+import { rendererStaticText } from "./rendererLocalization";
 import { useAppSelector } from "./hooks";
 
 function ErrorFallback({ error }: { error: Error }) {
@@ -34,15 +35,8 @@ const AppMain = React.memo(() => {
     window.api?.rendererMainMounted();
   }, []);
 
-  const [localization, setLocalization] = useState<Record<string, string>>({});
   const currentLanguage = useAppSelector((state) => state.app.currentLanguage);
-
-  useEffect(() => {
-    if (!currentLanguage) return;
-    window.api?.translateAllStatic(staticTextIds).then((translated) => {
-      setLocalization(translated);
-    });
-  }, [currentLanguage]);
+  const localization = React.useMemo(() => rendererStaticText(currentLanguage), [currentLanguage]);
 
   const scrollElement = useRef<HTMLDivElement>(null);
 

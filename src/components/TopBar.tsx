@@ -1,17 +1,58 @@
-import React, { memo, useEffect, useState } from "react";
+import React, { memo } from "react";
+import { VscChromeClose, VscChromeMaximize, VscChromeMinimize } from "react-icons/vsc";
 import { useAppSelector } from "../hooks";
 import appPackage from "../../package.json";
 import { gameToGameName } from "../supportedGames";
 import { getEnabledMods } from "../modsHelpers";
 
+import { rendererTranslator } from "../rendererLocalization";
+
 const managerNameAndVersion = `WH3 Mod Manager v${appPackage.version}`;
 
 const TopBarFrame = memo(({ title }: { title: string }) => {
+  const controls = window.whmmWindowControls;
   return (
     <>
       <div id="top-bar" draggable="true" className="h-[28px] bg-gray-700 w-full fixed top-0 flex items-center z-1000">
-        <img className="ml-1 h-[24px]" src={require("../assets/modmanager.ico")} />
-        <span className="ml-1 font-light text-sm text-slate-100">{title}</span>
+        {controls ? (
+          <div className="flex min-w-0 flex-1 items-center self-stretch" data-tauri-drag-region>
+            <img className="pointer-events-none ml-1 h-[24px]" src={require("../assets/modmanager.ico")} />
+            <span className="pointer-events-none ml-1 truncate font-light text-sm text-slate-100">{title}</span>
+          </div>
+        ) : (
+          <>
+            <img className="ml-1 h-[24px]" src={require("../assets/modmanager.ico")} />
+            <span className="ml-1 font-light text-sm text-slate-100">{title}</span>
+          </>
+        )}
+        {controls && (
+          <div className="flex h-full shrink-0 text-gray-400">
+            <button
+              type="button"
+              aria-label="Minimize"
+              onClick={controls.minimize}
+              className="grid w-11 place-items-center hover:bg-gray-600"
+            >
+              <VscChromeMinimize />
+            </button>
+            <button
+              type="button"
+              aria-label="Maximize or restore"
+              onClick={controls.toggleMaximize}
+              className="grid w-11 place-items-center hover:bg-gray-600"
+            >
+              <VscChromeMaximize />
+            </button>
+            <button
+              type="button"
+              aria-label="Close"
+              onClick={controls.close}
+              className="grid w-11 place-items-center hover:bg-red-600 hover:text-white"
+            >
+              <VscChromeClose />
+            </button>
+          </div>
+        )}
       </div>
       <div id="top-bar" className="h-[28px] w-full"></div>
     </>
@@ -27,25 +68,18 @@ const TopBarMain = memo(() => {
   const isAdmin = useAppSelector((state) => state.app.isAdmin);
   const currentGame = useAppSelector((state) => state.app.currentGame);
 
-  const [translated, setTranslated] = useState<Record<string, string>>({});
+  const currentLanguage = useAppSelector((state) => state.app.currentLanguage);
+  const translate = rendererTranslator(currentLanguage);
 
   const enabledMods = getEnabledMods(mods, alwaysEnabledModNames, canDisableAlwaysEnabledMods);
   const hiddenAndEnabledMods = enabledMods.filter((mod) => hiddenModNames.includes(mod.name));
   const isHardwareAccelerationDisabled = startArgs.some((arg) => arg == "-nogpu");
 
-  useEffect(() => {
-    const forTranslation = {
-      numModsEnabled: { count: enabledMods.length },
-      numModsHidden: { count: hiddenAndEnabledMods.length },
-    };
-    window.api?.translateAll(forTranslation).then((translated) => {
-      setTranslated(translated);
-    });
-  }, [enabledMods.length, hiddenAndEnabledMods.length]);
-
   const title =
-    `${managerNameAndVersion}: ${translated["numModsEnabled"]}` +
-    (hiddenAndEnabledMods.length > 0 ? ` (${translated["numModsHidden"]})` : "") +
+    `${managerNameAndVersion}: ${translate("numModsEnabled", { count: enabledMods.length })}` +
+    (hiddenAndEnabledMods.length > 0
+      ? ` (${translate("numModsHidden", { count: hiddenAndEnabledMods.length })})`
+      : "") +
     ` for ${gameToGameName[currentGame]}` +
     ((isHardwareAccelerationDisabled && " nogpu") || "") +
     ((isAdmin && " admin") || "");

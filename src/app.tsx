@@ -8,8 +8,9 @@ import TopBar from "./components/TopBar";
 import { Toasts } from "./components/Toasts";
 import LeftSidebar from "./components/LeftSidebar";
 import Main from "./components/Main";
-import { StrictMode, useRef, Suspense, useEffect } from "react";
-import LocalizationContext, { staticTextIds, useLocalizations } from "./localizationContext";
+import { StrictMode, useRef, Suspense } from "react";
+import LocalizationContext, { useLocalizations } from "./localizationContext";
+import { rendererStaticText } from "./rendererLocalization";
 import { useAppSelector } from "./hooks";
 
 // Lazy load heavy components.
@@ -35,15 +36,8 @@ function ErrorFallback({ error }: { error: Error }) {
 }
 
 const App = React.memo(() => {
-  const [localization, setLocalization] = React.useState<Record<string, string>>({});
   const currentLanguage = useAppSelector((state) => state.app.currentLanguage);
-
-  useEffect(() => {
-    if (!currentLanguage) return;
-    window.api?.translateAllStatic(staticTextIds).then((translated) => {
-      setLocalization(translated);
-    });
-  }, [currentLanguage]);
+  const localization = React.useMemo(() => rendererStaticText(currentLanguage), [currentLanguage]);
 
   const scrollElement = useRef<HTMLDivElement>(null);
 

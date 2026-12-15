@@ -4503,41 +4503,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
     return "";
   });
-  ipcMain.handle("translate", async (event, translationId: string, options?: Record<string, string | number>) => {
-    if (i18n.language != appData.currentLanguage) {
-      await i18n.changeLanguage(appData.currentLanguage);
-    }
-    return i18n.t(translationId, options);
-  });
-  ipcMain.handle(
-    "translateAll",
-    async (event, translationIdsWithOptions: Record<string, Record<string, string | number>>) => {
-      if (i18n.language != appData.currentLanguage) {
-        await i18n.changeLanguage(appData.currentLanguage);
-      }
-      const translated: Record<string, string> = {};
-      for (const id of Object.keys(translationIdsWithOptions)) {
-        translated[id] = i18n.t(id, translationIdsWithOptions[id]);
-      }
-      return translated;
-    },
-  );
-  ipcMain.handle("translateAllStatic", async (event, translationIds: Record<string, string | number>) => {
-    console.log("translateAllStatic handler, language is", i18n.language);
-    if (i18n.language != appData.currentLanguage) {
-      await i18n.changeLanguage(appData.currentLanguage);
-    }
-    const translated: Record<string, string> = {};
-    for (const id of Object.keys(translationIds)) {
-      const text = i18n.t(id);
-      // The renderer sends its bundled English strings. A key the main process has not loaded
-      // (the locale files are read once at startup) comes back as the key itself; show the English
-      // text instead of the raw key.
-      const fallback = translationIds[id];
-      translated[id] = text === id && typeof fallback === "string" ? fallback : text;
-    }
-    return translated;
-  });
   // The `compat_check` request of the check in flight, so a newer request can cancel it.
   let activeCompatCheckRequestId: string | undefined;
   ipcMain.on("getCompatData", async (event, mods: Mod[]) => {

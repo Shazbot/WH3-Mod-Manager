@@ -10,6 +10,8 @@
     "allow-app-send-api-exists",
     "allow-app-renderer-main-mounted",
     "allow-renderer-log",
+    "allow-app-open-path",
+    "allow-app-copy-path",
     "allow-smoke-ping",
     "allow-smoke-report",
     "allow-app-read-config",

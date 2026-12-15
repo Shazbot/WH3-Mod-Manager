@@ -221,12 +221,6 @@ const api = {
   ),
   getUpdateData: () => ipcRenderer.invoke("getUpdateData"),
   downloadAndInstallUpdate: (downloadURL: string) => ipcRenderer.invoke("downloadAndInstallUpdate", downloadURL),
-  translate: (translationId: string, options?: Record<string, string | number>) =>
-    ipcRenderer.invoke("translate", translationId, options),
-  translateAll: (translationIdsWithOptions: Record<string, Record<string, string | number>>) =>
-    ipcRenderer.invoke("translateAll", translationIdsWithOptions),
-  translateAllStatic: (translationIds: Record<string, string | number>) =>
-    ipcRenderer.invoke("translateAllStatic", translationIds),
   startCompressionAnalysis: (request: CompressionAnalysisRequest): Promise<CompressionAnalysisStartResponse> =>
     ipcRenderer.invoke("startCompressionAnalysis", request),
   compressPack: (request: CompressPackRequest): Promise<CompressPackResponse> =>
@@ -477,8 +471,6 @@ const api = {
   setLastModThatWasRead: (callback: (event: Electron.IpcRendererEvent, modName: string) => void) =>
     ipcRenderer.on("setLastModThatWasRead", callback),
 
-  setAvailableLanguages: (callback: (event: Electron.IpcRendererEvent, languages: string[]) => void) =>
-    ipcRenderer.on("setAvailableLanguages", callback),
   getSteamCollectionName: (url: string): Promise<string> => ipcRenderer.invoke("getSteamCollectionName", url),
   requestLanguageChange: (language: string) => ipcRenderer.send("requestLanguageChange", language),
   requestGameChange: (game: string, payload: ConfigSavePayload) => ipcRenderer.send("requestGameChange", game, payload),

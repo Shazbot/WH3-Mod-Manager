@@ -7,6 +7,11 @@ export {};
 
 declare global {
   interface Window {
+    whmmWindowControls?: {
+      minimize: () => void;
+      toggleMaximize: () => void;
+      close: () => void;
+    };
     api?: api;
   }
 
@@ -376,7 +381,7 @@ declare global {
      * is also what the single list and the Enabled Mods tab sort by, so the two panes sort separately.
      */
     enabledModsPaneSortingType: SortingType;
-    availableLanguages: string[];
+
     currentLanguage?: SupportedLanguages;
     currentLocalization: Record<string, string>;
     packDataOverwrites: Record<string, PackDataOverwrite[]>;

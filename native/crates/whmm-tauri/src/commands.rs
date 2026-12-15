@@ -69,6 +69,35 @@ pub fn renderer_log(backend: State<'_, Backend>, level: RendererLogLevel, messag
     backend.app().log_write_now(level.as_str(), &message);
 }
 
+pub(crate) async fn open_shell_target(backend: &Backend, kind: &str, target: &str) -> Result<(), String> {
+    #[derive(Deserialize)]
+    struct Outcome {
+        ok: bool,
+        error: Option<String>,
+    }
+    let args = serde_json::json!({ "kind": kind, "target": target }).to_string();
+    let result = backend.call("shell_open", &args, None).await.map_err(|error| error.message)?;
+    let result: Outcome = serde_json::from_str(&result).map_err(|error| error.to_string())?;
+    if result.ok {
+        Ok(())
+    } else {
+        Err(result.error.unwrap_or_else(|| "Could not open the requested target".to_owned()))
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_open_path(backend: State<'_, Backend>, path: String, reveal: bool) -> Result<(), String> {
+    open_shell_target(&backend, if reveal { "reveal" } else { "path" }, &path).await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn app_copy_path(app: AppHandle, path: String) -> Result<(), String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    app.clipboard().write_text(path).map_err(|error| error.to_string())
+}
+
 /// `sendApiExists`: the main renderer's listeners exist; sends the start-up facts and starts the game poll. Async so
 /// it runs on the tokio runtime (the poll task is spawned there, a sync command would run on the main thread).
 #[tauri::command]

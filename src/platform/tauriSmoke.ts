@@ -23,6 +23,7 @@ export interface SmokeDeps {
   pathname: string;
   /** Lets startup calls that follow the mount reach the placeholders before the list is read. */
   settle?: () => Promise<void>;
+  verifyShell?: () => Promise<void>;
 }
 
 export async function runSmoke(deps: SmokeDeps): Promise<void> {
@@ -43,6 +44,11 @@ export async function runSmoke(deps: SmokeDeps): Promise<void> {
     errors.push(`backend event: ${String(error)}`);
   }
   await deps.settle?.();
+  try {
+    await deps.verifyShell?.();
+  } catch (error) {
+    errors.push(`window shell: ${String(error)}`);
+  }
   await deps.report({
     pathname: deps.pathname,
     mounted: true,

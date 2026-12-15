@@ -5,6 +5,8 @@ const WEBVIEW_COMMANDS: &[&str] = &[
     "app_send_api_exists",
     "app_renderer_main_mounted",
     "renderer_log",
+    "app_open_path",
+    "app_copy_path",
     "smoke_ping",
     "smoke_report",
     "app_read_config",

@@ -1912,9 +1912,6 @@ const appSlice = createSlice({
     setDataModLastChangedLocal: (state: AppState, action: PayloadAction<number>) => {
       state.dataModLastChangedLocal = action.payload;
     },
-    setAvailableLanguages: (state: AppState, action: PayloadAction<string[]>) => {
-      state.availableLanguages = action.payload;
-    },
     setPackDataOverwrites: (state: AppState, action: PayloadAction<PackDataOverwritePayload>) => {
       const overwrite = action.payload;
       state.packDataOverwrites[overwrite.packName] = state.packDataOverwrites[overwrite.packName] || [];
@@ -2326,7 +2323,6 @@ export const {
   setCategoryColor,
   setModRowsSortingType,
   setEnabledModsPaneSortingType,
-  setAvailableLanguages,
   setPackDataOverwrites,
   removePackDataOverwrite,
   removeAllPackDataOverwrites,

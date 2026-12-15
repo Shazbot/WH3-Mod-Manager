@@ -54,6 +54,11 @@ export const WINDOW_CHANNEL_MEMBERS = {
   fromAppConfig: "fromAppConfig",
   failedReadingConfig: "failedReadingConfig",
   modsPopulated: "modsPopulated",
+  addMod: "addMod",
+  removeMod: "removeMod",
+  setPackHeaderData: "setPackHeaderData",
+  setModLoadOrderRules: "setModLoadOrderRules",
+  setDataModLastChangedLocal: "setDataModLastChangedLocal",
   importModsFromUsedMods: "importModsFromUsedMods",
   addToast: "addToast",
   setAppFolderPaths: "setAppFolderPaths",
@@ -78,6 +83,8 @@ export const WINDOW_CHANNEL_MEMBERS = {
 /** The Rust commands the Tauri build calls for the ported members (`tauriBindings.ts` has them all). */
 export interface TauriAppCommands {
   appSendApiExists(): Promise<unknown>;
+  appOpenPath(path: string, reveal: boolean): Promise<unknown>;
+  appCopyPath(path: string): Promise<unknown>;
   appReadConfig(): Promise<unknown>;
   appSaveConfig(payloadJson: string): Promise<unknown>;
   appRequestGameChange(game: string, payloadJson: string): Promise<unknown>;
@@ -226,6 +233,11 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     setSkillsViewOptions: send("setSkillsViewOptions", (commands, options: SkillsViewOptions) =>
       commands.appSetSkillsViewOptions(JSON.stringify(options)),
     ),
+    openFolderInExplorer: send("openFolderInExplorer", (commands, path: string) => commands.appOpenPath(path, true)),
+    openDirectoryInExplorer: send("openDirectoryInExplorer", (commands, path: string) => commands.appOpenPath(path, false)),
+    openPack: send("openPack", (commands, path: string) => commands.appOpenPath(path, false)),
+    putPathInClipboard: send("putPathInClipboard", (commands, path: string) => commands.appCopyPath(path)),
+    getPathForFile: () => "",
     getDataFolder: invoke("getDataFolder", async (commands) => (await commands.appGetDataFolder()) ?? undefined),
     readMods: debounce(send(
       "readMods",

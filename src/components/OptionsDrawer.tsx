@@ -1,3 +1,4 @@
+import { rendererLanguages } from "../rendererLocalization";
 import Select, { ActionMeta, OptionProps, SingleValue, SingleValueProps, components } from "react-select";
 import { hasEnabledMixer } from "../mixerStartpos/mixerPack";
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
@@ -196,7 +197,7 @@ const OptionsDrawer = memo(() => {
   const isDev = useAppSelector((state) => state.app.isDev);
   const isAdmin = useAppSelector((state) => state.app.isAdmin);
   const canCreateSymbolicLinks = useAppSelector((state) => state.app.canCreateSymbolicLinks);
-  const availableLanguages = useAppSelector((state) => state.app.availableLanguages);
+  const availableLanguages = rendererLanguages;
   const currentLanguage = useAppSelector((state) => state.app.currentLanguage);
   const currentGame = useAppSelector((state) => state.app.currentGame);
   const currentMods = useAppSelector((state) => state.app.currentPreset.mods);
@@ -570,18 +571,11 @@ const OptionsDrawer = memo(() => {
     [currentMods, ignoredMissingReqModNames],
   );
 
-  const availableLanguagesToOptionsSelector = createSelector(
-    (state: { app: AppState }) => state.app.availableLanguages,
-    (availableLanguages) =>
-      availableLanguages
-        .map((language) => {
-          return { value: language, label: ISO6391.getName(language) };
-        })
-        .toSorted((a, b) => {
-          return a.label.localeCompare(b.label);
-        }),
+  const languageOptions = useMemo(
+    () => rendererLanguages.map((value) => ({ value, label: ISO6391.getName(value) }))
+      .toSorted((a, b) => a.label.localeCompare(b.label)),
+    [],
   );
-  const languageOptions = useSelector(availableLanguagesToOptionsSelector);
 
   const availableGames = supportedGames.map((gameKey) => ({ value: gameKey, label: localized[gameKey] }) as OptionType);
 

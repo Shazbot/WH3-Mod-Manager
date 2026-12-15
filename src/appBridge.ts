@@ -3,11 +3,9 @@
 // webview commands (`src/platform/tauriShim.ts`). What is still sent from here is the shell's part (dialogs, window
 // closing).
 import { ipcMain, type IpcMainEvent } from "electron";
-import * as fs from "node:fs";
 import { applyAppStateDeltaJson, getAppStateMirrorVersion } from "./appStateMirror";
 import { syncAppStateMirror } from "./appStateSync";
 import { createMainCommands, getMainBackend } from "./backend/main";
-import { getLocaleDirectory } from "./configs/i18next.config";
 import { windows } from "./mainWindows";
 import { showOpenDialog } from "./openDialog";
 import type { SupportedGames } from "./supportedGames";
@@ -28,21 +26,6 @@ export const saveConfigToRust = (payload: ConfigSavePayload) => {
   applyAppStateDeltaJson(delta);
 };
 
-/** Sends what the Electron adapter still owns of the start-up facts: the languages of the main i18n folder (deleted with 1e). */
-const sendRemainingStartupEvents = () => {
-  const main = windows.mainWindow;
-  if (!main) return;
-  try {
-    const availableLocalizations = fs
-      .readdirSync(getLocaleDirectory(), { withFileTypes: true })
-      .filter((dirent) => dirent.isDirectory())
-      .map((dirent) => dirent.name);
-    main.webContents.send("setAvailableLanguages", availableLocalizations);
-  } catch {
-    // No locale folder: nothing to offer.
-  }
-};
-
 let registered = false;
 
 export const registerAppChannels = () => {
@@ -60,7 +43,7 @@ export const registerAppChannels = () => {
     }
   };
   ipcMain.on("sendApiExists", () => {
-    void run("sendApiExists", (commands) => commands.appSendApiExists({})).then(sendRemainingStartupEvents);
+    void run("sendApiExists", (commands) => commands.appSendApiExists({}));
   });
   ipcMain.on("rendererMainMounted", (event: IpcMainEvent) => {
     // Only the main window reports its mount; the other windows have no such handshake.

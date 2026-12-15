@@ -1,4 +1,4 @@
-import React, { StrictMode, Suspense, useEffect, useState } from "react";
+import React, { StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
 import { ErrorBoundary } from "react-error-boundary";
@@ -6,7 +6,8 @@ import { ErrorBoundary } from "react-error-boundary";
 import store from "./store";
 import TopBar from "./components/TopBar";
 import { Toasts } from "./components/Toasts";
-import LocalizationContext, { staticTextIds, useLocalizations } from "./localizationContext";
+import LocalizationContext, { useLocalizations } from "./localizationContext";
+import { rendererStaticText } from "./rendererLocalization";
 import { useAppSelector } from "./hooks";
 
 const SkillsViewer = React.lazy(() => import("./components/skillsViewer/SkillsViewer"));
@@ -29,15 +30,8 @@ function ErrorFallback({ error }: { error: Error }) {
 }
 
 const AppSkills = React.memo(() => {
-  const [localization, setLocalization] = useState<Record<string, string>>({});
   const currentLanguage = useAppSelector((state) => state.app.currentLanguage);
-
-  useEffect(() => {
-    if (!currentLanguage) return;
-    window.api?.translateAllStatic(staticTextIds).then((translated) => {
-      setLocalization(translated);
-    });
-  }, [currentLanguage]);
+  const localization = React.useMemo(() => rendererStaticText(currentLanguage), [currentLanguage]);
 
   return (
     <LocalizationContext.Provider value={localization}>

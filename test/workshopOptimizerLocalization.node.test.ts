@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import enTranslation from "../locales/en/translation.json";
 
 /**
- * The English file is the key list the renderer sends to the main process (`staticTextIds`) and the
+ * The English file is the renderer’s reference key list and the
  * source other languages fall back to, so a key used by the optimizer UI or main-process messages
  * that is missing there shows up as the raw key.
  */

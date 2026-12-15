@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-open-path"
+description = "Enables the app_open_path command without any pre-configured scope."
+commands.allow = ["app_open_path"]
+
+[[permission]]
+identifier = "deny-app-open-path"
+description = "Denies the app_open_path command without any pre-configured scope."
+commands.deny = ["app_open_path"]

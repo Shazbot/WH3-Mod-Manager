@@ -132,7 +132,6 @@ const initialState = {
   enabledModsPaneSortingType: SortingType.Ordered,
   importedMods: [],
   pendingUsedModsImport: undefined,
-  availableLanguages: ["en"],
   packDataOverwrites: {},
   modBeingCustomized: undefined,
   customizableMods: {},

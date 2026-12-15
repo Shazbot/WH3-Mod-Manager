@@ -122,6 +122,11 @@ describe("tauri handshake members (listen barrier)", () => {
     const { api } = makeHandshake();
     for (const name of Object.keys(WINDOW_CHANNEL_MEMBERS)) expect(() => api[name](vi.fn())).not.toThrow();
     expect(WINDOW_CHANNEL_MEMBERS).toMatchObject({
+      addMod: "addMod",
+      removeMod: "removeMod",
+      setPackHeaderData: "setPackHeaderData",
+      setModLoadOrderRules: "setModLoadOrderRules",
+      setDataModLastChangedLocal: "setDataModLastChangedLocal",
       modsPopulated: "modsPopulated",
       setPacksDataRead: "setPacksDataRead",
       setOverwrittenDataPackedFiles: "setOverwrittenDataPackedFiles",
@@ -162,6 +167,19 @@ describe("tauri config and game members", () => {
     api.sendApiExists();
     api.readAppConfig();
     await vi.waitFor(() => expect(order).toEqual(["sendApiExists", "readAppConfig"]));
+  });
+
+  it("routes shell actions with the correct path operation", async () => {
+    const appOpenPath = vi.fn(async () => undefined);
+    const appCopyPath = vi.fn(async () => undefined);
+    const { api } = make({ appOpenPath, appCopyPath });
+    api.openFolderInExplorer("pack");
+    api.openDirectoryInExplorer("folder");
+    api.openPack("pack");
+    api.putPathInClipboard("pack");
+    expect(api.getPathForFile({})).toBe("");
+    expect(appOpenPath.mock.calls).toEqual([["pack", true], ["folder", false], ["pack", false]]);
+    expect(appCopyPath).toHaveBeenCalledWith("pack");
   });
 
   it("routes readMods and customizable discovery through the shared Rust commands", async () => {
@@ -241,18 +259,18 @@ describe("tauri window.api shim", () => {
 
   it("rejects unported invokes with the standard message", async () => {
     const { api, unavailable } = makeApi();
-    await expect(api.translate("x")).rejects.toThrow(unavailableMessage("translate"));
-    expect(unavailable).toContain("invoke:translate");
+    await expect(api.getUpdateData()).rejects.toThrow(unavailableMessage("getUpdateData"));
+    expect(unavailable).toContain("invoke:getUpdateData");
     await expect(api.getDataFolder()).rejects.toThrow("getDataFolder is not available in the Tauri build yet");
   });
 
   it("warns once per unported send", () => {
     const { api, warn } = makeApi();
-    api.openPack("x");
-    api.openPack("y");
-    api.openFolderInExplorer("z");
+    api.deletePack("x");
+    api.deletePack("y");
+    api.fakeUpdatePack("z");
     expect(warn).toHaveBeenCalledTimes(2);
-    expect(warn).toHaveBeenCalledWith("openPack is not available in the Tauri build yet");
+    expect(warn).toHaveBeenCalledWith("deletePack is not available in the Tauri build yet");
   });
 
   it("registers nothing for on members and returns a no-op unsubscribe for subscribe members", () => {
@@ -303,7 +321,7 @@ describe("tauri smoke sequence", () => {
     ping: vi.fn(async () => null),
     pong: Promise.resolve(),
     report: vi.fn(async () => null),
-    unavailableMembers: () => ["invoke:translate"],
+    unavailableMembers: () => ["invoke:getUpdateData"],
     errors: () => [],
     handshakeEvents: () => ["setIsDev", "setStartArgs"],
     pathname: "/main_window/index.html",
@@ -317,7 +335,7 @@ describe("tauri smoke sequence", () => {
       mounted: true,
       appInfoOk: true,
       pongReceived: true,
-      unavailableMembers: ["invoke:translate"],
+      unavailableMembers: ["invoke:getUpdateData"],
       errors: [],
       handshakeEvents: ["setIsDev", "setStartArgs"],
     });

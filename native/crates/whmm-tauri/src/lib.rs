@@ -7,6 +7,7 @@ pub mod user_data;
 
 use std::sync::Arc;
 
+use tauri::webview::NewWindowResponse;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_specta::{collect_commands, ErrorHandlingMode};
 
@@ -30,6 +31,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_send_api_exists,
             commands::app_renderer_main_mounted,
             commands::renderer_log,
+            commands::app_open_path,
+            commands::app_copy_path,
             commands::app_read_config,
             commands::app_save_config,
             commands::app_request_game_change,
@@ -79,8 +82,23 @@ pub fn run() {
         std::process::exit(1);
     }
     let builder = specta_builder();
+    let mut window_state = tauri_plugin_window_state::Builder::default()
+        .with_filter(|label| label == MAIN_WINDOW)
+        .with_state_flags(tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::DECORATIONS);
+    if std::env::var_os("WHMM_USER_DATA").is_some() {
+        let path = user_data::resolve_current(tauri::is_dev()).join(".window-state.json");
+        window_state = window_state.with_filename(path.to_string_lossy());
+    }
     let result = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(window_state.build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init())
         // The `whmm` asset protocol (`http://whmm.localhost/<host>/<path>` in WebView2). One handler for every asset host.
         .register_asynchronous_uri_scheme_protocol("whmm", |context, request, responder| {
             let backend = context.app_handle().state::<whmm_backend::Backend>().inner().clone();
@@ -113,17 +131,32 @@ pub fn run() {
                 .map_err(|e| e.message)?;
             // `log` records (Rust code, plugins) go to the app log file, as electron-log's file transport did.
             whmm_backend::log_bridge::install(backend.app().log_sink(), log::LevelFilter::Info);
-            app.manage(backend);
+            app.manage(backend.clone());
             app.manage(user_data::UserDataDir(user_data));
 
             let mut window = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::App(MAIN_PAGE.into()))
                 .title("WH3 Mod Manager")
                 .inner_size(1280.0, 900.0)
-                .decorations(true)
+                .decorations(!cfg!(windows))
+                .on_new_window(move |url, _| {
+                    if matches!(url.scheme(), "http" | "https") {
+                        let backend = backend.clone();
+                        tauri::async_runtime::spawn(async move {
+                            if let Err(error) = commands::open_shell_target(&backend, "url", url.as_str()).await {
+                                log::warn!("Could not open external URL: {error}");
+                            }
+                        });
+                    }
+                    NewWindowResponse::Deny
+                })
                 .data_directory(webview_dir)
                 // HTML5 drag and drop (mod rows, node editor) needs Tauri's own drop handler off; native file
                 // drops are only wanted in the viewer window (audit section 5).
                 .disable_drag_drop_handler();
+            #[cfg(windows)]
+            if std::env::args().any(|arg| arg == "-nogpu") {
+                window = window.additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu");
+            }
             if !tauri::is_dev() {
                 window = window.initialization_script(NO_CONTEXT_MENU);
             }
@@ -151,7 +184,10 @@ mod tests {
 
     /// Generates the bindings next to the target dir and returns the text (LF).
     fn generate() -> String {
-        let out = std::env::temp_dir().join(format!("whmm-tauri-bindings-{}.ts", std::process::id()));
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static NEXT_OUTPUT: AtomicUsize = AtomicUsize::new(0);
+        let id = NEXT_OUTPUT.fetch_add(1, Ordering::Relaxed);
+        let out = std::env::temp_dir().join(format!("whmm-tauri-bindings-{}-{id}.ts", std::process::id()));
         specta_builder()
             .export(specta_typescript::Typescript::default().header("/* eslint-disable */"), &out)
             .expect("export bindings");
@@ -215,7 +251,7 @@ mod tests {
     fn capability_and_manifest_list_the_same_commands() {
         let build_rs = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("build.rs")).unwrap();
         let cap = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities/main.json")).unwrap();
-        for name in std::iter::once("app_info").chain(["renderer_log", "smoke_ping", "smoke_report"]).chain(["app_send_api_exists", "app_renderer_main_mounted", "app_read_config", "app_save_config", "app_request_game_change", "app_request_language_change", "app_sync_features_for_modders", "app_sync_modders_prefix", "app_sync_tree_display_modes", "app_set_skills_view_options", "app_get_data_folder", "app_read_mods", "app_get_customizable_mods", "app_request_saves", "app_get_packs_in_save", "app_get_list_of_packs_in_save", "app_custom_mod_folder_statuses", "app_update_custom_mod_sources", "app_select_content_folder", "app_select_game_folder"]) {
+        for name in std::iter::once("app_info").chain(["renderer_log", "smoke_ping", "smoke_report", "app_open_path", "app_copy_path"]).chain(["app_send_api_exists", "app_renderer_main_mounted", "app_read_config", "app_save_config", "app_request_game_change", "app_request_language_change", "app_sync_features_for_modders", "app_sync_modders_prefix", "app_sync_tree_display_modes", "app_set_skills_view_options", "app_get_data_folder", "app_read_mods", "app_get_customizable_mods", "app_request_saves", "app_get_packs_in_save", "app_get_list_of_packs_in_save", "app_custom_mod_folder_statuses", "app_update_custom_mod_sources", "app_select_content_folder", "app_select_game_folder"]) {
             assert!(build_rs.contains(&format!("\"{name}\"")), "build.rs misses {name}");
             let perm = format!("allow-{}", name.replace('_', "-"));
             assert!(cap.contains(&perm), "capability misses {perm}");

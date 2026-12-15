@@ -22,7 +22,6 @@ import {
   removeMod,
   requestGameFolderPaths,
   setAppFolderPaths,
-  setAvailableLanguages,
   setContentFolder,
   setCurrentGame,
   setCurrentLanguage,
@@ -360,10 +359,6 @@ window.api?.setPacksDataRead((event, packPaths: string[]) => {
 
 window.api?.setDataModLastChangedLocal((event, dataModLastChangedLocal: number) => {
   store.dispatch(setDataModLastChangedLocal(dataModLastChangedLocal));
-});
-
-window.api?.setAvailableLanguages((event, languages: string[]) => {
-  store.dispatch(setAvailableLanguages(languages));
 });
 
 window.api?.setCurrentLanguage((event, language: string) => {

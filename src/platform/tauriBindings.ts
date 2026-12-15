@@ -16,6 +16,8 @@ export const commands = {
 	appRendererMainMounted: (options?: InvokeOptions) => __TAURI_INVOKE<void>("app_renderer_main_mounted", undefined, options),
 	/**  Renderer log line into the app log file (`<userData>\logs\main.log`), like electron-log's renderer transport. */
 	rendererLog: (level: RendererLogLevel, message: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("renderer_log", { level, message }, options),
+	appOpenPath: (path: string, reveal: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_open_path", { path, reveal }, options),
+	appCopyPath: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_copy_path", { path }, options),
 	/**  `readAppConfig`. */
 	appReadConfig: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_read_config", undefined, options),
 	/**

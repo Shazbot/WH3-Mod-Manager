@@ -6,6 +6,7 @@
  * - the smoke hook (`WHMM_TAURI_SMOKE`), driven by the main window's `rendererMainMounted` call.
  * It never runs in the Electron build.
  */
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { listen } from "@tauri-apps/api/event";
 import { commands } from "./tauriBindings";
 import { createElectronRequire, createTauriApi } from "./tauriApi";
@@ -58,6 +59,34 @@ const listenersReady = async (): Promise<void> => {
 
 const onUnavailable = (name: string, kind: string) => unavailable.add(`${kind}:${name}`);
 
+const verifyWindowShell = async (platform: string) => {
+  if (window.open("about:blank", "_blank") !== null) throw new Error("The webview opened a popup");
+  if (platform !== "windows") return;
+  const appWindow = getCurrentWindow();
+  const button = (label: string) => {
+    const element = document.querySelector<HTMLButtonElement>(`#top-bar button[aria-label="${label}"]`);
+    if (!element) throw new Error(`Missing title bar button: ${label}`);
+    return element;
+  };
+  const waitFor = async (check: () => Promise<boolean>, action: string) => {
+    const deadline = Date.now() + 2000;
+    while (!(await check())) {
+      if (Date.now() >= deadline) throw new Error(`Window did not ${action}`);
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+  };
+  button("Close");
+  const maximize = button("Maximize or restore");
+  const wasMaximized = await appWindow.isMaximized();
+  maximize.click();
+  await waitFor(async () => (await appWindow.isMaximized()) !== wasMaximized, "toggle maximize");
+  maximize.click();
+  await waitFor(async () => (await appWindow.isMaximized()) === wasMaximized, "restore its prior size");
+  button("Minimize").click();
+  await waitFor(() => appWindow.isMinimized(), "minimize");
+  await appWindow.unminimize();
+};
+
 const smokeInfo = commands.appInfo().catch(() => undefined);
 let smokeStarted = false;
 const startSmoke = async () => {
@@ -81,6 +110,7 @@ const startSmoke = async () => {
     errors: () => errors.slice(0, 20),
     handshakeEvents: () => [...handshakeEvents],
     pathname: window.location.pathname,
+    verifyShell: () => verifyWindowShell(info.platform),
     settle: () => new Promise((resolve) => setTimeout(resolve, 1500)),
   });
 };
@@ -118,3 +148,12 @@ window.api = createTauriApi(
   },
 );
 (window as unknown as { require: unknown }).require = createElectronRequire(onUnavailable);
+
+if (navigator.userAgent.includes("Windows") && window.location.pathname.includes("/main_window")) {
+  const appWindow = getCurrentWindow();
+  window.whmmWindowControls = {
+    minimize: () => void appWindow.minimize().catch((error) => logRendererError(String(error))),
+    toggleMaximize: () => void appWindow.toggleMaximize().catch((error) => logRendererError(String(error))),
+    close: () => void appWindow.close().catch((error) => logRendererError(String(error))),
+  };
+}
