@@ -144,7 +144,7 @@ const configure = async (keepUserData = false) => {
     customModFolders: [],
     modSourceOrder: ["data", "workshop"],
   };
-  appData.allVanillaPackNames = new Set(allVanillaPackNames);
+  asWritable(appData).allVanillaPackNames = new Set(allVanillaPackNames);
   appData.packsData = [];
   const schema = await import("../../src/schema");
   await schema.initializeAllSchemaForGame("wh3");

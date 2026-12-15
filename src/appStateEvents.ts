@@ -18,12 +18,23 @@ export interface ConfigReadPayload {
   cleanUpWorkshopModStagingAfterGameExit: boolean;
   appFolderPaths: GameFolderPaths;
 }
-export interface ScanPayload {
+/** The TypeScript rest of a mod scan: Rust has published the mods and the pack headers of run `runId`. */
+export interface ScanTailPayload {
   game: string;
-  importMods?: string[] | null;
+  runId: number;
+  /** The mods the scan listed before the Workshop subscription filter (JSON), `null` when the listing failed. */
+  firstScan: string | null;
 }
 
-export type HookHandler = (payload: never) => void | Promise<void>;
+/** A Steam worker run for Rust: `args` are the `sub.js` arguments (app id, mode, mode arguments). */
+export interface SteamWorkerPayload {
+  game: string;
+  args: string[];
+}
+
+/** What a hook answers with (JSON-encoded for Rust); the hooks that return nothing answer `undefined`. */
+export type HookResult = unknown;
+export type HookHandler = (payload: never) => HookResult | Promise<HookResult>;
 let hookHandlers: Record<string, HookHandler> = {};
 
 /**
@@ -35,15 +46,16 @@ export const setAppHookHandlers = (handlers: Record<string, HookHandler>) => {
 };
 
 const runHook = async (request: { id: number; kind: string; payload: unknown }) => {
+  let result: HookResult;
   try {
     const handler = hookHandlers[request.kind];
-    if (handler) await (handler as (payload: unknown) => void | Promise<void>)(request.payload);
+    if (handler) result = await (handler as (payload: unknown) => HookResult | Promise<HookResult>)(request.payload);
     else console.warn(`No handler for the app hook ${request.kind}`);
   } catch (error) {
     console.error(`App hook ${request.kind} failed:`, error);
   } finally {
     await createMainCommands()
-      .appHookDone({ id: request.id })
+      .appHookDone({ id: request.id, result: result === undefined ? null : JSON.stringify(result) })
       .catch((error: unknown) => console.error("Could not answer an app hook:", error));
   }
 };
@@ -52,7 +64,7 @@ const runHook = async (request: { id: number; kind: string; payload: unknown }) 
 export const runAppHookForTest = async (kind: string, payload: unknown) => {
   const handler = hookHandlers[kind];
   if (!handler) throw new Error(`No handler for the app hook ${kind}`);
-  await (handler as (payload: unknown) => void | Promise<void>)(payload);
+  return (handler as (payload: unknown) => HookResult | Promise<HookResult>)(payload);
 };
 
 let wired = false;

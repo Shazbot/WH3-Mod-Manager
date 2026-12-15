@@ -26,6 +26,7 @@ import appData from "../../src/appData";
 import { executeFlowsForPack } from "../../src/launchFlows";
 import { writableAppData } from "../helpers/writableAppData";
 
+import { asWritable } from "../helpers/writableAppData";
 const packMocks = vi.hoisted(() => ({ readPack: vi.fn() }));
 const vanillaMocks = vi.hoisted(() => ({ readVanillaPackFromCache: vi.fn() }));
 
@@ -491,7 +492,7 @@ describe("Native Patch flow node", () => {
     const previousPacksData = appData.packsData;
     const previousAllMods = appData.allMods;
     appData.packsData = [];
-    appData.allMods = [{ name: "remote_templates.pack", path: templatePackPath, isDeleted: false } as any];
+    asWritable(appData).allMods = [{ name: "remote_templates.pack", path: templatePackPath, isDeleted: false } as any];
     try {
       const result = await executeNodeAction({
         nodeId: "patch",
@@ -513,7 +514,7 @@ describe("Native Patch flow node", () => {
       expect(packMocks.readPack).toHaveBeenCalledWith(templatePackPath, expect.any(Object));
     } finally {
       appData.packsData = previousPacksData;
-      appData.allMods = previousAllMods;
+      asWritable(appData).allMods = previousAllMods;
     }
   });
 

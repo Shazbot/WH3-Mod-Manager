@@ -122,7 +122,7 @@ impl AppState {
         });
     }
 
-    fn folders_of(&self, game: &str) -> JsonObject {
+    pub(crate) fn folders_of(&self, game: &str) -> JsonObject {
         self.read(|inner| inner.fields.get("gamesToGameFolderPaths").and_then(|all| all.get(game)).and_then(Json::as_obj).cloned().unwrap_or_default())
     }
 
@@ -150,8 +150,8 @@ impl AppState {
         self.hooks.run(&self.sink, "gameActivating", json!({ "game": game, "clearPacks": clear_packs })).await;
     }
 
-    async fn scan(self: &Arc<Self>, game: &str, import_mods: Option<Vec<String>>) {
-        self.hooks.run(&self.sink, "scan", json!({ "game": game, "importMods": import_mods })).await;
+    async fn scan(self: &Arc<Self>, _game: &str, import_mods: Option<Vec<String>>) {
+        self.scan_mods(import_mods).await;
     }
 
     fn last_activated(&self) -> u64 {
@@ -439,7 +439,7 @@ impl AppState {
 
     // ---- Saving the config -------------------------------------------------------------------------------------
 
-    /// `applyConfigSavePayloadToAppData` (the mod lists of the payload stay with the TypeScript scan until 1c).
+    /// `applyConfigSavePayloadToAppData` .
     fn apply_save_payload(&self, payload_game: &str, config: &JsonObject) {
         let vanilla = self.vanilla_names();
         self.txn(|tx| {
@@ -526,18 +526,36 @@ impl AppState {
         self.config_io.enqueue(self, to_write.to_json_string());
     }
 
-    fn parse_payload(payload_json: &str) -> Result<(String, JsonObject), String> {
+    fn parse_payload(payload_json: &str) -> Result<(String, JsonObject, Option<(Vec<Json>, Vec<Json>)>), String> {
         let payload = Json::parse(payload_json).map_err(|e| format!("invalid config payload: {e}"))?;
         let game = payload.get("currentGame").and_then(Json::as_str).ok_or("the config payload has no currentGame")?.to_owned();
         let config = payload.get("config").and_then(Json::as_obj).cloned().ok_or("the config payload has no config")?;
-        Ok((game, config))
+        let mods = payload.get("mods").and_then(Json::as_obj).map(|mods| {
+            let list = |key: &str| mods.get(key).and_then(Json::as_arr).cloned().unwrap_or_default();
+            (list("allMods"), list("currentPresetMods"))
+        });
+        Ok((game, config, mods))
+    }
+
+    /// `applyModLists`: the lists the renderer sends are the ones main works with (`allMods`, and the enabled mods of the
+    /// current preset with the always enabled ones).
+    fn apply_mod_lists(&self, config: &JsonObject, mods: Option<(Vec<Json>, Vec<Json>)>) {
+        let Some((all_mods, preset_mods)) = mods else { return };
+        let always = config.get("alwaysEnabledModNames").and_then(Json::as_arr).cloned().unwrap_or_default();
+        let can_disable = truthy(config.get("canDisableAlwaysEnabledMods"));
+        let enabled = config::enabled_mods(&preset_mods, &always, can_disable);
+        self.txn(|tx| {
+            tx.set("allMods", Json::Arr(all_mods));
+            tx.set("enabledMods", Json::Arr(enabled));
+        });
     }
 
     /// `saveConfig` (and the config half of `requestGameChange`): applies the payload to the state and queues the file
     /// write. Synchronous (no await), so the Electron adapter can keep the "applied before the next message" ordering.
     /// Returns every field that changed after `since`.
     pub(crate) fn save_config_sync(self: &Arc<Self>, payload_json: &str, since: u64) -> Result<AppStateDelta, String> {
-        let (game, config) = Self::parse_payload(payload_json)?;
+        let (game, config, mods) = Self::parse_payload(payload_json)?;
+        self.apply_mod_lists(&config, mods);
         self.apply_save_payload(&game, &config);
         self.write_app_config(&game, &config);
         Ok(self.changes_since(since))
@@ -545,7 +563,8 @@ impl AppState {
 
     pub(crate) async fn request_game_change(self: &Arc<Self>, game: &str, payload_json: &str) -> Result<(), String> {
         // Capture even a not-yet-debounced edit before leaving: the game slot is updated before its queued write.
-        let (payload_game, config) = Self::parse_payload(payload_json)?;
+        let (payload_game, config, mods) = Self::parse_payload(payload_json)?;
+        self.apply_mod_lists(&config, mods);
         self.apply_save_payload(&payload_game, &config);
         self.write_app_config(&payload_game, &config);
         self.switch_to_game(game).await;
@@ -629,9 +648,7 @@ impl AppState {
         })
     }
 
-    pub(crate) fn set_vanilla_pack_names(&self, names: Vec<String>) {
-        self.txn(|tx| tx.inner.all_vanilla_pack_names = names);
-    }
+
 
     // ---- Folder selection ----------------------------------------------------------------------------------------
 

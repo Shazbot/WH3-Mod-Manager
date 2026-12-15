@@ -98,6 +98,9 @@ window.addEventListener("unhandledrejection", (e) => {
   if (!message.includes("is not available in the Tauri build yet")) logRendererError(`unhandledrejection: ${message}`);
 });
 
+// Asset URLs (`assetUrl` in `assetUrls.ts`) point at the `whmm` protocol the Tauri shell registers; WebView2 reaches it here.
+(globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__ = "http://whmm.localhost";
+
 window.api = createTauriApi(
   {
     subscribeBackendEvents,

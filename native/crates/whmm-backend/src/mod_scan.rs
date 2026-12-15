@@ -80,8 +80,8 @@ pub struct ModScanRecord {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ModScanResult {
-    /// False means an entry name was not representable without changing it; TS should use its reference scanner.
-    pub supported: bool,
+    /// Entries left out because their names cannot be represented (lossy full paths); the rest of the scan is complete.
+    pub skipped_names: Vec<String>,
     /// Manifest tokens in file order, including non-pack tokens. The adapter applies the existing `.pack` filter.
     pub vanilla_pack_names: Vec<String>,
     pub records: Vec<ModScanRecord>,
@@ -172,23 +172,29 @@ enum Listing {
     Entries(Vec<Entry>),
     /// Starting or continuing the listing failed; entries read before the failure are discarded.
     Failed(io::Error),
-    Unrepresentable,
+    /// Some names cannot be represented without changing them: the entries that can be, and the lossy names of the others.
+    Partial(Vec<Entry>, Vec<String>),
 }
 
 fn collect_entries(items: io::Result<impl Iterator<Item = RawEntry>>) -> Listing {
     let mut entries = Vec::new();
+    let mut skipped = Vec::new();
     match items {
         Ok(items) => {
             for item in items {
                 match item {
                     Ok((name, kind)) => match name.into_string() {
                         Ok(name) => entries.push(Entry { name, kind }),
-                        Err(_) => return Listing::Unrepresentable,
+                        Err(name) => skipped.push(name.to_string_lossy().into_owned()),
                     },
                     Err(error) => return Listing::Failed(error),
                 }
             }
-            Listing::Entries(entries)
+            if skipped.is_empty() {
+                Listing::Entries(entries)
+            } else {
+                Listing::Partial(entries, skipped)
+            }
         }
         Err(error) => Listing::Failed(error),
     }
@@ -206,7 +212,6 @@ fn read_entries(path: &Path) -> Listing {
 
 #[derive(Debug)]
 enum Stop {
-    Unsupported,
     Error(String),
 }
 
@@ -214,12 +219,12 @@ fn entries(list: &(impl Fn(&Path) -> Listing + Sync), path: &Path, what: &str) -
     match list(path) {
         Listing::Entries(entries) => Ok(entries),
         Listing::Failed(error) => Err(Stop::Error(format!("Cannot scan {what}: {error}"))),
-        Listing::Unrepresentable => Err(Stop::Unsupported),
+        Listing::Partial(..) => unreachable!("scan_with folds partial listings"),
     }
 }
 
 /// Runs `work` on every item in parallel and returns the results in item order. Every item runs; the first failure
-/// IN ORDER decides the outcome (an error or `Unsupported`), exactly as the sequential loop it replaces did. The ordered
+/// IN ORDER decides the outcome (an error), exactly as the sequential loop it replaces did. The ordered
 /// collect below is deliberate: collecting the parallel iterator into a `Result` could return any of the failures.
 fn ordered_parallel<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> Result<R, Stop> + Sync) -> Result<Vec<R>, Stop> {
     let results: Vec<Result<R, Stop>> = items.par_iter().map(|item| work(item)).collect();
@@ -299,7 +304,7 @@ fn workshop_record(
             record.source_key = Some(folder_name);
             return Ok(record);
         }
-        Listing::Unrepresentable => return Err(Stop::Unsupported),
+        Listing::Partial(..) => unreachable!("scan_with folds partial listings"),
     };
     let find = |suffix: &str| files.iter().find(|file| file.name.ends_with(suffix));
     if let Some(pack) = find(".pack") {
@@ -369,7 +374,7 @@ fn add_custom_records(
         let children = match list(&parent) {
             Listing::Entries(children) => children,
             Listing::Failed(_) => return Ok(Vec::new()),
-            Listing::Unrepresentable => return Err(Stop::Unsupported),
+            Listing::Partial(..) => unreachable!("scan_with folds partial listings"),
         };
         Ok(children
             .iter()
@@ -402,7 +407,18 @@ fn js_first_token(line: &str) -> Option<String> {
     (!token.is_empty()).then_some(token)
 }
 
-fn scan_with(args: &ModScanArgs, list: &(impl Fn(&Path) -> Listing + Sync)) -> Result<ModScanResult, Stop> {
+fn scan_with(args: &ModScanArgs, listing: &(impl Fn(&Path) -> Listing + Sync)) -> Result<ModScanResult, Stop> {
+    // An entry whose name cannot be represented is left out (and reported); the rest of its folder is listed normally.
+    let skipped = std::sync::Mutex::new(Vec::<String>::new());
+    let list = |path: &Path| match listing(path) {
+        Listing::Partial(entries, names) => {
+            let mut skipped = skipped.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            skipped.extend(names.into_iter().map(|name| path.join(name).to_string_lossy().into_owned()));
+            Listing::Entries(entries)
+        }
+        other => other,
+    };
+    let list = &list;
     let vanilla_pack_names = manifest_names(
         Path::new(&args.game_path),
         &args.fallback_vanilla_pack_names,
@@ -416,13 +432,14 @@ fn scan_with(args: &ModScanArgs, list: &(impl Fn(&Path) -> Listing + Sync)) -> R
     for (folder_index, folder) in args.custom_folders.iter().enumerate() {
         add_custom_records(folder, folder_index as u32, list, &mut records)?;
     }
-    Ok(ModScanResult { supported: true, vanilla_pack_names, records })
+    let mut skipped_names = skipped.into_inner().unwrap_or_else(|poisoned| poisoned.into_inner());
+    skipped_names.sort();
+    Ok(ModScanResult { skipped_names, vanilla_pack_names, records })
 }
 
-fn scan_mods(args: &ModScanArgs) -> Result<ModScanResult, CommandError> {
+pub(crate) fn scan_mods(args: &ModScanArgs) -> Result<ModScanResult, CommandError> {
     match scan_with(args, &read_entries) {
         Ok(result) => Ok(result),
-        Err(Stop::Unsupported) => Ok(ModScanResult { supported: false, vanilla_pack_names: Vec::new(), records: Vec::new() }),
         Err(Stop::Error(message)) => Err(CommandError::internal(message)),
     }
 }
@@ -672,26 +689,29 @@ mod tests {
     }
 
     #[test]
-    fn an_unrepresentable_name_makes_the_whole_result_unsupported() {
+    fn an_unrepresentable_name_is_skipped_and_reported_and_the_rest_is_scanned() {
         let root = temp_dir("unrepresentable-injected");
         let args = args(&root);
         write(&Path::new(&args.data_path).join("a.pack"), "x");
         let list = |path: &Path| {
             if path == Path::new(&args.content_path) {
-                Listing::Unrepresentable
+                Listing::Partial(Vec::new(), vec!["bad".to_owned()])
             } else {
                 read_entries(path)
             }
         };
-        assert!(matches!(scan_with(&args, &list), Err(Stop::Unsupported)));
+        let partial = scan_with(&args, &list).unwrap();
+        assert_eq!(partial.skipped_names, [Path::new(&args.content_path).join("bad").to_string_lossy().into_owned()]);
+        // The data pack is still listed.
+        assert_eq!(names(&partial.records), ["a.pack"]);
         let result = scan(&args);
-        assert!(result.supported);
+        assert!(result.skipped_names.is_empty());
         fs::remove_dir_all(root).unwrap();
     }
 
     #[cfg(windows)]
     #[test]
-    fn an_unpaired_surrogate_name_makes_the_whole_result_unsupported() {
+    fn an_unpaired_surrogate_name_is_skipped_and_the_other_entries_are_listed() {
         use std::os::windows::ffi::OsStringExt;
         for place in ["data", "workshop-root", "workshop-child", "custom-root", "custom-child"] {
             let root = temp_dir(&format!("surrogate-{place}"));
@@ -713,8 +733,9 @@ mod tests {
                 fs::write(parent.join(&bad), "x").unwrap();
             }
             let result = scan(&args);
-            assert!(!result.supported, "{place}");
-            assert!(result.records.is_empty() && result.vanilla_pack_names.is_empty());
+            assert_eq!(result.skipped_names.len(), 1, "{place}");
+            assert!(result.skipped_names[0].starts_with(parent.to_string_lossy().as_ref()), "{place}");
+            assert!(result.records.iter().any(|record| record.name == "ok.pack"), "{place}");
             fs::remove_dir_all(root).unwrap();
         }
     }
@@ -779,7 +800,6 @@ mod tests {
         }
 
         let result = scan(&args);
-        assert!(result.supported);
         assert_eq!(result.vanilla_pack_names, ["base.pack", "second.pack"]);
         let actual: Vec<(String, Option<String>)> = result
             .records
@@ -874,7 +894,7 @@ mod tests {
             ordered_parallel(&items, |item| {
                 // The earlier failure is the slow one, so the later one is observed first.
                 let fail = |is_error: bool| -> Result<u64, Stop> {
-                    if is_error { Err(Stop::Error(format!("error at {item}"))) } else { Err(Stop::Unsupported) }
+                    if is_error { Err(Stop::Error(format!("error at {item}"))) } else { Ok(*item) }
                 };
                 if *item == first.0 {
                     std::thread::sleep(SLOW);
@@ -890,14 +910,12 @@ mod tests {
 
     #[test]
     fn the_first_failure_in_item_order_wins_even_when_it_finishes_last() {
-        // Error first, then Unsupported.
         assert!(matches!(failing_at((2, true), (9, false)), Err(Stop::Error(message)) if message == "error at 2"));
-        // Unsupported first, then Error.
-        assert!(matches!(failing_at((2, false), (9, true)), Err(Stop::Unsupported)));
+        assert!(matches!(failing_at((2, false), (9, true)), Err(Stop::Error(message)) if message == "error at 9"));
         // Two errors: the earlier item's message.
         assert!(matches!(failing_at((2, true), (9, true)), Err(Stop::Error(message)) if message == "error at 2"));
         // The same failures in the other speed order give the same answers.
-        assert!(matches!(failing_at((9, true), (2, false)), Err(Stop::Unsupported)));
+        assert!(matches!(failing_at((9, true), (2, false)), Err(Stop::Error(message)) if message == "error at 9"));
         assert!(matches!(failing_at((9, false), (2, true)), Err(Stop::Error(message)) if message == "error at 2"));
     }
 
@@ -967,7 +985,7 @@ mod tests {
     }
 
     #[test]
-    fn a_slow_early_unrepresentable_folder_still_decides_the_scan_and_group_order_decides_error_or_unsupported() {
+    fn a_slow_early_unrepresentable_folder_is_skipped_and_the_first_error_still_wins() {
         let root = temp_dir("parallel-failure-order");
         let args = args(&root);
         let content = Path::new(&args.content_path);
@@ -979,20 +997,26 @@ mod tests {
         let list = |path: &Path| {
             if path == slow {
                 std::thread::sleep(SLOW);
-                Listing::Unrepresentable
+                match read_entries(path) {
+                    Listing::Entries(entries) => Listing::Partial(entries, vec!["bad".to_owned()]),
+                    other => other,
+                }
             } else {
                 read_entries(path)
             }
         };
-        assert!(matches!(test_pool().install(|| scan_with(&args, &list)), Err(Stop::Unsupported)));
-        // An error in an earlier group (the data folder) wins over the unsupported Workshop folder; a later group's
-        // error (the custom folder) loses to it.
+        let slow_result = test_pool().install(|| scan_with(&args, &list)).unwrap();
+        assert_eq!(slow_result.skipped_names.len(), 1);
+        // The slow folder's own pack is still listed, with the other eleven.
+        assert_eq!(slow_result.records.iter().filter(|record| record.kind == ModScanKind::Workshop).count(), 12);
+        // An error in an earlier group (the data folder) is the one reported; a later group's error is reported when
+        // nothing earlier failed.
         let data = PathBuf::from(&args.data_path);
         let custom = PathBuf::from(&args.custom_folders[0].path);
         let earlier_error = |path: &Path| if path == data { failing_listing() } else { list(path) };
         assert!(matches!(test_pool().install(|| scan_with(&args, &earlier_error)), Err(Stop::Error(_))));
         let later_error = |path: &Path| if path == custom { failing_listing() } else { list(path) };
-        assert!(matches!(test_pool().install(|| scan_with(&args, &later_error)), Err(Stop::Unsupported)));
+        assert!(matches!(test_pool().install(|| scan_with(&args, &later_error)), Err(Stop::Error(_))));
         fs::remove_dir_all(root).unwrap();
     }
 }

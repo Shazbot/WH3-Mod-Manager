@@ -132,15 +132,68 @@ pub async fn app_add_recent_pack_path(ctx: CommandContext, args: AppRecentPackAr
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub struct AppNamesArgs {
-    pub names: Vec<String>,
+pub struct AppIdsArgs {
+    pub ids: Vec<String>,
 }
 
-/// Transitional (until the scan moves to Rust in 1c): the vanilla pack names the TypeScript scan found.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPathArgs {
+    pub path: String,
+}
+
+/// `getAllMods`: scans the current game; returns once the newest scan has finished.
 #[specta::specta]
-pub async fn app_set_vanilla_pack_names(ctx: CommandContext, args: AppNamesArgs) -> Result<(), CommandError> {
-    ctx.backend().app().set_vanilla_pack_names(args.names);
+pub async fn app_scan_mods(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+    ctx.backend().app().scan_mods().await;
     Ok(())
+}
+
+/// `getMods`: the current game's mods (JSON array), unfiltered and not published.
+#[specta::specta]
+pub async fn app_list_mods(ctx: CommandContext, _args: AppNoArgs) -> Result<String, CommandError> {
+    ctx.backend().app().list_mods().await
+}
+
+/// The mod (JSON) of one pack path, or null when none can be built.
+#[specta::specta]
+pub async fn app_build_mod(ctx: CommandContext, args: AppPathArgs) -> Result<Option<String>, CommandError> {
+    Ok(ctx.backend().app().build_mod(&args.path).await)
+}
+
+/// Adds a mod to the list, or refreshes the stats of the listed one (until the watchers move to Rust).
+#[specta::specta]
+pub async fn app_upsert_listed_mod(ctx: CommandContext, args: AppJsonArgs) -> Result<(), CommandError> {
+    ctx.backend().app().upsert_listed_mod(&args.json)
+}
+
+#[specta::specta]
+pub async fn app_remove_listed_mod(ctx: CommandContext, args: AppPathArgs) -> Result<(), CommandError> {
+    ctx.backend().app().remove_listed_mod(&args.path);
+    Ok(())
+}
+
+#[specta::specta]
+pub async fn app_set_enabled_mods(ctx: CommandContext, args: AppJsonArgs) -> Result<(), CommandError> {
+    ctx.backend().app().set_enabled_mods(&args.json)
+}
+
+#[specta::specta]
+pub async fn app_set_mod_load_order_rules(ctx: CommandContext, args: AppJsonArgs) -> Result<(), CommandError> {
+    ctx.backend().app().set_mod_load_order_rules(&args.json)
+}
+
+/// `getAllModData`: asks Steam about the Workshop mods and sends `setModData`.
+#[specta::specta]
+pub async fn app_fetch_mod_data(ctx: CommandContext, args: AppIdsArgs) -> Result<(), CommandError> {
+    ctx.backend().app().fetch_mod_data(args.ids);
+    Ok(())
+}
+
+/// The mime type of a mod thumbnail the asset protocol may serve, or null for any other path.
+#[specta::specta]
+pub async fn app_mod_thumbnail_mime(ctx: CommandContext, args: AppPathArgs) -> Result<Option<String>, CommandError> {
+    Ok(ctx.backend().app().mod_thumbnail_mime(&args.path).map(str::to_owned))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -239,12 +292,14 @@ pub async fn app_discover_game_folders(ctx: CommandContext, args: AppGameArgs) -
 #[serde(rename_all = "camelCase")]
 pub struct AppHookDoneArgs {
     pub id: f64,
+    /// What the hook answers with, as JSON text (the hooks that return something).
+    pub result: Option<String>,
 }
 
 /// TypeScript finished the `app_hook` request `id`.
 #[specta::specta]
 pub async fn app_hook_done(ctx: CommandContext, args: AppHookDoneArgs) -> Result<(), CommandError> {
-    ctx.backend().app().hook_done(args.id as u64);
+    ctx.backend().app().hook_done(args.id as u64, args.result);
     Ok(())
 }
 
@@ -382,7 +437,15 @@ pub fn commands() -> Vec<Command> {
         app_sync_tree_display_modes,
         app_set_skills_view_options,
         app_add_recent_pack_path,
-        app_set_vanilla_pack_names,
+        app_scan_mods,
+        app_list_mods,
+        app_build_mod,
+        app_upsert_listed_mod,
+        app_remove_listed_mod,
+        app_set_enabled_mods,
+        app_set_mod_load_order_rules,
+        app_fetch_mod_data,
+        app_mod_thumbnail_mime,
         app_set_content_folder,
         app_set_game_folder,
         app_update_custom_mod_sources,

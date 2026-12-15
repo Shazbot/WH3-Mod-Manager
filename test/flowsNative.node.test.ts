@@ -31,6 +31,7 @@ import {
 } from "../src/utility/flowsNative";
 import { writableAppData } from "./helpers/writableAppData";
 
+import { asWritable } from "./helpers/writableAppData";
 const env = process.env;
 const isAddonOn = () => getNativeBinding() !== undefined;
 
@@ -269,21 +270,21 @@ describe("buildManualGraphArgs", () => {
   beforeEach(() => {
     writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3 = { gamePath: "G", dataFolder: "G\\data", contentFolder: "C" };
-    appData.enabledMods = [{ name: "a.pack", path: "C\\a.pack", extra: 1 }] as never;
-    appData.allMods = [
+    asWritable(appData).enabledMods = [{ name: "a.pack", path: "C\\a.pack", extra: 1 }] as never;
+    asWritable(appData).allMods = [
       { name: "a.pack", path: "C\\a.pack" },
       { name: "b.pack", path: "C\\b.pack" },
     ] as never;
-    appData.allVanillaPackNames = new Set(["data.pack"]);
+    asWritable(appData).allVanillaPackNames = new Set(["data.pack"]);
     writableAppData().moddersPrefix = "pfx";
     DBNameToDBVersions.wh3.flows_native_test_tables = [];
   });
   afterEach(() => {
     writableAppData().currentGame = saved.currentGame;
     appData.gamesToGameFolderPaths.wh3 = saved.paths;
-    appData.enabledMods = saved.enabledMods;
-    appData.allMods = saved.allMods;
-    appData.allVanillaPackNames = saved.vanilla;
+    asWritable(appData).enabledMods = saved.enabledMods;
+    asWritable(appData).allMods = saved.allMods;
+    asWritable(appData).allVanillaPackNames = saved.vanilla;
     writableAppData().moddersPrefix = saved.prefix;
     if (saved.table) DBNameToDBVersions.wh3.flows_native_test_tables = saved.table;
     else delete DBNameToDBVersions.wh3.flows_native_test_tables;

@@ -15,6 +15,7 @@ import {
 import { assertOrRegenerateGolden, verifyFixtureManifest } from "./helpers/cacheParity/manifest";
 import writerInput from "./fixtures/cacheParity/wvfc/writer-merge/input.json";
 
+import { asWritable } from "./helpers/writableAppData";
 const electronState = vi.hoisted(() => ({
   userDataPath: "",
   decompressCount: 0,
@@ -64,7 +65,7 @@ describe("vanilla pack files cache", () => {
     root = await mkdtemp(path.join(tmpdir(), "whmm-vanilla-files-cache-"));
     electronState.userDataPath = root;
     appData.gamesToGameFolderPaths.wh3.dataFolder = root;
-    appData.allVanillaPackNames = new Set(["vanilla.pack", "new-vanilla.pack", "stale.pack"]);
+    asWritable(appData).allVanillaPackNames = new Set(["vanilla.pack", "new-vanilla.pack", "stale.pack"]);
   });
 
   afterEach(async () => {
@@ -76,7 +77,7 @@ describe("vanilla pack files cache", () => {
       if (originalDataFolder === undefined) delete wh3FolderPaths.dataFolder;
       else wh3FolderPaths.dataFolder = originalDataFolder;
     }
-    appData.allVanillaPackNames = originalVanillaPackNames;
+    asWritable(appData).allVanillaPackNames = originalVanillaPackNames;
     if (root) await rm(root, { recursive: true, force: true });
     electronState.userDataPath = "";
     electronState.nativeEnabled = false;

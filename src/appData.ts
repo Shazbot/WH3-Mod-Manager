@@ -41,6 +41,18 @@ export interface MirroredAppData {
   isCompatCheckingVanillaPacks: boolean;
   /** Never null once Rust initialised the state (it starts from the OS language). */
   currentLanguage?: SupportedLanguage;
+  /** The mods the last scan found (after the Workshop subscription filter), then the renderer's copy of them. */
+  allMods: Mod[];
+  /** The mods that load: the enabled ones of the renderer's preset, with the always enabled ones. */
+  enabledMods: Mod[];
+  /** Pack name -> the rules that pack ships inside itself, from the last mod scan. */
+  modLoadOrderRules: Record<string, LoadOrderRule[]>;
+  subscribedModIds: string[];
+  gameUpdates: GameUpdateData[];
+  /** The `.pack` names of the game's manifest. */
+  allVanillaPackNames: Set<string>;
+  /** The number of the newest mod scan; the TypeScript rest of a scan is current while it still is the newest. */
+  scanRunId: number;
 }
 
 type AppData = OwnedAppData & Readonly<MirroredAppData>;
@@ -72,19 +84,12 @@ interface OwnedAppData {
   deletedPackFilePaths: Record<string, string[]>;
   compatData: PackCollisions;
   vanillaPacks: Pack[];
-  allVanillaPackNames: Set<string>;
   overwrittenDataPackedFiles: Record<string, string[]>;
   outdatedPackFiles: Record<string, string[]>;
-  enabledMods: Mod[];
-  allMods: Mod[];
-  /** Pack name -> the rules that pack ships inside itself, from the last mod scan. */
-  modLoadOrderRules: Record<string, LoadOrderRule[]>;
   workshopStagingCleanupPending: boolean;
   workshopStagingCleanupGamePath?: string;
-  gameUpdates: GameUpdateData[];
   vanillaPacksDBFileNames: string[];
   waitForModIds: string[];
-  subscribedModIds: string[];
   /** Workshop ids waiting for their force resubscribe; re-resolved against the current game when replayed. */
   modsToResubscribeTo: { workshopId: string; game: string }[];
   isViewerReady: boolean;
@@ -154,6 +159,7 @@ const appData = {
   outdatedPackFiles: {},
   enabledMods: [],
   allMods: [],
+  scanRunId: 0,
   modLoadOrderRules: {},
   loadOrderRules: [],
   disabledModLoadOrderRules: [],

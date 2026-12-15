@@ -11,6 +11,7 @@ import { getVanillaPackIndex } from "../../src/vanillaPackIndex/store";
 import type { NewPackedFile } from "../../src/packFileTypes";
 import { writableAppData } from "../helpers/writableAppData";
 
+import { asWritable } from "../helpers/writableAppData";
 vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
@@ -43,8 +44,8 @@ const originalEnabledMods = appData.enabledMods;
 afterEach(async () => {
   writableAppData().currentGame = originalCurrentGame;
   appData.gamesToGameFolderPaths.wh3.dataFolder = originalDataFolder;
-  appData.allVanillaPackNames = originalVanillaPackNames;
-  appData.enabledMods = originalEnabledMods;
+  asWritable(appData).allVanillaPackNames = originalVanillaPackNames;
+  asWritable(appData).enabledMods = originalEnabledMods;
   if (dataFolder) {
     await rm(dataFolder, { recursive: true, force: true });
     dataFolder = undefined;
@@ -56,8 +57,8 @@ const setUpVanillaPack = async (contents: Array<{ name: string; text: string }>)
   dataFolder = await mkdtemp(path.join(tmpdir(), "whmm-vanilla-index-"));
   writableAppData().currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3.dataFolder = dataFolder;
-  appData.allVanillaPackNames = new Set(["variants.pack"]);
-  appData.enabledMods = [];
+  asWritable(appData).allVanillaPackNames = new Set(["variants.pack"]);
+  asWritable(appData).enabledMods = [];
 
   const packPath = path.join(dataFolder, "variants.pack");
   await writePack(

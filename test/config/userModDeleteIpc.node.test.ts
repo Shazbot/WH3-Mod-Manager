@@ -204,7 +204,7 @@ it("deletePack removes a listed pack in data or modding, and nothing else", asyn
   const ws = await write(path.join(app.folders.wh3.contentFolder, "123", "w.pack"));
   const unlisted = await write(path.join(dataFolder, "unlisted.pack"));
   const template = await toMod(a);
-  app.appData.allMods = [template, await toMod(b), await toMod(custom), await workshop(ws, "123")];
+  asWritable(app.appData).allMods = [template, await toMod(b), await toMod(custom), await workshop(ws, "123")];
   const targets = [a, b, custom, ws, unlisted, dataFolder, app.folders.wh3.gamePath];
   // Every target is checked to be inside the temp folder before any delete runs (the drive root is covered by the helper test).
   guard(...targets);
@@ -225,7 +225,7 @@ it("deletePack removes a listed pack in data or modding, and nothing else", asyn
 it("deletePack uses main's list: a pack from the previous game is refused after a switch", async () => {
   const app = await boot();
   const romePack = await write(path.join(app.folders.rome2.dataFolder, "r.pack"));
-  app.appData.allMods = [await toMod(romePack)];
+  asWritable(app.appData).allMods = [await toMod(romePack)];
   guard(romePack);
   await app.call("deletePack", await toMod(romePack));
   expect(await exists(romePack)).toBe(true);
@@ -237,7 +237,7 @@ it("deletePack refuses a folder named x.pack and a pack that changed since it wa
   const inner = await write(path.join(folderPack, "inner.txt"));
   const replaced = await write(path.join(app.folders.wh3.dataFolder, "r.pack"), "old");
   const listedReplaced = await toMod(replaced);
-  app.appData.allMods = [await toMod(folderPack), listedReplaced];
+  asWritable(app.appData).allMods = [await toMod(folderPack), listedReplaced];
   await fs.writeFile(replaced, "a much longer replacement");
   guard(folderPack, replaced);
   await app.call("deletePack", await toMod(folderPack));
@@ -253,7 +253,11 @@ it("unsubscribeToMod removes only <content>\\<numeric id>, never data, and refus
   const wsPack = await write(path.join(contentFolder, "1234567", "w.pack"));
   await write(path.join(contentFolder, "1234567", "extra.txt"));
   const neighbour = await write(path.join(contentFolder, "123456", "n.pack"));
-  app.appData.allMods = [await toMod(dataPack), await workshop(wsPack, "1234567"), await workshop(neighbour, "123456")];
+  asWritable(app.appData).allMods = [
+    await toMod(dataPack),
+    await workshop(wsPack, "1234567"),
+    await workshop(neighbour, "123456"),
+  ];
   guard(dataPack, wsPack, neighbour);
 
   // A mod "in data" with no Workshop id used to remove the whole data folder.
@@ -277,7 +281,7 @@ it("unsubscribeToMod removes only <content>\\<numeric id>, never data, and refus
 it("unsubscribeToMod still calls Steam for a non-numeric folder but leaves it, and logs why", async () => {
   const app = await boot();
   const pack = await write(path.join(app.folders.wh3.contentFolder, "my_manual_copy", "a.pack"));
-  app.appData.allMods = [await workshop(pack, "my_manual_copy")];
+  asWritable(app.appData).allMods = [await workshop(pack, "my_manual_copy")];
   guard(pack);
   await app.call("unsubscribeToMod", await workshop(pack, "my_manual_copy"));
   expect(forksOf("unsubscribe")).toHaveLength(1);
@@ -297,7 +301,7 @@ it("forceResubscribeMods resolves ids against the current game and drops other g
   const app = await boot();
   const romePack = await write(path.join(app.folders.rome2.contentFolder, "777", "r.pack"));
   const wsPack = await write(path.join(app.folders.wh3.contentFolder, "888", "w.pack"));
-  app.appData.allMods = [await workshop(wsPack, "888")];
+  asWritable(app.appData).allMods = [await workshop(wsPack, "888")];
   guard(romePack, wsPack);
   // The renderer names a mod of the other game (stale): nothing is unsubscribed or deleted.
   await app.call("forceResubscribeMods", [await workshop(romePack, "777")]);
@@ -358,7 +362,7 @@ it("updateMod builds the upload folder from main's mod and only for a numeric id
   const mod = await toMod(pack, { imgPath: image, tags: ["mod"] });
   const unlistedPack = await write(path.join(app.custom, "deep", "deeper", "x.pack"));
   const unlisted = await toMod(unlistedPack, { imgPath: image });
-  app.appData.allMods = [mod, unlisted];
+  asWritable(app.appData).allMods = [mod, unlisted];
   guard(pack, image, unlistedPack);
 
   // A non-numeric id, a pack main does not list and a listed pack outside the scanned folders all stop first.

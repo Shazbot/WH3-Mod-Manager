@@ -17,7 +17,7 @@ const HOOK_TIMEOUT: Duration = Duration::from_secs(900);
 pub(crate) struct Hooks {
     enabled: AtomicBool,
     next: AtomicU64,
-    pending: Mutex<HashMap<u64, oneshot::Sender<()>>>,
+    pending: Mutex<HashMap<u64, oneshot::Sender<Option<String>>>>,
 }
 
 impl Hooks {
@@ -31,23 +31,45 @@ impl Hooks {
 
     /// Emits the hook and waits for its answer. A no-op when hooks are off.
     pub(crate) async fn run(&self, sink: &Arc<dyn EventSink>, kind: &str, payload: serde_json::Value) {
+        self.run_result(sink, kind, payload, HOOK_TIMEOUT).await;
+    }
+
+    /// Like `run`, and returns what TypeScript answered (`None`: hooks off, no answer in time, or an empty answer).
+    pub(crate) async fn run_result(
+        &self,
+        sink: &Arc<dyn EventSink>,
+        kind: &str,
+        payload: serde_json::Value,
+        timeout: Duration,
+    ) -> Option<String> {
         if !self.is_enabled() {
-            return;
+            return None;
         }
         let id = self.next.fetch_add(1, Ordering::SeqCst) + 1;
         let (sender, receiver) = oneshot::channel();
         self.pending.lock().unwrap_or_else(|p| p.into_inner()).insert(id, sender);
         sink.emit("app_hook", serde_json::json!({ "id": id, "kind": kind, "payload": payload }).to_string());
-        if tokio::time::timeout(HOOK_TIMEOUT, receiver).await.is_err() {
-            self.pending.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
-            log::warn!("app hook {kind} was not answered within {} s", HOOK_TIMEOUT.as_secs());
+        match tokio::time::timeout(timeout, receiver).await {
+            Ok(Ok(result)) => result,
+            Ok(Err(_)) => None,
+            Err(_) => {
+                self.pending.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
+                log::warn!("app hook {kind} was not answered within {} s", timeout.as_secs());
+                None
+            }
         }
     }
 
     /// TypeScript finished hook `id`.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn done(&self, id: u64) {
+        self.done_with(id, None);
+    }
+
+    /// TypeScript finished hook `id` and has a result for it.
+    pub(crate) fn done_with(&self, id: u64, result: Option<String>) {
         if let Some(sender) = self.pending.lock().unwrap_or_else(|p| p.into_inner()).remove(&id) {
-            let _ = sender.send(());
+            let _ = sender.send(result);
         }
     }
 }

@@ -111,7 +111,7 @@ const load = async () => {
     customModFolders: [],
     modSourceOrder: ["data", "workshop"],
   };
-  appData.allVanillaPackNames = new Set(["db.pack"]);
+  asWritable(appData).allVanillaPackNames = new Set(["db.pack"]);
   const file = store.getVanillaPackIndexFilePath("wh3");
   /** The manifest size of the identity the file on disk holds. */
   const manifestSizeOnDisk = async () => {
@@ -211,7 +211,7 @@ describe.skipIf(!getNativeBinding())("resolveVanillaPackIndex", { timeout: 30_00
     );
 
     const { default: appData } = await import("../../src/appData");
-    appData.allVanillaPackNames = new Set(packNames);
+    asWritable(appData).allVanillaPackNames = new Set(packNames);
     const resolved = await store.resolveVanillaPackIndex(store.captureVanillaPackIndexRequest());
     expect(resolved.arg?.path).toBe(file);
 
@@ -454,9 +454,9 @@ describe.skipIf(!getNativeBinding())("resolveVanillaPackIndex", { timeout: 30_00
     expect((await store.resolveVanillaPackIndex(store.captureVanillaPackIndexRequest())).arg).toBeNull();
     await setManifest("db.pack\n");
     const { default: appData } = await import("../../src/appData");
-    appData.allVanillaPackNames = new Set();
+    asWritable(appData).allVanillaPackNames = new Set();
     expect((await store.resolveVanillaPackIndex(store.captureVanillaPackIndexRequest())).arg).toBeNull();
-    appData.allVanillaPackNames = new Set(["db.pack"]);
+    asWritable(appData).allVanillaPackNames = new Set(["db.pack"]);
     appData.gamesToGameFolderPaths.wh3 = undefined as never;
     expect((await store.resolveVanillaPackIndex(store.captureVanillaPackIndexRequest())).arg).toBeNull();
   });
@@ -504,7 +504,7 @@ describe.skipIf(!getNativeBinding())("resolveVanillaPackIndex", { timeout: 30_00
         customModFolders: [],
         modSourceOrder: ["data", "workshop"],
       };
-      appData.allVanillaPackNames = new Set(["db.pack"]);
+      asWritable(appData).allVanillaPackNames = new Set(["db.pack"]);
     };
     // before resolving starts: captured, then switched
     const request = store.captureVanillaPackIndexRequest();
@@ -532,7 +532,7 @@ describe.skipIf(!getNativeBinding())("resolveVanillaPackIndex", { timeout: 30_00
       customModFolders: [],
       modSourceOrder: ["data", "workshop"],
     };
-    appData.allVanillaPackNames = new Set(["zzz.pack"]);
+    asWritable(appData).allVanillaPackNames = new Set(["zzz.pack"]);
     release();
     const resolved = await pending;
     expect(resolved.arg).toMatchObject({ identity: { game: "wh3", dataFolder: dir }, path: file });

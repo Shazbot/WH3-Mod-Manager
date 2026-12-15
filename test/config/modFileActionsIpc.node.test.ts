@@ -10,6 +10,7 @@ import { writeRawPack } from "../../src/packCore";
 import { expectNativeNotRan, expectNativeRan, resetNativeRuns, watchNativeCommands } from "../helpers/expectNativeRan";
 import { bootRustAppState, registerAppChannelsForTest } from "../helpers/rustAppState";
 
+import { asWritable } from "../helpers/writableAppData";
 /**
  * The file-action IPC handlers of `src/ipcMainListeners.ts` that copy, link or back up packs: pinned as they are today
  * (audit s11/audit.md section 1), with real temp folders and a real fs. Only Electron, the Steam worker and the scan
@@ -436,7 +437,7 @@ describe("copyModToData", () => {
     const destination = await write(path.join(dataFolder, "m.pack"), "old bytes");
     const hardLink = path.join(ipc.root, "m-link.pack");
     await fs.link(destination, hardLink);
-    app.appData.allMods = [await customMod(source)];
+    asWritable(app.appData).allMods = [await customMod(source)];
     const before = await identity(destination);
     await app.call("copyModToData", source);
     expectNativeRan("copy");
@@ -451,7 +452,7 @@ describe("copyModToData", () => {
   it("does nothing without a data folder", async () => {
     const app = await boot();
     const source = await write(path.join(app.custom, "m.pack"));
-    app.appData.allMods = [await customMod(source)];
+    asWritable(app.appData).allMods = [await customMod(source)];
     app.appData.gamesToGameFolderPaths.wh3.dataFolder = "" as never;
     await app.call("copyModToData", source);
     expect(await exists(path.join(app.folders.wh3.dataFolder, "m.pack"))).toBe(false);
@@ -462,7 +463,7 @@ describe("copyModToData", () => {
   it("reports a listed pack that cannot be copied: a log line and one toast, no throw", async () => {
     const app = await boot();
     const gone = await write(path.join(app.custom, "gone.pack"));
-    app.appData.allMods = [await customMod(gone)];
+    asWritable(app.appData).allMods = [await customMod(gone)];
     await fs.rm(gone);
     await app.call("copyModToData", gone);
     expectNativeRan("copy");
@@ -478,7 +479,7 @@ describe("copyModToData", () => {
     const app = await boot();
     const listed = await write(path.join(app.custom, "listed.pack"));
     const unlisted = await write(path.join(ipc.root, "elsewhere", "unlisted.pack"), "not a mod");
-    app.appData.allMods = [await customMod(listed)];
+    asWritable(app.appData).allMods = [await customMod(listed)];
     await app.call("copyModToData", unlisted);
     expectNativeNotRan();
     expect(await exists(path.join(app.folders.wh3.dataFolder, "unlisted.pack"))).toBe(false);
@@ -491,7 +492,7 @@ describe("makePackBackup", () => {
   it("copies the pack to whmm_backups next to it as <name>-dd-MM-yyyy-HH-mm.pack, with its last-write time", async () => {
     const app = await boot();
     const source = await write(path.join(app.folders.wh3.dataFolder, "my.mod.pack"), "backup me");
-    app.appData.allMods = [await toMod(source)];
+    asWritable(app.appData).allMods = [await toMod(source)];
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 11, 7, 13, 45, 30));
     await app.call("makePackBackup", await toMod(source));
@@ -523,7 +524,7 @@ describe("makePackBackup", () => {
     const missing = path.join(app.folders.wh3.dataFolder, "gone.pack");
     const ghost = await toMod(await write(missing));
     await fs.rm(missing);
-    app.appData.allMods = [ghost];
+    asWritable(app.appData).allMods = [ghost];
     await app.call("makePackBackup", ghost);
     expectNativeRan("copy", "createDirectory");
     expect(ipc.sent).toEqual([]);
@@ -534,7 +535,7 @@ describe("makePackBackup", () => {
   it("refuses a path that is not a listed mod: nothing is written and the refusal is logged", async () => {
     const app = await boot();
     const unlisted = await write(path.join(ipc.root, "elsewhere", "unlisted.pack"), "not a mod");
-    app.appData.allMods = [await customMod(await write(path.join(app.custom, "listed.pack")))];
+    asWritable(app.appData).allMods = [await customMod(await write(path.join(app.custom, "listed.pack")))];
     await app.call("makePackBackup", await toMod(unlisted));
     expectNativeNotRan();
     expect(await exists(path.join(ipc.root, "elsewhere", "whmm_backups"))).toBe(false);
@@ -565,7 +566,7 @@ describe("fakeUpdatePack", () => {
     const modPath = await writePack(path.join(app.folders.wh3.dataFolder, "fake.pack"));
     const original = await fs.readFile(modPath);
     const originalMtime = await mtimeNs(modPath);
-    app.appData.allMods = [await toMod(modPath)];
+    asWritable(app.appData).allMods = [await toMod(modPath)];
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 11, 7, 13, 45, 30));
     await app.call("fakeUpdatePack", await toMod(modPath));
@@ -591,7 +592,7 @@ describe("fakeUpdatePack", () => {
   it("leaves the mod untouched, swallows the error and keeps only the backup when the pack cannot be read", async () => {
     const app = await boot();
     const modPath = await write(path.join(app.folders.wh3.dataFolder, "broken.pack"), "not a pack at all");
-    app.appData.allMods = [await toMod(modPath)];
+    asWritable(app.appData).allMods = [await toMod(modPath)];
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 11, 7, 13, 45, 30));
     await app.call("fakeUpdatePack", await toMod(modPath));
@@ -608,7 +609,7 @@ describe("fakeUpdatePack", () => {
     const app = await boot();
     const unlisted = await writePack(path.join(ipc.root, "elsewhere", "unlisted.pack"));
     const original = await fs.readFile(unlisted);
-    app.appData.allMods = [await customMod(await write(path.join(app.custom, "listed.pack")))];
+    asWritable(app.appData).allMods = [await customMod(await write(path.join(app.custom, "listed.pack")))];
     await app.call("fakeUpdatePack", await toMod(unlisted));
     expectNativeNotRan();
     expect(await exists(path.join(ipc.root, "elsewhere", "whmm_backups"))).toBe(false);
@@ -623,7 +624,7 @@ describe("updateMod", () => {
     const pack = await write(path.join(dataFolder, "u.pack"), "pack bytes");
     const image = await write(path.join(dataFolder, "u.png"), "png bytes");
     const mod = await toMod(pack, { imgPath: image });
-    app.appData.allMods = [mod];
+    asWritable(app.appData).allMods = [mod];
     return { pack, image, mod, folder: path.join(dataFolder, "whmm_uploads_12") };
   };
 
@@ -663,9 +664,9 @@ describe("updateMod", () => {
     await app.call("updateMod", { ...mod, imgPath: "" }, { workshopId: "12", tags: [] });
     // S11-1: the thumbnail checked is the listed mod's own, so a missing file is the listed mod's thumbnail here.
     const none = path.join(path.dirname(pack), "none.png");
-    app.appData.allMods = [{ ...mod, imgPath: none }];
+    asWritable(app.appData).allMods = [{ ...mod, imgPath: none }];
     await app.call("updateMod", { ...mod, imgPath: none }, { workshopId: "12" });
-    app.appData.allMods = [mod];
+    asWritable(app.appData).allMods = [mod];
     expectNativeRan("statKinds");
     await fs.writeFile(image, Buffer.alloc(1024 * 1024 + 1));
     await app.call("updateMod", mod, { workshopId: "12", tags: [] });
@@ -682,9 +683,16 @@ describe("updateMod", () => {
   it("accepts a thumbnail path a scan registered even when the listed mod keeps another one", async () => {
     const app = await boot();
     const { mod, folder } = await prepare(app);
-    const { registerModThumbnailPath } = await import("../../src/modThumbnailAssets");
     const registered = await write(path.join(app.custom, "shared.png"), "registered png");
-    registerModThumbnailPath(registered);
+    // A scan registers the thumbnails of the mods it lists in Rust; listing a mod with that image does the same here.
+    const { createMainCommands } = await import("../../src/backend/main");
+    await createMainCommands().appUpsertListedMod({
+      json: JSON.stringify({ name: "listed.pack", path: path.join(app.custom, "listed.pack"), imgPath: registered }),
+    });
+    expect(await createMainCommands().appModThumbnailMime({ path: registered })).toBe("image/png");
+    // The mirror took Rust's list (just the one listed mod); the test goes on with its own.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    asWritable(app.appData).allMods = [mod];
     await app.call("updateMod", { ...mod, imgPath: registered }, { workshopId: "12", tags: [] });
     await vi.waitFor(() => expect(forksOf("update")).toHaveLength(1));
     expectNativeRan("hardLink");
@@ -699,7 +707,7 @@ describe("updateMod", () => {
     // A thumbnail with the pack's own file name: the second link finds the name taken (EEXIST).
     const clash = await write(path.join(app.custom, "u.pack"), "thumbnail with the pack's name");
     const mod = await toMod(pack, { imgPath: clash });
-    app.appData.allMods = [mod];
+    asWritable(app.appData).allMods = [mod];
     await app.call("updateMod", mod, { workshopId: "12", tags: [] });
     await settle(200);
     expectNativeRan("createDirectory", "hardLink");
@@ -746,7 +754,7 @@ describe("copyModsToNewCustomFolder", () => {
     const first = await write(path.join(contentFolder, "1", "first.pack"), "first");
     const thumbnail = await write(path.join(contentFolder, "1", "preview.PNG"), "png");
     const second = await write(path.join(contentFolder, "2", "second.pack"), "second");
-    app.appData.allMods = [await workshop(first, "1", { imgPath: thumbnail }), await workshop(second, "2")];
+    asWritable(app.appData).allMods = [await workshop(first, "1", { imgPath: thumbnail }), await workshop(second, "2")];
     return { destination, first, second, thumbnail };
   };
 
@@ -950,7 +958,7 @@ describe("syncWorkshopModsToCustomFolder", () => {
     );
     const link = path.join(ipc.root, "custom-link.pack");
     await fs.link(customPack, link);
-    app.appData.allMods = [];
+    asWritable(app.appData).allMods = [];
     scannedMods = [
       await workshop(newer, "1", { imgPath: thumbnail }),
       await workshop(added, "2"),

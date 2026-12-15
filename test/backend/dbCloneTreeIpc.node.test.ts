@@ -512,7 +512,7 @@ describe.skipIf(!getNativeBinding())("DB Clone index confirmation through Electr
     const fx = await makeFixture();
     try {
       const { default: appData } = await import("../../src/appData");
-      appData.allVanillaPackNames = new Set(["db.pack", "extra.pack"]);
+      asWritable(appData).allVanillaPackNames = new Set(["db.pack", "extra.pack"]);
       await fs.writeFile(path.join(fx.dir, "manifest.txt"), "db.pack\nextra.pack\n");
       await writeRawPack(fx.source, [packed("a_tables", [["a1", "extra"]])], metadata);
       await writeRawPack(
@@ -541,7 +541,7 @@ describe.skipIf(!getNativeBinding())("DB Clone index confirmation through Electr
       expect(modelResults).toEqual(new Map([...models].map((name) => [name, true])));
       expect(sentPaths).toEqual(Array(7).fill(path.join(fx.dir, "vanilla-pack-index-wh3.bin")));
 
-      appData.allMods = [{ name: "fixture.pack", path: fx.source } as Mod];
+      asWritable(appData).allMods = [{ name: "fixture.pack", path: fx.source } as Mod];
       const search = (searchId: string) =>
         invoke("runGlobalSearch", {
           searchId,
@@ -684,7 +684,7 @@ describe.skipIf(!getNativeBinding())("campaign map index capture through Electro
       const fx = await makeFixture();
       try {
         const { default: appData } = await import("../../src/appData");
-        appData.allVanillaPackNames = new Set(["db.pack"]);
+        asWritable(appData).allVanillaPackNames = new Set(["db.pack"]);
         asWritable(appData).currentLanguage = "en";
         const mods = [{ name: "original.pack", path: path.join(fx.dir, "original.pack"), loadOrder: 1 }];
         const originalModPath = mods[0].path;
@@ -692,7 +692,7 @@ describe.skipIf(!getNativeBinding())("campaign map index capture through Electro
         await vi.waitFor(() => expect(resolveIndex).toHaveBeenCalledTimes(1));
         asWritable(appData).currentGame = "rome2";
         asWritable(appData).currentLanguage = "fr";
-        appData.allVanillaPackNames = new Set(["other.pack"]);
+        asWritable(appData).allVanillaPackNames = new Set(["other.pack"]);
         asWritable(appData).isUsingEnglishLocalizations = !appData.isUsingEnglishLocalizations;
         mods[0].path = path.join(fx.dir, "changed.pack");
         const index = {
@@ -813,14 +813,14 @@ describe.skipIf(!getNativeBinding())("degraded model handles through Electron IP
         const initialGame = appData.gamesToGameFolderPaths.wh3;
         const initialLanguage = "en";
         const initialEnglish = appData.isUsingEnglishLocalizations;
-        appData.allVanillaPackNames = initialPacks;
+        asWritable(appData).allVanillaPackNames = initialPacks;
         asWritable(appData).currentLanguage = initialLanguage;
-        appData.enabledMods = initialMods;
+        asWritable(appData).enabledMods = initialMods;
         switchGame = () => {
           asWritable(appData).currentGame = "rome2";
           asWritable(appData).currentLanguage = "fr";
           asWritable(appData).isUsingEnglishLocalizations = !initialEnglish;
-          appData.allVanillaPackNames = new Set(["other.pack"]);
+          asWritable(appData).allVanillaPackNames = new Set(["other.pack"]);
           enabledMod.path = path.join(fx.dir, "changed.pack");
           appData.gamesToGameFolderPaths.wh3 = { ...initialGame, dataFolder: path.join(fx.dir, "other") };
         };
@@ -828,7 +828,7 @@ describe.skipIf(!getNativeBinding())("degraded model handles through Electron IP
           asWritable(appData).currentGame = "wh3";
           asWritable(appData).currentLanguage = initialLanguage;
           asWritable(appData).isUsingEnglishLocalizations = initialEnglish;
-          appData.allVanillaPackNames = initialPacks;
+          asWritable(appData).allVanillaPackNames = initialPacks;
           enabledMod.path = originalModPath;
           appData.gamesToGameFolderPaths.wh3 = initialGame;
         };
@@ -981,7 +981,7 @@ describe.skipIf(!getNativeBinding())("global search index capture through Electr
     const fx = await makeFixture();
     try {
       const { default: appData } = await import("../../src/appData");
-      appData.allMods = [{ name: "fixture.pack", path: fx.source } as Mod];
+      asWritable(appData).allMods = [{ name: "fixture.pack", path: fx.source } as Mod];
       const result = Promise.resolve(
         state.handlers.get("runGlobalSearch")!(state.event, {
           searchId: "cancel-in-index",

@@ -219,7 +219,7 @@ describe("S9 cache reader parity fixtures", () => {
     electronState.userData = userData;
     asWritable(appData).currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3 = { ...previousGamePaths, dataFolder };
-    appData.allVanillaPackNames = new Set(["a.pack", "b.pack"]);
+    asWritable(appData).allVanillaPackNames = new Set(["a.pack", "b.pack"]);
     const makeEntry = async (packPath: string) => {
       const stats = await fs.stat(packPath);
       const indexed = readPackIndex(packPath, { game: "wh3" });
@@ -307,7 +307,7 @@ describe("S9 cache reader parity fixtures", () => {
       electronState.userData = previousUserData;
       asWritable(appData).currentGame = previousGame;
       appData.gamesToGameFolderPaths.wh3 = previousGamePaths;
-      appData.allVanillaPackNames = previousVanillaNames;
+      asWritable(appData).allVanillaPackNames = previousVanillaNames;
     }
   });
 

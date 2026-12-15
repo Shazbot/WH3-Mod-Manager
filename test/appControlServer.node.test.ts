@@ -12,6 +12,7 @@ import { notifyAppControlStateChanged } from "../src/appControl/stateChange";
 import { getNativeBinding } from "../src/native/loader";
 import { writableAppData } from "./helpers/writableAppData";
 
+import { asWritable } from "./helpers/writableAppData";
 // Adapter test: the real Rust server (through the native addon) with a fake Electron. The protocol gates, stop and
 // launch waits and transport are replayed in `native/crates/whmm-backend/src/app_control/tests/`.
 const electron = vi.hoisted(() => {
@@ -104,7 +105,7 @@ describe.skipIf(!getNativeBinding())("app control server adapter", () => {
     rendererRequests.length = 0;
     writableAppData().isAppControlEnabled = true;
     setAppStateMirrorForTest({ isWH3Running: false });
-    appData.enabledMods = [];
+    asWritable(appData).enabledMods = [];
     rendererReply = (request) => {
       const params = request.params as { validateOnly?: boolean };
       // A real launch makes the startGame handler report its outcome.
@@ -122,7 +123,7 @@ describe.skipIf(!getNativeBinding())("app control server adapter", () => {
 
   it("reports the state the adapter pushed", async () => {
     setAppStateMirrorForTest({ isWH3Running: true });
-    appData.enabledMods = [{ name: "a.pack" }, { name: "b.pack" }] as never;
+    asWritable(appData).enabledMods = [{ name: "a.pack" }, { name: "b.pack" }] as never;
     await pushState();
     expect(await send("status", {})).toMatchObject({
       ok: true,

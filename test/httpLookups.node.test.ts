@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { boundedHttpsRequest } from "../src/utility/boundedHttp";
 import { checkGithubAppUpdate, githubAppUpdateNative } from "../src/utility/githubAppUpdate";
-import { fetchGithubWh3PatchHistory, githubWh3Native } from "../src/utility/githubWh3PatchHistory";
 import { lookupSteamCollection, steamCollectionId, steamCollectionNative } from "../src/utility/steamCollectionLookup";
 
 const response = (body: string, status = 200, headers?: HeadersInit) => new Response(body, { status, headers });
@@ -130,14 +129,5 @@ describe("GitHub HTTP adapters", () => {
     const nodeFetch = vi.fn(fetchImpl);
     await expect(checkGithubAppUpdate("1.0.0", "win32", nodeFetch)).rejects.toBe(nativeError);
     expect(nodeFetch).not.toHaveBeenCalled();
-  });
-
-  it("validates patch-history data and dispatches native commands", async () => {
-    vi.spyOn(githubWh3Native, "commands").mockReturnValue(undefined);
-    await expect(fetchGithubWh3PatchHistory((async () => response("{}")) as typeof fetch)).rejects.toThrow("array");
-    const command = vi.fn().mockResolvedValue([{ timestamp: "1" }]);
-    vi.spyOn(githubWh3Native, "commands").mockReturnValue({ githubWh3PatchHistory: command });
-    await expect(fetchGithubWh3PatchHistory()).resolves.toEqual([{ timestamp: "1" }]);
-    expect(command).toHaveBeenCalledWith({});
   });
 });

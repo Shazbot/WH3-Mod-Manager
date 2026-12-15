@@ -13,6 +13,7 @@ import { serializeNodeConfigForExecution } from "../../src/nodeGraphExecutor";
 import { prepareNodeConfig } from "../../src/launchFlows";
 import { writableAppData } from "../helpers/writableAppData";
 
+import { asWritable } from "../helpers/writableAppData";
 const originalGame = appData.currentGame;
 const originalFolder = appData.gamesToGameFolderPaths.wh3.dataFolder;
 const originalEnabledMods = appData.enabledMods;
@@ -23,13 +24,13 @@ beforeEach(async () => {
   await writeFile(path.join(folder, "db.pack"), "");
   writableAppData().currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3.dataFolder = folder;
-  appData.enabledMods = [{ name: "mod.pack", path: path.join(folder, "mod.pack") } as Mod];
+  asWritable(appData).enabledMods = [{ name: "mod.pack", path: path.join(folder, "mod.pack") } as Mod];
 });
 
 afterEach(async () => {
   writableAppData().currentGame = originalGame;
   appData.gamesToGameFolderPaths.wh3.dataFolder = originalFolder;
-  appData.enabledMods = originalEnabledMods;
+  asWritable(appData).enabledMods = originalEnabledMods;
   await rm(folder, { recursive: true, force: true });
 });
 

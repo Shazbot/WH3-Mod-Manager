@@ -19,7 +19,7 @@ export const commands = {
 	/**  `readAppConfig`. */
 	appReadConfig: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_read_config", undefined, options),
 	/**
-	 *  `saveConfig`: `payload_json` is the renderer's `{ currentGame, config }` (without the mod lists), as JSON text so key
+	 *  `saveConfig`: `payload_json` is the renderer's `{ currentGame, config, mods }`, as JSON text so key
 	 *  order survives into `config.json`.
 	 */
 	appSaveConfig: (payloadJson: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_save_config", { payloadJson }, options),

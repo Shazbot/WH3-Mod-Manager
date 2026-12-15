@@ -142,7 +142,7 @@ fn materialize_with(
     }
 }
 
-fn materialize_legacy(args: LegacyWorkshopMaterializeArgs) -> Result<LegacyWorkshopMaterializeResult, CommandError> {
+pub(crate) fn materialize_legacy(args: LegacyWorkshopMaterializeArgs) -> Result<LegacyWorkshopMaterializeResult, CommandError> {
     if !safe_basename(&args.source_basename, false)
         || !args.source_basename.to_ascii_lowercase().ends_with("_legacy.bin")
         || args.destination_basename.len() <= 5
@@ -244,7 +244,7 @@ fn users(steam_root: &Path) -> Vec<String> {
         .collect()
 }
 
-fn read_subscriptions(steam_root: &Path, app_id: &str) -> SteamWorkshopSubscriptionsResult {
+pub(crate) fn read_subscriptions(steam_root: &Path, app_id: &str) -> SteamWorkshopSubscriptionsResult {
     let user_ids = users(steam_root);
     let mut subscriptions = Vec::new();
     let mut seen = HashSet::new();

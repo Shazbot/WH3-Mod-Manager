@@ -426,7 +426,7 @@ describe.skipIf(!enabled)("S11 benchmark (TypeScript baseline; rerun with the ad
       await fs.rm(path.join(app.folders.dataFolder, "whmm_backups"), { recursive: true, force: true });
       await fs.copyFile(pristine, modPath);
       const mod = await toMod(modPath, { isInData: true, sourceKind: "data" });
-      app.appData.allMods = [mod];
+      asWritable(app.appData).allMods = [mod];
       await noteDisk();
       const start = performance.now();
       await app.call("fakeUpdatePack", mod);

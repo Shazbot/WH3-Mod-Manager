@@ -430,6 +430,12 @@ export type AppGameChangeArgs = {
 
 export type AppHookDoneArgs = {
 	id: number | null,
+	/**  What the hook answers with, as JSON text (the hooks that return something). */
+	result: string | null,
+};
+
+export type AppIdsArgs = {
+	ids: string[],
 };
 
 export type AppJsonArgs = {
@@ -440,11 +446,11 @@ export type AppLanguageArgs = {
 	language: string,
 };
 
-export type AppNamesArgs = {
-	names: string[],
-};
-
 export type AppNoArgs = Record<string, never>;
+
+export type AppPathArgs = {
+	path: string,
+};
 
 export type AppPathsArgs = {
 	paths: string[],
@@ -2558,8 +2564,8 @@ export type ModScanRecord = {
 };
 
 export type ModScanResult = {
-	/**  False means an entry name was not representable without changing it; TS should use its reference scanner. */
-	supported: boolean,
+	/**  Entries left out because their names cannot be represented (lossy full paths); the rest of the scan is complete. */
+	skippedNames: string[],
 	/**  Manifest tokens in file order, including non-pack tokens. The adapter applies the existing `.pack` filter. */
 	vanillaPackNames: string[],
 	records: ModScanRecord[],
@@ -6173,6 +6179,7 @@ export const COMMAND_NAMES = [
   "ancillary_ability_tooltips",
   "app_add_custom_mod_folder",
   "app_add_recent_pack_path",
+  "app_build_mod",
   "app_changes_since",
   "app_config_game_folders",
   "app_control_after_game_exit_reply",
@@ -6183,24 +6190,31 @@ export const COMMAND_NAMES = [
   "app_control_set_state",
   "app_custom_mod_folder_statuses",
   "app_discover_game_folders",
+  "app_fetch_mod_data",
   "app_flush_config_writes",
   "app_get_data_folder",
   "app_hook_done",
+  "app_list_mods",
+  "app_mod_thumbnail_mime",
   "app_read_config",
+  "app_remove_listed_mod",
   "app_renderer_main_mounted",
   "app_request_game_change",
   "app_request_language_change",
+  "app_scan_mods",
   "app_send_api_exists",
   "app_set_content_folder",
+  "app_set_enabled_mods",
   "app_set_game_folder",
+  "app_set_mod_load_order_rules",
   "app_set_skills_view_options",
-  "app_set_vanilla_pack_names",
   "app_steam_apps_folder",
   "app_sync_features_for_modders",
   "app_sync_modders_prefix",
   "app_sync_tree_display_modes",
   "app_test_boot",
   "app_update_custom_mod_sources",
+  "app_upsert_listed_mod",
   "app_validate_custom_mod_folders",
   "asset_editor_open",
   "asset_host_animation_catalog",
@@ -6448,6 +6462,7 @@ export interface Commands {
   ancillaryAbilityTooltips(args: AncillaryAbilityTooltipsArgs, requestId?: string): Promise<AncillaryAbilityTooltips>;
   appAddCustomModFolder(args: AppAddCustomFolderArgs, requestId?: string): Promise<string>;
   appAddRecentPackPath(args: AppRecentPackArgs, requestId?: string): Promise<boolean>;
+  appBuildMod(args: AppPathArgs, requestId?: string): Promise<string | null>;
   appChangesSince(args: AppSinceArgs, requestId?: string): Promise<string>;
   appConfigGameFolders(args: AppConfigFoldersArgs, requestId?: string): Promise<string | null>;
   appControlAfterGameExitReply(args: AppControlAfterGameExitReplyArgs, requestId?: string): Promise<AppControlMatched>;
@@ -6458,24 +6473,31 @@ export interface Commands {
   appControlSetState(args: AppControlSetStateArgs, requestId?: string): Promise<AppControlEmptyResult>;
   appCustomModFolderStatuses(args: AppPathsArgs, requestId?: string): Promise<string>;
   appDiscoverGameFolders(args: AppGameArgs, requestId?: string): Promise<string>;
+  appFetchModData(args: AppIdsArgs, requestId?: string): Promise<null>;
   appFlushConfigWrites(args: AppNoArgs, requestId?: string): Promise<null>;
   appGetDataFolder(args: AppNoArgs, requestId?: string): Promise<string | null>;
   appHookDone(args: AppHookDoneArgs, requestId?: string): Promise<null>;
+  appListMods(args: AppNoArgs, requestId?: string): Promise<string>;
+  appModThumbnailMime(args: AppPathArgs, requestId?: string): Promise<string | null>;
   appReadConfig(args: AppNoArgs, requestId?: string): Promise<null>;
+  appRemoveListedMod(args: AppPathArgs, requestId?: string): Promise<null>;
   appRendererMainMounted(args: AppNoArgs, requestId?: string): Promise<null>;
   appRequestGameChange(args: AppGameChangeArgs, requestId?: string): Promise<null>;
   appRequestLanguageChange(args: AppLanguageArgs, requestId?: string): Promise<null>;
+  appScanMods(args: AppNoArgs, requestId?: string): Promise<null>;
   appSendApiExists(args: AppNoArgs, requestId?: string): Promise<null>;
   appSetContentFolder(args: AppFolderArgs, requestId?: string): Promise<null>;
+  appSetEnabledMods(args: AppJsonArgs, requestId?: string): Promise<null>;
   appSetGameFolder(args: AppFolderArgs, requestId?: string): Promise<null>;
+  appSetModLoadOrderRules(args: AppJsonArgs, requestId?: string): Promise<null>;
   appSetSkillsViewOptions(args: AppJsonArgs, requestId?: string): Promise<null>;
-  appSetVanillaPackNames(args: AppNamesArgs, requestId?: string): Promise<null>;
   appSteamAppsFolder(args: AppGameArgs, requestId?: string): Promise<string | null>;
   appSyncFeaturesForModders(args: AppEnabledArgs, requestId?: string): Promise<null>;
   appSyncModdersPrefix(args: AppPrefixArgs, requestId?: string): Promise<null>;
   appSyncTreeDisplayModes(args: AppTreeModesArgs, requestId?: string): Promise<null>;
   appTestBoot(args: AppTestBootArgs, requestId?: string): Promise<string>;
   appUpdateCustomModSources(args: AppJsonArgs, requestId?: string): Promise<string>;
+  appUpsertListedMod(args: AppJsonArgs, requestId?: string): Promise<null>;
   appValidateCustomModFolders(args: AppValidateFoldersArgs, requestId?: string): Promise<string | null>;
   assetEditorOpen(args: AssetEditorOpenArgs, requestId?: string): Promise<AssetEditorOpenResult>;
   assetHostAnimationCatalog(args: AssetHostAnimationCatalogArgs, requestId?: string): Promise<AssetHostCatalogResult>;
@@ -6715,6 +6737,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_add_custom_mod_folder", JSON.stringify(args), requestId)) as string,
   appAddRecentPackPath: async (args, requestId) =>
     JSON.parse(await transport("app_add_recent_pack_path", JSON.stringify(args), requestId)) as boolean,
+  appBuildMod: async (args, requestId) =>
+    JSON.parse(await transport("app_build_mod", JSON.stringify(args), requestId)) as string | null,
   appChangesSince: async (args, requestId) =>
     JSON.parse(await transport("app_changes_since", JSON.stringify(args), requestId)) as string,
   appConfigGameFolders: async (args, requestId) =>
@@ -6735,30 +6759,42 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_custom_mod_folder_statuses", JSON.stringify(args), requestId)) as string,
   appDiscoverGameFolders: async (args, requestId) =>
     JSON.parse(await transport("app_discover_game_folders", JSON.stringify(args), requestId)) as string,
+  appFetchModData: async (args, requestId) =>
+    JSON.parse(await transport("app_fetch_mod_data", JSON.stringify(args), requestId)) as null,
   appFlushConfigWrites: async (args, requestId) =>
     JSON.parse(await transport("app_flush_config_writes", JSON.stringify(args), requestId)) as null,
   appGetDataFolder: async (args, requestId) =>
     JSON.parse(await transport("app_get_data_folder", JSON.stringify(args), requestId)) as string | null,
   appHookDone: async (args, requestId) =>
     JSON.parse(await transport("app_hook_done", JSON.stringify(args), requestId)) as null,
+  appListMods: async (args, requestId) =>
+    JSON.parse(await transport("app_list_mods", JSON.stringify(args), requestId)) as string,
+  appModThumbnailMime: async (args, requestId) =>
+    JSON.parse(await transport("app_mod_thumbnail_mime", JSON.stringify(args), requestId)) as string | null,
   appReadConfig: async (args, requestId) =>
     JSON.parse(await transport("app_read_config", JSON.stringify(args), requestId)) as null,
+  appRemoveListedMod: async (args, requestId) =>
+    JSON.parse(await transport("app_remove_listed_mod", JSON.stringify(args), requestId)) as null,
   appRendererMainMounted: async (args, requestId) =>
     JSON.parse(await transport("app_renderer_main_mounted", JSON.stringify(args), requestId)) as null,
   appRequestGameChange: async (args, requestId) =>
     JSON.parse(await transport("app_request_game_change", JSON.stringify(args), requestId)) as null,
   appRequestLanguageChange: async (args, requestId) =>
     JSON.parse(await transport("app_request_language_change", JSON.stringify(args), requestId)) as null,
+  appScanMods: async (args, requestId) =>
+    JSON.parse(await transport("app_scan_mods", JSON.stringify(args), requestId)) as null,
   appSendApiExists: async (args, requestId) =>
     JSON.parse(await transport("app_send_api_exists", JSON.stringify(args), requestId)) as null,
   appSetContentFolder: async (args, requestId) =>
     JSON.parse(await transport("app_set_content_folder", JSON.stringify(args), requestId)) as null,
+  appSetEnabledMods: async (args, requestId) =>
+    JSON.parse(await transport("app_set_enabled_mods", JSON.stringify(args), requestId)) as null,
   appSetGameFolder: async (args, requestId) =>
     JSON.parse(await transport("app_set_game_folder", JSON.stringify(args), requestId)) as null,
+  appSetModLoadOrderRules: async (args, requestId) =>
+    JSON.parse(await transport("app_set_mod_load_order_rules", JSON.stringify(args), requestId)) as null,
   appSetSkillsViewOptions: async (args, requestId) =>
     JSON.parse(await transport("app_set_skills_view_options", JSON.stringify(args), requestId)) as null,
-  appSetVanillaPackNames: async (args, requestId) =>
-    JSON.parse(await transport("app_set_vanilla_pack_names", JSON.stringify(args), requestId)) as null,
   appSteamAppsFolder: async (args, requestId) =>
     JSON.parse(await transport("app_steam_apps_folder", JSON.stringify(args), requestId)) as string | null,
   appSyncFeaturesForModders: async (args, requestId) =>
@@ -6771,6 +6807,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_test_boot", JSON.stringify(args), requestId)) as string,
   appUpdateCustomModSources: async (args, requestId) =>
     JSON.parse(await transport("app_update_custom_mod_sources", JSON.stringify(args), requestId)) as string,
+  appUpsertListedMod: async (args, requestId) =>
+    JSON.parse(await transport("app_upsert_listed_mod", JSON.stringify(args), requestId)) as null,
   appValidateCustomModFolders: async (args, requestId) =>
     JSON.parse(await transport("app_validate_custom_mod_folders", JSON.stringify(args), requestId)) as string | null,
   assetEditorOpen: async (args, requestId) =>

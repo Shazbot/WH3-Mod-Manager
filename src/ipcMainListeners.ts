@@ -105,7 +105,7 @@ import { setVanillaDbCacheBuildProgressReporter } from "./vanillaDbCache/progres
 import bs from "binary-search";
 import { compress as zstdCompress, decompress as zstdDecompress } from "./native/zstd";
 import { CONTENT_FOLDER_FILTERS, MOD_FOLDER_FILTERS, watchFiles } from "./utility/watchNative";
-import { createScanRuns, createWatcherOwner, type ScanRun, type WatcherSet } from "./modScanLifecycle";
+import { createWatcherOwner, type ScanTailRun, type WatcherSet } from "./modScanLifecycle";
 import { format } from "date-fns";
 import electronLog from "electron-log/main";
 import { app, BrowserWindow, clipboard, dialog, ipcMain } from "electron";
@@ -116,7 +116,6 @@ import windowStateKeeper from "electron-window-state";
 import * as fs from "fs";
 import * as fsExtra from "fs-extra";
 import { createHash, randomInt, randomUUID } from "node:crypto";
-import debounce from "just-debounce-it";
 import fetch from "node-fetch";
 import * as nodePath from "path";
 import { getTrimmedMixerStartpos } from "./mixerStartpos";
@@ -126,9 +125,11 @@ import {
   setAppHookHandlers,
   type ConfigReadPayload,
   type GameActivatingPayload,
-  type ScanPayload,
+  type ScanTailPayload,
+  type SteamWorkerPayload,
 } from "./appStateEvents";
 import { saveConfigToRust } from "./appBridge";
+import { syncAppStateMirror } from "./appStateSync";
 import { subscribeAppStateMirror } from "./appStateMirror";
 import appData, { GameFolderPaths } from "./appData";
 import type { SerializedNode, SerializedConnection } from "./nodeGraph/types";
@@ -139,15 +140,7 @@ import { closeSavesWatcher, getSaveFiles, getSavesFolderPath, setupSavesWatcher 
 import { stopGameLogWatchers } from "./gameLogIpc";
 import { removeFromPackFileCollisions } from "./modCompat/packFileCollisions";
 import { removeFromPackTableCollisions } from "./modCompat/packTableCollisions";
-import {
-  fetchModData,
-  getContentModInFolder,
-  getCustomMod,
-  getDataMod,
-  getLastUpdated,
-  getMods,
-  type ScanSource,
-} from "./modFunctions";
+import { getMods } from "./modFunctions";
 import {
   DATA_MOD_SOURCE_ID,
   getModSourceId,
@@ -175,7 +168,6 @@ import {
   type DeleteRoots,
 } from "./utility/userModDelete";
 import { COPY_CONCURRENCY, modFileActionsNative, statExists } from "./utility/modFileActionsNative";
-import { isRegisteredModThumbnailPath } from "./modThumbnailAssets";
 import {
   createModdingFolderPacks,
   replaceEnabledModsWithGeneratedPacks,
@@ -425,7 +417,6 @@ import { join } from "path";
 import { createLatestWinsQueue } from "./utility/latestWinsQueue";
 import { ensureLegacyWorkshopPack, isLegacyWorkshopBin } from "./utility/legacyWorkshopPack";
 import { lookupSteamCollection } from "./utility/steamCollectionLookup";
-import { fetchGithubWh3PatchHistory } from "./utility/githubWh3PatchHistory";
 
 declare const VIEWER_WEBPACK_ENTRY: string;
 declare const VIEWER_PRELOAD_WEBPACK_ENTRY: string;
@@ -472,7 +463,6 @@ const resolveSkillGenerationTemplate = (
     .replaceAll("${r}", variables.row)
     .replaceAll("${column}", variables.column)
     .replaceAll("${c}", variables.column);
-const scanRuns = createScanRuns(() => appData.currentGame);
 const watcherOwner = createWatcherOwner((set) => {
   const folders = appData.gamesToGameFolderPaths[set.game];
   return (
@@ -858,10 +848,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     const mod = appData.allMods.find((candidate) => packPathKey(candidate.path) === packPathKey(packPath));
     return mod?.name ?? findPackByPath(packPath)?.name ?? fallbackPackName;
   };
-  const publishModLoadOrderRules = () => {
-    refreshMainLoadOrderRules();
-    mainWindow?.webContents.send("setModLoadOrderRules", appData.modLoadOrderRules);
-  };
   const updateSavedPackLoadOrderRules = (
     packPath: string,
     unsavedFiles: PackedFile[],
@@ -885,8 +871,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       rules = parsed.rules;
     }
 
-    appData.modLoadOrderRules = replaceModLoadOrderRules(appData.modLoadOrderRules, packName, rules);
-    publishModLoadOrderRules();
+    const nextRules = replaceModLoadOrderRules(appData.modLoadOrderRules, packName, rules);
+    // Rust owns the list; the mirror's reaction refreshes main's ordering once the change arrives.
+    createMainCommands()
+      .appSetModLoadOrderRules({ json: JSON.stringify(nextRules) })
+      .catch((error: unknown) => console.warn("Could not store the mod load order rules:", error));
+    mainWindow?.webContents.send("setModLoadOrderRules", nextRules);
   };
   const materializePackedFileForStaging = async (
     sourcePackPath: string,
@@ -949,11 +939,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
     return copiedFile;
   };
-  const tempModDatas: ModData[] = [];
-  const sendModData = debounce(() => {
-    mainWindow?.webContents.send("setModData", [...tempModDatas]);
-    tempModDatas.splice(0, tempModDatas.length);
-  }, 200);
   /** Reads icon bytes out of the packs the backend named and registers them for the asset protocol. */
   const readIconLoadsFromPacks = async (loads: IconLoad[], game: SupportedGames = appData.currentGame) => {
     if (loads.length === 0) return undefined;
@@ -2163,16 +2148,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         appFolderPaths,
       });
     },
-    scan: async ({ importMods }: ScanPayload) => {
-      await getAllMods(
-        importMods
-          ? () => {
-              console.log("config doesn't exist, importing mods from used_mods.txt:", importMods);
-              mainWindow?.webContents.send("importModsFromUsedMods", importMods);
-            }
-          : undefined,
-      );
-    },
+    scanTail: (payload: ScanTailPayload) => runScanTail(payload),
+    steamWorker: (payload: SteamWorkerPayload) => runSteamWorkerForRust(payload),
     afterConfigRead: () => {
       // for testing, automatically opens db.pack
       if (appData.startArgs.includes("-testDBClone")) {
@@ -2181,34 +2158,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
     },
   });
-  const setLastGameUpdateTimeUsingAppManifest = async (game: SupportedGames) => {
-    try {
-      const timeOfLastGameUpdate = await getLastUpdated();
-      if (timeOfLastGameUpdate && appData.currentGame === game) {
-        mainWindow?.webContents.send("setDataModLastChangedLocal", parseInt(String(timeOfLastGameUpdate)) * 1000);
-      }
-    } catch (e) {
-      console.log(e);
-    }
-  };
-  const fetchGameUpdates = async (game: SupportedGames) => {
-    try {
-      if (game != "wh3") return await setLastGameUpdateTimeUsingAppManifest(game);
-      // eslint-disable-next-line prefer-const
-      let gameUpdates = await fetchGithubWh3PatchHistory();
-      // if (isDev) {
-      //   gameUpdates = JSON.parse(fsdumb.readFileSync("./test/wh3.json", "utf-8")) as GameUpdateData[];
-      // }
-      appData.gameUpdates = gameUpdates;
-      console.log("gameUpdates", gameUpdates);
-      gameUpdates.sort((a, b) => parseInt(b.timestamp) - parseInt(a.timestamp));
-      if (gameUpdates[0] && appData.currentGame === game) {
-        mainWindow?.webContents.send("setDataModLastChangedLocal", parseInt(gameUpdates[0].timestamp) * 1000);
-      }
-    } catch (e) {
-      console.log(e);
-    }
-  };
   const removeMod = async (mainWindow: BrowserWindow, modPath: string) => {
     mainWindow?.webContents.send("removeMod", modPath);
   };
@@ -2245,37 +2194,15 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     return loadOrderRulesFileName == null ? rest : { ...rest, loadOrderRulesFileName };
   };
   type EventScope = ReturnType<typeof captureScope>;
-  const getMod = async (mainWindow: BrowserWindow, modPath: string, scope: EventScope) => {
-    let mod: Mod | undefined;
+  /** The mod of a pack path the watchers saw, built by Rust from the folder the path is in. */
+  const getMod = async (_mainWindow: BrowserWindow, modPath: string, _scope: EventScope) => {
     try {
-      const game = scope.game;
-      const gameFolderPaths = scope;
-      const source: ScanSource | undefined = gameFolderPaths.dataFolder
-        ? { game, contentFolder: gameFolderPaths.contentFolder ?? "", dataFolder: gameFolderPaths.dataFolder }
-        : undefined;
-      const customFolder = (gameFolderPaths.customModFolders || []).find((folder) =>
-        isPathInsideFolder(modPath, folder.path),
-      );
-      if (gameFolderPaths.dataFolder && isPathInsideFolder(modPath, gameFolderPaths.dataFolder)) {
-        mod = await getDataMod(modPath, log, undefined, source);
-      } else if (customFolder) {
-        mod = await getCustomMod(modPath, customFolder.id, log);
-      } else if (gameFolderPaths.contentFolder && isPathInsideFolder(modPath, gameFolderPaths.contentFolder)) {
-        const modSubfolderName = nodePath.basename(nodePath.dirname(modPath));
-        console.log("looking for ", modSubfolderName);
-        mod = await getContentModInFolder(modSubfolderName, log, undefined, undefined, {
-          game,
-          contentFolder: gameFolderPaths.contentFolder,
-          dataFolder: gameFolderPaths.dataFolder ?? "",
-        });
-      } else {
-        console.log("looking for DATA MOD: ", modPath);
-        mod = await getDataMod(modPath, log, undefined, source);
-      }
+      const built = await createMainCommands().appBuildMod({ path: modPath });
+      return built ? (JSON.parse(built) as Mod) : undefined;
     } catch (e) {
       console.log(e);
+      return undefined;
     }
-    return mod;
   };
   const removePackFromCollisions = (packPath: string) => {
     if (appData.compatData) {
@@ -2311,14 +2238,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       if (!scope.isValid()) return;
       // Keep main's list current until the renderer's next saveConfig; isKnownUnchangedPack reads it.
       // Only the disk stats are refreshed: the renderer owns fields like isEnabled.
-      const modKey = packPathKey(mod.path);
-      const knownMod = appData.allMods.find((iterMod) => packPathKey(iterMod.path) === modKey);
-      if (knownMod) {
-        knownMod.lastChangedLocal = mod.lastChangedLocal;
-        knownMod.size = mod.size;
-      } else {
-        appData.allMods.push(mod);
-      }
+      await createMainCommands().appUpsertListedMod({ json: JSON.stringify(mod) });
       mainWindow?.webContents.send("addMod", mod);
       // we get onNewPackFound called by the data watcher if it's a symlink on app launch, ignore that case
       if (!fromWatcher || !mod.isSymbolicLink) {
@@ -2346,8 +2266,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     const { game, dataFolder } = scope;
     await invalidateCachedPackData(path);
     if (!scope.isValid()) return;
-    const deletedKey = packPathKey(path);
-    appData.allMods = appData.allMods.filter((mod) => packPathKey(mod.path) !== deletedKey);
+    await createMainCommands().appRemoveListedMod({ path });
     if (!mainWindow) return;
     mainWindow.webContents.send("handleLog", "MOD REMOVED: " + path);
     console.log("MOD REMOVED: " + path);
@@ -2413,105 +2332,46 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   };
   // Everything after the first await uses the run's saved game and stops once the run is no longer current,
   // so only the newest run publishes.
-  const runModScan = async (run: ScanRun) => {
-    const game = run.game;
-    const timeStartedFetchingSubbedIds = Date.now();
-    let subscribedIdsSettled = false;
-    let subscribedIds: string[] = [];
+  /**
+   * Runs a Steam worker for Rust (`getSubscribedIds`, `getModsData`, `getItems`): answers with its first message, or with how
+   * it ended when it sent none. The Steam worker itself stays here until the Steam group is ported.
+   */
+  const runSteamWorkerForRust = ({ args }: SteamWorkerPayload) =>
+    new Promise<{ message?: unknown; exit?: string }>((resolve) => {
+      let settled = false;
+      const settle = (result: { message?: unknown; exit?: string }) => {
+        if (settled) return;
+        settled = true;
+        resolve(result);
+      };
+      try {
+        const [steamId, ...rest] = args;
+        const child = fork(nodePath.join(__dirname, "sub.js"), [steamId, ...rest], {});
+        child.once("message", (message: unknown) => settle({ message }));
+        child.once("error", (error: Error) => settle({ exit: `process error: ${error.message}` }));
+        // Steam not running makes the worker exit without a message; that is an answer too.
+        child.once("exit", (code: number | null, signal: string | null) =>
+          settle({ exit: `code=${code}, signal=${signal}` }),
+        );
+      } catch (error) {
+        settle({ exit: String(error) });
+      }
+    });
+  /**
+   * What is still TypeScript's of a mod scan, run by Rust after it published the mods, the pack headers and the load order
+   * rules of run `runId`: the saves watcher, the vanilla pack reads, the Workshop update check and the folder watchers.
+   * Each step stops once a newer scan started or the game changed.
+   */
+  const runScanTail = async ({ game: tailGame, runId, firstScan: firstScanJson }: ScanTailPayload) => {
+    const game = tailGame as SupportedGames;
+    const run: ScanTailRun = {
+      id: runId,
+      game,
+      isCurrent: () => appData.scanRunId === runId && appData.currentGame === game,
+    };
+    const firstScan = firstScanJson ? (JSON.parse(firstScanJson) as Mod[]) : undefined;
     try {
-      const child = fork(nodePath.join(__dirname, "sub.js"), [gameToSteamId[game], "getSubscribedIds"], {});
-      child.on("message", (workshopIds: string[]) => {
-        subscribedIds = workshopIds;
-        subscribedIdsSettled = true;
-        console.log("getSubscribedIds returned:", workshopIds);
-      });
-      // Steam not running makes the child exit without a message; that is an answer too.
-      child.on("exit", () => {
-        subscribedIdsSettled = true;
-      });
-      child.on("error", () => {
-        subscribedIdsSettled = true;
-      });
-    } catch (e) {
-      console.log(e);
-      subscribedIdsSettled = true;
-    }
-    let firstScan: Mod[] | undefined;
-    try {
-      let mods = await getMods(log);
-      firstScan = mods;
-      while (Date.now() - timeStartedFetchingSubbedIds < 5000 && !subscribedIdsSettled && run.isCurrent()) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-      if (!run.isCurrent()) return;
-      appData.subscribedModIds = subscribedIds;
-      console.log("before subscription filter:", mods.length);
-      // for (const mod of mods) {
-      //   if (!mod.isInData && !appData.subscribedModIds.includes(mod.workshopId)) console.log(mod.workshopId);
-      // }
-      if (appData.subscribedModIds.length != 0) {
-        mods = mods.filter((mod) => !isWorkshopMod(mod) || appData.subscribedModIds.includes(mod.workshopId));
-      }
-      console.log("after subscription filter:", mods.length);
-      appData.allMods = mods;
-      mainWindow?.webContents.send("modsPopulated", mods);
-      for (const callback of run.takeImportCallbacks()) await callback();
-      if (!run.isCurrent()) return;
-      const packHeadersToSend: PackHeaderData[] = [];
-      const modLoadOrderRules: Record<string, LoadOrderRule[]> = {};
-      const nativeCommands = packMetadataNative.commands();
-      if (nativeCommands) {
-        try {
-          const result = await nativeCommands.packHeadersScan({
-            game,
-            userDataPath: packMetadataNative.userDataPath(),
-            paths: mods.filter((mod) => !!mod?.path).map((mod) => mod.path),
-          });
-          if (!run.isCurrent()) return;
-          for (const header of result.headers) {
-            if (header.isMovie || header.hasStartpos || header.dependencyPacks.length > 0)
-              packHeadersToSend.push(toPackHeaderData(header));
-          }
-          const rulesByPath = new Map(result.loadOrderRules.map((item) => [item.path, item.rules]));
-          for (const mod of mods) {
-            const rules = rulesByPath.get(mod.path);
-            if (rules?.length) modLoadOrderRules[mod.name] = rules;
-          }
-        } catch (error) {
-          console.error("Native pack header scan failed:", error);
-          if (!run.isCurrent()) return;
-        }
-      } else {
-        await forEachWithConcurrency(mods, 4, async (mod) => {
-          if (!run.isCurrent()) return;
-          try {
-            if (mod == null || mod.path == null) {
-              console.error("MOD OR MOD PATH IS NULL");
-              return;
-            }
-            const packHeaderData = await readPackHeaderCached(mod.path);
-            if (packHeaderData.isMovie || packHeaderData.hasStartpos || packHeaderData.dependencyPacks.length > 0)
-              packHeadersToSend.push(packHeaderData);
-
-            // The header scan already told us whether this pack has rules, so only the few that do
-            // get opened again.
-            if (packHeaderData.hasLoadOrderRules) {
-              const rules = await readModLoadOrderRulesCached(mod.path, mod.name, packHeaderData);
-              if (rules.length > 0) modLoadOrderRules[mod.name] = rules;
-            }
-          } catch (e) {
-            if (e instanceof Error) {
-              log(e.message);
-            }
-          }
-        });
-      }
-      if (!run.isCurrent()) return;
-      mainWindow?.webContents.send("setPackHeaderData", packHeadersToSend);
-      appData.modLoadOrderRules = modLoadOrderRules;
-      refreshMainLoadOrderRules();
-      mainWindow?.webContents.send("setModLoadOrderRules", modLoadOrderRules);
-      await savePackHeaderCache();
+      const mods = appData.allMods;
       if (!run.isCurrent()) return;
       if (appData.savesWatchedGame !== game) {
         appData.savesWatchedGame = game;
@@ -2627,8 +2487,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         }
         if (!run.isCurrent()) return;
         appData.vanillaPacksDBFileNames.sort((a, b) => collator.compare(a, b));
-        // A network fetch: don't hold the Workshop update check and the folder watchers behind it.
-        void fetchGameUpdates(game);
       }
       if (!run.isCurrent()) return;
       try {
@@ -2877,13 +2735,22 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       throw e;
     }
   };
-  const getAllMods = (afterModsPopulated?: () => void | Promise<void>) => scanRuns.run(afterModsPopulated, runModScan);
+  /** Scans the current game in Rust; returns once the newest scan, and its TypeScript tail, has finished. */
+  const getAllMods = async () => {
+    await createMainCommands().appScanMods({});
+    await syncAppStateMirror();
+  };
   /**
    * Once, after the watchers of a new set are ready: lists the mods again and handles what the first scan missed,
    * because the watchers ignore what existed when they started and the scan can be older than a change.
    * Compared against the first scan before the subscription filter, so a filtered pack is never added back.
    */
-  const checkForMissedChanges = async (run: ScanRun, set: WatcherSet, firstScan: Mod[], ready: Promise<boolean>) => {
+  const checkForMissedChanges = async (
+    run: ScanTailRun,
+    set: WatcherSet,
+    firstScan: Mod[],
+    ready: Promise<boolean>,
+  ) => {
     try {
       if (!(await ready)) return;
       const isStillValid = () => run.isCurrent() && watcherOwner.isLive(set);
@@ -2921,22 +2788,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       console.log("Mod list check after the watchers started failed:", error);
     }
   };
-  ipcMain.on("getAllModData", (event, ids: string[]) => {
+  ipcMain.on("getAllModData", (_event, ids: string[]) => {
     // if we keep restarting the app in dev steam refuse requests eventually
     if (isDev) return;
-    const workshopIds = ids.filter((id) => id !== "");
-    if (workshopIds.length === 0) return;
-    fetchModData(
-      workshopIds,
-      (modData) => {
-        tempModDatas.push(modData);
-        sendModData();
-      },
-      (msg) => {
-        mainWindow?.webContents.send("handleLog", msg);
-        console.log(msg);
-      },
-    );
+    createMainCommands()
+      .appFetchModData({ ids })
+      .catch((error: unknown) => console.warn("Could not fetch the Workshop metadata:", error));
   });
   // Cache management for getCustomizableMods
   // This cache stores which tables each pack contains to avoid expensive file scanning
@@ -7755,7 +7612,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.on("requestOpenSkillsWindow", async (event, mods: Mod[]) => {
     console.log("ON requestOpenSkillsWindow");
     const enabledMods = mods.filter((mod) => mod.isEnabled);
-    appData.enabledMods = enabledMods;
+    await createMainCommands().appSetEnabledMods({ json: JSON.stringify(enabledMods) });
     notifyAppControlStateChanged();
     if (windows.skillsWindow) {
       windows.skillsWindow.focus();
@@ -7779,7 +7636,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   });
   ipcMain.on("requestSkillsData", (event, mods: Mod[]) => {
     console.log("ON requestSkillsData");
-    appData.enabledMods = mods.filter((mod) => mod.isEnabled);
+    void createMainCommands().appSetEnabledMods({ json: JSON.stringify(mods.filter((mod) => mod.isEnabled)) });
     notifyAppControlStateChanged();
     getSkillsData(mods.filter((mod) => mod.isEnabled)).catch((error) => console.log("getSkillsData failed:", error));
   });
@@ -8480,12 +8337,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     });
   });
   /** The thumbnail `updateMod` may use: `""` when the renderer sent none, the listed mod's own, or a registered one. */
-  const listedThumbnailPath = (listedMod: Mod, requested: unknown): string | undefined => {
+  const listedThumbnailPath = async (listedMod: Mod, requested: unknown): Promise<string | undefined> => {
     if (typeof requested !== "string") return undefined;
     if (requested === "") return "";
     const own = listedMod.imgPath;
     if (own && normalizePathForCompare(own) === normalizePathForCompare(requested)) return own;
-    return isRegisteredModThumbnailPath(requested) ? requested : undefined;
+    return (await createMainCommands().appModThumbnailMime({ path: requested })) ? requested : undefined;
   };
   const updateMod = async (
     mod: Mod,
@@ -8506,7 +8363,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       return;
     }
     // The thumbnail is the listed mod's own (or one a scan produced), never an arbitrary path from the renderer.
-    const thumbnailPath = listedThumbnailPath(listedMod, mod?.imgPath);
+    const thumbnailPath = await listedThumbnailPath(listedMod, mod?.imgPath);
     if (thumbnailPath === undefined) {
       reportRefusedDelete("Upload folder", String(mod?.name ?? ""), "the thumbnail is not the mod's own thumbnail");
       return;

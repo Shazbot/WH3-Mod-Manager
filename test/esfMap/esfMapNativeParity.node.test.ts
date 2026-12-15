@@ -173,7 +173,7 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[]): Promi
     customModFolders: [],
     modSourceOrder: ["data", "workshop"],
   } as never;
-  appData.allVanillaPackNames = new Set(allVanillaPackNames);
+  asWritable(appData).allVanillaPackNames = new Set(allVanillaPackNames);
   const webContents = { send: () => undefined, isDestroyed: () => false };
   const quiet = (explicit: Record<string, unknown>) =>
     new Proxy(explicit, {

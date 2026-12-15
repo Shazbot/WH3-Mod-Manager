@@ -474,7 +474,7 @@ fn read_rules(path: &str, game: PackGame, file_name: &str) -> Vec<PackHeaderLoad
     parse_load_order_rules(&decode_rules_payload(&payload), own_name, path)
 }
 
-fn scan(args: PackHeadersScanArgs) -> Result<PackHeadersScanResult, CommandError> {
+pub(crate) fn scan(args: PackHeadersScanArgs) -> Result<PackHeadersScanResult, CommandError> {
     let game = PackGame::from_id(&args.game)
         .ok_or_else(|| CommandError::invalid_args("unknown pack game"))?;
     let path = cache_file(&args.user_data_path);

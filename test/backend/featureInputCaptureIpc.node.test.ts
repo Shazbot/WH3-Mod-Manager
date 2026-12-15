@@ -686,13 +686,13 @@ const withScenario = async <T>(
     await fs.utimes(path.join(fx.dir, "manifest.txt"), new Date(0), new Date(0));
     const folderA = appData.gamesToGameFolderPaths.wh3;
     const english = !!appData.isUsingEnglishLocalizations;
-    appData.allVanillaPackNames = new Set(["db.pack", "local_en.pack"]);
+    asWritable(appData).allVanillaPackNames = new Set(["db.pack", "local_en.pack"]);
     asWritable(appData).currentLanguage = "en";
     ctx.switchToB = () => {
       asWritable(appData).currentGame = "rome2";
       asWritable(appData).currentLanguage = "fr";
       asWritable(appData).isUsingEnglishLocalizations = !english;
-      appData.allVanillaPackNames = new Set(["other.pack", "local_fr.pack"]);
+      asWritable(appData).allVanillaPackNames = new Set(["other.pack", "local_fr.pack"]);
       appData.gamesToGameFolderPaths.wh3 = { ...folderA, dataFolder: path.join(fx.dir, "other-data") };
       appData.gamesToGameFolderPaths.rome2 = { ...folderA, dataFolder: path.join(fx.dir, "other-data") };
       for (const mod of appData.enabledMods) mod.path = path.join(fx.dir, "changed.pack");
@@ -721,7 +721,7 @@ const modOf = (dir: string, name: string, loadOrder: number) =>
 
 /** Starts one call of a feature for `mods`. The promise settles when its backend work has finished. */
 const startFeature = (ctx: Ctx, c: FeatureCase, mods: Mod[]): Promise<unknown> => {
-  ctx.appData.enabledMods = mods;
+  asWritable(ctx.appData).enabledMods = mods;
   if (c.feature === "skills") {
     const target = ctx.counts.trees + 1;
     state.listeners.get("requestSkillsData")!(state.event, mods);
@@ -895,8 +895,8 @@ describe.skipIf(!getNativeBinding())("global search keeps game A's inputs throug
     withScenario(
       undefined,
       async (ctx) => {
-        ctx.appData.allMods = [modOf(ctx.dir, "original.pack", 1)];
-        ctx.appData.enabledMods = ctx.appData.allMods;
+        asWritable(ctx.appData).allMods = [modOf(ctx.dir, "original.pack", 1)];
+        asWritable(ctx.appData).enabledMods = ctx.appData.allMods;
         await state.handlers.get("runGlobalSearch")!(state.event, searchRequest);
         return ctx;
       },
@@ -986,7 +986,7 @@ describe.skipIf(!getNativeBinding())("index work of the feature builds through E
     await withScenario(
       undefined,
       async (ctx) => {
-        ctx.appData.allMods = [modOf(ctx.dir, "original.pack", 1)];
+        asWritable(ctx.appData).allMods = [modOf(ctx.dir, "original.pack", 1)];
         const kinds = { db: true, loc: true, text: false, rigidModel: false };
         await state.handlers.get("runGlobalSearch")!(state.event, {
           searchId: "search",
@@ -1103,7 +1103,7 @@ describe.skipIf(!getNativeBinding())("campaign map index confirmation through El
       const fx = await makeFixture();
       try {
         const { default: appData } = await import("../../src/appData");
-        appData.allVanillaPackNames = new Set(["db.pack", "extra.pack"]);
+        asWritable(appData).allVanillaPackNames = new Set(["db.pack", "extra.pack"]);
         asWritable(appData).currentLanguage = "en";
         await fs.writeFile(path.join(fx.dir, "manifest.txt"), "db.pack\nextra.pack\n");
         await fs.utimes(path.join(fx.dir, "manifest.txt"), new Date(0), new Date(0));

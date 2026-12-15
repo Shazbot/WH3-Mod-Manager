@@ -43,8 +43,27 @@ fn client() -> &'static Client {
     })
 }
 
+/// What can stop a request: a command's cancellation, or nothing (the app's own lookups).
+pub(crate) trait Cancel {
+    fn cancelled(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + '_>>;
+}
+
+impl Cancel for CommandContext {
+    fn cancelled(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + '_>> {
+        Box::pin(CommandContext::cancelled(self))
+    }
+}
+
+pub(crate) struct NeverCancel;
+
+impl Cancel for NeverCancel {
+    fn cancelled(&self) -> std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send + '_>> {
+        Box::pin(std::future::pending())
+    }
+}
+
 pub(crate) async fn request_body(
-    ctx: &CommandContext,
+    ctx: &impl Cancel,
     method: Method,
     url: Url,
     form: Option<String>,
@@ -215,6 +234,13 @@ pub async fn steam_legacy_pack_name(
     ctx: CommandContext,
     args: SteamLegacyPackNameArgs,
 ) -> Result<SteamLegacyPackNameResult, CommandError> {
+    legacy_pack_name(&ctx, args).await
+}
+
+pub(crate) async fn legacy_pack_name(
+    ctx: &impl Cancel,
+    args: SteamLegacyPackNameArgs,
+) -> Result<SteamLegacyPackNameResult, CommandError> {
     if !digits(&args.workshop_id) {
         return Err(CommandError::invalid_args(
             "Workshop id must contain decimal digits only",
@@ -225,7 +251,7 @@ pub async fn steam_legacy_pack_name(
     )?;
     let form = format!("itemcount=1&publishedfileids[0]={}", args.workshop_id);
     let name = match request_body(
-        &ctx,
+        ctx,
         Method::POST,
         url,
         Some(form),
@@ -432,11 +458,15 @@ pub async fn github_wh3_patch_history(
     ctx: CommandContext,
     _args: GithubWh3PatchHistoryArgs,
 ) -> Result<Vec<GithubWh3PatchRecord>, CommandError> {
+    wh3_patch_history(&ctx).await
+}
+
+pub(crate) async fn wh3_patch_history(ctx: &impl Cancel) -> Result<Vec<GithubWh3PatchRecord>, CommandError> {
     let url = fixed_https(
         "https://raw.githubusercontent.com/Shazbot/WH3-Mod-Manager/tw_updates/tw_updates/wh3.json",
     )?;
     let (status, bytes) = request_body(
-        &ctx,
+        ctx,
         Method::GET,
         url,
         None,

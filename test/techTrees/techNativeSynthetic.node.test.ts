@@ -125,7 +125,7 @@ const loadFresh = async (userData: string, dataFolder: string, language = "en", 
     customModFolders: [],
     modSourceOrder: ["data", "workshop"],
   } as never;
-  appData.allVanillaPackNames = new Set(["db.pack", "local_en.pack", "local_fr.pack"]);
+  asWritable(appData).allVanillaPackNames = new Set(["db.pack", "local_en.pack", "local_fr.pack"]);
   const webContents = { send: () => undefined, isDestroyed: () => false };
   const quiet = (explicit: Record<string, unknown>) =>
     new Proxy(explicit, {

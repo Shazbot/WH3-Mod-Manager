@@ -49,6 +49,20 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .error_handling(ErrorHandlingMode::Throw)
 }
 
+/// The answer to one request of the `whmm` protocol.
+fn asset_response(backend: &whmm_backend::Backend, path: &str) -> tauri::http::Response<Vec<u8>> {
+    match whmm_backend::app::asset_url::serve(&backend.app(), path) {
+        Some(asset) => tauri::http::Response::builder()
+            .status(200)
+            .header("Content-Type", asset.mime)
+            .header("Cache-Control", asset.cache_control)
+            .header("Access-Control-Allow-Origin", "*")
+            .body(asset.bytes),
+        None => tauri::http::Response::builder().status(404).header("Access-Control-Allow-Origin", "*").body(Vec::new()),
+    }
+    .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
+}
+
 /// Starts the app. Exits the process itself when the machine cannot run it (no WebView2).
 pub fn run() {
     if !platform::webview2_installed() {
@@ -62,6 +76,12 @@ pub fn run() {
     let builder = specta_builder();
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        // The `whmm` asset protocol (`http://whmm.localhost/<host>/<path>` in WebView2). One handler for every asset host.
+        .register_asynchronous_uri_scheme_protocol("whmm", |context, request, responder| {
+            let backend = context.app_handle().state::<whmm_backend::Backend>().inner().clone();
+            let path = request.uri().path().to_owned();
+            tauri::async_runtime::spawn_blocking(move || responder.respond(asset_response(&backend, &path)));
+        })
         .invoke_handler(builder.invoke_handler())
         .setup(move |app| {
             builder.mount_events(app);
@@ -159,6 +179,29 @@ mod tests {
         }
         for banned in ["backendCommand", "nativeStatus", "devTicker"] {
             assert!(!text.contains(banned), "F1 command {banned} must not be exposed");
+        }
+    }
+
+    /// The env-gated test seam `app_test_boot` (and every main-only mod-list command) must never be callable from a webview:
+    /// not in the specta list, the app manifest or the capability.
+    #[test]
+    fn the_test_seam_is_never_registered() {
+        let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let build_rs = std::fs::read_to_string(manifest.join("build.rs")).unwrap();
+        let cap = std::fs::read_to_string(manifest.join("capabilities/main.json")).unwrap();
+        let lib_rs = std::fs::read_to_string(manifest.join("src/lib.rs")).unwrap();
+        let commands_rs = std::fs::read_to_string(manifest.join("src/commands.rs")).unwrap();
+        let bindings = generate();
+        for banned in ["test_boot", "app-test-boot", "appTestBoot", "TestBoot"] {
+            for (name, text) in [("build.rs", &build_rs), ("capability", &cap), ("commands.rs", &commands_rs), ("bindings", &bindings)] {
+                assert!(!text.contains(banned), "{banned} must not appear in {name}");
+            }
+        }
+        // lib.rs holds this test, which names the seam; look at the command list only.
+        let list = lib_rs.split("collect_commands![").nth(1).and_then(|rest| rest.split(']').next()).unwrap();
+        assert!(!list.contains("test_boot"));
+        for main_only in ["app_scan_mods", "app_list_mods", "app_build_mod", "app_upsert_listed_mod", "app_fetch_mod_data", "app_mod_thumbnail_mime"] {
+            assert!(!list.contains(main_only) && !build_rs.contains(main_only) && !cap.contains(main_only), "{main_only} is main-only");
         }
     }
 

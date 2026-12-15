@@ -331,9 +331,9 @@ const loadSession = async (userData: string, allVanillaPackNames: string[], mods
     customModFolders: [],
     modSourceOrder: ["data", "workshop"],
   } as never;
-  appData.allVanillaPackNames = new Set(allVanillaPackNames);
-  appData.enabledMods = mods as never;
-  appData.allMods = mods as never;
+  asWritable(appData).allVanillaPackNames = new Set(allVanillaPackNames);
+  asWritable(appData).enabledMods = mods as never;
+  asWritable(appData).allMods = mods as never;
   const webContents = { id: 1, send: () => undefined, isDestroyed: () => false };
   const quiet = (explicit: Record<string, unknown>) =>
     new Proxy(explicit, {

@@ -24,7 +24,7 @@ import {
   normalizeAssetPath,
   type AssetBytes,
 } from "./assetUrls";
-import { isRegisteredModThumbnailPath } from "./modThumbnailAssets";
+import { createMainCommands } from "./backend/main";
 
 export { ASSET_SCHEME, iconAssetUrl, modelPreviewAssetUrl, unitAssetUrl, type AssetBytes } from "./assetUrls";
 
@@ -146,12 +146,6 @@ const VISUALS_DDS_CACHE_CONTROL = "public, max-age=31536000";
  */
 const MOD_THUMBNAIL_CACHE_CONTROL = "public, max-age=60";
 
-const MOD_THUMBNAIL_MIME_TYPES: Record<string, string> = {
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-};
-
 const MODEL_PREVIEW_MIME_TYPES: Record<string, string> = {
   ".glb": "model/gltf-binary",
   ".gltf": "model/gltf+json",
@@ -231,8 +225,11 @@ const serveModelPreview = async (previewId: string, relativeSegments: string[]) 
  * it is allowed: only a path some mod was built with is served, and only if it names an image.
  */
 const serveModThumbnail = async (imgPath: string) => {
-  if (!imgPath || !isRegisteredModThumbnailPath(imgPath)) return notFound();
-  const mimeType = MOD_THUMBNAIL_MIME_TYPES[nodePath.extname(imgPath).toLowerCase()];
+  if (!imgPath) return notFound();
+  // Rust keeps the list of the thumbnails mods were built with and decides what may be served.
+  const mimeType = await createMainCommands()
+    .appModThumbnailMime({ path: imgPath })
+    .catch(() => null);
   if (!mimeType) return notFound();
   try {
     return respondWith({ buffer: await fs.promises.readFile(imgPath), mimeType }, MOD_THUMBNAIL_CACHE_CONTROL);

@@ -49,6 +49,13 @@ export const MIRRORED_KEYS = [
   "loadOrderRules",
   "disabledModLoadOrderRules",
   "loadOrderRuleDisabledPacks",
+  "allMods",
+  "enabledMods",
+  "modLoadOrderRules",
+  "subscribedModIds",
+  "gameUpdates",
+  "allVanillaPackNames",
+  "scanRunId",
 ] as const satisfies readonly (keyof MirroredAppData)[];
 
 let mirrorVersion = 0;
@@ -82,7 +89,9 @@ export const applyAppStateDelta = (delta: AppStateDelta): boolean => {
   for (const key of MIRRORED_KEYS) {
     if (!(key in delta.changes)) continue;
     // A Rust null is "no value": the optional fields of the type are undefined.
-    const value = (delta.changes as Record<string, unknown>)[key] ?? undefined;
+    let value = (delta.changes as Record<string, unknown>)[key] ?? undefined;
+    // Rust sends the manifest's pack names as a list; main uses them as a set.
+    if (key === "allVanillaPackNames") value = new Set(value as string[]);
     writable()[key] = value;
     applied[key] = value;
   }

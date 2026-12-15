@@ -174,9 +174,9 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       }
       return call(commands, ...args);
     };
-  /** What the renderer's `ConfigSavePayload` sends Rust: the settings, without the (large) mod lists. */
+  /** What the renderer's `ConfigSavePayload` sends Rust: the settings and the mod lists it keeps as `allMods`/`enabledMods`. */
   const settingsJson = (payload: ConfigSavePayload) =>
-    JSON.stringify({ currentGame: payload.currentGame, config: payload.config });
+    JSON.stringify({ currentGame: payload.currentGame, config: payload.config, mods: payload.mods });
 
   const implemented: ImplementedMembers = {
     ...(channelMembers as ImplementedMembers),

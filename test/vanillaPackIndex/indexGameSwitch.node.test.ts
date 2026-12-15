@@ -94,7 +94,7 @@ const load = async () => {
       customModFolders: [],
       modSourceOrder: ["data", "workshop"],
     };
-    appData.allVanillaPackNames = new Set(packNamesOf[game]);
+    asWritable(appData).allVanillaPackNames = new Set(packNamesOf[game]);
   };
   const onDisk = async (game: "wh3" | "attila") =>
     format.decodeVanillaPackIndex(

@@ -10,6 +10,7 @@ import { buildPackPriority, resolveFileSourcePacks } from "../../src/nodeGraph/p
 import type { Mod } from "../../src/packFileTypes";
 import { writableAppData } from "../helpers/writableAppData";
 
+import { asWritable } from "../helpers/writableAppData";
 vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
@@ -26,8 +27,8 @@ const originalEnabledMods = appData.enabledMods;
 afterEach(async () => {
   writableAppData().currentGame = originalCurrentGame;
   appData.gamesToGameFolderPaths.wh3.dataFolder = originalDataFolder;
-  appData.allVanillaPackNames = originalVanillaPackNames;
-  appData.enabledMods = originalEnabledMods;
+  asWritable(appData).allVanillaPackNames = originalVanillaPackNames;
+  asWritable(appData).enabledMods = originalEnabledMods;
   if (dataFolder) {
     await rm(dataFolder, { recursive: true, force: true });
     dataFolder = undefined;
@@ -43,7 +44,7 @@ const setUpVanillaDataFolder = async (packNames: string[]): Promise<string> => {
   writableAppData().currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3.dataFolder = dataFolder;
   // A fresh Set each time, because the listing is memoized on the folder and the name count.
-  appData.allVanillaPackNames = new Set(packNames);
+  asWritable(appData).allVanillaPackNames = new Set(packNames);
   return dataFolder;
 };
 
@@ -59,7 +60,7 @@ const runAllEnabledMods = (includeBaseGame: boolean) =>
 describe("All Enabled Mods with Include Base Game", () => {
   it("hands the flow every vanilla pack, not only the one holding db tables", async () => {
     const folder = await setUpVanillaDataFolder(["db.pack", "variants.pack", "ui.pack"]);
-    appData.enabledMods = [];
+    asWritable(appData).enabledMods = [];
 
     const result = await runAllEnabledMods(true);
 
@@ -73,7 +74,7 @@ describe("All Enabled Mods with Include Base Game", () => {
 
   it("adds no vanilla pack at all when the box is unchecked", async () => {
     await setUpVanillaDataFolder(["db.pack", "variants.pack"]);
-    appData.enabledMods = [];
+    asWritable(appData).enabledMods = [];
 
     const result = await runAllEnabledMods(false);
 
@@ -83,8 +84,8 @@ describe("All Enabled Mods with Include Base Game", () => {
 
   it("skips a pack the manifest names but the install does not have", async () => {
     await setUpVanillaDataFolder(["db.pack"]);
-    appData.allVanillaPackNames = new Set(["db.pack", "missing_dlc.pack"]);
-    appData.enabledMods = [];
+    asWritable(appData).allVanillaPackNames = new Set(["db.pack", "missing_dlc.pack"]);
+    asWritable(appData).enabledMods = [];
 
     const result = await runAllEnabledMods(true);
 
@@ -96,7 +97,7 @@ describe("vanilla pack load order", () => {
   it("ranks vanilla packs in manifest order and below every mod", async () => {
     const folder = await setUpVanillaDataFolder(["data.pack", "data_bl.pack"]);
     const modPath = path.join(folder, "some_mod.pack");
-    appData.enabledMods = [{ name: "some_mod.pack", path: modPath } as Mod];
+    asWritable(appData).enabledMods = [{ name: "some_mod.pack", path: modPath } as Mod];
 
     const priority = buildPackPriority([
       ...getVanillaPackPathsInLoadOrder(),

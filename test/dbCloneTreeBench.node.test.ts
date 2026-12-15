@@ -326,7 +326,7 @@ const loadedAddons = () => {
         customModFolders: [],
         modSourceOrder: ["data", "workshop"],
       } as never;
-      appData.allVanillaPackNames = new Set(compat.allVanillaPackNames);
+      asWritable(appData).allVanillaPackNames = new Set(compat.allVanillaPackNames);
 
       if (mode === "index") {
         const { captureVanillaPackIndexRequest, resolveVanillaPackIndex } =

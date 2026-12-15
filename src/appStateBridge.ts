@@ -112,7 +112,13 @@ export const onGameRunningChanged = async (
 
 /** The reactions of unported TypeScript to a state change that need no handler state. */
 const reactToMirrorChanges: Parameters<typeof subscribeAppStateMirror>[0] = (changes) => {
-  if (changes.loadOrderRules || changes.disabledModLoadOrderRules || changes.loadOrderRuleDisabledPacks) {
+  if (
+    changes.loadOrderRules ||
+    changes.disabledModLoadOrderRules ||
+    changes.loadOrderRuleDisabledPacks ||
+    changes.modLoadOrderRules ||
+    changes.allMods
+  ) {
     refreshMainLoadOrderRules();
   }
   if (changes.currentGame || changes.gamesToGameFolderPaths || changes.isAppControlEnabled !== undefined) {

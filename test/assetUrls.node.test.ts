@@ -1,7 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import * as path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  assetUrl,
   iconAssetUrl,
+  modThumbnailUrl,
   modelPreviewAssetUrl,
   normalizeAssetPath,
   unitAssetUrl,
@@ -52,5 +56,31 @@ describe("asset URLs", () => {
     expect(normalizeAssetPath("UI/Campaign UI/Skills/A.PNG")).toBe("ui\\campaign ui\\skills\\a.png");
     // Which means two spellings of one path address the same asset.
     expect(iconAssetUrl(1, "UI\\A.png")).toBe(iconAssetUrl(1, "ui/a.png"));
+  });
+});
+
+describe("the shared asset URL vectors", () => {
+  // `native/crates/whmm-backend/src/app/asset_url.rs` parses the same file, so both shells and the Rust protocol handler agree.
+  type Vector = { host: string; path: string; segments: string[]; electron: string; tauri: string };
+  const vectors = (
+    JSON.parse(readFileSync(path.join(__dirname, "fixtures", "assetUrlVectors.json"), "utf8")) as { vectors: Vector[] }
+  ).vectors;
+
+  afterEach(() => {
+    delete (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
+  });
+
+  it("builds whmm://<host>/<path> for Electron and http://whmm.localhost/<host>/<path> for Tauri", () => {
+    for (const vector of vectors) {
+      expect(assetUrl(vector.host, vector.path)).toBe(vector.electron);
+      (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__ = "http://whmm.localhost";
+      expect(assetUrl(vector.host, vector.path)).toBe(vector.tauri);
+      delete (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
+    }
+  });
+
+  it("builds the mod thumbnail URL of a path the vectors list", () => {
+    const vector = vectors[0];
+    expect(modThumbnailUrl(vector.segments[0])).toBe(vector.electron);
   });
 });

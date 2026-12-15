@@ -96,7 +96,7 @@ pub async fn app_read_config(backend: Backends<'_>) -> Result<(), String> {
     Ok(())
 }
 
-/// `saveConfig`: `payload_json` is the renderer's `{ currentGame, config }` (without the mod lists), as JSON text so key
+/// `saveConfig`: `payload_json` is the renderer's `{ currentGame, config, mods }`, as JSON text so key
 /// order survives into `config.json`.
 #[tauri::command]
 #[specta::specta]

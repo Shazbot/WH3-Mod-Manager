@@ -138,7 +138,7 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[], dataFo
     customModFolders: [],
     modSourceOrder: ["data", "workshop"],
   } as never;
-  appData.allVanillaPackNames = new Set(allVanillaPackNames);
+  asWritable(appData).allVanillaPackNames = new Set(allVanillaPackNames);
   const sent: { channel: string; bytes: number }[] = [];
   const webContents = {
     send: (channel: string, ...args: unknown[]) => {

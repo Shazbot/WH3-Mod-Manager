@@ -23,6 +23,7 @@ import { tsDeepCloneReferences } from "../cacheParity/deepCloneRequest";
 import { runLaunchSection } from "./launchDriver";
 import { writableAppData } from "../writableAppData";
 
+import { asWritable } from "../writableAppData";
 const resolutionMs = 5;
 
 /** Writes the TypeScript (v16) cache file the way `saveFlowExecutionCache` does. */
@@ -106,10 +107,10 @@ export async function benchmarkLaunchFlows(userDataPath: string, caseName = "cor
   };
   writableAppData().currentGame = "wh3";
   folders.dataFolder = DATA_FOLDER;
-  appData.allVanillaPackNames = new Set(readVanillaPackNames());
+  asWritable(appData).allVanillaPackNames = new Set(readVanillaPackNames());
   const setMods = (mods: typeof corpusCase.mods) => {
-    appData.enabledMods = mods as Mod[];
-    appData.allMods = appData.enabledMods;
+    asWritable(appData).enabledMods = mods as Mod[];
+    asWritable(appData).allMods = appData.enabledMods;
   };
   setMods(corpusCase.mods);
   try {
@@ -281,9 +282,9 @@ export async function benchmarkLaunchFlows(userDataPath: string, caseName = "cor
     writableAppData().currentGame = previous.game;
     folders.gamePath = previous.gamePath;
     folders.dataFolder = previous.dataFolder;
-    appData.enabledMods = previous.enabled;
-    appData.allMods = previous.all;
-    appData.allVanillaPackNames = previous.vanilla;
+    asWritable(appData).enabledMods = previous.enabled;
+    asWritable(appData).allMods = previous.all;
+    asWritable(appData).allVanillaPackNames = previous.vanilla;
     await rm(root, { recursive: true, force: true });
     expect(listWatchedFolders(watched), "a real folder changed during the benchmark").toEqual(before);
   }

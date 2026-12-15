@@ -17,11 +17,13 @@ struct Driver {
     held: Mutex<Vec<(u64, String, serde_json::Value)>>,
     log: Mutex<Vec<(String, serde_json::Value)>>,
     hold: HoldRule,
+    /// What a hook of a kind answers with (JSON), when it should answer something.
+    answers: Mutex<Vec<(String, String)>>,
 }
 
 impl Driver {
     fn new(state: Arc<AppState>, recorder: Arc<Recorder>, hold: impl Fn(&str, &serde_json::Value) -> bool + Send + Sync + 'static) -> Arc<Self> {
-        Arc::new(Self { state, recorder, seen: Mutex::new(0), held: Mutex::new(Vec::new()), log: Mutex::new(Vec::new()), hold: Box::new(hold) })
+        Arc::new(Self { state, recorder, seen: Mutex::new(0), held: Mutex::new(Vec::new()), log: Mutex::new(Vec::new()), hold: Box::new(hold), answers: Mutex::new(Vec::new()) })
     }
 
     /// Looks at new hook events, answers or holds them.
@@ -36,19 +38,27 @@ impl Driver {
                 if (self.hold)(&kind, &payload) {
                     self.held.lock().unwrap().push((id, kind, payload));
                 } else {
-                    self.state.hooks.done(id);
+                    self.state.hooks.done_with(id, self.answer_for(&kind));
                 }
             }
         }
         *seen = events.len();
     }
 
+    fn answer_for(&self, kind: &str) -> Option<String> {
+        self.answers.lock().unwrap().iter().find(|(answered, _)| answered == kind).map(|(_, answer)| answer.clone())
+    }
+
+    fn answer_with(&self, kind: &str, json: &str) {
+        self.answers.lock().unwrap().push((kind.to_owned(), json.to_owned()));
+    }
+
     fn release(&self, kind: &str) {
         let mut held = self.held.lock().unwrap();
         let (release, keep): (Vec<_>, Vec<_>) = held.drain(..).partition(|(_, held_kind, _)| held_kind == kind);
         *held = keep;
-        for (id, _, _) in release {
-            self.state.hooks.done(id);
+        for (id, held_kind, _) in release {
+            self.state.hooks.done_with(id, self.answer_for(&held_kind));
         }
     }
 
@@ -112,7 +122,7 @@ async fn a_switch_runs_the_hooks_in_order_and_publishes_the_game() {
     };
     let waiting = driver.clone();
     waiting.until("the switch", |_| running.is_finished()).await;
-    assert_eq!(driver.kinds(), ["closeHandles", "resetSessions", "gameActivating", "scan"]);
+    assert_eq!(driver.kinds(), ["closeHandles", "resetSessions", "gameActivating", "steamWorker", "scanTail"]);
     assert_eq!(state.current_game(), "wh2");
     assert_eq!(windows(&recorder, "setCurrentGame").len(), 1);
     assert!(windows(&recorder, "setCurrentGame")[0].starts_with(r#"{"game":"wh2","currentPreset""#));
@@ -133,12 +143,12 @@ async fn a_switch_runs_the_hooks_in_order_and_publishes_the_game() {
 async fn the_newest_switch_wins_when_an_older_scan_finishes_late() {
     let (state, recorder, dir) = external_state("race-scan");
     give_folders(&state, &dir);
-    let driver = Driver::new(state.clone(), recorder.clone(), |kind, payload| kind == "scan" && payload["game"] == "wh2");
+    let driver = Driver::new(state.clone(), recorder.clone(), |kind, payload| kind == "scanTail" && payload["game"] == "wh2");
     let first = {
         let state = state.clone();
         tokio::spawn(async move { state.switch_to_game("wh2").await })
     };
-    driver.until("the first scan to be requested", |d| d.kinds().contains(&"scan".to_owned())).await;
+    driver.until("the first scan to be requested", |d| d.kinds().contains(&"scanTail".to_owned())).await;
     let second = {
         let state = state.clone();
         tokio::spawn(async move { state.switch_to_game("wh3").await })
@@ -146,7 +156,7 @@ async fn the_newest_switch_wins_when_an_older_scan_finishes_late() {
     driver.until("the second switch", |_| second.is_finished()).await;
     assert_eq!(state.current_game(), "wh3");
     assert!(!first.is_finished(), "the first switch still waits for its scan");
-    driver.release("scan");
+    driver.release("scanTail");
     driver.until("the first switch", |_| first.is_finished()).await;
     // Only the newest request published its game and folders.
     let published = windows(&recorder, "setCurrentGame");
@@ -174,7 +184,7 @@ async fn an_older_switch_that_has_not_activated_never_brings_its_game_back() {
     driver.release("resetSessions");
     driver.until("the first switch", |_| first.is_finished()).await;
     assert_eq!(state.current_game(), "wh3", "the older request must not activate its game");
-    let scans: Vec<_> = driver.log.lock().unwrap().iter().filter(|(kind, _)| kind == "scan").map(|(_, payload)| payload["game"].clone()).collect();
+    let scans: Vec<_> = driver.log.lock().unwrap().iter().filter(|(kind, _)| kind == "scanTail").map(|(_, payload)| payload["game"].clone()).collect();
     assert_eq!(scans, ["wh3"]);
     assert_eq!(windows(&recorder, "setCurrentGame").len(), 1);
     std::fs::remove_dir_all(dir).unwrap();
@@ -209,11 +219,11 @@ async fn reading_a_config_applies_it_answers_the_renderer_and_starts_the_scan() 
         tokio::spawn(async move { state.read_app_config().await })
     };
     driver.until("the read", |_| reading.is_finished()).await;
-    driver.until("the scan hook", |d| d.kinds().contains(&"scan".to_owned())).await;
+    driver.until("the scan hook", |d| d.kinds().contains(&"scanTail".to_owned())).await;
     driver.until("every hook", |d| d.kinds().len() >= 5).await;
     let kinds = driver.kinds();
     assert_eq!(kinds[0], "configRead", "{kinds:?}");
-    for expected in ["gameActivating", "afterConfigRead", "scan"] {
+    for expected in ["gameActivating", "afterConfigRead", "scanTail"] {
         assert!(kinds.iter().any(|kind| kind == expected), "{expected} in {kinds:?}");
     }
     assert_eq!(kinds.iter().filter(|kind| *kind == "gameActivating").count(), 2, "{kinds:?}");
@@ -297,5 +307,265 @@ async fn nothing_is_written_before_the_config_was_read() {
     state.save_config_sync(&payload, 0).unwrap();
     state.config_io.flush(&state);
     assert!(!dir.join("config.json").exists());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+// ---- The mod scan ----------------------------------------------------------------------------------------------
+
+/// Puts a pack in a game's data folder and a Workshop item (`<id>/<name>.pack`) in its content folder.
+fn put_mods(dir: &std::path::Path, game: &str, data_packs: &[&str], workshop: &[(&str, &str)]) {
+    for name in data_packs {
+        std::fs::write(dir.join(game).join("data").join(name), b"x").unwrap();
+    }
+    for (id, name) in workshop {
+        let folder = dir.join(game).join("content").join(id);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join(name), b"x").unwrap();
+    }
+}
+
+fn names_of(recorder: &Recorder, channel: &str) -> Vec<String> {
+    recorder.0.lock().unwrap().iter().filter(|event| event.1 == channel).map(|event| event.2.clone()).collect()
+}
+
+fn listed_names(state: &Arc<AppState>) -> Vec<String> {
+    state.read(|inner| inner.fields.get("allMods").and_then(Json::as_arr).cloned().unwrap_or_default())
+        .iter()
+        .map(|mod_| mod_.get("name").and_then(Json::as_str).unwrap_or_default().to_owned())
+        .collect()
+}
+
+#[tokio::test]
+async fn a_scan_publishes_the_mods_and_runs_the_tail_for_its_run() {
+    let (state, recorder, dir) = external_state("scan-publish");
+    give_folders(&state, &dir);
+    put_mods(&dir, "wh3", &["a.pack"], &[("11", "w.pack")]);
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    let scan = {
+        let state = state.clone();
+        tokio::spawn(async move { state.scan_mods(None).await })
+    };
+    driver.until("the scan", |_| scan.is_finished()).await;
+    let mut names = listed_names(&state);
+    names.sort();
+    assert_eq!(names, ["a.pack", "w.pack"]);
+    assert_eq!(names_of(&recorder, "modsPopulated").len(), 1);
+    assert!(names_of(&recorder, "setPackHeaderData").len() == 1 && names_of(&recorder, "setModLoadOrderRules").len() == 1);
+    let tails: Vec<_> = driver.log.lock().unwrap().iter().filter(|(kind, _)| kind == "scanTail").map(|(_, payload)| payload.clone()).collect();
+    assert_eq!(tails.len(), 1);
+    assert_eq!(tails[0]["game"], "wh3");
+    assert_eq!(tails[0]["runId"], 1);
+    assert_eq!(state.read(|inner| inner.fields.get("scanRunId").cloned()), Some(Json::Num(1.0)));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn only_the_newest_scan_publishes_and_older_callers_wait_for_it() {
+    let (state, recorder, dir) = external_state("scan-newest");
+    give_folders(&state, &dir);
+    put_mods(&dir, "wh3", &["a.pack"], &[]);
+    // The first run waits at its Steam worker request, before it publishes.
+    let held = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let hold = held.clone();
+    let driver = Driver::new(state.clone(), recorder.clone(), move |kind, _| kind == "steamWorker" && hold.swap(false, std::sync::atomic::Ordering::SeqCst));
+    let first = {
+        let state = state.clone();
+        tokio::spawn(async move { state.scan_mods(None).await })
+    };
+    driver.until("the first run to ask for the subscribed ids", |d| d.kinds().contains(&"steamWorker".to_owned())).await;
+    put_mods(&dir, "wh3", &["b.pack"], &[]);
+    let second = {
+        let state = state.clone();
+        tokio::spawn(async move { state.scan_mods(None).await })
+    };
+    driver.until("the second scan", |_| second.is_finished()).await;
+    // The newer scan published; the older caller is still waiting on its own run.
+    assert!(listed_names(&state).contains(&"b.pack".to_owned()));
+    assert_eq!(names_of(&recorder, "modsPopulated").len(), 1);
+    assert!(!first.is_finished());
+    driver.release("steamWorker");
+    driver.until("the first caller", |_| first.is_finished()).await;
+    // The superseded run published nothing and ran no tail.
+    assert_eq!(names_of(&recorder, "modsPopulated").len(), 1);
+    assert_eq!(driver.kinds().iter().filter(|kind| *kind == "scanTail").count(), 1);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_caller_waits_for_a_run_that_started_while_it_waited() {
+    let (state, recorder, dir) = external_state("scan-wait");
+    give_folders(&state, &dir);
+    let held = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let hold = held.clone();
+    // The first two runs wait at the Steam worker request; the third passes.
+    let driver = Driver::new(state.clone(), recorder.clone(), move |kind, _| kind == "steamWorker" && hold.fetch_add(1, std::sync::atomic::Ordering::SeqCst) < 2);
+    let spawn_scan = || {
+        let state = state.clone();
+        tokio::spawn(async move { state.scan_mods(None).await })
+    };
+    let first = spawn_scan();
+    driver.until("run 1", |d| d.kinds().len() >= 1).await;
+    let second = spawn_scan();
+    driver.until("run 2", |d| d.kinds().iter().filter(|kind| *kind == "steamWorker").count() >= 2).await;
+    // Run 2 is the newest and still held: nobody has finished.
+    assert!(!first.is_finished() && !second.is_finished());
+    driver.release("steamWorker");
+    driver.until("both callers", |_| first.is_finished() && second.is_finished()).await;
+    // Only the newest run published and ran a tail.
+    assert_eq!(names_of(&recorder, "modsPopulated").len(), 1);
+    assert_eq!(driver.kinds().iter().filter(|kind| *kind == "scanTail").count(), 1);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn an_unsubscribed_workshop_mod_is_filtered_out_when_steam_answered() {
+    let (state, recorder, dir) = external_state("scan-filter");
+    give_folders(&state, &dir);
+    put_mods(&dir, "wh3", &["a.pack"], &[("11", "kept.pack"), ("22", "dropped.pack")]);
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    driver.answer_with("steamWorker", r#"{"message":["11"]}"#);
+    let scan = {
+        let state = state.clone();
+        tokio::spawn(async move { state.scan_mods(None).await })
+    };
+    driver.until("the scan", |_| scan.is_finished()).await;
+    let mut names = listed_names(&state);
+    names.sort();
+    assert_eq!(names, ["a.pack", "kept.pack"]);
+    // The unfiltered list goes to the tail for the missed-changes check.
+    let tail = driver.log.lock().unwrap().iter().find(|(kind, _)| kind == "scanTail").map(|(_, payload)| payload.clone()).unwrap();
+    assert!(tail["firstScan"].as_str().unwrap().contains("dropped.pack"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn the_first_run_import_is_sent_once_after_the_mods() {
+    let (state, recorder, dir) = external_state("scan-import");
+    give_folders(&state, &dir);
+    put_mods(&dir, "wh3", &["a.pack"], &[]);
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    for import in [Some(vec!["a.pack".to_owned()]), None] {
+        let scan = {
+            let state = state.clone();
+            tokio::spawn(async move { state.scan_mods(import).await })
+        };
+        driver.until("the scan", |_| scan.is_finished()).await;
+    }
+    let channels: Vec<String> = recorder.0.lock().unwrap().iter().map(|event| event.1.clone()).filter(|channel| channel == "modsPopulated" || channel == "importModsFromUsedMods").collect();
+    assert_eq!(channels, ["modsPopulated", "importModsFromUsedMods", "modsPopulated"]);
+    assert_eq!(names_of(&recorder, "importModsFromUsedMods"), [r#"["a.pack"]"#]);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn an_import_is_dropped_when_the_game_changed_before_it_published() {
+    let (state, recorder, dir) = external_state("scan-import-game");
+    give_folders(&state, &dir);
+    let held = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let hold = held.clone();
+    let driver = Driver::new(state.clone(), recorder.clone(), move |kind, _| kind == "steamWorker" && hold.swap(false, std::sync::atomic::Ordering::SeqCst));
+    let first = {
+        let state = state.clone();
+        tokio::spawn(async move { state.scan_mods(Some(vec!["a.pack".to_owned()])).await })
+    };
+    driver.until("the first run", |d| d.kinds().contains(&"steamWorker".to_owned())).await;
+    state.txn(|tx| {
+        tx.set("currentGame", "wh2".into());
+    });
+    let second = {
+        let state = state.clone();
+        tokio::spawn(async move { state.scan_mods(None).await })
+    };
+    driver.until("the second scan", |_| second.is_finished()).await;
+    driver.release("steamWorker");
+    driver.until("the first caller", |_| first.is_finished()).await;
+    assert!(names_of(&recorder, "importModsFromUsedMods").is_empty());
+    assert_eq!(state.read(|inner| inner.scan_pending.len()), 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn an_import_stays_pending_when_the_newer_scan_fails_and_goes_out_with_the_next_one() {
+    let (state, recorder, dir) = external_state("scan-import-fail");
+    give_folders(&state, &dir);
+    put_mods(&dir, "wh3", &["a.pack"], &[]);
+    let held = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let hold = held.clone();
+    let driver = Driver::new(state.clone(), recorder.clone(), move |kind, _| kind == "steamWorker" && hold.swap(false, std::sync::atomic::Ordering::SeqCst));
+    let first = {
+        let state = state.clone();
+        tokio::spawn(async move { state.scan_mods(Some(vec!["a.pack".to_owned()])).await })
+    };
+    driver.until("the first run", |d| d.kinds().contains(&"steamWorker".to_owned())).await;
+    // The newer scan cannot list the game's data folder.
+    let data = dir.join("wh3").join("data");
+    let moved = dir.join("wh3").join("data-away");
+    std::fs::rename(&data, &moved).unwrap();
+    let second = {
+        let state = state.clone();
+        tokio::spawn(async move { state.scan_mods(None).await })
+    };
+    driver.until("the failing scan", |_| second.is_finished()).await;
+    driver.release("steamWorker");
+    driver.until("the first caller", |_| first.is_finished()).await;
+    assert!(names_of(&recorder, "importModsFromUsedMods").is_empty());
+    assert_eq!(state.read(|inner| inner.scan_pending.len()), 1);
+    std::fs::rename(&moved, &data).unwrap();
+    let third = {
+        let state = state.clone();
+        tokio::spawn(async move { state.scan_mods(None).await })
+    };
+    driver.until("the next scan", |_| third.is_finished()).await;
+    assert_eq!(names_of(&recorder, "importModsFromUsedMods"), [r#"["a.pack"]"#]);
+    assert_eq!(state.read(|inner| inner.scan_pending.len()), 0);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_switch_during_a_scan_keeps_the_old_game_from_publishing() {
+    let (state, recorder, dir) = external_state("scan-switch");
+    give_folders(&state, &dir);
+    put_mods(&dir, "wh3", &["old.pack"], &[]);
+    put_mods(&dir, "wh2", &["new.pack"], &[]);
+    let held = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let hold = held.clone();
+    let driver = Driver::new(state.clone(), recorder.clone(), move |kind, _| kind == "steamWorker" && hold.swap(false, std::sync::atomic::Ordering::SeqCst));
+    let scan = {
+        let state = state.clone();
+        tokio::spawn(async move { state.scan_mods(None).await })
+    };
+    driver.until("the wh3 scan", |d| d.kinds().contains(&"steamWorker".to_owned())).await;
+    let switch = {
+        let state = state.clone();
+        tokio::spawn(async move { state.switch_to_game("wh2").await })
+    };
+    driver.until("the switch", |_| switch.is_finished()).await;
+    driver.release("steamWorker");
+    driver.until("the wh3 caller", |_| scan.is_finished()).await;
+    assert_eq!(listed_names(&state), ["new.pack"]);
+    assert_eq!(names_of(&recorder, "modsPopulated").len(), 1);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn an_unrepresentable_name_is_skipped_with_a_toast_and_the_other_mods_publish() {
+    use std::os::windows::ffi::OsStringExt;
+    let (state, recorder, dir) = external_state("scan-skipped");
+    give_folders(&state, &dir);
+    put_mods(&dir, "wh3", &["good.pack"], &[]);
+    let bad = std::ffi::OsString::from_wide(&[0x61, 0xD800, 0x2E, 0x70, 0x61, 0x63, 0x6B]);
+    std::fs::write(dir.join("wh3").join("data").join(&bad), b"x").unwrap();
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    let scan = {
+        let state = state.clone();
+        tokio::spawn(async move { state.scan_mods(None).await })
+    };
+    driver.until("the scan", |_| scan.is_finished()).await;
+    assert_eq!(listed_names(&state), ["good.pack"]);
+    assert_eq!(names_of(&recorder, "modsPopulated").len(), 1);
+    let toasts = names_of(&recorder, "addToast");
+    assert_eq!(toasts.len(), 1);
+    assert!(toasts[0].contains("could not be listed") && toasts[0].contains("data"), "{toasts:?}");
     std::fs::remove_dir_all(dir).unwrap();
 }

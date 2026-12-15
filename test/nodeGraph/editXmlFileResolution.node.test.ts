@@ -10,6 +10,7 @@ import { buildVanillaPackIndex } from "../../src/vanillaPackIndex/format";
 import { createFlowExecutionContext } from "../../src/flowExecutionSupport";
 import type { NewPackedFile } from "../../src/packFileTypes";
 
+import { asWritable } from "../helpers/writableAppData";
 const vanillaStoreMocks = vi.hoisted(() => ({
   getVanillaPackIndex: vi.fn(async () => undefined),
 }));
@@ -29,8 +30,8 @@ const originalVanillaPackNames = appData.allVanillaPackNames;
 const temporaryFolders: string[] = [];
 
 afterEach(async () => {
-  appData.enabledMods = originalEnabledMods;
-  appData.allVanillaPackNames = originalVanillaPackNames;
+  asWritable(appData).enabledMods = originalEnabledMods;
+  asWritable(appData).allVanillaPackNames = originalVanillaPackNames;
   vanillaStoreMocks.getVanillaPackIndex.mockReset();
   vanillaStoreMocks.getVanillaPackIndex.mockResolvedValue(undefined);
   await Promise.all(temporaryFolders.splice(0).map((folder) => rm(folder, { recursive: true, force: true })));
@@ -79,8 +80,8 @@ describe("Edit XML File pack resolution", () => {
   it("edits the highest-priority mod copy of one exact path", async () => {
     const low = await createPack("low.pack", '<root><button source="low" /></root>');
     const high = await createPack("high.pack", '<root><button source="high" /></root>');
-    appData.allVanillaPackNames = new Set();
-    appData.enabledMods = [
+    asWritable(appData).allVanillaPackNames = new Set();
+    asWritable(appData).enabledMods = [
       { name: "low.pack", path: low.packPath, loadOrder: 0 },
       { name: "high.pack", path: high.packPath, loadOrder: 1 },
     ] as any;
@@ -97,8 +98,8 @@ describe("Edit XML File pack resolution", () => {
 
   it("resolves an indexed vanilla file and reads the targeted payload", async () => {
     const vanilla = await createPack("variants.pack", '<root><button source="vanilla" /></root>');
-    appData.enabledMods = [];
-    appData.allVanillaPackNames = new Set(["variants.pack"]);
+    asWritable(appData).enabledMods = [];
+    asWritable(appData).allVanillaPackNames = new Set(["variants.pack"]);
     vanillaStoreMocks.getVanillaPackIndex.mockResolvedValue(
       buildVanillaPackIndex(
         { game: "wh3", dataFolder: vanilla.folder, manifestSize: 1, manifestMtimeMs: 1, packCount: 1 },
@@ -116,8 +117,8 @@ describe("Edit XML File pack resolution", () => {
   it("uses execution-context pack path substitutes for index and targeted reads", async () => {
     const original = await createPack("original.pack", '<root><button source="original" /></root>');
     const substitute = await createPack("substitute.pack", '<root><button source="substitute" /></root>');
-    appData.enabledMods = [];
-    appData.allVanillaPackNames = new Set();
+    asWritable(appData).enabledMods = [];
+    asWritable(appData).allVanillaPackNames = new Set();
     const executionContext = createFlowExecutionContext();
     executionContext.packPathSubstitutes.set(original.packPath, substitute.packPath);
 

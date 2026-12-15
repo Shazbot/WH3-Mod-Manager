@@ -10,6 +10,7 @@ import { getVanillaPackIndex } from "../../src/vanillaPackIndex/store";
 import type { VanillaPackFileNames, VanillaPackIndex } from "../../src/vanillaPackIndex/format";
 import { writableAppData } from "../helpers/writableAppData";
 
+import { asWritable } from "../helpers/writableAppData";
 vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),
 }));
@@ -30,7 +31,7 @@ const originalVanillaPackNames = appData.allVanillaPackNames;
 afterEach(async () => {
   writableAppData().currentGame = originalCurrentGame;
   appData.gamesToGameFolderPaths.wh3.dataFolder = originalDataFolder;
-  appData.allVanillaPackNames = originalVanillaPackNames;
+  asWritable(appData).allVanillaPackNames = originalVanillaPackNames;
   mockedGetVanillaPackIndex.mockClear();
   mockedGetVanillaPackIndex.mockResolvedValue(undefined);
   if (dataFolder) {
@@ -48,7 +49,7 @@ const setUpVanillaDataFolder = async (packNames: string[]): Promise<string> => {
   writableAppData().currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3.dataFolder = dataFolder;
   // A fresh Set each time, because the listing is memoized on the folder and the name count.
-  appData.allVanillaPackNames = new Set(packNames);
+  asWritable(appData).allVanillaPackNames = new Set(packNames);
   return dataFolder;
 };
 

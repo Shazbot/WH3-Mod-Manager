@@ -163,6 +163,39 @@ vi.mock("../../src/backend/main", async (importOriginal) => {
         h.patchRequests.push("native");
         return (await h.patchHistory?.()) ?? [];
       },
+      // The list of mods is Rust's (`app/scan.rs`, `app/mods.rs`); these stand in for it so the handlers can be tested here.
+      appBuildMod: async ({ path: file }: { path: string }) => {
+        await h.onGetDataMod?.();
+        try {
+          const stats = await fs.lstat(file);
+          return JSON.stringify(mod(file, stats.size, stats.mtimeMs));
+        } catch {
+          return null;
+        }
+      },
+      appUpsertListedMod: async ({ json }: { json: string }) => {
+        const { default: appData } = await import("../../src/appData");
+        const next = JSON.parse(json) as Mod;
+        const key = (file: string) => path.resolve(file).toLowerCase();
+        const known = appData.allMods.find((iterMod) => key(iterMod.path) === key(next.path));
+        if (known) {
+          known.lastChangedLocal = next.lastChangedLocal;
+          known.size = next.size;
+        } else asWritable(appData).allMods = [...appData.allMods, next];
+      },
+      appRemoveListedMod: async ({ path: file }: { path: string }) => {
+        const { default: appData } = await import("../../src/appData");
+        const key = (iterPath: string) => path.resolve(iterPath).toLowerCase();
+        asWritable(appData).allMods = appData.allMods.filter((iterMod) => key(iterMod.path) !== key(file));
+      },
+      appSetEnabledMods: async ({ json }: { json: string }) => {
+        const { default: appData } = await import("../../src/appData");
+        asWritable(appData).enabledMods = JSON.parse(json) as Mod[];
+      },
+      appSetModLoadOrderRules: async ({ json }: { json: string }) => {
+        const { default: appData } = await import("../../src/appData");
+        asWritable(appData).modLoadOrderRules = JSON.parse(json) as typeof appData.modLoadOrderRules;
+      },
     }),
   };
 });
@@ -370,13 +403,43 @@ const boot = async (games: SupportedGames[] = ["wh3", "rome2", "attila"]) => {
   );
   // The game switch itself is Rust (`app/game.rs`, tested there); what these tests are about is what the TypeScript does
   // when Rust activates a game and asks for a scan, so they ask for exactly that.
+  let scanRuns = 0;
   const switchTo = async (game: SupportedGames) => {
     asWritable(appData).currentGame = game;
     await runAppHookForTest("gameActivating", { game, clearPacks: false });
-    await runAppHookForTest("scan", { game });
+    await scanLikeRust(game);
+  };
+  /**
+   * What Rust does for a scan (`app/scan.rs`, tested there): publish the mods, then ask for the TypeScript tail.
+   * `published` is the list after the subscription filter, `first` the one before it.
+   */
+  const scanLikeRust = async (game: SupportedGames, published?: unknown[], first?: unknown[]) => {
+    const runId = ++scanRuns;
+    const isCurrent = () => scanRuns === runId && appData.currentGame === game;
+    let mods = published ?? h.autoMods[game] ?? [];
+    let listed = true;
+    if (h.hold && published === undefined) {
+      // The listing is held until the test settles it, like the held `getMods` of the second listing.
+      mods = await new Promise<unknown[]>((resolve, reject) => h.scans.push({ game, resolve, reject })).catch(() => {
+        listed = false;
+        return [];
+      });
+    }
+    if (!isCurrent()) return;
+    const writable = asWritable(appData);
+    writable.scanRunId = runId;
+    if (listed) {
+      writable.allMods = mods as Mod[];
+      h.sent.push(["modsPopulated", structuredClone(mods)]);
+    }
+    await runAppHookForTest("scanTail", {
+      game,
+      runId,
+      firstScan: listed ? JSON.stringify(first ?? mods) : null,
+    });
   };
   const sentNames = (...names: string[]) => h.sent.filter(([name]) => names.includes(name));
-  return { appData, folders, switchTo, sentNames };
+  return { appData, folders, switchTo, sentNames, scanLikeRust };
 };
 type App = Awaited<ReturnType<typeof boot>>;
 
@@ -411,22 +474,6 @@ const runWith = async (app: App, first: Mod[]) => {
   return h.scans.length;
 };
 const liveWatchers = () => h.watchers.filter((watcher) => watcher.closeCalls === 0);
-
-it("keeps the WH3 patch lookup in the background and suppresses its timestamp after a game switch", async () => {
-  const app = await boot();
-  const { getNativeBinding } = await import("../../src/native/loader");
-  const pending = deferred<GameUpdateData[]>();
-  h.patchHistory = () => pending.promise;
-
-  await app.switchTo("wh3");
-  expect(app.sentNames("modsPopulated")).not.toHaveLength(0);
-  expect(h.patchRequests).toEqual([getNativeBinding() ? "native" : "node"]);
-
-  await app.switchTo("rome2");
-  pending.resolve([{ timestamp: "42" }, { timestamp: "100" }]);
-  await vi.waitFor(() => expect(app.appData.gameUpdates.map((entry) => entry.timestamp)).toEqual(["100", "42"]));
-  expect(app.sentNames("setDataModLastChangedLocal")).toEqual([]);
-});
 
 it("previews and imports a collection while preserving the ordered IDs and import flags", async () => {
   const app = await boot();
@@ -469,144 +516,6 @@ it("previews and imports a collection while preserving the ordered IDs and impor
     expect(nodeLookup).toHaveBeenCalledTimes(2);
     expect(nativeLookup).not.toHaveBeenCalled();
   }
-});
-
-describe("overlapping scans", () => {
-  type Stage = "subscription wait" | "headers" | "native headers" | "vanilla pack read" | "vanilla cache save";
-  const stages: Stage[] = ["subscription wait", "headers", "native headers", "vanilla pack read", "vanilla cache save"];
-
-  it.each(stages)("an older scan that finishes last during the %s publishes nothing more", async (stage) => {
-    const app = await boot();
-    const gate = oneShot();
-    if (stage === "subscription wait") h.holdFirstSubscription = true;
-    if (stage === "headers") h.onHeaders = gate.hook;
-    if (stage === "native headers") {
-      h.nativeMetadataCommands = {
-        packHeadersScan: async ({ paths }: { paths: string[] }) => {
-          await h.onNativeHeaders?.();
-          return {
-            headers: paths.map((path) => ({
-              path,
-              isMovie: false,
-              hasStartpos: false,
-              hasLoadOrderRules: false,
-              hasNativePatches: false,
-              hasFlows: false,
-              dependencyPacks: [],
-            })),
-            loadOrderRules: [],
-            scanned: paths.length,
-            cacheHits: 0,
-          };
-        },
-      };
-      h.onNativeHeaders = gate.hook;
-    }
-    if (stage === "vanilla pack read") h.onReadPack = gate.hook;
-    if (stage === "vanilla cache save") h.onVanillaSave = gate.hook;
-    h.hold = true;
-    const older = app.switchTo("wh3");
-    await vi.waitFor(() => expect(h.scans).toHaveLength(1));
-    h.scans[0].resolve([await packMod(app.folders.wh3.dataFolder, "old.pack")]);
-    if (stage === "subscription wait") await flush();
-    else await gate.reached;
-    // A newer scan of the same game starts and runs to the end while the older one waits at its stage.
-    const newer = app.switchTo("wh3");
-    await vi.waitFor(() => expect(h.scans).toHaveLength(2));
-    h.scans[1].resolve([await packMod(app.folders.wh3.dataFolder, "new.pack")]);
-    await newer;
-    await flush();
-    const before = snapshot(app);
-    if (stage === "subscription wait") h.forks[0].child.emit("exit", 0);
-    else gate.release();
-    await older;
-    const after = snapshot(app);
-    expect(h.sent.slice(before.sent)).toEqual([]);
-    expect(after.sent).toBe(before.sent);
-    expect(after.forks).toBe(before.forks);
-    expect(after.watchers).toBe(before.watchers);
-    expect(after.closes).toEqual(before.closes);
-    expect(after.allMods).toBe(before.allMods);
-    expect(after.vanillaPacks).toBe(before.vanillaPacks);
-    expect(after.packsData).toBe(before.packsData);
-    expect(app.appData.allMods.map((m) => m.name)).toEqual(["new.pack"]);
-    expect(liveWatchers()).toHaveLength(3);
-  });
-});
-
-describe("callers and failures", () => {
-  it("uses one native batch for startup headers and load-order rules", async () => {
-    const app = await boot();
-    const calls: string[][] = [];
-    h.nativeMetadataCommands = {
-      packHeadersScan: async ({ paths }: { paths: string[] }) => {
-        calls.push(paths);
-        await h.onNativeHeaders?.();
-        return {
-          headers: paths.map((path) => ({
-            path,
-            isMovie: false,
-            hasStartpos: false,
-            hasLoadOrderRules: false,
-            hasNativePatches: false,
-            hasFlows: false,
-            dependencyPacks: [],
-          })),
-          loadOrderRules: [],
-          scanned: paths.length,
-          cacheHits: 0,
-        };
-      },
-    };
-    h.autoMods.wh3 = [await packMod(app.folders.wh3.dataFolder, "native.pack")];
-
-    await app.switchTo("wh3");
-
-    expect(calls).toHaveLength(1);
-    expect(calls[0]).toEqual([path.join(app.folders.wh3.dataFolder, "native.pack")]);
-    expect(app.sentNames("setPackHeaderData", "setModLoadOrderRules")).toEqual([
-      ["setPackHeaderData", []],
-      ["setModLoadOrderRules", {}],
-    ]);
-  });
-
-  it("makes superseded callers wait for the newest scan, publishes once and keeps the event order", async () => {
-    const app = await boot();
-    h.hold = true;
-    const done: number[] = [];
-    const calls = [0, 1, 2].map(async (index) => {
-      await app.switchTo("wh3");
-      done.push(index);
-    });
-    await vi.waitFor(() => expect(h.scans).toHaveLength(3));
-    h.scans[0].resolve([await packMod(app.folders.wh3.dataFolder, "a.pack")]);
-    h.scans[1].resolve([await packMod(app.folders.wh3.dataFolder, "b.pack")]);
-    await flush();
-    expect(done).toEqual([]);
-    h.scans[2].resolve([await packMod(app.folders.wh3.dataFolder, "c.pack")]);
-    await Promise.all(calls);
-    expect(done).toHaveLength(3);
-    expect(app.sentNames("modsPopulated").map(([name]) => name)).toEqual(["modsPopulated"]);
-    expect(app.appData.allMods.map((m) => m.name)).toEqual(["c.pack"]);
-    expect(liveWatchers()).toHaveLength(3);
-  });
-
-  it("keeps the old mods and still sets up the watchers when the newest scan fails, without hanging", async () => {
-    const app = await boot();
-    const old = [mod(path.join(app.folders.wh3.dataFolder, "old.pack"))];
-    h.hold = true;
-    const calls = [app.switchTo("wh3"), app.switchTo("wh3")];
-    // A switch request replaces main's list with the window's, so set it after the requests started.
-    app.appData.allMods = old;
-    await vi.waitFor(() => expect(h.scans).toHaveLength(2));
-    h.scans[1].reject(new Error("scan failed"));
-    await flush();
-    h.scans[0].resolve([mod(path.join(app.folders.wh3.dataFolder, "stale.pack"))]);
-    await Promise.all(calls);
-    expect(app.sentNames("modsPopulated")).toHaveLength(0);
-    expect(app.appData.allMods).toBe(old);
-    expect(liveWatchers()).toHaveLength(3);
-  });
 });
 
 describe("watcher sets", () => {
@@ -755,7 +664,7 @@ describe("events", () => {
       const file = path.join(app.folders.wh3.dataFolder, "n.pack");
       await fs.writeFile(file, "pack");
       await app.switchTo("wh3");
-      app.appData.allMods = [mod(file, 1, 1)];
+      asWritable(app.appData).allMods = [mod(file, 1, 1)];
       await flush();
       return { app, file, data: setOf(0).data, mark: h.sent.length };
     };
@@ -765,7 +674,7 @@ describe("events", () => {
       const { app, file, data, mark } = await setup();
       const gate = oneShot();
       h.onGetDataMod = gate.hook;
-      app.appData.allMods = [];
+      asWritable(app.appData).allMods = [];
       const handled = data.fire("add", file);
       await gate.reached;
       asWritable(app.appData).currentGame = "rome2";
@@ -804,7 +713,7 @@ describe("events", () => {
 
     it("still adds the pack without a switch", async () => {
       const { app, file, data } = await setup();
-      app.appData.allMods = [];
+      asWritable(app.appData).allMods = [];
       await data.fire("add", file);
       await vi.waitFor(() => expect(added()).toEqual(["n.pack"]));
     });
@@ -961,7 +870,6 @@ describe("the check after the watchers are ready", () => {
   });
 
   it("does not add back a pack the subscription filter removed", async () => {
-    h.subscribedIds = ["111"];
     const app = await boot();
     const dir = app.folders.wh3.dataFolder;
     const workshop = (id: string) =>
@@ -971,7 +879,10 @@ describe("the check after the watchers are ready", () => {
         sourceKind: "workshop",
       } as Partial<Mod>);
     const [w111, w222] = [await workshop("111"), await workshop("222")];
-    await runWith(app, [w111, w222]);
+    // Rust published the filtered list and handed the unfiltered one to the tail.
+    h.hold = true;
+    await app.scanLikeRust("wh3", [w111], [w111, w222]);
+    h.scans.push({ game: "wh3", resolve: () => undefined, reject: () => undefined });
     expect(modsOf(app)).toEqual(["111.pack"]);
     readyAll(setOf(0));
     await vi.waitFor(() => expect(h.scans).toHaveLength(2));
@@ -1138,58 +1049,6 @@ describe("the Workshop update check", () => {
   });
 });
 
-describe("the first-run import", () => {
-  const importCalls = () => h.sent.filter(([name]) => name === "importModsFromUsedMods");
-  const start = async () => {
-    const app = await boot();
-    await fs.writeFile(path.join(app.folders.wh3.gamePath, "used_mods.txt"), 'mod "a.pack";\n');
-    h.hold = true;
-    const startup = runAppHookForTest("scan", { game: "wh3", importMods: ["a.pack"] });
-    await vi.waitFor(() => expect(h.scans).toHaveLength(1));
-    return { app, startup };
-  };
-
-  it("goes to a newer scan of the same game and runs once, after that scan's mods", async () => {
-    const { app, startup } = await start();
-    const newer = app.switchTo("wh3");
-    await vi.waitFor(() => expect(h.scans).toHaveLength(2));
-    h.scans[0].resolve([]);
-    await flush();
-    expect(importCalls()).toHaveLength(0);
-    h.scans[1].resolve([]);
-    await Promise.all([startup, newer]);
-    const names = h.sent
-      .map(([name]) => name)
-      .filter((name) => ["modsPopulated", "importModsFromUsedMods"].includes(name));
-    expect(names).toEqual(["modsPopulated", "importModsFromUsedMods"]);
-  });
-
-  it("is dropped after a switch to another game", async () => {
-    const { app, startup } = await start();
-    const other = app.switchTo("rome2");
-    await vi.waitFor(() => expect(h.scans).toHaveLength(2));
-    h.scans[0].resolve([]);
-    h.scans[1].resolve([]);
-    await Promise.all([startup, other]);
-    expect(importCalls()).toHaveLength(0);
-  });
-
-  it("stays pending when the newer scan fails, for the next scan of that game", async () => {
-    const { app, startup } = await start();
-    const newer = app.switchTo("wh3");
-    await vi.waitFor(() => expect(h.scans).toHaveLength(2));
-    h.scans[0].resolve([]);
-    h.scans[1].reject(new Error("failed"));
-    await Promise.all([startup, newer]);
-    expect(importCalls()).toHaveLength(0);
-    const next = app.switchTo("wh3");
-    await vi.waitFor(() => expect(h.scans).toHaveLength(3));
-    h.scans[2].resolve([]);
-    await next;
-    expect(importCalls()).toHaveLength(1);
-  });
-});
-
 describe("handlers keep their scope", () => {
   const sentSince = (mark: number) => h.sent.slice(mark).filter(([name]) => name !== "handleLog");
   const setup = async () => {
@@ -1216,7 +1075,7 @@ describe("handlers keep their scope", () => {
   describe.each(Object.entries(changes))("when the %s changes but the game does not", (_name, change) => {
     it("adds nothing", async () => {
       const { app, file, data } = await setup();
-      app.appData.allMods = [];
+      asWritable(app.appData).allMods = [];
       const gate = oneShot();
       h.onGetDataMod = gate.hook;
       const handled = data.fire("add", file);
@@ -1231,7 +1090,7 @@ describe("handlers keep their scope", () => {
 
     it.each(["unlink", "change"])("sends nothing for %s", async (event) => {
       const { app, file, data } = await setup();
-      app.appData.allMods = [mod(file, 1, 1)];
+      asWritable(app.appData).allMods = [mod(file, 1, 1)];
       const gate = oneShot();
       h.onInvalidate = gate.hook;
       const handled = data.fire(event, file);
@@ -1247,14 +1106,14 @@ describe("handlers keep their scope", () => {
 
   it("does not lose an event when its watcher set is replaced by one with the same game and folders", async () => {
     const { app, file, data } = await setup();
-    app.appData.allMods = [];
+    asWritable(app.appData).allMods = [];
     const gate = oneShot();
     h.onGetDataMod = gate.hook;
     const handled = data.fire("add", file);
     await gate.reached;
     await app.switchTo("wh3");
     expect(data.closeCalls).toBe(1);
-    app.appData.allMods = [];
+    asWritable(app.appData).allMods = [];
     gate.release();
     await handled;
     expect(added()).toContain("n.pack");
@@ -1262,7 +1121,7 @@ describe("handlers keep their scope", () => {
 
   it("checks again before adding after a switch that follows the recent-write check", async (context) => {
     const { app, file, data } = await setup();
-    app.appData.allMods = [mod(file, 1, 1)];
+    asWritable(app.appData).allMods = [mod(file, 1, 1)];
     app.appData.openViewerPackPaths = [file] as never;
     // A programmatic save of the pack makes the next change look like our own write.
     app.appData.unsavedPacksData[file] = [{ name: "x" }] as never;

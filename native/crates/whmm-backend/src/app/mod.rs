@@ -1,6 +1,7 @@
 //! The app shell state (T1): platform facts, the versioned `AppState`, the app log file, the game-running poll and the
 //! config/game flows of the main window. Shells call [`AppApi`] (`Backend::app()`); Electron also reaches it through the
 //! `app_*` backend commands and the synchronous napi functions of `whmm-node`.
+pub mod asset_url;
 pub mod commands;
 pub mod config;
 mod config_store;
@@ -12,6 +13,9 @@ pub mod lang;
 pub mod log;
 pub mod platform;
 mod poll;
+pub(crate) mod game_manifests;
+pub(crate) mod mods;
+mod scan;
 pub mod state;
 
 #[cfg(test)]
@@ -153,8 +157,101 @@ impl AppApi<'_> {
         self.state().add_recent_pack_path(pack_path, known_vanilla_names)
     }
 
-    pub fn set_vanilla_pack_names(&self, names: Vec<String>) {
-        self.state().set_vanilla_pack_names(names);
+    /// `getAllMods`: scans the current game and returns once the newest scan has finished.
+    pub async fn scan_mods(&self) {
+        self.state().scan_mods(None).await;
+    }
+
+    /// `getMods`: the mods of the current game as JSON, unfiltered and not published.
+    pub async fn list_mods(&self) -> Result<String, CommandError> {
+        let state = self.state();
+        let game = state.current_game();
+        let source = state.scan_source(&game).filter(|source| !source.content_folder.is_empty());
+        let source = match source {
+            Some(source) => source,
+            None => {
+                state.get_folder_paths(&game).await;
+                state.scan_source(&game).ok_or_else(|| CommandError::internal("Content folder not found"))?
+            }
+        };
+        let built = state.build_mods(&source).await.map_err(CommandError::internal)?;
+        Ok(Json::Arr(built.mods.into_iter().map(Json::Obj).collect()).to_json_string())
+    }
+
+    /// `getMod` of the watcher handlers: the mod of one pack path, JSON, or `None` when it cannot be built.
+    pub async fn build_mod(&self, path: &str) -> Option<String> {
+        let state = self.state();
+        let source = state.scan_source(&state.current_game())?;
+        let path = path.to_owned();
+        let thumbnail_state = state.clone();
+        let built = tokio::task::spawn_blocking(move || {
+            let mut log = Vec::new();
+            let result = mods::build_one(&source, &path, &std::collections::HashMap::new(), &mut log);
+            (result, log)
+        })
+        .await
+        .ok()?;
+        for line in built.1 {
+            ::log::info!("{line}");
+        }
+        let built = built.0.ok().flatten()?;
+        if let Some(image) = built.get("imgPath").and_then(Json::as_str).filter(|image| !image.is_empty()) {
+            let image = image.to_owned();
+            thumbnail_state.txn(|tx| tx.inner.mod_thumbnails.insert(image));
+        }
+        Some(Json::Obj(built).to_json_string())
+    }
+
+    pub fn upsert_listed_mod(&self, mod_json: &str) -> Result<(), CommandError> {
+        match Json::parse(mod_json) {
+            Ok(Json::Obj(mod_)) => {
+                self.state().upsert_listed_mod(mod_);
+                Ok(())
+            }
+            _ => Err(CommandError::invalid_args("A mod must be a JSON object")),
+        }
+    }
+
+    pub fn remove_listed_mod(&self, path: &str) {
+        self.state().remove_listed_mod(path);
+    }
+
+    pub fn set_enabled_mods(&self, mods_json: &str) -> Result<(), CommandError> {
+        match Json::parse(mods_json) {
+            Ok(Json::Arr(mods)) => {
+                self.state().set_enabled_mods(mods);
+                Ok(())
+            }
+            _ => Err(CommandError::invalid_args("The enabled mods must be a JSON array")),
+        }
+    }
+
+    pub fn set_mod_load_order_rules(&self, rules_json: &str) -> Result<(), CommandError> {
+        match Json::parse(rules_json) {
+            Ok(rules @ Json::Obj(_)) => {
+                self.state().set_mod_load_order_rules(rules);
+                Ok(())
+            }
+            _ => Err(CommandError::invalid_args("The rules must be a JSON object")),
+        }
+    }
+
+    pub fn fetch_mod_data(&self, ids: Vec<String>) {
+        self.state().fetch_mod_data(ids);
+    }
+
+    /// The image of a mod thumbnail and what to serve it as, only for a path a mod was built with.
+    pub fn mod_thumbnail_mime(&self, path: &str) -> Option<&'static str> {
+        if path.is_empty() || !self.state().is_mod_thumbnail(path) {
+            return None;
+        }
+        thumbnail_mime(path)
+    }
+
+    /// The bytes of a mod thumbnail with their mime type (`serveModThumbnail`).
+    pub fn read_mod_thumbnail(&self, path: &str) -> Option<(Vec<u8>, &'static str)> {
+        let mime = self.mod_thumbnail_mime(path)?;
+        std::fs::read(path).ok().map(|bytes| (bytes, mime))
     }
 
     pub async fn set_content_folder(&self, game: Option<&str>, path: &str) {
@@ -213,8 +310,8 @@ impl AppApi<'_> {
     }
 
     /// TypeScript answers a hook request.
-    pub fn hook_done(&self, id: u64) {
-        self.state().hooks.done(id);
+    pub fn hook_done(&self, id: u64, result: Option<String>) {
+        self.state().hooks.done_with(id, result);
     }
 
     /// `flushAppConfigWrites` (blocking): waits for the pending config write.
@@ -230,5 +327,15 @@ struct FileLogSink {
 impl LogSink for FileLogSink {
     fn log(&self, level: &str, target: &str, message: &str) {
         self.backend.app().log_write_now(level, &format!("[{target}] {message}"));
+    }
+}
+
+/// The mime types of the images a mod thumbnail may be.
+pub(crate) fn thumbnail_mime(path: &str) -> Option<&'static str> {
+    let extension = std::path::Path::new(path).extension()?.to_string_lossy().to_lowercase();
+    match extension.as_str() {
+        "png" => Some("image/png"),
+        "jpg" | "jpeg" => Some("image/jpeg"),
+        _ => None,
     }
 }

@@ -187,7 +187,7 @@ const loadFresh = async (e: Env, allVanillaPackNames: string[]): Promise<Loaded>
     customModFolders: [],
     modSourceOrder: ["data", "workshop"],
   } as never;
-  appData.allVanillaPackNames = new Set(allVanillaPackNames);
+  asWritable(appData).allVanillaPackNames = new Set(allVanillaPackNames);
   const dbClone = await import("../src/DBClone");
   const packFile = await import("../src/packCore/packFile");
   const dbCodec = await import("../src/packCore/dbCodec");

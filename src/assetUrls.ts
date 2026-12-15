@@ -6,6 +6,17 @@
  */
 export const ASSET_SCHEME = "whmm";
 
+/**
+ * Where asset URLs point. Electron serves them on the `whmm` scheme (`whmm://<host>/<path>`); the Tauri shell sets
+ * `window.__WHMM_ASSET_BASE__` to `http://whmm.localhost`, which WebView2 maps to the same protocol, and the host
+ * becomes the first path segment (`http://whmm.localhost/<host>/<path>`). `test/fixtures/assetUrlVectors.json` holds
+ * the URLs both shells must build and parse the same way (the Rust side reads the same file).
+ */
+export const assetUrl = (host: string, path: string) => {
+  const base = (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
+  return base ? `${base}/${host}/${path}` : `${ASSET_SCHEME}://${host}/${path}`;
+};
+
 /** An image out of a pack: the bytes as read, and what to serve them as. */
 export interface AssetBytes {
   buffer: Buffer;
@@ -37,7 +48,7 @@ export const normalizeAssetPath = (assetPath: string) => assetPath.replace(/\//g
  * that replaces an icon would leave Chromium serving what it cached under the same URL.
  */
 export const iconAssetUrl = (generation: number, iconPath: string) =>
-  `${ASSET_SCHEME}://${ICON_HOST}/${generation}/${encodeURIComponent(normalizeAssetPath(iconPath))}`;
+  assetUrl(ICON_HOST, `${generation}/${encodeURIComponent(normalizeAssetPath(iconPath))}`);
 
 /**
  * A unit viewer image, resolved out of the packs its session was opened with.
@@ -46,25 +57,26 @@ export const iconAssetUrl = (generation: number, iconPath: string) =>
  * serves are the ones that mod list resolves to.
  */
 export const unitAssetUrl = (sessionId: string, assetPath: string) =>
-  `${ASSET_SCHEME}://${UNIT_ASSET_HOST}/${encodeURIComponent(sessionId)}/${encodeURIComponent(
-    normalizeAssetPath(assetPath),
-  )}`;
+  assetUrl(UNIT_ASSET_HOST, `${encodeURIComponent(sessionId)}/${encodeURIComponent(normalizeAssetPath(assetPath))}`);
 
 /**
  * A preview-sized PNG of a DDS referenced from Visuals source, resolved out of that session's packs.
  * The session id is the cache buster; the optional pack is the one the referencing file came from.
  */
 export const visualsDdsPreviewUrl = (sessionId: string, assetPath: string, preferredPackPath?: string) =>
-  `${ASSET_SCHEME}://${VISUALS_DDS_HOST}/${encodeURIComponent(sessionId)}/${encodeURIComponent(
-    normalizeAssetPath(assetPath),
-  )}${preferredPackPath ? `?pack=${encodeURIComponent(preferredPackPath)}` : ""}`;
+  assetUrl(
+    VISUALS_DDS_HOST,
+    `${encodeURIComponent(sessionId)}/${encodeURIComponent(normalizeAssetPath(assetPath))}${
+      preferredPackPath ? `?pack=${encodeURIComponent(preferredPackPath)}` : ""
+    }`,
+  );
 
 /**
  * A GLB exported by WH3AssetHost for the Visuals panel. The id is random per export, so the URL is
  * immutable for the lifetime of that preview and Chromium can cache it safely while Three.js loads it.
  */
 export const modelPreviewAssetUrl = (previewId: string, fileName = "model.glb") =>
-  `${ASSET_SCHEME}://${MODEL_PREVIEW_HOST}/${encodeURIComponent(previewId)}/${encodeURIComponent(fileName)}`;
+  assetUrl(MODEL_PREVIEW_HOST, `${encodeURIComponent(previewId)}/${encodeURIComponent(fileName)}`);
 
 /**
  * A mod's thumbnail, addressed by where it sits on disk.
@@ -72,9 +84,8 @@ export const modelPreviewAssetUrl = (previewId: string, fileName = "model.glb") 
  * Not normalised the way pack paths are: this is a real filesystem path, it is matched against the
  * path the mod was built with, and lowercasing it would not survive a case sensitive filesystem.
  */
-export const modThumbnailUrl = (imgPath: string) =>
-  `${ASSET_SCHEME}://${MOD_THUMBNAIL_HOST}/${encodeURIComponent(imgPath)}`;
+export const modThumbnailUrl = (imgPath: string) => assetUrl(MOD_THUMBNAIL_HOST, encodeURIComponent(imgPath));
 
 /** A content-addressed PNG externalised from the campaign-map disk cache. */
 export const mapCacheImageUrl = (contentHash: string, imageName: string) =>
-  `${ASSET_SCHEME}://${MAP_CACHE_HOST}/${encodeURIComponent(contentHash)}/${encodeURIComponent(imageName)}.png`;
+  assetUrl(MAP_CACHE_HOST, `${encodeURIComponent(contentHash)}/${encodeURIComponent(imageName)}.png`);

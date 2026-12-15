@@ -1,16 +1,14 @@
 // Electron main only. The renderer channels whose behaviour lives in Rust (`native/crates/whmm-backend/src/app`),
 // registered from one table: channel -> `app_*` backend command. The Tauri shell exposes the same Rust functions as
 // webview commands (`src/platform/tauriShim.ts`). What is still sent from here is the shell's part (dialogs, window
-// closing) and, until the mod scan moves to Rust (1c), the mod lists of a config payload.
+// closing).
 import { ipcMain, type IpcMainEvent } from "electron";
 import * as fs from "node:fs";
-import appData from "./appData";
 import { applyAppStateDeltaJson, getAppStateMirrorVersion } from "./appStateMirror";
 import { syncAppStateMirror } from "./appStateSync";
 import { createMainCommands, getMainBackend } from "./backend/main";
 import { getLocaleDirectory } from "./configs/i18next.config";
 import { windows } from "./mainWindows";
-import { getEnabledMods } from "./modsHelpers";
 import { showOpenDialog } from "./openDialog";
 import type { SupportedGames } from "./supportedGames";
 
@@ -18,29 +16,14 @@ type Commands = ReturnType<typeof createMainCommands>;
 
 const warn = (what: string) => (error: unknown) => console.error(`${what} failed:`, error);
 
-/**
- * The mod lists of a payload: `appData.allMods`/`enabledMods` are still written by the TypeScript scan (they move to Rust
- * with it), so the lists the renderer sends go there; Rust gets the settings without them.
- */
-const applyModLists = (payload: ConfigSavePayload) => {
-  if (!payload.mods) return;
-  const { config } = payload;
-  appData.allMods = payload.mods.allMods;
-  appData.enabledMods = getEnabledMods(
-    payload.mods.currentPresetMods,
-    config.alwaysEnabledModNames,
-    config.canDisableAlwaysEnabledMods,
-  );
-};
-
+/** What Rust needs of a save: the settings, and the mod lists it keeps as `allMods` and `enabledMods`. */
 const settingsOf = (payload: ConfigSavePayload) => {
-  const { currentGame, config } = payload;
-  return JSON.stringify({ currentGame, config });
+  const { currentGame, config, mods } = payload;
+  return JSON.stringify({ currentGame, config, mods });
 };
 
 /** `saveConfig`: Rust applies the settings and queues the file write on this thread; the mirror gets the result at once. */
 export const saveConfigToRust = (payload: ConfigSavePayload) => {
-  applyModLists(payload);
   const delta = getMainBackend().appSaveConfigSync(settingsOf(payload), getAppStateMirrorVersion());
   applyAppStateDeltaJson(delta);
 };
@@ -90,7 +73,6 @@ export const registerAppChannels = () => {
   );
   ipcMain.on("requestGameChange", (_event, game: SupportedGames, payload: ConfigSavePayload) => {
     // Capture even a not-yet-debounced edit before leaving, then switch.
-    applyModLists(payload);
     return run("requestGameChange", (commands) =>
       commands.appRequestGameChange({ game, payloadJson: settingsOf(payload) }),
     );

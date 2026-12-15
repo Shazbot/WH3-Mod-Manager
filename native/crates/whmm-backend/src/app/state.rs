@@ -82,7 +82,7 @@ pub(crate) struct Inner {
     /// Set by `sendApiExists`: main-window events before it are dropped (the renderer has no listeners yet).
     pub(crate) main_ready: bool,
     pub(crate) has_read_config: bool,
-    /// Transitional (until the scan moves to Rust in 1c): vanilla pack names the TypeScript scan found.
+    /// The `.pack` names of the game's manifest, as the newest scan published them.
     pub(crate) all_vanilla_pack_names: Vec<String>,
     /// The newest config the renderer sent, or the one read at start (`lastAcceptedConfig`).
     pub(crate) last_accepted_config: Option<Json>,
@@ -90,6 +90,16 @@ pub(crate) struct Inner {
     pub(crate) last_activated: u64,
     pub(crate) last_session_key: Option<String>,
     pub(crate) session_key_known: bool,
+    /// The number of the newest mod scan; only that run may publish.
+    pub(crate) scan_generation: u64,
+    /// First-run import callbacks per game: `(game, mods to import)`.
+    pub(crate) scan_pending: Vec<(String, Vec<String>)>,
+    /// Runs that have finished (the newest ones).
+    pub(crate) scan_finished: std::collections::HashSet<u64>,
+    /// The images the asset protocol may serve as mod thumbnails.
+    pub(crate) mod_thumbnails: std::collections::HashSet<String>,
+    /// Set by the test seam: nothing goes online.
+    pub(crate) offline: bool,
 }
 
 /// One state transaction: field changes plus queued window events.
@@ -151,6 +161,10 @@ pub(crate) struct AppState {
     started: OnceLock<Instant>,
     pub(crate) config_io: super::config_store::ConfigIo,
     pub(crate) hooks: super::hooks::Hooks,
+    /// Wakes the callers waiting for the newest scan.
+    pub(crate) scan_done: tokio::sync::Notify,
+    /// Workshop metadata waiting to be sent (`setModData` is debounced): the queue and the number of the last addition.
+    pub(crate) mod_data: Mutex<(Vec<Json>, u64)>,
 }
 
 fn initial_fields() -> JsonObject {
@@ -194,6 +208,13 @@ fn initial_fields() -> JsonObject {
         ("loadOrderRules", empty_array()),
         ("disabledModLoadOrderRules", empty_array()),
         ("loadOrderRuleDisabledPacks", empty_array()),
+        ("allMods", empty_array()),
+        ("enabledMods", empty_array()),
+        ("modLoadOrderRules", Json::Obj(JsonObject::new())),
+        ("subscribedModIds", empty_array()),
+        ("gameUpdates", empty_array()),
+        ("allVanillaPackNames", empty_array()),
+        ("scanRunId", Json::Num(0.0)),
     ] {
         fields.insert(key, value);
     }
@@ -222,6 +243,11 @@ impl AppState {
                 last_activated: 0,
                 last_session_key: None,
                 session_key_known: false,
+                scan_generation: 0,
+                scan_pending: Vec::new(),
+                scan_finished: Default::default(),
+                mod_thumbnails: Default::default(),
+                offline: false,
             }),
             log: OnceLock::new(),
             poll_started: AtomicBool::new(false),
@@ -229,6 +255,8 @@ impl AppState {
             started: OnceLock::new(),
             config_io: Default::default(),
             hooks: Default::default(),
+            scan_done: Default::default(),
+            mod_data: Mutex::new((Vec::new(), 0)),
         }
     }
 
@@ -353,6 +381,7 @@ impl AppState {
         }
         self.txn(|tx| {
             tx.inner.main_ready = true;
+            tx.inner.offline = true;
             for (key, value) in fields.iter() {
                 if key == "hasReadConfig" {
                     tx.inner.has_read_config = value.is_truthy();

@@ -1,0 +1,8 @@
+{
+  "comment": "Asset URLs both shells build and the Rust protocol handler parses. electron: whmm://<host>/<path>; tauri: http://whmm.localhost/<host>/<path>.",
+  "vectors": [
+    { "host": "mod-thumbnail", "path": "K%3A%5CSteamLibrary%5Cworkshop%5Ccontent%5C1142710%5C3098118106%5Cthumb.png", "segments": ["K:\\SteamLibrary\\workshop\\content\\1142710\\3098118106\\thumb.png"], "electron": "whmm://mod-thumbnail/K%3A%5CSteamLibrary%5Cworkshop%5Ccontent%5C1142710%5C3098118106%5Cthumb.png", "tauri": "http://whmm.localhost/mod-thumbnail/K%3A%5CSteamLibrary%5Cworkshop%5Ccontent%5C1142710%5C3098118106%5Cthumb.png" },
+    { "host": "mod-thumbnail", "path": "%2Fhome%2Fuser%2Fmods%2Fa%20b.png", "segments": ["/home/user/mods/a b.png"], "electron": "whmm://mod-thumbnail/%2Fhome%2Fuser%2Fmods%2Fa%20b.png", "tauri": "http://whmm.localhost/mod-thumbnail/%2Fhome%2Fuser%2Fmods%2Fa%20b.png" },
+    { "host": "icon", "path": "3/ui%5Ccampaign%20ui%5Cicon.png", "segments": ["3", "ui\\campaign ui\\icon.png"], "electron": "whmm://icon/3/ui%5Ccampaign%20ui%5Cicon.png", "tauri": "http://whmm.localhost/icon/3/ui%5Ccampaign%20ui%5Cicon.png" }
+  ]
+}

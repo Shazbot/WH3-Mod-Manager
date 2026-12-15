@@ -14,6 +14,7 @@ import type { DBVersion } from "../../../src/packFileTypes";
 import type { FlowParityEnvironment } from "./types";
 import { writableAppData } from "../writableAppData";
 
+import { asWritable } from "../writableAppData";
 /** The reference graphs schema.ts builds lazily and keeps per process: a fixture must see the ones of its own schemas. */
 const resetReferenceGraphs = () => {
   for (const graph of [gameToReferences, gameToDBFieldsThatReference, gameToDBFieldsReferencedBy]) {
@@ -96,13 +97,13 @@ export const createFlowRoots = async (
   writableAppData().currentGame = "wh3";
   folders.gamePath = gamePath;
   folders.dataFolder = dataFolder;
-  appData.enabledMods = toMods(
+  asWritable(appData).enabledMods = toMods(
     environment.enabledMods ?? [...environment.modPacks, ...(environment.dataModPacks ?? [])],
   ) as any;
-  appData.allMods = toMods(
+  asWritable(appData).allMods = toMods(
     environment.allMods ?? [...environment.modPacks, ...(environment.dataModPacks ?? [])],
   ) as any;
-  appData.allVanillaPackNames = new Set(environment.vanillaPackNames ?? []);
+  asWritable(appData).allVanillaPackNames = new Set(environment.vanillaPackNames ?? []);
   writableAppData().moddersPrefix = environment.moddersPrefix ?? "";
   for (const [table, versions] of Object.entries(environment.schemas)) {
     previous.schemas.set(table, DBNameToDBVersions.wh3[table]);
@@ -120,9 +121,9 @@ export const createFlowRoots = async (
       writableAppData().currentGame = previous.currentGame;
       folders.gamePath = previous.gamePath;
       folders.dataFolder = previous.dataFolder;
-      appData.enabledMods = previous.enabledMods;
-      appData.allMods = previous.allMods;
-      appData.allVanillaPackNames = previous.allVanillaPackNames;
+      asWritable(appData).enabledMods = previous.enabledMods;
+      asWritable(appData).allMods = previous.allMods;
+      asWritable(appData).allVanillaPackNames = previous.allVanillaPackNames;
       writableAppData().moddersPrefix = previous.moddersPrefix;
       for (const [table, versions] of previous.schemas) {
         if (versions) DBNameToDBVersions.wh3[table] = versions;

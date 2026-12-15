@@ -60,7 +60,7 @@ const configure = async (native: boolean, userData: string, allVanillaPackNames:
     customModFolders: [],
     modSourceOrder: ["data", "workshop"],
   };
-  appData.allVanillaPackNames = new Set(allVanillaPackNames);
+  asWritable(appData).allVanillaPackNames = new Set(allVanillaPackNames);
   appData.packsData = [];
   await (await import("../src/schema")).initializeAllSchemaForGame("wh3");
 };

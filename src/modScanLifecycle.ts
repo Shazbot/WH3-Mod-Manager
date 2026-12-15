@@ -1,58 +1,18 @@
 import type { WatchHandle } from "./utility/watchNative";
 import type { SupportedGames } from "./supportedGames";
 
-/** Main-only: which mod scan may publish, and who owns the folder watchers. No Electron imports. */
+/**
+ * Main-only: the part of a mod scan that is still TypeScript's, and who owns the folder watchers. No Electron imports.
+ * Which scan may publish, and the first-run import callback, are Rust's (`native/crates/whmm-backend/src/app/scan.rs`).
+ */
 
-export type ImportCallback = () => void | Promise<void>;
-
-export interface ScanRun {
+export interface ScanTailRun {
   readonly id: number;
   /** The game the run started with; everything it does after its first await uses this one. */
   readonly game: SupportedGames;
-  /** True while no newer run has started and the current game is still the run's game. */
+  /** True while no newer scan has started and the current game is still the run's game. */
   isCurrent(): boolean;
-  /** The pending import callbacks of this run's game, each handed out once. */
-  takeImportCallbacks(): ImportCallback[];
 }
-
-/**
- * Numbers the runs, so only the newest one publishes, and makes every caller wait for the newest one.
- * A run's body never waits for another run, so the only waits are callers waiting for runs that started
- * no earlier than their own.
- */
-export const createScanRuns = (getCurrentGame: () => SupportedGames) => {
-  let generation = 0;
-  let newest: Promise<void> = Promise.resolve();
-  let pending: { game: SupportedGames; callback: ImportCallback }[] = [];
-  return {
-    async run(callback: ImportCallback | undefined, body: (run: ScanRun) => Promise<void>): Promise<void> {
-      const id = ++generation;
-      const game = getCurrentGame();
-      // A callback belongs to its game; it is never run for another one.
-      pending = pending.filter((entry) => entry.game === game);
-      if (callback) pending.push({ game, callback });
-      const run: ScanRun = {
-        id,
-        game,
-        isCurrent: () => generation === id && getCurrentGame() === game,
-        takeImportCallbacks: () => {
-          const taken = pending.filter((entry) => entry.game === game);
-          pending = pending.filter((entry) => entry.game !== game);
-          return taken.map((entry) => entry.callback);
-        },
-      };
-      const own = body(run).catch((error) => console.log(error));
-      newest = own;
-      let waited = own;
-      await own;
-      // Runs that started meanwhile, including ones that start while waiting.
-      while (newest !== waited) {
-        waited = newest;
-        await waited;
-      }
-    },
-  };
-};
 
 export interface WatcherSet {
   readonly game: SupportedGames;

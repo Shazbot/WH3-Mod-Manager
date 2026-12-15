@@ -26,6 +26,7 @@ import { createPathNormalizer, describeOutputFiles, snapshotFolder } from "./nor
 import type { FlowOutputFile, FlowParityObservation } from "./types";
 import { writableAppData } from "../writableAppData";
 
+import { asWritable } from "../writableAppData";
 /**
  * Real-corpus goldens (S7-0 step 3). Opt-in (`WHMM_FLOW_CORPUS=1`), read only: the installed mods and the real game's
  * vanilla packs are read in place; every output goes to a temp game folder; the vanilla caches and the default table
@@ -237,9 +238,9 @@ export const runCorpusCase = async (
   writableAppData().currentGame = "wh3";
   folders.gamePath = gamePath;
   folders.dataFolder = DATA_FOLDER;
-  appData.enabledMods = corpusCase.mods.map((mod) => ({ name: mod.name, path: mod.path })) as any;
-  appData.allMods = appData.enabledMods;
-  appData.allVanillaPackNames = new Set(readVanillaPackNames());
+  asWritable(appData).enabledMods = corpusCase.mods.map((mod) => ({ name: mod.name, path: mod.path })) as any;
+  asWritable(appData).allMods = appData.enabledMods;
+  asWritable(appData).allVanillaPackNames = new Set(readVanillaPackNames());
   let restoreDeterminism: (() => void) | undefined;
   try {
     // Everything the flows lazily load is warmed up first (the clock is pinned only for the flows): the real schema, the
@@ -315,9 +316,9 @@ export const runCorpusCase = async (
     writableAppData().currentGame = previous.currentGame;
     folders.gamePath = previous.gamePath;
     folders.dataFolder = previous.dataFolder;
-    appData.enabledMods = previous.enabledMods;
-    appData.allMods = previous.allMods;
-    appData.allVanillaPackNames = previous.allVanillaPackNames;
+    asWritable(appData).enabledMods = previous.enabledMods;
+    asWritable(appData).allMods = previous.allMods;
+    asWritable(appData).allVanillaPackNames = previous.allVanillaPackNames;
     await rm(root, { recursive: true, force: true });
   }
 };
@@ -401,9 +402,9 @@ export const compareCorpusFlowsLive = async (
   writableAppData().currentGame = "wh3";
   folders.gamePath = gamePath;
   folders.dataFolder = DATA_FOLDER;
-  appData.enabledMods = corpusCase.mods.map((mod) => ({ name: mod.name, path: mod.path })) as any;
-  appData.allMods = appData.enabledMods;
-  appData.allVanillaPackNames = new Set(vanillaNames);
+  asWritable(appData).enabledMods = corpusCase.mods.map((mod) => ({ name: mod.name, path: mod.path })) as any;
+  asWritable(appData).allMods = appData.enabledMods;
+  asWritable(appData).allVanillaPackNames = new Set(vanillaNames);
   const restoreDeterminism = installDeterminism(DEFAULT_DETERMINISM);
   (globalThis as { __whmmFlowLiveNoCache?: boolean }).__whmmFlowLiveNoCache = !options.cache;
   try {
@@ -511,9 +512,9 @@ export const compareCorpusFlowsLive = async (
     writableAppData().currentGame = previous.currentGame;
     folders.gamePath = previous.gamePath;
     folders.dataFolder = previous.dataFolder;
-    appData.enabledMods = previous.enabledMods;
-    appData.allMods = previous.allMods;
-    appData.allVanillaPackNames = previous.allVanillaPackNames;
+    asWritable(appData).enabledMods = previous.enabledMods;
+    asWritable(appData).allMods = previous.allMods;
+    asWritable(appData).allVanillaPackNames = previous.allVanillaPackNames;
     await rm(root, { recursive: true, force: true });
   }
 };
@@ -549,9 +550,9 @@ export const checkVanillaCacheAgainstParse = async (tableNames: string[]): Promi
   writableAppData().currentGame = "wh3";
   folders.gamePath = gamePath;
   folders.dataFolder = DATA_FOLDER;
-  appData.enabledMods = [] as any;
-  appData.allMods = [] as any;
-  appData.allVanillaPackNames = new Set(vanillaNames);
+  asWritable(appData).enabledMods = [] as any;
+  asWritable(appData).allMods = [] as any;
+  asWritable(appData).allVanillaPackNames = new Set(vanillaNames);
   try {
     await getSchemaForGame("wh3");
     await getDefaultTableVersions();
@@ -642,9 +643,9 @@ export const checkVanillaCacheAgainstParse = async (tableNames: string[]): Promi
     writableAppData().currentGame = previous.currentGame;
     folders.gamePath = previous.gamePath;
     folders.dataFolder = previous.dataFolder;
-    appData.enabledMods = previous.enabledMods;
-    appData.allMods = previous.allMods;
-    appData.allVanillaPackNames = previous.allVanillaPackNames;
+    asWritable(appData).enabledMods = previous.enabledMods;
+    asWritable(appData).allMods = previous.allMods;
+    asWritable(appData).allVanillaPackNames = previous.allVanillaPackNames;
     await rm(root, { recursive: true, force: true });
   }
 };

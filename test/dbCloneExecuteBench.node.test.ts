@@ -144,7 +144,7 @@ const VANILLA_CACHE_FILES = [
       customModFolders: [],
       modSourceOrder: ["data", "workshop"],
     } as never;
-    appData.allVanillaPackNames = new Set(compat.allVanillaPackNames);
+    asWritable(appData).allVanillaPackNames = new Set(compat.allVanillaPackNames);
     const { executeDBDuplication } = await import("../src/DBClone");
 
     // A counting wrapper around the backend's command transport, when the version has one.

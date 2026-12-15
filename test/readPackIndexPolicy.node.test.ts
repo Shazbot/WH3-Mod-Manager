@@ -47,7 +47,7 @@ const loadRuntimeModules = async () => {
   appData = (await import("../src/appData")).default;
   asWritable(appData).currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3.dataFolder = dataFolder;
-  appData.allVanillaPackNames = new Set(["ui.pack"]);
+  asWritable(appData).allVanillaPackNames = new Set(["ui.pack"]);
   cacheApi = await import("../src/vanillaPackFilesCache");
   serializer = await import("../src/packFileSerializer");
 };

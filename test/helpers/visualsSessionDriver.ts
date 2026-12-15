@@ -92,7 +92,7 @@ export const loadFresh = async (state: DriverState, options: LoadOptions): Promi
     customModFolders: [],
     modSourceOrder: ["data", "workshop"],
   } as never;
-  appData.allVanillaPackNames = new Set(options.allVanillaPackNames);
+  asWritable(appData).allVanillaPackNames = new Set(options.allVanillaPackNames);
   const webContents = { send: options.webContentsSend ?? (() => undefined), isDestroyed: () => false };
   const quiet = (explicit: Record<string, unknown>) =>
     new Proxy(explicit, {
