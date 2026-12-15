@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-select-directory"
+description = "Enables the app_select_directory command without any pre-configured scope."
+commands.allow = ["app_select_directory"]
+
+[[permission]]
+identifier = "deny-app-select-directory"
+description = "Denies the app_select_directory command without any pre-configured scope."
+commands.deny = ["app_select_directory"]

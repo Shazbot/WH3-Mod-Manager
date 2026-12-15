@@ -325,6 +325,11 @@ export type AppAddCustomFolderArgs = {
 	path: string,
 };
 
+export type AppCompareFilesArgs = {
+	first: string,
+	second: string,
+};
+
 export type AppConfigFoldersArgs = {
 	configText: string,
 	game: string,
@@ -413,6 +418,16 @@ export type AppControlSetStateArgs = {
 export type AppCustomizableModsArgs = {
 	paths: string[],
 	tables: string[],
+};
+
+/**  What `app_diagnostic_path` answers: the path, or the text the renderer shows. */
+export type AppDiagnosticPath = {
+	path?: string | null,
+	error?: string | null,
+};
+
+export type AppDiagnosticPathArgs = {
+	target: string,
 };
 
 export type AppEnabledArgs = {
@@ -1912,6 +1927,13 @@ export type FileToFileReference = {
 	reference: string,
 	packName: string,
 	packFileName: string,
+};
+
+/**  What `compareModsByteForByte` answers (`{ success, identical? | error? }`). */
+export type FilesComparison = {
+	success: boolean,
+	identical?: boolean | null,
+	error?: string | null,
 };
 
 export type Fingerprint = {
@@ -6205,6 +6227,7 @@ export const COMMAND_NAMES = [
   "app_build_mod",
   "app_changes_since",
   "app_close_watchers",
+  "app_compare_files",
   "app_config_game_folders",
   "app_control_after_game_exit_reply",
   "app_control_forward_reply",
@@ -6213,6 +6236,7 @@ export const COMMAND_NAMES = [
   "app_control_serve",
   "app_control_set_state",
   "app_custom_mod_folder_statuses",
+  "app_diagnostic_path",
   "app_discover_game_folders",
   "app_fetch_mod_data",
   "app_flush_config_writes",
@@ -6496,6 +6520,7 @@ export interface Commands {
   appBuildMod(args: AppPathArgs, requestId?: string): Promise<string | null>;
   appChangesSince(args: AppSinceArgs, requestId?: string): Promise<string>;
   appCloseWatchers(args: AppNoArgs, requestId?: string): Promise<null>;
+  appCompareFiles(args: AppCompareFilesArgs, requestId?: string): Promise<FilesComparison>;
   appConfigGameFolders(args: AppConfigFoldersArgs, requestId?: string): Promise<string | null>;
   appControlAfterGameExitReply(args: AppControlAfterGameExitReplyArgs, requestId?: string): Promise<AppControlMatched>;
   appControlForwardReply(args: AppControlForwardReplyArgs, requestId?: string): Promise<AppControlMatched>;
@@ -6504,6 +6529,7 @@ export interface Commands {
   appControlServe(args: AppControlServeArgs, requestId?: string): Promise<AppControlServeResult>;
   appControlSetState(args: AppControlSetStateArgs, requestId?: string): Promise<AppControlEmptyResult>;
   appCustomModFolderStatuses(args: AppPathsArgs, requestId?: string): Promise<string>;
+  appDiagnosticPath(args: AppDiagnosticPathArgs, requestId?: string): Promise<AppDiagnosticPath>;
   appDiscoverGameFolders(args: AppGameArgs, requestId?: string): Promise<string>;
   appFetchModData(args: AppIdsArgs, requestId?: string): Promise<null>;
   appFlushConfigWrites(args: AppNoArgs, requestId?: string): Promise<null>;
@@ -6782,6 +6808,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_changes_since", JSON.stringify(args), requestId)) as string,
   appCloseWatchers: async (args, requestId) =>
     JSON.parse(await transport("app_close_watchers", JSON.stringify(args), requestId)) as null,
+  appCompareFiles: async (args, requestId) =>
+    JSON.parse(await transport("app_compare_files", JSON.stringify(args), requestId)) as FilesComparison,
   appConfigGameFolders: async (args, requestId) =>
     JSON.parse(await transport("app_config_game_folders", JSON.stringify(args), requestId)) as string | null,
   appControlAfterGameExitReply: async (args, requestId) =>
@@ -6798,6 +6826,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_control_set_state", JSON.stringify(args), requestId)) as AppControlEmptyResult,
   appCustomModFolderStatuses: async (args, requestId) =>
     JSON.parse(await transport("app_custom_mod_folder_statuses", JSON.stringify(args), requestId)) as string,
+  appDiagnosticPath: async (args, requestId) =>
+    JSON.parse(await transport("app_diagnostic_path", JSON.stringify(args), requestId)) as AppDiagnosticPath,
   appDiscoverGameFolders: async (args, requestId) =>
     JSON.parse(await transport("app_discover_game_folders", JSON.stringify(args), requestId)) as string,
   appFetchModData: async (args, requestId) =>

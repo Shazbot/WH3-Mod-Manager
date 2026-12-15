@@ -1,6 +1,7 @@
 //! WHMM Tauri shell (T0 scaffold): opens the unchanged React main window through the `window.api` shim.
 //! No orchestration is ported yet; see docs/NATIVE.md "Tauri shell (T0)".
 pub mod commands;
+pub mod dialogs;
 pub mod platform;
 pub mod sink;
 pub mod user_data;
@@ -32,7 +33,16 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_renderer_main_mounted,
             commands::renderer_log,
             commands::app_open_path,
-            commands::app_copy_path,
+            dialogs::app_copy_text,
+            dialogs::app_select_directory,
+            dialogs::app_select_import_files,
+            dialogs::app_select_import_folders,
+            dialogs::app_select_flow_pack_file,
+            dialogs::app_select_flow_pack_save_path,
+            dialogs::app_export_compat_report,
+            dialogs::app_open_diagnostic_path,
+            dialogs::app_open_in_steam,
+            dialogs::app_compare_files,
             commands::app_read_config,
             commands::app_save_config,
             commands::app_request_game_change,
@@ -251,7 +261,7 @@ mod tests {
     fn capability_and_manifest_list_the_same_commands() {
         let build_rs = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("build.rs")).unwrap();
         let cap = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities/main.json")).unwrap();
-        for name in std::iter::once("app_info").chain(["renderer_log", "smoke_ping", "smoke_report", "app_open_path", "app_copy_path"]).chain(["app_send_api_exists", "app_renderer_main_mounted", "app_read_config", "app_save_config", "app_request_game_change", "app_request_language_change", "app_sync_features_for_modders", "app_sync_modders_prefix", "app_sync_tree_display_modes", "app_set_skills_view_options", "app_get_data_folder", "app_read_mods", "app_get_customizable_mods", "app_request_saves", "app_get_packs_in_save", "app_get_list_of_packs_in_save", "app_custom_mod_folder_statuses", "app_update_custom_mod_sources", "app_select_content_folder", "app_select_game_folder"]) {
+        for name in std::iter::once("app_info").chain(["renderer_log", "smoke_ping", "smoke_report", "app_open_path", "app_copy_text", "app_select_directory", "app_select_import_files", "app_select_import_folders", "app_select_flow_pack_file", "app_select_flow_pack_save_path", "app_export_compat_report", "app_open_diagnostic_path", "app_open_in_steam", "app_compare_files"]).chain(["app_send_api_exists", "app_renderer_main_mounted", "app_read_config", "app_save_config", "app_request_game_change", "app_request_language_change", "app_sync_features_for_modders", "app_sync_modders_prefix", "app_sync_tree_display_modes", "app_set_skills_view_options", "app_get_data_folder", "app_read_mods", "app_get_customizable_mods", "app_request_saves", "app_get_packs_in_save", "app_get_list_of_packs_in_save", "app_custom_mod_folder_statuses", "app_update_custom_mod_sources", "app_select_content_folder", "app_select_game_folder"]) {
             assert!(build_rs.contains(&format!("\"{name}\"")), "build.rs misses {name}");
             let perm = format!("allow-{}", name.replace('_', "-"));
             assert!(cap.contains(&perm), "capability misses {perm}");

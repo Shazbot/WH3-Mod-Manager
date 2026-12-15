@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-select-import-files"
+description = "Enables the app_select_import_files command without any pre-configured scope."
+commands.allow = ["app_select_import_files"]
+
+[[permission]]
+identifier = "deny-app-select-import-files"
+description = "Denies the app_select_import_files command without any pre-configured scope."
+commands.deny = ["app_select_import_files"]

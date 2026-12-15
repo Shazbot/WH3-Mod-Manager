@@ -14,7 +14,6 @@ import type { PackFileRenameEntry } from "./utility/packFileRenamePlan";
 import { resolveExportOutputPath } from "./utility/exportPaths";
 import { buildRpfmTsvContent, getRpfmTsvExportPath } from "./utility/rpfmTsv";
 import { buildImportedPackedFile } from "./utility/packImportStaging";
-import { compareFilesByteForByte } from "./utility/fileComparison";
 import { createSharedAsyncLoader, forEachWithConcurrency } from "./utility/packHeaderStartup";
 import { packMetadataNative } from "./utility/packMetadataNative";
 import { encodeDdsAsPng } from "./esfMap/dds";
@@ -105,7 +104,6 @@ import bs from "binary-search";
 import { compress as zstdCompress, decompress as zstdDecompress } from "./native/zstd";
 import type { ScanTailRun } from "./modScanLifecycle";
 import { format } from "date-fns";
-import electronLog from "electron-log/main";
 import { app, BrowserWindow, clipboard, dialog, ipcMain } from "electron";
 import { openInAssetEditorNative } from "./backend/assetEditor";
 import { openExternalNative, openPathNative, showItemInFolderNative } from "./backend/shellOpen";
@@ -171,7 +169,7 @@ import {
   WHMM_MODDING_FOLDER,
   type ModdingFolderPackResult,
 } from "./moddingFolderPacks";
-import { serializeSharedModList } from "./sharedModList";
+import { serializeModNames, serializeSharedModList } from "./sharedModList";
 import { readPackHeader } from "./packFileHandler";
 import { executeFlowsForPack } from "./launchFlows";
 import {
@@ -302,7 +300,6 @@ import {
 } from "./supportedGames";
 import { writeLaunchOptionPack } from "./launchOptionPack";
 import { tryOpenFile } from "./utility/fileHelpers";
-import { findLatestScriptLog } from "./utility/gameLogFilesNative";
 import {
   decodePackedTextBuffer,
   getPackedFileMimeType,
@@ -7536,29 +7533,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     "openDiagnosticPath",
     async (_event, target: DiagnosticPathTarget, copyPath: boolean): Promise<DiagnosticPathResult> => {
       try {
-        let targetPath: string;
-
-        if (target === "appLogFile") {
-          targetPath = electronLog.transports.file.getFile().path;
-        } else if (target === "appLogsFolder") {
-          targetPath = nodePath.dirname(electronLog.transports.file.getFile().path);
-        } else if (target === "latestGameScriptLog") {
-          const gamePath = appData.gamesToGameFolderPaths[appData.currentGame].gamePath;
-          if (!gamePath) {
-            return { success: false, error: "The game folder is not configured." };
-          }
-
-          const latestScriptLog = await findLatestScriptLog(gamePath);
-          if (!latestScriptLog) {
-            return {
-              success: false,
-              error: `No script_log_* files were found in ${gamePath}.`,
-            };
-          }
-          targetPath = latestScriptLog;
-        } else {
-          return { success: false, error: "Unknown log path target." };
-        }
+        // The path (and the renderer's error texts) come from the Rust app state, shared with the Tauri shell.
+        const resolved = await createMainCommands().appDiagnosticPath({ target });
+        const targetPath = resolved.path;
+        if (targetPath == null) return { success: false, error: resolved.error ?? "Unknown log path target." };
 
         if (copyPath) {
           await clipboard.writeText(targetPath);
@@ -7621,7 +7599,12 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       workshopModPath: string,
     ): Promise<{ success: boolean; identical?: boolean; error?: string }> => {
       try {
-        return { success: true, identical: await compareFilesByteForByte(modPath, workshopModPath) };
+        const result = await createMainCommands().appCompareFiles({ first: modPath, second: workshopModPath });
+        return {
+          success: result.success,
+          ...(result.identical != null ? { identical: result.identical } : {}),
+          ...(result.error != null ? { error: result.error } : {}),
+        };
       } catch (error) {
         return { success: false, error: error instanceof Error ? error.message : String(error) };
       }
@@ -8221,13 +8204,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       .catch((error) => console.error("Failed to copy mod data:", error));
   });
   ipcMain.on("exportModNamesToClipboard", async (event, mods: Mod[]) => {
-    const sortedMods = sortByNameAndLoadOrder(mods);
-    const enabledMods = sortedMods.filter((mod) => mod.isEnabled);
-    const exportedMods = enabledMods
-      .filter((mod) => mod.humanName != "")
-      .map((mod) => mod.humanName)
-      .join("\n");
-    await clipboard.writeText(exportedMods).catch((error) => console.error("Failed to copy mod data:", error));
+    await clipboard.writeText(serializeModNames(mods)).catch((error) => console.error("Failed to copy mod data:", error));
   });
   ipcMain.on("createSteamCollection", async (event, mods: Mod[]) => {
     const workshopIDs = mods.map((mod) => mod.workshopId);

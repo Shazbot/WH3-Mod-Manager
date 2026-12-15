@@ -17,7 +17,26 @@ export const commands = {
 	/**  Renderer log line into the app log file (`<userData>\logs\main.log`), like electron-log's renderer transport. */
 	rendererLog: (level: RendererLogLevel, message: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("renderer_log", { level, message }, options),
 	appOpenPath: (path: string, reveal: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_open_path", { path, reveal }, options),
-	appCopyPath: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_copy_path", { path }, options),
+	/**  Clipboard text (`putPathInClipboard`, `exportModsToClipboard`, `exportModNamesToClipboard`). */
+	appCopyText: (text: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_copy_text", { text }, options),
+	/**  `selectDirectory`. */
+	appSelectDirectory: (defaultPath: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("app_select_directory", { defaultPath }, options),
+	/**  `selectImportFiles`: any files, several allowed. */
+	appSelectImportFiles: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("app_select_import_files", undefined, options),
+	/**  `selectImportFolders`: several folders allowed. */
+	appSelectImportFolders: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("app_select_import_folders", undefined, options),
+	/**  `selectFlowPackFile`. */
+	appSelectFlowPackFile: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("app_select_flow_pack_file", undefined, options),
+	/**  `selectFlowPackSavePath`: starts in the current game's data folder (else Documents). */
+	appSelectFlowPackSavePath: (suggestedName: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("app_select_flow_pack_save_path", { suggestedName }, options),
+	/**  `exportCompatReport`: the text is written unchanged (UTF-8) to the path the user picks, starting in Documents. */
+	appExportCompatReport: (reportText: string, suggestedName: string, options?: InvokeOptions) => __TAURI_INVOKE<CompatReportExport_Serialize>("app_export_compat_report", { reportText, suggestedName }, options),
+	/**  `openDiagnosticPath`: the shared path lookup, then the clipboard or the shell (`copy_path`). */
+	appOpenDiagnosticPath: (target: string, copyPath: boolean, options?: InvokeOptions) => __TAURI_INVOKE<DiagnosticPathOutcome_Serialize>("app_open_diagnostic_path", { target, copyPath }, options),
+	/**  `openInSteam`: `steam://openurl/<url>` through the shared shell open. A failure is logged and shown in the main window. */
+	appOpenInSteam: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_open_in_steam", { url }, options),
+	/**  `compareModsByteForByte`: the shared comparison (`{ success, identical? | error? }`). */
+	appCompareFiles: (first: string, second: string, options?: InvokeOptions) => __TAURI_INVOKE<FilesComparison_Serialize>("app_compare_files", { first, second }, options),
 	/**  `readAppConfig`. */
 	appReadConfig: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_read_config", undefined, options),
 	/**
@@ -70,6 +89,59 @@ export type AppInfo = {
 	platform: string,
 	/**  True when the process was started with `WHMM_TAURI_SMOKE` (the shim then reports to `smoke_report`). */
 	smoke: boolean,
+};
+
+/**  `exportCompatReport`'s answer (`{ success, savedPath? | canceled? | error? }`). */
+export type CompatReportExport = CompatReportExport_Serialize | CompatReportExport_Deserialize;
+
+/**  `exportCompatReport`'s answer (`{ success, savedPath? | canceled? | error? }`). */
+export type CompatReportExport_Deserialize = {
+	success: boolean,
+	savedPath?: string | null,
+	canceled?: boolean | null,
+	error?: string | null,
+};
+
+/**  `exportCompatReport`'s answer (`{ success, savedPath? | canceled? | error? }`). */
+export type CompatReportExport_Serialize = {
+	success: boolean,
+	savedPath?: string,
+	canceled?: boolean,
+	error?: string,
+};
+
+/**  `openDiagnosticPath`'s answer (`DiagnosticPathResult`). */
+export type DiagnosticPathOutcome = DiagnosticPathOutcome_Serialize | DiagnosticPathOutcome_Deserialize;
+
+/**  `openDiagnosticPath`'s answer (`DiagnosticPathResult`). */
+export type DiagnosticPathOutcome_Deserialize = {
+	success: boolean,
+	path?: string | null,
+	error?: string | null,
+};
+
+/**  `openDiagnosticPath`'s answer (`DiagnosticPathResult`). */
+export type DiagnosticPathOutcome_Serialize = {
+	success: boolean,
+	path?: string,
+	error?: string,
+};
+
+/**  What `compareModsByteForByte` answers (`{ success, identical? | error? }`). */
+export type FilesComparison = FilesComparison_Serialize | FilesComparison_Deserialize;
+
+/**  What `compareModsByteForByte` answers (`{ success, identical? | error? }`). */
+export type FilesComparison_Deserialize = {
+	success: boolean,
+	identical?: boolean | null,
+	error?: string | null,
+};
+
+/**  What `compareModsByteForByte` answers (`{ success, identical? | error? }`). */
+export type FilesComparison_Serialize = {
+	success: boolean,
+	identical?: boolean,
+	error?: string,
 };
 
 /**  What `readMods` needs of a renderer `Mod`. */

@@ -91,13 +91,6 @@ pub async fn app_open_path(backend: State<'_, Backend>, path: String, reveal: bo
     open_shell_target(&backend, if reveal { "reveal" } else { "path" }, &path).await
 }
 
-#[tauri::command]
-#[specta::specta]
-pub fn app_copy_path(app: AppHandle, path: String) -> Result<(), String> {
-    use tauri_plugin_clipboard_manager::ClipboardExt;
-    app.clipboard().write_text(path).map_err(|error| error.to_string())
-}
-
 /// `sendApiExists`: the main renderer's listeners exist; sends the start-up facts and starts the game poll. Async so
 /// it runs on the tokio runtime (the poll task is spawned there, a sync command would run on the main thread).
 #[tauri::command]
@@ -243,27 +236,6 @@ pub async fn app_update_custom_mod_sources(backend: Backends<'_>, json: String) 
     backend.app().update_custom_mod_sources(&json).await.map_err(|e| e.message)
 }
 
-/// The folder dialog: remembers the last directory like `showOpenDialog` did (default: Documents).
-#[derive(Default)]
-pub struct LastDialogDirectory(Mutex<Option<PathBuf>>);
-
-async fn pick_folder(app: &AppHandle, window: &WebviewWindow, last: &LastDialogDirectory) -> Option<PathBuf> {
-    use tauri_plugin_dialog::DialogExt;
-    let default = last.0.lock().unwrap_or_else(|e| e.into_inner()).clone().or_else(|| app.path().document_dir().ok());
-    let (sender, receiver) = tokio::sync::oneshot::channel();
-    let mut dialog = app.dialog().file().set_parent(window);
-    if let Some(default) = default {
-        dialog = dialog.set_directory(default);
-    }
-    dialog.pick_folder(move |path| {
-        let _ = sender.send(path);
-    });
-    let picked = receiver.await.ok().flatten()?;
-    let path = picked.into_path().ok()?;
-    *last.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(path.clone());
-    Some(path)
-}
-
 /// `selectContentFolder`: the dialog, then the shared state logic.
 #[tauri::command]
 #[specta::specta]
@@ -271,10 +243,10 @@ pub async fn app_select_content_folder(
     app: AppHandle,
     window: WebviewWindow,
     backend: Backends<'_>,
-    last: State<'_, LastDialogDirectory>,
+    last: State<'_, crate::dialogs::LastDialogDirectory>,
     game: Option<String>,
 ) -> Result<(), String> {
-    if let Some(path) = pick_folder(&app, &window, &last).await {
+    if let Some(path) = crate::dialogs::pick_folder(&app, &window, &last).await {
         backend.app().set_content_folder(game.as_deref(), &path.to_string_lossy()).await;
     }
     Ok(())
@@ -287,10 +259,10 @@ pub async fn app_select_game_folder(
     app: AppHandle,
     window: WebviewWindow,
     backend: Backends<'_>,
-    last: State<'_, LastDialogDirectory>,
+    last: State<'_, crate::dialogs::LastDialogDirectory>,
     game: Option<String>,
 ) -> Result<(), String> {
-    if let Some(path) = pick_folder(&app, &window, &last).await {
+    if let Some(path) = crate::dialogs::pick_folder(&app, &window, &last).await {
         backend.app().set_game_folder(game.as_deref(), &path.to_string_lossy()).await;
     }
     Ok(())
@@ -414,7 +386,7 @@ pub fn smoke_report(
 
 /// Managed state helper for `lib.rs`.
 pub fn manage(app: &AppHandle) -> std::sync::Arc<SmokeState> {
-    app.manage(LastDialogDirectory::default());
+    app.manage(crate::dialogs::LastDialogDirectory::default());
     let state = std::sync::Arc::new(SmokeState::from_env());
     app.manage(state.clone());
     state

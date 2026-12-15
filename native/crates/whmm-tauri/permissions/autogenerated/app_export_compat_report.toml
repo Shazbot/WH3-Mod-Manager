@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-export-compat-report"
+description = "Enables the app_export_compat_report command without any pre-configured scope."
+commands.allow = ["app_export_compat_report"]
+
+[[permission]]
+identifier = "deny-app-export-compat-report"
+description = "Denies the app_export_compat_report command without any pre-configured scope."
+commands.deny = ["app_export_compat_report"]

@@ -501,6 +501,46 @@ pub async fn app_test_boot(ctx: CommandContext, args: AppTestBootArgs) -> Result
     ctx.backend().app().test_boot(&args.user_data_dir, &fields)
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppDiagnosticPathArgs {
+    pub target: String,
+}
+
+/// What `app_diagnostic_path` answers: the path, or the text the renderer shows.
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppDiagnosticPath {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub error: Option<String>,
+}
+
+/// `openDiagnosticPath` (path half): `appLogFile`, `appLogsFolder` or `latestGameScriptLog`. The shell copies or opens it.
+#[specta::specta]
+pub async fn app_diagnostic_path(ctx: CommandContext, args: AppDiagnosticPathArgs) -> Result<AppDiagnosticPath, CommandError> {
+    Ok(match ctx.backend().app().diagnostic_path(&args.target).await {
+        Ok(path) => AppDiagnosticPath { path: Some(path), error: None },
+        Err(error) => AppDiagnosticPath { path: None, error: Some(error) },
+    })
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppCompareFilesArgs {
+    pub first: String,
+    pub second: String,
+}
+
+/// `compareModsByteForByte`.
+#[specta::specta]
+pub async fn app_compare_files(ctx: CommandContext, args: AppCompareFilesArgs) -> Result<super::FilesComparison, CommandError> {
+    Ok(ctx.backend().app().compare_files(&args.first, &args.second).await)
+}
+
 pub fn commands() -> Vec<Command> {
     collect_commands![
         app_send_api_exists,
@@ -546,6 +586,8 @@ pub fn commands() -> Vec<Command> {
         steam_parse_library_folders,
         steam_find_app_location,
         app_config_game_folders,
+        app_diagnostic_path,
+        app_compare_files,
         app_test_boot,
     ]
 }

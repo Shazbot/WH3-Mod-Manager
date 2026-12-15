@@ -14,6 +14,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import { loadFresh, type DriverState, type Loaded } from "./helpers/visualsSessionDriver";
 import { openers, resetOpeners } from "./helpers/shellOpenMock";
 import { asWritable } from "./helpers/writableAppData";
+import { createTauriApi } from "../src/platform/tauriApi";
 
 const state = vi.hoisted(() => ({
   userData: "",
@@ -25,6 +26,8 @@ const state = vi.hoisted(() => ({
   clipboardWrite: undefined as unknown as (text: string) => Promise<void>,
   visualCheck: { reportPath: "" },
   nativeAvailable: false,
+  /** Answer of the Rust `app_diagnostic_path` command (its own texts are tested in diagnostics_tests.rs). */
+  diagnosticPath: (async () => ({})) as (args: { target: string }) => Promise<{ path?: string; error?: string }>,
 }));
 
 vi.mock("electron", async () => {
@@ -101,7 +104,18 @@ vi.unmock("../src/backend/shellOpen");
 vi.mock("../src/backend/main", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/backend/main")>();
   const { shellOpenBackendMock } = await import("./helpers/shellOpenMock");
-  return { ...actual, getMainBackend: () => shellOpenBackendMock() };
+  return {
+    ...actual,
+    getMainBackend: () => shellOpenBackendMock(),
+    // Only the diagnostic path lookup is answered by the test; every other command is the real one.
+    createMainCommands: () =>
+      new Proxy({} as Record<string, unknown>, {
+        get: (_target, property: string) =>
+          property === "appDiagnosticPath"
+            ? (args: { target: string }) => state.diagnosticPath(args)
+            : (actual.createMainCommands() as unknown as Record<string, unknown>)[property],
+      }) as unknown as ReturnType<typeof actual.createMainCommands>,
+  };
 });
 vi.mock("electron-is-dev", () => ({ default: false }));
 vi.mock("electron-log/main", () => {
@@ -220,22 +234,28 @@ describe("B openDirectoryInExplorer and E openPack", () => {
   );
 });
 
-const nativeOff = process.env.WHMM_NATIVE?.trim().toLowerCase() === "off";
-
 describe("C openDiagnosticPath", () => {
   const call = (target: string, copy = false) => loaded.call("openDiagnosticPath", target, copy);
+  const answersPath = (path: string) => {
+    state.diagnosticPath = vi.fn(async () => ({ path }));
+    return state.diagnosticPath as ReturnType<typeof vi.fn>;
+  };
 
-  // The latest script log is found by the Rust `game_log_find_latest_script` command (the addon is required).
+  // The lookup itself (log file, folder, latest script log, the error texts) is the Rust `app_diagnostic_path` command,
+  // covered by `diagnostics_tests.rs`; the handler copies or opens what it answers.
   it.each([
     ["appLogFile", "C:\\logs\\main.log"],
     ["appLogsFolder", "C:\\logs"],
-    ...(!nativeOff ? [["latestGameScriptLog", path.join(GAME, "script_log_2024.txt")]] : []),
+    ["latestGameScriptLog", "C:\\game\\script_log_2024.txt"],
   ])("opens the %s path and answers success", async (target, expectedPath) => {
+    const lookup = answersPath(expectedPath);
     expect(await call(target)).toEqual({ success: true, path: expectedPath });
+    expect(lookup).toHaveBeenCalledExactlyOnceWith({ target });
     expect(openers.openPath).toHaveBeenCalledExactlyOnceWith(expectedPath);
   });
 
   it("answers the opener's error string unchanged", async () => {
+    answersPath("C:\\logs\\main.log");
     openers.openPath.mockResolvedValue("Failed to open path");
     expect(await call("appLogFile")).toEqual({
       success: false,
@@ -245,11 +265,13 @@ describe("C openDiagnosticPath", () => {
   });
 
   it("answers a rejection's message as an open error (openPathNative never rejects)", async () => {
+    answersPath("C:\\logs\\main.log");
     openers.openPath.mockRejectedValue(failure);
     expect(await call("appLogFile")).toEqual({ success: false, path: "C:\\logs\\main.log", error: "shell exploded" });
   });
 
   it("copies the path with the clipboard and does not open it", async () => {
+    answersPath("C:\\logs\\main.log");
     const written: string[] = [];
     state.clipboardWrite = async (text) => void written.push(text);
     expect(await call("appLogFile", true)).toEqual({ success: true, path: "C:\\logs\\main.log" });
@@ -257,38 +279,42 @@ describe("C openDiagnosticPath", () => {
     expect(openers.openPath).not.toHaveBeenCalled();
   });
 
-  it("answers its own errors without opening", async () => {
-    expect(await call("nope")).toEqual({ success: false, error: "Unknown log path target." });
-    const original = loaded.appData.gamesToGameFolderPaths.wh3.gamePath;
-    try {
-      loaded.appData.gamesToGameFolderPaths.wh3.gamePath = "";
-      expect(await call("latestGameScriptLog")).toEqual({
-        success: false,
-        error: "The game folder is not configured.",
-      });
-      if (!nativeOff) {
-        const empty = path.join(ROOT, "no-logs");
-        fs.mkdirSync(empty, { recursive: true });
-        loaded.appData.gamesToGameFolderPaths.wh3.gamePath = empty;
-        expect(await call("latestGameScriptLog")).toEqual({
-          success: false,
-          error: `No script_log_* files were found in ${empty}.`,
-        });
-      }
-    } finally {
-      loaded.appData.gamesToGameFolderPaths.wh3.gamePath = original;
-    }
+  it("answers the lookup's error and a failing command without opening", async () => {
+    state.diagnosticPath = async () => ({ error: "The game folder is not configured." });
+    expect(await call("latestGameScriptLog")).toEqual({ success: false, error: "The game folder is not configured." });
+    state.diagnosticPath = async () => {
+      throw failure;
+    };
+    expect(await call("appLogFile")).toEqual({ success: false, error: "shell exploded" });
     expect(openers.openPath).not.toHaveBeenCalled();
   });
 });
 
-describe("C openDiagnosticPath without the native addon", () => {
-  it.skipIf(!nativeOff)("answers the native-binding error for the latest script log", async () => {
-    expect(await loaded.call("openDiagnosticPath", "latestGameScriptLog", false)).toMatchObject({
-      success: false,
-      error: expect.stringContaining("needs the WHMM native addon"),
-    });
-    expect(openers.openPath).not.toHaveBeenCalled();
+describe("exportModsToClipboard and exportModNamesToClipboard", () => {
+  it("copy the same text the Tauri shim copies", async () => {
+    const mod = (overrides: Record<string, unknown>) =>
+      ({ name: "a.pack", humanName: "", isEnabled: true, workshopId: "", ...overrides }) as unknown as Mod;
+    const mods = [
+      mod({ name: "z.pack", humanName: "Zeta", workshopId: "300", loadOrder: 2 }),
+      mod({ name: "Local Mod.pack", humanName: "Local", loadOrder: 1 }),
+      mod({ name: "off.pack", humanName: "Off", isEnabled: false }),
+      mod({ name: "noname.pack", humanName: "" }),
+      mod({ name: "b.pack", humanName: "Alpha", workshopId: "100" }),
+    ];
+    const electronTexts: string[] = [];
+    state.clipboardWrite = async (text) => void electronTexts.push(text);
+    await listener("exportModsToClipboard")(event, mods, mods);
+    await listener("exportModNamesToClipboard")(event, mods);
+    const tauriTexts: string[] = [];
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      commands: { appCopyText: async (text: string) => void tauriTexts.push(text) } as never,
+    }) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    api.exportModsToClipboard(mods, mods);
+    api.exportModNamesToClipboard(mods);
+    expect(electronTexts).toHaveLength(2);
+    expect(electronTexts[1]).toBe("Alpha\nLocal\nZeta");
+    expect(tauriTexts).toEqual(electronTexts);
   });
 });
 

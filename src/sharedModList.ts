@@ -36,6 +36,14 @@ export const serializeSharedModList = (mods: Mod[], availableMods: Mod[] = mods)
     .join("|");
 };
 
+/** What "export mod names" copies: the human names of the enabled mods in display order, one per line. */
+export const serializeModNames = (mods: Mod[]): string =>
+  sortByNameAndLoadOrder(mods)
+    .filter((mod) => mod.isEnabled)
+    .filter((mod) => mod.humanName != "")
+    .map((mod) => mod.humanName)
+    .join("\n");
+
 export const parseSharedModList = (text: string): ModIdAndLoadOrder[] =>
   text
     .trim()

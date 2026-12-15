@@ -1,0 +1,444 @@
+//! Dialogs, clipboard text and shell helpers of the webview (T2a). The results match the Electron handlers of
+//! `src/ipcMainListeners.ts`; what both shells share (diagnostic paths, the byte comparison, the report write) lives in
+//! `whmm_backend::app`. Every dialog is parented on the window that asked and gives it focus back afterwards, and the
+//! open dialogs remember the last directory like `src/openDialog.ts` did (default: Documents).
+//!
+//! Test seam (`WHMM_TEST_DIALOG_ANSWERS`, JSON array of `null` | path | [paths], one per dialog in order; each request is
+//! appended as a JSON line to `WHMM_TEST_DIALOG_LOG` when set): lets a probe drive the commands without a person at the OS
+//! dialog. Unset in normal use.
+use std::collections::VecDeque;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+
+use serde::Serialize;
+use tauri::{AppHandle, Manager, State, WebviewWindow};
+use whmm_backend::Backend;
+
+use crate::commands::open_shell_target;
+
+/// The folder dialogs start in when no default is given: the last directory picked, else Documents.
+#[derive(Default)]
+pub struct LastDialogDirectory(Mutex<Option<PathBuf>>);
+
+impl LastDialogDirectory {
+    fn get(&self) -> Option<PathBuf> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn set(&self, path: PathBuf) {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Kind {
+    Folder,
+    Folders,
+    File,
+    Files,
+    Save,
+}
+
+impl Kind {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Folder => "folder",
+            Self::Folders => "folders",
+            Self::File => "file",
+            Self::Files => "files",
+            Self::Save => "save",
+        }
+    }
+}
+
+pub(crate) struct Request {
+    kind: Kind,
+    directory: Option<PathBuf>,
+    file_name: Option<String>,
+    filter: Option<(&'static str, &'static [&'static str])>,
+}
+
+impl Request {
+    fn open(kind: Kind, filter: Option<(&'static str, &'static [&'static str])>) -> Self {
+        Self { kind, directory: None, file_name: None, filter }
+    }
+}
+
+/// `path.join(directory, name)` split the way a dialog takes it: the folder it opens in and the file name it offers.
+fn split_default_path(directory: &Path, name: &str) -> (PathBuf, String) {
+    let full = directory.join(name);
+    match (full.parent(), full.file_name()) {
+        (Some(parent), Some(file)) => (parent.to_path_buf(), file.to_string_lossy().into_owned()),
+        _ => (directory.to_path_buf(), name.to_owned()),
+    }
+}
+
+/// `src/openDialog.ts`: directory picks remember the folder, file picks the parent of the first file.
+fn remembered_directory(kind: Kind, first: &Path) -> Option<PathBuf> {
+    match kind {
+        Kind::Folder | Kind::Folders => Some(first.to_path_buf()),
+        Kind::File | Kind::Files => first.parent().map(Path::to_path_buf),
+        Kind::Save => None,
+    }
+}
+
+fn seam_answers() -> Option<&'static Mutex<VecDeque<serde_json::Value>>> {
+    static ANSWERS: OnceLock<Option<Mutex<VecDeque<serde_json::Value>>>> = OnceLock::new();
+    ANSWERS
+        .get_or_init(|| {
+            let text = std::env::var("WHMM_TEST_DIALOG_ANSWERS").ok()?;
+            let list: Vec<serde_json::Value> = serde_json::from_str(&text).ok()?;
+            Some(Mutex::new(list.into()))
+        })
+        .as_ref()
+}
+
+fn seam_answer(request: &Request) -> Option<Vec<PathBuf>> {
+    let answers = seam_answers()?;
+    if let Some(log) = std::env::var_os("WHMM_TEST_DIALOG_LOG") {
+        let line = serde_json::json!({
+            "kind": request.kind.name(),
+            "directory": request.directory.as_ref().map(|d| d.to_string_lossy().into_owned()),
+            "fileName": request.file_name,
+            "filter": request.filter.map(|(name, extensions)| serde_json::json!({ "name": name, "extensions": extensions })),
+        });
+        if let Ok(mut file) = std::fs::OpenOptions::new().create(true).append(true).open(log) {
+            let _ = writeln!(file, "{line}");
+        }
+    }
+    let answer = answers.lock().unwrap_or_else(|e| e.into_inner()).pop_front().unwrap_or(serde_json::Value::Null);
+    Some(match answer {
+        serde_json::Value::String(path) => vec![PathBuf::from(path)],
+        serde_json::Value::Array(paths) => paths.iter().filter_map(|p| p.as_str().map(PathBuf::from)).collect(),
+        _ => Vec::new(),
+    })
+}
+
+/// Shows one dialog parented on `window`; empty means cancelled. Gives `window` focus back (a modal dialog on Windows can
+/// hand focus to another window of the app).
+async fn show(app: &AppHandle, window: &WebviewWindow, request: Request) -> Vec<PathBuf> {
+    use tauri_plugin_dialog::DialogExt;
+    let paths = if let Some(answer) = seam_answer(&request) {
+        answer
+    } else {
+        let (sender, receiver) = tokio::sync::oneshot::channel();
+        let mut dialog = app.dialog().file().set_parent(window);
+        if let Some(directory) = &request.directory {
+            dialog = dialog.set_directory(directory);
+        }
+        if let Some(name) = &request.file_name {
+            dialog = dialog.set_file_name(name);
+        }
+        if let Some((name, extensions)) = request.filter {
+            dialog = dialog.add_filter(name, extensions);
+        }
+        let to_paths = |picked: Option<Vec<tauri_plugin_dialog::FilePath>>| -> Vec<PathBuf> {
+            picked.unwrap_or_default().into_iter().filter_map(|path| path.into_path().ok()).collect()
+        };
+        match request.kind {
+            Kind::Folder => dialog.pick_folder(move |p| {
+                let _ = sender.send(to_paths(p.map(|p| vec![p])));
+            }),
+            Kind::Folders => dialog.pick_folders(move |p| {
+                let _ = sender.send(to_paths(p));
+            }),
+            Kind::File => dialog.pick_file(move |p| {
+                let _ = sender.send(to_paths(p.map(|p| vec![p])));
+            }),
+            Kind::Files => dialog.pick_files(move |p| {
+                let _ = sender.send(to_paths(p));
+            }),
+            Kind::Save => dialog.save_file(move |p| {
+                let _ = sender.send(to_paths(p.map(|p| vec![p])));
+            }),
+        }
+        receiver.await.unwrap_or_default()
+    };
+    let _ = window.set_focus();
+    paths
+}
+
+/// An open dialog: `default` (when given), else the last directory, else Documents.
+pub(crate) async fn open_dialog(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    last: &LastDialogDirectory,
+    kind: Kind,
+    default: Option<PathBuf>,
+    filter: Option<(&'static str, &'static [&'static str])>,
+) -> Vec<PathBuf> {
+    let mut request = Request::open(kind, filter);
+    request.directory = default.or_else(|| last.get()).or_else(|| app.path().document_dir().ok());
+    let paths = show(app, window, request).await;
+    if let Some(directory) = paths.first().and_then(|first| remembered_directory(kind, first)) {
+        last.set(directory);
+    }
+    paths
+}
+
+/// The first folder picked (what `selectContentFolder` and `selectWarhammer3Folder` use).
+pub(crate) async fn pick_folder(app: &AppHandle, window: &WebviewWindow, last: &LastDialogDirectory) -> Option<PathBuf> {
+    open_dialog(app, window, last, Kind::Folder, None, None).await.into_iter().next()
+}
+
+async fn save_dialog(
+    app: &AppHandle,
+    window: &WebviewWindow,
+    directory: PathBuf,
+    name: &str,
+    filter: (&'static str, &'static [&'static str]),
+) -> Option<PathBuf> {
+    let (directory, file_name) = split_default_path(&directory, name);
+    let request = Request { kind: Kind::Save, directory: Some(directory), file_name: Some(file_name), filter: Some(filter) };
+    show(app, window, request).await.into_iter().next()
+}
+
+fn text(path: &Path) -> String {
+    path.to_string_lossy().into_owned()
+}
+
+/// `selectDirectory`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_select_directory(
+    app: AppHandle,
+    window: WebviewWindow,
+    last: State<'_, LastDialogDirectory>,
+    default_path: Option<String>,
+) -> Result<Option<String>, String> {
+    let default = default_path.filter(|path| !path.is_empty()).map(PathBuf::from);
+    Ok(open_dialog(&app, &window, &last, Kind::Folder, default, None).await.first().map(|p| text(p)))
+}
+
+/// `selectImportFiles`: any files, several allowed.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_select_import_files(
+    app: AppHandle,
+    window: WebviewWindow,
+    last: State<'_, LastDialogDirectory>,
+) -> Result<Vec<String>, String> {
+    Ok(open_dialog(&app, &window, &last, Kind::Files, None, None).await.iter().map(|p| text(p)).collect())
+}
+
+/// `selectImportFolders`: several folders allowed.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_select_import_folders(
+    app: AppHandle,
+    window: WebviewWindow,
+    last: State<'_, LastDialogDirectory>,
+) -> Result<Vec<String>, String> {
+    Ok(open_dialog(&app, &window, &last, Kind::Folders, None, None).await.iter().map(|p| text(p)).collect())
+}
+
+const PACK_FILTER: (&str, &[&str]) = ("Pack files", &["pack"]);
+
+/// `selectFlowPackFile`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_select_flow_pack_file(
+    app: AppHandle,
+    window: WebviewWindow,
+    last: State<'_, LastDialogDirectory>,
+) -> Result<Option<String>, String> {
+    Ok(open_dialog(&app, &window, &last, Kind::File, None, Some(PACK_FILTER)).await.first().map(|p| text(p)))
+}
+
+/// `.pack` is appended when the chosen name lacks it (case-insensitive).
+fn with_pack_extension(path: &str) -> String {
+    if path.to_lowercase().ends_with(".pack") {
+        path.to_owned()
+    } else {
+        format!("{path}.pack")
+    }
+}
+
+/// `selectFlowPackSavePath`: starts in the current game's data folder (else Documents).
+#[tauri::command]
+#[specta::specta]
+pub async fn app_select_flow_pack_save_path(
+    app: AppHandle,
+    window: WebviewWindow,
+    backend: State<'_, Backend>,
+    suggested_name: Option<String>,
+) -> Result<Option<String>, String> {
+    let directory = backend
+        .app()
+        .data_folder()
+        .filter(|folder| !folder.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| app.path().document_dir().ok())
+        .unwrap_or_default();
+    let name = suggested_name.as_deref().map(str::trim).filter(|name| !name.is_empty()).unwrap_or("flows.pack").to_owned();
+    Ok(save_dialog(&app, &window, directory, &name, PACK_FILTER).await.map(|path| with_pack_extension(&text(&path))))
+}
+
+/// `exportCompatReport`'s answer (`{ success, savedPath? | canceled? | error? }`).
+#[derive(Debug, Clone, Default, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CompatReportExport {
+    pub success: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub saved_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub canceled: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub error: Option<String>,
+}
+
+/// The save dialog's filter: HTML for `.html`, JSON for anything else.
+fn report_filter(suggested_name: &str) -> (&'static str, &'static [&'static str]) {
+    let extension = Path::new(suggested_name).extension().map(|e| e.to_string_lossy().to_lowercase());
+    if extension.as_deref() == Some("html") {
+        ("HTML", &["html"])
+    } else {
+        ("JSON", &["json"])
+    }
+}
+
+/// `exportCompatReport`: the text is written unchanged (UTF-8) to the path the user picks, starting in Documents.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_export_compat_report(
+    app: AppHandle,
+    window: WebviewWindow,
+    backend: State<'_, Backend>,
+    report_text: String,
+    suggested_name: String,
+) -> Result<CompatReportExport, String> {
+    let directory = app.path().document_dir().unwrap_or_default();
+    let Some(path) = save_dialog(&app, &window, directory, &suggested_name, report_filter(&suggested_name)).await else {
+        return Ok(CompatReportExport { success: false, canceled: Some(true), ..Default::default() });
+    };
+    Ok(match backend.app().write_text_file(&text(&path), report_text).await {
+        Ok(()) => CompatReportExport { success: true, saved_path: Some(text(&path)), ..Default::default() },
+        Err(error) => {
+            backend.app().log_write_now("error", &format!("Error exporting compat report: {error}"));
+            CompatReportExport { success: false, error: Some(error), ..Default::default() }
+        }
+    })
+}
+
+/// `openDiagnosticPath`'s answer (`DiagnosticPathResult`).
+#[derive(Debug, Clone, Default, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct DiagnosticPathOutcome {
+    pub success: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub error: Option<String>,
+}
+
+/// `openDiagnosticPath`: the shared path lookup, then the clipboard or the shell (`copy_path`).
+#[tauri::command]
+#[specta::specta]
+pub async fn app_open_diagnostic_path(
+    app: AppHandle,
+    backend: State<'_, Backend>,
+    target: String,
+    copy_path: bool,
+) -> Result<DiagnosticPathOutcome, String> {
+    let path = match backend.app().diagnostic_path(&target).await {
+        Ok(path) => path,
+        Err(error) => return Ok(DiagnosticPathOutcome { error: Some(error), ..Default::default() }),
+    };
+    if copy_path {
+        return Ok(match copy_text(&app, path.clone()) {
+            Ok(()) => DiagnosticPathOutcome { success: true, path: Some(path), error: None },
+            Err(error) => DiagnosticPathOutcome { success: false, path: None, error: Some(error) },
+        });
+    }
+    Ok(match open_shell_target(&backend, "path", &path).await {
+        Ok(()) => DiagnosticPathOutcome { success: true, path: Some(path), error: None },
+        Err(error) => DiagnosticPathOutcome { success: false, path: Some(path), error: Some(error) },
+    })
+}
+
+pub(crate) fn copy_text(app: &AppHandle, text: String) -> Result<(), String> {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+    app.clipboard().write_text(text).map_err(|error| error.to_string())
+}
+
+/// Clipboard text (`putPathInClipboard`, `exportModsToClipboard`, `exportModNamesToClipboard`).
+#[tauri::command]
+#[specta::specta]
+pub fn app_copy_text(app: AppHandle, text: String) -> Result<(), String> {
+    copy_text(&app, text)
+}
+
+/// `openInSteam`: `steam://openurl/<url>` through the shared shell open. A failure is logged and shown in the main window.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_open_in_steam(backend: State<'_, Backend>, url: String) -> Result<(), String> {
+    if let Err(error) = open_shell_target(&backend, "url", &format!("steam://openurl/{url}")).await {
+        backend.app().log_write_now("error", &format!("Failed to open Steam URL: {error}"));
+        backend.app().send_handle_log(&format!("Failed to open Steam URL: {url}"));
+    }
+    Ok(())
+}
+
+/// `compareModsByteForByte`: the shared comparison (`{ success, identical? | error? }`).
+#[tauri::command]
+#[specta::specta]
+pub async fn app_compare_files(
+    backend: State<'_, Backend>,
+    first: String,
+    second: String,
+) -> Result<whmm_backend::app::FilesComparison, String> {
+    Ok(backend.app().compare_files(&first, &second).await)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_save_default_is_split_like_path_join() {
+        let (dir, name) = split_default_path(Path::new("C:/games/data"), "flows.pack");
+        assert_eq!((dir, name), (PathBuf::from("C:/games/data"), "flows.pack".to_owned()));
+        let (dir, name) = split_default_path(Path::new("C:/games/data"), "sub/x.pack");
+        assert_eq!((dir, name), (Path::new("C:/games/data").join("sub"), "x.pack".to_owned()));
+    }
+
+    #[test]
+    fn open_dialogs_remember_the_folder_or_the_parent_of_the_file() {
+        assert_eq!(remembered_directory(Kind::Folder, Path::new("C:/a/b")), Some(PathBuf::from("C:/a/b")));
+        assert_eq!(remembered_directory(Kind::Folders, Path::new("C:/a/b")), Some(PathBuf::from("C:/a/b")));
+        assert_eq!(remembered_directory(Kind::File, Path::new("C:/a/b.pack")), Some(PathBuf::from("C:/a")));
+        assert_eq!(remembered_directory(Kind::Files, Path::new("C:/a/b.pack")), Some(PathBuf::from("C:/a")));
+        assert_eq!(remembered_directory(Kind::Save, Path::new("C:/a/b.pack")), None);
+    }
+
+    #[test]
+    fn pack_paths_get_the_extension_only_when_missing() {
+        assert_eq!(with_pack_extension("C:/x/flows"), "C:/x/flows.pack");
+        assert_eq!(with_pack_extension("C:/x/flows.PACK"), "C:/x/flows.PACK");
+        assert_eq!(with_pack_extension("C:/x/flows.pack.bak"), "C:/x/flows.pack.bak.pack");
+    }
+
+    #[test]
+    fn the_report_filter_follows_the_extension() {
+        assert_eq!(report_filter("compat-report.html").0, "HTML");
+        assert_eq!(report_filter("compat-report.HTML").0, "HTML");
+        assert_eq!(report_filter("compat-report.json").0, "JSON");
+        assert_eq!(report_filter("report").0, "JSON");
+    }
+
+    #[test]
+    fn results_serialize_without_absent_fields() {
+        let canceled = serde_json::to_string(&CompatReportExport { success: false, canceled: Some(true), ..Default::default() }).unwrap();
+        assert_eq!(canceled, r#"{"success":false,"canceled":true}"#);
+        let saved = serde_json::to_string(&CompatReportExport { success: true, saved_path: Some("C:/r.json".into()), ..Default::default() }).unwrap();
+        assert_eq!(saved, r#"{"success":true,"savedPath":"C:/r.json"}"#);
+        let diagnostic = serde_json::to_string(&DiagnosticPathOutcome { error: Some("x".into()), ..Default::default() }).unwrap();
+        assert_eq!(diagnostic, r#"{"success":false,"error":"x"}"#);
+    }
+}

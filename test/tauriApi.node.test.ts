@@ -11,6 +11,8 @@ import {
   type TauriAppCommands,
 } from "../src/platform/tauriApi";
 import { runSmoke } from "../src/platform/tauriSmoke";
+import { sortByNameAndLoadOrder } from "../src/modSortingHelpers";
+import { serializeModNames, serializeSharedModList } from "../src/sharedModList";
 
 /** Member names of the preload `api` object: lines `  name:` at two-space indent inside `const api = {` ... `};`. */
 const preloadMembers = (): string[] => {
@@ -171,15 +173,15 @@ describe("tauri config and game members", () => {
 
   it("routes shell actions with the correct path operation", async () => {
     const appOpenPath = vi.fn(async () => undefined);
-    const appCopyPath = vi.fn(async () => undefined);
-    const { api } = make({ appOpenPath, appCopyPath });
+    const appCopyText = vi.fn(async () => undefined);
+    const { api } = make({ appOpenPath, appCopyText });
     api.openFolderInExplorer("pack");
     api.openDirectoryInExplorer("folder");
     api.openPack("pack");
     api.putPathInClipboard("pack");
     expect(api.getPathForFile({})).toBe("");
     expect(appOpenPath.mock.calls).toEqual([["pack", true], ["folder", false], ["pack", false]]);
-    expect(appCopyPath).toHaveBeenCalledWith("pack");
+    expect(appCopyText).toHaveBeenCalledWith("pack");
   });
 
   it("routes readMods and customizable discovery through the shared Rust commands", async () => {
@@ -243,6 +245,75 @@ describe("tauri config and game members", () => {
     await expect(api.getCustomModFolderStatuses(["C:\\a"])).resolves.toEqual({ "C:\\a": true });
     await expect(api.updateCustomModSources({ game: "wh3" })).resolves.toEqual({ success: true, folderPaths: {} });
     await expect(api.getDataFolder()).resolves.toBeUndefined();
+  });
+});
+
+describe("tauri dialog, clipboard and shell members (T2a)", () => {
+  const make = (overrides: Partial<TauriAppCommands> = {}) =>
+    createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      commands: fakeCommands(overrides),
+    }) as unknown as Record<string, (...args: unknown[]) => Promise<unknown> & unknown>;
+
+  it("maps the dialog answers to the Electron shapes (null is undefined, lists stay lists)", async () => {
+    const appSelectDirectory = vi.fn(async (defaultPath: string | null) => defaultPath);
+    const api = make({
+      appSelectDirectory,
+      appSelectImportFiles: async () => ["C:\\a.pack", "C:\\b.pack"],
+      appSelectImportFolders: async () => [],
+      appSelectFlowPackFile: async () => null,
+      appSelectFlowPackSavePath: vi.fn(async (name: string | null) => name),
+    });
+    await expect(api.selectDirectory()).resolves.toBeUndefined();
+    await expect(api.selectDirectory("C:\\start")).resolves.toBe("C:\\start");
+    expect(appSelectDirectory.mock.calls).toEqual([[null], ["C:\\start"]]);
+    await expect(api.selectImportFiles()).resolves.toEqual(["C:\\a.pack", "C:\\b.pack"]);
+    await expect(api.selectImportFolders()).resolves.toEqual([]);
+    await expect(api.selectFlowPackFile()).resolves.toBeUndefined();
+    await expect(api.selectFlowPackSavePath()).resolves.toBeUndefined();
+    await expect(api.selectFlowPackSavePath("mine.pack")).resolves.toBe("mine.pack");
+  });
+
+  it("passes the report, the diagnostic target and the comparison through unchanged", async () => {
+    const appExportCompatReport = vi.fn(async () => ({ success: false, canceled: true }));
+    const appOpenDiagnosticPath = vi.fn(async () => ({ success: true, path: "C:\\logs\\main.log" }));
+    const appCompareFiles = vi.fn(async () => ({ success: true, identical: false }));
+    const appOpenInSteam = vi.fn(async () => null);
+    const api = make({ appExportCompatReport, appOpenDiagnosticPath, appCompareFiles, appOpenInSteam });
+    await expect(api.exportCompatReport("{}", "compat-report.json")).resolves.toEqual({ success: false, canceled: true });
+    expect(appExportCompatReport).toHaveBeenCalledWith("{}", "compat-report.json");
+    await expect(api.openDiagnosticPath("appLogFile", true)).resolves.toEqual({ success: true, path: "C:\\logs\\main.log" });
+    expect(appOpenDiagnosticPath).toHaveBeenCalledWith("appLogFile", true);
+    await expect(api.compareModsByteForByte("a.pack", "b.pack")).resolves.toEqual({ success: true, identical: false });
+    expect(appCompareFiles).toHaveBeenCalledWith("a.pack", "b.pack");
+    api.openInSteam("https://steamcommunity.com/workshop/filedetails/?id=1");
+    expect(appOpenInSteam).toHaveBeenCalledWith("https://steamcommunity.com/workshop/filedetails/?id=1");
+  });
+
+  it("copies the shared mod list and the mod names as the Electron handlers do", () => {
+    const mod = (overrides: Partial<Mod>) =>
+      ({ name: "a.pack", humanName: "", isEnabled: true, workshopId: "", loadOrder: undefined, ...overrides }) as Mod;
+    const mods = [
+      mod({ name: "z.pack", humanName: "Zeta", workshopId: "300", loadOrder: 2 }),
+      mod({ name: "Local Mod.pack", humanName: "Local", loadOrder: 1 }),
+      mod({ name: "off.pack", humanName: "Off", isEnabled: false }),
+      mod({ name: "noname.pack", humanName: "" }),
+      mod({ name: "b.pack", humanName: "Alpha", workshopId: "100" }),
+    ];
+    const written: string[] = [];
+    const api = make({ appCopyText: async (text: string) => void written.push(text) });
+    api.exportModsToClipboard(mods, mods);
+    api.exportModNamesToClipboard(mods);
+    // The Electron handlers wrote exactly these two texts (`serializeSharedModList`, and the enabled human names sorted).
+    expect(written).toEqual([serializeSharedModList(mods, mods), serializeModNames(mods)]);
+    const namesByTheOldHandler = sortByNameAndLoadOrder(mods)
+      .filter((m) => m.isEnabled)
+      .filter((m) => m.humanName != "")
+      .map((m) => m.humanName)
+      .join("\n");
+    expect(written[1]).toBe(namesByTheOldHandler);
+    expect(written[1].split("\n")).not.toContain("Off");
+    expect(written[0]).toContain("local:Local%20Mod.pack;1");
   });
 });
 

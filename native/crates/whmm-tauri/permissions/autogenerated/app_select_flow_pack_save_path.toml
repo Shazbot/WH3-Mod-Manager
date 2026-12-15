@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-select-flow-pack-save-path"
+description = "Enables the app_select_flow_pack_save_path command without any pre-configured scope."
+commands.allow = ["app_select_flow_pack_save_path"]
+
+[[permission]]
+identifier = "deny-app-select-flow-pack-save-path"
+description = "Denies the app_select_flow_pack_save_path command without any pre-configured scope."
+commands.deny = ["app_select_flow_pack_save_path"]

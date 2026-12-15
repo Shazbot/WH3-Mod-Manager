@@ -9,6 +9,7 @@
 import { API_MEMBER_KINDS, type ApiMemberKind } from "./apiMembers";
 import type { WhmmApi, WhmmApiMember } from "./apiContract";
 import debounce from "just-debounce-it";
+import { serializeModNames, serializeSharedModList } from "../sharedModList";
 
 /** Stands in for the `IpcRendererEvent` first argument of Electron callbacks (renderers never read it). */
 export const placeholderIpcEvent = Object.freeze({}) as never;
@@ -84,7 +85,19 @@ export const WINDOW_CHANNEL_MEMBERS = {
 export interface TauriAppCommands {
   appSendApiExists(): Promise<unknown>;
   appOpenPath(path: string, reveal: boolean): Promise<unknown>;
-  appCopyPath(path: string): Promise<unknown>;
+  appCopyText(text: string): Promise<unknown>;
+  appSelectDirectory(defaultPath: string | null): Promise<string | null>;
+  appSelectImportFiles(): Promise<string[]>;
+  appSelectImportFolders(): Promise<string[]>;
+  appSelectFlowPackFile(): Promise<string | null>;
+  appSelectFlowPackSavePath(suggestedName: string | null): Promise<string | null>;
+  appExportCompatReport(
+    reportText: string,
+    suggestedName: string,
+  ): Promise<{ success: boolean; savedPath?: string; canceled?: boolean; error?: string }>;
+  appOpenDiagnosticPath(target: string, copyPath: boolean): Promise<DiagnosticPathResult>;
+  appOpenInSteam(url: string): Promise<unknown>;
+  appCompareFiles(first: string, second: string): Promise<{ success: boolean; identical?: boolean; error?: string }>;
   appReadConfig(): Promise<unknown>;
   appSaveConfig(payloadJson: string): Promise<unknown>;
   appRequestGameChange(game: string, payloadJson: string): Promise<unknown>;
@@ -236,7 +249,32 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     openFolderInExplorer: send("openFolderInExplorer", (commands, path: string) => commands.appOpenPath(path, true)),
     openDirectoryInExplorer: send("openDirectoryInExplorer", (commands, path: string) => commands.appOpenPath(path, false)),
     openPack: send("openPack", (commands, path: string) => commands.appOpenPath(path, false)),
-    putPathInClipboard: send("putPathInClipboard", (commands, path: string) => commands.appCopyPath(path)),
+    putPathInClipboard: send("putPathInClipboard", (commands, path: string) => commands.appCopyText(path)),
+    exportModsToClipboard: send("exportModsToClipboard", (commands, mods: Mod[], availableMods: Mod[]) =>
+      commands.appCopyText(serializeSharedModList(mods, availableMods)),
+    ),
+    exportModNamesToClipboard: send("exportModNamesToClipboard", (commands, mods: Mod[]) =>
+      commands.appCopyText(serializeModNames(mods)),
+    ),
+    openInSteam: send("openInSteam", (commands, url: string) => commands.appOpenInSteam(url)),
+    openDiagnosticPath: invoke("openDiagnosticPath", (commands, target: DiagnosticPathTarget, copyPath: boolean) =>
+      commands.appOpenDiagnosticPath(target, copyPath),
+    ),
+    compareModsByteForByte: invoke("compareModsByteForByte", (commands, first: string, second: string) =>
+      commands.appCompareFiles(first, second),
+    ),
+    selectDirectory: invoke("selectDirectory", async (commands, defaultPath?: string) =>
+      (await commands.appSelectDirectory(defaultPath ?? null)) ?? undefined,
+    ),
+    selectImportFiles: invoke("selectImportFiles", (commands) => commands.appSelectImportFiles()),
+    selectImportFolders: invoke("selectImportFolders", (commands) => commands.appSelectImportFolders()),
+    selectFlowPackFile: invoke("selectFlowPackFile", async (commands) => (await commands.appSelectFlowPackFile()) ?? undefined),
+    selectFlowPackSavePath: invoke("selectFlowPackSavePath", async (commands, suggestedName?: string) =>
+      (await commands.appSelectFlowPackSavePath(suggestedName ?? null)) ?? undefined,
+    ),
+    exportCompatReport: invoke("exportCompatReport", (commands, reportText: string, suggestedName: string) =>
+      commands.appExportCompatReport(reportText, suggestedName),
+    ),
     getPathForFile: () => "",
     getDataFolder: invoke("getDataFolder", async (commands) => (await commands.appGetDataFolder()) ?? undefined),
     readMods: debounce(send(
