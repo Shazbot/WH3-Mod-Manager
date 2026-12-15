@@ -15,6 +15,7 @@ pub mod platform;
 mod poll;
 pub(crate) mod game_manifests;
 pub(crate) mod mods;
+mod saves;
 mod scan;
 pub mod state;
 mod watchers;
@@ -23,6 +24,8 @@ mod watchers;
 mod config_golden_tests;
 #[cfg(test)]
 mod game_tests;
+#[cfg(test)]
+mod saves_tests;
 #[cfg(test)]
 mod watchers_tests;
 
@@ -200,7 +203,29 @@ impl AppApi<'_> {
         state.pack_deleted(path, false, &scope).await;
     }
 
-    /// Stops the mod folder watchers (quit).
+    /// `requestSaves`: tells the main window the saves of the current game.
+    pub async fn request_saves(&self) {
+        self.state().request_saves().await;
+    }
+
+    /// `getPacksInSave`: tells the main window the packs a save lists (`packsInSave`).
+    pub async fn send_packs_in_save(&self, save_name: &str) {
+        self.state().send_packs_in_save(save_name).await;
+    }
+
+    /// `getListOfPacksInSave`: the pack names a save of the current game lists.
+    pub async fn packs_in_save(&self, save_name: &str) -> Vec<String> {
+        self.state().packs_in_save(save_name).await
+    }
+
+    /// `getSavesFolderPath`: the current game's saves folder.
+    pub async fn saves_folder(&self) -> String {
+        let state = self.state();
+        let game = state.current_game();
+        state.saves_folder(&game).await.to_string_lossy().into_owned()
+    }
+
+    /// Stops the mod folder watchers and the saves watcher (quit).
     pub async fn close_watchers(&self) {
         self.state().close_watchers().await;
     }

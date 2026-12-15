@@ -163,6 +163,7 @@ pub(crate) struct AppState {
     pub(crate) hooks: super::hooks::Hooks,
     /// The live mod folder watchers.
     pub(crate) watchers: super::watchers::WatcherOwner,
+    pub(crate) saves: super::saves::SavesOwner,
     /// Wakes the callers waiting for the newest scan.
     pub(crate) scan_done: tokio::sync::Notify,
     /// Workshop metadata waiting to be sent (`setModData` is debounced): the queue and the number of the last addition.
@@ -258,6 +259,7 @@ impl AppState {
             config_io: Default::default(),
             hooks: Default::default(),
             watchers: super::watchers::WatcherOwner::new(),
+            saves: super::saves::SavesOwner::new(),
             scan_done: Default::default(),
             mod_data: Mutex::new((Vec::new(), 0)),
         }

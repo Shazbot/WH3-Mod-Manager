@@ -135,7 +135,7 @@ import type { SerializedNode, SerializedConnection } from "./nodeGraph/types";
 import { writeGeneratedPack } from "./backend/generatedPack";
 import i18n from "./configs/i18next.config";
 import { buildDBIndirectReferences, buildDBReferenceTree } from "./DBClone";
-import { closeSavesWatcher, getSaveFiles, getSavesFolderPath, setupSavesWatcher } from "./gameSaves";
+import { getSavesFolderPath } from "./gameSaves";
 import { stopGameLogWatchers } from "./gameLogIpc";
 import { removeFromPackFileCollisions } from "./modCompat/packFileCollisions";
 import { removeFromPackTableCollisions } from "./modCompat/packTableCollisions";
@@ -198,7 +198,6 @@ import {
   chunkSchemaIntoRows,
   prepareLaunchOverwritePacks,
   getDBVersion,
-  getPacksInSave,
   getPackViewData,
   preparePackedFileForViewer,
   readFromExistingPack,
@@ -491,13 +490,9 @@ const reportWorkshopCleanupFailure = (error: unknown) => {
 };
 
 /** Removes a previous launch's manager-owned staging folder after the game has stopped. */
-/** On quit: closes the mod folder watchers (Rust), the saves watcher, the game log list watcher and the open tail. Never rejects. */
+/** On quit: closes the mod folder and saves watchers (Rust), the game log list watcher and the open tail. Never rejects. */
 export const closeWatchersForQuit = async (): Promise<void> => {
-  await Promise.allSettled([
-    (async () => createMainCommands().appCloseWatchers({}))(),
-    closeSavesWatcher(),
-    stopGameLogWatchers(),
-  ]);
+  await Promise.allSettled([(async () => createMainCommands().appCloseWatchers({}))(), stopGameLogWatchers()]);
 };
 
 export const cleanupWorkshopStagingAfterGameExit = async (): Promise<void> => {
@@ -2113,7 +2108,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     gameActivating: ({ game, clearPacks, schemaOnly, optimizerOnly }: GameActivatingPayload) => {
       if (clearPacks) {
         appData.packsData = [];
-        appData.savesWatchedGame = undefined;
       }
       if (optimizerOnly) {
         optimizerGameChanged();
@@ -2240,15 +2234,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     try {
       const mods = appData.allMods;
       if (!run.isCurrent()) return;
-      if (appData.savesWatchedGame !== game) {
-        appData.savesWatchedGame = game;
-        getSaveFiles()
-          .then(async (saves) => {
-            await setupSavesWatcher((saves) => mainWindow?.webContents.send("savesPopulated", saves));
-            mainWindow?.webContents.send("savesPopulated", saves);
-          })
-          .catch();
-      }
       const dataFolder = appData.gamesToGameFolderPaths[game].dataFolder;
       if (dataFolder) {
         for (const vanillaPackData of gameToVanillaPacksData[game]) {
@@ -3006,15 +2991,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
     },
   );
-  ipcMain.on("getPacksInSave", async (event, saveName: string) => {
-    mainWindow?.webContents.send("packsInSave", await getPacksInSave(saveName));
-  });
-  ipcMain.on("requestSaves", async () => {
-    mainWindow?.webContents.send("savesPopulated", await getSaveFiles());
-  });
-  ipcMain.handle("getListOfPacksInSave", async (event, saveName: string) => {
-    return getPacksInSave(saveName);
-  });
   ipcMain.handle("getPackFilesList", async (event, packPath: string) => {
     try {
       if (packPath.startsWith("memory://"))

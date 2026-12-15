@@ -157,6 +157,29 @@ pub async fn app_get_data_folder(backend: Backends<'_>) -> Result<Option<String>
     Ok(backend.app().data_folder())
 }
 
+/// `requestSaves`: Rust answers with `savesPopulated`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_request_saves(backend: Backends<'_>) -> Result<(), String> {
+    backend.app().request_saves().await;
+    Ok(())
+}
+
+/// `getPacksInSave`: Rust answers with `packsInSave`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_packs_in_save(backend: Backends<'_>, save_name: String) -> Result<(), String> {
+    backend.app().send_packs_in_save(&save_name).await;
+    Ok(())
+}
+
+/// `getListOfPacksInSave`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_list_of_packs_in_save(backend: Backends<'_>, save_name: String) -> Result<Vec<String>, String> {
+    Ok(backend.app().packs_in_save(&save_name).await)
+}
+
 /// `getCustomModFolderStatuses`: `{ path: isFolder }` JSON.
 #[tauri::command]
 #[specta::specta]

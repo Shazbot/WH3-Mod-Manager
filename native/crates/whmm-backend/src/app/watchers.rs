@@ -312,6 +312,7 @@ impl AppState {
 
     /// Stops the watchers (quit): the live set leaves the owner and its watchers end.
     pub(crate) async fn close_watchers(&self) {
+        self.close_saves_watcher().await;
         if let Some(set) = self.watchers.take() {
             WatcherOwner::close(&set).await;
         }

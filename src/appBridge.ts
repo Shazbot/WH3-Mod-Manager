@@ -117,6 +117,13 @@ export const registerAppChannels = () => {
     run("setSkillsViewOptions", (commands) => commands.appSetSkillsViewOptions({ json: JSON.stringify(options) })),
   );
   ipcMain.handle("getDataFolder", async () => (await createMainCommands().appGetDataFolder({})) ?? undefined);
+  ipcMain.on("requestSaves", () => run("requestSaves", (commands) => commands.appRequestSaves({})));
+  ipcMain.on("getPacksInSave", (_event, saveName: string) =>
+    run("getPacksInSave", (commands) => commands.appSendPacksInSave({ saveName })),
+  );
+  ipcMain.handle("getListOfPacksInSave", (_event, saveName: string) =>
+    createMainCommands().appPacksInSave({ saveName }),
+  );
   ipcMain.handle("getCustomModFolderStatuses", async (_event, folderPaths: string[]) =>
     JSON.parse(await createMainCommands().appCustomModFolderStatuses({ paths: folderPaths })),
   );

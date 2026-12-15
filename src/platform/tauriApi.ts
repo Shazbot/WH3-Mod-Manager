@@ -61,6 +61,8 @@ export const WINDOW_CHANNEL_MEMBERS = {
   setIsFeaturesForModdersEnabled: "setIsFeaturesForModdersEnabled",
   setModdersPrefix: "setModdersPrefix",
   setRecentPackPaths: "setRecentPackPaths",
+  savesPopulated: "savesPopulated",
+  packsInSave: "packsInSave",
 } as const satisfies Partial<Record<WhmmApiMember, string>>;
 
 /** The Rust commands the Tauri build calls for the ported members (`tauriBindings.ts` has them all). */
@@ -75,6 +77,9 @@ export interface TauriAppCommands {
   appSyncTreeDisplayModes(skills: string, technology: string): Promise<unknown>;
   appSetSkillsViewOptions(json: string): Promise<unknown>;
   appGetDataFolder(): Promise<string | null>;
+  appRequestSaves(): Promise<unknown>;
+  appGetPacksInSave(saveName: string): Promise<unknown>;
+  appGetListOfPacksInSave(saveName: string): Promise<string[]>;
   appCustomModFolderStatuses(paths: string[]): Promise<string>;
   appUpdateCustomModSources(json: string): Promise<string>;
   appSelectContentFolder(game: string | null): Promise<unknown>;
@@ -210,6 +215,11 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       commands.appSetSkillsViewOptions(JSON.stringify(options)),
     ),
     getDataFolder: invoke("getDataFolder", async (commands) => (await commands.appGetDataFolder()) ?? undefined),
+    requestSaves: send("requestSaves", (commands) => commands.appRequestSaves()),
+    getPacksInSave: send("getPacksInSave", (commands, saveName: string) => commands.appGetPacksInSave(saveName)),
+    getListOfPacksInSave: invoke("getListOfPacksInSave", (commands, saveName: string) =>
+      commands.appGetListOfPacksInSave(saveName),
+    ),
     getCustomModFolderStatuses: invoke("getCustomModFolderStatuses", async (commands, paths: string[]) =>
       JSON.parse(await commands.appCustomModFolderStatuses(paths)),
     ),

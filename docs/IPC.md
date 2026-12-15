@@ -160,7 +160,7 @@ When the addon is available, launch data overwrites use main-only commands for e
 - **S** `requestSaves`, `getPacksInSave`
 - **E** `savesPopulated`, `packsInSave`
 
-`savesPopulated` also comes from the saves watcher (`watchFiles`, depth 0, `.save` files). It is set up again whenever a scan runs for a game other than the watched one, so it always follows the current game; a replaced watcher's events are ignored.
+All of it is Rust (`app/saves.rs`; the Electron handlers in `appBridge.ts` forward to `app_request_saves`, `app_send_packs_in_save` and `app_packs_in_save`, the Tauri shim calls `app_request_saves`, `app_get_packs_in_save` and `app_get_list_of_packs_in_save`). `savesPopulated` also comes from the saves watcher (`watch_run`, depth 0, `.save` files). It is set up again whenever a scan runs for a game other than the watched one (a game switch that clears the packs forgets the watched game), so it always follows the current game; a replaced watcher's events are ignored.
 
 ### Compatibility checks
 

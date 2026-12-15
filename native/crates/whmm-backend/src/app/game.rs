@@ -147,6 +147,9 @@ impl AppState {
             tx.set("disabledModLoadOrderRules", rules("disabledModLoadOrderRules"));
             tx.set("loadOrderRuleDisabledPacks", rules("loadOrderRuleDisabledPacks"));
         });
+        if clear_packs {
+            self.saves.forget_watched_game();
+        }
         self.hooks.run(&self.sink, "gameActivating", json!({ "game": game, "clearPacks": clear_packs })).await;
     }
 

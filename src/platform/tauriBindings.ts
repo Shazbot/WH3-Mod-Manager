@@ -37,6 +37,12 @@ export const commands = {
 	appSetSkillsViewOptions: (json: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_set_skills_view_options", { json }, options),
 	/**  `getDataFolder`. */
 	appGetDataFolder: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("app_get_data_folder", undefined, options),
+	/**  `requestSaves`: Rust answers with `savesPopulated`. */
+	appRequestSaves: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_request_saves", undefined, options),
+	/**  `getPacksInSave`: Rust answers with `packsInSave`. */
+	appGetPacksInSave: (saveName: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_get_packs_in_save", { saveName }, options),
+	/**  `getListOfPacksInSave`. */
+	appGetListOfPacksInSave: (saveName: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("app_get_list_of_packs_in_save", { saveName }, options),
 	/**  `getCustomModFolderStatuses`: `{ path: isFolder }` JSON. */
 	appCustomModFolderStatuses: (paths: string[], options?: InvokeOptions) => __TAURI_INVOKE<string>("app_custom_mod_folder_statuses", { paths }, options),
 	/**  `updateCustomModSources` (the request and the answer as JSON text). */

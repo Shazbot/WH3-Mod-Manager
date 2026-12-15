@@ -75,9 +75,6 @@ interface OwnedAppData {
   // gamePaths: Record<string, string>;
   // contentFolders: Record<string, string>;
   // dataFolders: Record<string, string>;
-  gameSaves: GameSave[];
-  /** The game the saves watcher is set up for; undefined until the first scan sets it up. */
-  savesWatchedGame: string | undefined;
   isMakeUnitsGeneralsEnabled: boolean;
   packsData: Pack[];
   unsavedPacksData: Record<string, PackedFile[]>;
@@ -125,8 +122,6 @@ const appData = {
   // dataFolders: {},
   gamesToGameFolderPaths: {},
   gamesToSteamAppsFolderPaths: {},
-  gameSaves: [],
-  savesWatchedGame: undefined,
   isMakeUnitsGeneralsEnabled: false,
   isFeaturesForModdersEnabled: false,
   moddersPrefix: "",

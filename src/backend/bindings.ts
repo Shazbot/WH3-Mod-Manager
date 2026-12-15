@@ -465,6 +465,10 @@ export type AppRecentPackArgs = {
 	knownVanillaNames: string[],
 };
 
+export type AppSaveNameArgs = {
+	saveName: string,
+};
+
 export type AppSinceArgs = {
 	since: number | null,
 };
@@ -6199,12 +6203,16 @@ export const COMMAND_NAMES = [
   "app_mod_thumbnail_mime",
   "app_pack_deleted",
   "app_pack_found",
+  "app_packs_in_save",
   "app_read_config",
   "app_renderer_main_mounted",
   "app_request_game_change",
   "app_request_language_change",
+  "app_request_saves",
+  "app_saves_folder",
   "app_scan_mods",
   "app_send_api_exists",
+  "app_send_packs_in_save",
   "app_set_content_folder",
   "app_set_enabled_mods",
   "app_set_game_folder",
@@ -6483,12 +6491,16 @@ export interface Commands {
   appModThumbnailMime(args: AppPathArgs, requestId?: string): Promise<string | null>;
   appPackDeleted(args: AppPathArgs, requestId?: string): Promise<null>;
   appPackFound(args: AppPathArgs, requestId?: string): Promise<null>;
+  appPacksInSave(args: AppSaveNameArgs, requestId?: string): Promise<string[]>;
   appReadConfig(args: AppNoArgs, requestId?: string): Promise<null>;
   appRendererMainMounted(args: AppNoArgs, requestId?: string): Promise<null>;
   appRequestGameChange(args: AppGameChangeArgs, requestId?: string): Promise<null>;
   appRequestLanguageChange(args: AppLanguageArgs, requestId?: string): Promise<null>;
+  appRequestSaves(args: AppNoArgs, requestId?: string): Promise<null>;
+  appSavesFolder(args: AppNoArgs, requestId?: string): Promise<string>;
   appScanMods(args: AppNoArgs, requestId?: string): Promise<null>;
   appSendApiExists(args: AppNoArgs, requestId?: string): Promise<null>;
+  appSendPacksInSave(args: AppSaveNameArgs, requestId?: string): Promise<null>;
   appSetContentFolder(args: AppFolderArgs, requestId?: string): Promise<null>;
   appSetEnabledMods(args: AppJsonArgs, requestId?: string): Promise<null>;
   appSetGameFolder(args: AppFolderArgs, requestId?: string): Promise<null>;
@@ -6779,6 +6791,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_pack_deleted", JSON.stringify(args), requestId)) as null,
   appPackFound: async (args, requestId) =>
     JSON.parse(await transport("app_pack_found", JSON.stringify(args), requestId)) as null,
+  appPacksInSave: async (args, requestId) =>
+    JSON.parse(await transport("app_packs_in_save", JSON.stringify(args), requestId)) as string[],
   appReadConfig: async (args, requestId) =>
     JSON.parse(await transport("app_read_config", JSON.stringify(args), requestId)) as null,
   appRendererMainMounted: async (args, requestId) =>
@@ -6787,10 +6801,16 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_request_game_change", JSON.stringify(args), requestId)) as null,
   appRequestLanguageChange: async (args, requestId) =>
     JSON.parse(await transport("app_request_language_change", JSON.stringify(args), requestId)) as null,
+  appRequestSaves: async (args, requestId) =>
+    JSON.parse(await transport("app_request_saves", JSON.stringify(args), requestId)) as null,
+  appSavesFolder: async (args, requestId) =>
+    JSON.parse(await transport("app_saves_folder", JSON.stringify(args), requestId)) as string,
   appScanMods: async (args, requestId) =>
     JSON.parse(await transport("app_scan_mods", JSON.stringify(args), requestId)) as null,
   appSendApiExists: async (args, requestId) =>
     JSON.parse(await transport("app_send_api_exists", JSON.stringify(args), requestId)) as null,
+  appSendPacksInSave: async (args, requestId) =>
+    JSON.parse(await transport("app_send_packs_in_save", JSON.stringify(args), requestId)) as null,
   appSetContentFolder: async (args, requestId) =>
     JSON.parse(await transport("app_set_content_folder", JSON.stringify(args), requestId)) as null,
   appSetEnabledMods: async (args, requestId) =>

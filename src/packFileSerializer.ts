@@ -37,7 +37,6 @@ import { isPackedFlowName } from "./nodeGraph/flowPackOperations";
 import { isPartialFile } from "./nodeGraph/partialFile";
 import getPackTableData, { isSchemaFieldNumber, isSchemaFieldNumberInteger } from "./utility/frontend/packDataHandling";
 import { gameToIntroMovies, gameToPackHeader, supportsCompression } from "./supportedGames";
-import { getSavesFolderPath } from "./gameSaves";
 import { createMainCommands } from "./backend/main";
 import { modFileActionsNative, statExists } from "./utility/modFileActionsNative";
 import type { Commands } from "./backend/client";
@@ -2311,31 +2310,6 @@ const readUTFStringFromBuffer = (buffer: Buffer, pos: number): [string, number] 
   // console.log('length is ' + length);
   // since utf8 is 2 bytes per char
   return [buffer.subarray(pos, pos + length * 2).toString("utf8"), pos + length * 2];
-};
-const matchPackNamesInsideSaveFile = /\0[^\0]+?\.pack/g;
-export const getPacksInSave = async (saveName: string): Promise<string[]> => {
-  console.log("Getting packs from save: ", saveName);
-  const savePath = nodePath.join(await getSavesFolderPath(), saveName);
-  try {
-    const file = new BinaryFile(savePath, "r", true);
-    await file.open();
-    let header: Buffer;
-    try {
-      header = await file.read(await file.size());
-    } finally {
-      await file.close();
-    }
-    const ascii = header.toString("ascii");
-    console.log(
-      "mods in save:",
-      ascii.match(matchPackNamesInsideSaveFile)?.map((match) => match.replace("\0", "")),
-    );
-    const packsInSave = ascii.match(matchPackNamesInsideSaveFile);
-    if (packsInSave != null) return packsInSave.map((match) => match.replace("\0", ""));
-  } catch (err) {
-    console.log(err);
-  }
-  return [];
 };
 let toRead: Mod[];
 

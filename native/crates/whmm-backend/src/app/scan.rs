@@ -308,6 +308,10 @@ impl AppState {
         let game_owned = game.to_owned();
         let updates = self.clone();
         tokio::spawn(async move { updates.fetch_game_updates(&game_owned).await });
+        // The saves of this game (once per game; the TypeScript tail used to start it).
+        let saves = self.clone();
+        let saves_game = game.to_owned();
+        tokio::spawn(async move { saves.start_saves(&saves_game).await });
         let payload = json!({ "game": game, "runId": run });
         self.hooks.run(&self.sink, "scanTail", payload).await;
         let first_scan = first_scan.and_then(|first| match first {

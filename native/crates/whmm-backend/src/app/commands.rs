@@ -182,6 +182,38 @@ pub async fn app_close_watchers(ctx: CommandContext, _args: AppNoArgs) -> Result
     Ok(())
 }
 
+/// `requestSaves`: answers `savesPopulated` with the saves of the current game.
+#[specta::specta]
+pub async fn app_request_saves(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+    ctx.backend().app().request_saves().await;
+    Ok(())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSaveNameArgs {
+    pub save_name: String,
+}
+
+/// `getPacksInSave`: answers `packsInSave` with the packs a save lists.
+#[specta::specta]
+pub async fn app_send_packs_in_save(ctx: CommandContext, args: AppSaveNameArgs) -> Result<(), CommandError> {
+    ctx.backend().app().send_packs_in_save(&args.save_name).await;
+    Ok(())
+}
+
+/// `getListOfPacksInSave`: the packs a save lists.
+#[specta::specta]
+pub async fn app_packs_in_save(ctx: CommandContext, args: AppSaveNameArgs) -> Result<Vec<String>, CommandError> {
+    Ok(ctx.backend().app().packs_in_save(&args.save_name).await)
+}
+
+/// `getSavesFolderPath`: the current game's saves folder.
+#[specta::specta]
+pub async fn app_saves_folder(ctx: CommandContext, _args: AppNoArgs) -> Result<String, CommandError> {
+    Ok(ctx.backend().app().saves_folder().await)
+}
+
 #[specta::specta]
 pub async fn app_set_enabled_mods(ctx: CommandContext, args: AppJsonArgs) -> Result<(), CommandError> {
     ctx.backend().app().set_enabled_mods(&args.json)
@@ -452,6 +484,10 @@ pub fn commands() -> Vec<Command> {
         app_pack_found,
         app_pack_deleted,
         app_close_watchers,
+        app_request_saves,
+        app_send_packs_in_save,
+        app_packs_in_save,
+        app_saves_folder,
         app_set_enabled_mods,
         app_set_mod_load_order_rules,
         app_fetch_mod_data,

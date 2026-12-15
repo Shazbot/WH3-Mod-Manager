@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-request-saves"
+description = "Enables the app_request_saves command without any pre-configured scope."
+commands.allow = ["app_request_saves"]
+
+[[permission]]
+identifier = "deny-app-request-saves"
+description = "Denies the app_request_saves command without any pre-configured scope."
+commands.deny = ["app_request_saves"]

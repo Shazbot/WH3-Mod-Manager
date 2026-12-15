@@ -155,7 +155,7 @@ describe("tauri config and game members", () => {
     await vi.waitFor(() => expect(order).toEqual(["sendApiExists", "readAppConfig"]));
   });
 
-  it("sends the settings of a save without the mod lists, as JSON text in the renderer's key order", async () => {
+  it("sends the settings of a save with the mod lists, as JSON text in the renderer's key order", async () => {
     const appSaveConfig = vi.fn(async () => null);
     const { api } = make({ appSaveConfig });
     api.saveConfig({
@@ -163,7 +163,9 @@ describe("tauri config and game members", () => {
       config: { zeta: 1, alpha: 2 },
       mods: { allMods: [{ name: "a" }], currentPresetMods: [] },
     });
-    expect(appSaveConfig).toHaveBeenCalledWith('{"currentGame":"wh3","config":{"zeta":1,"alpha":2}}');
+    expect(appSaveConfig).toHaveBeenCalledWith(
+      '{"currentGame":"wh3","config":{"zeta":1,"alpha":2},"mods":{"allMods":[{"name":"a"}],"currentPresetMods":[]}}',
+    );
   });
 
   it("maps the members that differ from their channel and passes undefined games as null", async () => {
@@ -174,6 +176,22 @@ describe("tauri config and game members", () => {
     api.selectContentFolder(undefined);
     api.selectContentFolder("wh2");
     expect(appSelectContentFolder.mock.calls).toEqual([[null], ["wh2"]]);
+  });
+
+  it("calls the saves commands and listens on the saves channels", async () => {
+    const appRequestSaves = vi.fn(async () => null);
+    const appGetPacksInSave = vi.fn(async () => null);
+    const appGetListOfPacksInSave = vi.fn(async () => ["a.pack"]);
+    const { api, channels } = make({ appRequestSaves, appGetPacksInSave, appGetListOfPacksInSave });
+    api.requestSaves();
+    api.getPacksInSave("one.save");
+    await expect(api.getListOfPacksInSave("one.save")).resolves.toEqual(["a.pack"]);
+    expect(appRequestSaves).toHaveBeenCalledTimes(1);
+    expect(appGetPacksInSave).toHaveBeenCalledWith("one.save");
+    expect(appGetListOfPacksInSave).toHaveBeenCalledWith("one.save");
+    api.savesPopulated(vi.fn());
+    api.packsInSave(vi.fn());
+    expect(channels).toEqual(["savesPopulated", "packsInSave"]);
   });
 
   it("parses the JSON answers of the invoke members", async () => {

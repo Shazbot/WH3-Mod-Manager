@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-get-list-of-packs-in-save"
+description = "Enables the app_get_list_of_packs_in_save command without any pre-configured scope."
+commands.allow = ["app_get_list_of_packs_in_save"]
+
+[[permission]]
+identifier = "deny-app-get-list-of-packs-in-save"
+description = "Denies the app_get_list_of_packs_in_save command without any pre-configured scope."
+commands.deny = ["app_get_list_of_packs_in_save"]

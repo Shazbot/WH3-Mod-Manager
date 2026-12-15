@@ -244,7 +244,11 @@ describe("S9 header and customizable cache closure source pins", () => {
   ])("pins customizable-mod cache difference: $name", async ({ name, golden, sourceNeedle }) => {
     verifyFixtureManifest(path.join(root, "manifest.json"));
     const handler = await readSource();
-    const customizable = sourceBlock(handler, 'ipcMain.on(\n    "getCustomizableMods"', 'ipcMain.on("getPacksInSave"');
+    const customizable = sourceBlock(
+      handler,
+      'ipcMain.on(\n    "getCustomizableMods"',
+      'ipcMain.handle("getPackFilesList"',
+    );
     assertOrRegenerateGolden(path.join(root, `customizable/${name}/golden.json`), golden);
     expect(customizable).toContain(sourceNeedle);
     expect(customizable).toContain("tables.map((table) => `db\\\\${table}\\\\`)");
@@ -259,7 +263,11 @@ describe("S9 header and customizable cache closure source pins", () => {
 
   it("pins that a vanished mod throws during the initial metadata stat before the handler's read fallback", async () => {
     const handler = await readSource();
-    const customizable = sourceBlock(handler, 'ipcMain.on(\n    "getCustomizableMods"', 'ipcMain.on("getPacksInSave"');
+    const customizable = sourceBlock(
+      handler,
+      'ipcMain.on(\n    "getCustomizableMods"',
+      'ipcMain.handle("getPackFilesList"',
+    );
     const golden = {
       differenceId: "D-CUSTOMIZABLE-CACHE",
       ts: { vanishedAfterList: "unhandled fsExtra.stat rejection" },
