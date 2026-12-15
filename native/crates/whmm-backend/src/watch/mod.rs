@@ -22,7 +22,7 @@ use notify::{EventKind, RecommendedWatcher, Watcher};
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
-use crate::backend::CommandContext;
+use crate::backend::{CancelToken, CommandContext};
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::events::BackendEvent;
@@ -167,6 +167,32 @@ fn event_item(out: &Out) -> WatchEventItem {
     }
 }
 
+/// Where a watch run reports to: the events of a `watch_start` request, or an in-process owner (the app's mod folder
+/// watchers). Called from the run's task; keep it quick.
+pub(crate) trait WatchOut: Send + Sync {
+    fn ready(&self, root_id: &str);
+    fn events(&self, root_id: &str, events: Vec<WatchEventItem>);
+    fn error(&self, root_id: &str, code: String, message: String);
+}
+
+/// The events of one `watch_start` request.
+struct RequestOut {
+    ctx: CommandContext,
+    request_id: String,
+}
+
+impl WatchOut for RequestOut {
+    fn ready(&self, root_id: &str) {
+        self.ctx.emit(&WatchReady { request_id: self.request_id.clone(), root_id: root_id.to_owned() });
+    }
+    fn events(&self, root_id: &str, events: Vec<WatchEventItem>) {
+        self.ctx.emit(&WatchEvents { request_id: self.request_id.clone(), root_id: root_id.to_owned(), events });
+    }
+    fn error(&self, root_id: &str, code: String, message: String) {
+        self.ctx.emit(&WatchError { request_id: self.request_id.clone(), root_id: root_id.to_owned(), code, message });
+    }
+}
+
 /// Watches the roots until the request is cancelled, then returns `Err(CANCELLED)`. Needs a request id: it names the
 /// watch for cancellation and scopes its events.
 #[specta::specta]
@@ -174,6 +200,14 @@ pub async fn watch_start(ctx: CommandContext, args: WatchStartArgs) -> Result<Wa
     let Some(request_id) = ctx.request_id().map(str::to_string) else {
         return Err(CommandError::invalid_args("watch_start needs a request id"));
     };
+    let token = ctx.cancel_token();
+    let out: Arc<dyn WatchOut> = Arc::new(RequestOut { ctx, request_id });
+    watch_run(args, token, out).await.map(|()| WatchStartResult {})
+}
+
+/// The watch of `watch_start` without a command: runs until `token` is cancelled (then `Err(CANCELLED)`), reporting to
+/// `out`. Nothing is reported once the token is cancelled, and the watcher is dropped before this returns.
+pub(crate) async fn watch_run(args: WatchStartArgs, token: CancelToken, out: Arc<dyn WatchOut>) -> Result<(), CommandError> {
     let mut states = Vec::new();
     let mut ids = HashSet::new();
     let atomic = Duration::from_millis(u64::from(args.atomic_ms));
@@ -212,17 +246,17 @@ pub async fn watch_start(ctx: CommandContext, args: WatchStartArgs) -> Result<Wa
         Some(watcher)
     };
     let set = Arc::new(WatchSet::new(watcher));
-    let mut run = Run { ctx, request_id, roots: states, set: set.clone(), stop: Arc::new(AtomicBool::new(false)), filters: Arc::new(filters), polling };
+    let mut run = Run { token, out, roots: states, set: set.clone(), stop: Arc::new(AtomicBool::new(false)), filters: Arc::new(filters), polling };
     let result = run.run(rx).await;
     // Drop the watcher before returning; `tx` lives until here so a polling run's receiver never reports closed.
     set.close();
     drop(tx);
-    result.map(|()| WatchStartResult {})
+    result
 }
 
 struct Run {
-    ctx: CommandContext,
-    request_id: String,
+    token: CancelToken,
+    out: Arc<dyn WatchOut>,
     roots: Vec<RootState>,
     set: Arc<WatchSet>,
     stop: Arc<AtomicBool>,
@@ -238,7 +272,7 @@ impl Run {
         let mut handle = tokio::task::spawn_blocking(job);
         tokio::select! {
             joined = &mut handle => joined.map_err(|error| CommandError::internal(format!("watch task failed: {error}"))),
-            _ = self.ctx.cancelled() => {
+            _ = self.token.cancelled() => {
                 self.stop.store(true, Ordering::Relaxed);
                 let _ = handle.await;
                 Err(CommandError::cancelled())
@@ -248,7 +282,7 @@ impl Run {
 
     /// Sends what the roots decided. Nothing is sent once the request is cancelled.
     fn flush(&mut self) {
-        let cancelled = self.ctx.is_cancelled();
+        let cancelled = self.token.is_cancelled();
         for (index, root) in self.roots.iter_mut().enumerate() {
             for path in std::mem::take(&mut root.unwatch) {
                 self.set.remove(index, &path);
@@ -259,14 +293,10 @@ impl Run {
                 continue;
             }
             if !out.is_empty() {
-                self.ctx.emit(&WatchEvents {
-                    request_id: self.request_id.clone(),
-                    root_id: root.id.clone(),
-                    events: out.iter().map(event_item).collect(),
-                });
+                self.out.events(&root.id, out.iter().map(event_item).collect());
             }
             for (code, message) in errors {
-                self.ctx.emit(&WatchError { request_id: self.request_id.clone(), root_id: root.id.clone(), code, message });
+                self.out.error(&root.id, code, message);
             }
         }
     }
@@ -369,8 +399,8 @@ impl Run {
         for index in 0..self.roots.len() {
             self.attach(index, Mode::Initial).await?;
             self.roots[index].ready = true;
-            if !self.ctx.is_cancelled() {
-                self.ctx.emit(&WatchReady { request_id: self.request_id.clone(), root_id: self.roots[index].id.clone() });
+            if !self.token.is_cancelled() {
+                self.out.ready(&self.roots[index].id);
             }
         }
         self.flush();
@@ -379,7 +409,7 @@ impl Run {
             let deadline = self.roots.iter().filter_map(RootState::next_deadline).chain(next_poll).min();
             tokio::select! {
                 biased;
-                _ = self.ctx.cancelled() => return Err(CommandError::cancelled()),
+                _ = self.token.cancelled() => return Err(CommandError::cancelled()),
                 message = rx.recv() => {
                     let Some(first) = message else { return Err(CommandError::internal("the file watcher stopped")) };
                     let mut batch = vec![first];
@@ -400,7 +430,9 @@ impl Run {
                     self.on_timer(&mut next_poll).await?;
                 }
             }
-            self.ctx.check_cancelled()?;
+            if self.token.is_cancelled() {
+                return Err(CommandError::cancelled());
+            }
         }
     }
 

@@ -420,6 +420,7 @@ async fn a_caller_waits_for_a_run_that_started_while_it_waited() {
 #[tokio::test]
 async fn an_unsubscribed_workshop_mod_is_filtered_out_when_steam_answered() {
     let (state, recorder, dir) = external_state("scan-filter");
+    state.watchers.enable_with_stability(100);
     give_folders(&state, &dir);
     put_mods(&dir, "wh3", &["a.pack"], &[("11", "kept.pack"), ("22", "dropped.pack")]);
     let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
@@ -432,9 +433,18 @@ async fn an_unsubscribed_workshop_mod_is_filtered_out_when_steam_answered() {
     let mut names = listed_names(&state);
     names.sort();
     assert_eq!(names, ["a.pack", "kept.pack"]);
-    // The unfiltered list goes to the tail for the missed-changes check.
+    // The unfiltered list stays with Rust for the missed-changes check (it is not part of the tail's payload).
     let tail = driver.log.lock().unwrap().iter().find(|(kind, _)| kind == "scanTail").map(|(_, payload)| payload.clone()).unwrap();
-    assert!(tail["firstScan"].as_str().unwrap().contains("dropped.pack"));
+    assert!(tail.get("firstScan").is_none());
+    // The re-scan after the watchers are ready compares with that list: the filtered pack is not added back, a new one is.
+    std::fs::write(dir.join("wh3").join("data").join("later.pack"), b"x").unwrap();
+    driver.until("the new pack", |_| listed_names(&state).contains(&"later.pack".to_owned())).await;
+    for _ in 0..20 {
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        driver.pump();
+    }
+    assert!(!listed_names(&state).contains(&"dropped.pack".to_owned()));
+    state.close_watchers().await;
     std::fs::remove_dir_all(dir).unwrap();
 }
 

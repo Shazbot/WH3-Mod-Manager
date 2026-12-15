@@ -104,8 +104,7 @@ import { getMainVanillaDbCachePath } from "./vanillaDbCache/main";
 import { setVanillaDbCacheBuildProgressReporter } from "./vanillaDbCache/progress";
 import bs from "binary-search";
 import { compress as zstdCompress, decompress as zstdDecompress } from "./native/zstd";
-import { CONTENT_FOLDER_FILTERS, MOD_FOLDER_FILTERS, watchFiles } from "./utility/watchNative";
-import { createWatcherOwner, type ScanTailRun, type WatcherSet } from "./modScanLifecycle";
+import type { ScanTailRun } from "./modScanLifecycle";
 import { format } from "date-fns";
 import electronLog from "electron-log/main";
 import { app, BrowserWindow, clipboard, dialog, ipcMain } from "electron";
@@ -158,7 +157,6 @@ import {
   isInScannedModFolder,
   normalizePathForCompare,
   removeDataEntry,
-  removeDataLinkPointingAt,
   removeHelperFolder,
   removeUserPack,
   removeWorkshopFolder,
@@ -415,7 +413,6 @@ import hash from "object-hash";
 import { Md10K } from "react-icons/md";
 import { join } from "path";
 import { createLatestWinsQueue } from "./utility/latestWinsQueue";
-import { ensureLegacyWorkshopPack, isLegacyWorkshopBin } from "./utility/legacyWorkshopPack";
 import { lookupSteamCollection } from "./utility/steamCollectionLookup";
 
 declare const VIEWER_WEBPACK_ENTRY: string;
@@ -463,20 +460,6 @@ const resolveSkillGenerationTemplate = (
     .replaceAll("${r}", variables.row)
     .replaceAll("${column}", variables.column)
     .replaceAll("${c}", variables.column);
-const watcherOwner = createWatcherOwner((set) => {
-  const folders = appData.gamesToGameFolderPaths[set.game];
-  return (
-    appData.currentGame === set.game &&
-    folders?.dataFolder === set.dataFolder &&
-    folders?.contentFolder === set.contentFolder &&
-    JSON.stringify((folders?.customModFolders ?? []).map((folder) => folder.path)) === JSON.stringify(set.customFolders)
-  );
-});
-// Without an error listener chokidar's error event throws, which aborts the pending "add"
-// (e.g. EBUSY while Explorer is still copying a pack), so the pack never shows up.
-const logWatcherError = (watcherName: string) => (error: unknown) =>
-  console.log(`${watcherName} watcher error:`, error);
-
 let workshopCleanupInFlight: Promise<void> | undefined;
 
 const formatWorkshopStagingBytes = (bytes: number) => {
@@ -508,10 +491,13 @@ const reportWorkshopCleanupFailure = (error: unknown) => {
 };
 
 /** Removes a previous launch's manager-owned staging folder after the game has stopped. */
-/** On quit: closes the installed mod watcher set, the saves watcher, the game log list watcher and the open tail. Never rejects. */
+/** On quit: closes the mod folder watchers (Rust), the saves watcher, the game log list watcher and the open tail. Never rejects. */
 export const closeWatchersForQuit = async (): Promise<void> => {
-  const set = watcherOwner.take();
-  await Promise.allSettled([set ? watcherOwner.close(set) : undefined, closeSavesWatcher(), stopGameLogWatchers()]);
+  await Promise.allSettled([
+    (async () => createMainCommands().appCloseWatchers({}))(),
+    closeSavesWatcher(),
+    stopGameLogWatchers(),
+  ]);
 };
 
 export const cleanupWorkshopStagingAfterGameExit = async (): Promise<void> => {
@@ -2149,6 +2135,40 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       });
     },
     scanTail: (payload: ScanTailPayload) => runScanTail(payload),
+    // What the folder watchers (Rust) do in caches that are still TypeScript's. Each one is awaited by Rust, in order.
+    packInvalidate: ({ path }: { path: string }) => invalidateCachedPackData(path),
+    packChanged: ({ path }: { path: string }) => optimizerPackChanged(path),
+    packChangedViewer: async ({ game, path }: { game: string; path: string }) => {
+      const changedPathKey = await physicalPackPathKey(path);
+      const openViewerPackPath = await (async () => {
+        for (const openPath of appData.openViewerPackPaths) {
+          if ((await physicalPackPathKey(openPath)) === changedPathKey) return openPath;
+        }
+        return undefined;
+      })();
+      if (appData.currentGame !== game) return;
+      // A workshop content pack may be open through its Data-folder symlink. Invalidate that alias
+      // too so a later viewer read cannot reuse its retained index.
+      if (openViewerPackPath && packPathKey(openViewerPackPath) !== packPathKey(path)) {
+        await invalidateCachedPackData(openViewerPackPath);
+      }
+      if (appData.currentGame !== game) return;
+      if (openViewerPackPath && !(await isRecentProgrammaticPackWrite(path))) {
+        if (appData.currentGame !== game) return;
+        windows.viewerWindow?.webContents.send("viewerPackChangedOnDisk", openViewerPackPath);
+      }
+    },
+    packRemoved: ({ path }: { path: string }) => removePackFromCollisions(path),
+    packAdded: ({ game, workshopId }: { game: string; workshopId: string }) => {
+      if (!appData.modsToResubscribeTo.some((item) => item.game === game && item.workshopId === workshopId)) return;
+      appData.modsToResubscribeTo = appData.modsToResubscribeTo.filter(
+        (item) => !(item.game === game && item.workshopId === workshopId),
+      );
+      if (appData.modsToResubscribeTo.length > 0) {
+        // Re-resolved against the current game's list when it runs; other games' items are dropped there.
+        forceResubscribeMods(appData.modsToResubscribeTo.map((item) => ({ workshopId: item.workshopId })));
+      }
+    },
     steamWorker: (payload: SteamWorkerPayload) => runSteamWorkerForRust(payload),
     afterConfigRead: () => {
       // for testing, automatically opens db.pack
@@ -2158,51 +2178,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
     },
   });
-  const removeMod = async (mainWindow: BrowserWindow, modPath: string) => {
-    mainWindow?.webContents.send("removeMod", modPath);
-  };
   const isPathInsideFolder = (filePath: string, folderPath: string) => {
     const relativePath = nodePath.relative(folderPath, filePath);
     return relativePath !== "" && !relativePath.startsWith("..") && !nodePath.isAbsolute(relativePath);
   };
-  /** The game and folders a handler started with; it is valid while the app still has them. */
-  const captureScope = () => {
-    const game = appData.currentGame;
-    const folders = appData.gamesToGameFolderPaths[game];
-    const dataFolder = folders?.dataFolder;
-    const contentFolder = folders?.contentFolder;
-    const customModFolders = [...(folders?.customModFolders ?? [])];
-    const customKey = JSON.stringify(customModFolders.map((folder) => folder.path));
-    return {
-      game,
-      dataFolder,
-      contentFolder,
-      customModFolders,
-      isValid: () => {
-        const now = appData.gamesToGameFolderPaths[game];
-        return (
-          appData.currentGame === game &&
-          now?.dataFolder === dataFolder &&
-          now?.contentFolder === contentFolder &&
-          JSON.stringify((now?.customModFolders ?? []).map((folder) => folder.path)) === customKey
-        );
-      },
-    };
-  };
   const toPackHeaderData = (header: NativePackHeaderData): PackHeaderData => {
     const { loadOrderRulesFileName, ...rest } = header;
     return loadOrderRulesFileName == null ? rest : { ...rest, loadOrderRulesFileName };
-  };
-  type EventScope = ReturnType<typeof captureScope>;
-  /** The mod of a pack path the watchers saw, built by Rust from the folder the path is in. */
-  const getMod = async (_mainWindow: BrowserWindow, modPath: string, _scope: EventScope) => {
-    try {
-      const built = await createMainCommands().appBuildMod({ path: modPath });
-      return built ? (JSON.parse(built) as Mod) : undefined;
-    } catch (e) {
-      console.log(e);
-      return undefined;
-    }
   };
   const removePackFromCollisions = (packPath: string) => {
     if (appData.compatData) {
@@ -2215,120 +2197,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         nodePath.basename(packPath),
       );
     }
-  };
-  // The three handlers below take the scope they start with (their caller's, when nested) and stop publishing
-  // once the app no longer has that game and those folders.
-  const onNewPackFound = async (path: string, fromWatcher = false, scope = captureScope()) => {
-    if (!mainWindow) return;
-    mainWindow.webContents.send("handleLog", "MOD ADDED: " + path);
-    console.log("MOD ADDED: " + path);
-    const mod = await getMod(mainWindow, path, scope);
-    if (!scope.isValid()) return;
-    if (mod) {
-      try {
-        const packHeaderData = await readPackHeaderCached(mod.path);
-        if (!scope.isValid()) return;
-        mod.isMovie = packHeaderData.isMovie;
-        mod.hasStartpos = packHeaderData.hasStartpos;
-        mod.dependencyPacks = packHeaderData.dependencyPacks;
-        await savePackHeaderCache();
-      } catch (error) {
-        if (error instanceof Error) log(error.message);
-      }
-      if (!scope.isValid()) return;
-      // Keep main's list current until the renderer's next saveConfig; isKnownUnchangedPack reads it.
-      // Only the disk stats are refreshed: the renderer owns fields like isEnabled.
-      await createMainCommands().appUpsertListedMod({ json: JSON.stringify(mod) });
-      mainWindow?.webContents.send("addMod", mod);
-      // we get onNewPackFound called by the data watcher if it's a symlink on app launch, ignore that case
-      if (!fromWatcher || !mod.isSymbolicLink) {
-        mainWindow?.webContents.send("addToast", {
-          type: "success",
-          messages: ["loc:addedMod", mod.name],
-          startTime: Date.now(),
-        } as Toast);
-      }
-      if (
-        isWorkshopMod(mod) &&
-        appData.modsToResubscribeTo.some((item) => item.game === scope.game && item.workshopId === mod.workshopId)
-      ) {
-        appData.modsToResubscribeTo = appData.modsToResubscribeTo.filter(
-          (item) => !(item.game === scope.game && item.workshopId === mod.workshopId),
-        );
-        if (appData.modsToResubscribeTo.length > 0) {
-          // Re-resolved against the current game's list when it runs; other games' items are dropped there.
-          forceResubscribeMods(appData.modsToResubscribeTo.map((item) => ({ workshopId: item.workshopId })));
-        }
-      }
-    }
-  };
-  const onPackDeleted = async (path: string, isDeletedFromContent = false, scope = captureScope()) => {
-    const { game, dataFolder } = scope;
-    await invalidateCachedPackData(path);
-    if (!scope.isValid()) return;
-    await createMainCommands().appRemoveListedMod({ path });
-    if (!mainWindow) return;
-    mainWindow.webContents.send("handleLog", "MOD REMOVED: " + path);
-    console.log("MOD REMOVED: " + path);
-    await removeMod(mainWindow, path);
-    if (!scope.isValid()) return;
-    if (isDeletedFromContent && dataFolder) {
-      try {
-        const potentialSymlinkDataPath = nodePath.join(dataFolder, nodePath.basename(path));
-        // Synchronous from this check to the unlink: after a switch the link of that name is another game's.
-        if (appData.currentGame !== game || appData.gamesToGameFolderPaths[game].dataFolder !== dataFolder) return;
-        // Only a link that points at the deleted pack goes; a link of that name to another pack stays.
-        const outcome = removeDataLinkPointingAt(dataFolder, path);
-        if (outcome.ok) await removeMod(mainWindow, path);
-        else console.log(`data link ${potentialSymlinkDataPath} kept: ${outcome.reason}`);
-      } catch (e) {
-        console.log("deleted content pack doesn't have a symbolic link in data");
-        console.log(e);
-      }
-    }
-    if (!scope.isValid()) return;
-    removePackFromCollisions(path);
-  };
-  // chokidar 6 reports events for packs that did not change (e.g. a read updating the
-  // last-access time on Windows); chokidar 3 filtered these. Mod stats come from lstat.
-  const isKnownUnchangedPack = async (path: string) => {
-    const key = packPathKey(path);
-    const known = appData.allMods.find((mod) => packPathKey(mod.path) === key);
-    if (!known || known.lastChangedLocal === undefined || known.size < 0) return false;
-    try {
-      const stats = await fs.promises.lstat(path);
-      return stats.size === known.size && stats.mtimeMs === known.lastChangedLocal;
-    } catch {
-      return false;
-    }
-  };
-  const onPackChangedOnDisk = async (path: string, fromWatcher = false, scope = captureScope()) => {
-    if (await isKnownUnchangedPack(path)) return;
-    if (!scope.isValid()) return;
-    optimizerPackChanged(path);
-    await onPackDeleted(path, false, scope);
-    if (!scope.isValid()) return;
-    const changedPathKey = await physicalPackPathKey(path);
-    const openViewerPackPath = await (async () => {
-      for (const openPath of appData.openViewerPackPaths) {
-        if ((await physicalPackPathKey(openPath)) === changedPathKey) return openPath;
-      }
-      return undefined;
-    })();
-    if (!scope.isValid()) return;
-    // A workshop content pack may be open through its Data-folder symlink. Invalidate that alias
-    // too so a later viewer read cannot reuse its retained index.
-    if (openViewerPackPath && packPathKey(openViewerPackPath) !== packPathKey(path)) {
-      await invalidateCachedPackData(openViewerPackPath);
-    }
-    if (!scope.isValid()) return;
-    if (openViewerPackPath && !(await isRecentProgrammaticPackWrite(path))) {
-      if (!scope.isValid()) return;
-      windows.viewerWindow?.webContents.send("viewerPackChangedOnDisk", openViewerPackPath);
-    }
-    // Also after the recent-write check, whichever way it went.
-    if (!scope.isValid()) return;
-    await onNewPackFound(path, fromWatcher, scope);
   };
   // Everything after the first await uses the run's saved game and stops once the run is no longer current,
   // so only the newest run publishes.
@@ -2359,17 +2227,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     });
   /**
    * What is still TypeScript's of a mod scan, run by Rust after it published the mods, the pack headers and the load order
-   * rules of run `runId`: the saves watcher, the vanilla pack reads, the Workshop update check and the folder watchers.
-   * Each step stops once a newer scan started or the game changed.
+   * rules of run `runId`: the saves watcher, the vanilla pack reads and the Workshop update check (the folder watchers are Rust's, installed
+   * after this returns). Each step stops once a newer scan started or the game changed.
    */
-  const runScanTail = async ({ game: tailGame, runId, firstScan: firstScanJson }: ScanTailPayload) => {
+  const runScanTail = async ({ game: tailGame, runId }: ScanTailPayload) => {
     const game = tailGame as SupportedGames;
     const run: ScanTailRun = {
       id: runId,
       game,
       isCurrent: () => appData.scanRunId === runId && appData.currentGame === game,
     };
-    const firstScan = firstScanJson ? (JSON.parse(firstScanJson) as Mod[]) : undefined;
     try {
       const mods = appData.allMods;
       if (!run.isCurrent()) return;
@@ -2548,245 +2415,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     } catch (err) {
       console.log(err);
     }
-    if (!run.isCurrent()) return;
-    // The old set leaves the owner before it is awaited, so a late close can never touch a newer set.
-    const previousWatchers = watcherOwner.take();
-    if (previousWatchers) await watcherOwner.close(previousWatchers);
-    if (!run.isCurrent()) return;
-    const folders = appData.gamesToGameFolderPaths[game];
-    const dataFolder = folders.dataFolder;
-    const contentFolder = folders.contentFolder;
-    if (!contentFolder || !dataFolder) return;
-    // From here to the install there is no await: the checks above still hold and no other run can create a set.
-    const customFolders = folders.customModFolders || [];
-    const existingCustomFolders = customFolders.filter((folder) => fsExtra.existsSync(folder.path));
-    const dataFolders = [dataFolder, nodePath.join(dataFolder, "modding")].filter(fsExtra.existsSync);
-    const set = watcherOwner.create(
-      game,
-      dataFolder,
-      contentFolder,
-      customFolders.map((folder) => folder.path),
-    );
-    // Events count only while this set is the live one and the app is still on its game and folders.
-    const isLive = () => watcherOwner.isLive(set);
-    const isIgnoredInModFolder = (path: string, stats?: fs.Stats) =>
-      /whmm_backups/.test(path) || (!!stats && !stats.isDirectory() && !path.endsWith(".pack"));
-    const isIgnoredInContentFolder = (path: string, stats?: fs.Stats) =>
-      /whmm_backups/.test(path) ||
-      (!!stats && !stats.isDirectory() && !path.endsWith(".pack") && !isLegacyWorkshopBin(path));
-    try {
-      console.log("content folder:", contentFolder);
-      set.watchers.push(
-        watchFiles(
-          contentFolder,
-          {
-            depth: 1,
-            ignoreInitial: true,
-            filters: CONTENT_FOLDER_FILTERS,
-            awaitWriteFinish: {
-              stabilityThreshold: 2000,
-              pollInterval: 100,
-            },
-          },
-          isIgnoredInContentFolder,
-        )
-          .on("error", logWatcherError("content"))
-          .on("add", async (path) => {
-            if (!isLive()) return;
-            const scope = captureScope();
-            console.log("NEW CONTENT ADD", path);
-            if (isLegacyWorkshopBin(path)) {
-              // the created .pack link fires its own add event
-              await ensureLegacyWorkshopPack(nodePath.dirname(path), nodePath.basename(nodePath.dirname(path)), log);
-              return;
-            }
-            if (await isKnownUnchangedPack(path)) return;
-            if (!scope.isValid()) return;
-            await onNewPackFound(path, false, scope);
-          })
-          .on("unlink", async (path) => {
-            if (!isLive()) return;
-            const scope = captureScope();
-            console.log("NEW CONTENT UNLINK", path);
-            if (isLegacyWorkshopBin(path)) return;
-            await onPackDeleted(path, true, scope);
-          })
-          .on("change", async (path) => {
-            if (!isLive()) return;
-            const scope = captureScope();
-            console.log("NEW CONTENT CHANGE", path);
-            if (isLegacyWorkshopBin(path)) return;
-            await onPackChangedOnDisk(path, false, scope);
-          }),
-      );
-      const downloadsFolder = contentFolder
-        .replaceAll("\\", "/")
-        .replaceAll("//", "/")
-        .replace("/content/", "/downloads/");
-      console.log("downloads folder:", downloadsFolder);
-      set.watchers.push(
-        watchFiles(
-          downloadsFolder,
-          {
-            depth: 1,
-            ignoreInitial: true,
-            awaitWriteFinish: true,
-            filters: MOD_FOLDER_FILTERS,
-          },
-          isIgnoredInModFolder,
-        )
-          .on("error", logWatcherError("downloads"))
-          .on("add", async (path) => {
-            if (!isLive()) return;
-            console.log("NEW DOWNLOADS ADD", path);
-            fork(nodePath.join(__dirname, "sub.js"), [gameToSteamId[set.game], "justRun"], {});
-          })
-          .on("unlink", async (path) => {
-            console.log("NEW DOWNLOADS UNLINK", path);
-          }),
-      );
-      // Vanilla packs are never mods. chokidar 6 can emit "add" for files that already exist
-      // (a raw rename during its initial scan bypasses ignoreInitial), and a game update would
-      // emit "change"; either would otherwise list the vanilla pack as a mod.
-      const resolvedDataFolder = nodePath.resolve(dataFolder);
-      const isVanillaDataPack = (path: string) =>
-        appData.currentGame === set.game &&
-        appData.allVanillaPackNames.has(nodePath.basename(path)) &&
-        nodePath.resolve(nodePath.dirname(path)) === resolvedDataFolder;
-      set.watchers.push(
-        watchFiles(
-          dataFolders,
-          {
-            depth: 0,
-            ignoreInitial: true,
-            awaitWriteFinish: true,
-            followSymlinks: false,
-            filters: MOD_FOLDER_FILTERS,
-          },
-          (path: string, stats?: fs.Stats) => isIgnoredInModFolder(path, stats) || isVanillaDataPack(path),
-        )
-          .on("error", logWatcherError("data"))
-          .on("add", async (path) => {
-            if (!isLive()) return;
-            const scope = captureScope();
-            console.log("dataWatcher add:", path);
-            if (await isKnownUnchangedPack(path)) return;
-            if (!scope.isValid()) return;
-            await onNewPackFound(path, true, scope);
-          })
-          .on("unlink", async (path) => {
-            if (!isLive()) return;
-            const scope = captureScope();
-            await onPackDeleted(path, false, scope);
-          })
-          .on("change", async (path) => {
-            if (!isLive()) return;
-            const scope = captureScope();
-            console.log("data pack changed:", path);
-            console.log("dataWatcher change:", path);
-            await onPackChangedOnDisk(path, false, scope);
-          }),
-      );
-      if (existingCustomFolders.length > 0) {
-        const customFolderPaths = existingCustomFolders.map((folder) => folder.path);
-        set.watchers.push(
-          watchFiles(
-            customFolderPaths,
-            {
-              depth: 1,
-              ignoreInitial: true,
-              awaitWriteFinish: true,
-              followSymlinks: false,
-              filters: MOD_FOLDER_FILTERS,
-            },
-            isIgnoredInModFolder,
-          )
-            .on("error", logWatcherError("custom mod folders"))
-            .on("add", async (path) => {
-              if (!isLive()) return;
-              const scope = captureScope();
-              if (await isKnownUnchangedPack(path)) return;
-              if (!scope.isValid()) return;
-              await onNewPackFound(path, true, scope);
-            })
-            .on("unlink", async (path) => {
-              if (!isLive()) return;
-              const scope = captureScope();
-              await onPackDeleted(path, false, scope);
-            })
-            .on("change", async (path) => {
-              if (!isLive()) return;
-              const scope = captureScope();
-              await onPackChangedOnDisk(path, true, scope);
-            }),
-        );
-      }
-      // Content, data and custom folders hold the mods, so only they are waited for: the downloads folder
-      // (index 1) holds none and may not exist.
-      const ready = watcherOwner.whenReady(
-        set,
-        set.watchers.filter((_, index) => index !== 1),
-      );
-      watcherOwner.install(set);
-      if (firstScan) void checkForMissedChanges(run, set, firstScan, ready);
-    } catch (e) {
-      // Nothing of a half-built set stays open.
-      void watcherOwner.close(set);
-      throw e;
-    }
   };
   /** Scans the current game in Rust; returns once the newest scan, and its TypeScript tail, has finished. */
   const getAllMods = async () => {
     await createMainCommands().appScanMods({});
     await syncAppStateMirror();
-  };
-  /**
-   * Once, after the watchers of a new set are ready: lists the mods again and handles what the first scan missed,
-   * because the watchers ignore what existed when they started and the scan can be older than a change.
-   * Compared against the first scan before the subscription filter, so a filtered pack is never added back.
-   */
-  const checkForMissedChanges = async (
-    run: ScanTailRun,
-    set: WatcherSet,
-    firstScan: Mod[],
-    ready: Promise<boolean>,
-  ) => {
-    try {
-      if (!(await ready)) return;
-      const isStillValid = () => run.isCurrent() && watcherOwner.isLive(set);
-      if (!isStillValid()) return;
-      const scope = captureScope();
-      const secondScan = await getMods(log);
-      const first = new Map(firstScan.map((mod) => [packPathKey(mod.path), mod]));
-      const second = new Map(secondScan.map((mod) => [packPathKey(mod.path), mod]));
-      const isListed = (key: string) => appData.allMods.some((mod) => packPathKey(mod.path) === key);
-      for (const [key, mod] of second) {
-        if (!isStillValid()) return;
-        const before = first.get(key);
-        if (!before) {
-          if (await isKnownUnchangedPack(mod.path)) continue;
-          if (!isStillValid()) return;
-          await onNewPackFound(mod.path, true, scope);
-        } else if ((before.size !== mod.size || before.lastChangedLocal !== mod.lastChangedLocal) && isListed(key)) {
-          await onPackChangedOnDisk(mod.path, true, scope);
-        }
-      }
-      for (const [key, mod] of first) {
-        if (second.has(key)) continue;
-        if (!isStillValid()) return;
-        if (!isListed(key)) continue;
-        try {
-          await fs.promises.lstat(mod.path);
-          continue;
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ENOENT") continue;
-        }
-        // Never with isDeletedFromContent: this check must not delete a symbolic link.
-        if (isStillValid() && isListed(key)) await onPackDeleted(mod.path, false, scope);
-      }
-    } catch (error) {
-      console.log("Mod list check after the watchers started failed:", error);
-    }
   };
   ipcMain.on("getAllModData", (_event, ids: string[]) => {
     // if we keep restarting the app in dev steam refuse requests eventually
@@ -5466,7 +5099,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
       reportFileOperationFailures("Create symbolic links in Data", failures);
       // Should be tracked automatically by the data watcher, but chokidar can choke on symlinks here.
-      await Promise.all(pathsOfNewSymLinks.map((path) => onNewPackFound(path)));
+      await Promise.all(pathsOfNewSymLinks.map((path) => createMainCommands().appPackFound({ path })));
     } catch (error) {
       reportFileOperationFailures("Create symbolic links in Data", [error]);
     }
@@ -5534,7 +5167,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
       reportFileOperationFailures("Clean symbolic links in Data", failures);
       // Should be tracked automatically by the data watcher, but chokidar can choke on symlinks here.
-      await Promise.all(deletedSymLinkPaths.map((path) => onPackDeleted(path)));
+      await Promise.all(deletedSymLinkPaths.map((path) => createMainCommands().appPackDeleted({ path })));
     } catch (error) {
       reportFileOperationFailures("Clean symbolic links in Data", [error]);
     }

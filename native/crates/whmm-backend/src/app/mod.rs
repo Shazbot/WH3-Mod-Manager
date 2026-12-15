@@ -17,11 +17,14 @@ pub(crate) mod game_manifests;
 pub(crate) mod mods;
 mod scan;
 pub mod state;
+mod watchers;
 
 #[cfg(test)]
 mod config_golden_tests;
 #[cfg(test)]
 mod game_tests;
+#[cfg(test)]
+mod watchers_tests;
 
 use std::sync::Arc;
 
@@ -180,40 +183,26 @@ impl AppApi<'_> {
 
     /// `getMod` of the watcher handlers: the mod of one pack path, JSON, or `None` when it cannot be built.
     pub async fn build_mod(&self, path: &str) -> Option<String> {
+        self.state().build_mod_object(path).await.map(|built| Json::Obj(built).to_json_string())
+    }
+
+    /// `onNewPackFound` for a pack the app itself made (a new link in the data folder): lists it and tells the renderer.
+    pub async fn pack_found(&self, path: &str) {
         let state = self.state();
-        let source = state.scan_source(&state.current_game())?;
-        let path = path.to_owned();
-        let thumbnail_state = state.clone();
-        let built = tokio::task::spawn_blocking(move || {
-            let mut log = Vec::new();
-            let result = mods::build_one(&source, &path, &std::collections::HashMap::new(), &mut log);
-            (result, log)
-        })
-        .await
-        .ok()?;
-        for line in built.1 {
-            ::log::info!("{line}");
-        }
-        let built = built.0.ok().flatten()?;
-        if let Some(image) = built.get("imgPath").and_then(Json::as_str).filter(|image| !image.is_empty()) {
-            let image = image.to_owned();
-            thumbnail_state.txn(|tx| tx.inner.mod_thumbnails.insert(image));
-        }
-        Some(Json::Obj(built).to_json_string())
+        let scope = state.capture_scope();
+        state.pack_found(path, false, &scope).await;
     }
 
-    pub fn upsert_listed_mod(&self, mod_json: &str) -> Result<(), CommandError> {
-        match Json::parse(mod_json) {
-            Ok(Json::Obj(mod_)) => {
-                self.state().upsert_listed_mod(mod_);
-                Ok(())
-            }
-            _ => Err(CommandError::invalid_args("A mod must be a JSON object")),
-        }
+    /// `onPackDeleted` for a pack the app itself removed (a link in the data folder).
+    pub async fn pack_deleted(&self, path: &str) {
+        let state = self.state();
+        let scope = state.capture_scope();
+        state.pack_deleted(path, false, &scope).await;
     }
 
-    pub fn remove_listed_mod(&self, path: &str) {
-        self.state().remove_listed_mod(path);
+    /// Stops the mod folder watchers (quit).
+    pub async fn close_watchers(&self) {
+        self.state().close_watchers().await;
     }
 
     pub fn set_enabled_mods(&self, mods_json: &str) -> Result<(), CommandError> {

@@ -161,15 +161,24 @@ pub async fn app_build_mod(ctx: CommandContext, args: AppPathArgs) -> Result<Opt
     Ok(ctx.backend().app().build_mod(&args.path).await)
 }
 
-/// Adds a mod to the list, or refreshes the stats of the listed one (until the watchers move to Rust).
+/// `onNewPackFound` for a pack the app made itself (a new link in the data folder).
 #[specta::specta]
-pub async fn app_upsert_listed_mod(ctx: CommandContext, args: AppJsonArgs) -> Result<(), CommandError> {
-    ctx.backend().app().upsert_listed_mod(&args.json)
+pub async fn app_pack_found(ctx: CommandContext, args: AppPathArgs) -> Result<(), CommandError> {
+    ctx.backend().app().pack_found(&args.path).await;
+    Ok(())
 }
 
+/// `onPackDeleted` for a pack the app removed itself (a link in the data folder).
 #[specta::specta]
-pub async fn app_remove_listed_mod(ctx: CommandContext, args: AppPathArgs) -> Result<(), CommandError> {
-    ctx.backend().app().remove_listed_mod(&args.path);
+pub async fn app_pack_deleted(ctx: CommandContext, args: AppPathArgs) -> Result<(), CommandError> {
+    ctx.backend().app().pack_deleted(&args.path).await;
+    Ok(())
+}
+
+/// Stops the mod folder watchers (quit).
+#[specta::specta]
+pub async fn app_close_watchers(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+    ctx.backend().app().close_watchers().await;
     Ok(())
 }
 
@@ -440,8 +449,9 @@ pub fn commands() -> Vec<Command> {
         app_scan_mods,
         app_list_mods,
         app_build_mod,
-        app_upsert_listed_mod,
-        app_remove_listed_mod,
+        app_pack_found,
+        app_pack_deleted,
+        app_close_watchers,
         app_set_enabled_mods,
         app_set_mod_load_order_rules,
         app_fetch_mod_data,

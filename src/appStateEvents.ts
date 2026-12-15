@@ -22,8 +22,6 @@ export interface ConfigReadPayload {
 export interface ScanTailPayload {
   game: string;
   runId: number;
-  /** The mods the scan listed before the Workshop subscription filter (JSON), `null` when the listing failed. */
-  firstScan: string | null;
 }
 
 /** A Steam worker run for Rust: `args` are the `sub.js` arguments (app id, mode, mode arguments). */

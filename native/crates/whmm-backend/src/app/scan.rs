@@ -34,11 +34,11 @@ fn to_json<T: Serialize>(value: &T) -> Json {
     serde_json::to_string(value).ok().and_then(|text| Json::parse(&text).ok()).unwrap_or(Json::Null)
 }
 
-fn text(value: Option<&Json>) -> String {
+pub(super) fn text(value: Option<&Json>) -> String {
     value.and_then(Json::as_str).unwrap_or_default().to_owned()
 }
 
-fn is_workshop(mod_: &JsonObject) -> bool {
+pub(super) fn is_workshop(mod_: &JsonObject) -> bool {
     match mod_.get("sourceKind").and_then(Json::as_str) {
         Some(kind) if !kind.is_empty() => kind == "workshop",
         _ => !matches!(mod_.get("isInData"), Some(Json::Bool(true))),
@@ -158,28 +158,33 @@ impl AppState {
         let (source_copy, records_copy) = (source.clone(), records.to_vec());
         let folders = tokio::task::spawn_blocking(move || mods::legacy_folders(&source_copy, &records_copy)).await.unwrap_or_default();
         for folder in folders {
-            let name = match http_lookup::legacy_pack_name(&NeverCancel, http_lookup::SteamLegacyPackNameArgs { workshop_id: folder.workshop_id.clone() }).await {
-                Ok(result) => result.pack_name,
-                Err(_) => format!("{}.pack", folder.workshop_id),
-            };
-            let args = crate::steam_workshop::LegacyWorkshopMaterializeArgs {
-                content_folder_units: folder.folder.encode_utf16().collect(),
-                source_basename: folder.bin.clone(),
-                destination_basename: name.clone(),
-            };
-            let outcome = tokio::task::spawn_blocking(move || crate::steam_workshop::materialize_legacy(args)).await;
-            match outcome {
-                Ok(Ok(result)) => match result.outcome.as_str() {
-                    "linked" => self.log_to_main(format!("Linked legacy workshop file {} as {name}", folder.bin)),
-                    "copied" => self.log_to_main(format!("Copied legacy workshop file {} as {name}", folder.bin)),
-                    "already_exists" => {}
-                    _ => {
-                        let code = result.error_code.map(|code| format!("{code}: ")).unwrap_or_default();
-                        self.log_to_main(format!("ERROR: could not create {name} from {}: {code}{}", folder.bin, result.error_message.unwrap_or_else(|| "unknown error".to_owned())));
-                    }
-                },
-                _ => self.log_to_main(format!("ERROR: could not create {name} from {}", folder.bin)),
-            }
+            self.materialize_legacy_pack(&folder.folder, &folder.workshop_id, &folder.bin).await;
+        }
+    }
+
+    /// Makes the pack of one legacy Workshop folder from its `<handle>_legacy.bin`, named like the original pack.
+    pub(crate) async fn materialize_legacy_pack(self: &Arc<Self>, folder: &str, workshop_id: &str, bin: &str) {
+        let name = match http_lookup::legacy_pack_name(&NeverCancel, http_lookup::SteamLegacyPackNameArgs { workshop_id: workshop_id.to_owned() }).await {
+            Ok(result) => result.pack_name,
+            Err(_) => format!("{workshop_id}.pack"),
+        };
+        let args = crate::steam_workshop::LegacyWorkshopMaterializeArgs {
+            content_folder_units: folder.encode_utf16().collect(),
+            source_basename: bin.to_owned(),
+            destination_basename: name.clone(),
+        };
+        let outcome = tokio::task::spawn_blocking(move || crate::steam_workshop::materialize_legacy(args)).await;
+        match outcome {
+            Ok(Ok(result)) => match result.outcome.as_str() {
+                "linked" => self.log_to_main(format!("Linked legacy workshop file {bin} as {name}")),
+                "copied" => self.log_to_main(format!("Copied legacy workshop file {bin} as {name}")),
+                "already_exists" => {}
+                _ => {
+                    let code = result.error_code.map(|code| format!("{code}: ")).unwrap_or_default();
+                    self.log_to_main(format!("ERROR: could not create {name} from {bin}: {code}{}", result.error_message.unwrap_or_else(|| "unknown error".to_owned())));
+                }
+            },
+            _ => self.log_to_main(format!("ERROR: could not create {name} from {bin}")),
         }
     }
 
@@ -303,8 +308,13 @@ impl AppState {
         let game_owned = game.to_owned();
         let updates = self.clone();
         tokio::spawn(async move { updates.fetch_game_updates(&game_owned).await });
-        let payload = json!({ "game": game, "runId": run, "firstScan": first_scan.map(|mods| mods.to_json_string()) });
+        let payload = json!({ "game": game, "runId": run });
         self.hooks.run(&self.sink, "scanTail", payload).await;
+        let first_scan = first_scan.and_then(|first| match first {
+            Json::Arr(mods) => Some(mods.into_iter().filter_map(|mod_| if let Json::Obj(mod_) = mod_ { Some(mod_) } else { None }).collect::<Vec<_>>()),
+            _ => None,
+        });
+        self.install_watchers(run, game, first_scan).await;
     }
 
     /// Reads the pack headers of the listed mods and publishes what the renderer needs of them, and the load order rules

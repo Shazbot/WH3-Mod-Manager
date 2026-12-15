@@ -61,10 +61,5 @@
       "size": 29,
       "mtimeMs": 1700000000100
     }
-  },
-  "newPackCopies": [
-    "isMovie",
-    "hasStartpos",
-    "dependencyPacks"
-  ]
+  }
 }

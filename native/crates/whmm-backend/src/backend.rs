@@ -18,7 +18,7 @@ pub struct CancelToken {
 }
 
 impl CancelToken {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             tx: Arc::new(watch::channel(false).0),
         }

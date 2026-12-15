@@ -200,7 +200,7 @@ mod tests {
         // lib.rs holds this test, which names the seam; look at the command list only.
         let list = lib_rs.split("collect_commands![").nth(1).and_then(|rest| rest.split(']').next()).unwrap();
         assert!(!list.contains("test_boot"));
-        for main_only in ["app_scan_mods", "app_list_mods", "app_build_mod", "app_upsert_listed_mod", "app_fetch_mod_data", "app_mod_thumbnail_mime"] {
+        for main_only in ["app_scan_mods", "app_list_mods", "app_build_mod", "app_pack_found", "app_pack_deleted", "app_close_watchers", "app_fetch_mod_data", "app_mod_thumbnail_mime"] {
             assert!(!list.contains(main_only) && !build_rs.contains(main_only) && !cap.contains(main_only), "{main_only} is main-only");
         }
     }

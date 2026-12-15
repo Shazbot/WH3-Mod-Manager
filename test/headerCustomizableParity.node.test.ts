@@ -160,12 +160,10 @@ describe("S9 header and customizable cache closure source pins", () => {
       handler.indexOf("const getPackSignatureCached ="),
       handler.indexOf("const getCompatVanillaPackPaths ="),
     );
-    const scan = handler.slice(handler.indexOf("const runModScan ="), handler.indexOf("const getAllMods ="));
     const invalidate = handler.slice(
       handler.indexOf("const invalidateCachedPackData ="),
       handler.indexOf("const invalidateAfterPackWrite ="),
     );
-    const newPack = handler.slice(handler.indexOf("const onNewPackFound ="), handler.indexOf("const onPackDeleted ="));
     const golden = {
       headerCache: {
         hitRequirements: [
@@ -202,7 +200,6 @@ describe("S9 header and customizable cache closure source pins", () => {
         currentFileStat: { size: 29, mtimeMs: 1_700_000_000_100 },
         expectedRust: { size: 29, mtimeMs: 1_700_000_000_100 },
       },
-      newPackCopies: ["isMovie", "hasStartpos", "dependencyPacks"],
     };
     assertOrRegenerateGolden(path.join(root, "headers/cache-startup/golden.json"), golden);
     expect(headerRead).toContain("cache[path]");
@@ -214,14 +211,9 @@ describe("S9 header and customizable cache closure source pins", () => {
     expect(signature.indexOf("if (cachedEntry)")).toBeLessThan(signature.indexOf("await fs.promises.stat(packPath)"));
     expect(handler).toContain("zstdCompress(json, 1)");
     expect(handler).toContain("JSON.stringify(packHeaderCache)");
-    expect(scan).toContain('send("setPackHeaderData", packHeadersToSend)');
-    expect(scan).toContain(
-      "if (packHeaderData.isMovie || packHeaderData.hasStartpos || packHeaderData.dependencyPacks.length > 0)",
-    );
-    expect(scan).toContain('send("setModLoadOrderRules", modLoadOrderRules)');
-    expect(scan).toContain("if (rules.length > 0) modLoadOrderRules[mod.name] = rules");
+    // The scan's `setPackHeaderData` filter and `setModLoadOrderRules` payload are Rust's since 1c (`app/scan.rs`
+    // `publish_pack_headers`; `game_tests.rs` `a_scan_publishes_the_mods_and_runs_the_tail_for_its_run`).
     expect(invalidate).toContain("delete packHeaderCache[packPath]");
-    for (const field of golden.newPackCopies) expect(newPack).toContain(`mod.${field} = packHeaderData.${field}`);
   });
 
   it.each([

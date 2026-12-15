@@ -395,7 +395,7 @@ describe("copyToDataAsSymbolicLink", () => {
     expect(await read(link)).toBe("workshop");
     expect(await exists(path.join(dataFolder, "n.pack"))).toBe(false);
     expect(app.logs()).toContain(`CREATING SYMLINK of ${ws} to ${gamePath}\\data\\w.pack`);
-    // `onNewPackFound` runs for the new link, so the renderer is told about it right away.
+    // Rust's `pack_found` runs for the new link, so the renderer is told about it right away.
     expect(ipc.sent.some(([name]) => name === "addMod")).toBe(true);
     expect(app.toasts().every((toast) => (toast as { type: string }).type !== "warning")).toBe(true);
   });
@@ -684,14 +684,10 @@ describe("updateMod", () => {
     const app = await boot();
     const { mod, folder } = await prepare(app);
     const registered = await write(path.join(app.custom, "shared.png"), "registered png");
-    // A scan registers the thumbnails of the mods it lists in Rust; listing a mod with that image does the same here.
+    // A scan registers the thumbnails of the mods it lists in Rust; building a custom mod that has that image beside it does the same.
     const { createMainCommands } = await import("../../src/backend/main");
-    await createMainCommands().appUpsertListedMod({
-      json: JSON.stringify({ name: "listed.pack", path: path.join(app.custom, "listed.pack"), imgPath: registered }),
-    });
+    await createMainCommands().appBuildMod({ path: await write(path.join(app.custom, "listed.pack"), "pack") });
     expect(await createMainCommands().appModThumbnailMime({ path: registered })).toBe("image/png");
-    // The mirror took Rust's list (just the one listed mod); the test goes on with its own.
-    await new Promise((resolve) => setTimeout(resolve, 50));
     asWritable(app.appData).allMods = [mod];
     await app.call("updateMod", { ...mod, imgPath: registered }, { workshopId: "12", tags: [] });
     await vi.waitFor(() => expect(forksOf("update")).toHaveLength(1));
