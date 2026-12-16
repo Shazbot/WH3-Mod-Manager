@@ -99,6 +99,7 @@ fn the_snapshot_follows_the_app_state() {
             start_args: Vec::new(),
             os_locale: Some("en-US".to_owned()),
             external_hooks: false,
+            schema_dir: String::new(),
         })
         .unwrap();
     let hub = backend.shared.app_control.clone();

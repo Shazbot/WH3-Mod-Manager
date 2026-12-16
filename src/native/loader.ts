@@ -43,6 +43,16 @@ export interface NativeBackendHandle {
   appLogWrite(level: string, atMs: number, text: string): void;
   /** `saveConfig` on the JS thread: applies the payload, queues the write, returns `{ version, changes }` since `since`. */
   appSaveConfigSync(payloadJson: string, since: number): string;
+  /** `captureFeatureInputs`: `{ feature, mods }` JSON in, the `FeatureCapture` JSON or `"null"` (no data folder) out. One state read. */
+  appCaptureFeature(argsJson: string): string;
+  /** `captureMainVanillaPackIndexRequest`: the `IndexRequest` JSON of the current game. One state read. */
+  appCaptureIndexRequest(): string;
+  /** `getConfirmedMainVanillaPackIndexNumber`: stats only. No request JSON captures the current request first. */
+  appConfirmedIndexNumber(requestJson?: string | null): number | null;
+  /** `vanillaCacheGeneration.capture()`. */
+  appCacheGeneration(): number;
+  /** `vanillaCacheGeneration.invalidate()`. */
+  appInvalidateCacheGeneration(): void;
   /** Drops the models and open readers; the backend stays usable. For tests and benchmarks. */
   releaseMemory?(): void;
 }

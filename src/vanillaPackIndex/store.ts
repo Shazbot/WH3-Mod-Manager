@@ -66,11 +66,15 @@ export interface VanillaPackIndexRequest {
   identity(): VanillaPackIndexIdentity | undefined;
 }
 
-export const captureVanillaPackIndexRequest = (): VanillaPackIndexRequest => {
-  const game = appData.currentGame;
-  const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
-  // Copied: the set may be changed in place later.
-  const packNames = [...appData.allVanillaPackNames];
+/**
+ * The request for explicit inputs: what the main-process adapter (`./main`) builds from the capture Rust took of the app
+ * state, so the request has the shape the callers and the store use.
+ */
+export const createVanillaPackIndexRequest = (
+  game: SupportedGames,
+  dataFolder: string | undefined,
+  packNames: readonly string[],
+): VanillaPackIndexRequest => {
   let paths: readonly string[] | undefined;
   let identity: { value: VanillaPackIndexIdentity | undefined } | undefined;
   const request: VanillaPackIndexRequest = {
@@ -101,6 +105,14 @@ export const captureVanillaPackIndexRequest = (): VanillaPackIndexRequest => {
     },
   };
   return request;
+};
+
+export const captureVanillaPackIndexRequest = (): VanillaPackIndexRequest => {
+  const game = appData.currentGame;
+  // Copied: the set may be changed in place later.
+  return createVanillaPackIndexRequest(game, appData.gamesToGameFolderPaths[game]?.dataFolder, [
+    ...appData.allVanillaPackNames,
+  ]);
 };
 
 const identityKey = (identity: VanillaPackIndexIdentity): string => JSON.stringify(identity);

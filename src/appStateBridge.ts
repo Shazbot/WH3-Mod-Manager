@@ -152,6 +152,8 @@ export const startAppState = (hooks: AppStateHooks): boolean => {
       startArgs: process.argv.slice(1),
       osLocale: app.getLocale(),
       externalHooks: true,
+      // The bundled schema files (`getSchemaFilePath` in `schema.ts` joins the same folder).
+      schemaDir: nodePath.join(__dirname, "../schema"),
     }),
   );
   applyAppStateDeltaJson(snapshot);

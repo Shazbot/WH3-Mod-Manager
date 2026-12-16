@@ -1,12 +1,8 @@
 // Main process only (see `renderer-no-main-backend` in .dependency-cruiser.renderer.cjs). Pure helpers for the
 // technology handlers: the `tech_build` arguments and the vanilla table prefixes. Kept free of Electron so they can be
 // unit tested. Icon grouping and backend error codes are shared with skills (`./skills`).
-import * as nodePath from "path";
 import type { TechBuildArgs } from "./bindings";
 import { backendErrorCode, buildSkillsBuildArgs, type SkillsBuildInputs } from "./skills";
-
-/** The vanilla core cache of one game, under the user data folder. */
-export const techCoreCacheRelativePath = (game: string) => nodePath.join("technology", `core-cache-${game}.bin`);
 
 /** The ten tables the technology build reads. */
 export const TECH_TABLE_NAMES: readonly string[] = [
@@ -21,21 +17,6 @@ export const TECH_TABLE_NAMES: readonly string[] = [
   "effects_tables",
   "technology_effects_junction_tables",
 ];
-
-/**
- * The `db\<table>\` prefixes the vanilla packs are chosen by: the ten tables plus every table `resolveTable` pulls in
- * for them (what the TypeScript build asked `readVanillaTablePacks` for), deduplicated, in first-seen order.
- */
-export const techTablePathPrefixes = (resolve: (tableName: string) => string[] = (tableName) => [tableName]) => {
-  const prefixes: string[] = [];
-  for (const tableName of TECH_TABLE_NAMES) {
-    for (const resolved of resolve(tableName)) {
-      const prefix = `db\\${resolved}\\`;
-      if (!prefixes.includes(prefix)) prefixes.push(prefix);
-    }
-  }
-  return prefixes;
-};
 
 export interface TechBuildInputs extends SkillsBuildInputs {
   /** Part of the signature; `vanillaLocCachePath` already is the one this option selects. */

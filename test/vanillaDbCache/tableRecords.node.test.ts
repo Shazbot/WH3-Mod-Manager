@@ -18,6 +18,7 @@ import {
 } from "../../src/vanillaDbCache/format";
 import { closeVanillaDbCacheReaders, readVanillaTablesAsTypedRows } from "../../src/vanillaDbCache/store";
 import { writableAppData } from "../helpers/writableAppData";
+import { syncRustAppState } from "../helpers/rustAppState";
 
 const electronState = vi.hoisted(() => ({ userDataPath: "" }));
 
@@ -72,6 +73,8 @@ describe("typed vanilla table reads", () => {
     previousGame = appData.currentGame;
     writableAppData().currentGame = "wh3";
     appData.gamesToGameFolderPaths.wh3.dataFolder = dataFolder;
+    // The cache ensure reads the game, folder and user data folder from the Rust app state.
+    await syncRustAppState(userDataPath);
   });
 
   afterEach(async () => {

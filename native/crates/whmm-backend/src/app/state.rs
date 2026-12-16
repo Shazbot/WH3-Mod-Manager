@@ -41,6 +41,10 @@ pub struct PlatformFacts {
     /// hooks are no-ops (the Tauri build has no scan until 1c).
     #[serde(default)]
     pub external_hooks: bool,
+    /// The folder with the bundled `schema_<game>.json.zst` files (Electron: `<app>/schema`; Tauri: `WHMM_SCHEMA_DIR`,
+    /// else `<exe>/schema`). Empty when unknown: the feature inputs then fail with a message that names it.
+    #[serde(default)]
+    pub schema_dir: String,
 }
 
 /// A versioned set of changed `appData` fields (whole new values, `appData` names). The snapshot has every field.
@@ -172,6 +176,8 @@ pub(crate) struct AppState {
     pub(crate) customizable: super::customizable::CustomizableOwner,
     /// What the main window learned of the packs `readMods` read.
     pub(crate) analysis: super::readmods::PackAnalysis,
+    /// The feature inputs layer: request generations, index confirmations, the cache generation (T3a).
+    pub(crate) feature: super::feature::FeatureHost,
     /// Wakes the callers waiting for the newest scan.
     pub(crate) scan_done: tokio::sync::Notify,
     /// Workshop metadata waiting to be sent (`setModData` is debounced): the queue and the number of the last addition.
@@ -275,6 +281,7 @@ impl AppState {
             game_logs: Default::default(),
             customizable: Default::default(),
             analysis: Default::default(),
+            feature: Default::default(),
             scan_done: Default::default(),
             mod_data: Mutex::new((Vec::new(), 0)),
         }
@@ -433,9 +440,21 @@ impl AppState {
                 start_args: Vec::new(),
                 os_locale: Some("en-US".into()),
                 external_hooks: true,
+                schema_dir: std::env::var("WHMM_SCHEMA_DIR").unwrap_or_default(),
             };
             facts.exe_dir = String::new();
             self.init_with(facts, true, true)?;
+        } else if !user_data_dir.is_empty() {
+            // A test that boots again (another folder, another schema folder) moves the facts the captures read.
+            let mut inner = self.lock();
+            if let Some(facts) = inner.facts.as_mut() {
+                facts.user_data_dir = user_data_dir.to_owned();
+                if let Ok(schema_dir) = std::env::var("WHMM_SCHEMA_DIR") {
+                    if !schema_dir.is_empty() {
+                        facts.schema_dir = schema_dir;
+                    }
+                }
+            }
         }
         self.txn(|tx| {
             tx.inner.main_ready = true;
@@ -444,6 +463,11 @@ impl AppState {
                 if key == "hasReadConfig" {
                     tx.inner.has_read_config = value.is_truthy();
                 } else if tx.inner.fields.contains_key(key) {
+                    if key == "allVanillaPackNames" {
+                        // The scan keeps the names beside the field; the feature capture reads them from there.
+                        tx.inner.all_vanilla_pack_names =
+                            value.as_arr().map(|names| names.iter().filter_map(|name| name.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+                    }
                     tx.set(key, value.clone());
                 }
             }
@@ -591,6 +615,7 @@ pub(crate) mod test_support {
             start_args: vec!["-nogpu".into(), "x".into()],
             os_locale: Some("de-DE".into()),
             external_hooks: false,
+            schema_dir: dir.join("schema").to_string_lossy().into_owned(),
         }
     }
 

@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILDINGS_TABLES } from "../../src/buildingsData/data";
-import {
-  buildBuildingsBuildArgs,
-  buildingsCoreCacheRelativePath,
-  buildingsTablePathPrefixes,
-  isBuildingsModelGone,
-} from "../../src/backend/buildings";
+import { buildBuildingsBuildArgs, isBuildingsModelGone } from "../../src/backend/buildings";
 
 describe("buildings backend helpers", () => {
   const base = {
@@ -37,20 +31,6 @@ describe("buildings backend helpers", () => {
     expect(args.modelCachePath.replaceAll("\\", "/")).toBe("buildings/model-cache-wh3.bin");
     expect(buildBuildingsBuildArgs(base, startpos, true)).toMatchObject({ cacheOnly: true });
     expect(base.sortedMods[0].path).toBe("m1.pack");
-  });
-
-  it("keeps the core cache under the buildings folder", () => {
-    expect(buildingsCoreCacheRelativePath("wh3").replaceAll("\\", "/")).toBe("buildings/core-cache-wh3.bin");
-  });
-
-  it("lists every buildings table as a prefix, adding what the resolver pulls in once", () => {
-    expect(buildingsTablePathPrefixes()).toHaveLength(BUILDINGS_TABLES.length);
-    expect(buildingsTablePathPrefixes()[0]).toBe(`db\\${BUILDINGS_TABLES[0]}\\`);
-    const extra = buildingsTablePathPrefixes((table) =>
-      table === BUILDINGS_TABLES[0] ? [table, BUILDINGS_TABLES[1], "x_tables"] : [table],
-    );
-    expect(extra).toHaveLength(BUILDINGS_TABLES.length + 1);
-    expect(extra).toContain("db\\x_tables\\");
   });
 
   it("recognises the buildings model errors only", () => {

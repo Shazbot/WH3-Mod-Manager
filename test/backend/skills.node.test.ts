@@ -6,7 +6,6 @@ import {
   buildSkillsHandleKey,
   groupIconLoadsByPack,
   isSkillsModelGone,
-  skillsTablePathPrefixes,
 } from "../../src/backend/skills";
 
 describe("skills backend helpers", () => {
@@ -66,7 +65,7 @@ describe("skills backend helpers", () => {
 
   it("lists every table prefix once", () => {
     expect(new Set(SKILLS_TABLE_NAMES).size).toBe(SKILLS_TABLE_NAMES.length);
-    expect(skillsTablePathPrefixes()[0]).toBe("db\\effects_tables\\");
+    expect(SKILLS_TABLE_NAMES[0]).toBe("effects_tables");
   });
 
   it("groups icon loads by pack in first-seen order", () => {

@@ -20,6 +20,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { GAME_DIR, DEFAULT_MODS, resolveCompatPackPaths } from "./helpers/compatPacks";
 import { asWritable } from "./helpers/writableAppData";
+import { syncRustAppState } from "./helpers/rustAppState";
 
 interface RecordedCommand {
   name: string;
@@ -334,6 +335,8 @@ const loadSession = async (userData: string, allVanillaPackNames: string[], mods
   asWritable(appData).allVanillaPackNames = new Set(allVanillaPackNames);
   asWritable(appData).enabledMods = mods as never;
   asWritable(appData).allMods = mods as never;
+  // The captures and the index requests are Rust's: it holds the game, folders and pack names too.
+  await syncRustAppState(userData);
   const webContents = { id: 1, send: () => undefined, isDestroyed: () => false };
   const quiet = (explicit: Record<string, unknown>) =>
     new Proxy(explicit, {

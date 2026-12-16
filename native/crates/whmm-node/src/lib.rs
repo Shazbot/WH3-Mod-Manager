@@ -1252,6 +1252,47 @@ impl NativeBackend {
         })
     }
 
+    /// `captureFeatureInputs`, synchronously: `{ feature, mods }` in, the `FeatureCapture` JSON (or `null`: the current game
+    /// has no data folder) out. One read of the app state, so the capture belongs to one game.
+    #[napi]
+    pub fn app_capture_feature(&self, args_json: String) -> Result<String> {
+        guarded(|| self.backend.app().capture_feature_json(&args_json).map_err(|e| Error::new(Status::GenericFailure, e.to_json())))
+    }
+
+    /// `captureMainVanillaPackIndexRequest`, synchronously: the `IndexRequest` JSON of the current game.
+    #[napi]
+    pub fn app_capture_index_request(&self) -> Result<String> {
+        guarded(|| self.backend.app().capture_index_request_json().map_err(|e| Error::new(Status::GenericFailure, e.to_json())))
+    }
+
+    /// `getConfirmedMainVanillaPackIndexNumber`, synchronously (stats only): the confirmation number of the request (the
+    /// `IndexRequest` JSON; none captures the current one first), or `null`.
+    #[napi]
+    pub fn app_confirmed_index_number(&self, request_json: Option<String>) -> Result<Option<f64>> {
+        guarded(|| {
+            self.backend
+                .app()
+                .confirmed_index_number(request_json.as_deref())
+                .map(|number| number.map(|number| number as f64))
+                .map_err(|e| Error::new(Status::GenericFailure, e.to_json()))
+        })
+    }
+
+    /// `vanillaCacheGeneration.capture()`: the counter the DB, loc and pack-files caches compare requests by.
+    #[napi]
+    pub fn app_cache_generation(&self) -> Result<f64> {
+        guarded(|| Ok(self.backend.app().cache_generation() as f64))
+    }
+
+    /// `vanillaCacheGeneration.invalidate()`: work that started before is stale.
+    #[napi]
+    pub fn app_invalidate_cache_generation(&self) -> Result<()> {
+        guarded(|| {
+            self.backend.app().invalidate_cache_generation();
+            Ok(())
+        })
+    }
+
     /// Writes one record to the app log file (`<userData>\logs\main.log`). Synchronous like electron-log's file transport.
     #[napi]
     pub fn app_log_write(&self, level: String, at_ms: f64, text: String) -> Result<()> {

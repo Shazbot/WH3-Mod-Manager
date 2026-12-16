@@ -48,6 +48,7 @@ fn booted(root: &TempRoot, tag: &str, events: &Capture) -> Backend {
             start_args: Vec::new(),
             os_locale: Some("en-US".to_owned()),
             external_hooks: false,
+            schema_dir: String::new(),
         })
         .unwrap();
     backend

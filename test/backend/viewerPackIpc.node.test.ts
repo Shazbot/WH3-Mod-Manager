@@ -9,6 +9,7 @@ import { serializeDbTable, serializePackFileDataToBuffer } from "../../src/packC
 import { LocVersion, type AmendedSchemaField, type DBField, type DBVersion, type Field } from "../../src/packFileTypes";
 import { writeRawPack } from "../../src/packCore/packFile";
 import { asWritable } from "../helpers/writableAppData";
+import { syncRustAppState } from "../helpers/rustAppState";
 
 const state = vi.hoisted(() => {
   type Listener = (...args: unknown[]) => unknown;
@@ -186,6 +187,7 @@ const makeViewer = async (dir: string, rowCount: number) => {
     customModFolders: [],
     modSourceOrder: ["data", "workshop"],
   };
+  await syncRustAppState(dir);
   const main = new Proxy(
     { webContents: state.webContents, isDestroyed: () => false },
     {

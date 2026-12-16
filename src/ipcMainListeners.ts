@@ -49,16 +49,12 @@ import type {
 } from "./buildingsData/types";
 import {
   buildBuildingsBuildArgs,
-  buildingsCoreCacheRelativePath,
-  buildingsTablePathPrefixes,
   isBuildingsModelGone,
 } from "./backend/buildings";
 import { newRowsByTable as ancillariesNewRowsByTable, type AncillariesEditState } from "./ancillariesData/edits";
 import type { AncillariesDetailResponse, AncillaryAbilityTooltips } from "./ancillariesData/types";
 import {
   ANCILLARIES_TABLE_NAMES,
-  ancillariesCoreCacheRelativePath,
-  ancillariesTablePathPrefixes,
   buildAncillariesBuildArgs,
   isAncillariesModelGone,
 } from "./backend/ancillaries";
@@ -218,7 +214,6 @@ import {
   PackedFile,
   PackHeader,
 } from "./packFileTypes";
-import { resolveTable } from "./resolveTable";
 import {
   DBNameToDBVersions,
   gameToDBFieldsThatReference,
@@ -236,15 +231,11 @@ import {
   buildSkillsHandleKey,
   groupIconLoadsByPack,
   isSkillsModelGone,
-  skillsCoreCacheRelativePath,
-  skillsTablePathPrefixes,
 } from "./backend/skills";
-import { buildTechBuildArgs, isTechModelGone, techCoreCacheRelativePath, techTablePathPrefixes } from "./backend/tech";
+import { buildTechBuildArgs, isTechModelGone } from "./backend/tech";
 import {
   buildUnitViewerBuildArgs,
   isUnitViewerModelGone,
-  unitViewerCoreCacheRelativePath,
-  unitViewerTablePathPrefixes,
 } from "./backend/unitViewer";
 import type { IconLoad, SkillsQueryArgs } from "./backend/bindings";
 import {
@@ -1030,7 +1021,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
    */
   const getSkillsData = async (mods: Mod[]) => {
     const handleKey = getSkillsDataHandleKey(mods);
-    const capture = captureFeatureInputs(mods, skillsTablePathPrefixes(), skillsCoreCacheRelativePath);
+    const capture = captureFeatureInputs(mods, "skills");
     return skillsDataBuilds.run(handleKey, () => buildSkillsData(mods, handleKey, capture));
   };
   /** Runs `step` after every model call in flight, and before the ones behind it (they use the handle it leaves). */
@@ -1243,11 +1234,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       current: () => unitViewerHandle,
       queue: unitViewerBuilds,
       capture: () =>
-        captureFeatureInputs(
-          enabledMods,
-          unitViewerTablePathPrefixes((tableName) => resolveTable(tableName)),
-          unitViewerCoreCacheRelativePath,
-        ),
+        captureFeatureInputs(enabledMods, "unitViewer"),
       build: (capture) => buildUnitViewerHandle(cacheKey, capture),
       store: (built) => {
         unitViewerHandle = built;
@@ -1484,11 +1471,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       current: () => technologyHandle,
       queue: technologyDataBuilds,
       capture: () =>
-        captureFeatureInputs(
-          appData.enabledMods,
-          techTablePathPrefixes((tableName) => resolveTable(tableName)),
-          techCoreCacheRelativePath,
-        ),
+        captureFeatureInputs(appData.enabledMods, "tech"),
       build: (capture) => buildTechnologyHandle(cacheKey, capture),
       store: (built) => {
         technologyHandle = built;
@@ -1586,11 +1569,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       // Everything the map reads of the app is read here, before the first await: the game, folder, pack names and
       // paths, localisation packs, mods, user data folder and the index request. The index is resolved once per call,
       // also when `runBuildingsCall` repeats the call.
-      const capture = captureFeatureInputs(
-        enabledMods,
-        buildingsTablePathPrefixes((tableName) => resolveTable(tableName)),
-        buildingsCoreCacheRelativePath,
-      );
+      const capture = captureFeatureInputs(enabledMods, "buildings");
       if (!capture) throw new Error("The Warhammer 3 data folder is not configured.");
       const { game, dataFolder, request: indexRequest } = capture;
       const vanillaPackPaths = getMainVanillaPackPaths(indexRequest);
@@ -1769,11 +1748,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       preCaptured: captured,
       capture: () =>
         captured ??
-        captureFeatureInputs(
-          enabledMods,
-          buildingsTablePathPrefixes((tableName) => resolveTable(tableName)),
-          buildingsCoreCacheRelativePath,
-        ),
+        captureFeatureInputs(enabledMods, "buildings"),
       build: (capture) => buildBuildingsHandle(cacheKey, capture),
       store: (built) => {
         buildingsHandle = built;
@@ -1946,11 +1921,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       current: () => ancillariesHandle,
       queue: ancillariesBuilds,
       capture: () =>
-        captureFeatureInputs(
-          enabledMods,
-          ancillariesTablePathPrefixes((tableName) => resolveTable(tableName)),
-          ancillariesCoreCacheRelativePath,
-        ),
+        captureFeatureInputs(enabledMods, "ancillaries"),
       build: (capture) => buildAncillariesHandle(cacheKey, capture),
       store: (built) => {
         ancillariesHandle = built;

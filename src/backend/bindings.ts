@@ -393,6 +393,11 @@ export type AppEnabledArgs = {
 	enabled: boolean,
 };
 
+export type AppFeaturePrepareArgs = {
+	capture: FeatureCapture,
+	cacheOnly: boolean,
+};
+
 export type AppFolderArgs = {
 	game: string | null,
 	path: string,
@@ -476,6 +481,29 @@ export type AppTreeModesArgs = {
 export type AppValidateFoldersArgs = {
 	game: string,
 	foldersJson: string,
+};
+
+export type AppVanillaDbCacheArgs = {
+	game: string,
+};
+
+export type AppVanillaDbCacheEnsure = {
+	/**  The confirmed cache file (`opened` or `built`) while the game did not change; `null` otherwise. */
+	path: string | null,
+	result: VanillaDbCacheEnsureResult,
+};
+
+export type AppVanillaIndexResolveArgs = {
+	request: IndexRequest,
+	/**  `false` for the viewer's lookup: a failed save is not retried. Default: retry. */
+	retryFailedSave?: boolean | null,
+};
+
+export type AppVanillaLocCacheArgs = {
+	game: string,
+	/**  The pack set in load order (the localisation packs, English first). */
+	packPaths: string[],
+	order?: LocFileOrder | null,
 };
 
 export type AssetEditorOpenArgs = {
@@ -1859,6 +1887,26 @@ export type ExplosionData = {
 
 export type ExtraModListLine = { kind: "directory"; pathUnits: number[] } | { kind: "mod"; nameUnits: number[] };
 
+/**  Which feature a capture is for: its table list and its core cache folder. */
+export type Feature = "skills" | "tech" | "unitViewer" | "buildings" | "ancillaries";
+
+/**  Everything `prepare` and the handle of a build need, from one read of the state. */
+export type FeatureCapture = {
+	feature: Feature,
+	game: string,
+	dataFolder: string,
+	/**  `currentLanguage ?? "en"`. */
+	language: string,
+	currentLanguage: string | null,
+	isUsingEnglishLocalizations: boolean,
+	sortedMods: ModArg[],
+	coreCachePath: string,
+	schemaPath: string,
+	userDataPath: string,
+	appVersion: string,
+	request: IndexRequest,
+};
+
 export type FileAnalysis = {
 	fileName: string,
 	extension: string,
@@ -2235,6 +2283,29 @@ export type IconLoad = {
 	packPath: string,
 };
 
+/**
+ *  What one index lookup is about, fixed in the tick of the capture: the game, its data folder and the vanilla pack names
+ *  of that moment, the generation the capture got and the user data folder the index file lives in.
+ */
+export type IndexRequest = {
+	game: string,
+	/**  `None`: the game has no data folder (no index can exist). */
+	dataFolder: string | null,
+	packNames: string[],
+	/**  Moves when the game, data folder or pack names differ from the previous capture. */
+	generation: number | null,
+	userDataPath: string,
+};
+
+/**
+ *  What a resolve answers: the `vanillaPackIndex` argument of a build (`null` when no index can exist; identity and no
+ *  path when it could not be confirmed) and the confirmation number behind its path.
+ */
+export type IndexResolution = {
+	arg: VanillaPackIndexArg | null,
+	confirmation: number | null,
+};
+
 export type InspectBlock = {
 	id: string,
 	size: number | null,
@@ -2433,6 +2504,18 @@ export type MixerStartposTrimResult = {
 	keptRegionOwners?: string[] | null,
 	/**  The `console.log` lines to print, in order (the progress event carried the others). */
 	logs: string[],
+};
+
+/**
+ *  The mods a feature is asked for, in `sortByNameAndLoadOrder` order (the caller sorts; Rust trusts the order). The five
+ *  fields any build reads.
+ */
+export type ModArg = {
+	path: string,
+	name?: string | null,
+	humanName?: string | null,
+	loadOrder?: number | null,
+	lastChangedLocal?: number | null,
 };
 
 /**  `code` is the Node-style OS code (`ENOENT`, `EEXIST`, `EBUSY`, ...) when the OS error has one. */
@@ -3444,6 +3527,28 @@ export type PreparePackArgs = {
 	displayName?: string | null,
 	/**  The original mod paths this pack stands for (D-NP-SOURCE-PATH). */
 	sourcePaths?: string[] | null,
+};
+
+export type PreparedFeature = {
+	inputs: PreparedInputs,
+	/**  The confirmation number behind the index path of this build, if it was confirmed. */
+	confirmation: number | null,
+};
+
+/**  What a feature build (`skills_build` and the others) takes, except the mods (the caller adds its own list). */
+export type PreparedInputs = {
+	game: string,
+	language: string,
+	schemaPath: string,
+	dbPackPath: string,
+	/**  The packs the SAME index says hold the tables; empty reads `db.pack` alone. */
+	vanillaTablePackPaths: string[],
+	vanillaDbCachePath?: string | null,
+	vanillaLocCachePath?: string | null,
+	vanillaPackIndex: VanillaPackIndexArg | null,
+	vanillaPackPaths: string[],
+	cachePath: string,
+	appVersion: string,
 };
 
 export type PreparedPackageInfo = {
@@ -6189,6 +6294,7 @@ export const COMMAND_NAMES = [
   "app_custom_mod_folder_statuses",
   "app_diagnostic_path",
   "app_discover_game_folders",
+  "app_feature_prepare",
   "app_fetch_mod_data",
   "app_flush_config_writes",
   "app_forget_pack",
@@ -6228,6 +6334,9 @@ export const COMMAND_NAMES = [
   "app_test_boot",
   "app_update_custom_mod_sources",
   "app_validate_custom_mod_folders",
+  "app_vanilla_db_cache_ensure",
+  "app_vanilla_index_resolve",
+  "app_vanilla_loc_cache_ensure",
   "asset_editor_open",
   "asset_host_animation_catalog",
   "asset_host_decision_respond",
@@ -6485,6 +6594,7 @@ export interface Commands {
   appCustomModFolderStatuses(args: AppPathsArgs, requestId?: string): Promise<string>;
   appDiagnosticPath(args: AppDiagnosticPathArgs, requestId?: string): Promise<AppDiagnosticPath>;
   appDiscoverGameFolders(args: AppGameArgs, requestId?: string): Promise<string>;
+  appFeaturePrepare(args: AppFeaturePrepareArgs, requestId?: string): Promise<PreparedFeature>;
   appFetchModData(args: AppIdsArgs, requestId?: string): Promise<null>;
   appFlushConfigWrites(args: AppNoArgs, requestId?: string): Promise<null>;
   appForgetPack(args: AppPathArgs, requestId?: string): Promise<null>;
@@ -6524,6 +6634,9 @@ export interface Commands {
   appTestBoot(args: AppTestBootArgs, requestId?: string): Promise<string>;
   appUpdateCustomModSources(args: AppJsonArgs, requestId?: string): Promise<string>;
   appValidateCustomModFolders(args: AppValidateFoldersArgs, requestId?: string): Promise<string | null>;
+  appVanillaDbCacheEnsure(args: AppVanillaDbCacheArgs, requestId?: string): Promise<AppVanillaDbCacheEnsure>;
+  appVanillaIndexResolve(args: AppVanillaIndexResolveArgs, requestId?: string): Promise<IndexResolution>;
+  appVanillaLocCacheEnsure(args: AppVanillaLocCacheArgs, requestId?: string): Promise<VanillaLocCacheEnsureResult>;
   assetEditorOpen(args: AssetEditorOpenArgs, requestId?: string): Promise<AssetEditorOpenResult>;
   assetHostAnimationCatalog(args: AssetHostAnimationCatalogArgs, requestId?: string): Promise<AssetHostCatalogResult>;
   assetHostDecisionRespond(args: AssetHostDecisionRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
@@ -6787,6 +6900,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_diagnostic_path", JSON.stringify(args), requestId)) as AppDiagnosticPath,
   appDiscoverGameFolders: async (args, requestId) =>
     JSON.parse(await transport("app_discover_game_folders", JSON.stringify(args), requestId)) as string,
+  appFeaturePrepare: async (args, requestId) =>
+    JSON.parse(await transport("app_feature_prepare", JSON.stringify(args), requestId)) as PreparedFeature,
   appFetchModData: async (args, requestId) =>
     JSON.parse(await transport("app_fetch_mod_data", JSON.stringify(args), requestId)) as null,
   appFlushConfigWrites: async (args, requestId) =>
@@ -6865,6 +6980,12 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_update_custom_mod_sources", JSON.stringify(args), requestId)) as string,
   appValidateCustomModFolders: async (args, requestId) =>
     JSON.parse(await transport("app_validate_custom_mod_folders", JSON.stringify(args), requestId)) as string | null,
+  appVanillaDbCacheEnsure: async (args, requestId) =>
+    JSON.parse(await transport("app_vanilla_db_cache_ensure", JSON.stringify(args), requestId)) as AppVanillaDbCacheEnsure,
+  appVanillaIndexResolve: async (args, requestId) =>
+    JSON.parse(await transport("app_vanilla_index_resolve", JSON.stringify(args), requestId)) as IndexResolution,
+  appVanillaLocCacheEnsure: async (args, requestId) =>
+    JSON.parse(await transport("app_vanilla_loc_cache_ensure", JSON.stringify(args), requestId)) as VanillaLocCacheEnsureResult,
   assetEditorOpen: async (args, requestId) =>
     JSON.parse(await transport("asset_editor_open", JSON.stringify(args), requestId)) as AssetEditorOpenResult,
   assetHostAnimationCatalog: async (args, requestId) =>

@@ -14,6 +14,7 @@ import { buildSkillsWorld } from "../helpers/skillsWorld";
 import { DBNameToDBVersions, initializeAllSchemaForGame } from "../../src/schema";
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
 import { asWritable } from "../helpers/writableAppData";
+import { syncRustAppState } from "../helpers/rustAppState";
 
 const state = vi.hoisted(() => ({
   userData: "",
@@ -121,6 +122,7 @@ const loadFresh = async (userData: string, dataFolder: string): Promise<Loaded> 
     new Proxy(explicit, {
       get: (target, property) => (property in target ? target[property as string] : () => undefined),
     });
+  await syncRustAppState(userData);
   registerIpcMainListeners(quiet({ isDestroyed: () => false, webContents: quiet(webContents) }) as never, false);
   const event = { sender: webContents, reply: () => undefined };
   return {

@@ -7,6 +7,7 @@ import * as path from "node:path";
 import * as zlib from "node:zlib";
 import { vi } from "vitest";
 import { asWritable } from "./writableAppData";
+import { syncRustAppState } from "./rustAppState";
 
 /** What the test file's electron mock records; the driver reads it. */
 export interface DriverState {
@@ -99,6 +100,7 @@ export const loadFresh = async (state: DriverState, options: LoadOptions): Promi
       get: (target, property) => (property in target ? target[property as string] : () => undefined),
     });
   const mainWindow = quiet({ isDestroyed: () => false, webContents: quiet(webContents) });
+  await syncRustAppState(options.userData);
   registerIpcMainListeners(mainWindow as never, false);
   const event = { sender: webContents, reply: () => undefined };
   // Kept per load: a later `loadFresh` replaces the shared maps, but this module graph (and its sessions) stays alive.

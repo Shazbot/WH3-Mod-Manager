@@ -13,6 +13,7 @@ import { buildVisualsWorld, type VisualsWorld } from "../helpers/visualsUnitsWor
 import { DBNameToDBVersions, initializeAllSchemaForGame } from "../../src/schema";
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
 import { asWritable } from "../helpers/writableAppData";
+import { syncRustAppState } from "../helpers/rustAppState";
 
 const state = vi.hoisted(() => ({
   userData: "",
@@ -157,6 +158,7 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[], dataFo
       get: (target, property) => (property in target ? target[property as string] : () => undefined),
     });
   const mainWindow = quiet({ isDestroyed: () => false, webContents: quiet(webContents) });
+  await syncRustAppState(userData);
   registerIpcMainListeners(mainWindow as never, false);
   const event = { sender: webContents, reply: () => undefined };
   return {

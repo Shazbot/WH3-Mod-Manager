@@ -436,6 +436,9 @@ impl CommandContext {
             Ok(json) => self.backend.shared.sink.emit(E::NAME, json),
             Err(error) => log::error!("event {} failed to serialise: {error}", E::NAME),
         }
+        if let Some((target, channel, json)) = payload.window_mirror() {
+            self.backend.shared.sink.emit_window(target, channel, json);
+        }
     }
     pub fn is_cancelled(&self) -> bool {
         self.token.is_cancelled()

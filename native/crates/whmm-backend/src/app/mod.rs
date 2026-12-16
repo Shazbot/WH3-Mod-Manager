@@ -7,6 +7,7 @@ pub mod config;
 mod config_store;
 mod customizable;
 mod diagnostics;
+pub mod feature;
 mod folders;
 pub mod game;
 mod game_logs;

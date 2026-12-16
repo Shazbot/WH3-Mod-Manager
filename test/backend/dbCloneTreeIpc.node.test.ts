@@ -11,6 +11,8 @@ import { serializeDbTable } from "../../src/packCore/dbCodec";
 import type { DBField, DBVersion, Field } from "../../src/packFileTypes";
 import { writeRawPack } from "../../src/packCore/packFile";
 import { asWritable } from "../helpers/writableAppData";
+import { createFeatureAddonStub } from "../helpers/fakeFeatureAddon";
+import { syncRustAppState } from "../helpers/rustAppState";
 
 const state = vi.hoisted(() => {
   type Listener = (...args: unknown[]) => unknown;
@@ -172,7 +174,17 @@ interface Fixture {
   ) => Promise<IViewerTreeNodeWithData | undefined>;
 }
 
-const makeFixture = async (): Promise<Fixture> => {
+/** The test's `appData`, for the fake addon: it answers captures from the world the test builds there. */
+let appDataRef: typeof import("../../src/appData").default;
+const featureAddon = (resolve?: Parameters<typeof createFeatureAddonStub>[0]["resolve"]) =>
+  createFeatureAddonStub({
+    appData: () => appDataRef as never,
+    userData: () => state.userData,
+    schemaPath: () => state.schemaPath,
+    resolve,
+  });
+
+const makeFixture = async (options: { rustState?: boolean } = {}): Promise<Fixture> => {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-db-clone-tree-ipc-"));
   state.userData = dir;
   state.schemaPath = path.join(dir, "schema_wh3.json.zst");
@@ -204,6 +216,7 @@ const makeFixture = async (): Promise<Fixture> => {
   );
   await writeRawPack(path.join(dir, "db.pack"), [], metadata);
   const { default: appData } = await import("../../src/appData");
+  appDataRef = appData;
   const { registerIpcMainListeners } = await import("../../src/ipcMainListeners");
   asWritable(appData).currentGame = "wh3";
   appData.gamesToGameFolderPaths.wh3 = {
@@ -218,6 +231,7 @@ const makeFixture = async (): Promise<Fixture> => {
     { get: (target, key) => Reflect.get(target, key) ?? (() => undefined) },
   );
   registerIpcMainListeners(main as never, false);
+  if (options.rustState) await syncRustAppState(dir);
   vi.stubGlobal("window", {});
   await import("../../src/preload");
   const api = window.api!;
@@ -260,7 +274,7 @@ const outline = (root: IViewerTreeNodeWithData) => {
 
 describe.skipIf(!getNativeBinding())("DB Clone tree through Electron IPC and the addon", () => {
   it("builds a direct tree and returns undefined where nothing is found", { timeout: 60_000 }, async () => {
-    const fx = await makeFixture();
+    const fx = await makeFixture({ rustState: true });
     try {
       const tree = (await fx.tree("a_tables", { row: 0, col: 0 }))!;
       expect(tree).toEqual({
@@ -303,7 +317,7 @@ describe.skipIf(!getNativeBinding())("DB Clone tree through Electron IPC and the
     "builds an expanded tree from existingTree and a selected start, and the indirect references",
     { timeout: 60_000 },
     async () => {
-      const fx = await makeFixture();
+      const fx = await makeFixture({ rustState: true });
       try {
         const target = { row: -1, col: -1 };
         const plain = await fx.tree("c_tables", target, { selected: [node("c_tables", "c5")] });
@@ -363,7 +377,7 @@ describe.skipIf(!getNativeBinding())("DB Clone tree through Electron IPC and the
     "keeps lone surrogates in names and values through the IPC clone, as the TypeScript tree did",
     { timeout: 60_000 },
     async () => {
-      const fx = await makeFixture();
+      const fx = await makeFixture({ rustState: true });
       try {
         const tree = (await fx.tree("a_tables", { row: 1, col: 0 }))!;
         const root = tree.children[0] as IViewerTreeNodeWithData;
@@ -382,7 +396,7 @@ describe.skipIf(!getNativeBinding())("DB Clone tree through Electron IPC and the
     "returns a tree 1,500 levels deep like the in-process one, and reports how deep a nested tree can be cloned",
     { timeout: 120_000 },
     async () => {
-      const fx = await makeFixture();
+      const fx = await makeFixture({ rustState: true });
       try {
         const { buildDBReferenceTree } = await import("../../src/DBClone");
         const direct = (await buildDBReferenceTree(
@@ -472,6 +486,11 @@ describe.skipIf(!getNativeBinding())("DB Clone index confirmation through Electr
         createNativeBackend: (...params: Parameters<typeof actual.createNativeBackend>) => {
           const backend = actual.createNativeBackend(...params);
           return {
+            appCaptureFeature: backend.appCaptureFeature.bind(backend),
+            appCaptureIndexRequest: backend.appCaptureIndexRequest.bind(backend),
+            appConfirmedIndexNumber: backend.appConfirmedIndexNumber.bind(backend),
+            appCacheGeneration: backend.appCacheGeneration.bind(backend),
+            appInvalidateCacheGeneration: backend.appInvalidateCacheGeneration.bind(backend),
             commandNames: backend.commandNames.bind(backend),
             cancel: backend.cancel.bind(backend),
             releaseMemory: backend.releaseMemory?.bind(backend),
@@ -509,10 +528,11 @@ describe.skipIf(!getNativeBinding())("DB Clone index confirmation through Electr
         },
       };
     });
-    const fx = await makeFixture();
+    const fx = await makeFixture({ rustState: true });
     try {
       const { default: appData } = await import("../../src/appData");
       asWritable(appData).allVanillaPackNames = new Set(["db.pack", "extra.pack"]);
+      await syncRustAppState(fx.dir);
       await fs.writeFile(path.join(fx.dir, "manifest.txt"), "db.pack\nextra.pack\n");
       await writeRawPack(fx.source, [packed("a_tables", [["a1", "extra"]])], metadata);
       await writeRawPack(
@@ -594,8 +614,14 @@ describe.skipIf(!getNativeBinding())("technology saves through Electron IPC", ()
         if (ensured) return ensured;
         throw new Error(`Unexpected backend command ${name} with ${args}`);
       });
+      const featureStub = featureAddon();
       vi.doMock("../../src/backend/native", () => ({
-        createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
+        createNativeBackend: () => ({
+          ...featureStub.methods,
+          command: async (name: string, args: string) => (await featureStub.command(name, args)) ?? command(name, args),
+          cancel: () => undefined,
+          commandNames: () => [],
+        }),
         logToConsole: () => undefined,
       }));
       vi.doMock("../../src/backend/featureInputs", async (importOriginal) => ({
@@ -673,8 +699,14 @@ describe.skipIf(!getNativeBinding())("campaign map index capture through Electro
         if (ensured) return ensured;
         throw new Error(`Unexpected backend command ${name}`);
       });
+      const featureStub = featureAddon();
       vi.doMock("../../src/backend/native", () => ({
-        createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
+        createNativeBackend: () => ({
+          ...featureStub.methods,
+          command: async (name: string, args: string) => (await featureStub.command(name, args)) ?? command(name, args),
+          cancel: () => undefined,
+          commandNames: () => [],
+        }),
         logToConsole: () => undefined,
       }));
       vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => ({
@@ -793,8 +825,14 @@ describe.skipIf(!getNativeBinding())("degraded model handles through Electron IP
         if (ensured) return ensured;
         throw new Error(`Unexpected backend command ${name}`);
       });
+      const featureStub = featureAddon(async () => resolveIndex());
       vi.doMock("../../src/backend/native", () => ({
-        createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
+        createNativeBackend: () => ({
+          ...featureStub.methods,
+          command: async (name: string, args: string) => (await featureStub.command(name, args)) ?? command(name, args),
+          cancel: () => undefined,
+          commandNames: () => [],
+        }),
         logToConsole: () => undefined,
       }));
       vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => ({
@@ -909,8 +947,14 @@ describe.skipIf(!getNativeBinding())("degraded Skills handle through Electron IP
       if (ensured) return ensured;
       throw new Error(`Unexpected backend command ${name}`);
     });
+    const featureStub = featureAddon();
     vi.doMock("../../src/backend/native", () => ({
-      createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
+      createNativeBackend: () => ({
+        ...featureStub.methods,
+        command: async (name: string, args: string) => (await featureStub.command(name, args)) ?? command(name, args),
+        cancel: () => undefined,
+        commandNames: () => [],
+      }),
       logToConsole: () => undefined,
     }));
     vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => ({
@@ -970,8 +1014,14 @@ describe.skipIf(!getNativeBinding())("global search index capture through Electr
       if (ensured) return ensured;
       throw new Error(`Unexpected backend command ${name}`);
     });
+    const featureStub = featureAddon();
     vi.doMock("../../src/backend/native", () => ({
-      createNativeBackend: () => ({ command, cancel: () => undefined, commandNames: () => [] }),
+      createNativeBackend: () => ({
+        ...featureStub.methods,
+        command: async (name: string, args: string) => (await featureStub.command(name, args)) ?? command(name, args),
+        cancel: () => undefined,
+        commandNames: () => [],
+      }),
       logToConsole: () => undefined,
     }));
     vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => ({

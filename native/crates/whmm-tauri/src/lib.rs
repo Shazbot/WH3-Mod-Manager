@@ -42,6 +42,26 @@ pub const MAIN_PAGE: &str = "main_window/index.html";
 /// suppresses it (bubble phase: React `onContextMenu` handlers still run). Electron shows no menu either.
 const NO_CONTEXT_MENU: &str = "document.addEventListener('contextmenu', function (e) { e.preventDefault(); });";
 
+/// The folder with the bundled `schema_<game>.json.zst` files: `WHMM_SCHEMA_DIR`, else `<exe>/schema`, else the nearest
+/// `schema/` above the executable that has them (a dev run from `native/target`). Packaging the folder is T10.
+fn schema_dir() -> String {
+    if let Some(dir) = std::env::var_os("WHMM_SCHEMA_DIR").filter(|dir| !dir.is_empty()) {
+        return std::path::PathBuf::from(dir).to_string_lossy().into_owned();
+    }
+    let exe_dir = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf)).unwrap_or_default();
+    let beside = exe_dir.join("schema");
+    if beside.is_dir() {
+        return beside.to_string_lossy().into_owned();
+    }
+    exe_dir
+        .ancestors()
+        .map(|dir| dir.join("schema"))
+        .find(|dir| dir.join("schema_wh3.json.zst").is_file())
+        .unwrap_or(beside)
+        .to_string_lossy()
+        .into_owned()
+}
+
 /// tauri-specta builder: the one place that lists the webview-callable commands (keep `build.rs` and the
 /// capability in step). Also used by the bindings test.
 pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
@@ -174,6 +194,7 @@ pub fn run() {
                     os_locale: None,
                     // No TypeScript runs next to the Tauri shell: game switches have no unported side effects to wait for.
                     external_hooks: false,
+                    schema_dir: schema_dir(),
                 })
                 .map_err(|e| e.message)?;
             // `log` records (Rust code, plugins) go to the app log file, as electron-log's file transport did.

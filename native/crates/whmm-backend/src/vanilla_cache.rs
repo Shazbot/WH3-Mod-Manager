@@ -853,6 +853,10 @@ impl VanillaDbCacheEnsureResult {
     fn of(status: VanillaDbCacheEnsureStatus, identity: Option<&DbCacheIdentity>, detail: Option<String>) -> Self {
         Self { status, path: None, identity: identity.map(Into::into), detail }
     }
+    /// No data folder (or game) to build a cache for.
+    pub(crate) fn unavailable() -> Self {
+        Self::of(VanillaDbCacheEnsureStatus::Unavailable, None, None)
+    }
     fn confirmed(status: VanillaDbCacheEnsureStatus, path: String, identity: &DbCacheIdentity) -> Self {
         Self { status, path: Some(path), identity: Some(identity.into()), detail: None }
     }

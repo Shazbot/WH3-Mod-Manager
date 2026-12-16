@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildTechBuildArgs, isTechModelGone, TECH_TABLE_NAMES, techTablePathPrefixes } from "../../src/backend/tech";
+import { buildTechBuildArgs, isTechModelGone, TECH_TABLE_NAMES } from "../../src/backend/tech";
 
 describe("tech backend helpers", () => {
   const base = {
@@ -30,15 +30,8 @@ describe("tech backend helpers", () => {
     );
   });
 
-  it("lists the ten tables as prefixes, adding what the resolver pulls in once", () => {
+  it("lists the ten tables (the prefixes the vanilla packs are chosen by are built in Rust)", () => {
     expect(TECH_TABLE_NAMES).toHaveLength(10);
-    expect(techTablePathPrefixes()).toHaveLength(10);
-    expect(techTablePathPrefixes()[0]).toBe("db\\technology_node_sets_tables\\");
-    const extra = techTablePathPrefixes((table) =>
-      table === "technologies_tables" ? [table, "effects_tables", "x_tables"] : [table],
-    );
-    expect(extra).toHaveLength(11);
-    expect(extra).toContain("db\\x_tables\\");
   });
 
   it("recognises the tech model errors only", () => {

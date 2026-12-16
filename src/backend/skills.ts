@@ -1,12 +1,8 @@
 // Main process only (see `renderer-no-main-backend` in .dependency-cruiser.renderer.cjs). Pure helpers for the skills
 // handlers: building the `skills_build` arguments, grouping icon loads by pack and reading backend error codes. Kept
 // free of Electron so they can be unit tested.
-import * as nodePath from "path";
 import type { IconLoad, SkillsBuildArgs, VanillaPackIndexArg } from "./bindings";
 import { BackendCommandError } from "./client";
-
-/** The vanilla core cache of one game, under the user data folder. */
-export const skillsCoreCacheRelativePath = (game: string) => nodePath.join("skills", `core-cache-${game}.bin`);
 
 /** Every table the skills build reads (core and ability tables); the vanilla packs holding any of them are read. */
 export const SKILLS_TABLE_NAMES: readonly string[] = [
@@ -42,9 +38,6 @@ export const SKILLS_TABLE_NAMES: readonly string[] = [
   "special_ability_groups_to_unit_abilities_junctions_tables",
   "special_ability_groups_tables",
 ];
-
-/** The `db\<table>\` prefixes the pack index is asked about. */
-export const skillsTablePathPrefixes = (): string[] => SKILLS_TABLE_NAMES.map((table) => `db\\${table}\\`);
 
 /**
  * The key a built model is remembered under in the main process: the data signature of the enabled mods and game plus

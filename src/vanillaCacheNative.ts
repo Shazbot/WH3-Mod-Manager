@@ -1,11 +1,10 @@
 /**
- * Main-process adapter for the Rust-owned vanilla DB cache (WDBC) and localisation cache (WLCC) stores. With the addon,
- * Rust is the only writer of both: it takes the identity, builds, validates, publishes and confirms the file, and these
- * helpers only pass the request and map the answer back. The TS stores (`vanillaDbCache/store`, `vanillaLocCache/store`)
- * stay for `WHMM_NATIVE=off` and the headless tools.
+ * Main-process adapter for the Rust-owned vanilla DB cache (WDBC), localisation cache (WLCC) and pack-files cache (WVFC)
+ * stores. With the addon, Rust is the only writer of all three: it takes the identity, builds, validates, publishes and
+ * confirms the file, owns the cache generation a game switch moves, and reports build progress to the windows itself
+ * (`app/feature` in whmm-backend). These helpers only pass the request and map the answer back. The TS stores
+ * (`vanillaDbCache/store`, `vanillaLocCache/store`) stay for `WHMM_NATIVE=off` and the headless tools.
  */
-import { app } from "electron";
-import * as nodePath from "path";
 import appData from "./appData";
 import type {
   LocFileOrder,
@@ -15,54 +14,29 @@ import type {
   VanillaPackFilesCacheEnsureArgs,
   VanillaPackFilesCacheEnsureResult,
 } from "./backend/bindings";
-import { createMainCommands, getMainBackend, subscribeBackendEvents } from "./backend/main";
+import { createMainCommands, getMainBackend } from "./backend/main";
 import { getNativeBinding } from "./native/loader";
-import { getSchemaFilePath } from "./schema";
-import { gameToPackWithDBTablesName, type SupportedGames } from "./supportedGames";
-import { createCacheBuildGeneration } from "./vanillaDbCache/buildGeneration";
-import {
-  reportVanillaDbCacheBuildProgress,
-  type VanillaDbCacheBuildPhase,
-  type VanillaDbCacheBuildStatus,
-} from "./vanillaDbCache/progress";
+import { app } from "electron";
+import type { SupportedGames } from "./supportedGames";
+import { createCacheBuildGeneration, type CacheBuildGeneration } from "./vanillaDbCache/buildGeneration";
 
-/** One counter for both caches: Rust compares generations per userData root, and a game switch moves both. */
-export const vanillaCacheGeneration = createCacheBuildGeneration();
+const localGeneration = createCacheBuildGeneration();
+
+/**
+ * One counter for the caches: Rust compares generations per userData root, and a game switch moves it (in Rust). With the
+ * addon it is Rust's counter; without it a local one for the TS stores.
+ */
+export const vanillaCacheGeneration: CacheBuildGeneration = {
+  capture: () => (getNativeBinding() ? getMainBackend().appCacheGeneration() : localGeneration.capture()),
+  isCurrent: (token) => token === vanillaCacheGeneration.capture(),
+  invalidate: () => {
+    if (getNativeBinding()) getMainBackend().appInvalidateCacheGeneration();
+    else localGeneration.invalidate();
+  },
+};
 
 let nextRequest = 0;
 const inFlight = new Set<string>();
-let progressSubscribed = false;
-
-const subscribeProgress = () => {
-  if (progressSubscribed) return;
-  progressSubscribed = true;
-  subscribeBackendEvents((name, payloadJson) => {
-    if (name !== "vanilla_db_cache_build_progress") return;
-    try {
-      const event = JSON.parse(payloadJson) as {
-        buildId: string;
-        game: string;
-        phase: string;
-        percent: number | null;
-        status: string;
-        detail: string | null;
-      };
-      const phases = new Set(["indexing", "parsing", "encoding", "validating", "writing", "complete"]);
-      const statuses = new Set(["running", "complete", "failed", "cancelled"]);
-      if (!phases.has(event.phase) || !statuses.has(event.status)) return;
-      reportVanillaDbCacheBuildProgress({
-        buildId: event.buildId,
-        game: event.game,
-        phase: event.phase as VanillaDbCacheBuildPhase,
-        percent: Math.max(0, Math.min(100, event.percent ?? 0)),
-        status: event.status as VanillaDbCacheBuildStatus,
-        detail: event.detail ?? undefined,
-      });
-    } catch (error) {
-      console.warn("Could not parse native vanilla DB cache progress:", error);
-    }
-  });
-};
 
 /** Runs one native ensure under a request id, so a game switch or `shouldCancel` can cancel it. */
 const runCancellable = async <T>(run: (requestId: string) => Promise<T>, shouldCancel?: () => boolean): Promise<T> => {
@@ -103,33 +77,14 @@ export interface NativeDbCacheEnsure {
 
 /**
  * Ensures the vanilla DB cache of `game` (the current game, as with the TS store). Undefined `path`: the caller reads
- * the packs, as it did when the TS builder gave up.
+ * the packs, as it did when the TS builder gave up. A game switch while it ran means the answer is for the old game, so
+ * the path is left out.
  */
 export const ensureNativeVanillaDbCache = async (
   game: SupportedGames = appData.currentGame,
 ): Promise<NativeDbCacheEnsure> => {
-  subscribeProgress();
-  const generation = vanillaCacheGeneration.capture();
-  const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
-  if (!dataFolder) return { path: undefined, result: { status: "unavailable" } };
-  const userDataPath = app.getPath("userData");
-  const result = await runCancellable((requestId) =>
-    createMainCommands().vanillaDbCacheEnsure(
-      {
-        game,
-        dataFolder,
-        dbPackName: gameToPackWithDBTablesName[game],
-        schemaPath: getSchemaFilePath(game),
-        userDataPath,
-        generation,
-      },
-      requestId,
-    ),
-  );
-  const confirmed = result.status === "opened" || result.status === "built";
-  // A game switch while it ran means the answer is for the old game.
-  if (!vanillaCacheGeneration.isCurrent(generation) || appData.currentGame !== game) return { path: undefined, result };
-  return { path: confirmed && result.path ? result.path : undefined, result };
+  const { path, result } = await createMainCommands().appVanillaDbCacheEnsure({ game });
+  return { path: path ?? undefined, result };
 };
 
 export interface NativeLocCacheRequest {
@@ -181,27 +136,15 @@ export const ensureNativeVanillaPackFilesCache = async (
 export const ensureNativeVanillaLocCache = async (
   request: NativeLocCacheRequest,
 ): Promise<VanillaLocCacheEnsureResult & { path: string | undefined }> => {
-  const generation = vanillaCacheGeneration.capture();
-  const dataFolder = request.packPaths.length > 0 ? nodePath.dirname(request.packPaths[0]) : "";
   const result = await runCancellable(
     (requestId) =>
-      createMainCommands().vanillaLocCacheEnsure(
-        {
-          game: request.game,
-          dataFolder,
-          packNames: [],
-          packPaths: request.packPaths,
-          order: request.order ?? "gui",
-          userDataPath: app.getPath("userData"),
-          generation,
-        },
+      createMainCommands().appVanillaLocCacheEnsure(
+        { game: request.game, packPaths: request.packPaths, order: request.order ?? "gui" },
         requestId,
       ),
     request.shouldCancel,
   );
-  const confirmed = result.status === "opened" || result.status === "built";
-  if (!vanillaCacheGeneration.isCurrent(generation)) return { ...result, path: undefined };
-  return { ...result, path: confirmed && result.path ? result.path : undefined };
+  return { ...result, path: result.path ?? undefined };
 };
 
 /** A reader found the confirmed file corrupt: Rust records the failure, closes its handle and unlinks the file. */

@@ -1,33 +1,26 @@
-// Main process only. The inputs of the backend-built features (skills, technology, unit viewer, ancillaries,
-// buildings) and the handles they are kept under.
+// Main process only. The inputs of the backend-built features (skills, technology, unit viewer, ancillaries, buildings)
+// and the handles they are kept under.
 //
-// Everything a build reads from `appData` is read in ONE synchronous step, `captureFeatureInputs`, in the same tick as
-// the handle's key and BEFORE the build is queued, so a build that waits behind another one, or sits on an await while
-// the game is switched, still uses its own game, language, English option, mods, vanilla pack names, schema, table
-// prefixes and index request. `prepareFeatureInputs` then works only from that capture: the table packs, the index
-// argument and the confirmation number all come from one resolve of the capture's index request.
-import { app } from "electron";
-import * as nodePath from "path";
-import appData from "../appData";
-import { getSchemaFilePath } from "../schema";
-import { gameToPackWithDBTablesName, type SupportedGames, type SupportedLanguage } from "../supportedGames";
+// Rust owns the inputs (`app/feature` in whmm-backend). Everything a build reads from the app state is read in ONE
+// synchronous step, `captureFeatureInputs` (a single read of the Rust state), in the same tick as the handle's key and
+// BEFORE the build is queued, so a build that waits behind another one, or sits on an await while the game is switched,
+// still uses its own game, language, English option, mods, vanilla pack names, schema, table prefixes and index request.
+// `prepareFeatureInputs` then works only from that capture: the table packs, the index argument and the confirmation
+// number all come from one resolve of the capture's index request. This file is the adapter: the mods are sorted here
+// (the load order rules are TypeScript's until T6) and the handle logic of Skills and Technology stays until T8.
+import type { Feature, FeatureCapture as RustFeatureCapture, ModArg } from "./bindings";
 import { sortByNameAndLoadOrder } from "../modSortingHelpers";
+import type { SupportedGames, SupportedLanguage } from "../supportedGames";
+import { getConfirmedMainVanillaPackIndexNumber, wrapCapturedIndexRequest } from "../vanillaPackIndex/main";
 import { getMainVanillaDbCachePath } from "../vanillaDbCache/main";
-import { ensureMainVanillaLocCachePath } from "../vanillaLocCache/main";
-import { getVanillaLocalisationPackPaths } from "../vanillaLocCache/packs";
 import type { VanillaPackIndexRequest } from "../vanillaPackIndex/store";
-import {
-  getConfirmedMainVanillaPackIndexNumber,
-  captureMainVanillaPackIndexRequest,
-  getMainVanillaPackPaths,
-  resolveMainVanillaPackIndex,
-  selectMainVanillaPacksHoldingTables,
-} from "../vanillaPackIndex/main";
 import { DEGRADED_RETRY_MS, type DegradedState, needsDegradedRebuild } from "../utility/degradedHandle";
-import { getMainBackend } from "./main";
+import appData from "../appData";
+import { createMainCommands, getMainBackend } from "./main";
 import type { SkillsBuildInputs } from "./skills";
 
 export interface FeatureCapture {
+  feature: Feature;
   game: SupportedGames;
   dataFolder: string;
   /** `appData.currentLanguage ?? "en"`. */
@@ -36,57 +29,53 @@ export interface FeatureCapture {
   isUsingEnglishLocalizations: boolean;
   /** The mods asked for, copied, in `sortByNameAndLoadOrder` order. */
   sortedMods: Mod[];
-  tablePrefixes: string[];
   coreCachePath: string;
   schemaPath: string;
   userDataPath: string;
   appVersion: string;
   request: VanillaPackIndexRequest;
+  /** What Rust captured: `prepareFeatureInputs` hands it back. */
+  rust: RustFeatureCapture;
 }
 
+const modArgOf = (mod: Mod): ModArg => ({
+  path: mod.path,
+  name: mod.name,
+  humanName: mod.humanName,
+  loadOrder: mod.loadOrder,
+  lastChangedLocal: mod.lastChangedLocal,
+});
+
 /**
- * The synchronous capture. Undefined when the current game has no data folder. `tablePrefixes` must be worked out by
- * the caller in the same tick too (`resolveTable` reads the current game).
+ * The synchronous capture (one read of the app state in Rust). Undefined when the current game has no data folder. Throws
+ * the clear "needs the WHMM native addon" error when there is no addon.
  */
-export const captureFeatureInputs = (
-  mods: readonly Mod[],
-  tablePrefixes: string[],
-  coreCacheRelativePath: (game: string) => string,
-): FeatureCapture | undefined => {
-  const game = appData.currentGame;
-  const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
-  if (!dataFolder) return undefined;
-  const userDataPath = app.getPath("userData");
+export const captureFeatureInputs = (mods: readonly Mod[], feature: Feature): FeatureCapture | undefined => {
+  const sortedMods = sortByNameAndLoadOrder(mods.map((mod) => ({ ...mod })));
+  const text = getMainBackend().appCaptureFeature(JSON.stringify({ feature, mods: sortedMods.map(modArgOf) }));
+  const rust = JSON.parse(text) as RustFeatureCapture | null;
+  if (!rust) return undefined;
   return {
-    game,
-    dataFolder,
-    language: appData.currentLanguage ?? "en",
-    currentLanguage: appData.currentLanguage,
-    isUsingEnglishLocalizations: !!appData.isUsingEnglishLocalizations,
-    sortedMods: sortByNameAndLoadOrder(mods.map((mod) => ({ ...mod }))),
-    tablePrefixes: [...tablePrefixes],
-    coreCachePath: nodePath.join(userDataPath, coreCacheRelativePath(game)),
-    schemaPath: getSchemaFilePath(game),
-    userDataPath,
-    appVersion: app.getVersion(),
-    request: captureMainVanillaPackIndexRequest(),
+    feature: rust.feature,
+    game: rust.game as SupportedGames,
+    dataFolder: rust.dataFolder,
+    language: rust.language,
+    currentLanguage: (rust.currentLanguage ?? undefined) as SupportedLanguage | undefined,
+    isUsingEnglishLocalizations: rust.isUsingEnglishLocalizations,
+    sortedMods,
+    coreCachePath: rust.coreCachePath,
+    schemaPath: rust.schemaPath,
+    userDataPath: rust.userDataPath,
+    appVersion: rust.appVersion,
+    request: wrapCapturedIndexRequest(rust.request),
+    rust,
   };
 };
 
-/** The vanilla loc cache the feature texts come from, made current here and passed by path (undefined: unavailable). */
-export const getFeatureLocCachePath = async (capture: FeatureCapture): Promise<string | undefined> => {
-  const localPackPaths = getVanillaLocalisationPackPaths(
-    capture.request.packNames,
-    capture.currentLanguage,
-    capture.dataFolder,
-    capture.isUsingEnglishLocalizations,
-  );
-  return ensureMainVanillaLocCachePath({ game: capture.game, packPaths: localPackPaths });
-};
-
 /**
- * The vanilla DB cache path of the capture's game, only while the current game is still that game: the reader is
- * opened for the CURRENT game, so for another one Rust reads the packs instead (same results).
+ * The vanilla DB cache path of `game`, only while the current game is still that game: the reader is opened for the
+ * CURRENT game, so for another one the caller reads the packs instead (same results). For the callers that still ask for
+ * it themselves (the global search); the feature builds get theirs from `prepareFeatureInputs`.
  */
 export const getFeatureDbCachePath = async (game: SupportedGames): Promise<string | undefined> => {
   if (appData.currentGame !== game) return undefined;
@@ -108,32 +97,15 @@ export const prepareFeatureInputs = async (
   capture: FeatureCapture,
   cacheOnly: boolean,
 ): Promise<PreparedFeatureInputs> => {
-  // Throws the clear "needs the WHMM native addon" error (WHMM_NATIVE=off, a missing addon) before any cache work.
-  getMainBackend();
-  const dbPackPath = nodePath.join(capture.dataFolder, gameToPackWithDBTablesName[capture.game]);
-  const vanillaDbCachePath = cacheOnly ? undefined : await getFeatureDbCachePath(capture.game);
-  const vanillaLocCachePath = await getFeatureLocCachePath(capture);
-  const resolved = cacheOnly ? undefined : await resolveMainVanillaPackIndex(capture.request);
-  const vanillaPackPaths = cacheOnly ? [] : getMainVanillaPackPaths(capture.request);
+  const { inputs, confirmation } = await createMainCommands().appFeaturePrepare({ capture: capture.rust, cacheOnly });
   return {
     inputs: {
-      game: capture.game,
-      language: capture.language,
-      schemaPath: capture.schemaPath,
-      dbPackPath,
-      // The packs the SAME index says hold the tables (`readVanillaTablePacks`); empty reads `db.pack` alone.
-      vanillaTablePackPaths: resolved
-        ? await selectMainVanillaPacksHoldingTables(capture.request, capture.tablePrefixes, vanillaPackPaths, resolved)
-        : [],
-      vanillaDbCachePath,
-      vanillaLocCachePath,
-      vanillaPackIndex: resolved?.arg ?? null,
-      vanillaPackPaths,
+      ...inputs,
+      vanillaDbCachePath: inputs.vanillaDbCachePath ?? undefined,
+      vanillaLocCachePath: inputs.vanillaLocCachePath ?? undefined,
       sortedMods: capture.sortedMods,
-      cachePath: capture.coreCachePath,
-      appVersion: capture.appVersion,
     },
-    confirmation: resolved?.confirmation,
+    confirmation: confirmation ?? undefined,
   };
 };
 

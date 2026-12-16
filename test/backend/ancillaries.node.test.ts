@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ANCILLARIES_TABLE_NAMES,
-  ancillariesCoreCacheRelativePath,
   ancillariesModelCacheRelativePath,
-  ancillariesTablePathPrefixes,
   buildAncillariesBuildArgs,
   isAncillariesModelGone,
 } from "../../src/backend/ancillaries";
@@ -36,21 +34,13 @@ describe("ancillaries backend helpers", () => {
     expect(base.sortedMods[0].path).toBe("m1.pack");
   });
 
-  it("keeps both caches under the ancillaries folder", () => {
-    expect(ancillariesCoreCacheRelativePath("wh3").replaceAll("\\", "/")).toBe("ancillaries/core-cache-wh3.bin");
+  it("keeps the model cache under the ancillaries folder", () => {
     expect(ancillariesModelCacheRelativePath("wh3").replaceAll("\\", "/")).toBe("ancillaries/model-cache-wh3.bin");
   });
 
-  it("lists the 8 tables as prefixes, adding what the resolver pulls in once", () => {
+  it("lists the 8 tables once (the prefixes the vanilla packs are chosen by are built in Rust)", () => {
     expect(ANCILLARIES_TABLE_NAMES).toHaveLength(8);
     expect(new Set(ANCILLARIES_TABLE_NAMES).size).toBe(8);
-    expect(ancillariesTablePathPrefixes()).toHaveLength(8);
-    expect(ancillariesTablePathPrefixes()[0]).toBe("db\\ancillaries_tables\\");
-    const extra = ancillariesTablePathPrefixes((table) =>
-      table === "ancillaries_tables" ? [table, "effects_tables", "x_tables"] : [table],
-    );
-    expect(extra).toHaveLength(9);
-    expect(extra).toContain("db\\x_tables\\");
   });
 
   it("recognises the ancillaries model errors only", () => {

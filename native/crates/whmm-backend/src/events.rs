@@ -59,6 +59,51 @@ impl EventSink for NullSink {
 /// A typed event: a payload struct plus its wire name. Register new events in `events::all_events`.
 pub trait BackendEvent: Serialize + specta::Type {
     const NAME: &'static str;
+
+    /// The legacy window channel the event is also sent on, with its payload JSON (`None`: the event is backend-only).
+    fn window_mirror(&self) -> Option<(WindowTarget, &'static str, String)> {
+        None
+    }
+}
+
+/// The renderer's progress card channel (`vanillaDbCacheBuildProgress`).
+pub const CACHE_PROGRESS_CHANNEL: &str = "vanillaDbCacheBuildProgress";
+
+const DB_PHASES: [&str; 6] = ["indexing", "parsing", "encoding", "validating", "writing", "complete"];
+const INDEX_PHASES: [&str; 5] = ["reading-packs", "encoding", "validating", "writing", "complete"];
+const CACHE_STATUSES: [&str; 4] = ["running", "complete", "failed", "cancelled"];
+
+/// The `VanillaDbCacheBuildProgress` object of the progress card: `{ buildId, game, kind?, phase, percent, status,
+/// detail? }` with the phase and status allow-lists and `percent` clamped to 0..100 (what the TypeScript adapters did
+/// with the native events). `None` for a phase or status the card does not know.
+#[allow(clippy::too_many_arguments)]
+fn cache_progress_payload(
+    kind: Option<&str>,
+    build_id: &str,
+    game: &str,
+    phase: &str,
+    percent: f64,
+    status: &str,
+    detail: Option<&str>,
+) -> Option<String> {
+    let phases: &[&str] = if kind.is_some() { &INDEX_PHASES } else { &DB_PHASES };
+    if !phases.contains(&phase) || !CACHE_STATUSES.contains(&status) {
+        return None;
+    }
+    let percent = if percent.is_finite() { percent.clamp(0.0, 100.0) } else { 0.0 };
+    let mut object = whmm_core::json::JsonObject::new();
+    object.insert("buildId", build_id.into());
+    object.insert("game", game.into());
+    if let Some(kind) = kind {
+        object.insert("kind", kind.into());
+    }
+    object.insert("phase", phase.into());
+    object.insert("percent", percent.into());
+    object.insert("status", status.into());
+    if let Some(detail) = detail {
+        object.insert("detail", detail.into());
+    }
+    Some(whmm_core::json::Json::Obj(object).to_json_string())
 }
 
 /// Pilot event of `dev_ticker`.
@@ -119,6 +164,11 @@ pub struct VanillaPackIndexBuildProgress {
 }
 impl BackendEvent for VanillaPackIndexBuildProgress {
     const NAME: &'static str = "vanilla_pack_index_build_progress";
+
+    fn window_mirror(&self) -> Option<(WindowTarget, &'static str, String)> {
+        let payload = cache_progress_payload(Some("packIndex"), &self.build_id, &self.game, &self.phase, self.percent, &self.status, self.detail.as_deref())?;
+        Some((WindowTarget::All, CACHE_PROGRESS_CHANNEL, payload))
+    }
 }
 
 /// Progress from a native vanilla DB cache (`WDBC`) build; `kind` is absent as in the TypeScript channel
@@ -136,6 +186,11 @@ pub struct VanillaDbCacheBuildProgress {
 }
 impl BackendEvent for VanillaDbCacheBuildProgress {
     const NAME: &'static str = "vanilla_db_cache_build_progress";
+
+    fn window_mirror(&self) -> Option<(WindowTarget, &'static str, String)> {
+        let payload = cache_progress_payload(None, &self.build_id, &self.game, &self.phase, self.percent, &self.status, self.detail.as_deref())?;
+        Some((WindowTarget::All, CACHE_PROGRESS_CHANNEL, payload))
+    }
 }
 
 /// Progress from a batched WVFC build. `phase` is `reading-packs`, `writing`, or `complete`.

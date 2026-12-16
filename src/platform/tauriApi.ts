@@ -338,6 +338,11 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       (commands, request: { query: string; isRegex: boolean; caseSensitive: boolean }) =>
         commands.appGameLogSearch(request && typeof request === "object" ? request : {}).catch(logFailure) as Promise<GameLogSearchResult>,
     ),
+    // The vanilla cache build card (T3a): Rust sends the same `vanillaDbCacheBuildProgress` object Electron's main did.
+    onVanillaDbCacheBuildProgress: (callback: Parameters<WhmmApi["onVanillaDbCacheBuildProgress"]>[0]) =>
+      subscribeChannel("onVanillaDbCacheBuildProgress", "vanillaDbCacheBuildProgress", (payload) =>
+        callback(placeholderIpcEvent, payload as VanillaDbCacheBuildProgress),
+      ),
     onGameLogAppend: (callback: (payload: { path: string; lines: string[]; isReset: boolean }) => void) =>
       subscribeChannel("onGameLogAppend", "gameLogAppend", (payload) =>
         callback(payload as { path: string; lines: string[]; isReset: boolean }),

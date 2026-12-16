@@ -65,3 +65,25 @@ pub fn is_supported(id: &str) -> bool {
 pub fn process_name(id: &str) -> Option<&'static str> {
     game(id).map(|game| game.process)
 }
+
+/// `gameToPackWithDBTablesName`: the pack that holds a game's DB tables (`db.pack` for WH3, `data.exe` for Shogun 2).
+pub fn db_pack_name(id: &str) -> Option<&'static str> {
+    whmm_flows::nodes::sources::base_pack_name(id)
+}
+
+/// `getSchemaFileName`: the bundled schema file of a game (a `.json.zst` in the schema folder).
+pub fn schema_file_name(id: &str) -> Option<&'static str> {
+    Some(match id {
+        "wh3" => "schema_wh3.json.zst",
+        "wh2" => "schema_wh2.json.zst",
+        "threeKingdoms" => "schema_3k.json.zst",
+        "attila" => "schema_att.json.zst",
+        "troy" => "schema_troy.json.zst",
+        "pharaoh" => "schema_ph.json.zst",
+        "dynasties" => "schema_ph_dyn.json.zst",
+        "rome2" => "schema_rom2.json.zst",
+        "shogun2" => "schema_sho2.json.zst",
+        "thrones" => "schema_tob.json.zst",
+        _ => return None,
+    })
+}

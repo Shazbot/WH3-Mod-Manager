@@ -176,7 +176,9 @@ impl AppState {
     async fn set_current_game(self: &Arc<Self>, new_game: &str, request: u64) -> bool {
         let mut did_switch = false;
         let mut superseded = false;
-        // Readers and handles of the game being left go first: coming back later should revalidate.
+        // Readers and handles of the game being left go first: coming back later should revalidate. The Rust half: the cache
+        // generation moves and the cache ensures in flight are cancelled.
+        self.feature.close_handles();
         self.hooks.run(&self.sink, "closeHandles", json!({ "game": new_game })).await;
         // The sessions read the game's packs, so they only go when the game or its data folder changed.
         let key = session_key(new_game, &text(self.folders_of(new_game).get("dataFolder")));

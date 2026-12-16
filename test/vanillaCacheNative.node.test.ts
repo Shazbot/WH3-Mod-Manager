@@ -14,10 +14,7 @@ import {
   type VanillaDbCacheIdentity,
 } from "../src/vanillaDbCache/format";
 import { buildVanillaDbCacheExact, selectVanillaDbTableEntries } from "../src/vanillaDbCache/exactBuild";
-import {
-  setVanillaDbCacheBuildProgressReporter,
-  type VanillaDbCacheBuildProgress,
-} from "../src/vanillaDbCache/progress";
+import type { VanillaDbCacheBuildProgress } from "../src/vanillaDbCache/progress";
 import { createFileSource, openVanillaDbCache } from "../src/vanillaDbCache/read";
 import { getSchemaFilePath } from "../src/schema";
 import { getVanillaLocCacheFilePath } from "../src/vanillaLocCache/identity";
@@ -31,12 +28,13 @@ import { dumpRustDb, dumpRustLoc, dumpTsDb, dumpTsLoc } from "./helpers/vanillaC
 import { locTable, metadata, i32, versionBlock } from "./helpers/vanillaCacheSynthetic";
 import wdbcStoreInput from "./fixtures/cacheParity/wdbc/store/input.json";
 import wdbcStoreGolden from "./fixtures/cacheParity/wdbc/store/golden.json";
-import { asWritable } from "./helpers/writableAppData";
 
 /**
  * The Rust-owned WDBC and WLCC stores through the main-process adapter (`vanillaCacheNative.ts`): the addon builds, TS
  * readers and the TS pipeline read what it wrote, and TS-written files open as current in Rust without a rebuild. The
- * parity of the formats themselves is in `cacheParity.node.test.ts`. Isolated userData; nothing under %APPDATA%.
+ * parity of the formats themselves is in `cacheParity.node.test.ts`. Isolated userData; nothing under %APPDATA%. The app
+ * state (game, data folder, user data folder, schema folder) is Rust's, booted for each test the way the app starts it
+ * (`test/helpers/rustAppState.ts`), and build progress reaches a fake main window the way it reaches the real one.
  */
 const state = vi.hoisted(() => ({ userData: "" }));
 vi.mock("electron", () => ({ app: { getPath: () => state.userData, getVersion: () => "0.0.0" } }));
@@ -44,8 +42,34 @@ vi.mock("electron", () => ({ app: { getPath: () => state.userData, getVersion: (
 const addon = !!getNativeBinding();
 let root = "";
 
+const progress: VanillaDbCacheBuildProgress[] = [];
+/** A main window that records the progress card's channel. */
+const fakeMainWindow = {
+  isDestroyed: () => false,
+  webContents: {
+    isDestroyed: () => false,
+    send: (channel: string, payload: unknown) => {
+      if (channel === "vanillaDbCacheBuildProgress") progress.push(payload as VanillaDbCacheBuildProgress);
+    },
+  },
+};
+/** Events reach the JS thread asynchronously: let the ones sent before the call resolved arrive. */
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 50));
+
+/** A fresh Rust app state for this test (the module registry is reset first, as `bootRustAppState` requires). */
+const bootRust = async (userData: string, dataFolder?: string) => {
+  vi.resetModules();
+  progress.length = 0;
+  state.userData = userData;
+  const { bootRustAppState } = await import("./helpers/rustAppState");
+  await bootRustAppState({
+    userDataDir: userData,
+    fields: { currentGame: "wh3", gamesToGameFolderPaths: dataFolder ? { wh3: { dataFolder } } : {} },
+    mainWindow: fakeMainWindow,
+  });
+};
+
 afterEach(async () => {
-  setVanillaDbCacheBuildProgressReporter(undefined);
   closeVanillaLocCaches();
   if (root) await fs.rm(root, { recursive: true, force: true });
   root = "";
@@ -59,10 +83,7 @@ const setupDb = async () => {
   const dataFolder = path.join(root, "data");
   await fs.mkdir(userData);
   await fs.mkdir(dataFolder);
-  state.userData = userData;
-  const { default: appData } = await import("../src/appData");
-  asWritable(appData).currentGame = "wh3";
-  appData.gamesToGameFolderPaths.wh3 = { ...appData.gamesToGameFolderPaths.wh3, dataFolder };
+  await bootRust(userData, dataFolder);
   const { DBNameToDBVersions, initializeAllSchemaForGame } = await import("../src/schema");
   await initializeAllSchemaForGame("wh3");
   const schema = DBNameToDBVersions.wh3[wdbcStoreInput.dbName]?.find(
@@ -87,8 +108,6 @@ const setupDb = async () => {
 describe.skipIf(!addon)("Rust-owned WDBC through the adapter", () => {
   it("builds with progress, opens without it, and cross-reads with the TS reader and pipeline", async () => {
     const { userData, dbPackPath } = await setupDb();
-    const progress: VanillaDbCacheBuildProgress[] = [];
-    setVanillaDbCacheBuildProgressReporter((event) => progress.push(event));
     const adapter = await import("../src/vanillaCacheNative");
     const store = await import("../src/vanillaDbCache/store");
     const cachePath = path.join(userData, "vanilla-db-cache-wh3.bin");
@@ -97,6 +116,7 @@ describe.skipIf(!addon)("Rust-owned WDBC through the adapter", () => {
     expect(built.result.status).toBe("built");
     expect(built.path).toBe(cachePath);
     expect(store.getVanillaDbCacheFilePath("wh3")).toBe(cachePath);
+    await settle();
     expect(progress.map((event) => event.phase)).toEqual(
       expect.arrayContaining(["indexing", "parsing", "encoding", "validating", "writing", "complete"]),
     );
@@ -129,6 +149,7 @@ describe.skipIf(!addon)("Rust-owned WDBC through the adapter", () => {
     // A repeat call is a hit: no progress.
     progress.length = 0;
     const again = await adapter.ensureNativeVanillaDbCache("wh3");
+    await settle();
     expect(again.result.status).toBe("opened");
     expect(again.path).toBe(cachePath);
     expect(progress).toEqual([]);
@@ -167,6 +188,7 @@ describe.skipIf(!addon)("Rust-owned WDBC through the adapter", () => {
     vanillaCacheGeneration.invalidate();
     progress.length = 0;
     const reopened = await adapter.ensureNativeVanillaDbCache("wh3");
+    await settle();
     expect(reopened.result.status).toBe("opened");
     expect(progress).toEqual([]);
     expect(sha1(await fs.readFile(cachePath))).toBe(sha1(await fs.readFile(tsFile)));
@@ -201,16 +223,11 @@ describe.skipIf(!addon)("Rust-owned WDBC through the adapter", () => {
     store.closeVanillaDbCacheReaders();
   });
 
-  it("cancels an in-flight ensure when the game generation moves, and discards a corrupt file", async () => {
+  it("discards a corrupt file so the next ensure rebuilds it (the generation rules are tested in cargo)", async () => {
     const { userData } = await setupDb();
     const adapter = await import("../src/vanillaCacheNative");
     const store = await import("../src/vanillaDbCache/store");
     const cachePath = path.join(userData, "vanilla-db-cache-wh3.bin");
-    const pending = adapter.ensureNativeVanillaDbCache("wh3");
-    store.closeVanillaDbCacheReaders(); // generation moves and the request is cancelled
-    const result = await pending;
-    expect(result.path).toBeUndefined();
-
     const built = await adapter.ensureNativeVanillaDbCache("wh3");
     expect(built.path).toBe(cachePath);
     await store.discardVanillaDbCacheAfterNativeCorruption("test corruption");
@@ -218,6 +235,16 @@ describe.skipIf(!addon)("Rust-owned WDBC through the adapter", () => {
     const rebuilt = await adapter.ensureNativeVanillaDbCache("wh3");
     expect(rebuilt.result.status).toBe("built");
     store.closeVanillaDbCacheReaders();
+  });
+
+  it("answers no path for a game that is not the current one, or without a data folder", async () => {
+    const { userData } = await setupDb();
+    const adapter = await import("../src/vanillaCacheNative");
+    // Another game: its folder is not known to the app, so there is nothing to build (the reader belongs to the current game).
+    const other = await adapter.ensureNativeVanillaDbCache("wh2");
+    expect(other.path).toBeUndefined();
+    expect(other.result.status).toBe("unavailable");
+    expect(fsSync.existsSync(path.join(userData, "vanilla-db-cache-wh2.bin"))).toBe(false);
   });
 });
 
@@ -263,6 +290,7 @@ describe.skipIf(!addon)("Rust-owned WLCC through the adapter", () => {
     const rustUser = path.join(root, "rust-user");
     await fs.mkdir(tsUser);
     await fs.mkdir(rustUser);
+    await bootRust(rustUser);
     const adapter = await import("../src/vanillaCacheNative");
 
     // TS store, TS identity and TS pack-set indexing (the old path), into its own userData.
@@ -281,8 +309,7 @@ describe.skipIf(!addon)("Rust-owned WLCC through the adapter", () => {
     const tsDump = dumpTsLoc(tsBin);
     expect(tsDump.status).toBe("ready");
 
-    // Rust builds the same set into another userData.
-    state.userData = rustUser;
+    // Rust builds the same set into its userData.
     const built = await adapter.ensureNativeVanillaLocCache({ game: "wh3", packPaths, order: "gui" });
     expect(built.status).toBe("built");
     const rustBin = getVanillaLocCacheFilePath(rustUser, "wh3", packPaths);
@@ -293,28 +320,32 @@ describe.skipIf(!addon)("Rust-owned WLCC through the adapter", () => {
     expect(await fs.readFile(rustBin)).toEqual(await fs.readFile(tsBin));
     expect(await fs.readFile(`${rustBin}.id`, "utf8")).toEqual(await fs.readFile(`${tsBin}.id`, "utf8"));
 
-    // The TS-written file opens as current in Rust with no rewrite.
-    state.userData = tsUser;
-    const before = fsSync.statSync(tsBin).mtimeMs;
+    // The TS-written file, put where Rust looks, opens as current with no rewrite (its registry handle is closed first, so
+    // the file is genuinely read again).
+    await (await import("../src/backend/main")).createMainCommands().vanillaCacheClose({ path: rustBin });
+    await fs.copyFile(tsBin, rustBin);
+    await fs.copyFile(`${tsBin}.id`, `${rustBin}.id`);
+    await fs.utimes(rustBin, 1_700_000_000, 1_700_000_000);
+    const before = fsSync.statSync(rustBin).mtimeMs;
     const opened = await adapter.ensureNativeVanillaLocCache({ game: "wh3", packPaths, order: "gui" });
     expect(opened.status).toBe("opened");
-    expect(opened.path).toBe(tsBin);
-    expect(fsSync.statSync(tsBin).mtimeMs).toBe(before);
+    expect(opened.path).toBe(rustBin);
+    expect(fsSync.statSync(rustBin).mtimeMs).toBe(before);
 
     // A tampered .bin is a miss: Rust rebuilds it (its registry handle is closed first, so the confirmed pair is not reused).
-    await (await import("../src/backend/main")).createMainCommands().vanillaCacheClose({ path: tsBin });
-    const original = await fs.readFile(tsBin);
+    await (await import("../src/backend/main")).createMainCommands().vanillaCacheClose({ path: rustBin });
+    const original = await fs.readFile(rustBin);
     const tampered = Buffer.from(original);
     tampered[tampered.length - 1] ^= 0xff;
-    await fs.writeFile(tsBin, tampered);
+    await fs.writeFile(rustBin, tampered);
     const rebuilt = await adapter.ensureNativeVanillaLocCache({ game: "wh3", packPaths, order: "gui" });
     expect(rebuilt.status).toBe("built");
-    expect(await fs.readFile(tsBin)).toEqual(original);
+    expect(await fs.readFile(rustBin)).toEqual(original);
   });
 
   it("reports unreadable packs as an error the callers catch", async () => {
     root = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-native-loc-"));
-    state.userData = root;
+    await bootRust(root);
     const adapter = await import("../src/vanillaCacheNative");
     const bad = path.join(root, "local_en.pack");
     await fs.writeFile(bad, "not a pack");

@@ -5,9 +5,6 @@ import * as nodePath from "path";
 import type { UnitViewerBuildArgs } from "./bindings";
 import { backendErrorCode, buildSkillsBuildArgs, type SkillsBuildInputs } from "./skills";
 
-/** The vanilla core cache of one game, under the user data folder. */
-export const unitViewerCoreCacheRelativePath = (game: string) => nodePath.join("unit-viewer", `core-cache-${game}.bin`);
-
 /** The tables the Unit Viewer build reads (the backend's `UNIT_VIEWER_TABLES`). */
 export const UNIT_VIEWER_TABLE_NAMES: readonly string[] = [
   "main_units_tables",
@@ -56,21 +53,6 @@ export const UNIT_VIEWER_TABLE_NAMES: readonly string[] = [
   "land_units_to_battle_personalities_junctions_tables",
   "battle_personalities_tables",
 ];
-
-/**
- * The `db\<table>\` prefixes the vanilla packs are chosen by: the tables plus every table `resolveTable` pulls in for
- * them, deduplicated, in first-seen order.
- */
-export const unitViewerTablePathPrefixes = (resolve: (tableName: string) => string[] = (tableName) => [tableName]) => {
-  const prefixes: string[] = [];
-  for (const tableName of UNIT_VIEWER_TABLE_NAMES) {
-    for (const resolved of resolve(tableName)) {
-      const prefix = `db\\${resolved}\\`;
-      if (!prefixes.includes(prefix)) prefixes.push(prefix);
-    }
-  }
-  return prefixes;
-};
 
 /**
  * `sortedMods` is in `sortByNameAndLoadOrder` order; the backend takes the mods in the order the TypeScript build used

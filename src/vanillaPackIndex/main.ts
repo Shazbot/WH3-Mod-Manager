@@ -1,12 +1,19 @@
-/** Main-process adapter for the native vanilla pack index, with the original TS store as addon-off fallback. */
-import { app } from "electron";
-import * as fs from "fs";
-import * as nodePath from "path";
-import type { VanillaPackIndexArg, VanillaPackIndexEnsureResult, PackIndexIdentityArgs } from "../backend/bindings";
-import { createMainCommands, subscribeBackendEvents } from "../backend/main";
+/**
+ * Main-process adapter for the vanilla pack index. Rust owns the request capture, the resolve (ensure, open, confirm) and
+ * the confirmations (`app/feature` in whmm-backend); this passes the captured request on and maps the answers back. The
+ * original TS store is the addon-off path, and what the headless tools use.
+ */
+import type { IndexRequest, VanillaPackIndexArg } from "../backend/bindings";
+import { createMainCommands, getMainBackend } from "../backend/main";
 import { getNativeBinding } from "../native/loader";
-import { reportVanillaDbCacheBuildProgress } from "../vanillaDbCache/progress";
-import { captureVanillaPackIndexRequest, getConfirmedVanillaPackIndexNumber, resolveVanillaPackIndex, type VanillaPackIndexRequest } from "./store";
+import type { SupportedGames } from "../supportedGames";
+import {
+  captureVanillaPackIndexRequest,
+  createVanillaPackIndexRequest,
+  getConfirmedVanillaPackIndexNumber,
+  resolveVanillaPackIndex,
+  type VanillaPackIndexRequest,
+} from "./store";
 import { computeVanillaPackPaths } from "../utility/vanillaPackPaths";
 
 export type MainVanillaPackIndexResolution = {
@@ -14,68 +21,25 @@ export type MainVanillaPackIndexResolution = {
   confirmation: number | undefined;
 };
 
-type CaptureMetadata = { generation: number; userDataPath: string };
-const captureMetadata = new WeakMap<VanillaPackIndexRequest, CaptureMetadata>();
+/** What Rust captured for each request (its generation and the user data folder travel back with it). */
+const rustRequests = new WeakMap<VanillaPackIndexRequest, IndexRequest>();
 
-type Stamp = { size: number; mtimeMs: number };
-type Confirmed = { identity: PackIndexIdentityArgs; generation: number; path: string; stamp: Stamp; confirmation: number };
-const confirmed = new Map<string, Confirmed>();
-let lastGeneration = 0;
-let generationKey: string | undefined;
-let progressSubscribed = false;
-
-const stampOf = (path: string): Stamp | undefined => {
-  try {
-    const stat = fs.statSync(path);
-    return { size: stat.size, mtimeMs: stat.mtimeMs };
-  } catch {
-    return undefined;
-  }
-};
-const sameStamp = (a: Stamp | undefined, b: Stamp | undefined) =>
-  !!a && !!b && a.size === b.size && a.mtimeMs === b.mtimeMs;
-const subscribeProgress = () => {
-  if (progressSubscribed) return;
-  progressSubscribed = true;
-  subscribeBackendEvents((name, payloadJson) => {
-    if (name !== "vanilla_pack_index_build_progress") return;
-    try {
-      const event = JSON.parse(payloadJson) as {
-        buildId: string; game: string; phase: string; percent: number | null; status: string; detail: string | null;
-      };
-      const phases = new Set(["reading-packs", "encoding", "validating", "writing", "complete"]);
-      const statuses = new Set(["running", "complete", "failed", "cancelled"]);
-      if (!phases.has(event.phase) || !statuses.has(event.status)) return;
-      reportVanillaDbCacheBuildProgress({
-        buildId: event.buildId,
-        game: event.game,
-        kind: "packIndex",
-        phase: event.phase as "reading-packs" | "encoding" | "validating" | "writing" | "complete",
-        percent: Math.max(0, Math.min(100, event.percent ?? 0)),
-        status: event.status as "running" | "complete" | "failed" | "cancelled",
-        detail: event.detail ?? undefined,
-      });
-    } catch (error) {
-      console.warn("Could not parse native vanilla pack index progress:", error);
-    }
-  });
-};
-
-const captureGeneration = (request: VanillaPackIndexRequest): number => {
-  const key = JSON.stringify([request.game, request.dataFolder, request.packNames]);
-  if (key !== generationKey) {
-    generationKey = key;
-    lastGeneration += 1;
-  }
-  return lastGeneration;
-};
-
-/** Captures the native generation and userData path in the same synchronous tick as game and pack names. */
-export const captureMainVanillaPackIndexRequest = (): VanillaPackIndexRequest => {
-  const request = captureVanillaPackIndexRequest();
-  captureMetadata.set(request, { generation: captureGeneration(request), userDataPath: app.getPath("userData") });
+/** The request Rust captured, in the shape the callers and the TS store use. */
+export const wrapCapturedIndexRequest = (captured: IndexRequest): VanillaPackIndexRequest => {
+  const request = createVanillaPackIndexRequest(
+    captured.game as SupportedGames,
+    captured.dataFolder ?? undefined,
+    captured.packNames,
+  );
+  rustRequests.set(request, captured);
   return request;
 };
+
+/** The index request of the current game, taken in ONE read of the app state (Rust) in the tick of the call. */
+export const captureMainVanillaPackIndexRequest = (): VanillaPackIndexRequest =>
+  getNativeBinding()
+    ? wrapCapturedIndexRequest(JSON.parse(getMainBackend().appCaptureIndexRequest()) as IndexRequest)
+    : captureVanillaPackIndexRequest();
 
 /** Paths for the captured names. Addon-on callers bypass the legacy game/folder/count memo. */
 export const getMainVanillaPackPaths = (request: VanillaPackIndexRequest): string[] =>
@@ -95,30 +59,13 @@ export const resolveMainVanillaPackIndex = async (
       const resolved = await resolveVanillaPackIndex(request, options);
       return { arg: resolved.arg, confirmation: resolved.confirmation };
     }
-    subscribeProgress();
-    if (!request.dataFolder || !captureMetadata.has(request)) return { arg: null, confirmation: undefined };
-    const metadata = captureMetadata.get(request)!;
-    const commands = createMainCommands();
-    const result: VanillaPackIndexEnsureResult = await commands.vanillaPackIndexEnsure({
-      game: request.game,
-      dataFolder: request.dataFolder,
-      packNames: [...request.packNames],
-      userDataPath: metadata.userDataPath,
-      generation: metadata.generation,
+    const captured = rustRequests.get(request);
+    if (!request.dataFolder || !captured) return { arg: null, confirmation: undefined };
+    const result = await createMainCommands().appVanillaIndexResolve({
+      request: captured,
       retryFailedSave: options.retryFailedSave,
     });
-    if (!result.identity || !result.path || result.confirmation == null) {
-      return { arg: result.identity ? { identity: result.identity, path: null } : null, confirmation: undefined };
-    }
-    const beforeOpen = stampOf(result.path);
-    const opened = await commands.vanillaPackIndexOpen({ path: result.path, identity: result.identity });
-    const afterOpen = stampOf(result.path);
-    if (opened.status !== "ready" || !sameStamp(beforeOpen, afterOpen))
-      return { arg: { identity: result.identity, path: null }, confirmation: undefined };
-    const stamp = afterOpen;
-    if (!stamp) return { arg: { identity: result.identity, path: null }, confirmation: undefined };
-    confirmed.set(request.game, { identity: result.identity, generation: metadata.generation, path: result.path, stamp, confirmation: result.confirmation });
-    return { arg: { identity: result.identity, path: result.path }, confirmation: result.confirmation };
+    return { arg: result.arg, confirmation: result.confirmation ?? undefined };
   } catch (error) {
     console.warn("vanilla pack index: native ensure failed; callers use the db pack", error);
     try {
@@ -130,24 +77,13 @@ export const resolveMainVanillaPackIndex = async (
   }
 };
 
-/** Synchronous degraded-model check. It never ensures or retries a cache build. */
-export const getConfirmedMainVanillaPackIndexNumber = (request = captureMainVanillaPackIndexRequest()): number | undefined => {
+/** Synchronous degraded-model check (stats only). It never ensures or retries a cache build. */
+export const getConfirmedMainVanillaPackIndexNumber = (request?: VanillaPackIndexRequest): number | undefined => {
   if (!getNativeBinding()) return getConfirmedVanillaPackIndexNumber();
-  const metadata = captureMetadata.get(request);
-  const record = confirmed.get(request.game);
-  if (!metadata || !record || record.generation !== metadata.generation) return undefined;
-  if (!request.dataFolder || record.identity.game !== request.game || record.identity.dataFolder !== request.dataFolder) return undefined;
-  let manifest: Stamp | undefined;
-  try { const stat = fs.statSync(nodePath.join(request.dataFolder, "manifest.txt")); manifest = { size: stat.size, mtimeMs: stat.mtimeMs }; } catch { return undefined; }
-  if (record.identity.manifestSize !== manifest.size || record.identity.manifestMtimeMs !== manifest.mtimeMs) return undefined;
-  if (record.identity.packCount !== computeVanillaPackPaths(request.dataFolder, request.packNames).length) return undefined;
-  const expectedPath = nodePath.join(metadata.userDataPath, `vanilla-pack-index-${request.game}.bin`);
-  if (nodePath.resolve(expectedPath).toLowerCase() !== nodePath.resolve(record.path).toLowerCase()) return undefined;
-  if (!sameStamp(record.stamp, stampOf(record.path))) {
-    confirmed.delete(request.game);
-    return undefined;
-  }
-  return record.confirmation;
+  const captured = request ? rustRequests.get(request) : undefined;
+  // A request this adapter did not capture has nothing confirmed for it.
+  if (request && !captured) return undefined;
+  return getMainBackend().appConfirmedIndexNumber(captured ? JSON.stringify(captured) : null) ?? undefined;
 };
 
 export const selectMainVanillaPackPathsToSearch = async (

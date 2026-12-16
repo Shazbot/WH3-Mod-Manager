@@ -372,6 +372,27 @@ describe("tauri game log members (T2b)", () => {
     removeAppend();
     expect(off).toHaveBeenCalledTimes(1);
   });
+
+  it("hands the vanilla cache build progress of Rust to the card like Electron's channel", () => {
+    const callbacks = new Map<string, (payload: unknown) => void>();
+    const off = vi.fn();
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      listenChannel: (channel, callback) => {
+        callbacks.set(channel, callback);
+        return off;
+      },
+    });
+    const received = vi.fn();
+    const remove = api.onVanillaDbCacheBuildProgress(received) as unknown as () => unknown;
+    expect([...callbacks.keys()]).toEqual(["vanillaDbCacheBuildProgress"]);
+    const progress = { buildId: "wh3-1", game: "wh3", phase: "parsing", percent: 40, status: "running" };
+    callbacks.get("vanillaDbCacheBuildProgress")!(progress);
+    // Electron's callback takes the IpcRendererEvent first.
+    expect(received).toHaveBeenCalledWith(placeholderIpcEvent, progress);
+    remove();
+    expect(off).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("tauri window.api shim", () => {

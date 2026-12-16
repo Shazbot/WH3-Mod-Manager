@@ -140,6 +140,28 @@ async fn a_switch_runs_the_hooks_in_order_and_publishes_the_game() {
 }
 
 #[tokio::test]
+async fn a_switch_moves_the_cache_generation_and_cancels_the_cache_ensures_before_the_close_handles_hook() {
+    let (state, recorder, dir) = external_state("cache-generation");
+    give_folders(&state, &dir);
+    let driver = Driver::new(state.clone(), recorder.clone(), |kind, _| kind == "closeHandles");
+    let ensure = crate::backend::CancelToken::new();
+    let _in_flight = state.feature.register_inflight(ensure.clone());
+    assert_eq!(state.feature.cache_generation(), 0);
+    let running = {
+        let state = state.clone();
+        tokio::spawn(async move { state.switch_to_game("wh2").await })
+    };
+    driver.until("the closeHandles hook", |driver| driver.kinds().iter().any(|kind| kind == "closeHandles")).await;
+    // Rust's half of closeHandles is done while TypeScript's is still pending.
+    assert_eq!(state.feature.cache_generation(), 1);
+    assert!(ensure.is_cancelled(), "the ensure Rust has in flight is cancelled");
+    driver.release("closeHandles");
+    driver.until("the switch", |_| running.is_finished()).await;
+    assert_eq!(state.feature.cache_generation(), 1, "one switch moves it once");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
 async fn the_newest_switch_wins_when_an_older_scan_finishes_late() {
     let (state, recorder, dir) = external_state("race-scan");
     give_folders(&state, &dir);

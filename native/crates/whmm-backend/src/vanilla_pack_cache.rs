@@ -82,7 +82,7 @@ fn open_index(path: &str, identity: Option<&PackIndexIdentity>) -> Result<Result
 
 /// What main hands a feature or DB Clone command about the vanilla pack index (`vanillaPackIndex`; `null` when no index
 /// can exist): the identity the index must have been built from and, when main confirmed the file, its path.
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaPackIndexArg {
     pub identity: PackIndexIdentityArgs,
@@ -267,7 +267,7 @@ async fn on_pool<T: Send + 'static>(
 // ---------------------------------------------------------------------------------------------------------------
 // WVPI wire types
 
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PackIndexIdentityArgs {
     pub game: String,

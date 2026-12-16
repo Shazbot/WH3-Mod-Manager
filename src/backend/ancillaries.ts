@@ -17,28 +17,9 @@ export const ANCILLARIES_TABLE_NAMES: readonly string[] = [
   "effects_tables",
 ];
 
-/** The vanilla core cache of one game, under the user data folder. */
-export const ancillariesCoreCacheRelativePath = (game: string) =>
-  nodePath.join("ancillaries", `core-cache-${game}.bin`);
-
 /** The finished model cache of one game, next to the core cache. */
 export const ancillariesModelCacheRelativePath = (game: string) =>
   nodePath.join("ancillaries", `model-cache-${game}.bin`);
-
-/**
- * The `db\<table>\` prefixes the vanilla packs are chosen by: the tables plus every table `resolveTable` pulls in for
- * them, deduplicated, in first-seen order.
- */
-export const ancillariesTablePathPrefixes = (resolve: (tableName: string) => string[] = (tableName) => [tableName]) => {
-  const prefixes: string[] = [];
-  for (const tableName of ANCILLARIES_TABLE_NAMES) {
-    for (const resolved of resolve(tableName)) {
-      const prefix = `db\\${resolved}\\`;
-      if (!prefixes.includes(prefix)) prefixes.push(prefix);
-    }
-  }
-  return prefixes;
-};
 
 /**
  * `sortedMods` is in `sortByNameAndLoadOrder` order; the backend takes the mods in the order the TypeScript build used

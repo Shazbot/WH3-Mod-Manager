@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  buildUnitViewerBuildArgs,
-  isUnitViewerModelGone,
-  UNIT_VIEWER_TABLE_NAMES,
-  unitViewerCoreCacheRelativePath,
-  unitViewerTablePathPrefixes,
-} from "../../src/backend/unitViewer";
+import { buildUnitViewerBuildArgs, isUnitViewerModelGone, UNIT_VIEWER_TABLE_NAMES } from "../../src/backend/unitViewer";
 
 describe("unit viewer backend helpers", () => {
   const base = {
@@ -32,20 +26,9 @@ describe("unit viewer backend helpers", () => {
     expect(base.sortedMods[0].path).toBe("m1.pack");
   });
 
-  it("keeps the core cache under the unit-viewer folder", () => {
-    expect(unitViewerCoreCacheRelativePath("wh3").replaceAll("\\", "/")).toBe("unit-viewer/core-cache-wh3.bin");
-  });
-
-  it("lists the 45 tables as prefixes, adding what the resolver pulls in once", () => {
+  it("lists the 45 tables once (the prefixes the vanilla packs are chosen by are built in Rust)", () => {
     expect(UNIT_VIEWER_TABLE_NAMES).toHaveLength(45);
     expect(new Set(UNIT_VIEWER_TABLE_NAMES).size).toBe(45);
-    expect(unitViewerTablePathPrefixes()).toHaveLength(45);
-    expect(unitViewerTablePathPrefixes()[0]).toBe("db\\main_units_tables\\");
-    const extra = unitViewerTablePathPrefixes((table) =>
-      table === "main_units_tables" ? [table, "land_units_tables", "x_tables"] : [table],
-    );
-    expect(extra).toHaveLength(46);
-    expect(extra).toContain("db\\x_tables\\");
   });
 
   it("recognises the unit viewer model errors only", () => {

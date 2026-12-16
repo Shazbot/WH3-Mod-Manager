@@ -589,7 +589,7 @@ pub async fn app_compare_files(ctx: CommandContext, args: AppCompareFilesArgs) -
 }
 
 pub fn commands() -> Vec<Command> {
-    collect_commands![
+    let mut commands = collect_commands![
         app_send_api_exists,
         app_renderer_main_mounted,
         app_changes_since,
@@ -642,5 +642,7 @@ pub fn commands() -> Vec<Command> {
         app_game_log_search,
         app_game_logs_stop,
         app_test_boot,
-    ]
+    ];
+    commands.extend(super::feature::commands::commands());
+    commands
 }
