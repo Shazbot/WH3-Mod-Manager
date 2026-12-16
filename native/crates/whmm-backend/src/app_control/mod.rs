@@ -1,28 +1,28 @@
-//! Command-line control server (S24-1b): the Rust side of `src/appControl/server.ts`. It owns the named pipe or Unix
-//! socket, the line protocol with its gates, the stop-game loop, the launch outcome wait, the campaign-load wait and the
-//! endpoint info file. Electron stays a thin adapter (decision D-SCOPE-APPCONTROL = B): it pushes the app state, forwards
-//! mod and launch requests to the renderer, runs the post-exit cleanup and prints the main.log lines.
+//! Command-line control server: the Rust host of the local control pipe for the headless CLI and MCP, in both shells.
+//! It owns the named pipe or Unix socket, the endpoint name (`endpoint.rs`, identical to `src/appControl/endpoint.ts`),
+//! the line protocol with its gates, the stop-game loop, the launch outcome wait, the campaign-load wait and the
+//! endpoint info file. The snapshot `status` reports is built from `AppState` (`app/state.rs` refreshes it on every
+//! change, see `Hub::apply_app_fields`); the shells only report what Rust cannot see.
 //!
-//! # Adapter contract (main-only; the renderer sees none of these)
+//! # Shell contract
 //!
-//! Commands, in the order the adapter must issue them (they are dispatched concurrently, so the adapter serialises
-//! `app_control_set_state`, `app_control_launch_begin` and `app_control_launch_outcome` through one promise chain):
-//! - `app_control_serve {endpoint, infoFile?}`: long-lived, request id required; cancel it on `will-quit` (it removes the
-//!   socket file it created) and wait for it to settle. Resolves `{listening}`; `listening: false` means bind failed and
-//!   the reason was already sent as a log event. One server per backend.
-//! - `app_control_set_state {...}`: the whole snapshot, pushed after every change of any field and once before serving.
+//! - Start `AppApi::app_control_serve(packaged, shutdown)` (Tauri) or the main-only command `app_control_serve {packaged}`
+//!   (Electron: long-lived, request id required, cancel it on `will-quit` and wait for it to settle, which removes the
+//!   Unix socket). Resolves `{listening}`; `listening: false` means the bind failed and the reason is in `main.log`.
+//!   `packaged` is the shell's `app.isPackaged`: only then the app path is recorded in `<userData>/app-control.json`.
+//! - `app_control_ready {source}` when the main window's renderer reports ready, `app_control_not_ready {source}` on a
+//!   reload (main frame, not a same-document navigation), a render-process crash or the window's destruction. `source`
+//!   identifies the page; a reset from another page than the ready one is ignored.
 //! - `app_control_forward_reply {response}`: every `appControlResponse` the renderer sends, unfiltered (matching by id,
 //!   duplicates and unknown ids are ignored in Rust).
-//! - `app_control_after_game_exit_reply {exitId, error?}`: the answer to an `app_control_after_game_exit` event.
-//! - `app_control_launch_begin {launchId}` / `app_control_launch_outcome {launchId, started, message?}`: `beginGameLaunch()`
-//!   and its reporter; `launchId` is a counter in the adapter, so a late outcome of an old launch is ignored.
-//!
-//! Events (each carries the serve request's `requestId`; ignore events of other ids):
-//! - `app_control_forward {request}`: `webContents.send("appControlRequest", request)`; `request.id` is the renderer id.
-//! - `app_control_after_game_exit {exitId}`: run `cleanupWorkshopStagingAfterGameExit()`, then reply.
-//! - `app_control_log {text, detail?}`: `console.log(text, ...(detail === undefined ? [] : [detail]))`.
+//! - `app_control_launch_begin {launchId}` / `app_control_launch_outcome {launchId, started, message?}`: Electron's
+//!   `startGame` handler (`beginGameLaunch()` and its reporter). A shell without a game launch calls
+//!   `AppApi::set_game_launch_unsupported(reason)`: `launch` and `relaunch` then fail at once with `LAUNCH_FAILED`.
+//! - Requests for the renderer go out as `emit_window(Main, "appControlRequest", request)`; log lines go to the app log
+//!   file; the post-exit work of a stopped game is the `afterGameExit` app hook.
 
 pub mod core;
+pub mod endpoint;
 pub mod hub;
 pub mod transport;
 pub mod wire;
@@ -30,24 +30,23 @@ pub mod wire;
 #[cfg(test)]
 mod tests;
 
+use std::future::Future;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
-use serde_json::Value;
 use specta_typescript::Unknown;
 
 use self::core::{timer_ms, Core, Env, Outbound};
-use self::hub::{AppState, LaunchOutcome};
+use self::hub::LaunchOutcome;
 use self::transport::{InfoFile, ServeConfig};
-use crate::backend::CommandContext;
+use crate::backend::{Backend, CommandContext};
 use crate::campaign_load::CampaignLoadResult;
 use crate::collect_commands;
 use crate::error::CommandError;
-use crate::events::BackendEvent;
-use crate::game_paths::path_from_units;
+use crate::events::WindowTarget;
 use crate::registry::Command;
 
 #[cfg(windows)]
@@ -55,50 +54,21 @@ const PLATFORM: &str = "win32";
 #[cfg(not(windows))]
 const PLATFORM: &str = if cfg!(target_os = "macos") { "darwin" } else { "linux" };
 
-// ---------------------------------------------------------------------------------------------------------------
-// Events
-
-/// Send `request` to the main window as `appControlRequest`; the renderer answers `appControlResponse`.
-#[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppControlForward {
-    pub request_id: Option<String>,
-    #[specta(type = Unknown)]
-    pub request: Value,
-}
-impl BackendEvent for AppControlForward {
-    const NAME: &'static str = "app_control_forward";
-}
-
-/// The game was stopped on request: run the post-exit work (Workshop staging cleanup) and reply.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppControlAfterGameExit {
-    pub request_id: Option<String>,
-    pub exit_id: u32,
-}
-impl BackendEvent for AppControlAfterGameExit {
-    const NAME: &'static str = "app_control_after_game_exit";
-}
-
-/// One main.log line: `console.log(text, detail)` (`detail` only when present).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppControlLog {
-    pub request_id: Option<String>,
-    pub text: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub detail: Option<String>,
-}
-impl BackendEvent for AppControlLog {
-    const NAME: &'static str = "app_control_log";
-}
+/// Name of the file that tells the CLI where to find the app (`APP_CONTROL_INFO_FILE_NAME` in `protocol.ts`).
+const INFO_FILE_NAME: &str = "app-control.json";
 
 // ---------------------------------------------------------------------------------------------------------------
 // Production environment
 
 struct RealEnv {
+    /// Cancelled on shutdown, which also ends a campaign-load wait.
     ctx: CommandContext,
+}
+
+impl RealEnv {
+    fn backend(&self) -> &Backend {
+        self.ctx.backend()
+    }
 }
 
 fn now_ms() -> f64 {
@@ -117,7 +87,6 @@ impl Env for RealEnv {
     async fn process_alive(&self, process_name: &str) -> Result<bool, String> {
         let name = process_name.to_owned();
         let pids = self
-            .ctx
             .backend()
             .spawn_cpu(move || crate::launch_io::find_game_processes(&name, PLATFORM))
             .await
@@ -128,8 +97,7 @@ impl Env for RealEnv {
 
     async fn terminate(&self, process_name: &str) -> Result<(), String> {
         let name = process_name.to_owned();
-        self.ctx
-            .backend()
+        self.backend()
             .spawn_cpu(move || crate::launch_io::terminate_game_process(&name, PLATFORM))
             .await
             .map_err(|error| error.message)?
@@ -147,14 +115,56 @@ impl Env for RealEnv {
             .map_err(|error| error.message)
     }
 
+    async fn after_game_exit(&self) -> Result<(), String> {
+        self.backend().app().run_after_game_exit_hook().await
+    }
+
     fn emit(&self, event: Outbound) {
-        let request_id = self.ctx.request_id().map(str::to_owned);
         match event {
-            Outbound::Forward { request } => self.ctx.emit(&AppControlForward { request_id, request }),
-            Outbound::AfterGameExit { exit_id } => self.ctx.emit(&AppControlAfterGameExit { request_id, exit_id }),
-            Outbound::Log { text, detail } => self.ctx.emit(&AppControlLog { request_id, text, detail }),
+            Outbound::Forward { request } => {
+                self.backend().shared.sink.emit_window(WindowTarget::Main, "appControlRequest", request.to_string());
+            }
+            Outbound::Log { text, detail } => {
+                let line = match detail {
+                    Some(detail) => format!("{text} {detail}"),
+                    None => text,
+                };
+                self.backend().app().log_write_now("info", &line);
+            }
         }
     }
+}
+
+/// Serves the control endpoint until `shutdown` resolves. `endpoint` overrides the per-user name (tests); `packaged`
+/// is the shell's `app.isPackaged`. Returns whether the endpoint was bound.
+pub(crate) async fn serve(
+    ctx: CommandContext,
+    endpoint: Option<String>,
+    packaged: bool,
+    shutdown: impl Future<Output = ()>,
+) -> Result<bool, CommandError> {
+    let backend = ctx.backend().clone();
+    let hub = backend.shared.app_control.clone();
+    let Some(_serving) = hub.try_serve() else {
+        return Err(CommandError::invalid_args("The control server is already running"));
+    };
+    let info_file = if packaged {
+        let user_data = backend.app().user_data_dir();
+        match (user_data, std::env::current_exe()) {
+            (Some(dir), Ok(exe)) => Some(InfoFile {
+                path: PathBuf::from(dir).join(INFO_FILE_NAME),
+                exe_path: exe.to_string_lossy().into_owned(),
+            }),
+            _ => None,
+        }
+    } else {
+        None
+    };
+    let endpoint = endpoint.unwrap_or_else(endpoint::current_endpoint);
+    let core = Arc::new(Core::new(RealEnv { ctx }, hub.clone()));
+    let listening = transport::run(core, ServeConfig { endpoint, info_file }, shutdown).await;
+    hub.clear_pending();
+    Ok(listening)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -162,32 +172,24 @@ impl Env for RealEnv {
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub struct AppControlInfoFileArgs {
-    /// UTF-16 code units of `<userData>/app-control.json`.
-    pub path_units: Vec<u16>,
-    /// `process.execPath`.
-    pub exe_path: String,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
 pub struct AppControlServeArgs {
-    /// `\\.\pipe\wh3mm-control-<user>` or `<runtimeDir>/wh3mm-control-<user>.sock` (`endpoint.ts` stays the one source).
-    pub endpoint: String,
-    /// Packaged builds only: record the app path for the CLI after listening.
+    /// The shell's `app.isPackaged`: only then the app path is recorded for the CLI after listening.
+    #[serde(default)]
+    pub packaged: bool,
+    /// Replaces the per-user endpoint name (tests only).
     #[serde(default)]
     #[specta(optional)]
-    pub info_file: Option<AppControlInfoFileArgs>,
+    pub endpoint: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AppControlServeResult {
-    /// False when the endpoint could not be bound (a log event says why).
+    /// False when the endpoint could not be bound (the app log says why).
     pub listening: bool,
 }
 
-/// Serves the control endpoint until cancelled. Needs a request id (events are scoped by it).
+/// Serves the control endpoint until cancelled. Needs a request id.
 #[specta::specta]
 pub async fn app_control_serve(
     ctx: CommandContext,
@@ -196,68 +198,46 @@ pub async fn app_control_serve(
     if ctx.request_id().is_none() {
         return Err(CommandError::invalid_args("app_control_serve needs a request id"));
     }
-    let hub = ctx.backend().shared.app_control.clone();
-    let Some(_serving) = hub.try_serve() else {
-        return Err(CommandError::invalid_args("The control server is already running"));
-    };
-    let info_file = match args.info_file {
-        Some(info) => Some(InfoFile {
-            path: path_from_units(&info.path_units)
-                .ok_or_else(|| CommandError::new("INVALID_PATH", "The path is not valid on this platform"))?,
-            exe_path: info.exe_path,
-        }),
-        None => None,
-    };
-    let core = Arc::new(Core::new(RealEnv { ctx: ctx.clone() }, hub.clone()));
-    let listening = transport::run(core, ServeConfig { endpoint: args.endpoint, info_file }, ctx.cancelled()).await;
-    hub.clear_pending();
+    let listening = serve(ctx.clone(), args.endpoint, args.packaged, ctx.cancelled()).await?;
     Ok(AppControlServeResult { listening })
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub struct AppControlSetStateArgs {
-    pub app_version: String,
-    /// The main window's renderer reported ready and has not navigated or crashed since.
-    pub ready: bool,
-    pub control_enabled: bool,
-    pub game: String,
-    /// `gameToProcessName[game]`.
-    pub process_name: String,
-    /// UTF-16 units of the current game's folder, or null when it is not set.
-    pub game_path_units: Option<Vec<u16>>,
-    pub is_game_running: bool,
-    pub enabled_mod_count: u32,
+pub struct AppControlSourceArgs {
+    /// The page: the Electron `webContents` id, 1 in Tauri.
+    #[specta(type = f64)]
+    pub source: u64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AppControlEmptyResult {}
 
-/// Replaces the pushed state (and the game-running flag of the campaign-load wait).
+/// The main window's renderer reports ready (`appControlReady`).
 #[specta::specta]
-pub async fn app_control_set_state(
+pub async fn app_control_ready(
     ctx: CommandContext,
-    args: AppControlSetStateArgs,
+    args: AppControlSourceArgs,
 ) -> Result<AppControlEmptyResult, CommandError> {
-    let game_path = match args.game_path_units {
-        Some(units) if !units.is_empty() => Some(
-            path_from_units(&units)
-                .ok_or_else(|| CommandError::new("INVALID_PATH", "The path is not valid on this platform"))?,
-        ),
-        _ => None,
-    };
-    ctx.backend().shared.app_control.set_state(AppState {
-        app_version: args.app_version,
-        ready: args.ready,
-        control_enabled: args.control_enabled,
-        game: args.game,
-        process_name: args.process_name,
-        game_path,
-        is_game_running: args.is_game_running,
-        enabled_mod_count: args.enabled_mod_count,
-    });
+    ctx.backend().shared.app_control.set_ready(args.source);
     Ok(AppControlEmptyResult {})
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppControlMatched {
+    /// Whether the call changed anything (a reply matched a pending request, a reset cleared the ready flag...).
+    pub matched: bool,
+}
+
+/// A reload, crash or destroy of page `source`: it is not ready until it reports again.
+#[specta::specta]
+pub async fn app_control_not_ready(
+    ctx: CommandContext,
+    args: AppControlSourceArgs,
+) -> Result<AppControlMatched, CommandError> {
+    Ok(AppControlMatched { matched: ctx.backend().shared.app_control.clear_ready(Some(args.source)) })
 }
 
 #[derive(Debug, Deserialize, specta::Type)]
@@ -268,13 +248,6 @@ pub struct AppControlForwardReplyArgs {
     pub response: Box<RawValue>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppControlMatched {
-    /// Whether the reply matched a pending request.
-    pub matched: bool,
-}
-
 /// An `appControlResponse` from the renderer.
 #[specta::specta]
 pub async fn app_control_forward_reply(
@@ -282,25 +255,6 @@ pub async fn app_control_forward_reply(
     args: AppControlForwardReplyArgs,
 ) -> Result<AppControlMatched, CommandError> {
     Ok(AppControlMatched { matched: ctx.backend().shared.app_control.forward_reply(args.response.get()) })
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppControlAfterGameExitReplyArgs {
-    pub exit_id: u32,
-    /// The message of the error the cleanup threw; absent on success.
-    #[serde(default)]
-    #[specta(optional)]
-    pub error: Option<String>,
-}
-
-/// The answer to `app_control_after_game_exit`.
-#[specta::specta]
-pub async fn app_control_after_game_exit_reply(
-    ctx: CommandContext,
-    args: AppControlAfterGameExitReplyArgs,
-) -> Result<AppControlMatched, CommandError> {
-    Ok(AppControlMatched { matched: ctx.backend().shared.app_control.exit_reply(args.exit_id, args.error) })
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -342,9 +296,9 @@ pub async fn app_control_launch_outcome(
 pub fn commands() -> Vec<Command> {
     collect_commands![
         app_control_serve,
-        app_control_set_state,
+        app_control_ready,
+        app_control_not_ready,
         app_control_forward_reply,
-        app_control_after_game_exit_reply,
         app_control_launch_begin,
         app_control_launch_outcome
     ]

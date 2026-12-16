@@ -9,7 +9,9 @@ use tokio::sync::oneshot;
 
 use super::wire::Ordered;
 
-/// What the Electron main process knows and Rust does not. Pushed whole (`app_control_set_state`) on every change.
+/// The snapshot `status` reports and the gates read. `AppState` (`app/state.rs`) refreshes everything but `ready`
+/// whenever the game, its folders, the control switch, the running flag or the enabled mods change; `ready` is the
+/// renderer's own report ([`Hub::set_ready`]).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct AppState {
     pub app_version: String,
@@ -36,13 +38,16 @@ struct Inner {
     launch: Option<u32>,
     busy: bool,
     next_id: u32,
+    /// The page that reported ready (`appControlReady`); only that page's reset clears the flag.
+    ready_source: Option<u64>,
+    /// Set in the Tauri build until the game launch is ported: a launch fails at once with this message.
+    launch_unsupported: Option<String>,
 }
 
 #[derive(Default)]
 pub struct Hub {
     inner: Mutex<Inner>,
     forwards: Mutex<HashMap<String, oneshot::Sender<Ordered>>>,
-    exits: Mutex<HashMap<u32, oneshot::Sender<Option<String>>>>,
     waiters: Mutex<Vec<(u32, oneshot::Sender<LaunchOutcome>)>>,
     serving: AtomicBool,
 }
@@ -86,10 +91,55 @@ impl Hub {
         lock(&self.inner).state.clone()
     }
 
+    #[cfg(test)]
     pub fn set_state(&self, state: AppState) {
         // The campaign-load wait (S24-1a) reads the same flag when it runs standalone.
         crate::campaign_load::set_game_running(state.is_game_running);
         lock(&self.inner).state = state;
+    }
+
+    /// Replaces everything of the snapshot except `ready`. Skips an unchanged snapshot.
+    pub fn apply_app_fields(&self, fields: AppState) {
+        let mut inner = lock(&self.inner);
+        let next = AppState { ready: inner.state.ready, ..fields };
+        if inner.state == next {
+            return;
+        }
+        // The campaign-load wait (S24-1a) reads the same flag when it runs standalone.
+        crate::campaign_load::set_game_running(next.is_game_running);
+        inner.state = next;
+    }
+
+    /// The main window's renderer says it is ready (mod list populated, config read). `source` identifies the page
+    /// (the Electron `webContents` id; 1 in Tauri, which has one main webview).
+    pub fn set_ready(&self, source: u64) {
+        let mut inner = lock(&self.inner);
+        inner.ready_source = Some(source);
+        inner.state.ready = true;
+    }
+
+    /// A reload, crash or destroy of page `source` (`None`: whichever page was ready) ends its readiness. A report from
+    /// another page than the ready one changes nothing. Returns whether the flag was cleared.
+    pub fn clear_ready(&self, source: Option<u64>) -> bool {
+        let mut inner = lock(&self.inner);
+        match (inner.ready_source, source) {
+            (None, _) => false,
+            (Some(ready), Some(from)) if ready != from => false,
+            _ => {
+                inner.ready_source = None;
+                inner.state.ready = false;
+                true
+            }
+        }
+    }
+
+    /// Makes `launch` (and so `relaunch`) fail at once with `reason`: a shell that cannot start the game.
+    pub fn set_launch_unsupported(&self, reason: Option<String>) {
+        lock(&self.inner).launch_unsupported = reason;
+    }
+
+    pub fn launch_unsupported(&self) -> Option<String> {
+        lock(&self.inner).launch_unsupported.clone()
     }
 
     #[cfg(test)]
@@ -175,24 +225,9 @@ impl Hub {
         entry.send(response).is_ok()
     }
 
-    pub fn register_exit(&self) -> (u32, oneshot::Receiver<Option<String>>) {
-        let (tx, rx) = oneshot::channel();
-        let id = self.next_id();
-        lock(&self.exits).insert(id, tx);
-        (id, rx)
-    }
-
-    pub fn exit_reply(&self, exit_id: u32, error: Option<String>) -> bool {
-        match lock(&self.exits).remove(&exit_id) {
-            Some(entry) => entry.send(error).is_ok(),
-            None => false,
-        }
-    }
-
     /// Drops every pending round trip (their waiters see a closed channel).
     pub fn clear_pending(&self) {
         lock(&self.forwards).clear();
-        lock(&self.exits).clear();
         lock(&self.waiters).clear();
     }
 }

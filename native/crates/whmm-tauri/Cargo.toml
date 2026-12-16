@@ -27,7 +27,7 @@ tauri-plugin-dialog = "=2.9.0"
 tauri-plugin-clipboard-manager = "=2.5.0"
 tauri-plugin-single-instance = "=2.5.5"
 tauri-plugin-window-state = "=2.5.1"
-tokio = { version = "1", default-features = false, features = ["sync"] }
+tokio = { version = "1", default-features = false, features = ["sync", "time"] }
 # Must stay on specta =2.0.0-rc.28 (the same pin whmm-backend uses), so the existing bindings do not change.
 tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
 specta = { version = "=2.0.0-rc.28", features = ["derive", "function"] }

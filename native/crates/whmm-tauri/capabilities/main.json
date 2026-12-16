@@ -26,6 +26,8 @@
     "allow-app-game-log-close",
     "allow-app-game-log-stop-watching",
     "allow-app-game-log-search",
+    "allow-app-control-ready",
+    "allow-app-control-response",
     "allow-smoke-ping",
     "allow-smoke-report",
     "allow-app-read-config",

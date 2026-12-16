@@ -13,10 +13,10 @@ export interface GameLaunchOutcome {
 let orderedCommands: Promise<unknown> = Promise.resolve();
 
 /**
- * `app_control_set_state`, `app_control_launch_begin` and `app_control_launch_outcome` are dispatched concurrently by
- * the backend, so every one of them goes through this single chain to keep their order.
+ * `app_control_launch_begin` and `app_control_launch_outcome` are dispatched concurrently by the backend, so both go
+ * through this single chain to keep their order.
  */
-export const runInAppControlOrder = <T>(task: () => Promise<T>): Promise<T> => {
+const runInAppControlOrder = <T>(task: () => Promise<T>): Promise<T> => {
   const result = orderedCommands.then(task);
   orderedCommands = result.catch(() => undefined);
   return result;

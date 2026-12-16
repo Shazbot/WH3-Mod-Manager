@@ -1,0 +1,272 @@
+{
+  "pipeNames": [
+    {
+      "user": "tilic",
+      "pipeName": "wh3mm-control-tilic"
+    },
+    {
+      "user": "Tilic",
+      "pipeName": "wh3mm-control-tilic"
+    },
+    {
+      "user": "TILIC",
+      "pipeName": "wh3mm-control-tilic"
+    },
+    {
+      "user": "Tibor Ilić",
+      "pipeName": "wh3mm-control-tibor ilić"
+    },
+    {
+      "user": "ТИБОР",
+      "pipeName": "wh3mm-control-тибор"
+    },
+    {
+      "user": "İstanbul",
+      "pipeName": "wh3mm-control-i̇stanbul"
+    },
+    {
+      "user": "ΣΊΣΥΦΟΣ",
+      "pipeName": "wh3mm-control-σίσυφος"
+    },
+    {
+      "user": "ÀÉÎÕÜ",
+      "pipeName": "wh3mm-control-àéîõü"
+    },
+    {
+      "user": "a b",
+      "pipeName": "wh3mm-control-a b"
+    },
+    {
+      "user": "user.name",
+      "pipeName": "wh3mm-control-user.name"
+    },
+    {
+      "user": "O'Brien",
+      "pipeName": "wh3mm-control-o'brien"
+    },
+    {
+      "user": "日本語",
+      "pipeName": "wh3mm-control-日本語"
+    },
+    {
+      "user": "ǅ",
+      "pipeName": "wh3mm-control-ǆ"
+    },
+    {
+      "user": "ẞ",
+      "pipeName": "wh3mm-control-ß"
+    }
+  ],
+  "windows": [
+    {
+      "user": "tilic",
+      "endpoint": "\\\\.\\pipe\\wh3mm-control-tilic"
+    },
+    {
+      "user": "Tilic",
+      "endpoint": "\\\\.\\pipe\\wh3mm-control-tilic"
+    },
+    {
+      "user": "TILIC",
+      "endpoint": "\\\\.\\pipe\\wh3mm-control-tilic"
+    },
+    {
+      "user": "Tibor Ilić",
+      "endpoint": "\\\\.\\pipe\\wh3mm-control-tibor ilić"
+    },
+    {
+      "user": "ТИБОР",
+      "endpoint": "\\\\.\\pipe\\wh3mm-control-тибор"
+    },
+    {
+      "user": "İstanbul",
+      "endpoint": "\\\\.\\pipe\\wh3mm-control-i̇stanbul"
+    },
+    {
+      "user": "ΣΊΣΥΦΟΣ",
+      "endpoint": "\\\\.\\pipe\\wh3mm-control-σίσυφος"
+    },
+    {
+      "user": "ÀÉÎÕÜ",
+      "endpoint": "\\\\.\\pipe\\wh3mm-control-àéîõü"
+    },
+    {
+      "user": "a b",
+      "endpoint": "\\\\.\\pipe\\wh3mm-control-a b"
+    },
+    {
+      "user": "user.name",
+      "endpoint": "\\\\.\\pipe\\wh3mm-control-user.name"
+    },
+    {
+      "user": "O'Brien",
+      "endpoint": "\\\\.\\pipe\\wh3mm-control-o'brien"
+    },
+    {
+      "user": "日本語",
+      "endpoint": "\\\\.\\pipe\\wh3mm-control-日本語"
+    },
+    {
+      "user": "ǅ",
+      "endpoint": "\\\\.\\pipe\\wh3mm-control-ǆ"
+    },
+    {
+      "user": "ẞ",
+      "endpoint": "\\\\.\\pipe\\wh3mm-control-ß"
+    }
+  ],
+  "unix": [
+    {
+      "user": "tilic",
+      "env": {},
+      "endpoint": "/tmp/wh3mm-control-tilic.sock"
+    },
+    {
+      "user": "Tibor Ilić",
+      "env": {},
+      "endpoint": "/tmp/wh3mm-control-tibor ilić.sock"
+    },
+    {
+      "user": "tilic",
+      "env": {
+        "XDG_RUNTIME_DIR": "/run/user/1000"
+      },
+      "endpoint": "/run/user/1000/wh3mm-control-tilic.sock"
+    },
+    {
+      "user": "Tibor Ilić",
+      "env": {
+        "XDG_RUNTIME_DIR": "/run/user/1000"
+      },
+      "endpoint": "/run/user/1000/wh3mm-control-tibor ilić.sock"
+    },
+    {
+      "user": "tilic",
+      "env": {
+        "XDG_RUNTIME_DIR": "/run/user/1000/"
+      },
+      "endpoint": "/run/user/1000/wh3mm-control-tilic.sock"
+    },
+    {
+      "user": "Tibor Ilić",
+      "env": {
+        "XDG_RUNTIME_DIR": "/run/user/1000/"
+      },
+      "endpoint": "/run/user/1000/wh3mm-control-tibor ilić.sock"
+    },
+    {
+      "user": "tilic",
+      "env": {
+        "XDG_RUNTIME_DIR": ""
+      },
+      "endpoint": "/tmp/wh3mm-control-tilic.sock"
+    },
+    {
+      "user": "Tibor Ilić",
+      "env": {
+        "XDG_RUNTIME_DIR": ""
+      },
+      "endpoint": "/tmp/wh3mm-control-tibor ilić.sock"
+    },
+    {
+      "user": "tilic",
+      "env": {
+        "TMPDIR": "/var/tmp/"
+      },
+      "endpoint": "/var/tmp/wh3mm-control-tilic.sock"
+    },
+    {
+      "user": "Tibor Ilić",
+      "env": {
+        "TMPDIR": "/var/tmp/"
+      },
+      "endpoint": "/var/tmp/wh3mm-control-tibor ilić.sock"
+    },
+    {
+      "user": "tilic",
+      "env": {
+        "TMPDIR": "/"
+      },
+      "endpoint": "/wh3mm-control-tilic.sock"
+    },
+    {
+      "user": "Tibor Ilić",
+      "env": {
+        "TMPDIR": "/"
+      },
+      "endpoint": "/wh3mm-control-tibor ilić.sock"
+    },
+    {
+      "user": "tilic",
+      "env": {
+        "TMP": "/scratch"
+      },
+      "endpoint": "/scratch/wh3mm-control-tilic.sock"
+    },
+    {
+      "user": "Tibor Ilić",
+      "env": {
+        "TMP": "/scratch"
+      },
+      "endpoint": "/scratch/wh3mm-control-tibor ilić.sock"
+    },
+    {
+      "user": "tilic",
+      "env": {
+        "TEMP": "/scratch2/"
+      },
+      "endpoint": "/scratch2/wh3mm-control-tilic.sock"
+    },
+    {
+      "user": "Tibor Ilić",
+      "env": {
+        "TEMP": "/scratch2/"
+      },
+      "endpoint": "/scratch2/wh3mm-control-tibor ilić.sock"
+    },
+    {
+      "user": "tilic",
+      "env": {
+        "TMPDIR": "",
+        "TMP": "/t"
+      },
+      "endpoint": "/t/wh3mm-control-tilic.sock"
+    },
+    {
+      "user": "Tibor Ilić",
+      "env": {
+        "TMPDIR": "",
+        "TMP": "/t"
+      },
+      "endpoint": "/t/wh3mm-control-tibor ilić.sock"
+    },
+    {
+      "user": "tilic",
+      "env": {
+        "XDG_RUNTIME_DIR": "/run//user/./1000/../1000"
+      },
+      "endpoint": "/run/user/1000/wh3mm-control-tilic.sock"
+    },
+    {
+      "user": "Tibor Ilić",
+      "env": {
+        "XDG_RUNTIME_DIR": "/run//user/./1000/../1000"
+      },
+      "endpoint": "/run/user/1000/wh3mm-control-tibor ilić.sock"
+    },
+    {
+      "user": "tilic",
+      "env": {
+        "XDG_RUNTIME_DIR": "/run/user/Ünï"
+      },
+      "endpoint": "/run/user/Ünï/wh3mm-control-tilic.sock"
+    },
+    {
+      "user": "Tibor Ilić",
+      "env": {
+        "XDG_RUNTIME_DIR": "/run/user/Ünï"
+      },
+      "endpoint": "/run/user/Ünï/wh3mm-control-tibor ilić.sock"
+    }
+  ]
+}

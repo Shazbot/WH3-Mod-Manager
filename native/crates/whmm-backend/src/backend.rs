@@ -125,6 +125,8 @@ impl Backend {
         let commands = commands.into_iter().map(|c| (c.name, c)).collect();
         let asset_host_manager = crate::asset_host_manager::AssetHostManager::new(sink.clone());
         let app = Arc::new(crate::app::AppState::new(sink.clone()));
+        let app_control: Arc<crate::app_control::hub::Hub> = Arc::default();
+        app.attach_control(app_control.clone());
         Self {
             shared: Arc::new(Shared {
                 version: version.into(),
@@ -151,10 +153,15 @@ impl Backend {
                 workshop_background: Default::default(),
                 workshop_staging_progress: Default::default(),
                 workshop_optimizer_background: Arc::default(),
-                app_control: Arc::default(),
+                app_control,
                 app,
             }),
         }
+    }
+
+    /// A context for work the shell starts itself (no request id): cancel it through the returned token's owner.
+    pub(crate) fn standalone_context(&self) -> CommandContext {
+        CommandContext { backend: self.clone(), request_id: None, token: CancelToken::new() }
     }
 
     pub fn version(&self) -> &str {

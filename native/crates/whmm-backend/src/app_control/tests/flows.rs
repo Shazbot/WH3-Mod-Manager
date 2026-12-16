@@ -242,28 +242,27 @@ impl Env for FakeEnv {
         })
     }
 
+    async fn after_game_exit(&self) -> Result<(), String> {
+        let world = self.0.clone();
+        world.calls.lock().unwrap().after_exit.push(world.at());
+        let process = &world.case["process"];
+        let delay = process["afterGameExitDelayMs"].as_f64().unwrap_or(0.0);
+        let error = match process["afterGameExit"].as_str() {
+            Some("throws") => Some("staging cleanup failed".to_owned()),
+            Some("throws-string") => Some("plain string failure".to_owned()),
+            _ => None,
+        };
+        if delay > 0.0 {
+            world.clock.sleep(delay).await;
+        }
+        error.map_or(Ok(()), Err)
+    }
+
     fn emit(&self, event: Outbound) {
         let world = &self.0;
         match event {
             Outbound::Log { text, detail } => world.logs.lock().unwrap().push((text, detail)),
             Outbound::Forward { request } => world.handle_forward(request),
-            Outbound::AfterGameExit { exit_id } => {
-                world.calls.lock().unwrap().after_exit.push(world.at());
-                let process = &world.case["process"];
-                let delay = process["afterGameExitDelayMs"].as_f64().unwrap_or(0.0);
-                let error = match process["afterGameExit"].as_str() {
-                    Some("throws") => Some("staging cleanup failed".to_owned()),
-                    Some("throws-string") => Some("plain string failure".to_owned()),
-                    _ => None,
-                };
-                let world = world.clone();
-                tokio::spawn(async move {
-                    if delay > 0.0 {
-                        world.clock.sleep(delay).await;
-                    }
-                    world.hub.exit_reply(exit_id, error);
-                });
-            }
         }
     }
 }
@@ -291,19 +290,8 @@ struct Got {
 }
 
 struct Ui {
-    ready_id: Option<u64>,
+    /// The pages the adapter has seen report ready (it only attaches its reset listeners to those).
     known: HashSet<u64>,
-    window: String,
-}
-
-impl Ui {
-    fn ready(&self) -> bool {
-        match self.window.as_str() {
-            "missing" | "destroyed" => false,
-            "otherId" => self.ready_id == Some(99),
-            _ => self.ready_id == Some(1),
-        }
-    }
 }
 
 struct Harness {
@@ -320,9 +308,9 @@ impl Harness {
     fn push_state(&self) {
         let state = &self.state;
         let game = state["game"].as_str().unwrap().to_owned();
-        self.world.hub.set_state(AppState {
+        self.world.hub.apply_app_fields(AppState {
             app_version: "9.9.9-test".to_owned(),
-            ready: self.ui.ready(),
+            ready: false,
             control_enabled: state["controlEnabled"].as_bool().unwrap(),
             process_name: process_name(&game).to_owned(),
             game,
@@ -330,13 +318,6 @@ impl Harness {
             is_game_running: state["isGameRunning"].as_bool().unwrap(),
             enabled_mod_count: state["enabledModCount"].as_u64().unwrap() as u32,
         });
-    }
-
-    /// The adapter recomputes `ready` on window events without touching the rest of the state.
-    fn push_ready(&self) {
-        let mut state = self.world.hub.state();
-        state.ready = self.ui.ready();
-        self.world.hub.set_state(state);
     }
 
     fn conn(&mut self, index: usize) -> &mut Conn {
@@ -391,29 +372,24 @@ impl Harness {
             "socketError" => {}
             "ready" => {
                 self.ui.known.insert(sender);
-                self.ui.ready_id = Some(sender);
-                self.push_ready();
+                // The Electron adapter only reports the main window's page (id 1 here); a report from any other
+                // page leaves the app not ready, as the old per-window check did.
+                if sender == 1 {
+                    self.world.hub.set_ready(sender);
+                } else {
+                    self.world.hub.clear_ready(None);
+                }
             }
             "nav" => {
                 let details = &event["details"];
-                if self.ui.known.contains(&sender)
-                    && details["isMainFrame"] == true
-                    && details["isSameDocument"] == false
-                    && self.ui.ready_id == Some(sender)
-                {
-                    self.ui.ready_id = None;
+                if self.ui.known.contains(&sender) && details["isMainFrame"] == true && details["isSameDocument"] == false {
+                    self.world.hub.clear_ready(Some(sender));
                 }
-                self.push_ready();
             }
             "gone" | "senderDestroyed" => {
-                if self.ui.known.contains(&sender) && self.ui.ready_id == Some(sender) {
-                    self.ui.ready_id = None;
+                if self.ui.known.contains(&sender) {
+                    self.world.hub.clear_ready(Some(sender));
                 }
-                self.push_ready();
-            }
-            "window" => {
-                self.ui.window = event["mode"].as_str().unwrap().to_owned();
-                self.push_ready();
             }
             "state" => {
                 for (key, value) in event["patch"].as_object().unwrap() {
@@ -465,15 +441,16 @@ async fn run_flow(case: &Value, case_raw: &str, extra_advance: Option<f64>) -> G
     let mut harness = Harness {
         world: world.clone(),
         core,
-        ui: Ui { ready_id: None, known: HashSet::new(), window: case["window"].as_str().unwrap_or("present").to_owned() },
+        ui: Ui { known: HashSet::new() },
         state,
         conns: HashMap::new(),
         writes: Arc::default(),
         destroyed: Arc::default(),
     };
-    if harness.state["ready"] == true {
+    // A missing, destroyed or replaced main window is the Electron `destroyed` reset: the page is not ready.
+    if harness.state["ready"] == true && case["window"].as_str().unwrap_or("present") == "present" {
         harness.ui.known.insert(1);
-        harness.ui.ready_id = Some(1);
+        harness.world.hub.set_ready(1);
     }
     harness.push_state();
 

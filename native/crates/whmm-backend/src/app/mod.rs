@@ -379,6 +379,59 @@ impl AppApi<'_> {
         self.state().hooks.done_with(id, result);
     }
 
+    // ---- App control (the host of the CLI/MCP pipe, `app_control/`) ----------------------------------------------------
+
+    /// The user data folder the shell reported at start-up.
+    pub fn user_data_dir(&self) -> Option<String> {
+        self.state().facts().map(|facts| facts.user_data_dir)
+    }
+
+    /// Serves the control pipe or socket until `shutdown` resolves (Tauri; Electron runs the `app_control_serve` command).
+    /// `packaged` is the shell's `app.isPackaged`. Resolves with whether the endpoint was bound.
+    pub async fn app_control_serve(&self, packaged: bool, shutdown: impl std::future::Future<Output = ()>) -> Result<bool, CommandError> {
+        let ctx = self.backend.standalone_context();
+        let token = ctx.clone();
+        let stop = async move {
+            shutdown.await;
+            token.cancel();
+        };
+        crate::app_control::serve(ctx, None, packaged, stop).await
+    }
+
+    /// The main window's renderer reported ready; `source` is the page (Electron `webContents` id, 1 in Tauri).
+    pub fn app_control_ready(&self, source: u64) {
+        self.backend.shared.app_control.set_ready(source);
+    }
+
+    /// Page `source` reloaded, crashed or went: it is not ready until it reports again.
+    pub fn app_control_not_ready(&self, source: u64) -> bool {
+        self.backend.shared.app_control.clear_ready(Some(source))
+    }
+
+    /// An `appControlResponse` of the renderer, as JSON text.
+    pub fn app_control_forward_reply(&self, response_json: &str) -> bool {
+        self.backend.shared.app_control.forward_reply(response_json)
+    }
+
+    /// A shell that cannot start the game (Tauri before the launch is ported): `launch` and `relaunch` fail at once with `message`.
+    pub fn set_game_launch_unsupported(&self, message: &str) {
+        self.backend.shared.app_control.set_launch_unsupported(Some(message.to_owned()));
+    }
+
+    /// The `afterGameExit` hook: the work after a stopped game (Electron: Workshop staging cleanup). Immediate without hooks.
+    /// TypeScript answers `{ "error": message }` when it failed.
+    pub(crate) async fn run_after_game_exit_hook(&self) -> Result<(), String> {
+        let state = self.state();
+        let answer = state.hooks.run_result(&state.sink, "afterGameExit", serde_json::json!({}), hooks::HOOK_TIMEOUT).await;
+        match answer.and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok()) {
+            Some(serde_json::Value::Object(object)) => match object.get("error").and_then(|error| error.as_str()) {
+                Some(message) => Err(message.to_owned()),
+                None => Ok(()),
+            },
+            _ => Ok(()),
+        }
+    }
+
     /// `flushAppConfigWrites` (blocking): waits for the pending config write.
     pub fn flush_config_writes(&self) {
         self.state().config_io.flush(self.state());

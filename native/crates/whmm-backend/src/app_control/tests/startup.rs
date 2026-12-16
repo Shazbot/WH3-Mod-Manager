@@ -38,6 +38,9 @@ impl Env for LogEnv {
     async fn campaign_wait(&self, _: PathBuf, _: f64, _: f64) -> Result<CampaignLoadResult, String> {
         Err("unused".to_owned())
     }
+    async fn after_game_exit(&self) -> Result<(), String> {
+        Ok(())
+    }
     fn emit(&self, event: Outbound) {
         if let Outbound::Log { text, detail } = event {
             self.logs.lock().unwrap().push((text, detail));

@@ -161,6 +161,8 @@ pub(crate) struct AppState {
     started: OnceLock<Instant>,
     pub(crate) config_io: super::config_store::ConfigIo,
     pub(crate) hooks: super::hooks::Hooks,
+    /// The control server's snapshot, refreshed from here on every relevant change.
+    control: OnceLock<Arc<crate::app_control::hub::Hub>>,
     /// The live mod folder watchers.
     pub(crate) watchers: super::watchers::WatcherOwner,
     pub(crate) saves: super::saves::SavesOwner,
@@ -175,6 +177,9 @@ pub(crate) struct AppState {
     /// Workshop metadata waiting to be sent (`setModData` is debounced): the queue and the number of the last addition.
     pub(crate) mod_data: Mutex<(Vec<Json>, u64)>,
 }
+
+/// The mirrored fields the control server's snapshot is built from.
+const CONTROL_FIELDS: [&str; 5] = ["currentGame", "gamesToGameFolderPaths", "isAppControlEnabled", "isWH3Running", "enabledMods"];
 
 fn initial_fields() -> JsonObject {
     let mut folder_paths = JsonObject::new();
@@ -264,6 +269,7 @@ impl AppState {
             started: OnceLock::new(),
             config_io: Default::default(),
             hooks: Default::default(),
+            control: OnceLock::new(),
             watchers: super::watchers::WatcherOwner::new(),
             saves: super::saves::SavesOwner::new(),
             game_logs: Default::default(),
@@ -272,6 +278,40 @@ impl AppState {
             scan_done: Default::default(),
             mod_data: Mutex::new((Vec::new(), 0)),
         }
+    }
+
+    /// Connects the control server's hub (once, when the backend is built) and gives it its first snapshot.
+    pub(crate) fn attach_control(&self, hub: Arc<crate::app_control::hub::Hub>) {
+        if self.control.set(hub).is_ok() {
+            self.refresh_control(&self.lock());
+        }
+    }
+
+    /// Rebuilds the control snapshot from the mirrored fields (everything `status` reports except `ready`).
+    fn refresh_control(&self, inner: &Inner) {
+        let Some(hub) = self.control.get() else { return };
+        let game = inner.fields.get("currentGame").and_then(Json::as_str).unwrap_or_default().to_owned();
+        let game_path = inner
+            .fields
+            .get("gamesToGameFolderPaths")
+            .and_then(|all| all.get(&game))
+            .and_then(|paths| paths.get("gamePath"))
+            .and_then(Json::as_str)
+            .filter(|path| !path.is_empty())
+            .map(std::path::PathBuf::from);
+        hub.apply_app_fields(crate::app_control::hub::AppState {
+            app_version: inner.facts.as_ref().map(|facts| facts.app_version.clone()).unwrap_or_default(),
+            ready: false,
+            control_enabled: matches!(inner.fields.get("isAppControlEnabled"), Some(Json::Bool(true))),
+            process_name: super::games::process_name(&game).unwrap_or_default().to_owned(),
+            game,
+            game_path,
+            is_game_running: matches!(inner.fields.get("isWH3Running"), Some(Json::Bool(true))),
+            enabled_mod_count: match inner.fields.get("enabledMods") {
+                Some(Json::Arr(mods)) => mods.len() as u32,
+                _ => 0,
+            },
+        });
     }
 
     pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
@@ -289,6 +329,9 @@ impl AppState {
             let version = guard.version;
             for key in changes.keys() {
                 guard.field_versions.insert(key.clone(), version);
+            }
+            if CONTROL_FIELDS.iter().any(|key| changes.contains_key(key)) {
+                self.refresh_control(&guard);
             }
             self.sink.emit_state_delta(AppStateDelta { version, changes }.to_json_string());
         }
@@ -366,6 +409,7 @@ impl AppState {
         self.hooks.set_enabled(facts.external_hooks);
         guard.facts = Some(facts);
         guard.version = 1;
+        self.refresh_control(&guard);
         let snapshot = Self::snapshot_of(&guard);
         drop(guard);
         let _ = self.started.set(Instant::now());

@@ -5,7 +5,6 @@ import electronLog from "electron-log/main";
 import { app } from "electron";
 import appData from "./appData";
 import * as nodePath from "node:path";
-import { notifyAppControlStateChanged } from "./appControl/stateChange";
 import i18n from "./configs/i18next.config";
 import { refreshMainLoadOrderRules } from "./mainLoadOrderRules";
 import { applyAppStateDeltaJson, subscribeAppStateMirror } from "./appStateMirror";
@@ -87,7 +86,6 @@ export const onGameRunningChanged = async (
   wasRunning: boolean,
   hooks: Pick<AppStateHooks, "onGameStopped" | "getMainWindow">,
 ) => {
-  notifyAppControlStateChanged();
   optimizerGameRunningChanged(isGameRunning);
   if (appData.isChangingGameProcessPriority && isGameRunning && !wasRunning) {
     console.log("Setting process priority to high...");
@@ -120,9 +118,6 @@ const reactToMirrorChanges: Parameters<typeof subscribeAppStateMirror>[0] = (cha
     changes.allMods
   ) {
     refreshMainLoadOrderRules();
-  }
-  if (changes.currentGame || changes.gamesToGameFolderPaths || changes.isAppControlEnabled !== undefined) {
-    notifyAppControlStateChanged();
   }
   if (changes.currentLanguage) void i18n.changeLanguage(changes.currentLanguage);
 };

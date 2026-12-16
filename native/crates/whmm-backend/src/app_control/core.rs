@@ -27,14 +27,12 @@ pub const POLL_INTERVAL_MS: f64 = 500.0;
 /// D-NUMERIC-EDGE: no request timeout is longer than this (the campaign-load cap).
 pub const MAX_TIMEOUT_SECONDS: f64 = MAX_TIMEOUT_MS / 1000.0;
 
-/// What the server tells the Electron adapter.
+/// What the server tells its host.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outbound {
-    /// Send this request (its `id` is the renderer-side id) to the main window as `appControlRequest`.
+    /// Send this request (its `id` is the renderer-side id) to the main window as `appControlRequest` (`emit_window`).
     Forward { request: Value },
-    /// Run the post-exit work (Workshop staging cleanup), then answer with `app_control_after_game_exit_reply`.
-    AfterGameExit { exit_id: u32 },
-    /// A main.log line: `console.log(text, ...detail)`.
+    /// A main.log line: `text`, then `detail` after a space when present.
     Log { text: String, detail: Option<String> },
 }
 
@@ -51,6 +49,9 @@ pub trait Env: Send + Sync + 'static {
         since_ms: f64,
         timeout_ms: f64,
     ) -> impl Future<Output = Result<CampaignLoadResult, String>> + Send;
+    /// The post-exit work of a stopped game (the `afterGameExit` app hook: Workshop staging cleanup in Electron, nothing
+    /// in Tauri). An error message becomes an `INTERNAL` answer.
+    fn after_game_exit(&self) -> impl Future<Output = Result<(), String>> + Send;
     fn emit(&self, event: Outbound);
 }
 
@@ -174,6 +175,12 @@ impl<E: Env> Core<E> {
             return Ok(self.forward(request).await);
         }
 
+        if method == Some("launch") {
+            // A shell that cannot start the game says so before anything is applied or touched.
+            if let Some(reason) = self.hub.launch_unsupported() {
+                return Ok(failure(id, "LAUNCH_FAILED", &reason));
+            }
+        }
         let Some(guard) = self.hub.try_acquire() else {
             return Ok(failure(id, "CONFLICT", "A game launch or stop is already in progress."));
         };
@@ -236,13 +243,7 @@ impl<E: Env> Core<E> {
     }
 
     async fn after_game_exit(&self) -> Result<(), String> {
-        let (exit_id, reply) = self.hub.register_exit();
-        self.env.emit(Outbound::AfterGameExit { exit_id });
-        match reply.await {
-            Ok(None) => Ok(()),
-            Ok(Some(message)) => Err(message),
-            Err(_) => Err("WHMM is shutting down.".to_owned()),
-        }
+        self.env.after_game_exit().await
     }
 
     /// Force-kills the game like the sidebar's terminate button, then waits until the process is gone, the app has

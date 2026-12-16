@@ -80,6 +80,8 @@ export const WINDOW_CHANNEL_MEMBERS = {
   setOutdatedPackFiles: "setOutdatedPackFiles",
   setCurrentlyReadingMod: "setCurrentlyReadingMod",
   setLastModThatWasRead: "setLastModThatWasRead",
+  // The CLI/MCP control pipe forwards its mod and launch requests here (T2c).
+  onAppControlRequest: "appControlRequest",
 } as const satisfies Partial<Record<WhmmApiMember, string>>;
 
 /** The Rust commands the Tauri build calls for the ported members (`tauriBindings.ts` has them all). */
@@ -123,6 +125,8 @@ export interface TauriAppCommands {
   appGameLogClose(): Promise<unknown>;
   appGameLogStopWatching(): Promise<unknown>;
   appGameLogSearch(request: { query?: string | null; isRegex?: boolean | null; caseSensitive?: boolean | null }): Promise<unknown>;
+  appControlReady(): Promise<unknown>;
+  appControlResponse(responseJson: string): Promise<unknown>;
 }
 
 /** A stand-in for the `ipcRenderer` that Electron's `on` members return. */
@@ -344,6 +348,12 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       ),
     onGameLogListChanged: (callback: () => void) =>
       subscribeChannel("onGameLogListChanged", "gameLogListChanged", () => callback()),
+    // The app control pipe (T2c): requests arrive on `appControlRequest`, the answer goes back as the JSON text the
+    // renderer built (Rust matches it by id and keeps the member order).
+    sendAppControlResponse: send("sendAppControlResponse", (commands, response: unknown) =>
+      commands.appControlResponse(JSON.stringify(response ?? null)),
+    ),
+    sendAppControlReady: send("sendAppControlReady", (commands) => commands.appControlReady()),
     onBackendEvent: (callback: (name: string, payloadJson: string) => void) => {
       const off = deps.subscribeBackendEvents(callback);
       // Electron's remover returns the ipcRenderer (`removeListener`); nobody uses it.

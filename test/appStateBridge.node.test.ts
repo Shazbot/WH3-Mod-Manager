@@ -5,14 +5,9 @@ const gameProcess = vi.hoisted(() => ({
   findGameProcessIds: vi.fn(async () => [1234]),
   setGameProcessPriority: vi.fn(async () => ({ changed: true }) as { changed: boolean; error?: string }),
 }));
-const notify = vi.hoisted(() => vi.fn());
 const optimizer = vi.hoisted(() => vi.fn());
 vi.mock("electron", () => ({ app: { getVersion: () => "0", getPath: () => "" } }));
 vi.mock("../src/utility/gameProcess", () => gameProcess);
-vi.mock("../src/appControl/stateChange", () => ({
-  notifyAppControlStateChanged: notify,
-  addAppStateChangeListener: vi.fn(),
-}));
 vi.mock("../src/workshopModOptimizer/backgroundRuntime", () => ({ optimizerGameRunningChanged: optimizer }));
 vi.mock("../src/backend/main", () => ({
   createMainCommands: vi.fn(),
@@ -85,9 +80,8 @@ describe("game started and stopped (what the poll's change triggers in TypeScrip
     (appData as { isChangingGameProcessPriority: boolean }).isChangingGameProcessPriority = false;
   });
 
-  it("tells app control and the optimizer, and cleans up staging when the game stops", async () => {
+  it("tells the optimizer and cleans up staging when the game stops", async () => {
     await onGameRunningChanged(false, true, hooks);
-    expect(notify).toHaveBeenCalledTimes(1);
     expect(optimizer).toHaveBeenCalledWith(false);
     expect(hooks.onGameStopped).toHaveBeenCalledTimes(1);
     await onGameRunningChanged(true, false, hooks);

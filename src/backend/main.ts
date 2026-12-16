@@ -56,9 +56,6 @@ export const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "workshop_optimizer_run_report",
   "workshop_visual_check_progress",
   "mixer_startpos_progress",
-  "app_control_forward",
-  "app_control_after_game_exit",
-  "app_control_log",
   // The versioned AppState delta for the appData mirror (src/appStateMirror.ts).
   "app_state_delta",
   // Rust asking unported TypeScript to do its part of a game switch (src/appStateBridge.ts).

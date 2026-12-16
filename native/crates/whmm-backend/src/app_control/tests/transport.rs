@@ -5,10 +5,12 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
+use crate::app::PlatformFacts;
 use crate::backend::Backend;
 use crate::events::EventSink;
 use crate::s24_test_support::TempRoot;
 
+/// Collects what a shell would receive from the window channels (`appControlRequest` arrives under its own name).
 #[derive(Default, Clone)]
 struct Capture(Arc<Mutex<Vec<(String, Value)>>>);
 
@@ -29,15 +31,39 @@ impl Capture {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
     }
+}
 
-    fn logs(&self) -> Vec<(String, Option<String>)> {
-        self.0
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|(name, _)| name == "app_control_log")
-            .map(|(_, p)| (p["text"].as_str().unwrap().to_owned(), p["detail"].as_str().map(str::to_owned)))
-            .collect()
+/// A backend whose app state is initialised under `root/<tag>`, so its log lines land in a file the test reads.
+fn booted(root: &TempRoot, tag: &str, events: &Capture) -> Backend {
+    let backend = Backend::new("test", Arc::new(events.clone()));
+    let user_data = root.join(tag);
+    std::fs::create_dir_all(&user_data).unwrap();
+    backend
+        .app()
+        .state_init(PlatformFacts {
+            is_dev: true,
+            app_version: "1.2.3".to_owned(),
+            user_data_dir: user_data.to_string_lossy().into_owned(),
+            exe_dir: String::new(),
+            start_args: Vec::new(),
+            os_locale: Some("en-US".to_owned()),
+            external_hooks: false,
+        })
+        .unwrap();
+    backend
+}
+
+/// The text of the `[appControl]` lines in the backend's log (one `text detail` per line, timestamps cut).
+fn control_logs(backend: &Backend) -> Vec<String> {
+    let text = std::fs::read_to_string(backend.app().log_path().unwrap()).unwrap_or_default();
+    text.lines().filter_map(|line| line.split_once("] [info] ").map(|(_, rest)| rest.trim().to_owned())).filter(|line| line.starts_with("[appControl]")).collect()
+}
+
+async fn wait_for_log(backend: &Backend, needle: &str) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !control_logs(backend).iter().any(|line| line.contains(needle)) {
+        assert!(Instant::now() < deadline, "no log line with {needle}; got {:?}", control_logs(backend));
+        tokio::time::sleep(Duration::from_millis(5)).await;
     }
 }
 
@@ -99,15 +125,13 @@ async fn requests_round_trip_over_the_real_endpoint() {
     let root = TempRoot::new("transport");
     let endpoint = endpoint_for(&root, "a");
     let events = Capture::default();
-    let backend = Backend::new("test", Arc::new(events.clone()));
-    let state = json!({
-        "appVersion": "1.2.3", "ready": true, "controlEnabled": true, "game": "wh3", "processName": "Warhammer3.exe",
-        "gamePathUnits": null, "isGameRunning": false, "enabledModCount": 2
-    });
-    backend.call("app_control_set_state", &state.to_string(), None).await.unwrap();
+    let backend = booted(&root, "a-data", &events);
+    // The snapshot comes from the app state: the version of the facts, the default game, two enabled mods.
+    backend.app().set_enabled_mods("[{},{}]").unwrap();
+    backend.call("app_control_ready", r#"{"source":1}"#, None).await.unwrap();
 
     let server = serve(&backend, &endpoint, "serve-1").await;
-    events.wait_for("app_control_log", |p| p["text"].as_str().unwrap().contains("Listening on")).await;
+    wait_for_log(&backend, "Listening on").await;
 
     let mut client = connect(&endpoint).await;
     assert_eq!(
@@ -125,10 +149,9 @@ async fn requests_round_trip_over_the_real_endpoint() {
 
     // A mod request goes out as an event, the renderer's reply comes back through the reply command.
     client.write_all(b"{\"v\":1,\"id\":\"lm\",\"method\":\"listMods\"}\n").await.unwrap();
-    let forwarded = events.wait_for("app_control_forward", |_| true).await;
-    assert_eq!(forwarded["requestId"], "serve-1");
-    assert_eq!(forwarded["request"]["method"], "listMods");
-    let renderer_id = forwarded["request"]["id"].as_str().unwrap().to_owned();
+    let forwarded = events.wait_for("appControlRequest", |_| true).await;
+    assert_eq!(forwarded["method"], "listMods");
+    let renderer_id = forwarded["id"].as_str().unwrap().to_owned();
     assert_ne!(renderer_id, "lm");
     // Written by hand: a `json!` value would sort the members, and the reply keeps the renderer's order.
     let reply = format!(r#"{{"response":{{"v":1,"id":"{renderer_id}","ok":true,"result":{{"mods":[]}}}}}}"#);
@@ -139,17 +162,18 @@ async fn requests_round_trip_over_the_real_endpoint() {
     assert_eq!(backend.call("app_control_forward_reply", &reply, None).await.unwrap(), r#"{"matched":false}"#);
 
     // A second server on the same endpoint is refused (D-PIPE-FIRST-INSTANCE / the stale-socket probe).
-    let rival_events = Capture::default();
-    let rival = Backend::new("test", Arc::new(rival_events.clone()));
+    let rival = booted(&root, "a-rival-data", &Capture::default());
     let rival_result = serve(&rival, &endpoint, "serve-2").await.await.unwrap();
     assert_eq!(rival_result, json!({ "listening": false }));
-    let rival_logs = rival_events.logs();
+    let rival_logs = control_logs(&rival);
     assert_eq!(rival_logs.len(), 1, "{rival_logs:?}");
     if cfg!(windows) {
-        assert_eq!(rival_logs[0].0, "[appControl] Control pipe unavailable:");
-        assert_eq!(rival_logs[0].1.as_deref(), Some(format!("listen EADDRINUSE: address already in use {endpoint}").as_str()));
+        assert_eq!(
+            rival_logs[0],
+            format!("[appControl] Control pipe unavailable: listen EADDRINUSE: address already in use {endpoint}")
+        );
     } else {
-        assert_eq!(rival_logs[0].0, "[appControl] Another WHMM instance owns the control socket; control is unavailable.");
+        assert_eq!(rival_logs[0], "[appControl] Another WHMM instance owns the control socket; control is unavailable.");
     }
     // The first server still answers, and its socket was not touched.
     assert!(ask(&mut client, r#"{"v":1,"id":"again","method":"status"}"#).await.contains(r#""id":"again""#));
@@ -169,9 +193,9 @@ async fn a_line_over_the_limit_closes_the_connection_but_not_the_server() {
     let root = TempRoot::new("transport-limit");
     let endpoint = endpoint_for(&root, "b");
     let events = Capture::default();
-    let backend = Backend::new("test", Arc::new(events.clone()));
+    let backend = booted(&root, "b-data", &events);
     let server = serve(&backend, &endpoint, "serve-limit").await;
-    events.wait_for("app_control_log", |p| p["text"].as_str().unwrap().contains("Listening on")).await;
+    wait_for_log(&backend, "Listening on").await;
 
     let mut client = connect(&endpoint).await;
     let _ = client.write_all(&vec![b'a'; 1024 * 1024 + 1]).await;

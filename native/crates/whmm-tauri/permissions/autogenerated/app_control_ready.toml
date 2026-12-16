@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-control-ready"
+description = "Enables the app_control_ready command without any pre-configured scope."
+commands.allow = ["app_control_ready"]
+
+[[permission]]
+identifier = "deny-app-control-ready"
+description = "Denies the app_control_ready command without any pre-configured scope."
+commands.deny = ["app_control_ready"]

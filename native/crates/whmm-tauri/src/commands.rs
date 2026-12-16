@@ -259,6 +259,20 @@ pub async fn app_game_log_close(backend: Backends<'_>) -> Result<whmm_backend::a
     Ok(backend.app().game_log_close())
 }
 
+/// The main window's renderer is ready for the CLI and MCP (`sendAppControlReady`). The one main webview is page 1.
+#[tauri::command]
+#[specta::specta]
+pub fn app_control_ready(backend: Backends<'_>) {
+    backend.app().app_control_ready(crate::MAIN_PAGE_SOURCE);
+}
+
+/// An `appControlResponse` of the renderer: its JSON text, so the member order the CLI sees stays the renderer's.
+#[tauri::command]
+#[specta::specta]
+pub fn app_control_response(backend: Backends<'_>, response_json: String) {
+    backend.app().app_control_forward_reply(&response_json);
+}
+
 /// `gameLogStopWatching`.
 #[tauri::command]
 #[specta::specta]

@@ -335,36 +335,11 @@ export type AppConfigFoldersArgs = {
 	game: string,
 };
 
-/**  The game was stopped on request: run the post-exit work (Workshop staging cleanup) and reply. */
-export type AppControlAfterGameExit = {
-	requestId: string | null,
-	exitId: number,
-};
-
-export type AppControlAfterGameExitReplyArgs = {
-	exitId: number,
-	/**  The message of the error the cleanup threw; absent on success. */
-	error?: string | null,
-};
-
 export type AppControlEmptyResult = Record<string, never>;
-
-/**  Send `request` to the main window as `appControlRequest`; the renderer answers `appControlResponse`. */
-export type AppControlForward = {
-	requestId: string | null,
-	request: unknown,
-};
 
 export type AppControlForwardReplyArgs = {
 	/**  The renderer's `AppControlResponse`, exactly as it sent it. */
 	response: unknown,
-};
-
-export type AppControlInfoFileArgs = {
-	/**  UTF-16 code units of `<userData>/app-control.json`. */
-	pathUnits: number[],
-	/**  `process.execPath`. */
-	exePath: string,
 };
 
 export type AppControlLaunchBeginArgs = {
@@ -377,42 +352,26 @@ export type AppControlLaunchOutcomeArgs = {
 	message?: string | null,
 };
 
-/**  One main.log line: `console.log(text, detail)` (`detail` only when present). */
-export type AppControlLog = {
-	requestId: string | null,
-	text: string,
-	detail?: string | null,
-};
-
 export type AppControlMatched = {
-	/**  Whether the reply matched a pending request. */
+	/**  Whether the call changed anything (a reply matched a pending request, a reset cleared the ready flag...). */
 	matched: boolean,
 };
 
 export type AppControlServeArgs = {
-	/**  `\\.\pipe\wh3mm-control-<user>` or `<runtimeDir>/wh3mm-control-<user>.sock` (`endpoint.ts` stays the one source). */
-	endpoint: string,
-	/**  Packaged builds only: record the app path for the CLI after listening. */
-	infoFile?: AppControlInfoFileArgs | null,
+	/**  The shell's `app.isPackaged`: only then the app path is recorded for the CLI after listening. */
+	packaged?: boolean,
+	/**  Replaces the per-user endpoint name (tests only). */
+	endpoint?: string | null,
 };
 
 export type AppControlServeResult = {
-	/**  False when the endpoint could not be bound (a log event says why). */
+	/**  False when the endpoint could not be bound (the app log says why). */
 	listening: boolean,
 };
 
-export type AppControlSetStateArgs = {
-	appVersion: string,
-	/**  The main window's renderer reported ready and has not navigated or crashed since. */
-	ready: boolean,
-	controlEnabled: boolean,
-	game: string,
-	/**  `gameToProcessName[game]`. */
-	processName: string,
-	/**  UTF-16 units of the current game's folder, or null when it is not set. */
-	gamePathUnits: number[] | null,
-	isGameRunning: boolean,
-	enabledModCount: number,
+export type AppControlSourceArgs = {
+	/**  The page: the Electron `webContents` id, 1 in Tauri. */
+	source: number | null,
 };
 
 export type AppCustomizableModsArgs = {
@@ -6221,12 +6180,12 @@ export const COMMAND_NAMES = [
   "app_close_watchers",
   "app_compare_files",
   "app_config_game_folders",
-  "app_control_after_game_exit_reply",
   "app_control_forward_reply",
   "app_control_launch_begin",
   "app_control_launch_outcome",
+  "app_control_not_ready",
+  "app_control_ready",
   "app_control_serve",
-  "app_control_set_state",
   "app_custom_mod_folder_statuses",
   "app_diagnostic_path",
   "app_discover_game_folders",
@@ -6517,12 +6476,12 @@ export interface Commands {
   appCloseWatchers(args: AppNoArgs, requestId?: string): Promise<null>;
   appCompareFiles(args: AppCompareFilesArgs, requestId?: string): Promise<FilesComparison>;
   appConfigGameFolders(args: AppConfigFoldersArgs, requestId?: string): Promise<string | null>;
-  appControlAfterGameExitReply(args: AppControlAfterGameExitReplyArgs, requestId?: string): Promise<AppControlMatched>;
   appControlForwardReply(args: AppControlForwardReplyArgs, requestId?: string): Promise<AppControlMatched>;
   appControlLaunchBegin(args: AppControlLaunchBeginArgs, requestId?: string): Promise<AppControlEmptyResult>;
   appControlLaunchOutcome(args: AppControlLaunchOutcomeArgs, requestId?: string): Promise<AppControlMatched>;
+  appControlNotReady(args: AppControlSourceArgs, requestId?: string): Promise<AppControlMatched>;
+  appControlReady(args: AppControlSourceArgs, requestId?: string): Promise<AppControlEmptyResult>;
   appControlServe(args: AppControlServeArgs, requestId?: string): Promise<AppControlServeResult>;
-  appControlSetState(args: AppControlSetStateArgs, requestId?: string): Promise<AppControlEmptyResult>;
   appCustomModFolderStatuses(args: AppPathsArgs, requestId?: string): Promise<string>;
   appDiagnosticPath(args: AppDiagnosticPathArgs, requestId?: string): Promise<AppDiagnosticPath>;
   appDiscoverGameFolders(args: AppGameArgs, requestId?: string): Promise<string>;
@@ -6810,18 +6769,18 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_compare_files", JSON.stringify(args), requestId)) as FilesComparison,
   appConfigGameFolders: async (args, requestId) =>
     JSON.parse(await transport("app_config_game_folders", JSON.stringify(args), requestId)) as string | null,
-  appControlAfterGameExitReply: async (args, requestId) =>
-    JSON.parse(await transport("app_control_after_game_exit_reply", JSON.stringify(args), requestId)) as AppControlMatched,
   appControlForwardReply: async (args, requestId) =>
     JSON.parse(await transport("app_control_forward_reply", JSON.stringify(args), requestId)) as AppControlMatched,
   appControlLaunchBegin: async (args, requestId) =>
     JSON.parse(await transport("app_control_launch_begin", JSON.stringify(args), requestId)) as AppControlEmptyResult,
   appControlLaunchOutcome: async (args, requestId) =>
     JSON.parse(await transport("app_control_launch_outcome", JSON.stringify(args), requestId)) as AppControlMatched,
+  appControlNotReady: async (args, requestId) =>
+    JSON.parse(await transport("app_control_not_ready", JSON.stringify(args), requestId)) as AppControlMatched,
+  appControlReady: async (args, requestId) =>
+    JSON.parse(await transport("app_control_ready", JSON.stringify(args), requestId)) as AppControlEmptyResult,
   appControlServe: async (args, requestId) =>
     JSON.parse(await transport("app_control_serve", JSON.stringify(args), requestId)) as AppControlServeResult,
-  appControlSetState: async (args, requestId) =>
-    JSON.parse(await transport("app_control_set_state", JSON.stringify(args), requestId)) as AppControlEmptyResult,
   appCustomModFolderStatuses: async (args, requestId) =>
     JSON.parse(await transport("app_custom_mod_folder_statuses", JSON.stringify(args), requestId)) as string,
   appDiagnosticPath: async (args, requestId) =>
@@ -7380,9 +7339,6 @@ export const createBufferCommands = (transport: BufferCommandTransport): BufferC
 });
 
 export const EVENT_NAMES = [
-  "app_control_after_game_exit",
-  "app_control_forward",
-  "app_control_log",
   "asset_host_decision_cancelled",
   "asset_host_decision_request",
   "asset_host_line",
@@ -7421,9 +7377,6 @@ export const EVENT_NAMES = [
 ] as const;
 
 export interface BackendEvents {
-  app_control_after_game_exit: AppControlAfterGameExit;
-  app_control_forward: AppControlForward;
-  app_control_log: AppControlLog;
   asset_host_decision_cancelled: AssetHostDecisionCancelled;
   asset_host_decision_request: AssetHostDecisionRequest;
   asset_host_line: AssetHostLine;

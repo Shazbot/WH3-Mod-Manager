@@ -326,7 +326,6 @@ import {
   writeModListFile,
 } from "./utility/gameLaunch";
 import { beginGameLaunch } from "./appControl/launchOutcome";
-import { notifyAppControlStateChanged } from "./appControl/stateChange";
 import type { InspectIdentity, NativePatchesAttempt, NativePatchesSkipped } from "./backend/bindings";
 import { buildNativePatchLaunchPlan, readNativePatchPackEntry, type NativePatchPack } from "./nativePatches/planner";
 import type { NativePatchFlowRuntimeContribution } from "./nativePatches/flowTemplate";
@@ -2081,6 +2080,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
   });
   setAppHookHandlers({
+    // The headless `game stop` waits for this: the Workshop staging cleanup after the game exited. A failure goes back to
+    // Rust as `{ error }` and becomes the request's INTERNAL answer.
+    afterGameExit: async () => {
+      try {
+        await cleanupWorkshopStagingAfterGameExit();
+        return undefined;
+      } catch (error) {
+        return { error: error instanceof Error ? error.message : String(error) };
+      }
+    },
     closeHandles: () => {
       // Readers hold an open handle and only check the pack and schema when they open, so drop them here: coming back to
       // this game later should revalidate rather than serve what was true before.
@@ -2109,7 +2118,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         optimizerGameChanged();
         return;
       }
-      notifyAppControlStateChanged();
       if (!schemaOnly) {
         optimizerGameChanged();
         refreshMainLoadOrderRules();
@@ -6960,7 +6968,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     console.log("ON requestOpenSkillsWindow");
     const enabledMods = mods.filter((mod) => mod.isEnabled);
     await createMainCommands().appSetEnabledMods({ json: JSON.stringify(enabledMods) });
-    notifyAppControlStateChanged();
     if (windows.skillsWindow) {
       windows.skillsWindow.focus();
       return;
@@ -6984,7 +6991,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.on("requestSkillsData", (event, mods: Mod[]) => {
     console.log("ON requestSkillsData");
     void createMainCommands().appSetEnabledMods({ json: JSON.stringify(mods.filter((mod) => mod.isEnabled)) });
-    notifyAppControlStateChanged();
     getSkillsData(mods.filter((mod) => mod.isEnabled)).catch((error) => console.log("getSkillsData failed:", error));
   });
   ipcMain.on("requestOpenTechTreesWindow", () => {

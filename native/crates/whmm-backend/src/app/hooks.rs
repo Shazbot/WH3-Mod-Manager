@@ -11,7 +11,7 @@ use tokio::sync::oneshot;
 use crate::events::EventSink;
 
 /// A hook that never answers must not hang a game switch forever.
-const HOOK_TIMEOUT: Duration = Duration::from_secs(900);
+pub(crate) const HOOK_TIMEOUT: Duration = Duration::from_secs(900);
 
 #[derive(Default)]
 pub(crate) struct Hooks {

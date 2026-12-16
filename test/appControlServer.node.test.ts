@@ -3,19 +3,15 @@ import * as net from "node:net";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import appData from "../src/appData";
-import { setAppStateMirrorForTest } from "../src/appStateMirror";
 import { beginGameLaunch } from "../src/appControl/launchOutcome";
 import { type AppControlRequest, type AppControlResponse } from "../src/appControl/protocol";
 import { startAppControlServer } from "../src/appControl/server";
-import { notifyAppControlStateChanged } from "../src/appControl/stateChange";
 import { getNativeBinding } from "../src/native/loader";
-import { writableAppData } from "./helpers/writableAppData";
 
-import { asWritable } from "./helpers/writableAppData";
-// Adapter test: the real Rust server (through the native addon) with a fake Electron. The protocol gates, stop and
-// launch waits and transport are replayed in `native/crates/whmm-backend/src/app_control/tests/`.
+// Adapter test: the real Rust host (through the native addon, booted app state) with a fake Electron. The protocol
+// gates, stop and launch waits and transport are replayed in `native/crates/whmm-backend/src/app_control/tests/`.
 const electron = vi.hoisted(() => {
+  process.env.WHMM_TEST_STATE = "1";
   const handlers = new Map<string, (...args: unknown[]) => void>();
   const quitHandlers: Array<(event: { preventDefault: () => void }) => void> = [];
   return {
@@ -37,14 +33,24 @@ const electron = vi.hoisted(() => {
 const endpoint = vi.hoisted(() => `\\\\.\\pipe\\whmm-app-control-test-${process.pid}-${Date.now()}`);
 
 vi.mock("electron", () => electron.module);
-vi.mock("../src/appControl/endpoint", async () => {
+// The test serves on its own endpoint, never the per-user one a running WHMM may own.
+vi.mock("../src/backend/main", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../src/backend/main")>();
   const nodeOs = await import("node:os");
   const nodePath = await import("node:path");
+  const own =
+    process.platform === "win32"
+      ? endpoint
+      : nodePath.join(nodeOs.tmpdir(), `whmm-app-control-test-${process.pid}.sock`);
   return {
-    appControlEndpoint: () =>
-      process.platform === "win32"
-        ? endpoint
-        : nodePath.join(nodeOs.tmpdir(), `whmm-app-control-test-${process.pid}.sock`),
+    ...original,
+    createMainCommands: () => {
+      const commands = original.createMainCommands();
+      return {
+        ...commands,
+        appControlServe: (args: object, id?: string) => commands.appControlServe({ ...args, endpoint: own }, id),
+      };
+    },
   };
 });
 
@@ -53,7 +59,6 @@ const endpointPath = () =>
 
 const rendererRequests: AppControlRequest[] = [];
 let rendererReply: (request: AppControlRequest) => Omit<AppControlResponse, "v" | "id">;
-const afterGameExit = vi.fn(async () => undefined);
 const senderListeners = new Map<string, (details?: unknown) => void>();
 
 /** Stands in for the main window: records forwarded requests and answers them like the renderer. */
@@ -61,7 +66,9 @@ const fakeWindow = {
   isDestroyed: () => false,
   webContents: {
     id: 1,
-    send: (_channel: string, request: AppControlRequest) => {
+    isDestroyed: () => false,
+    send: (channel: string, request: AppControlRequest) => {
+      if (channel !== "appControlRequest") return;
       rendererRequests.push(request);
       const reply = rendererReply(request);
       setImmediate(() => electron.handlers.get("appControlResponse")!({}, { v: 1, id: request.id, ...reply }));
@@ -85,8 +92,10 @@ const send = (method: string, params: unknown) =>
   });
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 100));
-const pushState = async () => {
-  notifyAppControlStateChanged();
+/** Sets mirrored fields of the Rust app state (what the poll, the config and the skills windows do in the app). */
+const setFields = async (fields: Record<string, unknown>) => {
+  const { createMainCommands } = await import("../src/backend/main");
+  await createMainCommands().appTestBoot({ userDataDir: userData, fieldsJson: JSON.stringify(fields) });
   await settle();
 };
 const reportReady = async () => {
@@ -94,18 +103,19 @@ const reportReady = async () => {
   electron.handlers.get("appControlReady")!({ sender: { id: 1, on: listen, once: listen } });
   await settle();
 };
+const userData = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-app-control-userdata-"));
 
 describe.skipIf(!getNativeBinding())("app control server adapter", () => {
   beforeAll(async () => {
-    startAppControlServer(() => fakeWindow as never, afterGameExit);
+    const { windows } = await import("../src/mainWindows");
+    windows.mainWindow = fakeWindow as never;
+    await setFields({});
+    startAppControlServer(() => fakeWindow as never);
     await reportReady();
   });
 
   beforeEach(async () => {
     rendererRequests.length = 0;
-    writableAppData().isAppControlEnabled = true;
-    setAppStateMirrorForTest({ isWH3Running: false });
-    asWritable(appData).enabledMods = [];
     rendererReply = (request) => {
       const params = request.params as { validateOnly?: boolean };
       // A real launch makes the startGame handler report its outcome.
@@ -113,22 +123,21 @@ describe.skipIf(!getNativeBinding())("app control server adapter", () => {
         setTimeout(() => beginGameLaunch()({ started: true }), 10);
       return { ok: true, result: { game: "wh3", enabledMods: [] } };
     };
-    await pushState();
+    await setFields({ isAppControlEnabled: true, isWH3Running: false, enabledMods: [] });
   });
 
   afterAll(() => {
     electron.quitHandlers.forEach((handler) => handler({ preventDefault: () => undefined }));
     if (process.platform !== "win32") fs.rmSync(endpointPath(), { force: true });
+    fs.rmSync(userData, { recursive: true, force: true });
   });
 
-  it("reports the state the adapter pushed", async () => {
-    setAppStateMirrorForTest({ isWH3Running: true });
-    asWritable(appData).enabledMods = [{ name: "a.pack" }, { name: "b.pack" }] as never;
-    await pushState();
+  it("reports the state Rust holds", async () => {
+    await setFields({ isWH3Running: true, enabledMods: [{ name: "a.pack" }, { name: "b.pack" }] });
     expect(await send("status", {})).toMatchObject({
       ok: true,
       result: {
-        appVersion: "test-version",
+        appVersion: "0.0.0-test",
         ready: true,
         controlEnabled: true,
         isGameRunning: true,
@@ -150,8 +159,7 @@ describe.skipIf(!getNativeBinding())("app control server adapter", () => {
   });
 
   it("answers DISABLED once the control switch is off", async () => {
-    writableAppData().isAppControlEnabled = false;
-    await pushState();
+    await setFields({ isAppControlEnabled: false });
     expect(await send("listMods", {})).toMatchObject({ ok: false, error: { code: "DISABLED" } });
   });
 
@@ -174,8 +182,7 @@ describe.skipIf(!getNativeBinding())("app control server adapter", () => {
   });
 
   it("refuses to launch over a running game unless asked to restart", async () => {
-    setAppStateMirrorForTest({ isWH3Running: true });
-    await pushState();
+    await setFields({ isWH3Running: true });
     expect(await send("launch", {})).toMatchObject({ ok: false, error: { code: "CONFLICT" } });
     expect(rendererRequests).toHaveLength(0);
   });

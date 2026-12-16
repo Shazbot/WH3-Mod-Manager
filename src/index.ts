@@ -598,7 +598,7 @@ exec ${quoteForShell(process.execPath)}
     });
 
     createWindow();
-    startAppControlServer(() => windows.mainWindow, cleanupWorkshopStagingAfterGameExit);
+    startAppControlServer(() => windows.mainWindow);
 
     // Applied updates clean up after themselves, so this is for the ones that did not get that far:
     // cancelled updates, failed copies, and folders left by versions that shipped before the helper
