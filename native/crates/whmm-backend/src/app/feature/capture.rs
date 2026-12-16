@@ -130,7 +130,7 @@ impl RequestGeneration {
     }
 }
 
-fn folder_of(inner: &Inner, game: &str) -> Option<String> {
+pub(super) fn folder_of(inner: &Inner, game: &str) -> Option<String> {
     inner
         .fields
         .get("gamesToGameFolderPaths")
@@ -141,7 +141,7 @@ fn folder_of(inner: &Inner, game: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-fn game_of(inner: &Inner) -> String {
+pub(super) fn game_of(inner: &Inner) -> String {
     inner.fields.get("currentGame").and_then(Json::as_str).unwrap_or("wh3").to_owned()
 }
 

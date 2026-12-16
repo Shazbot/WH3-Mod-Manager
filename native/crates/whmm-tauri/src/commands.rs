@@ -319,6 +319,118 @@ pub async fn app_select_game_folder(
     Ok(())
 }
 
+// ---- The Unit Viewer and Visuals (T3c): each member answers the final JSON text of the shared `AppApi` method -----------
+// The mods arrive sorted (`sortByNameAndLoadOrder`, by the shim).
+
+/// `getVisualsUnitsData`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_visuals_units_data(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> Result<String, String> {
+    Ok(backend.app().visuals_units_data_text(mods).await)
+}
+
+/// `getVisualsUnitParts`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_visuals_unit_parts(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> Result<String, String> {
+    Ok(backend.app().unit_viewer_parts_text(mods).await)
+}
+
+/// `getUnitViewerCatalog`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_unit_viewer_catalog(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> Result<String, String> {
+    Ok(backend.app().unit_viewer_catalog_text(mods).await)
+}
+
+/// `getUnitViewerDetails`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_unit_viewer_details(backend: Backends<'_>, session_id: String, unit_key: String) -> Result<String, String> {
+    Ok(backend.app().unit_viewer_details_text(&session_id, &unit_key).await)
+}
+
+/// `getUnitViewerAnimationBinClips` (`profile` defaults to `ground`).
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_unit_viewer_animation_bin_clips(
+    backend: Backends<'_>,
+    session_id: String,
+    table_name: String,
+    profile: Option<String>,
+) -> Result<String, String> {
+    Ok(backend.app().unit_viewer_bin_clips_text(&session_id, &table_name, profile.map(serde_json::Value::from)).await)
+}
+
+/// `getUnitViewerSkeletonAnim`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_unit_viewer_skeleton_anim(backend: Backends<'_>, session_id: String, asset_path: String) -> Result<String, String> {
+    Ok(backend.app().unit_viewer_skeleton_anim_text(&session_id, &asset_path).await)
+}
+
+/// `getUnitViewerVariantMeshCatalog`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_unit_viewer_variant_mesh_catalog(backend: Backends<'_>, session_id: String, asset_path: String) -> Result<String, String> {
+    Ok(backend.app().unit_viewer_vmd_catalog_text(&session_id, &asset_path).await)
+}
+
+/// `getVisualsVariantMeshCatalog`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_visuals_variant_mesh_catalog(backend: Backends<'_>, session_id: String, asset_path: String) -> Result<String, String> {
+    Ok(backend.app().visuals_vmd_catalog_text(&session_id, &asset_path).await)
+}
+
+/// `prewarmUnitViewerAssets`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_prewarm_unit_viewer_assets(backend: Backends<'_>, session_id: String, asset_paths: Vec<String>) -> Result<String, String> {
+    Ok(backend.app().unit_viewer_prewarm_text(&session_id, asset_paths).await)
+}
+
+/// `readVariantMeshDefinition`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_read_variant_mesh_definition(backend: Backends<'_>, session_id: String, file_name: String) -> Result<String, String> {
+    Ok(backend.app().visuals_read_vmd_text(&session_id, &file_name).await)
+}
+
+/// `searchVisualsFiles` (`offset` defaults to 0, `limit` to 1000).
+#[tauri::command]
+#[specta::specta]
+pub async fn app_search_visuals_files(
+    backend: Backends<'_>,
+    session_id: String,
+    query: String,
+    offset: Option<f64>,
+    limit: Option<f64>,
+) -> Result<String, String> {
+    let value = |number: Option<f64>| number.map(|number| serde_json::json!(number));
+    Ok(backend.app().visuals_search_text(&session_id, &query, value(offset), value(limit)).await)
+}
+
+/// `openInAssetEditor`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_open_in_asset_editor(
+    backend: Backends<'_>,
+    session_id: String,
+    pack_internal_path: String,
+    mode: String,
+    preferred_pack_path: Option<String>,
+) -> Result<String, String> {
+    Ok(backend.app().open_in_asset_editor_text(&session_id, &pack_internal_path, &mode, preferred_pack_path.as_deref()).await)
+}
+
+/// `extractVisualsFilesToDirectory` (the folder was picked by `selectDirectory`).
+#[tauri::command]
+#[specta::specta]
+pub async fn app_extract_visuals_files_to_directory(backend: Backends<'_>, args: whmm_backend::app::feature::ExtractArgs) -> Result<String, String> {
+    Ok(backend.app().visuals_extract_text(args).await)
+}
+
 /// Process-wide smoke state. `path` is the `WHMM_TAURI_SMOKE` result file.
 pub struct SmokeState {
     path: Option<PathBuf>,

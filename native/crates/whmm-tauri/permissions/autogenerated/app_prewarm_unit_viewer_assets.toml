@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-prewarm-unit-viewer-assets"
+description = "Enables the app_prewarm_unit_viewer_assets command without any pre-configured scope."
+commands.allow = ["app_prewarm_unit_viewer_assets"]
+
+[[permission]]
+identifier = "deny-app-prewarm-unit-viewer-assets"
+description = "Denies the app_prewarm_unit_viewer_assets command without any pre-configured scope."
+commands.deny = ["app_prewarm_unit_viewer_assets"]

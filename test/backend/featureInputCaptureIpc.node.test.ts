@@ -467,20 +467,20 @@ const modOf = (dir: string, name: string, loadOrder: number) =>
   ({ name, path: path.join(dir, name), loadOrder, isEnabled: true, lastChangedLocal: loadOrder }) as Mod;
 
 interface Case {
-  feature: Feature;
+  feature: Exclude<Feature, "unitViewer">;
   /** Asks for the finished model first (a `cacheOnly` build). */
   quick: boolean;
 }
 const cases: Case[] = [
   { feature: "skills", quick: false },
   { feature: "tech", quick: false },
-  { feature: "unitViewer", quick: true },
+  // The Unit Viewer's handle host is Rust's since T3c: these four scenarios are the `uv_tests.rs` tests
+  // `a_capture_stays_one_games_state_*`, `a_call_waiting_in_the_queue_*`, `a_disk_model_hit_*` and `a_degraded_handle_*`.
   { feature: "buildings", quick: true },
   { feature: "ancillaries", quick: true },
 ];
-const handlerOf: Record<Exclude<Feature, "skills">, string> = {
+const handlerOf: Record<Exclude<Feature, "skills" | "unitViewer">, string> = {
   tech: "getTechnologyNodeSets",
-  unitViewer: "getVisualsUnitParts",
   buildings: "getBuildingsCaiRows",
   ancillaries: "getAncillariesDetail",
 };
@@ -493,7 +493,7 @@ const startFeature = (fake: Fake, c: Case, mods: Mod[], appData: typeof import("
     state.listeners.get("requestSkillsData")!(state.event, mods);
     return vi.waitFor(() => expect(fake.trees).toBeGreaterThanOrEqual(target), { timeout: 30_000 });
   }
-  const args = { tech: [], unitViewer: [mods], buildings: [mods, "chain"], ancillaries: [mods, "item"] }[c.feature];
+  const args = { tech: [], buildings: [mods, "chain"], ancillaries: [mods, "item"] }[c.feature];
   return Promise.resolve(state.handlers.get(handlerOf[c.feature])!(state.event, ...args));
 };
 

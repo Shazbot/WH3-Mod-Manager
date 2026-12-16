@@ -128,7 +128,6 @@ const GOLDEN_PATH = path.resolve(__dirname, "../fixtures/unitViewerAssetsSynthet
 const ROOT = path.join(os.tmpdir(), "s18-0", `golden-${process.pid}`);
 const driverState = state as DriverState;
 
-const EXPIRED = "Unit Viewer session expired";
 const enc = encodeURIComponent;
 
 // ---- helpers -------------------------------------------------------------------------------------------------------
@@ -718,15 +717,15 @@ describe.skipIf(!OFF)("Unit Viewer assets with WHMM_NATIVE=off", () => {
     const catalogAnswer = parseAnswer(await loaded.call("getUnitViewerCatalog", []));
     expect(catalogAnswer.success).toBe(false);
     expect(catalogAnswer.error).toMatch(/native addon/i);
-    // without a session the other endpoints answer as for an expired one, and the protocol answers 404
-    expect(parseAnswer(await loaded.call("getUnitViewerDetails", "none", "u_inf"))).toEqual({
-      success: false,
-      error: EXPIRED,
-    });
-    expect(parseAnswer(await loaded.call("prewarmUnitViewerAssets", "none", []))).toEqual({
-      success: false,
-      error: EXPIRED,
-    });
+    // Since T3c the sessions live in Rust: without the addon the other endpoints answer the native-addon error too, and the
+    // protocol still answers 404.
+    for (const answer of [
+      parseAnswer(await loaded.call("getUnitViewerDetails", "none", "u_inf")),
+      parseAnswer(await loaded.call("prewarmUnitViewerAssets", "none", [])),
+    ]) {
+      expect(answer.success).toBe(false);
+      expect(answer.error).toMatch(/native addon/i);
+    }
     expect((await loaded.fetchProtocol(unitAssetUrl("none", `${G}icon_all.png`))).status).toBe(404);
     fs.rmSync(ROOT, { recursive: true, force: true });
   }, 120_000);

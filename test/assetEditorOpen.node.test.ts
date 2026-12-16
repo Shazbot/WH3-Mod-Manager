@@ -1,6 +1,6 @@
-// S19-2: `openInAssetEditor` is a one-line adapter over the Rust `asset_editor_open` command (the pipe client, the
-// resolve and the ENOENT hint moved to Rust in S19-1; its fixture tests live there). Here the real handler of
-// `registerIpcMainListeners` runs against a mocked backend command: it must call `asset_editor_open` with the
+// S19-2, T3c: `openInAssetEditor` is a one-line adapter over the Rust `app_open_in_asset_editor` command (the pipe client, the
+// resolve and the ENOENT hint moved to Rust in S19-1; its fixture tests live there; the app method wraps `asset_editor_open`).
+// Here the real handler of `registerIpcMainListeners` runs against a mocked backend command: it must call it with the
 // handler's arguments and return the Rust result unchanged, for every case of test/fixtures/assetEditorOpenCases.json.
 // Two real-addon smoke calls stop before the pipe (a bad mode, an unknown session). No call that could reach the real
 // `TheAssetEditor.Ipc` pipe is ever made.
@@ -91,17 +91,23 @@ vi.mock("electron-log/main", () => {
 });
 vi.mock("../src/backend/main", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/backend/main")>();
+  const { createBackendCommands } = await import("../src/backend/client");
+  const getMainBackend = () =>
+    fake.real
+      ? actual.getMainBackend()
+      : {
+          command: fake.command,
+          commandWithBuffers: async () => ({ json: "{}", buffers: [] }),
+          commandNames: () => [],
+          cancel: () => undefined,
+        };
   return {
     ...actual,
-    getMainBackend: () =>
-      fake.real
-        ? actual.getMainBackend()
-        : {
-            command: fake.command,
-            commandWithBuffers: async () => ({ json: "{}", buffers: [] }),
-            commandNames: () => [],
-            cancel: () => undefined,
-          },
+    getMainBackend,
+    createMainCommands: () =>
+      createBackendCommands(async (name, argsJson, requestId) =>
+        getMainBackend().command(name, argsJson, requestId ?? null),
+      ),
   };
 });
 
@@ -144,7 +150,7 @@ describe("openInAssetEditor adapter", () => {
     const result = await loaded.call("openInAssetEditor", sessionId, packInternalPath, "existing", preferredPackPath);
     expect(fake.command).toHaveBeenCalledTimes(1);
     const [name, argsJson, requestId] = fake.command.mock.calls[0];
-    expect(name).toBe("asset_editor_open");
+    expect(name).toBe("app_open_in_asset_editor");
     expect(JSON.parse(argsJson)).toEqual({
       sessionId,
       packInternalPath,

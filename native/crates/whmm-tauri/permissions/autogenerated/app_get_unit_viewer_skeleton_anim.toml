@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-get-unit-viewer-skeleton-anim"
+description = "Enables the app_get_unit_viewer_skeleton_anim command without any pre-configured scope."
+commands.allow = ["app_get_unit_viewer_skeleton_anim"]
+
+[[permission]]
+identifier = "deny-app-get-unit-viewer-skeleton-anim"
+description = "Denies the app_get_unit_viewer_skeleton_anim command without any pre-configured scope."
+commands.deny = ["app_get_unit_viewer_skeleton_anim"]

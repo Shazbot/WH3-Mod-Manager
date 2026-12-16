@@ -52,6 +52,9 @@ export const makeMod = (modPath: string, loadOrder?: number): Mod => {
 
 /** Handlers that answer the backend's JSON text on success; the preload wrapper parses them. */
 const PARSED_BY_PRELOAD: ReadonlySet<string> = new Set([
+  "getVisualsUnitsData",
+  "getVisualsUnitParts",
+  "getUnitViewerCatalog",
   "searchVisualsFiles",
   "getVisualsVariantMeshCatalog",
   "getUnitViewerVariantMeshCatalog",
@@ -59,6 +62,8 @@ const PARSED_BY_PRELOAD: ReadonlySet<string> = new Set([
 
 export interface Loaded {
   call: (channel: string, ...args: unknown[]) => Promise<any>;
+  /** The handler's answer as the main process gives it (the preload has not parsed it). */
+  raw: (channel: string, ...args: unknown[]) => Promise<unknown>;
   /** Requests a `whmm://` URL through the protocol handler the app registered. */
   fetchProtocol: (url: string) => Promise<Response>;
   appData: any;
@@ -108,6 +113,11 @@ export const loadFresh = async (state: DriverState, options: LoadOptions): Promi
   const protocolHandler = state.protocolHandler as DriverState["protocolHandler"];
   return {
     appData,
+    raw: async (channel, ...args) => {
+      const handler = handlers.get(channel);
+      if (!handler) throw new Error(`no handler for ${channel}`);
+      return handler(event, ...args);
+    },
     call: async (channel, ...args) => {
       const handler = handlers.get(channel);
       if (!handler) throw new Error(`no handler for ${channel}`);

@@ -12,18 +12,24 @@ pub mod assets;
 pub(crate) mod capture;
 pub(crate) mod commands;
 pub(crate) mod confirm;
+pub(crate) mod env;
+pub(crate) mod handles;
 pub(crate) mod icons;
 pub(crate) mod inputs;
 pub(crate) mod tables;
+pub(crate) mod unit_viewer;
+pub(crate) mod visuals;
 
 #[cfg(test)]
 mod asset_tests;
 #[cfg(test)]
 mod feature_tests;
+#[cfg(test)]
+mod uv_tests;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, OnceLock, Weak};
 
 use super::AppApi;
 use crate::backend::CancelToken;
@@ -32,6 +38,7 @@ pub use capture::{Feature, FeatureCapture, FeatureCaptureArgs, IndexRequest, Mod
 use capture::RequestGeneration;
 use confirm::Confirmed;
 pub use confirm::IndexResolution;
+pub use visuals::ExtractArgs;
 use inputs::RealOps;
 pub use inputs::{PreparedFeature, PreparedInputs};
 
@@ -55,6 +62,12 @@ pub(crate) struct FeatureHost {
     next_inflight: AtomicU64,
     /// The icons the `whmm://icon` host serves, and their generation (T3b).
     pub(crate) icons: icons::IconRegistry,
+    /// The handle of the Unit Viewer model (T3c); a game switch drops it.
+    pub(crate) unit_viewer: handles::HandleHost<unit_viewer::UnitViewerHandle>,
+    /// The Visuals sessions whose skipped packs were already logged (the first search builds the file list).
+    diagnosed: Mutex<HashSet<String>>,
+    /// The sessions of the backend a game switch resets (set once by `Backend`).
+    sessions: OnceLock<Weak<crate::backend::Shared>>,
 }
 
 /// Removes a registered in-flight ensure when the work ends, however it ends.
@@ -87,11 +100,39 @@ impl FeatureHost {
     /// generation only on a newer call or a cancel).
     pub(crate) fn close_handles(&self) {
         self.invalidate_cache_generation();
+        // Every registered icon belongs to the game being left, and the features that registered them register again when
+        // they rebuild for the new one; a handle holding a generation the clear dropped would hand out dead icon URLs.
+        self.icons.clear();
+        self.unit_viewer.clear();
         let tokens: Vec<CancelToken> =
             self.inflight.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).values().cloned().collect();
         for token in tokens {
             token.cancel();
         }
+    }
+
+    /// `resetSessions` (only when the game or its data folder changed): the Visuals, hover preview and Unit Viewer helper
+    /// sessions read the game's packs.
+    pub(crate) fn reset_sessions(&self) {
+        self.diagnosed.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clear();
+        if let Some(shared) = self.sessions.get().and_then(Weak::upgrade) {
+            shared.visuals_sessions.clear();
+            shared.visuals_dds.clear();
+            shared.uv_helper_sessions.clear();
+        }
+    }
+
+    pub(crate) fn attach_sessions(&self, shared: Weak<crate::backend::Shared>) {
+        let _ = self.sessions.set(shared);
+    }
+
+    /// Whether this is the first time the session's diagnostics are asked for (and records it).
+    pub(crate) fn mark_diagnosed(&self, session_id: &str) -> bool {
+        self.diagnosed.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(session_id.to_owned())
+    }
+
+    pub(crate) fn forget_diagnosed(&self, session_id: &str) {
+        self.diagnosed.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(session_id);
     }
 
     pub(crate) fn register_inflight(&self, token: CancelToken) -> InflightGuard<'_> {
@@ -166,5 +207,89 @@ impl AppApi<'_> {
     /// `prepareFeatureInputs`.
     pub async fn prepare_feature(&self, capture: &FeatureCapture, cache_only: bool) -> Result<PreparedFeature, CommandError> {
         self.state().prepare_feature(&self.real_ops(None), capture, cache_only).await
+    }
+
+    // ---- The Unit Viewer and Visuals members (T3c): each answers the final JSON text -------------------------------
+
+    fn uv_env(&self) -> env::RealEnv {
+        env::RealEnv::new(self.backend)
+    }
+
+    /// `getVisualsUnitParts`.
+    pub async fn unit_viewer_parts_text(&self, mods: Vec<ModArg>) -> String {
+        let env = self.uv_env();
+        unit_viewer::UnitViewer { state: self.state(), env: &env }.parts(mods).await
+    }
+
+    /// `getUnitViewerCatalog`.
+    pub async fn unit_viewer_catalog_text(&self, mods: Vec<ModArg>) -> String {
+        let env = self.uv_env();
+        unit_viewer::UnitViewer { state: self.state(), env: &env }.catalog(mods).await
+    }
+
+    /// `getUnitViewerDetails`.
+    pub async fn unit_viewer_details_text(&self, session_id: &str, unit_key: &str) -> String {
+        let env = self.uv_env();
+        unit_viewer::UnitViewer { state: self.state(), env: &env }.details(session_id, unit_key).await
+    }
+
+    /// `prewarmUnitViewerAssets`.
+    pub async fn unit_viewer_prewarm_text(&self, session_id: &str, paths: Vec<String>) -> String {
+        let env = self.uv_env();
+        unit_viewer::UnitViewer { state: self.state(), env: &env }.prewarm(session_id, paths).await
+    }
+
+    /// `getUnitViewerVariantMeshCatalog`.
+    pub async fn unit_viewer_vmd_catalog_text(&self, session_id: &str, asset_path: &str) -> String {
+        let env = self.uv_env();
+        unit_viewer::UnitViewer { state: self.state(), env: &env }.vmd_catalog(session_id, asset_path).await
+    }
+
+    /// `getUnitViewerAnimationBinClips` (`profile` defaults to `ground`).
+    pub async fn unit_viewer_bin_clips_text(&self, session_id: &str, table_name: &str, profile: Option<serde_json::Value>) -> String {
+        let env = self.uv_env();
+        unit_viewer::UnitViewer { state: self.state(), env: &env }.bin_clips(session_id, table_name, profile.unwrap_or_else(|| serde_json::json!("ground"))).await
+    }
+
+    /// `getUnitViewerSkeletonAnim`.
+    pub async fn unit_viewer_skeleton_anim_text(&self, session_id: &str, asset_path: &str) -> String {
+        let env = self.uv_env();
+        unit_viewer::UnitViewer { state: self.state(), env: &env }.skeleton_anim(session_id, asset_path).await
+    }
+
+    /// `getVisualsUnitsData`.
+    pub async fn visuals_units_data_text(&self, mods: Vec<ModArg>) -> String {
+        let env = self.uv_env();
+        visuals::Visuals { state: self.state(), env: &env }.units_data(mods).await
+    }
+
+    /// `searchVisualsFiles` (`offset` defaults to 0, `limit` to 1000).
+    pub async fn visuals_search_text(&self, session_id: &str, query: &str, offset: Option<serde_json::Value>, limit: Option<serde_json::Value>) -> String {
+        let env = self.uv_env();
+        visuals::Visuals { state: self.state(), env: &env }.search(session_id, query, offset, limit).await
+    }
+
+    /// `readVariantMeshDefinition`.
+    pub async fn visuals_read_vmd_text(&self, session_id: &str, file_name: &str) -> String {
+        let env = self.uv_env();
+        visuals::Visuals { state: self.state(), env: &env }.read_vmd(session_id, file_name).await
+    }
+
+    /// `getVisualsVariantMeshCatalog`.
+    pub async fn visuals_vmd_catalog_text(&self, session_id: &str, asset_path: &str) -> String {
+        let env = self.uv_env();
+        visuals::Visuals { state: self.state(), env: &env }.vmd_catalog(session_id, asset_path).await
+    }
+
+    /// `extractVisualsFilesToDirectory`.
+    pub async fn visuals_extract_text(&self, args: visuals::ExtractArgs) -> String {
+        let env = self.uv_env();
+        visuals::Visuals { state: self.state(), env: &env }.extract(args).await
+    }
+
+    /// `openInAssetEditor`.
+    pub async fn open_in_asset_editor_text(&self, session_id: &str, pack_internal_path: &str, mode: &str, preferred_pack_path: Option<&str>) -> String {
+        let env = self.uv_env();
+        visuals::Visuals { state: self.state(), env: &env }.open_in_asset_editor(session_id, pack_internal_path, mode, preferred_pack_path).await
     }
 }

@@ -107,6 +107,19 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_update_custom_mod_sources,
             commands::app_select_content_folder,
             commands::app_select_game_folder,
+            commands::app_get_visuals_units_data,
+            commands::app_get_visuals_unit_parts,
+            commands::app_get_unit_viewer_catalog,
+            commands::app_get_unit_viewer_details,
+            commands::app_get_unit_viewer_animation_bin_clips,
+            commands::app_get_unit_viewer_skeleton_anim,
+            commands::app_get_unit_viewer_variant_mesh_catalog,
+            commands::app_get_visuals_variant_mesh_catalog,
+            commands::app_prewarm_unit_viewer_assets,
+            commands::app_read_variant_mesh_definition,
+            commands::app_search_visuals_files,
+            commands::app_open_in_asset_editor,
+            commands::app_extract_visuals_files_to_directory,
             commands::smoke_ping,
             commands::smoke_report
         ])
@@ -378,7 +391,7 @@ mod tests {
     fn capability_and_manifest_list_the_same_commands() {
         let build_rs = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("build.rs")).unwrap();
         let cap = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities/main.json")).unwrap();
-        for name in std::iter::once("app_info").chain(["renderer_log", "smoke_ping", "smoke_report", "app_open_path", "app_copy_text", "app_select_directory", "app_select_import_files", "app_select_import_folders", "app_select_flow_pack_file", "app_select_flow_pack_save_path", "app_export_compat_report", "app_open_diagnostic_path", "app_open_in_steam", "app_compare_files", "app_game_log_list", "app_game_log_open", "app_game_log_close", "app_game_log_stop_watching", "app_game_log_search", "app_control_ready", "app_control_response"]).chain(["app_send_api_exists", "app_renderer_main_mounted", "app_read_config", "app_save_config", "app_request_game_change", "app_request_language_change", "app_sync_features_for_modders", "app_sync_modders_prefix", "app_sync_tree_display_modes", "app_set_skills_view_options", "app_get_data_folder", "app_read_mods", "app_get_customizable_mods", "app_request_saves", "app_get_packs_in_save", "app_get_list_of_packs_in_save", "app_custom_mod_folder_statuses", "app_update_custom_mod_sources", "app_select_content_folder", "app_select_game_folder"]) {
+        for name in std::iter::once("app_info").chain(["renderer_log", "smoke_ping", "smoke_report", "app_open_path", "app_copy_text", "app_select_directory", "app_select_import_files", "app_select_import_folders", "app_select_flow_pack_file", "app_select_flow_pack_save_path", "app_export_compat_report", "app_open_diagnostic_path", "app_open_in_steam", "app_compare_files", "app_game_log_list", "app_game_log_open", "app_game_log_close", "app_game_log_stop_watching", "app_game_log_search", "app_control_ready", "app_control_response"]).chain(["app_send_api_exists", "app_renderer_main_mounted", "app_read_config", "app_save_config", "app_request_game_change", "app_request_language_change", "app_sync_features_for_modders", "app_sync_modders_prefix", "app_sync_tree_display_modes", "app_set_skills_view_options", "app_get_data_folder", "app_read_mods", "app_get_customizable_mods", "app_request_saves", "app_get_packs_in_save", "app_get_list_of_packs_in_save", "app_custom_mod_folder_statuses", "app_update_custom_mod_sources", "app_select_content_folder", "app_select_game_folder"]).chain(["app_get_visuals_units_data", "app_get_visuals_unit_parts", "app_get_unit_viewer_catalog", "app_get_unit_viewer_details", "app_get_unit_viewer_animation_bin_clips", "app_get_unit_viewer_skeleton_anim", "app_get_unit_viewer_variant_mesh_catalog", "app_get_visuals_variant_mesh_catalog", "app_prewarm_unit_viewer_assets", "app_read_variant_mesh_definition", "app_search_visuals_files", "app_open_in_asset_editor", "app_extract_visuals_files_to_directory"]) {
             assert!(build_rs.contains(&format!("\"{name}\"")), "build.rs misses {name}");
             let perm = format!("allow-{}", name.replace('_', "-"));
             assert!(cap.contains(&perm), "capability misses {perm}");

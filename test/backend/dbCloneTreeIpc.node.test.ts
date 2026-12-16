@@ -477,7 +477,8 @@ describe.skipIf(!getNativeBinding())("DB Clone index confirmation through Electr
     let replaceBeforeRust = false;
     const sentPaths: Array<string | null | undefined> = [];
     const modelResults = new Map<string, boolean>();
-    const models = new Set(["skills_build", "tech_build", "unit_viewer_build", "buildings_build", "ancillaries_build"]);
+    // The Unit Viewer build is made inside Rust since T3c (no TypeScript call to intercept); `uv_tests.rs` covers its arguments.
+    const models = new Set(["skills_build", "tech_build", "buildings_build", "ancillaries_build"]);
     vi.doMock("../../src/backend/native", async (importOriginal) => {
       const actual = await importOriginal<typeof import("../../src/backend/native")>();
       const { buildVanillaPackIndex, encodeVanillaPackIndex } = await import("../../src/vanillaPackIndex/format");
@@ -555,11 +556,10 @@ describe.skipIf(!getNativeBinding())("DB Clone index confirmation through Electr
       state.listeners.get("requestSkillsData")!(state.event, []);
       await vi.waitFor(() => expect(modelResults.get("skills_build")).toBe(true));
       await invoke("getTechnologyModelKey");
-      await invoke("getVisualsUnitParts", []);
       await invoke("getBuildingsCaiRows", [], "chain");
       await invoke("getAncillariesDetail", [], "item");
       expect(modelResults).toEqual(new Map([...models].map((name) => [name, true])));
-      expect(sentPaths).toEqual(Array(7).fill(path.join(fx.dir, "vanilla-pack-index-wh3.bin")));
+      expect(sentPaths).toEqual(Array(6).fill(path.join(fx.dir, "vanilla-pack-index-wh3.bin")));
 
       asWritable(appData).allMods = [{ name: "fixture.pack", path: fx.source } as Mod];
       const search = (searchId: string) =>
@@ -769,7 +769,7 @@ describe.skipIf(!getNativeBinding())("campaign map index capture through Electro
 describe.skipIf(!getNativeBinding())("degraded model handles through Electron IPC", () => {
   it.each([
     { feature: "tech", handler: "getTechnologyNodeSets", args: [], query: "tech_node_sets" },
-    { feature: "unit_viewer", handler: "getVisualsUnitParts", args: [[]], query: "unit_viewer_parts" },
+    // The Unit Viewer's handle is Rust's since T3c: `handles.rs` and `uv_tests.rs` cover its degraded rebuild and cooldown.
     { feature: "buildings", handler: "getBuildingsCaiRows", args: [[], "chain"], query: "buildings_cai_rows" },
     { feature: "ancillaries", handler: "getAncillariesDetail", args: [[], "item"], query: "ancillaries_detail" },
   ])(

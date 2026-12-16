@@ -19,7 +19,6 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import hash from "object-hash";
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -45,6 +44,7 @@ import {
   type Loaded,
   type Mod,
 } from "../helpers/visualsSessionDriver";
+import { syncRustAppState } from "../helpers/rustAppState";
 import { getNativeBinding } from "../../src/native/loader";
 import { DBNameToDBVersions, initializeAllSchemaForGame } from "../../src/schema";
 
@@ -744,15 +744,19 @@ const runBattery = async (
     // getVisualsUnitsData
     const dataFolderBefore = loaded.appData.gamesToGameFolderPaths.wh3.dataFolder;
     loaded.appData.gamesToGameFolderPaths.wh3.dataFolder = "";
+    await syncRustAppState(state.userData);
     e.open_without_data_folder = parseAnswer(await loaded.call("getVisualsUnitsData", mods));
     loaded.appData.gamesToGameFolderPaths.wh3.dataFolder = dataFolderBefore;
+    await syncRustAppState(state.userData);
     const emptyFolder = path.join(ROOT, "empty-data");
     fs.mkdirSync(emptyFolder, { recursive: true });
     fs.copyFileSync(path.join(dataFolderBefore, "db.pack"), path.join(emptyFolder, "db.pack"));
     loaded.appData.gamesToGameFolderPaths.wh3.dataFolder = emptyFolder;
+    await syncRustAppState(state.userData);
     const loc = parseAnswer(await loaded.call("getVisualsUnitsData", mods));
     e.open_without_local_pack = loc.success ? { success: true, note: "opened without a local pack" } : loc;
     loaded.appData.gamesToGameFolderPaths.wh3.dataFolder = dataFolderBefore;
+    await syncRustAppState(state.userData);
     fs.rmSync(emptyFolder, { recursive: true, force: true });
     // a session that failed to open must not have replaced the working one
     e.session_still_open_after_failed_opens = searchSummary(
@@ -908,16 +912,15 @@ describe.skipIf(OFF)("Visuals session: the Rust path against the S17-0 golden on
     const trunc = mod("z_trunc.pack");
     const scrambled = [b, a2, a1];
 
-    // The session-id formula (audit 0): `visuals_` + object-hash of {game, language, sorted raw mod paths}.
-    const idFor = (mods: Mod[]) =>
-      `visuals_${hash({ game: "wh3", language: "en", enabledModPaths: mods.map((m) => m.path).sort() })}`;
     const ids: Record<string, string> = {};
     const label = (id: string, name: string) => (ids[id] = name);
 
     const all3 = await runScenario(world, "all3", scrambled, { full: true, uv: true });
     label(all3.sessionId, "<sid:all3>");
     label(all3.uvSessionId!, "<uv>");
-    expect(all3.sessionId).toBe(idFor(scrambled));
+    // The session id since T3c: `visuals_` + the SHA-256 of a canonical text of game, language and the mod paths in UTF-16 order
+    // (the formula and its order independence are Rust unit tests, `uv_tests.rs`; it was an object-hash before and is never persisted).
+    expect(all3.sessionId).toMatch(/^visuals_[0-9a-f]{64}$/);
 
     // D-PRIORITY: the first sorted mod wins in Visuals now, as it already does for the Unit Viewer helpers.
     const visualsWinner = (all3.battery.read.all_exact as any).resolved?.packPath as string;

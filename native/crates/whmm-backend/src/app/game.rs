@@ -190,6 +190,8 @@ impl AppState {
             }
         });
         if key.is_none() || changed {
+            // The Rust half: the Visuals, hover preview and Unit Viewer helper sessions (the hook keeps the optimizer's).
+            self.feature.reset_sessions();
             self.hooks.run(&self.sink, "resetSessions", json!({ "game": new_game })).await;
         }
         // A superseded switch records nothing: the newer one decides against what it finds.

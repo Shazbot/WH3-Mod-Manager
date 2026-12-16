@@ -47,6 +47,19 @@
     "allow-app-custom-mod-folder-statuses",
     "allow-app-update-custom-mod-sources",
     "allow-app-select-content-folder",
-    "allow-app-select-game-folder"
+    "allow-app-select-game-folder",
+    "allow-app-get-visuals-units-data",
+    "allow-app-get-visuals-unit-parts",
+    "allow-app-get-unit-viewer-catalog",
+    "allow-app-get-unit-viewer-details",
+    "allow-app-get-unit-viewer-animation-bin-clips",
+    "allow-app-get-unit-viewer-skeleton-anim",
+    "allow-app-get-unit-viewer-variant-mesh-catalog",
+    "allow-app-get-visuals-variant-mesh-catalog",
+    "allow-app-prewarm-unit-viewer-assets",
+    "allow-app-read-variant-mesh-definition",
+    "allow-app-search-visuals-files",
+    "allow-app-open-in-asset-editor",
+    "allow-app-extract-visuals-files-to-directory"
   ]
 }

@@ -43,6 +43,19 @@ const WEBVIEW_COMMANDS: &[&str] = &[
     "app_update_custom_mod_sources",
     "app_select_content_folder",
     "app_select_game_folder",
+    "app_get_visuals_units_data",
+    "app_get_visuals_unit_parts",
+    "app_get_unit_viewer_catalog",
+    "app_get_unit_viewer_details",
+    "app_get_unit_viewer_animation_bin_clips",
+    "app_get_unit_viewer_skeleton_anim",
+    "app_get_unit_viewer_variant_mesh_catalog",
+    "app_get_visuals_variant_mesh_catalog",
+    "app_prewarm_unit_viewer_assets",
+    "app_read_variant_mesh_definition",
+    "app_search_visuals_files",
+    "app_open_in_asset_editor",
+    "app_extract_visuals_files_to_directory",
 ];
 
 fn main() {

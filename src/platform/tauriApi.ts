@@ -10,6 +10,8 @@ import { API_MEMBER_KINDS, type ApiMemberKind } from "./apiMembers";
 import type { WhmmApi, WhmmApiMember } from "./apiContract";
 import debounce from "just-debounce-it";
 import { serializeModNames, serializeSharedModList } from "../sharedModList";
+import { toSortedModArgs } from "../featureModArgs";
+import type { ModArg } from "../backend/bindings";
 import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "../gameLogIpc";
 
 /** Stands in for the `IpcRendererEvent` first argument of Electron callbacks (renderers never read it). */
@@ -127,6 +129,28 @@ export interface TauriAppCommands {
   appGameLogSearch(request: { query?: string | null; isRegex?: boolean | null; caseSensitive?: boolean | null }): Promise<unknown>;
   appControlReady(): Promise<unknown>;
   appControlResponse(responseJson: string): Promise<unknown>;
+  // The Unit Viewer and Visuals (T3c): each answers the final JSON text of its member.
+  appGetVisualsUnitsData(mods: ModArg[]): Promise<string>;
+  appGetVisualsUnitParts(mods: ModArg[]): Promise<string>;
+  appGetUnitViewerCatalog(mods: ModArg[]): Promise<string>;
+  appGetUnitViewerDetails(sessionId: string, unitKey: string): Promise<string>;
+  appGetUnitViewerAnimationBinClips(sessionId: string, tableName: string, profile: string | null): Promise<string>;
+  appGetUnitViewerSkeletonAnim(sessionId: string, assetPath: string): Promise<string>;
+  appGetUnitViewerVariantMeshCatalog(sessionId: string, assetPath: string): Promise<string>;
+  appGetVisualsVariantMeshCatalog(sessionId: string, assetPath: string): Promise<string>;
+  appPrewarmUnitViewerAssets(sessionId: string, assetPaths: string[]): Promise<string>;
+  appReadVariantMeshDefinition(sessionId: string, fileName: string): Promise<string>;
+  appSearchVisualsFiles(sessionId: string, query: string, offset: number | null, limit: number | null): Promise<string>;
+  appOpenInAssetEditor(sessionId: string, packInternalPath: string, mode: string, preferredPackPath: string | null): Promise<string>;
+  appExtractVisualsFilesToDirectory(args: {
+    sessionId: string;
+    outputDirectory: string;
+    filePaths: string[];
+    preserveFolders: boolean | null;
+    preferredPackPath: string | null;
+    excludeCommonTextures: boolean | null;
+    recursive: boolean | null;
+  }): Promise<string>;
 }
 
 /** A stand-in for the `ipcRenderer` that Electron's `on` members return. */
@@ -222,6 +246,14 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       }
       return call(commands, ...args);
     };
+  /** The text answer of a member, parsed; a command that rejects answers `{ success: false, error }` as the Electron handlers do. */
+  const parseMember = async (call: () => Promise<string>): Promise<never> => {
+    try {
+      return JSON.parse(await call()) as never;
+    } catch (error) {
+      return logFailure(error) as never;
+    }
+  };
   const logFailure = (error: unknown) => ({ success: false, error: error instanceof Error ? error.message : String(error) });
   /** A subscription member over a legacy window channel; the remover is the one `ipcRenderer.removeListener` gave. */
   const subscribeChannel = (member: string, channel: string, callback: (payload: unknown) => void) => {
@@ -359,6 +391,90 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       commands.appControlResponse(JSON.stringify(response ?? null)),
     ),
     sendAppControlReady: send("sendAppControlReady", (commands) => commands.appControlReady()),
+    // The Unit Viewer and Visuals (T3c). Mods are sorted here (the load order rules are TypeScript's until T6); every answer is
+    // the member's JSON text, parsed here; a command that rejects answers the failure shape the Electron adapters do.
+    getVisualsUnitsData: invoke("getVisualsUnitsData", (commands, mods: Mod[]) =>
+      parseMember(() => commands.appGetVisualsUnitsData(toSortedModArgs(mods))),
+    ),
+    getVisualsUnitParts: invoke("getVisualsUnitParts", (commands, mods: Mod[]) =>
+      parseMember(() => commands.appGetVisualsUnitParts(toSortedModArgs(mods))),
+    ),
+    getUnitViewerCatalog: invoke("getUnitViewerCatalog", (commands, mods: Mod[]) =>
+      parseMember(() => commands.appGetUnitViewerCatalog(toSortedModArgs(mods))),
+    ),
+    getUnitViewerDetails: invoke("getUnitViewerDetails", (commands, sessionId: string, unitKey: string) =>
+      parseMember(() => commands.appGetUnitViewerDetails(sessionId, unitKey)),
+    ),
+    getUnitViewerAnimationBinClips: invoke(
+      "getUnitViewerAnimationBinClips",
+      (commands, sessionId: string, tableName: string, profile: string = "ground") =>
+        parseMember(() => commands.appGetUnitViewerAnimationBinClips(sessionId, tableName, profile)),
+    ),
+    getUnitViewerSkeletonAnim: invoke("getUnitViewerSkeletonAnim", (commands, sessionId: string, assetPath: string) =>
+      parseMember(() => commands.appGetUnitViewerSkeletonAnim(sessionId, assetPath)),
+    ),
+    getUnitViewerVariantMeshCatalog: invoke(
+      "getUnitViewerVariantMeshCatalog",
+      (commands, sessionId: string, assetPath: string) =>
+        parseMember(() => commands.appGetUnitViewerVariantMeshCatalog(sessionId, assetPath)),
+    ),
+    getVisualsVariantMeshCatalog: invoke(
+      "getVisualsVariantMeshCatalog",
+      (commands, sessionId: string, assetPath: string) =>
+        parseMember(() => commands.appGetVisualsVariantMeshCatalog(sessionId, assetPath)),
+    ),
+    prewarmUnitViewerAssets: invoke("prewarmUnitViewerAssets", (commands, sessionId: string, assetPaths: string[]) =>
+      parseMember(() => commands.appPrewarmUnitViewerAssets(sessionId, Array.isArray(assetPaths) ? assetPaths : [])),
+    ),
+    readVariantMeshDefinition: invoke("readVariantMeshDefinition", (commands, sessionId: string, fileName: string) =>
+      parseMember(() => commands.appReadVariantMeshDefinition(sessionId, fileName)),
+    ),
+    searchVisualsFiles: invoke(
+      "searchVisualsFiles",
+      (commands, sessionId: string, query: string, offset: number = 0, limit: number = 1000) =>
+        parseMember(() =>
+          commands.appSearchVisualsFiles(
+            sessionId,
+            query,
+            Number.isFinite(offset) ? offset : null,
+            Number.isFinite(limit) ? limit : null,
+          ),
+        ),
+    ),
+    openInAssetEditor: invoke(
+      "openInAssetEditor",
+      (commands, sessionId: string, packInternalPath: string, mode: "new" | "existing", preferredPackPath?: string) =>
+        parseMember(() => commands.appOpenInAssetEditor(sessionId, packInternalPath, mode, preferredPackPath ?? null)),
+    ),
+    extractVisualsFilesToDirectory: invoke(
+      "extractVisualsFilesToDirectory",
+      async (
+        commands,
+        sessionId: string,
+        outputDirectory: string,
+        filePaths: string[],
+        preserveFolders: boolean = true,
+        preferredPackPath?: string,
+        excludeCommonTextures: boolean = false,
+        recursive: boolean = false,
+      ) => {
+        try {
+          return JSON.parse(
+            await commands.appExtractVisualsFilesToDirectory({
+              sessionId,
+              outputDirectory,
+              filePaths,
+              preserveFolders,
+              preferredPackPath: preferredPackPath ?? null,
+              excludeCommonTextures,
+              recursive,
+            }),
+          ) as PackExportResult;
+        } catch (error) {
+          return { ...logFailure(error), writtenCount: 0, skipped: [] } as PackExportResult;
+        }
+      },
+    ),
     onBackendEvent: (callback: (name: string, payloadJson: string) => void) => {
       const off = deps.subscribeBackendEvents(callback);
       // Electron's remover returns the ipcRenderer (`removeListener`); nobody uses it.

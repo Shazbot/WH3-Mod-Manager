@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-extract-visuals-files-to-directory"
+description = "Enables the app_extract_visuals_files_to_directory command without any pre-configured scope."
+commands.allow = ["app_extract_visuals_files_to_directory"]
+
+[[permission]]
+identifier = "deny-app-extract-visuals-files-to-directory"
+description = "Denies the app_extract_visuals_files_to_directory command without any pre-configured scope."
+commands.deny = ["app_extract_visuals_files_to_directory"]

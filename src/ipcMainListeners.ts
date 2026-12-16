@@ -72,25 +72,7 @@ import type {
   GlobalSearchResponse,
   GlobalSearchResultBatch,
 } from "./globalSearch/types";
-import { VISUALS_CACHE_DIR } from "./visuals/cache";
-import { buildVisualsUnitsArgs, buildVisualsUnitsResponse, visualsUnitsCacheFileName } from "./backend/visualsUnits";
-import {
-  buildVisualsPackLists,
-  buildVisualsSessionId,
-  extractVisualsFilesToDirectory as extractVisualsFiles,
-  getUnitPainterFactionMaskBindings,
-  getUnitViewerAnimationBinClips,
-  getUnitViewerSkeletonAnim,
-  getUnitViewerVariantMeshCatalog as getUnitViewerVariantMeshCatalogText,
-  openUnitViewerHelperSession,
-  getVisualsVariantMeshCatalog as getVisualsVariantMeshCatalogText,
-  openVisualsSession,
-  readVariantMeshDefinition as readVisualsVariantMeshDefinition,
-  resetVisualsSessions,
-  searchVisualsFiles as searchVisualsFilesText,
-  visualsFilesCacheFileName,
-} from "./backend/visualsSession";
-import { resolveUnitViewerAssetsNative } from "./backend/unitViewerAssets";
+import { getUnitPainterFactionMaskBindings } from "./backend/visualsSession";
 import { canUseVanillaDbCacheForPack, closeVanillaDbCacheReaders } from "./vanillaDbCache/store";
 import { getMainVanillaDbCachePath } from "./vanillaDbCache/main";
 import { setVanillaDbCacheBuildProgressReporter } from "./vanillaDbCache/progress";
@@ -99,7 +81,6 @@ import { compress as zstdCompress, decompress as zstdDecompress } from "./native
 import type { ScanTailRun } from "./modScanLifecycle";
 import { format } from "date-fns";
 import { app, BrowserWindow, clipboard, dialog, ipcMain } from "electron";
-import { openInAssetEditorNative } from "./backend/assetEditor";
 import { openExternalNative, openPathNative, showItemInFolderNative } from "./backend/shellOpen";
 import { showOpenDialog } from "./openDialog";
 import windowStateKeeper from "electron-window-state";
@@ -231,17 +212,11 @@ import {
   isSkillsModelGone,
 } from "./backend/skills";
 import { buildTechBuildArgs, isTechModelGone } from "./backend/tech";
-import {
-  buildUnitViewerBuildArgs,
-  isUnitViewerModelGone,
-} from "./backend/unitViewer";
 import type { IconLoad, SkillsQueryArgs } from "./backend/bindings";
 import {
-  clearIconAssets,
   iconAssetUrl,
   registerAssetProtocol,
   registerIconAssets,
-  unitAssetUrl,
   type AssetBytes,
 } from "./assetProtocol";
 import { forkSteamWorker as fork, terminateSteamWorker } from "./steamWorker";
@@ -347,6 +322,7 @@ import { makeWorkshopStagingProgressEvent } from "./utility/workshopStagingProgr
 import { normalizeWorkshopOptimizerOptions } from "./workshopModOptimizer/options";
 import { registerVisualAssetCheckIpc } from "./workshopModOptimizer/visualCheckIpc";
 import { registerGameLogIpc } from "./gameLogIpc";
+import { toSortedModArgs } from "./featureModArgs";
 import { createMainCommands, getMainBackend, registerBackendIpc, subscribeBackendEvents } from "./backend/main";
 import {
   buildGlobalSearchArgs,
@@ -508,13 +484,6 @@ setVanillaDbCacheBuildProgressReporter((progress) => {
     }
   }
 });
-type UnitViewerSession = {
-  /** The mods the catalog was built for; a model the backend lost is rebuilt from them. */
-  enabledMods: Mod[];
-  createdAt: number;
-};
-/** Details need the mods the catalog was built for; the assets and their cache live in the Rust session of the same id. */
-const unitViewerSessions = new Map<string, UnitViewerSession>();
 
 const getDefaultTableVersionsForGame = async (game: SupportedGames = appData.currentGame) => {
   const commands = schemaNative.commands();
@@ -1155,31 +1124,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (asString === "false" || asString === "0") return false;
     return fallback;
   };
-  /** The packs the Unit Viewer reads assets from: the vanilla ones in the game's order, then the mods, last wins. */
-  const getUnitViewerAssetPackPaths = (enabledMods: Mod[]) => {
-    const dataFolder = appData.gamesToGameFolderPaths.wh3.dataFolder ?? "";
-    return [...appData.allVanillaPackNames]
-      .filter(
-        (packName) =>
-          !packName.startsWith("audio_") &&
-          !packName.startsWith("movies") &&
-          !packName.startsWith("terrain") &&
-          !packName.startsWith("tile"),
-      )
-      .map((packName) => nodePath.join(dataFolder, packName))
-      .concat(
-        sortByNameAndLoadOrder(enabledMods)
-          .toReversed()
-          .map((mod) => mod.path),
-      );
-  };
   /**
-   * The Unit Viewer model lives in the Rust backend; this is its handle (the signature every `unit_viewer_*` command
-   * passes back and the icon asset generation the stat icon URLs carry), kept under the key of the mods the renderer
-   * asked for. The backend answers a rebuild with the same signature from memory.
+   * The key the Buildings, Ancillaries and map handles are kept under (their handle host moves to Rust in T3d; the Unit
+   * Viewer's own key is Rust's now).
    */
-  type UnitViewerHandle = { key: string; signature: string; iconGeneration: number; degraded: DegradedState };
-  let unitViewerHandle: UnitViewerHandle | undefined;
   const getUnitViewerHandleKey = (enabledMods: Mod[]) =>
     hash({
       game: appData.currentGame,
@@ -1191,151 +1139,58 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         lastChangedLocal: mod.lastChangedLocal,
       })),
     });
-  /** One Unit Viewer build at a time: the model in the backend is replaced by a build for other mods. */
-  const unitViewerBuilds = createSerializedBuilds();
-  /** The build of a handle: the finished model on disk first (no index work), then the full build from the capture. */
-  const buildUnitViewerHandle = async (cacheKey: string, capture: FeatureCapture): Promise<UnitViewerHandle> => {
-    const quick = await prepareFeatureInputs(capture, true);
-    let result = await createMainCommands().unitViewerBuild(buildUnitViewerBuildArgs(quick.inputs, true));
-    let confirmation: number | undefined;
-    if (!result.ready) {
-      const full = await prepareFeatureInputs(capture, false);
-      confirmation = full.confirmation;
-      result = await createMainCommands().unitViewerBuild(buildUnitViewerBuildArgs(full.inputs));
-    }
-    // The backend read the stat icon bytes (or took them from the model cache) and registered them: no pack is opened here.
-    const iconGeneration = result.iconGeneration;
-    return {
-      key: cacheKey,
-      signature: result.signature,
-      iconGeneration,
-      degraded: degradedStateOf(result, confirmation, performance.now()),
-    };
-  };
-  const ensureUnitViewerHandle = async (enabledMods: Mod[]): Promise<UnitViewerHandle> => {
-    if (appData.currentGame !== "wh3") throw new Error("Unit Viewer is available only for Warhammer 3");
-    if (!appData.gamesToGameFolderPaths.wh3.dataFolder) throw new Error("Warhammer 3 data folder is not configured");
-    // The key and the capture are made in this tick, before anything is awaited or queued.
-    const cacheKey = getUnitViewerHandleKey(enabledMods);
-    const handle = await ensureFeatureHandle<UnitViewerHandle>({
-      key: cacheKey,
-      current: () => unitViewerHandle,
-      queue: unitViewerBuilds,
-      capture: () =>
-        captureFeatureInputs(enabledMods, "unitViewer"),
-      build: (capture) => buildUnitViewerHandle(cacheKey, capture),
-      store: (built) => {
-        unitViewerHandle = built;
-      },
-    });
-    if (!handle) throw new Error("Warhammer 3 data folder is not configured");
-    return handle;
-  };
-  /** Runs a call against the model for `enabledMods`; a model the backend lost is rebuilt once and the call repeated. */
-  const runUnitViewerCall = async <T>(
-    enabledMods: Mod[],
-    call: (handle: UnitViewerHandle) => Promise<T>,
-  ): Promise<T> => {
-    const handle = await ensureUnitViewerHandle(enabledMods);
-    try {
-      return await call(handle);
-    } catch (error) {
-      if (!isUnitViewerModelGone(error)) throw error;
-      if (unitViewerHandle === handle) unitViewerHandle = undefined;
-      return call(await ensureUnitViewerHandle(enabledMods));
-    }
-  };
   /** The answers of `unit_viewer_catalog` / `unit_viewer_parts` are JSON text; `{success, ...}` is spliced in front. */
   const withBackendJsonFields = (text: string, fields: Record<string, unknown>) => {
     const head = JSON.stringify(fields).slice(0, -1);
     return text === "{}" ? `${head}}` : `${head},${text.slice(1)}`;
   };
 
-  ipcMain.handle("getVisualsUnitParts", async (_event, enabledMods: Mod[]) => {
-    try {
-      const text = await runUnitViewerCall(enabledMods, (handle) =>
-        getMainBackend().command("unit_viewer_parts", JSON.stringify({ signature: handle.signature }), null),
-      );
-      return withBackendJsonFields(text, { success: true });
-    } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : String(error) };
-    }
+  /**
+   * The Unit Viewer and Visuals members (T3c) are Rust's: each one command that answers the member's final JSON text. The
+   * large answers are forwarded as text (the preload parses them), the small ones are parsed here; a call that cannot run
+   * (no addon) answers the member's failure shape.
+   */
+  const memberFailure = (error: unknown) => ({
+    success: false,
+    error: error instanceof Error ? error.message : String(error),
   });
-
-  ipcMain.handle("getUnitViewerCatalog", async (_event, enabledMods: Mod[]) => {
+  /** The wire text of a member command, which IS the final JSON text: nothing here parses or unescapes it. */
+  const memberText = (command: string, args: unknown) => getMainBackend().command(command, JSON.stringify(args), null);
+  const forwardMember = async (call: () => Promise<string>) => {
     try {
-      const text = await runUnitViewerCall(enabledMods, (handle) =>
-        getMainBackend().command(
-          "unit_viewer_catalog",
-          JSON.stringify({ signature: handle.signature, iconGeneration: handle.iconGeneration }),
-          null,
-        ),
-      );
-      const sessionId = randomUUID();
-      unitViewerSessions.set(sessionId, { enabledMods: [...enabledMods], createdAt: Date.now() });
-      // The Rust helper session behind the four preview helpers (vmd catalog, bin clips, skeleton, masks).
-      const helperGame = appData.currentGame;
-      await openUnitViewerHelperSession({
-        sessionId,
-        game: helperGame,
-        assetPackPaths: getUnitViewerAssetPackPaths(enabledMods),
-        vanillaPackNames: [...appData.allVanillaPackNames],
-        dataFolder: appData.gamesToGameFolderPaths[helperGame]?.dataFolder ?? "",
-        vanillaPackIndex: (await resolveMainVanillaPackIndex(captureMainVanillaPackIndexRequest())).arg ?? null,
-      });
-      // The one being replaced is kept, and nothing older.
-      //
-      // Every asset URL carries the session it was built for, and a reload rebuilds all of them, so
-      // a session two catalogs back can no longer be addressed by anything the renderer draws. The
-      // backend evicts the oldest created of its two sessions the same way, so both maps hold the same ids.
-      while (unitViewerSessions.size > 2) {
-        const oldest = Array.from(unitViewerSessions.entries()).sort((a, b) => a[1].createdAt - b[1].createdAt)[0];
-        if (!oldest) break;
-        unitViewerSessions.delete(oldest[0]);
-      }
-      // The catalog is large: it travels as the backend's JSON text and is parsed in the preload.
-      return withBackendJsonFields(text, { success: true, sessionId });
+      return await call();
     } catch (error) {
-      console.error("Failed to build Unit Viewer catalog:", error);
-      return { success: false, error: error instanceof Error ? error.message : "Failed to load units" };
+      return memberFailure(error);
     }
-  });
-
-  ipcMain.handle("getUnitViewerDetails", async (_event, sessionId: string, unitKey: string) => {
+  };
+  const parseMember = async (call: () => Promise<unknown>) => {
     try {
-      const session = unitViewerSessions.get(sessionId);
-      if (!session) return { success: false, error: "Unit Viewer session expired" };
-      const details = await runUnitViewerCall(session.enabledMods, (handle) =>
-        createMainCommands().unitViewerDetails({ signature: handle.signature, unitKey }),
-      );
-      if (!details) return { success: false, error: `Unit ${unitKey} was not found` };
-      // Warmed in one pass over the packs rather than one request per icon, then handed over as URLs
-      // the protocol serves straight from that session cache.
-      const { resolved, expired } = await resolveUnitViewerAssetsNative(sessionId, details.iconPaths, false);
-      if (expired) return { success: false, error: "Unit Viewer session expired" };
-      const icons = Object.fromEntries(
-        resolved.map((iconPath) => [iconPath, unitAssetUrl(sessionId, iconPath)] as const),
-      );
-      return { success: true, unit: details.unit, icons };
+      return await call();
     } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : "Failed to load unit" };
+      return memberFailure(error);
     }
-  });
-
+  };
+  ipcMain.handle("getVisualsUnitParts", (_event, enabledMods: Mod[]) =>
+    forwardMember(() => memberText("app_get_visuals_unit_parts", { mods: toSortedModArgs(enabledMods) })),
+  );
+  ipcMain.handle("getUnitViewerCatalog", (_event, enabledMods: Mod[]) =>
+    forwardMember(() => memberText("app_get_unit_viewer_catalog", { mods: toSortedModArgs(enabledMods) })),
+  );
+  ipcMain.handle("getUnitViewerDetails", (_event, sessionId: string, unitKey: string) =>
+    parseMember(() => createMainCommands().appGetUnitViewerDetails({ sessionId, unitKey })),
+  );
   ipcMain.handle("getUnitPainterFactionMaskBindings", (_event, sessionId: string, assetPath: string) =>
     getUnitPainterFactionMaskBindings(sessionId, assetPath),
   );
 
   ipcMain.handle("getUnitViewerVariantMeshCatalog", (_event, sessionId: string, assetPath: string) =>
-    getUnitViewerVariantMeshCatalogText(sessionId, assetPath),
+    forwardMember(() => memberText("app_get_unit_viewer_variant_mesh_catalog", { sessionId, assetPath })),
   );
-
   ipcMain.handle("getUnitViewerAnimationBinClips", (_event, sessionId: string, tableName: string, profile = "ground") =>
-    getUnitViewerAnimationBinClips(sessionId, tableName, profile),
+    parseMember(() => createMainCommands().appGetUnitViewerAnimationBinClips({ sessionId, tableName, profile })),
   );
-
   ipcMain.handle("getUnitViewerSkeletonAnim", (_event, sessionId: string, assetPath: string) =>
-    getUnitViewerSkeletonAnim(sessionId, assetPath),
+    parseMember(() => createMainCommands().appGetUnitViewerSkeletonAnim({ sessionId, assetPath })),
   );
 
   // The unit viewer's images (and every other `whmm://` host but `model-preview`) are served to `<img>` by Rust. A miss
@@ -1343,20 +1198,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   // whole roster to one read per pack instead of one per card.
   registerAssetProtocol();
 
-  ipcMain.handle("prewarmUnitViewerAssets", async (_event, sessionId: string, assetPaths: string[]) => {
-    try {
-      if (!unitViewerSessions.has(sessionId)) return { success: false, error: "Unit Viewer session expired" };
-      const { resolved, expired } = await resolveUnitViewerAssetsNative(
-        sessionId,
-        Array.from(new Set(assetPaths || [])),
-        true,
-      );
-      if (expired) return { success: false, error: "Unit Viewer session expired" };
-      return { success: true, resolved };
-    } catch (error) {
-      return { success: false, error: error instanceof Error ? error.message : "Failed to load assets" };
-    }
-  });
+  ipcMain.handle("prewarmUnitViewerAssets", (_event, sessionId: string, assetPaths: string[]) =>
+    parseMember(() =>
+      createMainCommands().appPrewarmUnitViewerAssets({ sessionId, assetPaths: Array.isArray(assetPaths) ? assetPaths : [] }),
+    ),
+  );
 
   const getTechnologyIconNameFromPath = (iconPath: string | null | undefined) => {
     if (!iconPath || iconPath.trim() === "") return "";
@@ -2018,21 +1864,17 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       // Readers hold an open handle and only check the pack and schema when they open, so drop them here: coming back to
       // this game later should revalidate rather than serve what was true before.
       closeVanillaDbCacheReaders();
-      // Every registered icon belongs to the game being left, and the features that registered them register again when
-      // they rebuild for the new one.
-      await clearIconAssets();
+      // The Rust half of this hook (`close_handles`) already cleared the icon registry and the Unit Viewer handle, and moved the
+      // cache generation.
       // The buildings and ancillaries data is cached under a signature that includes the game, so coming back here would
-      // otherwise serve icon URLs built with a generation clearIconAssets has just dropped.
+      // otherwise serve icon URLs built with a generation the clear has just dropped.
       buildingsHandle = undefined;
       ancillariesHandle = undefined;
     },
     resetSessions: async () => {
-      // The Visuals, hover preview and Unit Viewer sessions read the game's packs: they only go when the game or its data
-      // folder changed (Rust decides).
-      await resetVisualsSessions();
+      // The Visuals, hover preview and Unit Viewer sessions read the game's packs: Rust resets them when the game or its data
+      // folder changed (`reset_sessions`); the optimizer's are still here.
       await resetWorkshopOptimizerSessions();
-      // The backend's sessions are gone, so the slim map must not keep ids it can no longer answer for.
-      unitViewerSessions.clear();
     },
     gameActivating: ({ game, clearPacks, schemaOnly, optimizerOnly }: GameActivatingPayload) => {
       if (clearPacks) {
@@ -3285,87 +3127,31 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
     },
   );
-  ipcMain.handle("getVisualsUnitsData", async (event, enabledMods: Mod[]) => {
-    try {
-      const game = appData.currentGame;
-      const dataFolder = appData.gamesToGameFolderPaths[game].dataFolder;
-      if (!dataFolder) {
-        return { success: false, error: "Data folder is not configured for the current game" };
-      }
-      // Throws the clear "needs the WHMM native addon" error (WHMM_NATIVE=off, a missing addon) before any cache work.
-      const backend = getMainBackend();
-      const enabledModPaths = enabledMods.map((mod) => mod.path);
-      const sortedEnabledMods = sortByNameAndLoadOrder(enabledMods);
-      const dbPackName = gameToPackWithDBTablesName[game] || "db.pack";
-      const dbPackPath = nodePath.join(dataFolder, dbPackName);
-      const localPackPaths = getVanillaLocalisationPackPaths(dataFolder);
-      const { vanillaPackPaths, modPackPaths } = buildVisualsPackLists({
-        dataFolder,
-        allVanillaPackNames: appData.allVanillaPackNames,
-        exists: (packPath) => fsExtra.existsSync(packPath),
-        sortedModPaths: sortedEnabledMods.map((mod) => mod.path),
-      });
-      const userDataPath = app.getPath("userData");
-
-      // The unit list (tables and locs) is built by the Rust `visuals_units` command from the vanilla caches below,
-      // which are made current here and passed by path; it keeps its own per-pack contribution cache.
-      const vanillaDbCachePath = await getMainVanillaDbCachePath(game);
-      const vanillaLocCachePath = await ensureMainVanillaLocCachePath({ game, packPaths: localPackPaths });
-      if (!vanillaLocCachePath) {
-        return { success: false, error: "The vanilla localisation cache could not be built for the visuals tab" };
-      }
-      const unitsResultJson = await backend.command(
-        "visuals_units",
-        JSON.stringify(
-          buildVisualsUnitsArgs({
-            game,
-            schemaPath: getSchemaFilePath(game),
-            dbPackPath,
-            vanillaDbCachePath,
-            vanillaLocCachePath,
-            sortedMods: sortedEnabledMods,
-            cachePath: nodePath.join(userDataPath, VISUALS_CACHE_DIR, visualsUnitsCacheFileName(game)),
-            appVersion: app.getVersion(),
-          }),
-        ),
-        null,
-      );
-
-      // The searchable file lists live in the backend session (its own file-list cache); it is opened here.
-      const sessionId = buildVisualsSessionId(game, appData.currentLanguage || "en", enabledModPaths);
-      await openVisualsSession({
-        sessionId,
-        game,
-        vanillaPackPaths,
-        modPackPaths,
-        cachePath: nodePath.join(userDataPath, VISUALS_CACHE_DIR, visualsFilesCacheFileName(game)),
-        appVersion: app.getVersion(),
-        prefill: true,
-      });
-      // A JSON string: the unit list goes to the renderer without being parsed in this process (the preload wrapper
-      // of `getVisualsUnitsData` parses it).
-      return buildVisualsUnitsResponse(sessionId, unitsResultJson);
-    } catch (error) {
-      console.error("Error building visuals units data:", error);
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to build visuals units data",
-      };
-    }
-  });
+  ipcMain.handle("getVisualsUnitsData", (_event, enabledMods: Mod[]) =>
+    forwardMember(() => memberText("app_get_visuals_units_data", { mods: toSortedModArgs(enabledMods) })),
+  );
   ipcMain.handle("readVariantMeshDefinition", (_event, sessionId: string, fileName: string) =>
-    readVisualsVariantMeshDefinition(sessionId, fileName),
+    parseMember(() => createMainCommands().appReadVariantMeshDefinition({ sessionId, fileName })),
   );
   ipcMain.handle("getVisualsVariantMeshCatalog", (_event, sessionId: string, assetPath: string) =>
-    getVisualsVariantMeshCatalogText(sessionId, assetPath),
+    forwardMember(() => memberText("app_get_visuals_variant_mesh_catalog", { sessionId, assetPath })),
   );
   ipcMain.handle("searchVisualsFiles", (_event, sessionId: string, query: string, offset = 0, limit = 1000) =>
-    searchVisualsFilesText(sessionId, query, offset, limit),
+    forwardMember(() =>
+      memberText("app_search_visuals_files", {
+        sessionId,
+        query,
+        // As the renderer sent them (`NaN` is null; the backend reads them like the handler's JavaScript did).
+        offset,
+        limit,
+      }),
+    ),
   );
   ipcMain.handle(
     "openInAssetEditor",
-    (_event, sessionId: string, packInternalPath: string, mode: "new" | "existing", preferredPackPath?: string) =>
-      openInAssetEditorNative(sessionId, packInternalPath, mode, preferredPackPath),
+    // A domain failure is a result; a call that cannot run (no addon) rejects, as it always did.
+    async (_event, sessionId: string, packInternalPath: string, mode: "new" | "existing", preferredPackPath?: string) =>
+      createMainCommands().appOpenInAssetEditor({ sessionId, packInternalPath, mode, preferredPackPath }),
   );
   ipcMain.handle(
     "copyPackedFileToPack",
@@ -10528,7 +10314,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   );
   ipcMain.handle(
     "extractVisualsFilesToDirectory",
-    (
+    async (
       _event,
       sessionId: string,
       outputDirectory: string,
@@ -10537,16 +10323,21 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       preferredPackPath?: string,
       excludeCommonTextures = false,
       recursive = false,
-    ): Promise<PackExportResult> =>
-      extractVisualsFiles({
-        sessionId,
-        outputDirectory,
-        filePaths,
-        preserveFolders,
-        preferredPackPath,
-        excludeCommonTextures,
-        recursive,
-      }),
+    ): Promise<PackExportResult> => {
+      try {
+        return (await createMainCommands().appExtractVisualsFilesToDirectory({
+          sessionId,
+          outputDirectory,
+          filePaths,
+          preserveFolders,
+          preferredPackPath,
+          excludeCommonTextures,
+          recursive,
+        })) as PackExportResult;
+      } catch (error) {
+        return { ...memberFailure(error), writtenCount: 0, skipped: [] } as PackExportResult;
+      }
+    },
   );
   ipcMain.handle("selectFlowPackFile", async (event) => {
     const requestingWindow = BrowserWindow.fromWebContents(event.sender);

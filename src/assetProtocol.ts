@@ -15,8 +15,8 @@ import * as fs from "fs";
 import * as nodePath from "path";
 import { pathToFileURL } from "url";
 import { ASSET_SCHEME, MODEL_PREVIEW_HOST, type AssetBytes } from "./assetUrls";
-import type { AppAssetServeResult, AppIconGeneration, AppIconsRegisterArgs, AppNoArgs } from "./backend/bindings";
-import { createMainCommands, getMainBackend } from "./backend/main";
+import type { AppAssetServeResult, AppIconGeneration, AppIconsRegisterArgs } from "./backend/bindings";
+import { getMainBackend } from "./backend/main";
 
 export { ASSET_SCHEME, iconAssetUrl, modelPreviewAssetUrl, unitAssetUrl, type AssetBytes } from "./assetUrls";
 
@@ -64,12 +64,6 @@ export const registerIconAssets = async (icons: Record<string, AssetBytes>): Pro
     null,
   );
   return (JSON.parse(reply.json) as AppIconGeneration).generation;
-};
-
-/** For tests and for a game switch, where every icon registered belongs to the previous game. */
-export const clearIconAssets = async (): Promise<void> => {
-  const args: AppNoArgs = {};
-  await createMainCommands().appIconsClear(args);
 };
 
 /** Only directories created for host exports are registered; arbitrary filesystem roots are never URL-addressable. */

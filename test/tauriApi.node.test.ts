@@ -395,6 +395,120 @@ describe("tauri game log members (T2b)", () => {
   });
 });
 
+describe("tauri Unit Viewer and Visuals members (T3c)", () => {
+  const mod = (name: string, loadOrder?: number) =>
+    ({ name, path: `C:\\m\\${name}`, humanName: name.replace(".pack", ""), loadOrder, lastChangedLocal: 7, isEnabled: true, size: 1 }) as unknown as Mod;
+  const makeMembers = () => {
+    const answer = (text: string) => vi.fn(async (..._args: unknown[]) => text);
+    const commands = {
+      appGetVisualsUnitsData: answer('{"success":true,"sessionId":"visuals_x","units":[]}'),
+      appGetVisualsUnitParts: answer('{"success":true,"units":{}}'),
+      appGetUnitViewerCatalog: answer('{"success":true,"sessionId":"s","groups":[]}'),
+      appGetUnitViewerDetails: answer('{"success":true,"unit":{},"icons":{}}'),
+      appGetUnitViewerAnimationBinClips: answer('{"success":true,"clips":[]}'),
+      appGetUnitViewerSkeletonAnim: answer('{"success":true,"bones":[]}'),
+      appGetUnitViewerVariantMeshCatalog: answer('{"success":true,"catalog":{}}'),
+      appGetVisualsVariantMeshCatalog: answer('{"success":true,"catalog":{}}'),
+      appPrewarmUnitViewerAssets: answer('{"success":true,"resolved":[]}'),
+      appReadVariantMeshDefinition: answer('{"success":true,"text":"t","resolved":{"packPath":"p","fileName":"f"}}'),
+      appSearchVisualsFiles: answer('{"success":true,"total":0,"results":[]}'),
+      appOpenInAssetEditor: answer('{"success":true}'),
+      appExtractVisualsFilesToDirectory: answer('{"success":true,"writtenCount":1,"skipped":[]}'),
+    };
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      commands: fakeCommands(commands as unknown as Partial<TauriAppCommands>),
+    }) as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+    return { api, commands };
+  };
+
+  it("sorts the mods by name and load order, sends the five fields Rust reads and parses the text answers", async () => {
+    const { api, commands } = makeMembers();
+    const mods = [mod("b.pack"), mod("c.pack", 0), mod("a.pack")];
+    const sent = [
+      { path: "C:\\m\\c.pack", name: "c.pack", humanName: "c", loadOrder: 0, lastChangedLocal: 7 },
+      { path: "C:\\m\\a.pack", name: "a.pack", humanName: "a", loadOrder: undefined, lastChangedLocal: 7 },
+      { path: "C:\\m\\b.pack", name: "b.pack", humanName: "b", loadOrder: undefined, lastChangedLocal: 7 },
+    ];
+    await expect(api.getVisualsUnitsData(mods)).resolves.toEqual({ success: true, sessionId: "visuals_x", units: [] });
+    await expect(api.getVisualsUnitParts(mods)).resolves.toEqual({ success: true, units: {} });
+    await expect(api.getUnitViewerCatalog(mods)).resolves.toEqual({ success: true, sessionId: "s", groups: [] });
+    for (const command of [commands.appGetVisualsUnitsData, commands.appGetVisualsUnitParts, commands.appGetUnitViewerCatalog]) {
+      expect(command).toHaveBeenCalledWith(sent);
+    }
+    // The caller's array is not reordered.
+    expect(mods.map((m) => m.name)).toEqual(["b.pack", "c.pack", "a.pack"]);
+    // Without mods, or with null: an empty list.
+    await api.getUnitViewerCatalog(undefined);
+    expect(commands.appGetUnitViewerCatalog).toHaveBeenLastCalledWith([]);
+  });
+
+  it("passes the session members their arguments with the handlers' defaults", async () => {
+    const { api, commands } = makeMembers();
+    await api.getUnitViewerDetails("s", "u");
+    expect(commands.appGetUnitViewerDetails).toHaveBeenCalledWith("s", "u");
+    await api.getUnitViewerAnimationBinClips("s", "table");
+    expect(commands.appGetUnitViewerAnimationBinClips).toHaveBeenLastCalledWith("s", "table", "ground");
+    await api.getUnitViewerAnimationBinClips("s", "table", "rider");
+    expect(commands.appGetUnitViewerAnimationBinClips).toHaveBeenLastCalledWith("s", "table", "rider");
+    await api.getUnitViewerSkeletonAnim("s", "a.anim");
+    expect(commands.appGetUnitViewerSkeletonAnim).toHaveBeenCalledWith("s", "a.anim");
+    await api.getUnitViewerVariantMeshCatalog("s", "p");
+    await api.getVisualsVariantMeshCatalog("s", "q");
+    expect(commands.appGetUnitViewerVariantMeshCatalog).toHaveBeenCalledWith("s", "p");
+    expect(commands.appGetVisualsVariantMeshCatalog).toHaveBeenCalledWith("s", "q");
+    await expect(api.prewarmUnitViewerAssets("s", ["a"])).resolves.toEqual({ success: true, resolved: [] });
+    expect(commands.appPrewarmUnitViewerAssets).toHaveBeenCalledWith("s", ["a"]);
+    await api.prewarmUnitViewerAssets("s", undefined);
+    expect(commands.appPrewarmUnitViewerAssets).toHaveBeenLastCalledWith("s", []);
+    await api.readVariantMeshDefinition("s", "f");
+    expect(commands.appReadVariantMeshDefinition).toHaveBeenCalledWith("s", "f");
+    await api.searchVisualsFiles("s", "q");
+    expect(commands.appSearchVisualsFiles).toHaveBeenLastCalledWith("s", "q", 0, 1000);
+    await api.searchVisualsFiles("s", "q", 5, Number.NaN);
+    expect(commands.appSearchVisualsFiles).toHaveBeenLastCalledWith("s", "q", 5, null);
+    await api.openInAssetEditor("s", "f", "new");
+    expect(commands.appOpenInAssetEditor).toHaveBeenLastCalledWith("s", "f", "new", null);
+    await api.openInAssetEditor("s", "f", "existing", "pp");
+    expect(commands.appOpenInAssetEditor).toHaveBeenLastCalledWith("s", "f", "existing", "pp");
+    await expect(api.extractVisualsFilesToDirectory("s", "out", ["a"])).resolves.toEqual({ success: true, writtenCount: 1, skipped: [] });
+    expect(commands.appExtractVisualsFilesToDirectory).toHaveBeenLastCalledWith({
+      sessionId: "s",
+      outputDirectory: "out",
+      filePaths: ["a"],
+      preserveFolders: true,
+      preferredPackPath: null,
+      excludeCommonTextures: false,
+      recursive: false,
+    });
+  });
+
+  it("answers the failure shape the Electron handlers do when a command rejects", async () => {
+    const reject = vi.fn(async () => {
+      throw new Error("backend down");
+    });
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      commands: fakeCommands({
+        appGetUnitViewerCatalog: reject,
+        appSearchVisualsFiles: reject,
+        appExtractVisualsFilesToDirectory: reject,
+      } as unknown as Partial<TauriAppCommands>),
+    }) as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+    const failed = { success: false, error: "backend down" };
+    await expect(api.getUnitViewerCatalog([])).resolves.toEqual(failed);
+    await expect(api.searchVisualsFiles("s", "q")).resolves.toEqual(failed);
+    await expect(api.extractVisualsFilesToDirectory("s", "o", ["a"])).resolves.toEqual({ ...failed, writtenCount: 0, skipped: [] });
+  });
+
+  it("is safe in the renderer bundle: the mod sorting it uses imports nothing from Node", () => {
+    for (const file of ["../src/featureModArgs.ts", "../src/modSortingHelpers.ts", "../src/loadOrderRules.ts", "../src/utility/htmlEntities.ts"]) {
+      const source = readFileSync(new URL(file, import.meta.url), "utf8");
+      expect(source, file).not.toMatch(/from\s+["'](node:|fs|path|os|crypto|electron)/);
+    }
+  });
+});
+
 describe("tauri window.api shim", () => {
   it("lists exactly the members of the Electron preload api", () => {
     expect(Object.keys(API_MEMBER_KINDS).sort()).toEqual(preloadMembers().sort());

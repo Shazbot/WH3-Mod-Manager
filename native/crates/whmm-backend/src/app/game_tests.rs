@@ -162,6 +162,50 @@ async fn a_switch_moves_the_cache_generation_and_cancels_the_cache_ensures_befor
 }
 
 #[tokio::test]
+async fn every_switch_drops_the_unit_viewer_handle_and_the_icons_but_the_sessions_go_only_on_a_change() {
+    use crate::app::feature::handles::{DegradedState, EnsureEnv};
+    use crate::app::feature::unit_viewer::UnitViewerHandle;
+    let (state, recorder, dir) = external_state("uv-switch");
+    give_folders(&state, &dir);
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    let (now, confirmed) = (|| 0.0, || None);
+    let env = EnsureEnv { now: &now, confirmed_now: &confirmed, confirmed_captured: &confirmed };
+    let store = || async {
+        state
+            .feature
+            .unit_viewer
+            .ensure("k", &env, (), |()| async {
+                Ok(UnitViewerHandle { key: "k".into(), signature: "S".into(), icon_generation: 1, degraded: DegradedState::of(false, None, 0.0) })
+            })
+            .await
+            .unwrap();
+        state.feature.icons.register([("ui\\a.png".to_owned(), vec![1], "image/png".to_owned())]);
+        state.feature.forget_diagnosed("visuals_x");
+        assert!(state.feature.mark_diagnosed("visuals_x"));
+    };
+    store().await;
+    // The same game again: the handle and the icons go (Buildings and Ancillaries always did), the sessions stay.
+    let again = {
+        let state = state.clone();
+        tokio::spawn(async move { state.switch_to_game("wh3").await })
+    };
+    driver.until("the same-game switch", |_| again.is_finished()).await;
+    assert!(state.feature.unit_viewer.current().is_none(), "the Unit Viewer handle goes on every switch");
+    assert!(state.feature.icons.get("ui\\a.png").is_none());
+    assert!(!state.feature.mark_diagnosed("visuals_x"), "the sessions of an unchanged game and folder are kept");
+    // Another game: the sessions go too.
+    store().await;
+    let other = {
+        let state = state.clone();
+        tokio::spawn(async move { state.switch_to_game("wh2").await })
+    };
+    driver.until("the game switch", |_| other.is_finished()).await;
+    assert!(state.feature.unit_viewer.current().is_none());
+    assert!(state.feature.mark_diagnosed("visuals_x"), "a changed game resets the sessions (and what they logged)");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
 async fn the_newest_switch_wins_when_an_older_scan_finishes_late() {
     let (state, recorder, dir) = external_state("race-scan");
     give_folders(&state, &dir);

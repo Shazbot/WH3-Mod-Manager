@@ -114,6 +114,9 @@ pub(crate) struct UvHelperSession {
     reported: Mutex<HashSet<String>>,
     /// The raw-byte asset cache and the reads in flight (S18-1, `uv_assets.rs`).
     pub(super) assets: super::uv_assets::AssetStore,
+    /// The mods the catalog was built for (T3c): a model the backend lost is rebuilt from them. Empty for a session opened
+    /// by the bare `unit_viewer_helper_session_open` command.
+    pub(crate) enabled_mods: Vec<crate::app::feature::ModArg>,
 }
 
 impl UvHelperSession {
@@ -190,7 +193,7 @@ impl UvHelperSessions {
     }
 
     /// A lookup is not a use: it does not change the order.
-    pub(super) fn get(&self, id: &str) -> Option<Arc<UvHelperSession>> {
+    pub(crate) fn get(&self, id: &str) -> Option<Arc<UvHelperSession>> {
         lock(&self.sessions).iter().find(|session| session.id == id).cloned()
     }
 
@@ -217,7 +220,7 @@ pub(super) fn session_of(ctx: &CommandContext, id: &str) -> Option<Arc<UvHelperS
 }
 
 /// A field that tells `null` (kept as `Some(Null)`) from an absent one (`None`).
-fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<serde_json::Value>, D::Error> {
+pub(crate) fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<serde_json::Value>, D::Error> {
     serde_json::Value::deserialize(deserializer).map(Some)
 }
 
@@ -253,6 +256,16 @@ pub async fn unit_viewer_helper_session_open(
     ctx: CommandContext,
     args: UnitViewerHelperSessionOpenArgs,
 ) -> Result<UnitViewerHelperSessionOpenResult, CommandError> {
+    open_helper_session(&ctx.backend().shared.uv_helper_sessions, args, Vec::new())?;
+    Ok(UnitViewerHelperSessionOpenResult { success: true })
+}
+
+/// Opens a helper session that remembers the mods its catalog was built for (`getUnitViewerCatalog`, T3c).
+pub(crate) fn open_helper_session(
+    sessions: &UvHelperSessions,
+    args: UnitViewerHelperSessionOpenArgs,
+    enabled_mods: Vec<crate::app::feature::ModArg>,
+) -> Result<(), CommandError> {
     let game = PackGame::from_id(&args.game)
         .ok_or_else(|| CommandError::invalid_args(format!("Unknown game {}", args.game)))?;
     log::debug!(
@@ -261,7 +274,7 @@ pub async fn unit_viewer_helper_session_open(
         args.asset_pack_paths.len(),
         args.data_folder
     );
-    ctx.backend().shared.uv_helper_sessions.insert(UvHelperSession {
+    sessions.insert(UvHelperSession {
         id: args.session_id,
         game,
         asset_pack_paths: args.asset_pack_paths,
@@ -271,8 +284,9 @@ pub async fn unit_viewer_helper_session_open(
         catalogs: Mutex::default(),
         reported: Mutex::default(),
         assets: Default::default(),
+        enabled_mods,
     });
-    Ok(UnitViewerHelperSessionOpenResult { success: true })
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------------------------------------------

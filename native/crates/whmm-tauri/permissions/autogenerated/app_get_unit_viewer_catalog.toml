@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-get-unit-viewer-catalog"
+description = "Enables the app_get_unit_viewer_catalog command without any pre-configured scope."
+commands.allow = ["app_get_unit_viewer_catalog"]
+
+[[permission]]
+identifier = "deny-app-get-unit-viewer-catalog"
+description = "Denies the app_get_unit_viewer_catalog command without any pre-configured scope."
+commands.deny = ["app_get_unit_viewer_catalog"]

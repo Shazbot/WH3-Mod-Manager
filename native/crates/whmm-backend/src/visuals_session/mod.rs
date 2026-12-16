@@ -42,7 +42,7 @@ mod uv_assets_tests;
 pub(crate) use dds_preview::DdsPreviews;
 pub(crate) use uv_assets::{mime_type, unit_viewer_asset_inner};
 use file_cache::FilesCache;
-pub(crate) use uv_helpers::UvHelperSessions;
+pub(crate) use uv_helpers::{open_helper_session, present, UnitViewerHelperSessionOpenArgs, UvHelperSessions};
 
 /// Every command of the Visuals session (S17-1b), extract, hover and the Unit Viewer helpers (S17-1c).
 pub(crate) fn commands() -> Vec<crate::Command> {

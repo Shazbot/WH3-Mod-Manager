@@ -28,7 +28,6 @@ const backend = vi.hoisted(() => ({
         requestId: string | null,
       ) => Promise<{ json: string; buffers: Uint8Array[] }>
     >(),
-  appIconsClear: vi.fn<(args: unknown) => Promise<{ generation: number }>>(),
 }));
 vi.mock("../src/backend/main", () => ({
   getMainBackend: () => {
@@ -38,12 +37,7 @@ vi.mock("../src/backend/main", () => ({
   createMainCommands: () => backend,
 }));
 
-import {
-  clearIconAssets,
-  registerAssetProtocol,
-  registerIconAssets,
-  setNativeModelPreviewReader,
-} from "../src/assetProtocol";
+import { registerAssetProtocol, registerIconAssets, setNativeModelPreviewReader } from "../src/assetProtocol";
 
 const fetchUrl = (url: string) => state.handler!({ url });
 const reply = (answer: object, ...buffers: Uint8Array[]) => ({ json: JSON.stringify(answer), buffers });
@@ -51,7 +45,6 @@ const IMMUTABLE = "public, max-age=31536000, immutable";
 
 beforeEach(() => {
   backend.commandWithBuffers.mockReset();
-  backend.appIconsClear.mockReset();
   state.fetch = undefined;
   availability.unavailable = false;
   setNativeModelPreviewReader(undefined);
@@ -171,12 +164,9 @@ describe("the icon registry adapters", () => {
     expect(requestId).toBeNull();
   });
 
-  it("registers an empty set (the generation still moves) and clears through the plain command", async () => {
+  it("registers an empty set (the generation still moves); the clear is Rust's, on every game switch", async () => {
     backend.commandWithBuffers.mockResolvedValue(reply({ generation: 1 }));
     await expect(registerIconAssets({})).resolves.toBe(1);
     expect(JSON.parse(backend.commandWithBuffers.mock.calls[0][1])).toEqual({ icons: [] });
-    backend.appIconsClear.mockResolvedValue({ generation: 2 });
-    await clearIconAssets();
-    expect(backend.appIconsClear).toHaveBeenCalledWith({});
   });
 });

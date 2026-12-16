@@ -36,20 +36,22 @@ struct Calls {
     select: Vec<(String, Vec<String>, Vec<String>)>,
 }
 
-struct FakeOps {
+pub(super) struct FakeOps {
     calls: Mutex<Calls>,
     /// Called as an operation starts, with its name: where a test changes the world.
     hook: Mutex<Option<Hook>>,
     user_data: PathBuf,
     /// `None`: the index file is not confirmed.
-    confirmation: Mutex<Option<u64>>,
+    pub(super) confirmation: Mutex<Option<u64>>,
     index_error: Mutex<bool>,
     open_ready: Mutex<bool>,
     ensures: AtomicUsize,
+    /// `false`: the loc cache cannot be built (`Failed`, no path).
+    pub(super) loc_path: Mutex<bool>,
 }
 
 impl FakeOps {
-    fn new(user_data: &Path) -> Arc<Self> {
+    pub(super) fn new(user_data: &Path) -> Arc<Self> {
         Arc::new(Self {
             calls: Mutex::default(),
             hook: Mutex::default(),
@@ -58,6 +60,7 @@ impl FakeOps {
             index_error: Mutex::new(false),
             open_ready: Mutex::new(true),
             ensures: AtomicUsize::new(0),
+            loc_path: Mutex::new(true),
         })
     }
 
@@ -68,21 +71,21 @@ impl FakeOps {
         }
     }
 
-    fn on(&self, hook: impl Fn(&str) + Send + Sync + 'static) {
+    pub(super) fn on(&self, hook: impl Fn(&str) + Send + Sync + 'static) {
         *self.hook.lock().unwrap() = Some(Box::new(hook));
     }
 
-    fn order(&self) -> Vec<String> {
+    pub(super) fn order(&self) -> Vec<String> {
         self.calls.lock().unwrap().order.clone()
     }
 
-    fn index_path(&self, game: &str) -> String {
+    pub(super) fn index_path(&self, game: &str) -> String {
         self.user_data.join(format!("vanilla-pack-index-{game}.bin")).to_string_lossy().into_owned()
     }
 }
 
 /// Newtype so `Ops` can be implemented for a shared fake.
-struct Shared(Arc<FakeOps>);
+pub(super) struct Shared(pub(super) Arc<FakeOps>);
 
 impl Ops for Shared {
     fn db_cache(&self, args: VanillaDbCacheEnsureArgs) -> Fut<'_, Result<VanillaDbCacheEnsureResult, CommandError>> {
@@ -100,6 +103,9 @@ impl Ops for Shared {
             let path = self.0.user_data.join(format!("vanilla-loc-cache-{}.bin", args.game)).to_string_lossy().into_owned();
             self.0.calls.lock().unwrap().loc.push((args.game.clone(), args.pack_paths.clone().unwrap_or_default(), args.data_folder.clone()));
             assert_eq!(args.order, LocFileOrder::Gui);
+            if !*self.0.loc_path.lock().unwrap() {
+                return Ok(VanillaLocCacheEnsureResult { status: VanillaLocCacheEnsureStatus::Failed, path: None, identity: None, order_fingerprint: None, detail: None });
+            }
             Ok(VanillaLocCacheEnsureResult {
                 status: VanillaLocCacheEnsureStatus::Opened,
                 path: Some(path),
@@ -162,17 +168,17 @@ impl Ops for Shared {
     }
 }
 
-struct World {
-    state: Arc<AppState>,
-    dir: PathBuf,
-    ops: Arc<FakeOps>,
+pub(super) struct World {
+    pub(super) state: Arc<AppState>,
+    pub(super) dir: PathBuf,
+    pub(super) ops: Arc<FakeOps>,
 }
 
 fn strings(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()
 }
 
-fn set_game(state: &AppState, game: &str, data_folder: &str, names: &[&str], language: Option<&str>, english: bool) {
+pub(super) fn set_game(state: &AppState, game: &str, data_folder: &str, names: &[&str], language: Option<&str>, english: bool) {
     state.txn(|tx| {
         let mut all = tx.get("gamesToGameFolderPaths").and_then(Json::as_obj).cloned().unwrap();
         let mut paths = all.get(game).and_then(Json::as_obj).cloned().unwrap();
@@ -187,7 +193,7 @@ fn set_game(state: &AppState, game: &str, data_folder: &str, names: &[&str], lan
 }
 
 /// Game A (`wh3`, a data folder with a manifest and two packs, English) is current.
-fn world(tag: &str) -> World {
+pub(super) fn world(tag: &str) -> World {
     let dir = temp_dir(tag);
     let recorder = Arc::new(Recorder::default());
     let state = Arc::new(AppState::new(recorder));
@@ -209,16 +215,20 @@ fn world(tag: &str) -> World {
 }
 
 impl World {
-    fn data(&self) -> String {
+    pub(super) fn ops_shared(&self) -> Shared {
+        Shared(self.ops.clone())
+    }
+
+    pub(super) fn data(&self) -> String {
         self.dir.join("data-a").to_string_lossy().into_owned()
     }
 
-    fn capture(&self, feature: Feature) -> FeatureCapture {
+    pub(super) fn capture(&self, feature: Feature) -> FeatureCapture {
         self.state.capture_feature(&FeatureCaptureArgs { feature, mods: vec![] }).unwrap().expect("a capture")
     }
 
     /// Switches the app to game B in the middle of a build: another game, folder, language, English option and packs.
-    fn switch_to_b(&self) {
+    pub(super) fn switch_to_b(&self) {
         switch_to_b(&self.state, &self.dir);
     }
 

@@ -148,7 +148,7 @@ const openSessions = async () => {
     allVanillaPackNames: ASSET_VANILLA_PACK_NAMES,
     dataFolder: world.dataFolder,
   });
-  const visuals = await import("../../src/backend/visualsSession");
+  const { getMainBackend } = await import("../../src/backend/main");
   const mods = [makeMod(world.assetMods[ASSET_MOD_FILES.a2])];
   loaded.appData.enabledMods = mods;
   const { emptyGameConfig } = await import("../../src/config/emptyGameConfig");
@@ -176,32 +176,37 @@ const openSessions = async () => {
   const catalog = parseAnswer(await loaded.call("getUnitViewerCatalog", mods));
   expect(catalog.success).toBe(true);
   const visualsId = "visuals_reset_test";
-  await visuals.openVisualsSession({
-    sessionId: visualsId,
-    game: "wh3",
-    vanillaPackPaths: [path.join(world.dataFolder, "db.pack")],
-    modPackPaths: [],
-    cachePath: path.join(userData, "files-cache-wh3.bin"),
-    appVersion: "0.0.0",
-  });
-  return { loaded, visuals, uvId: catalog.sessionId as string, visualsId };
+  await getMainBackend().command(
+    "visuals_session_open",
+    JSON.stringify({
+      sessionId: visualsId,
+      game: "wh3",
+      vanillaPackPaths: [path.join(world.dataFolder, "db.pack")],
+      modPackPaths: [],
+      cachePath: path.join(userData, "files-cache-wh3.bin"),
+      appVersion: "0.0.0",
+    }),
+    null,
+  );
+  return { loaded, uvId: catalog.sessionId as string, visualsId };
 };
 
 type Opened = Awaited<ReturnType<typeof openSessions>>;
 
-const alive = async ({ loaded, visuals, uvId, visualsId }: Opened) => {
+const alive = async ({ loaded, uvId, visualsId }: Opened) => {
   expect((await loaded.fetchProtocol(unitAssetUrl(uvId, ICON))).status).toBe(200);
   const details = await loaded.call("getUnitViewerDetails", uvId, "u_inf");
   expect(details.success).toBe(true);
-  const search = await visuals.searchVisualsFiles(visualsId, "");
-  expect(typeof search === "string" ? JSON.parse(search).success : search.success).toBe(true);
+  expect((await loaded.call("searchVisualsFiles", visualsId, "")).success).toBe(true);
 };
-const expired = async ({ loaded, visuals, uvId, visualsId }: Opened) => {
+const expired = async ({ loaded, uvId, visualsId }: Opened) => {
   expect((await loaded.fetchProtocol(unitAssetUrl(uvId, ICON))).status).toBe(404);
   expect(await loaded.call("getUnitViewerDetails", uvId, "u_inf")).toEqual({ success: false, error: EXPIRED });
   expect(await loaded.call("prewarmUnitViewerAssets", uvId, [ICON])).toEqual({ success: false, error: EXPIRED });
-  const search = await visuals.searchVisualsFiles(visualsId, "");
-  expect(search).toEqual({ success: false, error: "Visuals session expired or missing" });
+  expect(await loaded.call("searchVisualsFiles", visualsId, "")).toEqual({
+    success: false,
+    error: "Visuals session expired or missing",
+  });
 };
 
 /** The folder reselect: `selectWarhammer3Folder` sets the folders and runs the switch (the listener answers when it is done). */

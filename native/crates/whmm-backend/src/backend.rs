@@ -127,8 +127,7 @@ impl Backend {
         let app = Arc::new(crate::app::AppState::new(sink.clone()));
         let app_control: Arc<crate::app_control::hub::Hub> = Arc::default();
         app.attach_control(app_control.clone());
-        Self {
-            shared: Arc::new(Shared {
+        let shared = Arc::new(Shared {
                 version: version.into(),
                 sink,
                 cancels: Mutex::new(HashMap::new()),
@@ -155,8 +154,9 @@ impl Backend {
                 workshop_optimizer_background: Arc::default(),
                 app_control,
                 app,
-            }),
-        }
+            });
+        shared.app.feature.attach_sessions(Arc::downgrade(&shared));
+        Self { shared }
     }
 
     /// A context for work the shell starts itself (no request id): cancel it through the returned token's owner.

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-read-variant-mesh-definition"
+description = "Enables the app_read_variant_mesh_definition command without any pre-configured scope."
+commands.allow = ["app_read_variant_mesh_definition"]
+
+[[permission]]
+identifier = "deny-app-read-variant-mesh-definition"
+description = "Denies the app_read_variant_mesh_definition command without any pre-configured scope."
+commands.deny = ["app_read_variant_mesh_definition"]

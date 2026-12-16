@@ -336,6 +336,13 @@ export type AppAssetServeResult = {
 	filePath?: string | null,
 };
 
+export type AppBinClipsArgs = {
+	sessionId: string,
+	tableName?: string | null,
+	/**  Any JSON value as the renderer sent it (an absent one is `ground`; `null` and other values are the backend's to refuse). */
+	profile?: unknown,
+};
+
 export type AppCompareFilesArgs = {
 	first: string,
 	second: string,
@@ -462,7 +469,19 @@ export type AppLanguageArgs = {
 	language: string,
 };
 
+export type AppModsArgs = {
+	/**  In `sortByNameAndLoadOrder` order (the caller sorts). */
+	mods: ModArg[],
+};
+
 export type AppNoArgs = Record<string, never>;
+
+export type AppOpenInAssetEditorArgs = {
+	sessionId: string,
+	packInternalPath: string,
+	mode: string,
+	preferredPackPath?: string | null,
+};
 
 export type AppPathArgs = {
 	path: string,
@@ -476,10 +495,20 @@ export type AppPrefixArgs = {
 	prefix: string,
 };
 
+export type AppPrewarmArgs = {
+	sessionId: string,
+	assetPaths: string[],
+};
+
 export type AppReadModsArgs = {
 	mods: ReadModArg[],
 	skipCollisionCheck: boolean,
 	canUseCustomizableCache: boolean,
+};
+
+export type AppReadVmdArgs = {
+	sessionId: string,
+	fileName: string,
 };
 
 export type AppRecentPackArgs = {
@@ -489,6 +518,20 @@ export type AppRecentPackArgs = {
 
 export type AppSaveNameArgs = {
 	saveName: string,
+};
+
+export type AppSearchVisualsArgs = {
+	sessionId: string,
+	query?: string | null,
+	/**  Any JSON value: the backend reads it like the handler's JavaScript did (numeric strings work, null is the default). */
+	offset?: unknown,
+	limit?: unknown,
+};
+
+export type AppSessionPathArgs = {
+	sessionId: string,
+	/**  A missing or null path is the empty one (`assetPath || ""`). */
+	assetPath?: string | null,
 };
 
 export type AppSinceArgs = {
@@ -503,6 +546,11 @@ export type AppTestBootArgs = {
 export type AppTreeModesArgs = {
 	skillTreesDisplayMode: string,
 	technologyTreesDisplayMode: string,
+};
+
+export type AppUnitViewerDetailsArgs = {
+	sessionId: string,
+	unitKey: string,
 };
 
 export type AppValidateFoldersArgs = {
@@ -1911,6 +1959,20 @@ export type ExplosionData = {
 
 export type ExtraModListLine = { kind: "directory"; pathUnits: number[] } | { kind: "mod"; nameUnits: number[] };
 
+/**
+ *  The arguments of `extractVisualsFilesToDirectory` as the renderer sent them (the defaults are the handler's; the backend
+ *  refuses a missing directory and a file list that is not a list of strings with its own texts).
+ */
+export type ExtractArgs = {
+	sessionId: string,
+	outputDirectory?: string | null,
+	filePaths?: unknown,
+	preserveFolders?: boolean | null,
+	preferredPackPath?: string | null,
+	excludeCommonTextures?: boolean | null,
+	recursive?: boolean | null,
+};
+
 /**  Which feature a capture is for: its table list and its core cache folder. */
 export type Feature = "skills" | "tech" | "unitViewer" | "buildings" | "ancillaries";
 
@@ -2405,6 +2467,12 @@ export type InspectPlan = {
 	targetSha256?: string | null,
 	packages: InspectPackage[],
 };
+
+/**
+ *  The final JSON text of a member, sent as the command's result itself (not as a JSON string holding it): the Electron
+ *  adapters forward the wire text of the large answers without parsing or unescaping them, and parse the small ones.
+ */
+export type JsonText = unknown;
 
 export type LaunchReportArgs = {
 	game: string,
@@ -6316,6 +6384,7 @@ export const COMMAND_NAMES = [
   "app_custom_mod_folder_statuses",
   "app_diagnostic_path",
   "app_discover_game_folders",
+  "app_extract_visuals_files_to_directory",
   "app_feature_prepare",
   "app_fetch_mod_data",
   "app_flush_config_writes",
@@ -6328,22 +6397,34 @@ export const COMMAND_NAMES = [
   "app_game_logs_stop",
   "app_get_customizable_mods",
   "app_get_data_folder",
+  "app_get_unit_viewer_animation_bin_clips",
+  "app_get_unit_viewer_catalog",
+  "app_get_unit_viewer_details",
+  "app_get_unit_viewer_skeleton_anim",
+  "app_get_unit_viewer_variant_mesh_catalog",
+  "app_get_visuals_unit_parts",
+  "app_get_visuals_units_data",
+  "app_get_visuals_variant_mesh_catalog",
   "app_hook_done",
   "app_icons_clear",
   "app_icons_register",
   "app_list_mods",
   "app_mod_thumbnail_mime",
+  "app_open_in_asset_editor",
   "app_pack_deleted",
   "app_pack_found",
   "app_packs_in_save",
+  "app_prewarm_unit_viewer_assets",
   "app_read_config",
   "app_read_mods",
+  "app_read_variant_mesh_definition",
   "app_renderer_main_mounted",
   "app_request_game_change",
   "app_request_language_change",
   "app_request_saves",
   "app_saves_folder",
   "app_scan_mods",
+  "app_search_visuals_files",
   "app_send_api_exists",
   "app_send_packs_in_save",
   "app_set_content_folder",
@@ -6620,6 +6701,7 @@ export interface Commands {
   appCustomModFolderStatuses(args: AppPathsArgs, requestId?: string): Promise<string>;
   appDiagnosticPath(args: AppDiagnosticPathArgs, requestId?: string): Promise<AppDiagnosticPath>;
   appDiscoverGameFolders(args: AppGameArgs, requestId?: string): Promise<string>;
+  appExtractVisualsFilesToDirectory(args: ExtractArgs, requestId?: string): Promise<JsonText>;
   appFeaturePrepare(args: AppFeaturePrepareArgs, requestId?: string): Promise<PreparedFeature>;
   appFetchModData(args: AppIdsArgs, requestId?: string): Promise<null>;
   appFlushConfigWrites(args: AppNoArgs, requestId?: string): Promise<null>;
@@ -6632,21 +6714,33 @@ export interface Commands {
   appGameLogsStop(args: AppNoArgs, requestId?: string): Promise<null>;
   appGetCustomizableMods(args: AppCustomizableModsArgs, requestId?: string): Promise<null>;
   appGetDataFolder(args: AppNoArgs, requestId?: string): Promise<string | null>;
+  appGetUnitViewerAnimationBinClips(args: AppBinClipsArgs, requestId?: string): Promise<JsonText>;
+  appGetUnitViewerCatalog(args: AppModsArgs, requestId?: string): Promise<JsonText>;
+  appGetUnitViewerDetails(args: AppUnitViewerDetailsArgs, requestId?: string): Promise<JsonText>;
+  appGetUnitViewerSkeletonAnim(args: AppSessionPathArgs, requestId?: string): Promise<JsonText>;
+  appGetUnitViewerVariantMeshCatalog(args: AppSessionPathArgs, requestId?: string): Promise<JsonText>;
+  appGetVisualsUnitParts(args: AppModsArgs, requestId?: string): Promise<JsonText>;
+  appGetVisualsUnitsData(args: AppModsArgs, requestId?: string): Promise<JsonText>;
+  appGetVisualsVariantMeshCatalog(args: AppSessionPathArgs, requestId?: string): Promise<JsonText>;
   appHookDone(args: AppHookDoneArgs, requestId?: string): Promise<null>;
   appIconsClear(args: AppNoArgs, requestId?: string): Promise<AppIconGeneration>;
   appListMods(args: AppNoArgs, requestId?: string): Promise<string>;
   appModThumbnailMime(args: AppPathArgs, requestId?: string): Promise<string | null>;
+  appOpenInAssetEditor(args: AppOpenInAssetEditorArgs, requestId?: string): Promise<JsonText>;
   appPackDeleted(args: AppPathArgs, requestId?: string): Promise<null>;
   appPackFound(args: AppPathArgs, requestId?: string): Promise<null>;
   appPacksInSave(args: AppSaveNameArgs, requestId?: string): Promise<string[]>;
+  appPrewarmUnitViewerAssets(args: AppPrewarmArgs, requestId?: string): Promise<JsonText>;
   appReadConfig(args: AppNoArgs, requestId?: string): Promise<null>;
   appReadMods(args: AppReadModsArgs, requestId?: string): Promise<string[]>;
+  appReadVariantMeshDefinition(args: AppReadVmdArgs, requestId?: string): Promise<JsonText>;
   appRendererMainMounted(args: AppNoArgs, requestId?: string): Promise<null>;
   appRequestGameChange(args: AppGameChangeArgs, requestId?: string): Promise<null>;
   appRequestLanguageChange(args: AppLanguageArgs, requestId?: string): Promise<null>;
   appRequestSaves(args: AppNoArgs, requestId?: string): Promise<null>;
   appSavesFolder(args: AppNoArgs, requestId?: string): Promise<string>;
   appScanMods(args: AppNoArgs, requestId?: string): Promise<null>;
+  appSearchVisualsFiles(args: AppSearchVisualsArgs, requestId?: string): Promise<JsonText>;
   appSendApiExists(args: AppNoArgs, requestId?: string): Promise<null>;
   appSendPacksInSave(args: AppSaveNameArgs, requestId?: string): Promise<null>;
   appSetContentFolder(args: AppFolderArgs, requestId?: string): Promise<null>;
@@ -6927,6 +7021,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_diagnostic_path", JSON.stringify(args), requestId)) as AppDiagnosticPath,
   appDiscoverGameFolders: async (args, requestId) =>
     JSON.parse(await transport("app_discover_game_folders", JSON.stringify(args), requestId)) as string,
+  appExtractVisualsFilesToDirectory: async (args, requestId) =>
+    JSON.parse(await transport("app_extract_visuals_files_to_directory", JSON.stringify(args), requestId)) as JsonText,
   appFeaturePrepare: async (args, requestId) =>
     JSON.parse(await transport("app_feature_prepare", JSON.stringify(args), requestId)) as PreparedFeature,
   appFetchModData: async (args, requestId) =>
@@ -6951,6 +7047,22 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_get_customizable_mods", JSON.stringify(args), requestId)) as null,
   appGetDataFolder: async (args, requestId) =>
     JSON.parse(await transport("app_get_data_folder", JSON.stringify(args), requestId)) as string | null,
+  appGetUnitViewerAnimationBinClips: async (args, requestId) =>
+    JSON.parse(await transport("app_get_unit_viewer_animation_bin_clips", JSON.stringify(args), requestId)) as JsonText,
+  appGetUnitViewerCatalog: async (args, requestId) =>
+    JSON.parse(await transport("app_get_unit_viewer_catalog", JSON.stringify(args), requestId)) as JsonText,
+  appGetUnitViewerDetails: async (args, requestId) =>
+    JSON.parse(await transport("app_get_unit_viewer_details", JSON.stringify(args), requestId)) as JsonText,
+  appGetUnitViewerSkeletonAnim: async (args, requestId) =>
+    JSON.parse(await transport("app_get_unit_viewer_skeleton_anim", JSON.stringify(args), requestId)) as JsonText,
+  appGetUnitViewerVariantMeshCatalog: async (args, requestId) =>
+    JSON.parse(await transport("app_get_unit_viewer_variant_mesh_catalog", JSON.stringify(args), requestId)) as JsonText,
+  appGetVisualsUnitParts: async (args, requestId) =>
+    JSON.parse(await transport("app_get_visuals_unit_parts", JSON.stringify(args), requestId)) as JsonText,
+  appGetVisualsUnitsData: async (args, requestId) =>
+    JSON.parse(await transport("app_get_visuals_units_data", JSON.stringify(args), requestId)) as JsonText,
+  appGetVisualsVariantMeshCatalog: async (args, requestId) =>
+    JSON.parse(await transport("app_get_visuals_variant_mesh_catalog", JSON.stringify(args), requestId)) as JsonText,
   appHookDone: async (args, requestId) =>
     JSON.parse(await transport("app_hook_done", JSON.stringify(args), requestId)) as null,
   appIconsClear: async (args, requestId) =>
@@ -6959,16 +7071,22 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_list_mods", JSON.stringify(args), requestId)) as string,
   appModThumbnailMime: async (args, requestId) =>
     JSON.parse(await transport("app_mod_thumbnail_mime", JSON.stringify(args), requestId)) as string | null,
+  appOpenInAssetEditor: async (args, requestId) =>
+    JSON.parse(await transport("app_open_in_asset_editor", JSON.stringify(args), requestId)) as JsonText,
   appPackDeleted: async (args, requestId) =>
     JSON.parse(await transport("app_pack_deleted", JSON.stringify(args), requestId)) as null,
   appPackFound: async (args, requestId) =>
     JSON.parse(await transport("app_pack_found", JSON.stringify(args), requestId)) as null,
   appPacksInSave: async (args, requestId) =>
     JSON.parse(await transport("app_packs_in_save", JSON.stringify(args), requestId)) as string[],
+  appPrewarmUnitViewerAssets: async (args, requestId) =>
+    JSON.parse(await transport("app_prewarm_unit_viewer_assets", JSON.stringify(args), requestId)) as JsonText,
   appReadConfig: async (args, requestId) =>
     JSON.parse(await transport("app_read_config", JSON.stringify(args), requestId)) as null,
   appReadMods: async (args, requestId) =>
     JSON.parse(await transport("app_read_mods", JSON.stringify(args), requestId)) as string[],
+  appReadVariantMeshDefinition: async (args, requestId) =>
+    JSON.parse(await transport("app_read_variant_mesh_definition", JSON.stringify(args), requestId)) as JsonText,
   appRendererMainMounted: async (args, requestId) =>
     JSON.parse(await transport("app_renderer_main_mounted", JSON.stringify(args), requestId)) as null,
   appRequestGameChange: async (args, requestId) =>
@@ -6981,6 +7099,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_saves_folder", JSON.stringify(args), requestId)) as string,
   appScanMods: async (args, requestId) =>
     JSON.parse(await transport("app_scan_mods", JSON.stringify(args), requestId)) as null,
+  appSearchVisualsFiles: async (args, requestId) =>
+    JSON.parse(await transport("app_search_visuals_files", JSON.stringify(args), requestId)) as JsonText,
   appSendApiExists: async (args, requestId) =>
     JSON.parse(await transport("app_send_api_exists", JSON.stringify(args), requestId)) as null,
   appSendPacksInSave: async (args, requestId) =>

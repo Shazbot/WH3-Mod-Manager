@@ -90,6 +90,32 @@ export const commands = {
 	appSelectContentFolder: (game: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_select_content_folder", { game }, options),
 	/**  `selectWarhammer3Folder`: the dialog, then the shared state logic. */
 	appSelectGameFolder: (game: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_select_game_folder", { game }, options),
+	/**  `getVisualsUnitsData`. */
+	appGetVisualsUnitsData: (mods: ModArg_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_visuals_units_data", { mods }, options),
+	/**  `getVisualsUnitParts`. */
+	appGetVisualsUnitParts: (mods: ModArg_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_visuals_unit_parts", { mods }, options),
+	/**  `getUnitViewerCatalog`. */
+	appGetUnitViewerCatalog: (mods: ModArg_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_unit_viewer_catalog", { mods }, options),
+	/**  `getUnitViewerDetails`. */
+	appGetUnitViewerDetails: (sessionId: string, unitKey: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_unit_viewer_details", { sessionId, unitKey }, options),
+	/**  `getUnitViewerAnimationBinClips` (`profile` defaults to `ground`). */
+	appGetUnitViewerAnimationBinClips: (sessionId: string, tableName: string, profile: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_unit_viewer_animation_bin_clips", { sessionId, tableName, profile }, options),
+	/**  `getUnitViewerSkeletonAnim`. */
+	appGetUnitViewerSkeletonAnim: (sessionId: string, assetPath: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_unit_viewer_skeleton_anim", { sessionId, assetPath }, options),
+	/**  `getUnitViewerVariantMeshCatalog`. */
+	appGetUnitViewerVariantMeshCatalog: (sessionId: string, assetPath: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_unit_viewer_variant_mesh_catalog", { sessionId, assetPath }, options),
+	/**  `getVisualsVariantMeshCatalog`. */
+	appGetVisualsVariantMeshCatalog: (sessionId: string, assetPath: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_visuals_variant_mesh_catalog", { sessionId, assetPath }, options),
+	/**  `prewarmUnitViewerAssets`. */
+	appPrewarmUnitViewerAssets: (sessionId: string, assetPaths: string[], options?: InvokeOptions) => __TAURI_INVOKE<string>("app_prewarm_unit_viewer_assets", { sessionId, assetPaths }, options),
+	/**  `readVariantMeshDefinition`. */
+	appReadVariantMeshDefinition: (sessionId: string, fileName: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_read_variant_mesh_definition", { sessionId, fileName }, options),
+	/**  `searchVisualsFiles` (`offset` defaults to 0, `limit` to 1000). */
+	appSearchVisualsFiles: (sessionId: string, query: string, offset: number | null, limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_search_visuals_files", { sessionId, query, offset, limit }, options),
+	/**  `openInAssetEditor`. */
+	appOpenInAssetEditor: (sessionId: string, packInternalPath: string, mode: string, preferredPackPath: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_open_in_asset_editor", { sessionId, packInternalPath, mode, preferredPackPath }, options),
+	/**  `extractVisualsFilesToDirectory` (the folder was picked by `selectDirectory`). */
+	appExtractVisualsFilesToDirectory: (args: ExtractArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_extract_visuals_files_to_directory", { args }, options),
 	/**  Smoke only: makes the backend emit one `smoke_pong` event through the Tauri `EventSink`. */
 	smokePing: (options?: InvokeOptions) => __TAURI_INVOKE<null>("smoke_ping", undefined, options),
 	/**  Smoke only: writes the result file and exits (0 when the report shows every step done). */
@@ -139,6 +165,40 @@ export type DiagnosticPathOutcome_Serialize = {
 	success: boolean,
 	path?: string,
 	error?: string,
+};
+
+/**
+ *  The arguments of `extractVisualsFilesToDirectory` as the renderer sent them (the defaults are the handler's; the backend
+ *  refuses a missing directory and a file list that is not a list of strings with its own texts).
+ */
+export type ExtractArgs = ExtractArgs_Serialize | ExtractArgs_Deserialize;
+
+/**
+ *  The arguments of `extractVisualsFilesToDirectory` as the renderer sent them (the defaults are the handler's; the backend
+ *  refuses a missing directory and a file list that is not a list of strings with its own texts).
+ */
+export type ExtractArgs_Deserialize = {
+	sessionId: string,
+	outputDirectory?: string | null,
+	filePaths?: unknown,
+	preserveFolders?: boolean | null,
+	preferredPackPath?: string | null,
+	excludeCommonTextures?: boolean | null,
+	recursive?: boolean | null,
+};
+
+/**
+ *  The arguments of `extractVisualsFilesToDirectory` as the renderer sent them (the defaults are the handler's; the backend
+ *  refuses a missing directory and a file list that is not a list of strings with its own texts).
+ */
+export type ExtractArgs_Serialize = {
+	sessionId: string,
+	outputDirectory?: string | null,
+	filePaths?: unknown,
+	preserveFolders?: boolean | null,
+	preferredPackPath?: string | null,
+	excludeCommonTextures?: boolean | null,
+	recursive?: boolean | null,
 };
 
 /**  What `compareModsByteForByte` answers (`{ success, identical? | error? }`). */
@@ -259,6 +319,36 @@ export type GameLogSearchResult_Serialize = {
 	error?: string,
 	matches?: GameLogSearchMatch[],
 	truncated?: boolean,
+};
+
+/**
+ *  The mods a feature is asked for, in `sortByNameAndLoadOrder` order (the caller sorts; Rust trusts the order). The five
+ *  fields any build reads.
+ */
+export type ModArg = ModArg_Serialize | ModArg_Deserialize;
+
+/**
+ *  The mods a feature is asked for, in `sortByNameAndLoadOrder` order (the caller sorts; Rust trusts the order). The five
+ *  fields any build reads.
+ */
+export type ModArg_Deserialize = {
+	path: string,
+	name?: string | null,
+	humanName?: string | null,
+	loadOrder?: number | null,
+	lastChangedLocal?: number | null,
+};
+
+/**
+ *  The mods a feature is asked for, in `sortByNameAndLoadOrder` order (the caller sorts; Rust trusts the order). The five
+ *  fields any build reads.
+ */
+export type ModArg_Serialize = {
+	path: string,
+	name?: string | null,
+	humanName?: string,
+	loadOrder?: number | null,
+	lastChangedLocal?: number | null,
 };
 
 /**  What `readMods` needs of a renderer `Mod`. */
