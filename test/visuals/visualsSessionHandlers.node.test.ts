@@ -189,18 +189,20 @@ describe("the Visuals handlers call the backend", { timeout: 60_000 }, () => {
     });
   });
 
-  it("the hover protocol asks visuals_dds_preview and answers 404 for a miss, 200 with the bytes for a hit", async () => {
+  it("the hover protocol is forwarded to Rust as app_asset_serve (the resolver itself is tested in Rust)", async () => {
     const loaded = await load();
     const url = "whmm://visuals-dds/s1/a.dds?pack=pp";
+    fake.commandWithBuffers.mockResolvedValueOnce({ json: '{"status":404}', buffers: [] });
     expect((await loaded.fetchProtocol(url)).status).toBe(404);
     const [name, argsJson] = fake.commandWithBuffers.mock.calls[0];
-    expect([name, JSON.parse(argsJson)]).toEqual([
-      "visuals_dds_preview",
-      { sessionId: "s1", path: "a.dds", preferredPackPath: "pp" },
-    ]);
-    fake.commandWithBuffers.mockResolvedValue({ json: '{"found":true}', buffers: [new Uint8Array([1, 2, 3])] });
+    expect([name, JSON.parse(argsJson)]).toEqual(["app_asset_serve", { url }]);
+    fake.commandWithBuffers.mockResolvedValue({
+      json: '{"status":200,"mime":"image/png","cacheControl":"public, max-age=31536000"}',
+      buffers: [new Uint8Array([1, 2, 3])],
+    });
     const hit = await loaded.fetchProtocol(url);
     expect(hit.status).toBe(200);
+    expect(hit.headers.get("content-type")).toBe("image/png");
     expect(hit.headers.get("cache-control")).toBe("public, max-age=31536000");
     expect([...new Uint8Array(await hit.arrayBuffer())]).toEqual([1, 2, 3]);
   });

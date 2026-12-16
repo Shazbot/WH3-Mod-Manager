@@ -29,6 +29,7 @@ use whmm_features::icons::{normalize_icon_path, IconLoad, IconLocator, ModIconFi
 use whmm_features::input::{read_pack_locs, read_pack_locs_exact, read_tables, SortedPack};
 use whmm_features::skills::cache::CoreKey;
 
+use crate::visuals_session::mime_type;
 use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::compat::load_schema;
@@ -331,14 +332,6 @@ pub struct BuildingsBuildArgs {
     pub app_version: String,
 }
 
-/// An icon with its bytes as base64.
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct BuildingsIconBytes {
-    pub path: String,
-    pub bytes_base64: String,
-}
-
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct BuildingsBuildResult {
@@ -353,8 +346,9 @@ pub struct BuildingsBuildResult {
     /// The icons that exist: read each `path` out of `packPath` (the last pack holding it wins). The building frame is
     /// first (`ui\skins\default\building_frame.png`, out of `ui2.pack`) when there is one.
     pub icon_load_plan: Vec<IconLoad>,
-    /// The bytes of the icons the plan names that could be read (a model cache hit opens no pack).
-    pub icons: Vec<BuildingsIconBytes>,
+    /// The icon registry generation the icon URLs of this build carry. The backend registers the bytes of the icons the
+    /// plan names that could be read (a model cache hit opens no pack) before it answers.
+    pub icon_generation: u32,
     /// Variant `icon` cell as a bare lower case name -> the packed file that holds it (`iconPathByBaseName`).
     pub icon_path_by_base_name: JsRecord<String>,
     /// Every icon of the browse folder, including icons no row uses (`buildingIconPaths`).
@@ -366,10 +360,6 @@ pub struct BuildingsBuildResult {
     /// Built while the vanilla pack index was unconfirmed (never saved to the model cache; false for a model loaded
     /// from disk and for a not-ready `cacheOnly` result).
     pub degraded: bool,
-}
-
-fn to_icon_bytes(icons: &[IconBytes]) -> Vec<BuildingsIconBytes> {
-    icons.iter().map(|i| BuildingsIconBytes { path: i.path.clone(), bytes_base64: base64(&i.bytes) }).collect()
 }
 
 struct ModRead {
@@ -444,7 +434,7 @@ fn not_ready() -> BuildingsBuildResult {
         model_from_cache: false,
         core_from_cache: false,
         icon_load_plan: Vec::new(),
-        icons: Vec::new(),
+        icon_generation: 0,
         icon_path_by_base_name: JsRecord::new(),
         building_icon_paths: Vec::new(),
         diplomacy_icons: Vec::new(),
@@ -458,7 +448,6 @@ fn result_of(
     model_from_cache: bool,
     core_from_cache: bool,
     plan: Vec<IconLoad>,
-    icons: &[IconBytes],
     facts: &IconFacts,
     degraded: bool,
 ) -> BuildingsBuildResult {
@@ -468,7 +457,7 @@ fn result_of(
         model_from_cache,
         core_from_cache,
         icon_load_plan: plan,
-        icons: to_icon_bytes(icons),
+        icon_generation: 0,
         icon_path_by_base_name: facts.icon_path_by_base_name.clone(),
         building_icon_paths: facts.building_icon_paths.clone(),
         diplomacy_icons: facts.diplomacy_icons.clone(),
@@ -489,6 +478,19 @@ fn frame_pack_of(paths: &[String]) -> Option<String> {
 /// it as the current one. A build for the signature that is already current is answered from memory.
 #[specta::specta]
 pub async fn buildings_build(ctx: CommandContext, args: BuildingsBuildArgs) -> Result<BuildingsBuildResult, CommandError> {
+    let mut result = buildings_build_inner(ctx.clone(), args).await?;
+    if result.ready {
+        let model = ctx.backend().shared.buildings.model.lock().expect("buildings lock").clone();
+        let icons = model
+            .filter(|model| model.signature == result.signature)
+            .map(|model| model.icons.iter().map(|icon| (icon.path.clone(), icon.bytes.clone(), mime_type(&icon.path).to_owned())).collect())
+            .unwrap_or_default();
+        result.icon_generation = ctx.backend().app().register_icons(icons);
+    }
+    Ok(result)
+}
+
+async fn buildings_build_inner(ctx: CommandContext, args: BuildingsBuildArgs) -> Result<BuildingsBuildResult, CommandError> {
     let game = PackGame::from_id(&args.game)
         .ok_or_else(|| CommandError::invalid_args(format!("Unknown game {}", args.game)))?;
     let backend = ctx.backend().clone();
@@ -537,7 +539,7 @@ pub async fn buildings_build(ctx: CommandContext, args: BuildingsBuildArgs) -> R
             // The finished model on disk: no table, schema or vanilla reader is touched on a hit.
             if let Some(cached) = model_cache::load(&args.model_cache_path, &signature, &args.app_version) {
                 let icon_pack_ids = known_identities(identities_of_plan(&cached.icon_load_plan));
-                let result = result_of(signature.clone(), true, false, cached.icon_load_plan, &cached.icons, &cached.facts, false);
+                let result = result_of(signature.clone(), true, false, cached.icon_load_plan, &cached.facts, false);
                 let model = BuildingsModel {
                     signature,
                     data: LazyData::packed(cached.data),
@@ -759,7 +761,7 @@ pub async fn buildings_build(ctx: CommandContext, args: BuildingsBuildArgs) -> R
                         .collect()
                 })
                 .unwrap_or_default();
-            let result = result_of(signature.clone(), false, core_from_cache, plan, &icons, &facts, degraded.is_some());
+            let result = result_of(signature.clone(), false, core_from_cache, plan, &facts, degraded.is_some());
             let model = Arc::new(BuildingsModel {
                 signature,
                 icon_pack_ids: known_identities(pack_ids),
@@ -1228,8 +1230,10 @@ mod tests {
                 ("ui\\campaign ui\\diplomacy_icons\\diplomatic_option_soft_access.png", w.ui2.as_str()),
             ]
         );
-        let bytes: Vec<&str> = built["icons"].as_array().unwrap().iter().map(|i| i["bytesBase64"].as_str().unwrap()).collect();
+        let registered = crate::index_test_support::registered_icons(&b, &built);
+        let bytes: Vec<&str> = registered.iter().map(|(_, bytes)| bytes.as_str()).collect();
         assert_eq!(bytes, ["Bw==", "BQ==", "CQ==", "BA==", "Aw==", "Ag=="]);
+        assert_eq!(built["iconGeneration"], b.app().icon_generation());
         assert_eq!(built["iconPathByBaseName"], serde_json::json!({"ic": "ui\\buildings\\icons\\ic.png"}));
         assert_eq!(built["buildingIconPaths"], serde_json::json!(["ui\\buildings\\icons\\browse.png", "ui\\buildings\\icons\\ic.png"]));
         assert_eq!(built["diplomacyIcons"], serde_json::json!([{"key": "mil_access", "path": "ui\\campaign ui\\diplomacy_icons\\diplomatic_option_soft_access.png"}]));
@@ -1265,7 +1269,7 @@ mod tests {
         assert_eq!(vanilla["levelsByKey"]["lvl_2"]["level"], 2);
         assert_eq!(vanilla["cloneSourcePackPaths"]["levels"]["lvl_2"], w.args.db_pack_path.as_str());
         // the vanilla icon is the one the pack holds, the mod override is gone
-        assert_eq!(icon_of(&rebuilt, "ui\\buildings\\icons\\ic.png"), "AQ==");
+        assert_eq!(icon_of(&b, &rebuilt, "ui\\buildings\\icons\\ic.png"), "AQ==");
 
         // the mod order and the startpos rows are part of the signature
         let mut reversed = w.args.clone();
@@ -1294,8 +1298,8 @@ mod tests {
         let _ = std::fs::remove_dir_all(&w.dir);
     }
 
-    fn icon_of(built: &Value, path: &str) -> String {
-        built["icons"].as_array().unwrap().iter().find(|i| i["path"] == path).unwrap()["bytesBase64"].as_str().unwrap().to_string()
+    fn icon_of(backend: &Backend, built: &Value, path: &str) -> String {
+        crate::index_test_support::registered_icons(backend, built).into_iter().find(|(p, _)| p == path).unwrap().1
     }
 
     #[tokio::test]
@@ -1307,9 +1311,11 @@ mod tests {
         let b = backend();
         let hit = call(&b, "buildings_build", build_args_json(&w.args)).await.unwrap();
         assert_eq!((hit["modelFromCache"].clone(), hit["signature"].clone()), (true.into(), first["signature"].clone()));
-        for key in ["icons", "iconLoadPlan", "iconPathByBaseName", "buildingIconPaths", "diplomacyIcons", "factionFlagPaths"] {
+        for key in ["iconLoadPlan", "iconPathByBaseName", "buildingIconPaths", "diplomacyIcons", "factionFlagPaths"] {
             assert_eq!(hit[key], first[key], "{key}");
         }
+        let icons_of = crate::index_test_support::registered_icons;
+        assert_eq!(icons_of(&b, &hit), icons_of(&b0, &first), "the cached model registers the same icons");
         let warm = call(&b, "buildings_data", serde_json::json!({"signature": hit["signature"]})).await.unwrap();
         assert_eq!(warm["dataJson"], cold["dataJson"], "byte identical data text");
         assert_eq!(warm["slotTemplatesRows"], cold["slotTemplatesRows"]);
@@ -1376,14 +1382,18 @@ mod tests {
     #[tokio::test]
     async fn the_core_cache_survives_a_mod_toggle_and_a_damaged_file_is_rebuilt() {
         let w = world("core");
-        let first = call(&backend(), "buildings_build", build_args_json(&w.args)).await.unwrap();
+        let first_backend = backend();
+        let first = call(&first_backend, "buildings_build", build_args_json(&w.args)).await.unwrap();
         assert_eq!(first["coreFromCache"], false);
         std::fs::remove_file(&w.args.model_cache_path).unwrap();
         let b = backend();
         let second = call(&b, "buildings_build", build_args_json(&w.args)).await.unwrap();
         assert_eq!(second["coreFromCache"], true);
         assert_eq!(second["signature"], first["signature"]);
-        assert_eq!(second["icons"], first["icons"]);
+        assert_eq!(
+            crate::index_test_support::registered_icons(&b, &second),
+            crate::index_test_support::registered_icons(&first_backend, &first)
+        );
         // the frame came out of the core cache
         assert_eq!(data_of(&call(&b, "buildings_data", serde_json::json!({"signature": second["signature"]})).await.unwrap())["buildingFrame"], "Bw==");
         std::fs::remove_file(&w.args.model_cache_path).unwrap();
@@ -1401,6 +1411,7 @@ mod tests {
         let w = world("reuse");
         let b = backend();
         let built = call(&b, "buildings_build", build_args_json(&w.args)).await.unwrap();
+        let built_icons = crate::index_test_support::registered_icons(&b, &built);
         // same identity, other content: a new signature takes the previous bytes
         let before = std::fs::metadata(&w.ui2).unwrap().modified().unwrap();
         let mut bytes = std::fs::read(&w.ui2).unwrap();
@@ -1411,7 +1422,7 @@ mod tests {
         args.language = "fr".into();
         let reused = call(&b, "buildings_build", build_args_json(&args)).await.unwrap();
         assert_ne!(reused["signature"], built["signature"]);
-        assert_eq!(reused["icons"], built["icons"]);
+        assert_eq!(crate::index_test_support::registered_icons(&b, &reused), built_icons);
         // no ui2.pack: no frame, no plan entry for it, the data has none
         let mut no_frame = w.args.clone();
         no_frame.language = "de".into();

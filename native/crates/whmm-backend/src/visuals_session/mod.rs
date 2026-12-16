@@ -40,6 +40,7 @@ mod uv_helpers;
 mod uv_assets_tests;
 
 pub(crate) use dds_preview::DdsPreviews;
+pub(crate) use uv_assets::{mime_type, unit_viewer_asset_inner};
 use file_cache::FilesCache;
 pub(crate) use uv_helpers::UvHelperSessions;
 

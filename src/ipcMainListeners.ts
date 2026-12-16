@@ -58,7 +58,6 @@ import {
   buildAncillariesBuildArgs,
   isAncillariesModelGone,
 } from "./backend/ancillaries";
-import { resolveEsfMapCachedImage } from "./esfMap/cache";
 import { campaignEditsToJson } from "./esfMap/campaignEdits";
 import { runEsfRequest } from "./backend/esfRequests";
 import type { EsfMapDiplomacyIconUrls } from "./esfMap/types";
@@ -84,7 +83,6 @@ import {
   getUnitViewerSkeletonAnim,
   getUnitViewerVariantMeshCatalog as getUnitViewerVariantMeshCatalogText,
   openUnitViewerHelperSession,
-  getVisualsDdsPreview,
   getVisualsVariantMeshCatalog as getVisualsVariantMeshCatalogText,
   openVisualsSession,
   readVariantMeshDefinition as readVisualsVariantMeshDefinition,
@@ -92,7 +90,7 @@ import {
   searchVisualsFiles as searchVisualsFilesText,
   visualsFilesCacheFileName,
 } from "./backend/visualsSession";
-import { getUnitViewerAssetNative, resolveUnitViewerAssetsNative } from "./backend/unitViewerAssets";
+import { resolveUnitViewerAssetsNative } from "./backend/unitViewerAssets";
 import { canUseVanillaDbCacheForPack, closeVanillaDbCacheReaders } from "./vanillaDbCache/store";
 import { getMainVanillaDbCachePath } from "./vanillaDbCache/main";
 import { setVanillaDbCacheBuildProgressReporter } from "./vanillaDbCache/progress";
@@ -921,7 +919,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       const stillMissing = paths.filter((iconPath) => !loaded[iconPath]);
       if (stillMissing.length > 0) Object.assign(loaded, await loadIconsFromPacks([pack], stillMissing, game));
     }
-    return registerIconAssets(loaded);
+    return await registerIconAssets(loaded);
   };
   /** Icons a query found for the first time are read before its result reaches a window. */
   const absorbPendingSkillsIcons = async (handle: NonNullable<typeof appData.skillsData>) => {
@@ -1205,18 +1203,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       confirmation = full.confirmation;
       result = await createMainCommands().unitViewerBuild(buildUnitViewerBuildArgs(full.inputs));
     }
-    // The backend read the stat icon bytes (or took them from the model cache): no pack is opened here.
-    const iconGeneration = registerIconAssets(
-      Object.fromEntries(
-        result.statIcons.map((icon) => [
-          icon.path,
-          {
-            buffer: Buffer.from(icon.bytesBase64, "base64"),
-            mimeType: getPackedFileMimeType(icon.path) || "image/png",
-          },
-        ]),
-      ),
-    );
+    // The backend read the stat icon bytes (or took them from the model cache) and registered them: no pack is opened here.
+    const iconGeneration = result.iconGeneration;
     return {
       key: cacheKey,
       signature: result.signature,
@@ -1350,25 +1338,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     getUnitViewerSkeletonAnim(sessionId, assetPath),
   );
 
-  /**
-   * The unit viewer's images, served to `<img>` rather than sent as payloads.
-   *
-   * A miss still reads the file out of the packs, so a card nothing prewarmed still appears; the
-   * prewarm below is what keeps a whole roster to one read per pack instead of one per card.
-   */
-  registerAssetProtocol({
-    resolveMapCacheImage: (signature, imageName) =>
-      resolveEsfMapCachedImage(app.getPath("userData"), signature, imageName),
-    resolveUnitViewerAsset: async (sessionId, assetPath) => {
-      if (!unitViewerSessions.has(sessionId)) return undefined;
-      // The backend coalesces reads of one image (a burst of cards, a prewarm in flight) and keeps the raw-byte cache.
-      return await getUnitViewerAssetNative(sessionId, assetPath);
-    },
-    resolveVisualsDdsPreview: async (sessionId, assetPath, preferredPackPath) => {
-      const buffer = await getVisualsDdsPreview(sessionId, assetPath, preferredPackPath);
-      return buffer ? { buffer, mimeType: "image/png" } : undefined;
-    },
-  });
+  // The unit viewer's images (and every other `whmm://` host but `model-preview`) are served to `<img>` by Rust. A miss
+  // still reads the file out of the packs, so a card nothing prewarmed still appears; the prewarm below is what keeps a
+  // whole roster to one read per pack instead of one per card.
+  registerAssetProtocol();
 
   ipcMain.handle("prewarmUnitViewerAssets", async (_event, sessionId: string, assetPaths: string[]) => {
     try {
@@ -1707,18 +1680,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         sendBuildingsDataRebuild(false);
       }
     }
-    // The backend read the icon bytes (or took them from the model cache): no pack is opened here.
-    const iconGeneration = registerIconAssets(
-      Object.fromEntries(
-        result.icons.map((icon) => [
-          icon.path,
-          {
-            buffer: Buffer.from(icon.bytesBase64, "base64"),
-            mimeType: getPackedFileMimeType(icon.path) || "image/png",
-          },
-        ]),
-      ),
-    );
+    // The backend read the icon bytes (or took them from the model cache) and registered them: no pack is opened here.
+    const iconGeneration = result.iconGeneration;
     return {
       key: cacheKey,
       signature: result.signature,
@@ -1891,18 +1854,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       confirmation = full.confirmation;
       result = await createMainCommands().ancillariesBuild(buildAncillariesBuildArgs(full.inputs));
     }
-    // The backend read the icon bytes (or took them from the model cache): no pack is opened here.
-    const iconGeneration = registerIconAssets(
-      Object.fromEntries(
-        result.icons.map((icon) => [
-          icon.path,
-          {
-            buffer: Buffer.from(icon.bytesBase64, "base64"),
-            mimeType: getPackedFileMimeType(icon.path) || "image/png",
-          },
-        ]),
-      ),
-    );
+    // The backend read the icon bytes (or took them from the model cache) and registered them: no pack is opened here.
+    const iconGeneration = result.iconGeneration;
     return {
       key: cacheKey,
       signature: result.signature,
@@ -2061,13 +2014,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         return { error: error instanceof Error ? error.message : String(error) };
       }
     },
-    closeHandles: () => {
+    closeHandles: async () => {
       // Readers hold an open handle and only check the pack and schema when they open, so drop them here: coming back to
       // this game later should revalidate rather than serve what was true before.
       closeVanillaDbCacheReaders();
       // Every registered icon belongs to the game being left, and the features that registered them register again when
       // they rebuild for the new one.
-      clearIconAssets();
+      await clearIconAssets();
       // The buildings and ancillaries data is cached under a signature that includes the game, so coming back here would
       // otherwise serve icon URLs built with a generation clearIconAssets has just dropped.
       buildingsHandle = undefined;

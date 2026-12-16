@@ -21,12 +21,13 @@ use whmm_features::input::{read_pack_locs, read_pack_locs_exact, read_tables, So
 use whmm_features::skills::cache::CoreKey;
 use whmm_features::unit_viewer::extract::Chunk;
 
+use crate::visuals_session::mime_type;
 use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::compat::load_schema;
 use crate::error::CommandError;
 use crate::registry::Command;
-use crate::unit_viewer::{base64, ui_files};
+use crate::unit_viewer::ui_files;
 use crate::vanilla_cache::{db_reader, loc_reader};
 use crate::vanilla_pack_cache::{degraded_for, degraded_model_hits, resolve_index, VanillaPackIndexArg};
 
@@ -233,14 +234,6 @@ pub struct AncillariesBuildArgs {
     pub app_version: String,
 }
 
-/// An icon with its bytes as base64.
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AncillariesIconBytes {
-    pub path: String,
-    pub bytes_base64: String,
-}
-
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AncillariesBuildResult {
@@ -254,15 +247,12 @@ pub struct AncillariesBuildResult {
     pub core_from_cache: bool,
     /// The icons that exist: read each `path` out of `packPath` (the last pack holding it wins).
     pub icon_load_plan: Vec<IconLoad>,
-    /// The bytes of the icons the plan names that could be read (a model cache hit opens no pack).
-    pub icons: Vec<AncillariesIconBytes>,
+    /// The icon registry generation the icon URLs of this build carry. The backend registers the bytes of the icons the
+    /// plan names that could be read (a model cache hit opens no pack) before it answers.
+    pub icon_generation: u32,
     /// Built while the vanilla pack index was unconfirmed (never saved to the model cache; false for a model loaded
     /// from disk and for a not-ready `cacheOnly` result).
     pub degraded: bool,
-}
-
-fn to_icon_bytes(icons: &[IconBytes]) -> Vec<AncillariesIconBytes> {
-    icons.iter().map(|i| AncillariesIconBytes { path: i.path.clone(), bytes_base64: base64(&i.bytes) }).collect()
 }
 
 struct ModRead {
@@ -310,7 +300,7 @@ fn not_ready() -> AncillariesBuildResult {
         model_from_cache: false,
         core_from_cache: false,
         icon_load_plan: Vec::new(),
-        icons: Vec::new(),
+        icon_generation: 0,
         degraded: false,
     }
 }
@@ -319,6 +309,19 @@ fn not_ready() -> AncillariesBuildResult {
 /// keeps it as the current one. A build for the signature that is already current is answered from memory.
 #[specta::specta]
 pub async fn ancillaries_build(ctx: CommandContext, args: AncillariesBuildArgs) -> Result<AncillariesBuildResult, CommandError> {
+    let mut result = ancillaries_build_inner(ctx.clone(), args).await?;
+    if result.ready {
+        let model = ctx.backend().shared.ancillaries.model.lock().expect("ancillaries lock").clone();
+        let icons = model
+            .filter(|model| model.signature == result.signature)
+            .map(|model| model.icons.iter().map(|icon| (icon.path.clone(), icon.bytes.clone(), mime_type(&icon.path).to_owned())).collect())
+            .unwrap_or_default();
+        result.icon_generation = ctx.backend().app().register_icons(icons);
+    }
+    Ok(result)
+}
+
+async fn ancillaries_build_inner(ctx: CommandContext, args: AncillariesBuildArgs) -> Result<AncillariesBuildResult, CommandError> {
     let game = PackGame::from_id(&args.game)
         .ok_or_else(|| CommandError::invalid_args(format!("Unknown game {}", args.game)))?;
     let backend = ctx.backend().clone();
@@ -362,7 +365,7 @@ pub async fn ancillaries_build(ctx: CommandContext, args: AncillariesBuildArgs) 
                     model_from_cache: true,
                     core_from_cache: false,
                     icon_load_plan: cached.icon_load_plan,
-                    icons: to_icon_bytes(&cached.icons),
+                    icon_generation: 0,
                     degraded: false,
                 };
                 let model = AncillariesModel {
@@ -527,13 +530,12 @@ pub async fn ancillaries_build(ctx: CommandContext, args: AncillariesBuildArgs) 
                 }
             }
             let Merged { tables, localizations, origins } = merged;
-            let icons_b64 = to_icon_bytes(&icons);
             let result = AncillariesBuildResult {
                 signature: signature.clone(),
                 ready: true,
                 model_from_cache: false,
                 core_from_cache,
-                icons: icons_b64,
+                icon_generation: 0,
                 icon_load_plan: plan,
                 degraded: degraded.is_some(),
             };
@@ -875,10 +877,11 @@ mod tests {
                 ("ui\\campaign ui\\effect_bundles\\a.png", w.ui_pack.as_str()),
             ]
         );
-        let bytes: Vec<(&str, &str)> =
-            built["icons"].as_array().unwrap().iter().map(|i| (i["path"].as_str().unwrap(), i["bytesBase64"].as_str().unwrap())).collect();
+        let registered = crate::index_test_support::registered_icons(&b, &built);
+        let bytes: Vec<(&str, &str)> = registered.iter().map(|(path, bytes)| (path.as_str(), bytes.as_str())).collect();
         assert_eq!(bytes[1], ("ui\\campaign ui\\ancillaries\\sword.png", "CQ=="));
         assert_eq!(bytes[0].1, "Ag==");
+        assert_eq!(built["iconGeneration"], b.app().icon_generation());
 
         // both mods define anc_1: the last listed (mod_b) wins the row and the text
         let catalog = call(&b, "ancillaries_catalog", serde_json::json!({"signature": signature, "iconGeneration": 4})).await.unwrap();
@@ -971,8 +974,8 @@ mod tests {
         file.set_modified(if keep_mtime { before } else { before + std::time::Duration::from_secs(5) }).unwrap();
     }
 
-    fn icon_bytes(built: &Value) -> Vec<(String, String)> {
-        built["icons"].as_array().unwrap().iter().map(|i| (i["path"].as_str().unwrap().into(), i["bytesBase64"].as_str().unwrap().into())).collect()
+    fn icon_bytes(backend: &Backend, built: &Value) -> Vec<(String, String)> {
+        crate::index_test_support::registered_icons(backend, built)
     }
 
     #[tokio::test]
@@ -981,7 +984,7 @@ mod tests {
         let b = backend();
         let sword = "ui\\campaign ui\\ancillaries\\sword.png";
         let built = call(&b, "ancillaries_build", build_args_json(&w.args)).await.unwrap();
-        let first = icon_bytes(&built);
+        let first = icon_bytes(&b, &built);
         // other [2], sword [9] from mod_a, cat_icon [3], a.png [4] from the ui pack
         assert_eq!(first.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["Ag==", "CQ==", "Aw==", "BA=="]);
 
@@ -992,14 +995,14 @@ mod tests {
         args.language = "fr".into();
         let reused = call(&b, "ancillaries_build", build_args_json(&args)).await.unwrap();
         assert_ne!(reused["signature"], built["signature"]);
-        assert_eq!(icon_bytes(&reused), first);
+        assert_eq!(icon_bytes(&b, &reused), first);
         assert_eq!(reused["iconLoadPlan"], built["iconLoadPlan"]);
 
         // a pack whose mtime changed is read again, the other pack keeps its bytes
         rewrite(&w.ui_pack, &ui_pack_bytes([5, 6, 7, 8]), false);
         args.language = "de".into();
         let partly = call(&b, "ancillaries_build", build_args_json(&args)).await.unwrap();
-        let partly = icon_bytes(&partly);
+        let partly = icon_bytes(&b, &partly);
         assert_eq!(partly.iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["Bg==", "CQ==", "Bw==", "CA=="]);
         assert_eq!(partly[1].0, sword);
 
@@ -1010,18 +1013,21 @@ mod tests {
         let moved = call(&b, "ancillaries_build", build_args_json(&without)).await.unwrap();
         assert_eq!(moved["iconLoadPlan"][1]["path"], sword);
         assert_eq!(moved["iconLoadPlan"][1]["packPath"], w.ui_pack.as_str());
-        assert_eq!(icon_bytes(&moved)[1], (sword.to_string(), "BQ==".to_string()));
+        assert_eq!(icon_bytes(&b, &moved)[1], (sword.to_string(), "BQ==".to_string()));
 
         // a new backend has no model to take bytes from: everything is read
-        let fresh = call(&backend(), "ancillaries_build", build_args_json(&w.args)).await.unwrap();
-        assert_eq!(icon_bytes(&fresh).iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["Bg==", "Cg==", "Bw==", "CA=="]);
+        let fresh_backend = backend();
+        let fresh = call(&fresh_backend, "ancillaries_build", build_args_json(&w.args)).await.unwrap();
+        assert_eq!(icon_bytes(&fresh_backend, &fresh).iter().map(|(_, v)| v.as_str()).collect::<Vec<_>>(), ["Bg==", "Cg==", "Bw==", "CA=="]);
         let _ = std::fs::remove_dir_all(&w.dir);
     }
 
     #[tokio::test]
     async fn the_finished_model_cache_hits_and_misses_per_key_part() {
         let w = world("model");
-        let first = call(&backend(), "ancillaries_build", build_args_json(&w.args)).await.unwrap();
+        let first_backend = backend();
+        let first = call(&first_backend, "ancillaries_build", build_args_json(&w.args)).await.unwrap();
+        let first_icons = crate::index_test_support::registered_icons(&first_backend, &first);
         assert_eq!(first["modelFromCache"], false);
         let sig = first["signature"].as_str().unwrap().to_string();
         let catalog_of = |b: Backend, sig: String, pending: Option<Value>| async move {
@@ -1037,7 +1043,7 @@ mod tests {
         let hit = call(&b, "ancillaries_build", build_args_json(&w.args)).await.unwrap();
         assert_eq!((hit["modelFromCache"].clone(), hit["ready"].clone()), (true.into(), true.into()));
         assert_eq!(hit["signature"], sig.as_str());
-        assert_eq!(hit["icons"], first["icons"]);
+        assert_eq!(crate::index_test_support::registered_icons(&b, &hit), first_icons);
         assert_eq!(hit["iconLoadPlan"], first["iconLoadPlan"]);
         let cold = backend();
         let mut no_cache = w.args.clone();
@@ -1107,15 +1113,20 @@ mod tests {
     #[tokio::test]
     async fn the_core_cache_survives_a_mod_toggle_and_a_damaged_file_is_rebuilt() {
         let w = world("core");
-        let first = call(&backend(), "ancillaries_build", build_args_json(&w.args)).await.unwrap();
+        let first_backend = backend();
+        let first = call(&first_backend, "ancillaries_build", build_args_json(&w.args)).await.unwrap();
         assert_eq!(first["coreFromCache"], false);
         // a new Backend has no model: the core comes from the file (the model cache is out of the way)
         std::fs::remove_file(&w.args.model_cache_path).unwrap();
-        let second = call(&backend(), "ancillaries_build", build_args_json(&w.args)).await.unwrap();
+        let second_backend = backend();
+        let second = call(&second_backend, "ancillaries_build", build_args_json(&w.args)).await.unwrap();
         assert_eq!(second["coreFromCache"], true);
         assert_eq!(second["signature"], first["signature"]);
         assert_eq!(second["iconLoadPlan"], first["iconLoadPlan"]);
-        assert_eq!(second["icons"], first["icons"]);
+        assert_eq!(
+            crate::index_test_support::registered_icons(&second_backend, &second),
+            crate::index_test_support::registered_icons(&first_backend, &first)
+        );
         std::fs::remove_file(&w.args.model_cache_path).unwrap();
         std::fs::write(&w.args.cache_path, b"garbage").unwrap();
         let third = call(&backend(), "ancillaries_build", build_args_json(&w.args)).await.unwrap();

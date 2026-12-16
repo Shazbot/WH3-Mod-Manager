@@ -138,7 +138,11 @@ pub(crate) async fn degraded_scenario(case: Case) {
     // 2. The same unconfirmed call is answered by the model, not rebuilt (a rebuild would read the core cache).
     assert_eq!(first["coreFromCache"], false);
     let second = build(&b, &case, unconfirmed(), false).await;
-    assert_eq!(second, first);
+    // (every answered build registers its icons again, as `registerIconAssets` did per call: the generation moves)
+    assert_eq!(without_generation(&second), without_generation(&first));
+    if first.get("iconGeneration").is_some() {
+        assert!(second["iconGeneration"].as_u64() > first["iconGeneration"].as_u64(), "{first} {second}");
+    }
 
     // 3. Another identity is not a hit (a rebuild reads the core cache), also unconfirmed because the file holds another.
     let other = build(&b, &case, index_arg(Some(&file), 2), false).await;
@@ -168,7 +172,7 @@ pub(crate) async fn degraded_scenario(case: Case) {
 
     // 7. A good model answers an unconfirmed call too.
     let hit = build(&b, &case, unconfirmed(), false).await;
-    assert_eq!(hit, good);
+    assert_eq!(without_generation(&hit), without_generation(&good));
 
     // 7b. Disk models: a new backend answers an unconfirmed call from the model cache, as a good model.
     if let Some(path) = &case.model_cache {
@@ -216,4 +220,27 @@ pub(crate) fn plan_names_pack(claim: &'static str, pack: String) -> Box<dyn Fn(&
             .and_then(|plan| plan.iter().find(|load| load["path"].as_str().is_some_and(|path| path.to_lowercase() == claim)))
             .is_some_and(|load| load["packPath"].as_str() == Some(pack.as_str()))
     })
+}
+
+/// The bytes the build registered for the paths of its plan (`registerIconAssets` moved into the build), as base64,
+/// in plan order; a path nothing was registered for is left out.
+pub(crate) fn registered_icons(backend: &crate::Backend, built: &Value) -> Vec<(String, String)> {
+    built["iconLoadPlan"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|load| {
+            let path = load["path"].as_str().unwrap();
+            backend.app().icon_asset(path).map(|(bytes, _)| (path.to_owned(), crate::packs::base64(&bytes)))
+        })
+        .collect()
+}
+
+/// A build answer without the icon registry generation (it moves with every answered build).
+pub(crate) fn without_generation(built: &Value) -> Value {
+    let mut built = built.clone();
+    if let Some(object) = built.as_object_mut() {
+        object.remove("iconGeneration");
+    }
+    built
 }

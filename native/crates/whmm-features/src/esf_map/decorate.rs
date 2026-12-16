@@ -537,9 +537,10 @@ pub struct ImageRef {
 }
 
 impl ImageRef {
-    /// `{width, height, src}` with the `whmm://map-cache/` URL (`mapCacheImageUrl`).
+    /// `{width, height, src}` with the map-cache URL (`mapCacheImageUrl`, built on the asset URL base). The URL has no
+    /// character a JSON string would escape.
     fn json(&self, name: &str) -> String {
-        format!(r#"{{"width":{},"height":{},"src":"whmm://map-cache/{}/{name}.png"}}"#, self.width, self.height, self.hash)
+        format!(r#"{{"width":{},"height":{},"src":"{}"}}"#, self.width, self.height, crate::asset_url::map_cache_url(&self.hash, name))
     }
 }
 

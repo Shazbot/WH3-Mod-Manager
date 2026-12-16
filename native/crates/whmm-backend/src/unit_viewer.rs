@@ -24,6 +24,7 @@ use whmm_features::unit_viewer::model_cache::{self, PackedUnits, StatIcon};
 use whmm_features::unit_viewer::extract::{RawUnits, UNIT_VIEWER_TABLES};
 use whmm_features::unit_viewer::parts::{unit_parts, UnitPartsInfo};
 
+use crate::visuals_session::mime_type;
 use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::compat::load_schema;
@@ -176,23 +177,12 @@ pub struct UnitViewerBuildResult {
     pub model_from_cache: bool,
     /// `false` only for a `cacheOnly` build that missed: nothing was built and `signature` is empty.
     pub ready: bool,
-    /// The bytes of the stat icons the plan names, read by the backend (a model cache hit opens no pack).
-    pub stat_icons: Vec<StatIconBytes>,
+    /// The icon registry generation the stat icon URLs of this build carry. The backend registers the bytes of the icons
+    /// the plan names (read here, or taken from the model cache: no pack is opened) before it answers.
+    pub icon_generation: u32,
     /// Built while the vanilla pack index was unconfirmed (never saved to the model cache; false for a model loaded
     /// from disk and for a not-ready `cacheOnly` result).
     pub degraded: bool,
-}
-
-/// A stat icon with its bytes as base64.
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct StatIconBytes {
-    pub path: String,
-    pub bytes_base64: String,
-}
-
-fn to_icon_bytes(icons: &[StatIcon]) -> Vec<StatIconBytes> {
-    icons.iter().map(|i| StatIconBytes { path: i.path.clone(), bytes_base64: base64(&i.bytes) }).collect()
 }
 
 pub(crate) fn base64(bytes: &[u8]) -> String {
@@ -254,6 +244,21 @@ pub(crate) fn ui_files(pack: &SortedPack) -> Vec<String> {
 /// keeps it as the current one. A build for the signature that is already current is answered from memory.
 #[specta::specta]
 pub async fn unit_viewer_build(ctx: CommandContext, args: UnitViewerBuildArgs) -> Result<UnitViewerBuildResult, CommandError> {
+    let mut result = unit_viewer_build_inner(ctx.clone(), args).await?;
+    if result.ready {
+        let model = ctx.backend().shared.unit_viewer.model.lock().expect("unit viewer lock").clone();
+        let icons = model
+            .filter(|model| model.signature == result.signature)
+            .map(|model| {
+                model.stat_icon_data.iter().map(|icon| (icon.path.clone(), icon.bytes.clone(), mime_type(&icon.path).to_owned())).collect()
+            })
+            .unwrap_or_default();
+        result.icon_generation = ctx.backend().app().register_icons(icons);
+    }
+    Ok(result)
+}
+
+async fn unit_viewer_build_inner(ctx: CommandContext, args: UnitViewerBuildArgs) -> Result<UnitViewerBuildResult, CommandError> {
     let game = PackGame::from_id(&args.game)
         .ok_or_else(|| CommandError::invalid_args(format!("Unknown game {}", args.game)))?;
     let backend = ctx.backend().clone();
@@ -288,7 +293,7 @@ pub async fn unit_viewer_build(ctx: CommandContext, args: UnitViewerBuildArgs) -
                     core_from_cache: false,
                     model_from_cache: true,
                     ready: true,
-                    stat_icons: to_icon_bytes(&cached.stat_icons),
+                    icon_generation: 0,
                     degraded: false,
                 };
                 let model = UnitViewerModel {
@@ -318,7 +323,7 @@ pub async fn unit_viewer_build(ctx: CommandContext, args: UnitViewerBuildArgs) -
                     core_from_cache: false,
                     model_from_cache: false,
                     ready: false,
-                    stat_icons: Vec::new(),
+                    icon_generation: 0,
                     degraded: false,
                 });
             }
@@ -474,7 +479,7 @@ pub async fn unit_viewer_build(ctx: CommandContext, args: UnitViewerBuildArgs) -
             }
             let result = UnitViewerBuildResult {
                 signature: signature.clone(),
-                stat_icons: to_icon_bytes(&stat_icons),
+                icon_generation: 0,
                 icon_load_plan: plan,
                 core_from_cache,
                 model_from_cache: false,
@@ -922,14 +927,17 @@ mod tests {
     #[tokio::test]
     async fn the_finished_model_cache_hits_and_misses_per_key_part() {
         let w = world("model");
-        let first = call(&backend(), "unit_viewer_build", build_args_json(&w.args)).await.unwrap();
+        let first_backend = backend();
+        let first = call(&first_backend, "unit_viewer_build", build_args_json(&w.args)).await.unwrap();
         assert_eq!(first["modelFromCache"], false);
         assert_eq!(first["ready"], true);
-        // the stat icon bytes travel with the result: armour.png from mod_a (3), health.png from the ui pack (2)
-        assert_eq!(first["statIcons"].as_array().unwrap().len(), 2);
-        assert_eq!(first["statIcons"][0]["path"], "ui\\unit stats\\armour.png");
-        assert_eq!(first["statIcons"][0]["bytesBase64"], "Aw==");
-        assert_eq!(first["statIcons"][1]["bytesBase64"], "Ag==");
+        // the build registers the stat icon bytes: armour.png from mod_a (3), health.png from the ui pack (2)
+        let first_icons = crate::index_test_support::registered_icons(&first_backend, &first);
+        assert_eq!(first_icons.len(), 2);
+        assert_eq!(first_icons[0], ("ui\\unit stats\\armour.png".to_string(), "Aw==".to_string()));
+        assert_eq!(first_icons[1].1, "Ag==");
+        assert_eq!(first["iconGeneration"], first_backend.app().icon_generation());
+        assert_eq!(first_backend.app().icon_asset("UI/Unit Stats/Armour.png").unwrap().1, "image/png");
         let sig = first["signature"].as_str().unwrap().to_string();
         let catalog_of = |b: Backend, sig: String| async move {
             call(&b, "unit_viewer_catalog", serde_json::json!({"signature": sig, "iconGeneration": 2})).await.unwrap()
@@ -940,7 +948,7 @@ mod tests {
         let hit = call(&b, "unit_viewer_build", build_args_json(&w.args)).await.unwrap();
         assert_eq!(hit["modelFromCache"], true);
         assert_eq!(hit["signature"], sig.as_str());
-        assert_eq!(hit["statIcons"], first["statIcons"]);
+        assert_eq!(crate::index_test_support::registered_icons(&b, &hit), first_icons);
         assert_eq!(hit["iconLoadPlan"], first["iconLoadPlan"]);
         let cold = catalog_of(backend_with(&w, "cold-ref").await, sig.clone()).await;
         assert_eq!(catalog_of(b.clone(), sig.clone()).await, cold, "the cached model answers like the built one");

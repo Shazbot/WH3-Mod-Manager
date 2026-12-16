@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   assetUrl,
   iconAssetUrl,
+  mapCacheImageUrl,
   modThumbnailUrl,
   modelPreviewAssetUrl,
   normalizeAssetPath,
@@ -60,8 +61,8 @@ describe("asset URLs", () => {
 });
 
 describe("the shared asset URL vectors", () => {
-  // `native/crates/whmm-backend/src/app/asset_url.rs` parses the same file, so both shells and the Rust protocol handler agree.
-  type Vector = { host: string; path: string; segments: string[]; electron: string; tauri: string };
+  // `native/crates/whmm-backend/src/app/asset_url.rs` parses and builds the same file, so both shells and the Rust resolver agree.
+  type Vector = { host: string; path: string; segments: string[]; query?: string; electron: string; tauri: string };
   const vectors = (
     JSON.parse(readFileSync(path.join(__dirname, "fixtures", "assetUrlVectors.json"), "utf8")) as { vectors: Vector[] }
   ).vectors;
@@ -82,5 +83,35 @@ describe("the shared asset URL vectors", () => {
   it("builds the mod thumbnail URL of a path the vectors list", () => {
     const vector = vectors[0];
     expect(modThumbnailUrl(vector.segments[0])).toBe(vector.electron);
+  });
+
+  it("builds the URL of every host the way the Rust builders do (the same vectors)", () => {
+    const build = (vector: Vector) => {
+      const [first, second] = vector.segments;
+      switch (vector.host) {
+        case "mod-thumbnail":
+          return modThumbnailUrl(first);
+        case "icon":
+          return iconAssetUrl(Number(first), second);
+        case "unit-asset":
+          return unitAssetUrl(first, second);
+        case "visuals-dds":
+          return visualsDdsPreviewUrl(
+            first,
+            second,
+            vector.query ? new URLSearchParams(vector.query).get("pack")! : undefined,
+          );
+        case "map-cache":
+          return mapCacheImageUrl(first, second.replace(/\.png$/, ""));
+        default:
+          throw new Error(vector.host);
+      }
+    };
+    for (const vector of vectors) {
+      expect(build(vector), vector.electron).toBe(vector.electron);
+      (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__ = "http://whmm.localhost";
+      expect(build(vector), vector.tauri).toBe(vector.tauri);
+      delete (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
+    }
   });
 });

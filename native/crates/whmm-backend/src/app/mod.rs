@@ -314,12 +314,6 @@ impl AppApi<'_> {
         thumbnail_mime(path)
     }
 
-    /// The bytes of a mod thumbnail with their mime type (`serveModThumbnail`).
-    pub fn read_mod_thumbnail(&self, path: &str) -> Option<(Vec<u8>, &'static str)> {
-        let mime = self.mod_thumbnail_mime(path)?;
-        std::fs::read(path).ok().map(|bytes| (bytes, mime))
-    }
-
     pub async fn set_content_folder(&self, game: Option<&str>, path: &str) {
         self.state().set_content_folder(game, path).await;
     }

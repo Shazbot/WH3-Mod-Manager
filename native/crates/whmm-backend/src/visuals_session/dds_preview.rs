@@ -107,7 +107,7 @@ impl DdsPreviews {
     }
 
     /// The PNG of a DDS file, or `None` for a miss. Shares one build between concurrent callers.
-    async fn get(&self, backend: &Backend, session_id: &str, path: &str, preferred: Option<&str>) -> Preview {
+    pub(crate) async fn get(&self, backend: &Backend, session_id: &str, path: &str, preferred: Option<&str>) -> Preview {
         let key = format!("{session_id}|{}|{}", preferred.unwrap_or(""), lower(&normalize_pack_file_path(path)));
         let cell = match self.lookup(&key, session_id) {
             Ok(png) => return Some(png),

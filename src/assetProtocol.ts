@@ -10,32 +10,15 @@
  * distinct image once, and its image cache owns the decoded bitmaps and can evict them under
  * pressure - which JS strings in a Redux store can never do.
  */
-import { protocol } from "electron";
+import { net, protocol } from "electron";
 import * as fs from "fs";
 import * as nodePath from "path";
-import {
-  ASSET_SCHEME,
-  ICON_HOST,
-  MODEL_PREVIEW_HOST,
-  MOD_THUMBNAIL_HOST,
-  MAP_CACHE_HOST,
-  UNIT_ASSET_HOST,
-  VISUALS_DDS_HOST,
-  normalizeAssetPath,
-  type AssetBytes,
-} from "./assetUrls";
-import { createMainCommands } from "./backend/main";
+import { pathToFileURL } from "url";
+import { ASSET_SCHEME, MODEL_PREVIEW_HOST, type AssetBytes } from "./assetUrls";
+import type { AppAssetServeResult, AppIconGeneration, AppIconsRegisterArgs, AppNoArgs } from "./backend/bindings";
+import { createMainCommands, getMainBackend } from "./backend/main";
 
 export { ASSET_SCHEME, iconAssetUrl, modelPreviewAssetUrl, unitAssetUrl, type AssetBytes } from "./assetUrls";
-
-/**
- * Icons a feature has already read out of its packs, keyed by their path inside the pack.
- *
- * Shared by the skills, technology and unit viewers: pack file paths are unique across the game, and
- * a mod overriding an icon overrides it for all of them, so last write wins is the same answer they
- * each arrived at separately before.
- */
-const iconAssets = new Map<string, AssetBytes>();
 
 /**
  * Isolated output directories produced by WH3AssetHost. A generated GLB may reference sidecar
@@ -62,19 +45,31 @@ export type ModelPreviewServeTiming = {
 
 const modelPreviewServeTimings = new Map<string, ModelPreviewServeTiming>();
 
-/** Bumped whenever icons are registered, and embedded in the URLs built afterwards. */
-let iconGeneration = 0;
-
-export const registerIconAssets = (icons: Record<string, AssetBytes>) => {
-  for (const [iconPath, asset] of Object.entries(icons)) iconAssets.set(normalizeAssetPath(iconPath), asset);
-  iconGeneration += 1;
-  return iconGeneration;
+/**
+ * Registers icon bytes a feature has already read out of its packs for the `whmm://icon` host, which Rust serves.
+ *
+ * Shared by the skills and technology views (the Unit Viewer, Buildings and Ancillaries builds register inside Rust):
+ * pack file paths are unique across the game, and a mod overriding an icon overrides it for all of them, so last write
+ * wins. Returns the generation the URLs built afterwards carry.
+ */
+export const registerIconAssets = async (icons: Record<string, AssetBytes>): Promise<number> => {
+  const entries = Object.entries(icons);
+  const args: AppIconsRegisterArgs = {
+    icons: entries.map(([path, asset]) => ({ path, mimeType: asset.mimeType })),
+  };
+  const reply = await getMainBackend().commandWithBuffers(
+    "app_icons_register",
+    JSON.stringify(args),
+    entries.map(([, asset]) => asset.buffer),
+    null,
+  );
+  return (JSON.parse(reply.json) as AppIconGeneration).generation;
 };
 
 /** For tests and for a game switch, where every icon registered belongs to the previous game. */
-export const clearIconAssets = () => {
-  iconAssets.clear();
-  iconGeneration += 1;
+export const clearIconAssets = async (): Promise<void> => {
+  const args: AppNoArgs = {};
+  await createMainCommands().appIconsClear(args);
 };
 
 /** Only directories created for host exports are registered; arbitrary filesystem roots are never URL-addressable. */
@@ -118,33 +113,10 @@ export const registerAssetSchemeAsPrivileged = () => {
   ]);
 };
 
-export interface AssetProtocolResolvers {
-  /** The unit viewer's session-scoped assets, which are resolved out of that session's packs. */
-  resolveUnitViewerAsset: (sessionId: string, assetPath: string) => Promise<AssetBytes | undefined>;
-  /** A DDS referenced from Visuals source, decoded to a preview-sized PNG. */
-  resolveVisualsDdsPreview: (
-    sessionId: string,
-    assetPath: string,
-    preferredPackPath?: string,
-  ) => Promise<AssetBytes | undefined>;
-  /** PNGs externalised from the campaign-map disk cache. */
-  resolveMapCacheImage: (signature: string, imageName: string) => Promise<AssetBytes | undefined>;
-}
-
 const notFound = () => new Response(undefined, { status: 404 });
 
 /** The URL identifies the bytes, so what it addresses can never change under it. */
 const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
-
-/** A Visuals hover is served for the session's packs, which can change under the same URL, so it is not immutable. */
-const VISUALS_DDS_CACHE_CONTROL = "public, max-age=31536000";
-
-/**
- * A thumbnail URL is just a path, and the file behind a path can be replaced when a mod updates, so
- * this one cannot be cached forever. A minute keeps scrolling a list on Chromium's decoded copy
- * instead of re-reading the file, while a swapped image still appears without a restart.
- */
-const MOD_THUMBNAIL_CACHE_CONTROL = "public, max-age=60";
 
 const MODEL_PREVIEW_MIME_TYPES: Record<string, string> = {
   ".glb": "model/gltf-binary",
@@ -221,75 +193,58 @@ const serveModelPreview = async (previewId: string, relativeSegments: string[]) 
 };
 
 /**
- * The one asset read off the filesystem rather than out of a pack, and so the one that has to prove
- * it is allowed: only a path some mod was built with is served, and only if it names an image.
+ * Answers a request Rust resolved (`app_asset_serve`): the bytes come back as the command's attachment, or, for a big
+ * file (the campaign-map images are up to ~100 MB), as a path that is streamed from disk instead of read into memory.
+ * The statuses, mime types and cache-control strings are Rust's; a 500 is logged there.
  */
-const serveModThumbnail = async (imgPath: string) => {
-  if (!imgPath) return notFound();
-  // Rust keeps the list of the thumbnails mods were built with and decides what may be served.
-  const mimeType = await createMainCommands()
-    .appModThumbnailMime({ path: imgPath })
-    .catch(() => null);
-  if (!mimeType) return notFound();
+const serveFromRust = async (url: string): Promise<Response> => {
+  let backend: ReturnType<typeof getMainBackend>;
   try {
-    return respondWith({ buffer: await fs.promises.readFile(imgPath), mimeType }, MOD_THUMBNAIL_CACHE_CONTROL);
+    backend = getMainBackend();
   } catch {
-    // Registered when the mod was built, gone by the time it was asked for.
+    // No addon (WHMM_NATIVE=off): no session, icon or thumbnail exists to be served, which is what every host answered.
     return notFound();
   }
+  const reply = await backend.commandWithBuffers("app_asset_serve", JSON.stringify({ url }), [], null);
+  const result = JSON.parse(reply.json) as AppAssetServeResult;
+  if (result.status !== 200) return new Response(undefined, { status: result.status });
+  const headers: Record<string, string> = {};
+  if (result.mime) headers["content-type"] = result.mime;
+  if (result.cacheControl) headers["cache-control"] = result.cacheControl;
+  if (result.filePath) {
+    try {
+      const file = await net.fetch(pathToFileURL(result.filePath).toString());
+      return file.ok && file.body ? new Response(file.body, { status: 200, headers }) : notFound();
+    } catch {
+      // Checked by Rust a moment ago, gone by the time it was read.
+      return notFound();
+    }
+  }
+  const body = reply.buffers[0];
+  if (!body) return notFound();
+  // A view over the backend's buffer rather than a copy: it was copied into V8 memory once, by the addon.
+  return new Response(new Uint8Array(body.buffer as ArrayBuffer, body.byteOffset, body.byteLength), {
+    status: 200,
+    headers,
+  });
 };
 
 /**
- * A request resolves to bytes already in memory, to a file inside a pack this session has
- * registered, to a host-exported preview file, to a thumbnail some mod was built with, or to nothing.
+ * Every host but `model-preview` (asset-host exports, Electron only until the asset host moves) is resolved by Rust:
+ * registered icons, Unit Viewer and Visuals pack images, campaign-map images and mod thumbnails.
  */
-export const registerAssetProtocol = (resolvers: AssetProtocolResolvers) => {
+export const registerAssetProtocol = () => {
   protocol.handle(ASSET_SCHEME, async (request) => {
     try {
       const url = new URL(request.url);
-      // Leading empty segment from the leading slash; a standard scheme always has one.
-      const [, ...segments] = url.pathname.split("/").map((segment) => decodeURIComponent(segment));
-      if (url.host === ICON_HOST) {
-        // segments: [generation, iconPath]
-        const asset = iconAssets.get(normalizeAssetPath(segments[1] || ""));
-        return asset ? respondWith(asset) : notFound();
-      }
-      if (url.host === UNIT_ASSET_HOST) {
-        // segments: [sessionId, assetPath]
-        const [sessionId, assetPath] = segments;
-        if (!sessionId || !assetPath) return notFound();
-        const asset = await resolvers.resolveUnitViewerAsset(sessionId, assetPath);
-        return asset ? respondWith(asset) : notFound();
-      }
-      if (url.host === VISUALS_DDS_HOST) {
-        // segments: [sessionId, assetPath]; optional ?pack= names the pack the source came from
-        const [sessionId, assetPath] = segments;
-        if (!sessionId || !assetPath) return notFound();
-        const asset = await resolvers.resolveVisualsDdsPreview(
-          sessionId,
-          assetPath,
-          url.searchParams.get("pack") || undefined,
-        );
-        return asset ? respondWith(asset, VISUALS_DDS_CACHE_CONTROL) : notFound();
-      }
       if (url.host === MODEL_PREVIEW_HOST) {
-        // segments: [previewId, ...relative preview file path]
-        const [previewId, ...relativeSegments] = segments;
+        // segments: [previewId, ...relative preview file path]; leading empty segment from the leading slash.
+        const [, previewId, ...relativeSegments] = url.pathname
+          .split("/")
+          .map((segment) => decodeURIComponent(segment));
         return previewId ? await serveModelPreview(previewId, relativeSegments) : notFound();
       }
-      if (url.host === MAP_CACHE_HOST) {
-        // segments: [map signature, image name with .png suffix]
-        const [signature, encodedImageName] = segments;
-        const imageName = encodedImageName?.replace(/\.png$/i, "");
-        if (!signature || !imageName) return notFound();
-        const asset = await resolvers.resolveMapCacheImage(signature, imageName);
-        return asset ? respondWith(asset) : notFound();
-      }
-      if (url.host === MOD_THUMBNAIL_HOST) {
-        // segments: [imgPath]
-        return await serveModThumbnail(segments[0] || "");
-      }
-      return notFound();
+      return await serveFromRust(request.url);
     } catch (error) {
       console.error("Failed to serve asset:", request.url, error);
       return new Response(undefined, { status: 500 });

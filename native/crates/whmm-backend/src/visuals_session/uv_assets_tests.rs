@@ -388,3 +388,41 @@ async fn reset_clears_the_asset_caches() {
     open(&b, "uv", &[pack]).await;
     assert!(session(&b, "uv").assets.keys().is_empty());
 }
+
+#[tokio::test]
+async fn the_unit_asset_host_answers_like_the_command_and_500_for_an_undecodable_dds() {
+    use crate::app::feature::assets::AssetReply;
+    let dir = Dir::new("uva-host");
+    let dds = dxt1_dds(7);
+    let pack = dir.pack("a.pack", &[("ui\\a.jpg", b"jpeg bytes"), ("ui\\t.dds", &dds), ("ui\\zero.dds", b""), ("ui\\zero.png", b"")]);
+    let b = backend();
+    open(&b, "uv", &[pack]).await;
+    let serve = |session: &str, path: &str| {
+        let segments = [session.to_owned(), path.to_owned()];
+        let api = b.app();
+        async move { api.serve_asset("unit-asset", &segments, None).await }
+    };
+    // raw bytes keep their mime type; every unit asset is immutable
+    match serve("uv", "UI/A.PNG").await {
+        AssetReply::Bytes { body, mime, cache_control } => {
+            assert_eq!((body.as_slice(), mime.as_str(), cache_control), (&b"jpeg bytes"[..], "image/jpeg", "public, max-age=31536000, immutable"));
+        }
+        other => panic!("{other:?}"),
+    }
+    // a DDS is served as a PNG
+    match serve("uv", "ui\\t.dds").await {
+        AssetReply::Bytes { body, mime, .. } => assert_eq!((&body.as_slice()[..4], mime.as_str()), (&[137, 80, 78, 71][..], "image/png")),
+        other => panic!("{other:?}"),
+    }
+    // an empty PNG is found (an empty body), an empty DDS cannot be encoded: 500, with the message for the log
+    assert!(matches!(serve("uv", "ui\\zero.png").await, AssetReply::Bytes { ref body, .. } if body.as_slice().is_empty()));
+    match serve("uv", "ui\\zero.dds").await {
+        AssetReply::Failed(message) => assert!(message.contains("truncated"), "{message}"),
+        other => panic!("{other:?}"),
+    }
+    // unknown session, blank pieces and a path nothing holds are 404
+    for (session, path) in [("gone", "ui\\a.jpg"), ("uv", "ui\\none.png"), ("uv", ""), ("", "ui\\a.jpg"), ("uv", "  ")] {
+        let reply = serve(session, path).await;
+        assert!(matches!(reply, AssetReply::NotFound), "{session:?} {path:?}: {reply:?}");
+    }
+}

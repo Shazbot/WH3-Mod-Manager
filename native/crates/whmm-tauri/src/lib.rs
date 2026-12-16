@@ -113,18 +113,26 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .error_handling(ErrorHandlingMode::Throw)
 }
 
-/// The answer to one request of the `whmm` protocol.
-fn asset_response(backend: &whmm_backend::Backend, path: &str) -> tauri::http::Response<Vec<u8>> {
-    match whmm_backend::app::asset_url::serve(&backend.app(), path) {
-        Some(asset) => tauri::http::Response::builder()
-            .status(200)
-            .header("Content-Type", asset.mime)
-            .header("Cache-Control", asset.cache_control)
-            .header("Access-Control-Allow-Origin", "*")
-            .body(asset.bytes),
-        None => tauri::http::Response::builder().status(404).header("Access-Control-Allow-Origin", "*").body(Vec::new()),
-    }
-    .unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
+/// The answer to one request of the `whmm` protocol: the resolver's reply with the headers the page needs. The page is
+/// `http://tauri.localhost`, so a fetch of `http://whmm.localhost/...` is cross-origin and every answer (the 404 and the
+/// 500 too) carries `Access-Control-Allow-Origin: *`; `<img>` and canvas `drawImage` need nothing more.
+async fn asset_response(backend: whmm_backend::Backend, path: String, query: Option<String>) -> tauri::http::Response<Vec<u8>> {
+    use whmm_backend::app::feature::assets::AssetReply;
+    let builder = |status: u16| tauri::http::Response::builder().status(status).header("Access-Control-Allow-Origin", "*");
+    let reply = whmm_backend::app::asset_url::serve_path(&backend.app(), &path, query.as_deref()).await;
+    let response = match reply {
+        AssetReply::Bytes { body, mime, cache_control } => {
+            builder(200).header("Content-Type", mime).header("Cache-Control", cache_control).body(body.into_vec())
+        }
+        // Tauri's protocol has no streaming body: the file is read whole (the peak is the file size, once).
+        AssetReply::File { path, mime, cache_control } => match backend.spawn_cpu(move || std::fs::read(path)).await {
+            Ok(Ok(bytes)) => builder(200).header("Content-Type", mime).header("Cache-Control", cache_control).body(bytes),
+            _ => builder(404).body(Vec::new()),
+        },
+        AssetReply::NotFound => builder(404).body(Vec::new()),
+        AssetReply::Failed(_) => builder(500).body(Vec::new()),
+    };
+    response.unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
 }
 
 /// Starts the app. Exits the process itself when the machine cannot run it (no WebView2).
@@ -159,7 +167,8 @@ pub fn run() {
         .register_asynchronous_uri_scheme_protocol("whmm", |context, request, responder| {
             let backend = context.app_handle().state::<whmm_backend::Backend>().inner().clone();
             let path = request.uri().path().to_owned();
-            tauri::async_runtime::spawn_blocking(move || responder.respond(asset_response(&backend, &path)));
+            let query = request.uri().query().map(str::to_owned);
+            tauri::async_runtime::spawn(async move { responder.respond(asset_response(backend, path, query).await) });
         })
         .invoke_handler(builder.invoke_handler())
         .on_window_event(|window, event| {
@@ -195,6 +204,8 @@ pub fn run() {
                     // No TypeScript runs next to the Tauri shell: game switches have no unported side effects to wait for.
                     external_hooks: false,
                     schema_dir: schema_dir(),
+                    // WebView2 reaches the `whmm` protocol as `http://whmm.localhost/<host>/<path>`.
+                    asset_url_base: "http://whmm.localhost".to_owned(),
                 })
                 .map_err(|e| e.message)?;
             // `log` records (Rust code, plugins) go to the app log file, as electron-log's file transport did.

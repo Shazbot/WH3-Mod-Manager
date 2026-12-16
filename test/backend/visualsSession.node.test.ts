@@ -29,7 +29,6 @@ import {
   getUnitViewerAnimationBinClips,
   getUnitViewerSkeletonAnim,
   getUnitViewerVariantMeshCatalog,
-  getVisualsDdsPreview,
   openUnitViewerHelperSession,
   getVisualsVariantMeshCatalog,
   openVisualsSession,
@@ -242,36 +241,6 @@ describe("errors", () => {
     await expect(extractVisualsFilesToDirectory({ sessionId: "s", outputDirectory: "o", filePaths: ["a"] })).resolves
       .toMatchObject(failed);
     await expect(resolveVisualsFile("s", "f")).rejects.toThrow(/native addon/);
-    await expect(getVisualsDdsPreview("s", "a.dds")).resolves.toBeUndefined();
-  });
-});
-
-describe("DDS hover", () => {
-  it("copies the PNG out of the backend buffer and sends the URL's path and pack", async () => {
-    const png = new Uint8Array([137, 80, 78, 71]);
-    backend.commandWithBuffers.mockResolvedValue({ json: '{"found":true}', buffers: [png] });
-    const bytes = await getVisualsDdsPreview("s1", "a\\b.dds", "pp");
-    expect(bytes).toEqual(Buffer.from([137, 80, 78, 71]));
-    png[0] = 0;
-    expect(bytes![0]).toBe(137);
-    const [name, argsJson, buffers, requestId] = backend.commandWithBuffers.mock.calls[0];
-    expect([name, JSON.parse(argsJson), buffers, requestId]).toEqual([
-      "visuals_dds_preview",
-      { sessionId: "s1", path: "a\\b.dds", preferredPackPath: "pp" },
-      [],
-      null,
-    ]);
-  });
-
-  it("answers nothing (a 404) when not found, without a buffer, or when the call fails", async () => {
-    backend.commandWithBuffers.mockResolvedValueOnce({ json: '{"found":false}', buffers: [] });
-    await expect(getVisualsDdsPreview("s1", "a.dds")).resolves.toBeUndefined();
-    backend.commandWithBuffers.mockResolvedValueOnce({ json: '{"found":true}', buffers: [] });
-    await expect(getVisualsDdsPreview("s1", "a.dds")).resolves.toBeUndefined();
-    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    backend.commandWithBuffers.mockRejectedValueOnce(new Error("decode failed"));
-    await expect(getVisualsDdsPreview("s1", "a.dds")).resolves.toBeUndefined();
-    expect(error.mock.calls[0][0]).toBe("Failed to build Visuals DDS preview:");
   });
 });
 

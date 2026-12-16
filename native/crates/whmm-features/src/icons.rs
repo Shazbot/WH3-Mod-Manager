@@ -73,31 +73,8 @@ impl IconLocator<'_> {
     }
 }
 
-const ASSET_SCHEME: &str = "whmm";
-const ICON_HOST: &str = "icon";
-
-/// `encodeURIComponent`.
-fn encode_uri_component(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric()
-            || matches!(byte, b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')')
-        {
-            out.push(byte as char);
-        } else {
-            out.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    out
-}
-
-/// `iconAssetUrl(generation, iconPath)`.
-pub fn icon_asset_url(generation: u32, icon_path: &str) -> String {
-    format!(
-        "{ASSET_SCHEME}://{ICON_HOST}/{generation}/{}",
-        encode_uri_component(&normalize_icon_path(icon_path))
-    )
-}
+/// `iconAssetUrl(generation, iconPath)`, built on the process-wide base (`crate::asset_url`).
+pub use crate::asset_url::icon_asset_url;
 
 #[cfg(test)]
 mod tests {
@@ -127,14 +104,5 @@ mod tests {
                 ("ui\\x.png", "mods\\low.pack"),
             ]
         );
-    }
-
-    #[test]
-    fn asset_url_encodes_like_encode_uri_component() {
-        assert_eq!(
-            icon_asset_url(3, "UI\\Campaign UI\\skills\\a b.png"),
-            "whmm://icon/3/ui%5Ccampaign%20ui%5Cskills%5Ca%20b.png"
-        );
-        assert_eq!(icon_asset_url(0, "ui/é(1)!.png"), "whmm://icon/0/ui%5C%C3%A9(1)!.png");
     }
 }

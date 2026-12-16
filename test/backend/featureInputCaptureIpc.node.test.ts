@@ -361,8 +361,7 @@ const installFake = (options: Partial<Pick<Fake, "confirmation" | "degraded" | "
           defaultSubtype: "default",
           defaultIndex: 0,
           iconLoadPlan: [],
-          statIcons: [],
-          icons: [],
+          iconGeneration: 1,
           diplomacyIcons: [],
         });
       if (args.cacheOnly) return fake.quickReady ? (fake.fullBuilds++, done(true)) : JSON.stringify({ ready: false });

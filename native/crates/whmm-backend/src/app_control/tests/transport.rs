@@ -49,6 +49,7 @@ fn booted(root: &TempRoot, tag: &str, events: &Capture) -> Backend {
             os_locale: Some("en-US".to_owned()),
             external_hooks: false,
             schema_dir: String::new(),
+            asset_url_base: String::new(),
         })
         .unwrap();
     backend

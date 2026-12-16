@@ -154,6 +154,8 @@ export const startAppState = (hooks: AppStateHooks): boolean => {
       externalHooks: true,
       // The bundled schema files (`getSchemaFilePath` in `schema.ts` joins the same folder).
       schemaDir: nodePath.join(__dirname, "../schema"),
+      // Electron serves asset URLs on the `whmm` scheme (`whmm://<host>/<path>`): no base.
+      assetUrlBase: "",
     }),
   );
   applyAppStateDeltaJson(snapshot);

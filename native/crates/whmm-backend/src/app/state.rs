@@ -45,6 +45,10 @@ pub struct PlatformFacts {
     /// else `<exe>/schema`). Empty when unknown: the feature inputs then fail with a message that names it.
     #[serde(default)]
     pub schema_dir: String,
+    /// Where asset URLs point: empty for Electron (`whmm://<host>/<path>`), `http://whmm.localhost` for Tauri
+    /// (`<base>/<host>/<path>`). Process-wide (`whmm_features::asset_url::set_base`), set once by `init`.
+    #[serde(default)]
+    pub asset_url_base: String,
 }
 
 /// A versioned set of changed `appData` fields (whole new values, `appData` names). The snapshot has every field.
@@ -414,6 +418,7 @@ impl AppState {
         guard.fields.insert("canCreateSymbolicLinks", can_symlink.into());
         guard.fields.insert("currentLanguage", language.into());
         self.hooks.set_enabled(facts.external_hooks);
+        whmm_features::asset_url::set_base(&facts.asset_url_base);
         guard.facts = Some(facts);
         guard.version = 1;
         self.refresh_control(&guard);
@@ -441,6 +446,7 @@ impl AppState {
                 os_locale: Some("en-US".into()),
                 external_hooks: true,
                 schema_dir: std::env::var("WHMM_SCHEMA_DIR").unwrap_or_default(),
+                asset_url_base: String::new(),
             };
             facts.exe_dir = String::new();
             self.init_with(facts, true, true)?;
@@ -616,6 +622,7 @@ pub(crate) mod test_support {
             os_locale: Some("de-DE".into()),
             external_hooks: false,
             schema_dir: dir.join("schema").to_string_lossy().into_owned(),
+            asset_url_base: String::new(),
         }
     }
 

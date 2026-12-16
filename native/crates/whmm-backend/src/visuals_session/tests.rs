@@ -698,3 +698,29 @@ async fn paths_with_dot_dot_and_outside_the_folder_are_skipped_not_written() {
     assert!(answer["skipped"].as_array().unwrap().iter().all(|s| s["reason"] == "Invalid output path"));
     assert!(!std::path::Path::new(&w.dir.path("escape/up.dds")).exists());
 }
+
+#[tokio::test]
+async fn the_visuals_dds_host_answers_png_with_the_hover_headers_and_404_for_every_miss() {
+    use crate::app::feature::assets::AssetReply;
+    let (w, b) = dds_session("hover-host", 2);
+    open(&b, &w, "s").await;
+    let api = b.app();
+    let segments = |session: &str, path: &str| vec![session.to_owned(), path.to_owned()];
+    // a hit: PNG, not immutable (the session's packs can change under one URL), the same body the command returns
+    match api.serve_asset("visuals-dds", &segments("s", "T\\D000.DDS"), None).await {
+        AssetReply::Bytes { body, mime, cache_control } => {
+            assert_eq!((mime.as_str(), cache_control), ("image/png", "public, max-age=31536000"));
+            assert_eq!(body.as_slice(), hover(&b, "s", "t\\d000.dds").await.1[0].as_slice());
+        }
+        other => panic!("{other:?}"),
+    }
+    // `?pack=` is read like URLSearchParams (percent escapes, `+` as space) and is part of the hover key
+    let query = format!("pack={}", w.mods[0].replace('\\', "%5C").replace(':', "%3A").replace(' ', "+"));
+    assert!(matches!(api.serve_asset("visuals-dds", &segments("s", "t\\d001.dds"), Some(&query)).await, AssetReply::Bytes { .. }));
+    assert!(b.shared.visuals_dds.keys().iter().any(|key| key == &format!("s|{}|t\\d001.dds", w.mods[0])), "{:?}", b.shared.visuals_dds.keys());
+    // misses answer 404 (the failure is logged inside): not found, not a DDS, no session, a missing segment
+    for (session, path) in [("s", "t\\nope.dds"), ("s", "t\\garbage.dds"), ("zz", "t\\d000.dds"), ("s", ""), ("", "t\\d000.dds")] {
+        assert!(matches!(api.serve_asset("visuals-dds", &segments(session, path), None).await, AssetReply::NotFound), "{session} {path}");
+    }
+    assert!(matches!(api.serve_asset("visuals-dds", &["s".to_owned()], None).await, AssetReply::NotFound));
+}

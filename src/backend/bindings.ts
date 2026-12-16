@@ -132,8 +132,11 @@ export type AncillariesBuildResult = {
 	coreFromCache: boolean,
 	/**  The icons that exist: read each `path` out of `packPath` (the last pack holding it wins). */
 	iconLoadPlan: IconLoad[],
-	/**  The bytes of the icons the plan names that could be read (a model cache hit opens no pack). */
-	icons: AncillariesIconBytes[],
+	/**
+	 *  The icon registry generation the icon URLs of this build carry. The backend registers the bytes of the icons the
+	 *  plan names that could be read (a model cache hit opens no pack) before it answers.
+	 */
+	iconGeneration: number,
 	/**
 	 *  Built while the vanilla pack index was unconfirmed (never saved to the model cache; false for a model loaded
 	 *  from disk and for a not-ready `cacheOnly` result).
@@ -185,12 +188,6 @@ export type AncillariesEffectOption = {
 	icon?: string | null,
 	usedByAncillaries: boolean,
 	preferredScope?: string | null,
-};
-
-/**  An icon with its bytes as base64. */
-export type AncillariesIconBytes = {
-	path: string,
-	bytesBase64: string,
 };
 
 export type AncillariesIconOption = {
@@ -325,6 +322,20 @@ export type AppAddCustomFolderArgs = {
 	path: string,
 };
 
+export type AppAssetServeArgs = {
+	/**  The request URL as Electron's `protocol.handle` sees it (`whmm://<host>/<path>?<query>`). */
+	url: string,
+};
+
+export type AppAssetServeResult = {
+	/**  200 (bytes in attachment 0, or `filePath`), 404 or 500 (empty body; Rust logged it). */
+	status: number,
+	mime?: string | null,
+	cacheControl?: string | null,
+	/**  Set instead of an attachment for a file the shell streams (the map images, up to ~100 MB). */
+	filePath?: string | null,
+};
+
 export type AppCompareFilesArgs = {
 	first: string,
 	second: string,
@@ -421,6 +432,22 @@ export type AppHookDoneArgs = {
 	id: number | null,
 	/**  What the hook answers with, as JSON text (the hooks that return something). */
 	result: string | null,
+};
+
+export type AppIconEntry = {
+	/**  The icon's path inside the pack (any spelling). */
+	path: string,
+	mimeType: string,
+};
+
+export type AppIconGeneration = {
+	/**  The generation the URLs built afterwards carry. */
+	generation: number,
+};
+
+export type AppIconsRegisterArgs = {
+	/**  One attachment per entry, in this order. */
+	icons: AppIconEntry[],
 };
 
 export type AppIdsArgs = {
@@ -934,8 +961,11 @@ export type BuildingsBuildResult = {
 	 *  first (`ui\skins\default\building_frame.png`, out of `ui2.pack`) when there is one.
 	 */
 	iconLoadPlan: IconLoad[],
-	/**  The bytes of the icons the plan names that could be read (a model cache hit opens no pack). */
-	icons: BuildingsIconBytes[],
+	/**
+	 *  The icon registry generation the icon URLs of this build carry. The backend registers the bytes of the icons the
+	 *  plan names that could be read (a model cache hit opens no pack) before it answers.
+	 */
+	iconGeneration: number,
 	/**  Variant `icon` cell as a bare lower case name -> the packed file that holds it (`iconPathByBaseName`). */
 	iconPathByBaseName: { [key in string]: string },
 	/**  Every icon of the browse folder, including icons no row uses (`buildingIconPaths`). */
@@ -1024,12 +1054,6 @@ export type BuildingsForeignSlotTypeOption = {
 	cultures: string[],
 	subcultures: string[],
 	factions: string[],
-};
-
-/**  An icon with its bytes as base64. */
-export type BuildingsIconBytes = {
-	path: string,
-	bytesBase64: string,
 };
 
 export type BuildingsIconOption = {
@@ -4142,12 +4166,6 @@ export type StartProcessArgs = {
  */
 export type StartProcessResult = { status: "started" } | { status: "failed"; error: string; spawnFailed: boolean };
 
-/**  A stat icon with its bytes as base64. */
-export type StatIconBytes = {
-	path: string,
-	bytesBase64: string,
-};
-
 export type StatusResult = {
 	status: BackgroundStatus,
 };
@@ -4754,8 +4772,11 @@ export type UnitViewerBuildResult = {
 	modelFromCache: boolean,
 	/**  `false` only for a `cacheOnly` build that missed: nothing was built and `signature` is empty. */
 	ready: boolean,
-	/**  The bytes of the stat icons the plan names, read by the backend (a model cache hit opens no pack). */
-	statIcons: StatIconBytes[],
+	/**
+	 *  The icon registry generation the stat icon URLs of this build carry. The backend registers the bytes of the icons
+	 *  the plan names (read here, or taken from the model cache: no pack is opened) before it answers.
+	 */
+	iconGeneration: number,
 	/**
 	 *  Built while the vanilla pack index was unconfirmed (never saved to the model cache; false for a model loaded
 	 *  from disk and for a not-ready `cacheOnly` result).
@@ -6280,6 +6301,7 @@ export const COMMAND_NAMES = [
   "ancillary_ability_tooltips",
   "app_add_custom_mod_folder",
   "app_add_recent_pack_path",
+  "app_asset_serve",
   "app_build_mod",
   "app_changes_since",
   "app_close_watchers",
@@ -6307,6 +6329,8 @@ export const COMMAND_NAMES = [
   "app_get_customizable_mods",
   "app_get_data_folder",
   "app_hook_done",
+  "app_icons_clear",
+  "app_icons_register",
   "app_list_mods",
   "app_mod_thumbnail_mime",
   "app_pack_deleted",
@@ -6566,6 +6590,8 @@ export const COMMAND_NAMES = [
 
 /** The commands that take and return buffers: call them through `commandWithBuffers` only. */
 export const BUFFER_COMMAND_NAMES = [
+  "app_asset_serve",
+  "app_icons_register",
   "asset_host_painter_export",
   "asset_host_painter_open",
   "asset_host_preview_read",
@@ -6607,6 +6633,7 @@ export interface Commands {
   appGetCustomizableMods(args: AppCustomizableModsArgs, requestId?: string): Promise<null>;
   appGetDataFolder(args: AppNoArgs, requestId?: string): Promise<string | null>;
   appHookDone(args: AppHookDoneArgs, requestId?: string): Promise<null>;
+  appIconsClear(args: AppNoArgs, requestId?: string): Promise<AppIconGeneration>;
   appListMods(args: AppNoArgs, requestId?: string): Promise<string>;
   appModThumbnailMime(args: AppPathArgs, requestId?: string): Promise<string | null>;
   appPackDeleted(args: AppPathArgs, requestId?: string): Promise<null>;
@@ -6926,6 +6953,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_get_data_folder", JSON.stringify(args), requestId)) as string | null,
   appHookDone: async (args, requestId) =>
     JSON.parse(await transport("app_hook_done", JSON.stringify(args), requestId)) as null,
+  appIconsClear: async (args, requestId) =>
+    JSON.parse(await transport("app_icons_clear", JSON.stringify(args), requestId)) as AppIconGeneration,
   appListMods: async (args, requestId) =>
     JSON.parse(await transport("app_list_mods", JSON.stringify(args), requestId)) as string,
   appModThumbnailMime: async (args, requestId) =>
@@ -7429,6 +7458,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
 });
 
 export interface BufferCommands {
+  appAssetServe(args: AppAssetServeArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<AppAssetServeResult>>;
+  appIconsRegister(args: AppIconsRegisterArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<AppIconGeneration>>;
   assetHostPainterExport(args: AssetHostPainterExportArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<PainterResult>>;
   assetHostPainterOpen(args: AssetHostPainterOpenArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<PainterOpenResult>>;
   assetHostPreviewRead(args: AssetHostPreviewReadArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<AssetHostPreviewReadResult>>;
@@ -7437,6 +7468,14 @@ export interface BufferCommands {
 }
 
 export const createBufferCommands = (transport: BufferCommandTransport): BufferCommands => ({
+  appAssetServe: async (args, buffers, requestId) => {
+    const reply = await transport("app_asset_serve", JSON.stringify(args), buffers ?? [], requestId);
+    return { result: JSON.parse(reply.json) as AppAssetServeResult, buffers: reply.buffers };
+  },
+  appIconsRegister: async (args, buffers, requestId) => {
+    const reply = await transport("app_icons_register", JSON.stringify(args), buffers ?? [], requestId);
+    return { result: JSON.parse(reply.json) as AppIconGeneration, buffers: reply.buffers };
+  },
   assetHostPainterExport: async (args, buffers, requestId) => {
     const reply = await transport("asset_host_painter_export", JSON.stringify(args), buffers ?? [], requestId);
     return { result: JSON.parse(reply.json) as PainterResult, buffers: reply.buffers };

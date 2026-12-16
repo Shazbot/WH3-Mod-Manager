@@ -8,12 +8,16 @@
 //!
 //! The TypeScript that still needs these (Skills and Technology until T8, global search, DB Clone, flows, compat, the
 //! viewer, the optimizer) keeps its function names as thin adapters over the commands and napi calls in [`commands`].
+pub mod assets;
 pub(crate) mod capture;
 pub(crate) mod commands;
 pub(crate) mod confirm;
+pub(crate) mod icons;
 pub(crate) mod inputs;
 pub(crate) mod tables;
 
+#[cfg(test)]
+mod asset_tests;
 #[cfg(test)]
 mod feature_tests;
 
@@ -49,6 +53,8 @@ pub(crate) struct FeatureHost {
     /// The cache ensures that a game switch cancels.
     inflight: Mutex<HashMap<u64, CancelToken>>,
     next_inflight: AtomicU64,
+    /// The icons the `whmm://icon` host serves, and their generation (T3b).
+    pub(crate) icons: icons::IconRegistry,
 }
 
 /// Removes a registered in-flight ensure when the work ends, however it ends.

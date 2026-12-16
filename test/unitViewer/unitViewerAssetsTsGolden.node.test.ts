@@ -588,6 +588,16 @@ export const deriveExpectedRust = (ts: Json) => {
     if (rec.status === 500 && rec.logged?.includes(ASSET_MOD_FILES.damaged))
       overrides[`protocol/damaged/${id}`] = { decision: "D-UNREADABLE", value: clean };
   }
+  // D-MALFORMED-ESCAPE (T3b, design 10 Q6): a malformed percent escape in a URL was a 500 (`decodeURIComponent` threw in
+  // the handler); the Rust resolver cannot parse the URL and answers 404.
+  for (const session of ["clean", "damaged"]) {
+    for (const [id, rec] of Object.entries(ts.protocol[session] as Record<string, Rec>)) {
+      if (rec.status === 500 && rec.logged?.includes("URI malformed")) {
+        const { logged: _logged, ...rest } = rec;
+        overrides[`protocol/${session}/${id}`] = { decision: "D-MALFORMED-ESCAPE", value: { ...rest, status: 404 } };
+      }
+    }
+  }
   for (const unit of DETAIL_UNITS) {
     const rec = ts.details.damaged[unit];
     const clean = ts.details.clean[unit];
@@ -607,6 +617,8 @@ export const deriveExpectedRust = (ts: Json) => {
       "D-PRIORITY":
         "Already today's behaviour: the first sorted mod (`!!a`, then `!a`, then `b`) wins, then vanilla packs last-of-manifest first. No override; proven by `checks` in the test (icon_all, across, details icons).",
       "D-RESOLVED-ORDER": "prewarm `resolved` is compared as a set: `resolvedSorted` is the expected value.",
+      "D-MALFORMED-ESCAPE":
+        "A malformed percent escape in a protocol URL answers 404 with an empty body (the TypeScript answered 500: `decodeURIComponent` threw in the handler). Accepted in the T3b design (section 10, Q6b).",
       logged:
         "`logged` is the TS console.error text of a 500 (information for the Rust adapter's own log); the Rust tests compare status, headers and body.",
       "D-PNG":

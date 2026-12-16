@@ -683,7 +683,7 @@ describe.skipIf(!getNativeBinding())("campaign map index capture through Electro
           return JSON.stringify({
             ready: true,
             signature: `buildings-${buildings.length}`,
-            icons: [],
+            iconGeneration: 1,
             diplomacyIcons: [],
             degraded: false,
           });
@@ -812,8 +812,7 @@ describe.skipIf(!getNativeBinding())("degraded model handles through Electron IP
             signature: `model-${attempts}`,
             degraded: attempts === 1,
             iconLoadPlan: [],
-            statIcons: [],
-            icons: [],
+            iconGeneration: 1,
             diplomacyIcons: [],
           });
         }

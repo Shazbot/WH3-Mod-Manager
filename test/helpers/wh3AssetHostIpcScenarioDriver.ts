@@ -574,11 +574,7 @@ export const openHarness = async (
   vi.stubEnv("WHMM_ASSET_HOST_RUNNER", "node");
   await import("../../src/wh3AssetHostIpc");
   const protocolModule = await import("../../src/assetProtocol");
-  protocolModule.registerAssetProtocol({
-    resolveUnitViewerAsset: async () => undefined,
-    resolveVisualsDdsPreview: async () => undefined,
-    resolveMapCacheImage: async () => undefined,
-  });
+  protocolModule.registerAssetProtocol();
 
   return {
     tmpRoot: ctrl.tmpRoot,

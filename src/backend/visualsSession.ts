@@ -186,31 +186,6 @@ export const resolveVisualsFile = async (
     await command("visuals_resolve", { sessionId, fileName, variantMeshDefinitionFallback: true, preferredPackPath }),
   ) as VisualsResolveResult;
 
-/**
- * The `whmm://visuals-dds` preview as PNG bytes (copied out of the backend's buffer), or undefined when the file is
- * not there or cannot be previewed. A failed call is logged and answers undefined too (a 404).
- */
-export const getVisualsDdsPreview = async (
-  sessionId: string,
-  assetPath: string,
-  preferredPackPath?: string,
-): Promise<Buffer | undefined> => {
-  try {
-    const reply = await getMainBackend().commandWithBuffers(
-      "visuals_dds_preview",
-      JSON.stringify({ sessionId, path: assetPath, preferredPackPath }),
-      [],
-      null,
-    );
-    const result = JSON.parse(reply.json) as VisualsDdsPreviewResult;
-    const png = reply.buffers[0];
-    return result.found && png ? Buffer.from(png) : undefined;
-  } catch (error) {
-    console.error("Failed to build Visuals DDS preview:", assetPath, error);
-    return undefined;
-  }
-};
-
 // ---------------------------------------------------------------------------------------------------------------
 // Unit Viewer helpers (S17-2b): the four preview helpers read through the Rust helper session opened for the Unit
 // Viewer session id by `getUnitViewerCatalog`.

@@ -32,7 +32,7 @@ use whmm_features::visuals::normalize_pack_file_path;
 
 use super::lock;
 use super::uv_helpers::{asset_candidates, session_of, UvHelperSession};
-use crate::backend::CommandContext;
+use crate::backend::{Backend, CommandContext};
 use crate::error::CommandError;
 use crate::registry::Command;
 use crate::vanilla_cache::CacheRegistry;
@@ -364,6 +364,35 @@ pub struct UnitViewerAssetResult {
     pub mime_type: Option<String>,
 }
 
+/// `resolveUnitViewerAsset`: the body and mime type of one image of a session (a DDS as PNG, anything else raw), or `None`
+/// for an unknown session, a blank path or a path that does not resolve. A DDS that cannot be encoded (a zero-length one
+/// included) is an error. Shared by the `whmm://unit-asset` host and the `unit_viewer_asset` command.
+pub(crate) async fn unit_viewer_asset_inner(
+    backend: &Backend,
+    session_id: &str,
+    path: &str,
+) -> Result<Option<(Vec<u8>, &'static str)>, CommandError> {
+    let Some(session) = backend.shared.uv_helper_sessions.get(session_id) else { return Ok(None) };
+    if path.trim().is_empty() {
+        return Ok(None);
+    }
+    let backend = backend.clone();
+    let path = path.to_owned();
+    backend
+        .clone()
+        .spawn_cpu(move || {
+            let Some(asset) = session.fetch(&backend.shared.caches, &[path]).pop().flatten() else {
+                return Ok(None);
+            };
+            if is_dds(&asset.resolved_path) {
+                let encoded = encode_dds_as_png(&asset.bytes, None, None).map_err(CommandError::internal)?;
+                return Ok(Some((encoded.png, "image/png")));
+            }
+            Ok(Some((asset.bytes.to_vec(), mime_type(&asset.resolved_path))))
+        })
+        .await?
+}
+
 /// `resolveUnitViewerAsset`. A buffer command: call it through `commandWithBuffers`; the bytes are `buffers[0]` (a
 /// DDS as PNG, anything else raw). A DDS that cannot be encoded (a zero-length one included) is an error: the adapter
 /// answers 500.
@@ -372,27 +401,10 @@ pub async fn unit_viewer_asset(
     args: UnitViewerAssetArgs,
     _buffers: Vec<Vec<u8>>,
 ) -> Result<(UnitViewerAssetResult, Vec<Vec<u8>>), CommandError> {
-    let missing = || (UnitViewerAssetResult { found: false, mime_type: None }, Vec::new());
-    let Some(session) = session_of(&ctx, &args.session_id) else { return Ok(missing()) };
-    if args.path.trim().is_empty() {
-        return Ok(missing());
-    }
-    let backend = ctx.backend().clone();
-    backend
-        .clone()
-        .spawn_cpu(move || {
-            let Some(asset) = session.fetch(&backend.shared.caches, &[args.path]).pop().flatten() else {
-                return Ok(missing());
-            };
-            if is_dds(&asset.resolved_path) {
-                let encoded = encode_dds_as_png(&asset.bytes, None, None).map_err(CommandError::internal)?;
-                let result = UnitViewerAssetResult { found: true, mime_type: Some("image/png".to_string()) };
-                return Ok((result, vec![encoded.png]));
-            }
-            let result = UnitViewerAssetResult { found: true, mime_type: Some(mime_type(&asset.resolved_path).to_string()) };
-            Ok((result, vec![asset.bytes.to_vec()]))
-        })
-        .await?
+    Ok(match unit_viewer_asset_inner(ctx.backend(), &args.session_id, &args.path).await? {
+        None => (UnitViewerAssetResult { found: false, mime_type: None }, Vec::new()),
+        Some((bytes, mime)) => (UnitViewerAssetResult { found: true, mime_type: Some(mime.to_string()) }, vec![bytes]),
+    })
 }
 
 // ---------------------------------------------------------------------------------------------------------------

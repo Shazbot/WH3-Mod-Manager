@@ -100,6 +100,7 @@ fn the_snapshot_follows_the_app_state() {
             os_locale: Some("en-US".to_owned()),
             external_hooks: false,
             schema_dir: String::new(),
+            asset_url_base: String::new(),
         })
         .unwrap();
     let hub = backend.shared.app_control.clone();
