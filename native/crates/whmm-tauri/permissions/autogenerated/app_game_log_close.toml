@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-game-log-close"
+description = "Enables the app_game_log_close command without any pre-configured scope."
+commands.allow = ["app_game_log_close"]
+
+[[permission]]
+identifier = "deny-app-game-log-close"
+description = "Denies the app_game_log_close command without any pre-configured scope."
+commands.deny = ["app_game_log_close"]

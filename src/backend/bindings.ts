@@ -448,6 +448,11 @@ export type AppGameChangeArgs = {
 	payloadJson: string,
 };
 
+export type AppGameLogOpenArgs = {
+	/**  Anything but a string is "not a game log". */
+	path?: string | null,
+};
+
 export type AppHookDoneArgs = {
 	id: number | null,
 	/**  What the hook answers with, as JSON text (the hooks that return something). */
@@ -2099,29 +2104,11 @@ export type FolderInfo = {
 	hasContents: boolean,
 };
 
-export type GameLogCountErrorsArgs = {
-	/**  UTF-16 code units preserve Windows paths without transcoding through UTF-8. */
-	pathUnits: number[],
-	start: number | null,
-	end: number | null,
-	priorState: GameLogErrorCountState,
-};
-
-export type GameLogCountErrorsResult = {
-	/**  Includes a non-empty trailing partial line, like the Game Log tab's current count. */
-	errors: number | null,
-	/**  Count state only through the last complete line; the partial line is counted again when it completes. */
-	resume: GameLogErrorCountState,
-	/**  Absolute byte offset through the last complete line. */
-	scannedBytes: number | null,
+export type GameLogDone = {
+	success: boolean,
 };
 
 export type GameLogEnvironment = "frontend" | "campaign" | "battle";
-
-export type GameLogErrorCountState = {
-	errors: number | null,
-	linesSinceMatch: number | null,
-};
 
 export type GameLogFileNameArgs = {
 	names: string[],
@@ -2157,34 +2144,39 @@ export type GameLogListArgs = {
 	gamePathUnits: number[],
 };
 
-export type GameLogReadTailArgs = {
-	/**  UTF-16 code units preserve Windows paths without transcoding through UTF-8. */
-	pathUnits: number[],
-	offset: number | null,
+export type GameLogListResult = {
+	success: boolean,
+	error?: string | null,
+	logs?: GameLogInfo[] | null,
+	/**  Log path -> error count, for logs already counted at their current size; the rest arrive via `gameLogErrorCounts`. */
+	errorCounts?: { [key in string]: number } | null,
 };
 
-export type GameLogReadTailResult = {
-	/**  One decoded chunk avoids serializing a JSON string for every line; TypeScript splits the final newlines. */
+export type GameLogOpenResult = {
+	success: boolean,
+	error?: string | null,
+	lines?: string[] | null,
+};
+
+/**  What the renderer sent. A field of the wrong type counts as absent; the flags only count when exactly `true`. */
+export type GameLogSearchArgs = {
+	query?: string | null,
+	isRegex?: boolean | null,
+	caseSensitive?: boolean | null,
+};
+
+export type GameLogSearchMatch = {
+	file: string,
+	lineNumber: number,
 	text: string,
-	offset: number | null,
 };
 
-/**
- *  Whole lines of a followed log. The first event of a request carries the file's initial lines (as a reset);
- *  later ones are appends, or resets with the full contents after the file shrank.
- */
-export type GameLogTail = {
-	requestId: string,
-	lines: string[],
-	isReset: boolean,
+export type GameLogSearchResult = {
+	success: boolean,
+	error?: string | null,
+	matches?: GameLogSearchMatch[] | null,
+	truncated?: boolean | null,
 };
-
-export type GameLogTailStartArgs = {
-	pathUnits: number[],
-	intervalMs: number,
-};
-
-export type GameLogTailStartResult = Record<string, never>;
 
 export type GameProcessArgs = {
 	processName: string,
@@ -6241,6 +6233,12 @@ export const COMMAND_NAMES = [
   "app_fetch_mod_data",
   "app_flush_config_writes",
   "app_forget_pack",
+  "app_game_log_close",
+  "app_game_log_list",
+  "app_game_log_open",
+  "app_game_log_search",
+  "app_game_log_stop_watching",
+  "app_game_logs_stop",
   "app_get_customizable_mods",
   "app_get_data_folder",
   "app_hook_done",
@@ -6318,12 +6316,9 @@ export const COMMAND_NAMES = [
   "flows_invalidate_launch_cache",
   "flows_onnx_probe",
   "flows_run_launch",
-  "game_log_count_errors",
   "game_log_find_latest_script",
   "game_log_is_file_name",
   "game_log_list",
-  "game_log_read_tail",
-  "game_log_tail_start",
   "github_app_update_check",
   "github_wh3_patch_history",
   "global_search",
@@ -6534,6 +6529,12 @@ export interface Commands {
   appFetchModData(args: AppIdsArgs, requestId?: string): Promise<null>;
   appFlushConfigWrites(args: AppNoArgs, requestId?: string): Promise<null>;
   appForgetPack(args: AppPathArgs, requestId?: string): Promise<null>;
+  appGameLogClose(args: AppNoArgs, requestId?: string): Promise<GameLogDone>;
+  appGameLogList(args: AppNoArgs, requestId?: string): Promise<GameLogListResult>;
+  appGameLogOpen(args: AppGameLogOpenArgs, requestId?: string): Promise<GameLogOpenResult>;
+  appGameLogSearch(args: GameLogSearchArgs, requestId?: string): Promise<GameLogSearchResult>;
+  appGameLogStopWatching(args: AppNoArgs, requestId?: string): Promise<GameLogDone>;
+  appGameLogsStop(args: AppNoArgs, requestId?: string): Promise<null>;
   appGetCustomizableMods(args: AppCustomizableModsArgs, requestId?: string): Promise<null>;
   appGetDataFolder(args: AppNoArgs, requestId?: string): Promise<string | null>;
   appHookDone(args: AppHookDoneArgs, requestId?: string): Promise<null>;
@@ -6608,12 +6609,9 @@ export interface Commands {
   flowsInvalidateLaunchCache(args: FlowsInvalidateLaunchCacheArgs, requestId?: string): Promise<boolean>;
   flowsOnnxProbe(args: FlowsOnnxProbeArgs, requestId?: string): Promise<FlowsOnnxProbeResult>;
   flowsRunLaunch(args: FlowsRunLaunchArgs, requestId?: string): Promise<FlowsRunLaunchResult>;
-  gameLogCountErrors(args: GameLogCountErrorsArgs, requestId?: string): Promise<GameLogCountErrorsResult>;
   gameLogFindLatestScript(args: GameLogFindLatestArgs, requestId?: string): Promise<GameLogFindLatestResult>;
   gameLogIsFileName(args: GameLogFileNameArgs, requestId?: string): Promise<GameLogFileNameResult>;
   gameLogList(args: GameLogListArgs, requestId?: string): Promise<GameLogInfo[]>;
-  gameLogReadTail(args: GameLogReadTailArgs, requestId?: string): Promise<GameLogReadTailResult>;
-  gameLogTailStart(args: GameLogTailStartArgs, requestId?: string): Promise<GameLogTailStartResult>;
   githubAppUpdateCheck(args: GithubAppUpdateCheckArgs, requestId?: string): Promise<GithubAppUpdateCheckResult>;
   githubWh3PatchHistory(args: GithubWh3PatchHistoryArgs, requestId?: string): Promise<GithubWh3PatchRecord[]>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
@@ -6836,6 +6834,18 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_flush_config_writes", JSON.stringify(args), requestId)) as null,
   appForgetPack: async (args, requestId) =>
     JSON.parse(await transport("app_forget_pack", JSON.stringify(args), requestId)) as null,
+  appGameLogClose: async (args, requestId) =>
+    JSON.parse(await transport("app_game_log_close", JSON.stringify(args), requestId)) as GameLogDone,
+  appGameLogList: async (args, requestId) =>
+    JSON.parse(await transport("app_game_log_list", JSON.stringify(args), requestId)) as GameLogListResult,
+  appGameLogOpen: async (args, requestId) =>
+    JSON.parse(await transport("app_game_log_open", JSON.stringify(args), requestId)) as GameLogOpenResult,
+  appGameLogSearch: async (args, requestId) =>
+    JSON.parse(await transport("app_game_log_search", JSON.stringify(args), requestId)) as GameLogSearchResult,
+  appGameLogStopWatching: async (args, requestId) =>
+    JSON.parse(await transport("app_game_log_stop_watching", JSON.stringify(args), requestId)) as GameLogDone,
+  appGameLogsStop: async (args, requestId) =>
+    JSON.parse(await transport("app_game_logs_stop", JSON.stringify(args), requestId)) as null,
   appGetCustomizableMods: async (args, requestId) =>
     JSON.parse(await transport("app_get_customizable_mods", JSON.stringify(args), requestId)) as null,
   appGetDataFolder: async (args, requestId) =>
@@ -6984,18 +6994,12 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("flows_onnx_probe", JSON.stringify(args), requestId)) as FlowsOnnxProbeResult,
   flowsRunLaunch: async (args, requestId) =>
     JSON.parse(await transport("flows_run_launch", JSON.stringify(args), requestId)) as FlowsRunLaunchResult,
-  gameLogCountErrors: async (args, requestId) =>
-    JSON.parse(await transport("game_log_count_errors", JSON.stringify(args), requestId)) as GameLogCountErrorsResult,
   gameLogFindLatestScript: async (args, requestId) =>
     JSON.parse(await transport("game_log_find_latest_script", JSON.stringify(args), requestId)) as GameLogFindLatestResult,
   gameLogIsFileName: async (args, requestId) =>
     JSON.parse(await transport("game_log_is_file_name", JSON.stringify(args), requestId)) as GameLogFileNameResult,
   gameLogList: async (args, requestId) =>
     JSON.parse(await transport("game_log_list", JSON.stringify(args), requestId)) as GameLogInfo[],
-  gameLogReadTail: async (args, requestId) =>
-    JSON.parse(await transport("game_log_read_tail", JSON.stringify(args), requestId)) as GameLogReadTailResult,
-  gameLogTailStart: async (args, requestId) =>
-    JSON.parse(await transport("game_log_tail_start", JSON.stringify(args), requestId)) as GameLogTailStartResult,
   githubAppUpdateCheck: async (args, requestId) =>
     JSON.parse(await transport("github_app_update_check", JSON.stringify(args), requestId)) as GithubAppUpdateCheckResult,
   githubWh3PatchHistory: async (args, requestId) =>
@@ -7391,7 +7395,6 @@ export const EVENT_NAMES = [
   "db_clone_progress",
   "dev_tick",
   "flows_launch_progress",
-  "game_log_tail",
   "global_search_progress",
   "global_search_results",
   "mixer_startpos_progress",
@@ -7433,7 +7436,6 @@ export interface BackendEvents {
   db_clone_progress: DbCloneProgress;
   dev_tick: DevTick;
   flows_launch_progress: FlowsLaunchProgress;
-  game_log_tail: GameLogTail;
   global_search_progress: GlobalSearchProgressEvent;
   global_search_results: GlobalSearchResultsEvent;
   mixer_startpos_progress: MixerStartposProgress;

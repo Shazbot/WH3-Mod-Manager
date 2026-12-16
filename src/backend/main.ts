@@ -38,7 +38,6 @@ export const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "watch_ready",
   "watch_events",
   "watch_error",
-  "game_log_tail",
   "asset_host_started",
   "asset_host_line",
   "asset_host_reset",

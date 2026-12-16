@@ -185,7 +185,6 @@ pub fn all_events() -> Vec<EventInfo> {
         info::<crate::watch::WatchReady>(),
         info::<crate::watch::WatchEvents>(),
         info::<crate::watch::WatchError>(),
-        info::<crate::game_logs::GameLogTail>(),
         info::<crate::app_control::AppControlForward>(),
         info::<crate::app_control::AppControlAfterGameExit>(),
         info::<crate::app_control::AppControlLog>(),

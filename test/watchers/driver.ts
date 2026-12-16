@@ -69,7 +69,7 @@ export const driverTraits = (name: string) => ({
  *   src/utility/legacyWorkshopPack.ts 15 (`/_legacy\.bin$/i`, repeated here because that module imports Electron code).
  * - `isVanillaDataPack`: src/ipcMainListeners.ts 3462-3465.
  * - saves: src/gameSaves.ts 92.
- * - game log list: src/gameLogIpc.ts 129-132.
+ * - game log list: `app/game_logs.rs` (was src/gameLogIpc.ts 129-132 before T2b).
  */
 const LEGACY_WORKSHOP_BIN_REGEX = /_legacy\.bin$/i;
 const isIgnoredInModFolder = (path: string, stats?: fs.Stats) =>
@@ -111,7 +111,7 @@ const ignoreFor = (root: WatchRoot, extra: WatchIgnore | undefined) => {
  * - data: 3467-3474 (`depth 0`, `awaitWriteFinish: true`, `followSymlinks: false`)
  * - custom folders: 3499-3506 (`depth 1`, `awaitWriteFinish: true`, `followSymlinks: false`)
  * - saves: src/gameSaves.ts 89-93 (`depth 0`, no settling, follows links)
- * - game log list: src/gameLogIpc.ts 123-128 (`depth 0`, `backend: "polling"`, `pollingInterval: 1000`)
+ * - game log list: `app/game_logs.rs` `ensure_list_watcher` (was src/gameLogIpc.ts 123-128 before T2b: `depth 0`, `backend: "polling"`, `pollingInterval: 1000`)
  * `awaitWriteFinish: true` is `{stabilityThreshold: 2000, pollInterval: 100}` in chokidar 6 (`DEF_AWF`).
  * All of them set `ignoreInitial: true`; none sets `atomic`, so it is chokidar's default (on, 100 ms, unless polling).
  */

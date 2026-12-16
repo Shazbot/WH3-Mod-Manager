@@ -37,6 +37,16 @@ export const commands = {
 	appOpenInSteam: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_open_in_steam", { url }, options),
 	/**  `compareModsByteForByte`: the shared comparison (`{ success, identical? | error? }`). */
 	appCompareFiles: (first: string, second: string, options?: InvokeOptions) => __TAURI_INVOKE<FilesComparison_Serialize>("app_compare_files", { first, second }, options),
+	/**  `gameLogList`. */
+	appGameLogList: (options?: InvokeOptions) => __TAURI_INVOKE<GameLogListResult_Serialize>("app_game_log_list", undefined, options),
+	/**  `gameLogOpen`: the log's lines now, `gameLogAppend` events after. The newest open wins. */
+	appGameLogOpen: (path: string | null, options?: InvokeOptions) => __TAURI_INVOKE<GameLogOpenResult_Serialize>("app_game_log_open", { path }, options),
+	/**  `gameLogClose`. */
+	appGameLogClose: (options?: InvokeOptions) => __TAURI_INVOKE<GameLogDone>("app_game_log_close", undefined, options),
+	/**  `gameLogStopWatching`. */
+	appGameLogStopWatching: (options?: InvokeOptions) => __TAURI_INVOKE<GameLogDone>("app_game_log_stop_watching", undefined, options),
+	/**  `gameLogSearch`. */
+	appGameLogSearch: (request: GameLogSearchArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<GameLogSearchResult_Serialize>("app_game_log_search", { request }, options),
 	/**  `readAppConfig`. */
 	appReadConfig: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_read_config", undefined, options),
 	/**
@@ -142,6 +152,109 @@ export type FilesComparison_Serialize = {
 	success: boolean,
 	identical?: boolean,
 	error?: string,
+};
+
+export type GameLogDone = {
+	success: boolean,
+};
+
+export type GameLogEnvironment = "frontend" | "campaign" | "battle";
+
+export type GameLogInfo = GameLogInfo_Serialize | GameLogInfo_Deserialize;
+
+export type GameLogInfo_Deserialize = {
+	name: string,
+	path: string,
+	size: number | null,
+	mtimeMs: number | null,
+	/**  Local time parsed from a `script_log_DDMMYY_HHMM` filename, as epoch ms. */
+	parsedDate?: number | null,
+	isScriptLog: boolean,
+	/**  Script environment from the log's lib_header line; absent until the game writes it. */
+	environment?: GameLogEnvironment | null,
+};
+
+export type GameLogInfo_Serialize = {
+	name: string,
+	path: string,
+	size: number | null,
+	mtimeMs: number | null,
+	/**  Local time parsed from a `script_log_DDMMYY_HHMM` filename, as epoch ms. */
+	parsedDate?: number | null,
+	isScriptLog: boolean,
+	/**  Script environment from the log's lib_header line; absent until the game writes it. */
+	environment?: GameLogEnvironment,
+};
+
+export type GameLogListResult = GameLogListResult_Serialize | GameLogListResult_Deserialize;
+
+export type GameLogListResult_Deserialize = {
+	success: boolean,
+	error?: string | null,
+	logs?: GameLogInfo_Deserialize[] | null,
+	/**  Log path -> error count, for logs already counted at their current size; the rest arrive via `gameLogErrorCounts`. */
+	errorCounts?: { [key in string]: number } | null,
+};
+
+export type GameLogListResult_Serialize = {
+	success: boolean,
+	error?: string,
+	logs?: GameLogInfo_Serialize[],
+	/**  Log path -> error count, for logs already counted at their current size; the rest arrive via `gameLogErrorCounts`. */
+	errorCounts?: { [key in string]: number },
+};
+
+export type GameLogOpenResult = GameLogOpenResult_Serialize | GameLogOpenResult_Deserialize;
+
+export type GameLogOpenResult_Deserialize = {
+	success: boolean,
+	error?: string | null,
+	lines?: string[] | null,
+};
+
+export type GameLogOpenResult_Serialize = {
+	success: boolean,
+	error?: string,
+	lines?: string[],
+};
+
+/**  What the renderer sent. A field of the wrong type counts as absent; the flags only count when exactly `true`. */
+export type GameLogSearchArgs = GameLogSearchArgs_Serialize | GameLogSearchArgs_Deserialize;
+
+/**  What the renderer sent. A field of the wrong type counts as absent; the flags only count when exactly `true`. */
+export type GameLogSearchArgs_Deserialize = {
+	query?: string | null,
+	isRegex?: boolean | null,
+	caseSensitive?: boolean | null,
+};
+
+/**  What the renderer sent. A field of the wrong type counts as absent; the flags only count when exactly `true`. */
+export type GameLogSearchArgs_Serialize = {
+	query: string | null,
+	isRegex: boolean | null,
+	caseSensitive: boolean | null,
+};
+
+export type GameLogSearchMatch = {
+	file: string,
+	lineNumber: number,
+	text: string,
+};
+
+export type GameLogSearchResult = GameLogSearchResult_Serialize | GameLogSearchResult_Deserialize;
+
+export type GameLogSearchResult_Deserialize = {
+	success: boolean,
+	error?: string | null,
+	matches?: GameLogSearchMatch[] | null,
+	truncated?: boolean | null,
+};
+
+export type GameLogSearchResult_Serialize = {
+	success: boolean,
+	error?: string,
+	matches?: GameLogSearchMatch[],
+	truncated?: boolean,
 };
 
 /**  What `readMods` needs of a renderer `Mod`. */

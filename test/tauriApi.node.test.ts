@@ -317,6 +317,63 @@ describe("tauri dialog, clipboard and shell members (T2a)", () => {
   });
 });
 
+describe("tauri game log members (T2b)", () => {
+  it("passes the five invokes to the commands and turns a failure into the Electron failure shape", async () => {
+    const appGameLogList = vi.fn(async () => ({ success: true, logs: [], errorCounts: {} }));
+    const appGameLogOpen = vi.fn(async (path: string | null) => ({ success: path !== null, lines: ["a"] }));
+    const appGameLogClose = vi.fn(async () => ({ success: true }));
+    const appGameLogStopWatching = vi.fn(async () => ({ success: true }));
+    const appGameLogSearch = vi.fn(async () => {
+      throw new Error("boom");
+    });
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      commands: fakeCommands({ appGameLogList, appGameLogOpen, appGameLogClose, appGameLogStopWatching, appGameLogSearch }),
+    }) as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+    await expect(api.gameLogList()).resolves.toEqual({ success: true, logs: [], errorCounts: {} });
+    await expect(api.gameLogOpen("C:\\game\\script_log_010124_1200.txt")).resolves.toEqual({ success: true, lines: ["a"] });
+    expect(appGameLogOpen).toHaveBeenLastCalledWith("C:\\game\\script_log_010124_1200.txt");
+    // Anything but a string is no path (Electron answers "Not a game log file." for it).
+    await api.gameLogOpen(5);
+    expect(appGameLogOpen).toHaveBeenLastCalledWith(null);
+    await expect(api.gameLogClose()).resolves.toEqual({ success: true });
+    await expect(api.gameLogStopWatching()).resolves.toEqual({ success: true });
+    await expect(api.gameLogSearch({ query: "x", isRegex: false, caseSensitive: false })).resolves.toEqual({
+      success: false,
+      error: "boom",
+    });
+    await api.gameLogSearch(null);
+    expect(appGameLogSearch).toHaveBeenLastCalledWith({});
+  });
+
+  it("subscribes to the three game log channels and hands the payloads on", () => {
+    const callbacks = new Map<string, (payload: unknown) => void>();
+    const off = vi.fn();
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      listenChannel: (channel, callback) => {
+        callbacks.set(channel, callback);
+        return off;
+      },
+    }) as unknown as Record<string, (callback: (...args: unknown[]) => void) => () => unknown>;
+    const appended = vi.fn();
+    const counts = vi.fn();
+    const changed = vi.fn();
+    const removeAppend = api.onGameLogAppend(appended);
+    api.onGameLogErrorCounts(counts);
+    api.onGameLogListChanged(changed);
+    expect([...callbacks.keys()].sort()).toEqual(["gameLogAppend", "gameLogErrorCounts", "gameLogListChanged"]);
+    callbacks.get("gameLogAppend")!({ path: "p", lines: ["l"], isReset: true });
+    callbacks.get("gameLogErrorCounts")!({ p: 2 });
+    callbacks.get("gameLogListChanged")!(null);
+    expect(appended).toHaveBeenCalledWith({ path: "p", lines: ["l"], isReset: true });
+    expect(counts).toHaveBeenCalledWith({ p: 2 });
+    expect(changed).toHaveBeenCalledWith();
+    removeAppend();
+    expect(off).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("tauri window.api shim", () => {
   it("lists exactly the members of the Electron preload api", () => {
     expect(Object.keys(API_MEMBER_KINDS).sort()).toEqual(preloadMembers().sort());

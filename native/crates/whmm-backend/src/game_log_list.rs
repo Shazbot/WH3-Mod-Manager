@@ -381,7 +381,7 @@ pub fn find_latest_script_log(game_path: &Path) -> io::Result<Option<PathBuf>> {
 // ---------------------------------------------------------------------------------------------------------------
 // Commands
 
-fn list_error(error: &io::Error, syscall: &str, path: &Path) -> CommandError {
+pub(crate) fn list_error(error: &io::Error, syscall: &str, path: &Path) -> CommandError {
     CommandError::new(error_code(error).unwrap_or_else(|| "IO".to_owned()), node_fs_error_message(error, syscall, path))
 }
 

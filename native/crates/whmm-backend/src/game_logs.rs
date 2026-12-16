@@ -1,5 +1,5 @@
-//! Stateless Game Log reads (C8). TypeScript keeps ownership, path validation, polling, searches and caching;
-//! these commands read bounded byte ranges and match the existing TypeScript tail/error-count rules.
+//! Game Log byte reads (C8, T2b): the tail's reads and polling loop and the error counter. `app::game_logs` owns the logs
+//! (path validation, the open tail, the list watcher, the error-count cache, the search) and calls these.
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
@@ -8,21 +8,13 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::backend::CommandContext;
-use crate::collect_commands;
+use crate::backend::CancelToken;
 use crate::config_io::error_code;
 use crate::error::CommandError;
-use crate::events::BackendEvent;
-use crate::game_paths::path_from_units;
-use crate::registry::Command;
 
 const ERROR_GROUP_LINES: u64 = 6;
 const ERROR_LINES_SENTINEL: u64 = ERROR_GROUP_LINES + 1;
 const MAX_SAFE_JS_INTEGER: u64 = 9_007_199_254_740_991;
-
-fn invalid_path() -> CommandError {
-    CommandError::new("INVALID_PATH", "The path is not valid on this platform")
-}
 
 fn io_error(error: &io::Error) -> CommandError {
     CommandError::new(
@@ -42,30 +34,18 @@ fn allocation_error(error: impl std::fmt::Display) -> CommandError {
     )
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct GameLogReadTailArgs {
-    /// UTF-16 code units preserve Windows paths without transcoding through UTF-8.
-    pub path_units: Vec<u16>,
-    #[specta(type = f64)]
-    pub offset: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct GameLogReadTailResult {
-    /// One decoded chunk avoids serializing a JSON string for every line; TypeScript splits the final newlines.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct GameLogReadTailResult {
+    /// One decoded chunk of whole lines.
     pub text: String,
-    #[specta(type = f64)]
     pub offset: u64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+/// The resumable count state; also the `resume` of a cache entry (`game-log-error-counts.bin`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct GameLogErrorCountState {
-    #[specta(type = f64)]
+pub(crate) struct GameLogErrorCountState {
     pub errors: u64,
-    #[specta(type = f64)]
     pub lines_since_match: u64,
 }
 
@@ -96,28 +76,14 @@ impl GameLogErrorCountState {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct GameLogCountErrorsArgs {
-    /// UTF-16 code units preserve Windows paths without transcoding through UTF-8.
-    pub path_units: Vec<u16>,
-    #[specta(type = f64)]
-    pub start: u64,
-    #[specta(type = f64)]
-    pub end: u64,
-    pub prior_state: GameLogErrorCountState,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct GameLogCountErrorsResult {
+pub(crate) struct GameLogCountErrorsResult {
     /// Includes a non-empty trailing partial line, like the Game Log tab's current count.
-    #[specta(type = f64)]
     pub errors: u64,
     /// Count state only through the last complete line; the partial line is counted again when it completes.
     pub resume: GameLogErrorCountState,
     /// Absolute byte offset through the last complete line.
-    #[specta(type = f64)]
     pub scanned_bytes: u64,
 }
 
@@ -156,7 +122,7 @@ fn split_complete_lines(text: &str) -> Vec<String> {
     lines
 }
 
-fn read_tail(path: &Path, offset: u64) -> Result<GameLogReadTailResult, CommandError> {
+pub(crate) fn read_tail(path: &Path, offset: u64) -> Result<GameLogReadTailResult, CommandError> {
     if offset > MAX_SAFE_JS_INTEGER {
         return Err(invalid_range());
     }
@@ -196,27 +162,6 @@ fn read_tail(path: &Path, offset: u64) -> Result<GameLogReadTailResult, CommandE
         text,
         offset: offset + complete_length as u64,
     })
-}
-
-/// Shared tail operation for the JSON backend command and the Node-only direct N-API adapter.
-pub fn read_tail_from_units(
-    path_units: &[u16],
-    offset: u64,
-) -> Result<GameLogReadTailResult, CommandError> {
-    let path = path_from_units(path_units).ok_or_else(invalid_path)?;
-    read_tail(&path, offset)
-}
-
-#[specta::specta]
-pub async fn game_log_read_tail(
-    ctx: CommandContext,
-    args: GameLogReadTailArgs,
-) -> Result<GameLogReadTailResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            read_tail_from_units(&args.path_units, args.offset)
-        })
-        .await?
 }
 
 fn contains_ascii_case_insensitive(haystack: &[u8], needle: &[u8]) -> bool {
@@ -333,7 +278,7 @@ fn count_errors_from_bytes(
     }
 }
 
-fn count_errors(
+pub(crate) fn count_errors(
     path: &Path,
     start: u64,
     end: u64,
@@ -348,83 +293,42 @@ fn count_errors(
     Ok(count_errors_from_bytes(&bytes, start, prior_state))
 }
 
-#[specta::specta]
-pub async fn game_log_count_errors(
-    ctx: CommandContext,
-    args: GameLogCountErrorsArgs,
-) -> Result<GameLogCountErrorsResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            let path = path_from_units(&args.path_units).ok_or_else(invalid_path)?;
-            count_errors(&path, args.start, args.end, args.prior_state)
-        })
-        .await?
+/// `read_tail` on the blocking pool.
+async fn read_tail_async(path: std::path::PathBuf, offset: u64) -> Result<GameLogReadTailResult, CommandError> {
+    tokio::task::spawn_blocking(move || read_tail(&path, offset))
+        .await
+        .map_err(|error| CommandError::internal(format!("log read task failed: {error}")))?
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct GameLogTailStartArgs {
-    pub path_units: Vec<u16>,
-    pub interval_ms: u32,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct GameLogTailStartResult {}
-
-/// Whole lines of a followed log. The first event of a request carries the file's initial lines (as a reset);
-/// later ones are appends, or resets with the full contents after the file shrank.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct GameLogTail {
-    pub request_id: String,
-    pub lines: Vec<String>,
-    pub is_reset: bool,
-}
-impl BackendEvent for GameLogTail {
-    const NAME: &'static str = "game_log_tail";
-}
-
-async fn read_tail_async(
-    backend: &crate::backend::Backend,
-    path: std::path::PathBuf,
-    offset: u64,
-) -> Result<GameLogReadTailResult, CommandError> {
-    backend.spawn_cpu(move || read_tail(&path, offset)).await?
-}
-
-fn tail_lines(text: &str) -> Vec<String> {
+/// The whole lines of `text` (every `\n` ends one, a `\r` before it goes).
+pub(crate) fn tail_lines(text: &str) -> Vec<String> {
     split_complete_lines(text)
 }
 
-/// Follows one log until the request is cancelled: reads the whole file, then polls its size every `intervalMs`.
-/// A failed initial read fails the command; later errors are swallowed until the next tick (the file may be
-/// mid-rotation or locked).
-#[specta::specta]
-pub async fn game_log_tail_start(
-    ctx: CommandContext,
-    args: GameLogTailStartArgs,
-) -> Result<GameLogTailStartResult, CommandError> {
-    let Some(request_id) = ctx.request_id().map(str::to_string) else {
-        return Err(CommandError::invalid_args("game_log_tail_start needs a request id"));
-    };
-    let path = path_from_units(&args.path_units).ok_or_else(invalid_path)?;
-    let interval = Duration::from_millis(u64::from(args.interval_ms.max(1)));
-    let backend = ctx.backend();
-    let first = tokio::select! {
-        _ = ctx.cancelled() => return Err(CommandError::cancelled()),
-        result = read_tail_async(backend, path.clone(), 0) => result?,
-    };
-    let mut offset = first.offset;
-    ctx.emit(&GameLogTail { request_id: request_id.clone(), lines: tail_lines(&first.text), is_reset: true });
+/// The first read of a followed log: the complete lines from the start, and where the next read goes on.
+pub(crate) async fn tail_first_read(path: &Path) -> Result<(Vec<String>, u64), CommandError> {
+    let first = read_tail_async(path.to_path_buf(), 0).await?;
+    Ok((tail_lines(&first.text), first.offset))
+}
+
+/// Follows a log from `offset` until `token` is cancelled: polls the size every `interval` and calls `emit(lines,
+/// is_reset)` with the new whole lines, or with the whole file again after it shrank. Read errors are swallowed until the
+/// next tick (the file may be mid-rotation or locked). A partial last line waits for its newline.
+pub(crate) async fn follow_tail(
+    path: std::path::PathBuf,
+    mut offset: u64,
+    interval: Duration,
+    token: CancelToken,
+    emit: impl Fn(Vec<String>, bool),
+) {
     loop {
         tokio::select! {
-            _ = ctx.cancelled() => return Err(CommandError::cancelled()),
+            _ = token.cancelled() => return,
             _ = tokio::time::sleep(interval) => {}
         }
         let size = {
             let path = path.clone();
-            match backend.spawn_cpu(move || std::fs::metadata(&path).map(|meta| meta.len())).await {
+            match tokio::task::spawn_blocking(move || std::fs::metadata(&path).map(|meta| meta.len())).await {
                 Ok(Ok(size)) => size,
                 _ => continue,
             }
@@ -437,20 +341,19 @@ pub async fn game_log_tail_start(
             offset = 0;
         }
         let result = tokio::select! {
-            _ = ctx.cancelled() => return Err(CommandError::cancelled()),
-            result = read_tail_async(backend, path.clone(), offset) => result,
+            _ = token.cancelled() => return,
+            result = read_tail_async(path.clone(), offset) => result,
         };
         let Ok(result) = result else { continue };
         offset = result.offset;
         let lines = tail_lines(&result.text);
+        if token.is_cancelled() {
+            return;
+        }
         if reset || !lines.is_empty() {
-            ctx.emit(&GameLogTail { request_id: request_id.clone(), lines, is_reset: reset });
+            emit(lines, reset);
         }
     }
-}
-
-pub fn commands() -> Vec<Command> {
-    collect_commands![game_log_read_tail, game_log_count_errors, game_log_tail_start]
 }
 
 #[cfg(test)]
@@ -662,22 +565,23 @@ mod tests {
         fs::remove_dir_all(directory).unwrap();
     }
 
-    #[derive(Default)]
-    struct Recorder(std::sync::Mutex<Vec<String>>);
-    impl crate::EventSink for Recorder {
-        fn emit(&self, name: &str, payload_json: String) {
-            if name == "game_log_tail" {
-                self.0.lock().unwrap().push(payload_json);
-            }
-        }
+    type Seen = std::sync::Arc<std::sync::Mutex<Vec<(Vec<String>, bool)>>>;
+
+    fn spawn_follow(path: std::path::PathBuf, offset: u64, token: CancelToken) -> (Seen, tokio::task::JoinHandle<()>) {
+        let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let sink = seen.clone();
+        let task = tokio::spawn(follow_tail(path, offset, Duration::from_millis(20), token, move |lines, reset| {
+            sink.lock().unwrap().push((lines, reset));
+        }));
+        (seen, task)
     }
 
-    async fn wait_for(recorder: &Recorder, count: usize) -> Vec<serde_json::Value> {
+    async fn wait_for(seen: &std::sync::Mutex<Vec<(Vec<String>, bool)>>, count: usize) -> Vec<(Vec<String>, bool)> {
         for _ in 0..400 {
             {
-                let events = recorder.0.lock().unwrap();
+                let events = seen.lock().unwrap();
                 if events.len() >= count {
-                    return events.iter().map(|json| serde_json::from_str(json).unwrap()).collect();
+                    return events.clone();
                 }
             }
             tokio::time::sleep(Duration::from_millis(10)).await;
@@ -686,46 +590,36 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn tail_start_reads_whole_lines_appends_resets_and_stops() {
-        let directory = temp_dir("tail-start");
+    async fn follow_reads_whole_lines_appends_resets_and_stops() {
+        let directory = temp_dir("tail-follow");
         let path = directory.join("log.txt");
         fs::write(&path, b"one\r\ntwo\npartial").unwrap();
-        let recorder = std::sync::Arc::new(Recorder::default());
-        let backend = crate::Backend::with_commands("t", recorder.clone(), commands());
-        let args = serde_json::json!({"pathUnits": path.to_string_lossy().encode_utf16().collect::<Vec<u16>>(), "intervalMs": 20}).to_string();
-        let (b, id) = (backend.clone(), "tail-test".to_string());
-        let task = tokio::spawn(async move { b.call("game_log_tail_start", &args, Some(&id)).await });
-        let events = wait_for(&recorder, 1).await;
-        assert_eq!(events[0]["lines"], serde_json::json!(["one", "two"]));
-        assert_eq!(events[0]["isReset"], true);
-        assert_eq!(events[0]["requestId"], "tail-test");
+        let (lines, offset) = tail_first_read(&path).await.unwrap();
+        assert_eq!(lines, ["one", "two"]);
+        let token = CancelToken::new();
+        let (seen, task) = spawn_follow(path.clone(), offset, token.clone());
         // The partial line is held until its newline arrives; nothing is sent for it.
         tokio::time::sleep(Duration::from_millis(100)).await;
-        assert_eq!(recorder.0.lock().unwrap().len(), 1);
+        assert!(seen.lock().unwrap().is_empty());
         OpenOptions::new().append(true).open(&path).unwrap().write_all(b" line\nthree\n").unwrap();
-        let events = wait_for(&recorder, 2).await;
-        assert_eq!(events[1]["lines"], serde_json::json!(["partial line", "three"]));
-        assert_eq!(events[1]["isReset"], false);
+        let events = wait_for(&seen, 1).await;
+        assert_eq!(events[0], (vec!["partial line".to_owned(), "three".to_owned()], false));
         // A shrink re-reads from the start as a reset.
         fs::write(&path, b"new\n").unwrap();
-        let events = wait_for(&recorder, 3).await;
-        assert_eq!(events[2]["lines"], serde_json::json!(["new"]));
-        assert_eq!(events[2]["isReset"], true);
-        backend.cancel("tail-test");
-        assert_eq!(task.await.unwrap().unwrap_err().code, "CANCELLED");
-        let count = recorder.0.lock().unwrap().len();
+        let events = wait_for(&seen, 2).await;
+        assert_eq!(events[1], (vec!["new".to_owned()], true));
+        token.cancel();
+        task.await.unwrap();
+        let count = seen.lock().unwrap().len();
         OpenOptions::new().append(true).open(&path).unwrap().write_all(b"after\n").unwrap();
         tokio::time::sleep(Duration::from_millis(100)).await;
-        assert_eq!(recorder.0.lock().unwrap().len(), count);
+        assert_eq!(seen.lock().unwrap().len(), count);
         fs::remove_dir_all(directory).unwrap();
     }
 
     #[tokio::test]
-    async fn tail_start_fails_for_a_missing_file() {
-        let recorder = std::sync::Arc::new(Recorder::default());
-        let backend = crate::Backend::with_commands("t", recorder, commands());
+    async fn first_read_fails_for_a_missing_file() {
         let path = std::env::temp_dir().join("whmm-missing-tail-log.txt");
-        let args = serde_json::json!({"pathUnits": path.to_string_lossy().encode_utf16().collect::<Vec<u16>>(), "intervalMs": 20}).to_string();
-        assert!(backend.call("game_log_tail_start", &args, Some("tail-missing")).await.is_err());
+        assert!(tail_first_read(&path).await.is_err());
     }
 }

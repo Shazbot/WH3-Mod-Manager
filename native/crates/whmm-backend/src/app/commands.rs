@@ -519,6 +519,53 @@ pub struct AppDiagnosticPath {
     pub error: Option<String>,
 }
 
+/// `gameLogList`: the current game's logs and the error counts already known.
+#[specta::specta]
+pub async fn app_game_log_list(ctx: CommandContext, _args: AppNoArgs) -> Result<super::GameLogListResult, CommandError> {
+    Ok(ctx.backend().app().game_log_list().await)
+}
+
+#[derive(Debug, Clone, Default, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppGameLogOpenArgs {
+    /// Anything but a string is "not a game log".
+    #[serde(default, deserialize_with = "lenient_string")]
+    #[specta(type = Option<String>)]
+    pub path: Option<String>,
+}
+
+fn lenient_string<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
+    Ok(serde_json::Value::deserialize(deserializer)?.as_str().map(str::to_owned))
+}
+
+/// `gameLogOpen`: the log's lines now, `gameLogAppend` after. The newest open wins.
+#[specta::specta]
+pub async fn app_game_log_open(ctx: CommandContext, args: AppGameLogOpenArgs) -> Result<super::GameLogOpenResult, CommandError> {
+    Ok(ctx.backend().app().game_log_open(args.path).await)
+}
+
+#[specta::specta]
+pub async fn app_game_log_close(ctx: CommandContext, _args: AppNoArgs) -> Result<super::GameLogDone, CommandError> {
+    Ok(ctx.backend().app().game_log_close())
+}
+
+#[specta::specta]
+pub async fn app_game_log_stop_watching(ctx: CommandContext, _args: AppNoArgs) -> Result<super::GameLogDone, CommandError> {
+    Ok(ctx.backend().app().game_log_stop_watching())
+}
+
+#[specta::specta]
+pub async fn app_game_log_search(ctx: CommandContext, args: super::GameLogSearchArgs) -> Result<super::GameLogSearchResult, CommandError> {
+    Ok(ctx.backend().app().game_log_search(args).await)
+}
+
+/// Stops the open game log and the log list watcher and waits for them (main window closed, quit).
+#[specta::specta]
+pub async fn app_game_logs_stop(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+    ctx.backend().app().stop_game_logs().await;
+    Ok(())
+}
+
 /// `openDiagnosticPath` (path half): `appLogFile`, `appLogsFolder` or `latestGameScriptLog`. The shell copies or opens it.
 #[specta::specta]
 pub async fn app_diagnostic_path(ctx: CommandContext, args: AppDiagnosticPathArgs) -> Result<AppDiagnosticPath, CommandError> {
@@ -588,6 +635,12 @@ pub fn commands() -> Vec<Command> {
         app_config_game_folders,
         app_diagnostic_path,
         app_compare_files,
+        app_game_log_list,
+        app_game_log_open,
+        app_game_log_close,
+        app_game_log_stop_watching,
+        app_game_log_search,
+        app_game_logs_stop,
         app_test_boot,
     ]
 }

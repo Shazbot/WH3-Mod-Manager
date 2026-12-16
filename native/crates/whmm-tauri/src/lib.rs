@@ -43,6 +43,11 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             dialogs::app_open_diagnostic_path,
             dialogs::app_open_in_steam,
             dialogs::app_compare_files,
+            commands::app_game_log_list,
+            commands::app_game_log_open,
+            commands::app_game_log_close,
+            commands::app_game_log_stop_watching,
+            commands::app_game_log_search,
             commands::app_read_config,
             commands::app_save_config,
             commands::app_request_game_change,
@@ -116,6 +121,15 @@ pub fn run() {
             tauri::async_runtime::spawn_blocking(move || responder.respond(asset_response(&backend, &path)));
         })
         .invoke_handler(builder.invoke_handler())
+        .on_window_event(|window, event| {
+            // The open game log and the log list watcher end with the main window.
+            if window.label() == MAIN_WINDOW && matches!(event, tauri::WindowEvent::Destroyed) {
+                if let Some(backend) = window.app_handle().try_state::<whmm_backend::Backend>() {
+                    let backend = backend.inner().clone();
+                    tauri::async_runtime::spawn(async move { backend.app().stop_game_logs().await });
+                }
+            }
+        })
         .setup(move |app| {
             builder.mount_events(app);
             let smoke = commands::manage(app.handle());
@@ -177,7 +191,18 @@ pub fn run() {
             smoke.start_watchdog(app.handle().clone());
             Ok(())
         })
-        .run(tauri::generate_context!());
+        .build(tauri::generate_context!())
+        .map(|app| {
+            app.run(|app, event| {
+                // Quit: whatever the game log host still follows stops before the process ends.
+                if let tauri::RunEvent::Exit = event {
+                    if let Some(backend) = app.try_state::<whmm_backend::Backend>() {
+                        let backend = backend.inner().clone();
+                        tauri::async_runtime::block_on(async move { backend.app().stop_game_logs().await });
+                    }
+                }
+            });
+        });
     if let Err(error) = result {
         platform::fatal_message("WH3 Mod Manager", &format!("The application failed to start:\n\n{error}"));
         std::process::exit(1);
@@ -261,7 +286,7 @@ mod tests {
     fn capability_and_manifest_list_the_same_commands() {
         let build_rs = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("build.rs")).unwrap();
         let cap = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities/main.json")).unwrap();
-        for name in std::iter::once("app_info").chain(["renderer_log", "smoke_ping", "smoke_report", "app_open_path", "app_copy_text", "app_select_directory", "app_select_import_files", "app_select_import_folders", "app_select_flow_pack_file", "app_select_flow_pack_save_path", "app_export_compat_report", "app_open_diagnostic_path", "app_open_in_steam", "app_compare_files"]).chain(["app_send_api_exists", "app_renderer_main_mounted", "app_read_config", "app_save_config", "app_request_game_change", "app_request_language_change", "app_sync_features_for_modders", "app_sync_modders_prefix", "app_sync_tree_display_modes", "app_set_skills_view_options", "app_get_data_folder", "app_read_mods", "app_get_customizable_mods", "app_request_saves", "app_get_packs_in_save", "app_get_list_of_packs_in_save", "app_custom_mod_folder_statuses", "app_update_custom_mod_sources", "app_select_content_folder", "app_select_game_folder"]) {
+        for name in std::iter::once("app_info").chain(["renderer_log", "smoke_ping", "smoke_report", "app_open_path", "app_copy_text", "app_select_directory", "app_select_import_files", "app_select_import_folders", "app_select_flow_pack_file", "app_select_flow_pack_save_path", "app_export_compat_report", "app_open_diagnostic_path", "app_open_in_steam", "app_compare_files", "app_game_log_list", "app_game_log_open", "app_game_log_close", "app_game_log_stop_watching", "app_game_log_search"]).chain(["app_send_api_exists", "app_renderer_main_mounted", "app_read_config", "app_save_config", "app_request_game_change", "app_request_language_change", "app_sync_features_for_modders", "app_sync_modders_prefix", "app_sync_tree_display_modes", "app_set_skills_view_options", "app_get_data_folder", "app_read_mods", "app_get_customizable_mods", "app_request_saves", "app_get_packs_in_save", "app_get_list_of_packs_in_save", "app_custom_mod_folder_statuses", "app_update_custom_mod_sources", "app_select_content_folder", "app_select_game_folder"]) {
             assert!(build_rs.contains(&format!("\"{name}\"")), "build.rs misses {name}");
             let perm = format!("allow-{}", name.replace('_', "-"));
             assert!(cap.contains(&perm), "capability misses {perm}");

@@ -236,6 +236,43 @@ pub async fn app_update_custom_mod_sources(backend: Backends<'_>, json: String) 
     backend.app().update_custom_mod_sources(&json).await.map_err(|e| e.message)
 }
 
+// ---- Game logs (T2b): thin wrappers over `whmm_backend::app` ------------------------------------------------------------
+
+/// `gameLogList`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_game_log_list(backend: Backends<'_>) -> Result<whmm_backend::app::GameLogListResult, String> {
+    Ok(backend.app().game_log_list().await)
+}
+
+/// `gameLogOpen`: the log's lines now, `gameLogAppend` events after. The newest open wins.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_game_log_open(backend: Backends<'_>, path: Option<String>) -> Result<whmm_backend::app::GameLogOpenResult, String> {
+    Ok(backend.app().game_log_open(path).await)
+}
+
+/// `gameLogClose`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_game_log_close(backend: Backends<'_>) -> Result<whmm_backend::app::GameLogDone, String> {
+    Ok(backend.app().game_log_close())
+}
+
+/// `gameLogStopWatching`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_game_log_stop_watching(backend: Backends<'_>) -> Result<whmm_backend::app::GameLogDone, String> {
+    Ok(backend.app().game_log_stop_watching())
+}
+
+/// `gameLogSearch`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_game_log_search(backend: Backends<'_>, request: whmm_backend::app::GameLogSearchArgs) -> Result<whmm_backend::app::GameLogSearchResult, String> {
+    Ok(backend.app().game_log_search(request).await)
+}
+
 /// `selectContentFolder`: the dialog, then the shared state logic.
 #[tauri::command]
 #[specta::specta]

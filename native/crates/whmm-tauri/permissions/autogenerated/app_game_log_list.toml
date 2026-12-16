@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-game-log-list"
+description = "Enables the app_game_log_list command without any pre-configured scope."
+commands.allow = ["app_game_log_list"]
+
+[[permission]]
+identifier = "deny-app-game-log-list"
+description = "Denies the app_game_log_list command without any pre-configured scope."
+commands.deny = ["app_game_log_list"]

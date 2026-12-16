@@ -138,15 +138,20 @@ impl AppState {
 
     /// `activateGameForScan`: makes `game` the current one with its saved load order rules.
     async fn activate_game(self: &Arc<Self>, game: &str, request: u64, clear_packs: bool) {
-        self.txn(|tx| {
+        let switched = self.txn(|tx| {
             tx.inner.last_activated = request;
-            tx.set("currentGame", game.into());
+            let switched = tx.set("currentGame", game.into());
             let config = game_config_of(tx, game);
             let rules = |key: &str| config.as_ref().and_then(|config| config.get(key)).cloned().unwrap_or(Json::Arr(vec![]));
             tx.set("loadOrderRules", rules("loadOrderRules"));
             tx.set("disabledModLoadOrderRules", rules("disabledModLoadOrderRules"));
             tx.set("loadOrderRuleDisabledPacks", rules("loadOrderRuleDisabledPacks"));
+            switched
         });
+        if switched {
+            // The open game log and the log list watcher belong to the game that was left.
+            self.stop_game_logs_detached();
+        }
         if clear_packs {
             self.saves.forget_watched_game();
             self.analysis.forget_all();

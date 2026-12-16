@@ -9,6 +9,7 @@ mod customizable;
 mod diagnostics;
 mod folders;
 pub mod game;
+mod game_logs;
 pub mod games;
 mod hooks;
 pub mod lang;
@@ -42,6 +43,7 @@ use crate::backend::Backend;
 use crate::error::CommandError;
 use crate::log_bridge::LogSink;
 pub use diagnostics::FilesComparison;
+pub use game_logs::{GameLogDone, GameLogListResult, GameLogOpenResult, GameLogSearchArgs, GameLogSearchMatch, GameLogSearchResult};
 pub use folders::{find_steam_app_location, find_steam_install_path, steam_install_candidates, SteamAppLocation};
 pub use readmods::ReadModArg;
 pub use state::{mirrored_field_names, AppStateDelta, PlatformFacts};
@@ -245,6 +247,33 @@ impl AppApi<'_> {
     /// A pack changed or went: its customizable entry, its cache record and its analysis go.
     pub async fn forget_pack(&self, path: &str) {
         self.state().forget_pack(path).await;
+    }
+
+    /// `gameLogList`: the logs of the current game's folder and the error counts already known.
+    pub async fn game_log_list(&self) -> GameLogListResult {
+        self.state().game_log_list().await
+    }
+
+    /// `gameLogOpen`: the log's lines now; `gameLogAppend` follows. The newest open wins.
+    pub async fn game_log_open(&self, path: Option<String>) -> GameLogOpenResult {
+        self.state().game_log_open(path).await
+    }
+
+    pub fn game_log_close(&self) -> GameLogDone {
+        self.state().game_log_close()
+    }
+
+    pub fn game_log_stop_watching(&self) -> GameLogDone {
+        self.state().game_log_stop_watching()
+    }
+
+    pub async fn game_log_search(&self, args: GameLogSearchArgs) -> GameLogSearchResult {
+        self.state().game_log_search(args).await
+    }
+
+    /// Stops the open game log and the log list watcher and waits for them (main window closed, quit).
+    pub async fn stop_game_logs(&self) {
+        self.state().stop_game_logs().await;
     }
 
     /// Stops the mod folder watchers and the saves watcher (quit).

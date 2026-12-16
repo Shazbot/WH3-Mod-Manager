@@ -606,35 +606,4 @@ describe.skipIf(!enabled)("S11 benchmark (TypeScript baseline; rerun with the ad
       await dropSandbox(base);
     },
   );
-  it.skipIf(!wanted("tailIdleCpu"))("idle CPU: one open game log tail", async () => {
-    const base = await root("tail-idle");
-    const file = path.join(base, "script_log_010126_1200.txt");
-    await fs.writeFile(file, "line\n".repeat(1000));
-    const { GameLogTail } = await import("../src/gameLogTail");
-    const { getNativeBinding } = await import("../src/native/loader");
-    let appended = 0;
-    const tail = new GameLogTail(file, { onAppend: (lines) => (appended += lines.length) });
-    expect((await tail.open()).length).toBe(1000);
-    await sleep(1000);
-    const perSecond: number[] = [];
-    let last = process.cpuUsage();
-    const begin = last;
-    for (let second = 0; second < IDLE_SECONDS; second += 1) {
-      await sleep(1000);
-      const now = process.cpuUsage();
-      perSecond.push((now.user - last.user + (now.system - last.system)) / 1000);
-      last = now;
-    }
-    const total = process.cpuUsage(begin);
-    await tail.close();
-    expect(appended).toBe(0);
-    results.tailIdleCpu = {
-      tail: getNativeBinding() ? "rust game_log_tail_start" : "node timer",
-      note: "process.cpuUsage of the whole test process (includes the test runner's own idle cost)",
-      seconds: IDLE_SECONDS,
-      cpuMsTotal: Math.round((total.user + total.system) / 1000),
-      cpuMsPerSecond: summarize(perSecond),
-    };
-    await dropSandbox(base);
-  });
 });

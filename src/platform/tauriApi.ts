@@ -10,6 +10,7 @@ import { API_MEMBER_KINDS, type ApiMemberKind } from "./apiMembers";
 import type { WhmmApi, WhmmApiMember } from "./apiContract";
 import debounce from "just-debounce-it";
 import { serializeModNames, serializeSharedModList } from "../sharedModList";
+import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "../gameLogIpc";
 
 /** Stands in for the `IpcRendererEvent` first argument of Electron callbacks (renderers never read it). */
 export const placeholderIpcEvent = Object.freeze({}) as never;
@@ -116,6 +117,12 @@ export interface TauriAppCommands {
   appUpdateCustomModSources(json: string): Promise<string>;
   appSelectContentFolder(game: string | null): Promise<unknown>;
   appSelectGameFolder(game: string | null): Promise<unknown>;
+  // Their answers are the `Game Log*Result` shapes of `gameLogIpc.ts`; the generated types read the u64 sizes as `number | null`.
+  appGameLogList(): Promise<unknown>;
+  appGameLogOpen(path: string | null): Promise<unknown>;
+  appGameLogClose(): Promise<unknown>;
+  appGameLogStopWatching(): Promise<unknown>;
+  appGameLogSearch(request: { query?: string | null; isRegex?: boolean | null; caseSensitive?: boolean | null }): Promise<unknown>;
 }
 
 /** A stand-in for the `ipcRenderer` that Electron's `on` members return. */
@@ -211,6 +218,19 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       }
       return call(commands, ...args);
     };
+  const logFailure = (error: unknown) => ({ success: false, error: error instanceof Error ? error.message : String(error) });
+  /** A subscription member over a legacy window channel; the remover is the one `ipcRenderer.removeListener` gave. */
+  const subscribeChannel = (member: string, channel: string, callback: (payload: unknown) => void) => {
+    if (!deps.listenChannel) {
+      noteUnavailable(member, "subscribe");
+      return () => ipcRendererStub as never;
+    }
+    const off = deps.listenChannel(channel, callback);
+    return () => {
+      off();
+      return ipcRendererStub as never;
+    };
+  };
   /** What the renderer's `ConfigSavePayload` sends Rust: the settings and the mod lists it keeps as `allMods`/`enabledMods`. */
   const settingsJson = (payload: ConfigSavePayload) =>
     JSON.stringify({ currentGame: payload.currentGame, config: payload.config, mods: payload.mods });
@@ -297,6 +317,33 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     updateCustomModSources: invoke("updateCustomModSources", async (commands, data: unknown) =>
       JSON.parse(await commands.appUpdateCustomModSources(JSON.stringify(data))),
     ),
+    // The game logs (T2b). Like the Electron adapter, a failing call answers `{ success: false, error }`.
+    gameLogList: invoke("gameLogList", (commands) => commands.appGameLogList().catch(logFailure) as Promise<GameLogListResult>),
+    gameLogOpen: invoke(
+      "gameLogOpen",
+      (commands, path: string) =>
+        commands.appGameLogOpen(typeof path === "string" ? path : null).catch(logFailure) as Promise<GameLogOpenResult>,
+    ),
+    gameLogClose: invoke("gameLogClose", (commands) => commands.appGameLogClose().catch(logFailure) as Promise<{ success: boolean }>),
+    gameLogStopWatching: invoke(
+      "gameLogStopWatching",
+      (commands) => commands.appGameLogStopWatching().catch(logFailure) as Promise<{ success: boolean }>,
+    ),
+    gameLogSearch: invoke(
+      "gameLogSearch",
+      (commands, request: { query: string; isRegex: boolean; caseSensitive: boolean }) =>
+        commands.appGameLogSearch(request && typeof request === "object" ? request : {}).catch(logFailure) as Promise<GameLogSearchResult>,
+    ),
+    onGameLogAppend: (callback: (payload: { path: string; lines: string[]; isReset: boolean }) => void) =>
+      subscribeChannel("onGameLogAppend", "gameLogAppend", (payload) =>
+        callback(payload as { path: string; lines: string[]; isReset: boolean }),
+      ),
+    onGameLogErrorCounts: (callback: (counts: Record<string, number>) => void) =>
+      subscribeChannel("onGameLogErrorCounts", "gameLogErrorCounts", (payload) =>
+        callback(payload as Record<string, number>),
+      ),
+    onGameLogListChanged: (callback: () => void) =>
+      subscribeChannel("onGameLogListChanged", "gameLogListChanged", () => callback()),
     onBackendEvent: (callback: (name: string, payloadJson: string) => void) => {
       const off = deps.subscribeBackendEvents(callback);
       // Electron's remover returns the ipcRenderer (`removeListener`); nobody uses it.

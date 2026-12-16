@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-game-log-search"
+description = "Enables the app_game_log_search command without any pre-configured scope."
+commands.allow = ["app_game_log_search"]
+
+[[permission]]
+identifier = "deny-app-game-log-search"
+description = "Denies the app_game_log_search command without any pre-configured scope."
+commands.deny = ["app_game_log_search"]

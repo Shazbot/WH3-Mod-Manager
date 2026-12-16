@@ -164,6 +164,8 @@ pub(crate) struct AppState {
     /// The live mod folder watchers.
     pub(crate) watchers: super::watchers::WatcherOwner,
     pub(crate) saves: super::saves::SavesOwner,
+    /// The open game log, the log list watcher and the error-count cache.
+    pub(crate) game_logs: super::game_logs::GameLogHost,
     /// The customizable mods map the renderer shows.
     pub(crate) customizable: super::customizable::CustomizableOwner,
     /// What the main window learned of the packs `readMods` read.
@@ -264,6 +266,7 @@ impl AppState {
             hooks: Default::default(),
             watchers: super::watchers::WatcherOwner::new(),
             saves: super::saves::SavesOwner::new(),
+            game_logs: Default::default(),
             customizable: Default::default(),
             analysis: Default::default(),
             scan_done: Default::default(),

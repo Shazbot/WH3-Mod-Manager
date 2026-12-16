@@ -579,3 +579,34 @@ async fn an_unrepresentable_name_is_skipped_with_a_toast_and_the_other_mods_publ
     assert!(toasts[0].contains("1 entry in") && toasts[0].contains("was skipped.") && toasts[0].contains("data"), "{toasts:?}");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[tokio::test]
+async fn a_switch_stops_the_open_game_log_and_the_log_list_watcher() {
+    let (state, recorder, dir) = external_state("switch-logs");
+    give_folders(&state, &dir);
+    let log = dir.join("wh3").join("script_log_010124_1200.txt");
+    std::fs::write(&log, "one\n").unwrap();
+    assert!(state.game_log_list().await.success);
+    assert!(state.game_log_open(Some(log.to_string_lossy().into_owned())).await.success);
+    assert!(state.game_logs.is_active());
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    let running = {
+        let state = state.clone();
+        tokio::spawn(async move { state.switch_to_game("wh2").await })
+    };
+    driver.until("the switch", |_| running.is_finished()).await;
+    assert_eq!(state.current_game(), "wh2");
+    assert!(!state.game_logs.is_active(), "the tail and the watcher of the game that was left are gone");
+    // Switching to the same game again does not touch a tail opened after the switch.
+    let other = dir.join("wh2").join("script_log_010124_1200.txt");
+    std::fs::write(&other, "two\n").unwrap();
+    assert!(state.game_log_open(Some(other.to_string_lossy().into_owned())).await.success);
+    let again = {
+        let state = state.clone();
+        tokio::spawn(async move { state.switch_to_game("wh2").await })
+    };
+    driver.until("the second switch", |_| again.is_finished()).await;
+    assert!(state.game_logs.is_active());
+    state.stop_game_logs().await;
+    std::fs::remove_dir_all(dir).unwrap();
+}

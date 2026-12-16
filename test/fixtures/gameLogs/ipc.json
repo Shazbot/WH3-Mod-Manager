@@ -1,0 +1,587 @@
+{
+ "version": 1,
+ "note": "Generated from src/gameLogIpc.ts and src/gameLogErrorCounts.ts (T2b step 0). {dir} is the synthetic game folder.",
+ "files": [
+  {
+   "name": "script_log_010124_1200.txt",
+   "mtimeMs": 1700000010000,
+   "text": "[script] <0s>   SCRIPT ERROR 0\nstack traceback:\n\tx.lua:1: y\n\n\n\n\n\n\n\n[script] <1s>   SCRIPT ERROR 1\nstack traceback:\n\tx.lua:1: y\n\n\n\n\n\n\n\npartial attempt to call"
+  },
+  {
+   "name": "script_log_020124_1200.txt",
+   "mtimeMs": 1700000020000,
+   "text": "fine\nline\n"
+  },
+  {
+   "name": "lua_mod_log.txt",
+   "mtimeMs": 1700000030000,
+   "text": "lua Error: attempt to index\nplain\n"
+  },
+  {
+   "name": "other.txt",
+   "mtimeMs": 1700000040000,
+   "text": "x"
+  },
+  {
+   "name": "sub/script_log_030124_1200.txt",
+   "mtimeMs": 1700000050000,
+   "text": "x"
+  }
+ ],
+ "seedCache": {
+  "base64": "KLUv/WCKAOUFANIMKSBQTds0I4M5oYkyy43yXl1qx9Wm698hoJ+tm2OxzMysfM+zWBQQJDCY45F3ZuhJib5PwXBY59RyREqiN7bxt61gR/QMJD7Wq8Yuxwu+jtk2CN9GJJDo/boXncSfeIAkUdISoKQkJQvz2PIN93LVbYpBHMPb7wFpUB5p7SGh2rRlUGVqPQVV9QqhaQxUFzN+Ve91h2oeoJPoy/1uEaVE99h7I9AJBwABkgD6YGE7k2fzLHIp0+IDdhMN",
+  "foreignPath": "{tmp}/whmm-t2b-foreign-game/script_log_010124_1200.txt",
+  "stalePath": "{dir}/script_log_090124_1200.txt"
+ },
+ "steps": [
+  {
+   "name": "first list",
+   "result": {
+    "success": true,
+    "logs": [
+     {
+      "name": "script_log_020124_1200.txt",
+      "path": "{dir}\\script_log_020124_1200.txt",
+      "size": 10,
+      "mtimeMs": 1700000020000,
+      "parsedDate": 1704193200000,
+      "isScriptLog": true
+     },
+     {
+      "name": "script_log_010124_1200.txt",
+      "path": "{dir}\\script_log_010124_1200.txt",
+      "size": 157,
+      "mtimeMs": 1700000010000,
+      "parsedDate": 1704106800000,
+      "isScriptLog": true
+     },
+     {
+      "name": "lua_mod_log.txt",
+      "path": "{dir}\\lua_mod_log.txt",
+      "size": 34,
+      "mtimeMs": 1700000030000,
+      "isScriptLog": false
+     }
+    ],
+    "errorCounts": {}
+   },
+   "counts": [
+    {
+     "{dir}\\script_log_020124_1200.txt": 0
+    },
+    {
+     "{dir}\\script_log_010124_1200.txt": 3
+    },
+    {
+     "{dir}\\lua_mod_log.txt": 1
+    }
+   ],
+   "cache": {
+    "version": 1,
+    "entries": {
+     "C:\\Users\\tilic\\AppData\\Local\\Temp\\whmm-t2b-foreign-game\\script_log_010124_1200.txt": {
+      "errors": 5,
+      "resume": {
+       "errors": 5,
+       "linesSinceMatch": 7
+      },
+      "size": 1,
+      "mtimeMs": 2,
+      "scannedBytes": 1
+     },
+     "{dir}\\script_log_020124_1200.txt": {
+      "errors": 0,
+      "resume": {
+       "errors": 0,
+       "linesSinceMatch": 7
+      },
+      "size": 10,
+      "mtimeMs": 1700000020000,
+      "scannedBytes": 10
+     },
+     "{dir}\\script_log_010124_1200.txt": {
+      "errors": 3,
+      "resume": {
+       "errors": 2,
+       "linesSinceMatch": 7
+      },
+      "size": 157,
+      "mtimeMs": 1700000010000,
+      "scannedBytes": 134
+     },
+     "{dir}\\lua_mod_log.txt": {
+      "errors": 1,
+      "resume": {
+       "errors": 1,
+       "linesSinceMatch": 1
+      },
+      "size": 34,
+      "mtimeMs": 1700000030000,
+      "scannedBytes": 34
+     }
+    }
+   }
+  },
+  {
+   "name": "second list without changes (counts from the cache, no events)",
+   "result": {
+    "success": true,
+    "logs": [
+     {
+      "name": "script_log_020124_1200.txt",
+      "path": "{dir}\\script_log_020124_1200.txt",
+      "size": 10,
+      "mtimeMs": 1700000020000,
+      "parsedDate": 1704193200000,
+      "isScriptLog": true
+     },
+     {
+      "name": "script_log_010124_1200.txt",
+      "path": "{dir}\\script_log_010124_1200.txt",
+      "size": 157,
+      "mtimeMs": 1700000010000,
+      "parsedDate": 1704106800000,
+      "isScriptLog": true
+     },
+     {
+      "name": "lua_mod_log.txt",
+      "path": "{dir}\\lua_mod_log.txt",
+      "size": 34,
+      "mtimeMs": 1700000030000,
+      "isScriptLog": false
+     }
+    ],
+    "errorCounts": {
+     "{dir}\\script_log_020124_1200.txt": 0,
+     "{dir}\\script_log_010124_1200.txt": 3,
+     "{dir}\\lua_mod_log.txt": 1
+    }
+   }
+  },
+  {
+   "name": "append to a script log, rewrite lua_mod_log",
+   "result": {
+    "success": true,
+    "logs": [
+     {
+      "name": "script_log_020124_1200.txt",
+      "path": "{dir}\\script_log_020124_1200.txt",
+      "size": 10,
+      "mtimeMs": 1700000020000,
+      "parsedDate": 1704193200000,
+      "isScriptLog": true
+     },
+     {
+      "name": "script_log_010124_1200.txt",
+      "path": "{dir}\\script_log_010124_1200.txt",
+      "size": 177,
+      "mtimeMs": 1700000011000,
+      "parsedDate": 1704106800000,
+      "isScriptLog": true
+     },
+     {
+      "name": "lua_mod_log.txt",
+      "path": "{dir}\\lua_mod_log.txt",
+      "size": 64,
+      "mtimeMs": 1700000031000,
+      "isScriptLog": false
+     }
+    ],
+    "errorCounts": {
+     "{dir}\\script_log_020124_1200.txt": 0
+    }
+   },
+   "counts": [
+    {
+     "{dir}\\script_log_010124_1200.txt": 4
+    },
+    {
+     "{dir}\\lua_mod_log.txt": 1
+    }
+   ],
+   "cache": {
+    "version": 1,
+    "entries": {
+     "C:\\Users\\tilic\\AppData\\Local\\Temp\\whmm-t2b-foreign-game\\script_log_010124_1200.txt": {
+      "errors": 5,
+      "resume": {
+       "errors": 5,
+       "linesSinceMatch": 7
+      },
+      "size": 1,
+      "mtimeMs": 2,
+      "scannedBytes": 1
+     },
+     "{dir}\\script_log_020124_1200.txt": {
+      "errors": 0,
+      "resume": {
+       "errors": 0,
+       "linesSinceMatch": 7
+      },
+      "size": 10,
+      "mtimeMs": 1700000020000,
+      "scannedBytes": 10
+     },
+     "{dir}\\script_log_010124_1200.txt": {
+      "errors": 4,
+      "resume": {
+       "errors": 4,
+       "linesSinceMatch": 0
+      },
+      "size": 177,
+      "mtimeMs": 1700000011000,
+      "scannedBytes": 177
+     },
+     "{dir}\\lua_mod_log.txt": {
+      "errors": 1,
+      "resume": {
+       "errors": 1,
+       "linesSinceMatch": 0
+      },
+      "size": 64,
+      "mtimeMs": 1700000031000,
+      "scannedBytes": 64
+     }
+    }
+   }
+  },
+  {
+   "name": "a log is removed",
+   "result": {
+    "success": true,
+    "logs": [
+     {
+      "name": "script_log_010124_1200.txt",
+      "path": "{dir}\\script_log_010124_1200.txt",
+      "size": 177,
+      "mtimeMs": 1700000011000,
+      "parsedDate": 1704106800000,
+      "isScriptLog": true
+     },
+     {
+      "name": "lua_mod_log.txt",
+      "path": "{dir}\\lua_mod_log.txt",
+      "size": 64,
+      "mtimeMs": 1700000031000,
+      "isScriptLog": false
+     }
+    ],
+    "errorCounts": {
+     "{dir}\\script_log_010124_1200.txt": 4,
+     "{dir}\\lua_mod_log.txt": 1
+    }
+   },
+   "counts": [],
+   "cache": {
+    "version": 1,
+    "entries": {
+     "C:\\Users\\tilic\\AppData\\Local\\Temp\\whmm-t2b-foreign-game\\script_log_010124_1200.txt": {
+      "errors": 5,
+      "resume": {
+       "errors": 5,
+       "linesSinceMatch": 7
+      },
+      "size": 1,
+      "mtimeMs": 2,
+      "scannedBytes": 1
+     },
+     "{dir}\\script_log_010124_1200.txt": {
+      "errors": 4,
+      "resume": {
+       "errors": 4,
+       "linesSinceMatch": 0
+      },
+      "size": 177,
+      "mtimeMs": 1700000011000,
+      "scannedBytes": 177
+     },
+     "{dir}\\lua_mod_log.txt": {
+      "errors": 1,
+      "resume": {
+       "errors": 1,
+       "linesSinceMatch": 0
+      },
+      "size": 64,
+      "mtimeMs": 1700000031000,
+      "scannedBytes": 64
+     }
+    }
+   }
+  }
+ ],
+ "stepChanges": {
+  "append to a script log, rewrite lua_mod_log": [
+   {
+    "name": "script_log_010124_1200.txt",
+    "append": "\nSCRIPT ERROR again\n",
+    "mtimeMs": 1700000011000
+   },
+   {
+    "name": "lua_mod_log.txt",
+    "text": "rewritten\nlua Error: attempt to call\nlua Error: attempt to call\n",
+    "mtimeMs": 1700000031000
+   }
+  ],
+  "a log is removed": [
+   {
+    "name": "script_log_020124_1200.txt",
+    "remove": true
+   }
+  ]
+ },
+ "open": [
+  {
+   "key": "ok",
+   "path": "{dir}\\script_log_010124_1200.txt",
+   "result": {
+    "success": true,
+    "lines": [
+     "[script] <0s>   SCRIPT ERROR 0",
+     "stack traceback:",
+     "\tx.lua:1: y",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "[script] <1s>   SCRIPT ERROR 1",
+     "stack traceback:",
+     "\tx.lua:1: y",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "partial attempt to call",
+     "SCRIPT ERROR again"
+    ]
+   }
+  },
+  {
+   "key": "slash",
+   "path": "C:/Users/tilic/AppData/Local/Temp/whmm-t2b-list-tUlBG8/script_log_010124_1200.txt",
+   "result": {
+    "success": true,
+    "lines": [
+     "[script] <0s>   SCRIPT ERROR 0",
+     "stack traceback:",
+     "\tx.lua:1: y",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "[script] <1s>   SCRIPT ERROR 1",
+     "stack traceback:",
+     "\tx.lua:1: y",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "partial attempt to call",
+     "SCRIPT ERROR again"
+    ]
+   }
+  },
+  {
+   "key": "dotdot",
+   "path": "{dir}\\lua_mod_log.txt",
+   "result": {
+    "success": true,
+    "lines": [
+     "rewritten",
+     "lua Error: attempt to call",
+     "lua Error: attempt to call"
+    ]
+   }
+  },
+  {
+   "key": "other",
+   "path": "{dir}\\other.txt",
+   "result": {
+    "success": false,
+    "error": "Not a game log file."
+   }
+  },
+  {
+   "key": "sub",
+   "path": "{dir}\\sub\\script_log_030124_1200.txt",
+   "result": {
+    "success": false,
+    "error": "Not a game log file."
+   }
+  },
+  {
+   "key": "parent",
+   "path": "C:\\Users\\tilic\\AppData\\Local\\Temp\\script_log_010124_1200.txt",
+   "result": {
+    "success": false,
+    "error": "Not a game log file."
+   }
+  },
+  {
+   "key": "upperName",
+   "path": "{dir}\\SCRIPT_LOG_010124_1200.txt",
+   "result": {
+    "success": false,
+    "error": "Not a game log file."
+   }
+  },
+  {
+   "key": "wrongExt",
+   "path": "{dir}\\script_log_010124_1200.log",
+   "result": {
+    "success": false,
+    "error": "Not a game log file."
+   }
+  },
+  {
+   "key": "missing",
+   "path": "{dir}\\script_log_080124_1200.txt",
+   "result": {
+    "success": false,
+    "error": "The system cannot find the file specified. (os error 2)"
+   }
+  },
+  {
+   "key": "trailing",
+   "path": "{dir}\\script_log_010124_1200.txt\\",
+   "result": {
+    "success": true,
+    "lines": [
+     "[script] <0s>   SCRIPT ERROR 0",
+     "stack traceback:",
+     "\tx.lua:1: y",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "[script] <1s>   SCRIPT ERROR 1",
+     "stack traceback:",
+     "\tx.lua:1: y",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "",
+     "partial attempt to call",
+     "SCRIPT ERROR again"
+    ]
+   }
+  },
+  {
+   "key": "relative",
+   "path": "script_log_010124_1200.txt",
+   "result": {
+    "success": false,
+    "error": "Not a game log file."
+   }
+  },
+  {
+   "key": "empty",
+   "path": "",
+   "result": {
+    "success": false,
+    "error": "Not a game log file."
+   }
+  },
+  {
+   "key": "dirAsLog",
+   "path": "{dir}\\sub",
+   "result": {
+    "success": false,
+    "error": "Not a game log file."
+   }
+  },
+  {
+   "key": "non-string undefined",
+   "path": "undefined",
+   "result": {
+    "success": false,
+    "error": "Not a game log file."
+   }
+  },
+  {
+   "key": "non-string null",
+   "path": "undefined",
+   "result": {
+    "success": false,
+    "error": "Not a game log file."
+   }
+  },
+  {
+   "key": "non-string 5",
+   "path": 5,
+   "result": {
+    "success": false,
+    "error": "Not a game log file."
+   }
+  },
+  {
+   "key": "non-string {}",
+   "path": {},
+   "result": {
+    "success": false,
+    "error": "Not a game log file."
+   }
+  },
+  {
+   "key": "lowercase drive letter",
+   "path": "{lowerDrive}",
+   "result": {
+    "success": false,
+    "error": "Not a game log file."
+   }
+  }
+ ],
+ "noGameOpen": {
+  "success": false,
+  "error": "Not a game log file."
+ },
+ "noGameList": {
+  "success": false,
+  "error": "The game folder is not configured."
+ },
+ "fixedCache": {
+  "value": {
+   "version": 1,
+   "entries": {
+    "C:\\fixture\\game\\script_log_010124_1200.txt": {
+     "errors": 3,
+     "resume": {
+      "errors": 2,
+      "linesSinceMatch": 4
+     },
+     "size": 1234,
+     "mtimeMs": 1700000010000,
+     "scannedBytes": 1200
+    },
+    "C:\\fixture\\game\\lua_mod_log.txt": {
+     "errors": 0,
+     "resume": {
+      "errors": 0,
+      "linesSinceMatch": 7
+     },
+     "size": 99,
+     "mtimeMs": 1700000030000.5,
+     "scannedBytes": 99
+    }
+   }
+  },
+  "base64": "KLUv/WBKAK0FACIMJh9gSasDsIjST7WWolb/kP+0eiwJxm5D1Z6kkEwSBEEXc87jACj8f3Echl+BC0NAxxBmOfNPSHlVIgQg9D0kWZ//Rzcg5T2oa9L5GEVCyprQ1mcaygWJRA6avDaw+trik9Qxq9GnUN4IY1Q3yjIhC39CzEjo6EyBC5MGLSa7ljpEWUsjIxONYC0l4EZ5tUX51AcpP9g26oGbCQAXQ0zFJAQFA4kAfS+G+EWGDsAJe0NuRgE="
+ }
+}
