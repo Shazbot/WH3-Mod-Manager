@@ -91,49 +91,49 @@ export const commands = {
 	/**  `selectWarhammer3Folder`: the dialog, then the shared state logic. */
 	appSelectGameFolder: (game: string | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_select_game_folder", { game }, options),
 	/**  `getVisualsUnitsData`. */
-	appGetVisualsUnitsData: (mods: ModArg_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_visuals_units_data", { mods }, options),
+	appGetVisualsUnitsData: (mods: ModArg_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_visuals_units_data", { mods }, options),
 	/**  `getVisualsUnitParts`. */
-	appGetVisualsUnitParts: (mods: ModArg_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_visuals_unit_parts", { mods }, options),
+	appGetVisualsUnitParts: (mods: ModArg_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_visuals_unit_parts", { mods }, options),
 	/**  `getUnitViewerCatalog`. */
-	appGetUnitViewerCatalog: (mods: ModArg_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_unit_viewer_catalog", { mods }, options),
+	appGetUnitViewerCatalog: (mods: ModArg_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_unit_viewer_catalog", { mods }, options),
 	/**  `getUnitViewerDetails`. */
-	appGetUnitViewerDetails: (sessionId: string, unitKey: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_unit_viewer_details", { sessionId, unitKey }, options),
+	appGetUnitViewerDetails: (sessionId: string, unitKey: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_unit_viewer_details", { sessionId, unitKey }, options),
 	/**  `getUnitViewerAnimationBinClips` (`profile` defaults to `ground`). */
-	appGetUnitViewerAnimationBinClips: (sessionId: string, tableName: string, profile: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_unit_viewer_animation_bin_clips", { sessionId, tableName, profile }, options),
+	appGetUnitViewerAnimationBinClips: (sessionId: string, tableName: string, profile: string | null, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_unit_viewer_animation_bin_clips", { sessionId, tableName, profile }, options),
 	/**  `getUnitViewerSkeletonAnim`. */
-	appGetUnitViewerSkeletonAnim: (sessionId: string, assetPath: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_unit_viewer_skeleton_anim", { sessionId, assetPath }, options),
+	appGetUnitViewerSkeletonAnim: (sessionId: string, assetPath: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_unit_viewer_skeleton_anim", { sessionId, assetPath }, options),
 	/**  `getUnitViewerVariantMeshCatalog`. */
-	appGetUnitViewerVariantMeshCatalog: (sessionId: string, assetPath: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_unit_viewer_variant_mesh_catalog", { sessionId, assetPath }, options),
+	appGetUnitViewerVariantMeshCatalog: (sessionId: string, assetPath: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_unit_viewer_variant_mesh_catalog", { sessionId, assetPath }, options),
 	/**  `getVisualsVariantMeshCatalog`. */
-	appGetVisualsVariantMeshCatalog: (sessionId: string, assetPath: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_visuals_variant_mesh_catalog", { sessionId, assetPath }, options),
+	appGetVisualsVariantMeshCatalog: (sessionId: string, assetPath: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_visuals_variant_mesh_catalog", { sessionId, assetPath }, options),
 	/**  `prewarmUnitViewerAssets`. */
-	appPrewarmUnitViewerAssets: (sessionId: string, assetPaths: string[], options?: InvokeOptions) => __TAURI_INVOKE<string>("app_prewarm_unit_viewer_assets", { sessionId, assetPaths }, options),
+	appPrewarmUnitViewerAssets: (sessionId: string, assetPaths: string[], options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_prewarm_unit_viewer_assets", { sessionId, assetPaths }, options),
 	/**  `readVariantMeshDefinition`. */
-	appReadVariantMeshDefinition: (sessionId: string, fileName: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_read_variant_mesh_definition", { sessionId, fileName }, options),
+	appReadVariantMeshDefinition: (sessionId: string, fileName: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_read_variant_mesh_definition", { sessionId, fileName }, options),
 	/**  `searchVisualsFiles` (`offset` defaults to 0, `limit` to 1000). */
-	appSearchVisualsFiles: (sessionId: string, query: string, offset: number | null, limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_search_visuals_files", { sessionId, query, offset, limit }, options),
+	appSearchVisualsFiles: (sessionId: string, query: string, offset: number | null, limit: number | null, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_search_visuals_files", { sessionId, query, offset, limit }, options),
 	/**  `openInAssetEditor`. */
-	appOpenInAssetEditor: (sessionId: string, packInternalPath: string, mode: string, preferredPackPath: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_open_in_asset_editor", { sessionId, packInternalPath, mode, preferredPackPath }, options),
+	appOpenInAssetEditor: (sessionId: string, packInternalPath: string, mode: string, preferredPackPath: string | null, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_open_in_asset_editor", { sessionId, packInternalPath, mode, preferredPackPath }, options),
 	/**  `extractVisualsFilesToDirectory` (the folder was picked by `selectDirectory`). */
-	appExtractVisualsFilesToDirectory: (args: ExtractArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_extract_visuals_files_to_directory", { args }, options),
+	appExtractVisualsFilesToDirectory: (args: ExtractArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_extract_visuals_files_to_directory", { args }, options),
 	/**  `getBuildingsCatalog`. */
-	appGetBuildingsCatalog: (args: AppBuildingsCatalogArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_buildings_catalog", { args }, options),
+	appGetBuildingsCatalog: (args: AppBuildingsCatalogArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_buildings_catalog", { args }, options),
 	/**  `getBuildingsRegionView`. */
-	appGetBuildingsRegionView: (args: AppBuildingsRegionArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_buildings_region_view", { args }, options),
+	appGetBuildingsRegionView: (args: AppBuildingsRegionArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_buildings_region_view", { args }, options),
 	/**  `getBuildingsCaiRows`. */
-	appGetBuildingsCaiRows: (args: AppBuildingsCaiArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_buildings_cai_rows", { args }, options),
+	appGetBuildingsCaiRows: (args: AppBuildingsCaiArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_buildings_cai_rows", { args }, options),
 	/**  `getAncillariesCatalog`. */
-	appGetAncillariesCatalog: (args: AppAncillariesCatalogArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_ancillaries_catalog", { args }, options),
+	appGetAncillariesCatalog: (args: AppAncillariesCatalogArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_ancillaries_catalog", { args }, options),
 	/**  `getAncillariesDetail`. */
-	appGetAncillariesDetail: (args: AppAncillariesDetailArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_ancillaries_detail", { args }, options),
+	appGetAncillariesDetail: (args: AppAncillariesDetailArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_ancillaries_detail", { args }, options),
 	/**  `getEsfMap`. */
-	appGetEsfMap: (mods: ModArg_Deserialize[], campaign: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_esf_map", { mods, campaign }, options),
+	appGetEsfMap: (mods: ModArg_Deserialize[], campaign: string | null, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_esf_map", { mods, campaign }, options),
 	/**  Pick the destination for a region ownership JSON file, then write it through the shared backend. */
-	appExportRegionOwnership: (json: string, suggestedName: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_export_region_ownership", { json, suggestedName }, options),
+	appExportRegionOwnership: (json: string, suggestedName: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_export_region_ownership", { json, suggestedName }, options),
 	/**  Import a named save directly, or let the user pick JSON, a save or an ESF file. */
-	appImportRegionOwnership: (saveName: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_import_region_ownership", { saveName }, options),
+	appImportRegionOwnership: (saveName: string | null, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_import_region_ownership", { saveName }, options),
 	/**  Pick where to export a copy of the active save with the map edits applied. */
-	appExportCampaignSave: (sourcePath: string, editsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_export_campaign_save", { sourcePath, editsJson }, options),
+	appExportCampaignSave: (sourcePath: string, editsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_export_campaign_save", { sourcePath, editsJson }, options),
 	/**  Smoke only: makes the backend emit one `smoke_pong` event through the Tauri `EventSink`. */
 	smokePing: (options?: InvokeOptions) => __TAURI_INVOKE<null>("smoke_ping", undefined, options),
 	/**  Smoke only: writes the result file and exits (0 when the report shows every step done). */

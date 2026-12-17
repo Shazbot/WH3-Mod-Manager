@@ -15,7 +15,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use whmm_backend::Backend;
 
-use crate::commands::open_shell_target;
+use crate::commands::{member_answer, open_shell_target, MemberAnswer};
 
 /// The folder dialogs start in when no default is given: the last directory picked, else Documents.
 #[derive(Default)]
@@ -348,13 +348,13 @@ pub async fn app_export_region_ownership(
     backend: State<'_, Backend>,
     json: String,
     suggested_name: String,
-) -> Result<String, String> {
+) -> MemberAnswer {
     let directory = map_dialog_directory(&app, &backend);
     let name = if suggested_name.is_empty() { "map.json" } else { &suggested_name };
     let Some(path) = save_dialog(&app, &window, directory, name, MAP_JSON_FILTER).await else {
-        return Ok(MAP_DIALOG_CANCELED.to_owned());
+        return Ok(member_answer(MAP_DIALOG_CANCELED.to_owned()));
     };
-    Ok(backend.app().write_region_ownership_text(&text(&path), json).await)
+    Ok(member_answer(backend.app().write_region_ownership_text(&text(&path), json).await))
 }
 
 /// Import a named save directly, or let the user pick JSON, a save or an ESF file.
@@ -366,16 +366,16 @@ pub async fn app_import_region_ownership(
     backend: State<'_, Backend>,
     last: State<'_, LastDialogDirectory>,
     save_name: Option<String>,
-) -> Result<String, String> {
+) -> MemberAnswer {
     if let Some(name) = save_name {
-        return Ok(backend.app().read_region_ownership_save_text(&name).await);
+        return Ok(member_answer(backend.app().read_region_ownership_save_text(&name).await));
     }
     let directory = map_dialog_directory(&app, &backend);
     let paths = open_dialog(&app, &window, &last, Kind::File, Some(directory), Some(MAP_FILE_FILTER)).await;
     let Some(path) = paths.first() else {
-        return Ok(MAP_DIALOG_CANCELED.to_owned());
+        return Ok(member_answer(MAP_DIALOG_CANCELED.to_owned()));
     };
-    Ok(backend.app().read_region_ownership_file_text(&text(path)).await)
+    Ok(member_answer(backend.app().read_region_ownership_file_text(&text(path)).await))
 }
 
 /// Pick where to export a copy of the active save with the map edits applied.
@@ -387,17 +387,17 @@ pub async fn app_export_campaign_save(
     backend: State<'_, Backend>,
     source_path: String,
     edits_json: String,
-) -> Result<String, String> {
+) -> MemberAnswer {
     let default = match backend.app().prepare_campaign_save_export(&source_path).await {
         Ok(path) => PathBuf::from(path),
-        Err(error) => return Ok(serde_json::json!({ "success": false, "error": error }).to_string()),
+        Err(error) => return Ok(member_answer(serde_json::json!({ "success": false, "error": error }).to_string())),
     };
     let directory = default.parent().map(Path::to_path_buf).unwrap_or_default();
     let name = default.file_name().unwrap_or_default().to_string_lossy();
     let Some(path) = save_dialog(&app, &window, directory, &name, CAMPAIGN_SAVE_FILTER).await else {
-        return Ok(MAP_DIALOG_CANCELED.to_owned());
+        return Ok(member_answer(MAP_DIALOG_CANCELED.to_owned()));
     };
-    Ok(backend.app().write_campaign_save_text(&source_path, &text(&path), edits_json).await)
+    Ok(member_answer(backend.app().write_campaign_save_text(&source_path, &text(&path), edits_json).await))
 }
 
 /// `openDiagnosticPath`'s answer (`DiagnosticPathResult`).

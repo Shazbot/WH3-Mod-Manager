@@ -22,7 +22,7 @@ custom-protocol = ["tauri/custom-protocol"]
 
 [dependencies]
 whmm-backend = { path = "../whmm-backend" }
-tauri = { version = "=2.13.1", features = [] }
+tauri = { version = "=2.13.1", features = ["specta"] }
 tauri-plugin-dialog = "=2.9.0"
 tauri-plugin-clipboard-manager = "=2.5.0"
 tauri-plugin-single-instance = "=2.5.5"

@@ -6,6 +6,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
+use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, State, WebviewWindow};
 use whmm_backend::Backend;
 
@@ -319,35 +320,45 @@ pub async fn app_select_game_folder(
     Ok(())
 }
 
+/// What every command that answers a member's final JSON text returns: the text goes to the page as the response body (see
+/// `member_answer`); a failing command still rejects with its message.
+pub type MemberAnswer = Result<Response, String>;
+
+/// The member's JSON text as the IPC response body, unchanged: the webview gets `application/json` and `response.json()` yields the
+/// object, so the text is neither JSON-encoded a second time nor parsed again by the shim.
+pub fn member_answer(text: String) -> Response {
+    Response::new(text)
+}
+
 // ---- The Unit Viewer and Visuals (T3c): each member answers the final JSON text of the shared `AppApi` method -----------
 // The mods arrive sorted (`sortByNameAndLoadOrder`, by the shim).
 
 /// `getVisualsUnitsData`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_visuals_units_data(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> Result<String, String> {
-    Ok(backend.app().visuals_units_data_text(mods).await)
+pub async fn app_get_visuals_units_data(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> MemberAnswer {
+    Ok(member_answer(backend.app().visuals_units_data_text(mods).await))
 }
 
 /// `getVisualsUnitParts`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_visuals_unit_parts(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> Result<String, String> {
-    Ok(backend.app().unit_viewer_parts_text(mods).await)
+pub async fn app_get_visuals_unit_parts(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> MemberAnswer {
+    Ok(member_answer(backend.app().unit_viewer_parts_text(mods).await))
 }
 
 /// `getUnitViewerCatalog`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_unit_viewer_catalog(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> Result<String, String> {
-    Ok(backend.app().unit_viewer_catalog_text(mods).await)
+pub async fn app_get_unit_viewer_catalog(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> MemberAnswer {
+    Ok(member_answer(backend.app().unit_viewer_catalog_text(mods).await))
 }
 
 /// `getUnitViewerDetails`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_unit_viewer_details(backend: Backends<'_>, session_id: String, unit_key: String) -> Result<String, String> {
-    Ok(backend.app().unit_viewer_details_text(&session_id, &unit_key).await)
+pub async fn app_get_unit_viewer_details(backend: Backends<'_>, session_id: String, unit_key: String) -> MemberAnswer {
+    Ok(member_answer(backend.app().unit_viewer_details_text(&session_id, &unit_key).await))
 }
 
 /// `getUnitViewerAnimationBinClips` (`profile` defaults to `ground`).
@@ -358,43 +369,43 @@ pub async fn app_get_unit_viewer_animation_bin_clips(
     session_id: String,
     table_name: String,
     profile: Option<String>,
-) -> Result<String, String> {
-    Ok(backend.app().unit_viewer_bin_clips_text(&session_id, &table_name, profile.map(serde_json::Value::from)).await)
+) -> MemberAnswer {
+    Ok(member_answer(backend.app().unit_viewer_bin_clips_text(&session_id, &table_name, profile.map(serde_json::Value::from)).await))
 }
 
 /// `getUnitViewerSkeletonAnim`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_unit_viewer_skeleton_anim(backend: Backends<'_>, session_id: String, asset_path: String) -> Result<String, String> {
-    Ok(backend.app().unit_viewer_skeleton_anim_text(&session_id, &asset_path).await)
+pub async fn app_get_unit_viewer_skeleton_anim(backend: Backends<'_>, session_id: String, asset_path: String) -> MemberAnswer {
+    Ok(member_answer(backend.app().unit_viewer_skeleton_anim_text(&session_id, &asset_path).await))
 }
 
 /// `getUnitViewerVariantMeshCatalog`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_unit_viewer_variant_mesh_catalog(backend: Backends<'_>, session_id: String, asset_path: String) -> Result<String, String> {
-    Ok(backend.app().unit_viewer_vmd_catalog_text(&session_id, &asset_path).await)
+pub async fn app_get_unit_viewer_variant_mesh_catalog(backend: Backends<'_>, session_id: String, asset_path: String) -> MemberAnswer {
+    Ok(member_answer(backend.app().unit_viewer_vmd_catalog_text(&session_id, &asset_path).await))
 }
 
 /// `getVisualsVariantMeshCatalog`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_visuals_variant_mesh_catalog(backend: Backends<'_>, session_id: String, asset_path: String) -> Result<String, String> {
-    Ok(backend.app().visuals_vmd_catalog_text(&session_id, &asset_path).await)
+pub async fn app_get_visuals_variant_mesh_catalog(backend: Backends<'_>, session_id: String, asset_path: String) -> MemberAnswer {
+    Ok(member_answer(backend.app().visuals_vmd_catalog_text(&session_id, &asset_path).await))
 }
 
 /// `prewarmUnitViewerAssets`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_prewarm_unit_viewer_assets(backend: Backends<'_>, session_id: String, asset_paths: Vec<String>) -> Result<String, String> {
-    Ok(backend.app().unit_viewer_prewarm_text(&session_id, asset_paths).await)
+pub async fn app_prewarm_unit_viewer_assets(backend: Backends<'_>, session_id: String, asset_paths: Vec<String>) -> MemberAnswer {
+    Ok(member_answer(backend.app().unit_viewer_prewarm_text(&session_id, asset_paths).await))
 }
 
 /// `readVariantMeshDefinition`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_read_variant_mesh_definition(backend: Backends<'_>, session_id: String, file_name: String) -> Result<String, String> {
-    Ok(backend.app().visuals_read_vmd_text(&session_id, &file_name).await)
+pub async fn app_read_variant_mesh_definition(backend: Backends<'_>, session_id: String, file_name: String) -> MemberAnswer {
+    Ok(member_answer(backend.app().visuals_read_vmd_text(&session_id, &file_name).await))
 }
 
 /// `searchVisualsFiles` (`offset` defaults to 0, `limit` to 1000).
@@ -406,9 +417,9 @@ pub async fn app_search_visuals_files(
     query: String,
     offset: Option<f64>,
     limit: Option<f64>,
-) -> Result<String, String> {
+) -> MemberAnswer {
     let value = |number: Option<f64>| number.map(|number| serde_json::json!(number));
-    Ok(backend.app().visuals_search_text(&session_id, &query, value(offset), value(limit)).await)
+    Ok(member_answer(backend.app().visuals_search_text(&session_id, &query, value(offset), value(limit)).await))
 }
 
 /// `openInAssetEditor`.
@@ -420,15 +431,15 @@ pub async fn app_open_in_asset_editor(
     pack_internal_path: String,
     mode: String,
     preferred_pack_path: Option<String>,
-) -> Result<String, String> {
-    Ok(backend.app().open_in_asset_editor_text(&session_id, &pack_internal_path, &mode, preferred_pack_path.as_deref()).await)
+) -> MemberAnswer {
+    Ok(member_answer(backend.app().open_in_asset_editor_text(&session_id, &pack_internal_path, &mode, preferred_pack_path.as_deref()).await))
 }
 
 /// `extractVisualsFilesToDirectory` (the folder was picked by `selectDirectory`).
 #[tauri::command]
 #[specta::specta]
-pub async fn app_extract_visuals_files_to_directory(backend: Backends<'_>, args: whmm_backend::app::feature::ExtractArgs) -> Result<String, String> {
-    Ok(backend.app().visuals_extract_text(args).await)
+pub async fn app_extract_visuals_files_to_directory(backend: Backends<'_>, args: whmm_backend::app::feature::ExtractArgs) -> MemberAnswer {
+    Ok(member_answer(backend.app().visuals_extract_text(args).await))
 }
 
 // ---- Buildings, Ancillaries and campaign map (T3d) ----
@@ -439,8 +450,8 @@ pub async fn app_extract_visuals_files_to_directory(backend: Backends<'_>, args:
 pub async fn app_get_buildings_catalog(
     backend: Backends<'_>,
     args: whmm_backend::app::feature::AppBuildingsCatalogArgs,
-) -> Result<String, String> {
-    Ok(backend.app().buildings_catalog_text(args.mods, args.pending_rows).await)
+) -> MemberAnswer {
+    Ok(member_answer(backend.app().buildings_catalog_text(args.mods, args.pending_rows).await))
 }
 
 /// `getBuildingsRegionView`.
@@ -449,8 +460,8 @@ pub async fn app_get_buildings_catalog(
 pub async fn app_get_buildings_region_view(
     backend: Backends<'_>,
     args: whmm_backend::app::feature::AppBuildingsRegionArgs,
-) -> Result<String, String> {
-    Ok(backend.app().buildings_region_view_text(args.mods, args.query, args.pending_rows).await)
+) -> MemberAnswer {
+    Ok(member_answer(backend.app().buildings_region_view_text(args.mods, args.query, args.pending_rows).await))
 }
 
 /// `getBuildingsCaiRows`.
@@ -459,8 +470,8 @@ pub async fn app_get_buildings_region_view(
 pub async fn app_get_buildings_cai_rows(
     backend: Backends<'_>,
     args: whmm_backend::app::feature::AppBuildingsCaiArgs,
-) -> Result<String, String> {
-    Ok(backend.app().buildings_cai_rows_text(args.mods, &args.chain_key, args.pending_rows).await)
+) -> MemberAnswer {
+    Ok(member_answer(backend.app().buildings_cai_rows_text(args.mods, &args.chain_key, args.pending_rows).await))
 }
 
 /// `getAncillariesCatalog`.
@@ -469,8 +480,8 @@ pub async fn app_get_buildings_cai_rows(
 pub async fn app_get_ancillaries_catalog(
     backend: Backends<'_>,
     args: whmm_backend::app::feature::AppAncillariesCatalogArgs,
-) -> Result<String, String> {
-    Ok(backend.app().ancillaries_catalog_text(args.mods, args.pending_rows).await)
+) -> MemberAnswer {
+    Ok(member_answer(backend.app().ancillaries_catalog_text(args.mods, args.pending_rows).await))
 }
 
 /// `getAncillariesDetail`.
@@ -479,8 +490,8 @@ pub async fn app_get_ancillaries_catalog(
 pub async fn app_get_ancillaries_detail(
     backend: Backends<'_>,
     args: whmm_backend::app::feature::AppAncillariesDetailArgs,
-) -> Result<String, String> {
-    Ok(backend.app().ancillaries_detail_text(args.mods, &args.key, args.pending_rows).await)
+) -> MemberAnswer {
+    Ok(member_answer(backend.app().ancillaries_detail_text(args.mods, &args.key, args.pending_rows).await))
 }
 
 /// `getEsfMap`.
@@ -490,8 +501,8 @@ pub async fn app_get_esf_map(
     backend: Backends<'_>,
     mods: Vec<whmm_backend::app::feature::ModArg>,
     campaign: Option<String>,
-) -> Result<String, String> {
-    Ok(backend.app().esf_map_text(mods, campaign).await)
+) -> MemberAnswer {
+    Ok(member_answer(backend.app().esf_map_text(mods, campaign).await))
 }
 
 /// Process-wide smoke state. `path` is the `WHMM_TAURI_SMOKE` result file.
@@ -616,4 +627,21 @@ pub fn manage(app: &AppHandle) -> std::sync::Arc<SmokeState> {
     let state = std::sync::Arc::new(SmokeState::from_env());
     app.manage(state.clone());
     state
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tauri::ipc::{InvokeResponseBody, IpcResponse};
+
+    /// The member answer goes out as the JSON body with exactly the text it was given: no second encoding, no change of
+    /// localised text or of U+2028/U+2029 (valid in JSON; the page's `response.json()` decodes them).
+    #[test]
+    fn member_answers_send_the_text_unchanged_as_a_json_body() {
+        let text = "{\"success\":true,\"name\":\"K\u{f6}nigsm\u{f6}rder \u{2028} \u{2029} \u{65e5}\u{672c}\u{8a9e} \u{1f409}\",\"q\":\"a\\\"b\\\\c\"}";
+        let body = member_answer(text.to_owned()).body().expect("body");
+        assert!(matches!(&body, InvokeResponseBody::Json(sent) if sent == text), "{body:?}");
+        let empty = member_answer(String::new()).body().expect("body");
+        assert!(matches!(&empty, InvokeResponseBody::Json(sent) if sent.is_empty()));
+    }
 }

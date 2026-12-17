@@ -399,7 +399,8 @@ describe("tauri Unit Viewer and Visuals members (T3c)", () => {
   const mod = (name: string, loadOrder?: number) =>
     ({ name, path: `C:\\m\\${name}`, humanName: name.replace(".pack", ""), loadOrder, lastChangedLocal: 7, isEnabled: true, size: 1 }) as unknown as Mod;
   const makeMembers = () => {
-    const answer = (text: string) => vi.fn(async (..._args: unknown[]) => text);
+    // The page's `invoke` resolves the response body (`application/json`) already parsed.
+    const answer = (text: string) => vi.fn(async (..._args: unknown[]) => JSON.parse(text) as unknown);
     const commands = {
       appGetVisualsUnitsData: answer('{"success":true,"sessionId":"visuals_x","units":[]}'),
       appGetVisualsUnitParts: answer('{"success":true,"units":{}}'),
@@ -481,6 +482,21 @@ describe("tauri Unit Viewer and Visuals members (T3c)", () => {
       excludeCommonTextures: false,
       recursive: false,
     });
+  });
+
+  it("hands a large answer with localised and separator characters over unchanged, and passes a failure answer through", async () => {
+    const answer = { success: true, groups: [{ name: "Königsmörder \u2028 \u2029 – 日本語 \u{1F409}", rows: [1.5, null, "a\"b\\c"] }] };
+    const failure = { success: false, error: "Only available for Warhammer 3" };
+    const catalog = vi.fn(async () => structuredClone(answer));
+    const parts = vi.fn(async () => structuredClone(failure));
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      commands: fakeCommands({ appGetUnitViewerCatalog: catalog, appGetVisualsUnitParts: parts } as unknown as Partial<TauriAppCommands>),
+    }) as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+    const got = await api.getUnitViewerCatalog([]);
+    expect(got).toEqual(answer);
+    expect(JSON.stringify(got)).toBe(JSON.stringify(answer));
+    await expect(api.getVisualsUnitParts([])).resolves.toEqual(failure);
   });
 
   it("answers the failure shape the Electron handlers do when a command rejects", async () => {
@@ -648,7 +664,7 @@ describe("tauri app control members (T2c)", () => {
 describe("Tauri Buildings, Ancillaries and campaign map members", () => {
   it("sorts mods and forwards catalog, region, row and detail arguments", async () => {
     const reply = '{"success":true,"value":42}';
-    const command = () => vi.fn(async () => reply);
+    const command = () => vi.fn(async () => JSON.parse(reply) as unknown);
     const commands = {
       appGetBuildingsCatalog: command(),
       appGetBuildingsRegionView: command(),
@@ -694,8 +710,8 @@ describe("Tauri Buildings, Ancillaries and campaign map members", () => {
 
   it("forwards the map dialog arguments and campaign edits, and preserves canceled and rejected results", async () => {
     const commands = {
-      appExportRegionOwnership: vi.fn(async () => '{"success":false,"canceled":true}'),
-      appImportRegionOwnership: vi.fn(async () => '{"success":true,"filePath":"input.save"}'),
+      appExportRegionOwnership: vi.fn(async () => JSON.parse('{"success":false,"canceled":true}') as unknown),
+      appImportRegionOwnership: vi.fn(async () => JSON.parse('{"success":true,"filePath":"input.save"}') as unknown),
       appExportCampaignSave: vi.fn(async () => {
         throw new Error("write failed");
       }),

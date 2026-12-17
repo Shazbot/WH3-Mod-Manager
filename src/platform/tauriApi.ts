@@ -18,7 +18,6 @@ import type { AncillariesEditState } from "../ancillariesData/edits";
 import { campaignEditsToJson } from "../esfMap/campaignEdits";
 import type { CampaignSaveEdits } from "../esfMap/campaignSaveTypes";
 import type { commands as generatedCommands } from "./tauriBindings";
-import type { ModArg } from "../backend/bindings";
 import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "../gameLogIpc";
 
 /** Stands in for the `IpcRendererEvent` first argument of Electron callbacks (renderers never read it). */
@@ -93,9 +92,25 @@ export const WINDOW_CHANNEL_MEMBERS = {
   onAppControlRequest: "appControlRequest",
 } as const satisfies Partial<Record<WhmmApiMember, string>>;
 
-/** The Rust commands the Tauri build calls for the ported members (`tauriBindings.ts` has them all). */
+/**
+ * The Rust commands the Tauri build calls for the ported members (`tauriBindings.ts` has them all). The ones that answer a
+ * member's JSON text are generated as `Promise<unknown>`: the body is the parsed answer, which `parseMember` casts.
+ */
 export interface TauriAppCommands extends Pick<
   typeof generatedCommands,
+  | "appGetVisualsUnitsData"
+  | "appGetVisualsUnitParts"
+  | "appGetUnitViewerCatalog"
+  | "appGetUnitViewerDetails"
+  | "appGetUnitViewerAnimationBinClips"
+  | "appGetUnitViewerSkeletonAnim"
+  | "appGetUnitViewerVariantMeshCatalog"
+  | "appGetVisualsVariantMeshCatalog"
+  | "appPrewarmUnitViewerAssets"
+  | "appReadVariantMeshDefinition"
+  | "appSearchVisualsFiles"
+  | "appOpenInAssetEditor"
+  | "appExtractVisualsFilesToDirectory"
   | "appGetBuildingsCatalog"
   | "appGetBuildingsRegionView"
   | "appGetBuildingsCaiRows"
@@ -147,28 +162,6 @@ export interface TauriAppCommands extends Pick<
   appGameLogSearch(request: { query?: string | null; isRegex?: boolean | null; caseSensitive?: boolean | null }): Promise<unknown>;
   appControlReady(): Promise<unknown>;
   appControlResponse(responseJson: string): Promise<unknown>;
-  // The Unit Viewer and Visuals (T3c): each answers the final JSON text of its member.
-  appGetVisualsUnitsData(mods: ModArg[]): Promise<string>;
-  appGetVisualsUnitParts(mods: ModArg[]): Promise<string>;
-  appGetUnitViewerCatalog(mods: ModArg[]): Promise<string>;
-  appGetUnitViewerDetails(sessionId: string, unitKey: string): Promise<string>;
-  appGetUnitViewerAnimationBinClips(sessionId: string, tableName: string, profile: string | null): Promise<string>;
-  appGetUnitViewerSkeletonAnim(sessionId: string, assetPath: string): Promise<string>;
-  appGetUnitViewerVariantMeshCatalog(sessionId: string, assetPath: string): Promise<string>;
-  appGetVisualsVariantMeshCatalog(sessionId: string, assetPath: string): Promise<string>;
-  appPrewarmUnitViewerAssets(sessionId: string, assetPaths: string[]): Promise<string>;
-  appReadVariantMeshDefinition(sessionId: string, fileName: string): Promise<string>;
-  appSearchVisualsFiles(sessionId: string, query: string, offset: number | null, limit: number | null): Promise<string>;
-  appOpenInAssetEditor(sessionId: string, packInternalPath: string, mode: string, preferredPackPath: string | null): Promise<string>;
-  appExtractVisualsFilesToDirectory(args: {
-    sessionId: string;
-    outputDirectory: string;
-    filePaths: string[];
-    preserveFolders: boolean | null;
-    preferredPackPath: string | null;
-    excludeCommonTextures: boolean | null;
-    recursive: boolean | null;
-  }): Promise<string>;
 }
 
 /** A stand-in for the `ipcRenderer` that Electron's `on` members return. */
@@ -264,10 +257,13 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       }
       return call(commands, ...args);
     };
-  /** The text answer of a member, parsed; a command that rejects answers `{ success: false, error }` as the Electron handlers do. */
-  const parseMember = async (call: () => Promise<string>): Promise<never> => {
+  /**
+   * The answer of a member: Rust sends its JSON text as the response body unchanged, so `invoke` already resolves to the parsed
+   * value. A command that rejects answers `{ success: false, error }` as the Electron handlers do.
+   */
+  const parseMember = async (call: () => Promise<unknown>): Promise<never> => {
     try {
-      return JSON.parse(await call()) as never;
+      return (await call()) as never;
     } catch (error) {
       return logFailure(error) as never;
     }
@@ -477,17 +473,15 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
         recursive: boolean = false,
       ) => {
         try {
-          return JSON.parse(
-            await commands.appExtractVisualsFilesToDirectory({
-              sessionId,
-              outputDirectory,
-              filePaths,
-              preserveFolders,
-              preferredPackPath: preferredPackPath ?? null,
-              excludeCommonTextures,
-              recursive,
-            }),
-          ) as PackExportResult;
+          return (await commands.appExtractVisualsFilesToDirectory({
+            sessionId,
+            outputDirectory,
+            filePaths,
+            preserveFolders,
+            preferredPackPath: preferredPackPath ?? null,
+            excludeCommonTextures,
+            recursive,
+          })) as PackExportResult;
         } catch (error) {
           return { ...logFailure(error), writtenCount: 0, skipped: [] } as PackExportResult;
         }
