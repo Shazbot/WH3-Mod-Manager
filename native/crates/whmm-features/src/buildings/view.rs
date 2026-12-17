@@ -177,3 +177,17 @@ pub fn cai_rows(data: &BuiltBuildingsData, chain_key: &str) -> BuildingsCaiRows 
     }
     BuildingsCaiRows { rows_by_table: JsObject(rows_by_table), super_chain: data.chains.get(chain_key).map(|c| c.super_chain.clone()) }
 }
+
+#[cfg(test)]
+mod cai_rows_wire_tests {
+    use super::*;
+
+    /// The Electron handler turned a null `superChain` into an absent field; the Tauri text is this serialisation.
+    #[test]
+    fn a_chain_the_model_does_not_know_has_no_super_chain_field_and_an_empty_one_stays_empty() {
+        let unknown = BuildingsCaiRows { rows_by_table: JsObject(Vec::new()), super_chain: None };
+        assert_eq!(serde_json::to_string(&unknown).unwrap(), r#"{"rowsByTable":{}}"#);
+        let without = BuildingsCaiRows { rows_by_table: JsObject(Vec::new()), super_chain: Some(String::new()) };
+        assert_eq!(serde_json::to_string(&without).unwrap(), r#"{"rowsByTable":{},"superChain":""}"#);
+    }
+}

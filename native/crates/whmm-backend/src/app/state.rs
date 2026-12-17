@@ -182,6 +182,7 @@ pub(crate) struct AppState {
     pub(crate) analysis: super::readmods::PackAnalysis,
     /// The feature inputs layer: request generations, index confirmations, the cache generation (T3a).
     pub(crate) feature: super::feature::FeatureHost,
+    pub(crate) esf_requests: super::map::EsfRequests,
     /// Wakes the callers waiting for the newest scan.
     pub(crate) scan_done: tokio::sync::Notify,
     /// Workshop metadata waiting to be sent (`setModData` is debounced): the queue and the number of the last addition.
@@ -286,6 +287,7 @@ impl AppState {
             customizable: Default::default(),
             analysis: Default::default(),
             feature: Default::default(),
+            esf_requests: Default::default(),
             scan_done: Default::default(),
             mod_data: Mutex::new((Vec::new(), 0)),
         }

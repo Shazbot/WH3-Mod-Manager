@@ -56,6 +56,15 @@ const WEBVIEW_COMMANDS: &[&str] = &[
     "app_search_visuals_files",
     "app_open_in_asset_editor",
     "app_extract_visuals_files_to_directory",
+    "app_get_buildings_catalog",
+    "app_get_buildings_region_view",
+    "app_get_buildings_cai_rows",
+    "app_get_ancillaries_catalog",
+    "app_get_ancillaries_detail",
+    "app_get_esf_map",
+    "app_export_region_ownership",
+    "app_import_region_ownership",
+    "app_export_campaign_save",
 ];
 
 fn main() {

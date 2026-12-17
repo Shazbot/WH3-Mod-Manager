@@ -10,7 +10,6 @@ import * as path from "node:path";
 import { afterEach, beforeAll, afterAll, describe, expect, it } from "vitest";
 
 import { campaignEditsToJson } from "../../src/esfMap/campaignEdits";
-import { slotTemplateResourceMap } from "../../src/backend/esfMap";
 import { getNativeBinding, requireNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
 import { legacySlotTemplateResourceMap } from "../helpers/legacyEsf/campaignSave";
 import { buildSlotTemplateModel, runCommand } from "../helpers/rustEsf";
@@ -191,7 +190,6 @@ describe("S22 campaign save goldens", () => {
   it("slot template resource map: lower case keys, a later row wins, empty keys and resources dropped", () => {
     for (const c of golden!.resourceMaps) {
       expect(legacySlotTemplateResourceMap(c.rows), c.id).toEqual(c.map);
-      expect(slotTemplateResourceMap(c.rows), c.id).toEqual(c.map);
     }
     expect(golden!.resourceMaps[0].map).toEqual({ tpl_main: "res_override", "tpl_\u00e9": "res_e" });
   });

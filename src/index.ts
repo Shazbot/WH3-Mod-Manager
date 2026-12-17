@@ -637,9 +637,13 @@ exec ${quoteForShell(process.execPath)}
 
     event.preventDefault();
     isQuittingAfterConfigFlush = true;
-    // Stop the watchers (they are native tasks), but never hold the quit for more than about a second.
+    // Stop the native watchers and campaign requests, with a one-second limit on this part of quit.
     const watchersClosed = Promise.race([
-      Promise.all([closeWatchersForQuit(), closeDownloadWaitsForQuit()]),
+      Promise.allSettled([
+        closeWatchersForQuit(),
+        closeDownloadWaitsForQuit(),
+        Promise.resolve().then(() => createMainCommands().appEsfCancelAll({})),
+      ]),
       new Promise((resolve) => setTimeout(resolve, 1000)),
     ]);
     setTimeout(() => {

@@ -13,6 +13,7 @@ pub mod game;
 mod game_logs;
 pub mod games;
 mod hooks;
+mod map;
 pub mod lang;
 pub mod log;
 pub mod platform;

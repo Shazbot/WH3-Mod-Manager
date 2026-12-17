@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize, Serializer};
 use specta_typescript::Unknown;
 use whmm_core::json::Json;
+use whmm_features::{ancillaries::pending::AncillariesPendingRows, buildings::pending::BuildingsPendingRows};
 
 use super::capture::{FeatureCapture, IndexRequest, ModArg};
 use super::visuals::ExtractArgs;
@@ -239,6 +240,65 @@ pub struct AppModsArgs {
     pub mods: Vec<ModArg>,
 }
 
+/// The pending rows travel as the engines' ordered `JsObject`s: the table order decides the order of the row issues.
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppBuildingsCatalogArgs {
+    pub mods: Vec<ModArg>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub pending_rows: Option<BuildingsPendingRows>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppAncillariesCatalogArgs {
+    pub mods: Vec<ModArg>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub pending_rows: Option<AncillariesPendingRows>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppBuildingsRegionArgs {
+    pub mods: Vec<ModArg>,
+    #[specta(type = Unknown)]
+    pub query: serde_json::Value,
+    #[serde(default)]
+    #[specta(optional)]
+    pub pending_rows: Option<BuildingsPendingRows>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppBuildingsCaiArgs {
+    pub mods: Vec<ModArg>,
+    pub chain_key: String,
+    #[serde(default)]
+    #[specta(optional)]
+    pub pending_rows: Option<BuildingsPendingRows>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppAncillariesDetailArgs {
+    pub mods: Vec<ModArg>,
+    pub key: String,
+    #[serde(default)]
+    #[specta(optional)]
+    pub pending_rows: Option<AncillariesPendingRows>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppEsfMapArgs {
+    pub mods: Vec<ModArg>,
+    #[serde(default)]
+    #[specta(optional)]
+    pub campaign: Option<String>,
+}
+
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AppUnitViewerDetailsArgs {
@@ -388,6 +448,128 @@ pub async fn app_extract_visuals_files_to_directory(ctx: CommandContext, args: E
     Ok(JsonText(ctx.backend().app().visuals_extract_text(args).await))
 }
 
+#[specta::specta]
+pub async fn app_get_buildings_catalog(ctx: CommandContext, args: AppBuildingsCatalogArgs) -> Result<JsonText, CommandError> {
+    Ok(JsonText(ctx.backend().app().buildings_catalog_text(args.mods, args.pending_rows).await))
+}
+
+#[specta::specta]
+pub async fn app_get_ancillaries_catalog(ctx: CommandContext, args: AppAncillariesCatalogArgs) -> Result<JsonText, CommandError> {
+    Ok(JsonText(ctx.backend().app().ancillaries_catalog_text(args.mods, args.pending_rows).await))
+}
+
+#[specta::specta]
+pub async fn app_get_ancillaries_detail(ctx: CommandContext, args: AppAncillariesDetailArgs) -> Result<JsonText, CommandError> {
+    Ok(JsonText(ctx.backend().app().ancillaries_detail_text(args.mods,&args.key,args.pending_rows).await))
+}
+
+#[specta::specta]
+pub async fn app_get_buildings_region_view(ctx: CommandContext, args: AppBuildingsRegionArgs) -> Result<JsonText, CommandError> {
+    Ok(JsonText(ctx.backend().app().buildings_region_view_text(args.mods,args.query,args.pending_rows).await))
+}
+#[specta::specta]
+pub async fn app_get_buildings_cai_rows(ctx: CommandContext, args: AppBuildingsCaiArgs) -> Result<JsonText, CommandError> {
+    Ok(JsonText(ctx.backend().app().buildings_cai_rows_text(args.mods,&args.chain_key,args.pending_rows).await))
+}
+
+/// The campaign map's file services (the shell shows the dialogs).
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMapPathArgs {
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMapSaveNameArgs {
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMapWriteArgs {
+    pub path: String,
+    pub json: String,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppCampaignPrepareArgs {
+    pub source_path: String,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppCampaignWriteArgs {
+    pub source_path: String,
+    pub output_path: String,
+    pub edits_json: String,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignPrepareResult {
+    pub success: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub default_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub error: Option<String>,
+}
+
+/// Quit: cancels the running campaign save requests.
+#[specta::specta]
+pub async fn app_esf_cancel_all(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+    ctx.backend().app().cancel_esf_requests();
+    Ok(())
+}
+
+#[specta::specta]
+pub async fn app_get_esf_map(ctx: CommandContext, args: AppEsfMapArgs) -> Result<JsonText, CommandError> {
+    Ok(JsonText(ctx.backend().app().esf_map_text(args.mods, args.campaign).await))
+}
+
+#[specta::specta]
+pub async fn app_map_dialog_game_path(ctx: CommandContext, _args: AppNoArgs) -> Result<Option<String>, CommandError> {
+    Ok(ctx.backend().app().map_dialog_game_path())
+}
+
+#[specta::specta]
+pub async fn app_write_region_ownership(ctx: CommandContext, args: AppMapWriteArgs) -> Result<JsonText, CommandError> {
+    Ok(JsonText(ctx.backend().app().write_region_ownership_text(&args.path, args.json).await))
+}
+
+#[specta::specta]
+pub async fn app_read_region_ownership_file(ctx: CommandContext, args: AppMapPathArgs) -> Result<JsonText, CommandError> {
+    Ok(JsonText(ctx.backend().app().read_region_ownership_file_text(&args.path).await))
+}
+
+#[specta::specta]
+pub async fn app_read_region_ownership_save(
+    ctx: CommandContext,
+    args: AppMapSaveNameArgs,
+) -> Result<JsonText, CommandError> {
+    Ok(JsonText(ctx.backend().app().read_region_ownership_save_text(&args.name).await))
+}
+
+#[specta::specta]
+pub async fn app_prepare_campaign_save_export(
+    ctx: CommandContext,
+    args: AppCampaignPrepareArgs,
+) -> Result<CampaignPrepareResult, CommandError> {
+    Ok(match ctx.backend().app().prepare_campaign_save_export(&args.source_path).await {
+        Ok(path) => CampaignPrepareResult { success: true, default_path: Some(path), error: None },
+        Err(error) => CampaignPrepareResult { success: false, default_path: None, error: Some(error) },
+    })
+}
+
+#[specta::specta]
+pub async fn app_write_campaign_save(ctx: CommandContext, args: AppCampaignWriteArgs) -> Result<JsonText, CommandError> {
+    let (source, output) = (&args.source_path, &args.output_path);
+    Ok(JsonText(ctx.backend().app().write_campaign_save_text(source, output, args.edits_json.clone()).await))
+}
+
 pub(crate) fn commands() -> Vec<Command> {
     let mut commands = collect_commands![
         app_vanilla_index_resolve,
@@ -407,7 +589,20 @@ pub(crate) fn commands() -> Vec<Command> {
         app_read_variant_mesh_definition,
         app_search_visuals_files,
         app_open_in_asset_editor,
-        app_extract_visuals_files_to_directory
+        app_extract_visuals_files_to_directory,
+        app_get_buildings_catalog,
+        app_get_buildings_region_view,
+        app_get_buildings_cai_rows,
+        app_get_ancillaries_catalog,
+        app_get_ancillaries_detail,
+        app_get_esf_map,
+        app_map_dialog_game_path,
+        app_write_region_ownership,
+        app_read_region_ownership_file,
+        app_read_region_ownership_save,
+        app_prepare_campaign_save_export,
+        app_write_campaign_save,
+        app_esf_cancel_all
     ];
     commands.extend(collect_buffer_commands![app_asset_serve, app_icons_register]);
     commands

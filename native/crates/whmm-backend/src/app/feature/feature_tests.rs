@@ -44,6 +44,8 @@ pub(super) struct FakeOps {
     /// `None`: the index file is not confirmed.
     pub(super) confirmation: Mutex<Option<u64>>,
     index_error: Mutex<bool>,
+    /// `true`: the vanilla DB cache cannot be made (a full prepare fails).
+    pub(super) db_error: Mutex<bool>,
     open_ready: Mutex<bool>,
     ensures: AtomicUsize,
     /// `false`: the loc cache cannot be built (`Failed`, no path).
@@ -58,6 +60,7 @@ impl FakeOps {
             user_data: user_data.to_path_buf(),
             confirmation: Mutex::new(Some(1)),
             index_error: Mutex::new(false),
+            db_error: Mutex::new(false),
             open_ready: Mutex::new(true),
             ensures: AtomicUsize::new(0),
             loc_path: Mutex::new(true),
@@ -91,6 +94,9 @@ impl Ops for Shared {
     fn db_cache(&self, args: VanillaDbCacheEnsureArgs) -> Fut<'_, Result<VanillaDbCacheEnsureResult, CommandError>> {
         Box::pin(async move {
             self.0.enter("db");
+            if *self.0.db_error.lock().unwrap() {
+                return Err(CommandError::internal("db cache failed"));
+            }
             let path = self.0.user_data.join(format!("vanilla-db-cache-{}.bin", args.game)).to_string_lossy().into_owned();
             self.0.calls.lock().unwrap().db.push(args);
             Ok(VanillaDbCacheEnsureResult { status: VanillaDbCacheEnsureStatus::Opened, path: Some(path), identity: None, detail: None })
@@ -172,6 +178,7 @@ pub(super) struct World {
     pub(super) state: Arc<AppState>,
     pub(super) dir: PathBuf,
     pub(super) ops: Arc<FakeOps>,
+    pub(super) recorder: Arc<Recorder>,
 }
 
 fn strings(values: &[&str]) -> Vec<String> {
@@ -196,7 +203,7 @@ pub(super) fn set_game(state: &AppState, game: &str, data_folder: &str, names: &
 pub(super) fn world(tag: &str) -> World {
     let dir = temp_dir(tag);
     let recorder = Arc::new(Recorder::default());
-    let state = Arc::new(AppState::new(recorder));
+    let state = Arc::new(AppState::new(recorder.clone()));
     state.init_with(facts(&dir), true, true).unwrap();
     let data = dir.join("data-a");
     std::fs::create_dir_all(&data).unwrap();
@@ -211,7 +218,7 @@ pub(super) fn world(tag: &str) -> World {
     std::fs::write(other.join("local_fr.pack"), b"").unwrap();
     set_game(&state, "wh3", &data.to_string_lossy(), &["db.pack", "local_en.pack"], Some("en"), false);
     let ops = FakeOps::new(&dir);
-    World { state, dir, ops }
+    World { state, dir, ops, recorder }
 }
 
 impl World {

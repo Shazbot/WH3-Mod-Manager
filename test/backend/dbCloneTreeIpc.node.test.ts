@@ -477,8 +477,9 @@ describe.skipIf(!getNativeBinding())("DB Clone index confirmation through Electr
     let replaceBeforeRust = false;
     const sentPaths: Array<string | null | undefined> = [];
     const modelResults = new Map<string, boolean>();
-    // The Unit Viewer build is made inside Rust since T3c (no TypeScript call to intercept); `uv_tests.rs` covers its arguments.
-    const models = new Set(["skills_build", "tech_build", "buildings_build", "ancillaries_build"]);
+    // The Unit Viewer build (T3c) and the Buildings and Ancillaries builds (T3d) are made inside Rust (no TypeScript call to
+    // intercept); `uv_tests.rs` covers their arguments and the confirmation paths.
+    const models = new Set(["skills_build", "tech_build"]);
     vi.doMock("../../src/backend/native", async (importOriginal) => {
       const actual = await importOriginal<typeof import("../../src/backend/native")>();
       const { buildVanillaPackIndex, encodeVanillaPackIndex } = await import("../../src/vanillaPackIndex/format");
@@ -556,10 +557,8 @@ describe.skipIf(!getNativeBinding())("DB Clone index confirmation through Electr
       state.listeners.get("requestSkillsData")!(state.event, []);
       await vi.waitFor(() => expect(modelResults.get("skills_build")).toBe(true));
       await invoke("getTechnologyModelKey");
-      await invoke("getBuildingsCaiRows", [], "chain");
-      await invoke("getAncillariesDetail", [], "item");
       expect(modelResults).toEqual(new Map([...models].map((name) => [name, true])));
-      expect(sentPaths).toEqual(Array(6).fill(path.join(fx.dir, "vanilla-pack-index-wh3.bin")));
+      expect(sentPaths).toEqual(Array(4).fill(path.join(fx.dir, "vanilla-pack-index-wh3.bin")));
 
       asWritable(appData).allMods = [{ name: "fixture.pack", path: fx.source } as Mod];
       const search = (searchId: string) =>
@@ -665,113 +664,14 @@ describe.skipIf(!getNativeBinding())("technology saves through Electron IPC", ()
   );
 });
 
-describe.skipIf(!getNativeBinding())("campaign map index capture through Electron IPC", () => {
-  it(
-    "uses the original Buildings inputs even when the map index wait changes the game and the model must retry",
-    { timeout: 60_000 },
-    async () => {
-      type IndexArg = import("../../src/backend/bindings").VanillaPackIndexArg;
-      const buildings: import("../../src/backend/bindings").BuildingsBuildArgs[] = [];
-      const maps: import("../../src/backend/bindings").EsfMapArgs[] = [];
-      let releaseIndex!: (arg: IndexArg) => void;
-      const indexWait = new Promise<IndexArg>((resolve) => (releaseIndex = resolve));
-      let indexCalls = 0;
-      const resolveIndex = vi.fn(async () => ({ arg: ++indexCalls === 1 ? await indexWait : null }));
-      const command = vi.fn(async (name: string, args: string) => {
-        if (name === "buildings_build") {
-          buildings.push(JSON.parse(args));
-          return JSON.stringify({
-            ready: true,
-            signature: `buildings-${buildings.length}`,
-            iconGeneration: 1,
-            diplomacyIcons: [],
-            degraded: false,
-          });
-        }
-        if (name === "esf_map") {
-          maps.push(JSON.parse(args));
-          if (maps.length === 1) {
-            throw new Error(JSON.stringify({ code: "BUILDINGS_MODEL_STALE", message: "lost model" }));
-          }
-          return JSON.stringify({ payloadJson: "{}" });
-        }
-        const ensured = cacheEnsureStub(name, args);
-        if (ensured) return ensured;
-        throw new Error(`Unexpected backend command ${name}`);
-      });
-      const featureStub = featureAddon();
-      vi.doMock("../../src/backend/native", () => ({
-        createNativeBackend: () => ({
-          ...featureStub.methods,
-          command: async (name: string, args: string) => (await featureStub.command(name, args)) ?? command(name, args),
-          cancel: () => undefined,
-          commandNames: () => [],
-        }),
-        logToConsole: () => undefined,
-      }));
-      vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => ({
-        ...(await importOriginal<typeof import("../../src/vanillaPackIndex/main")>()),
-        resolveMainVanillaPackIndex: resolveIndex,
-      }));
-      const fx = await makeFixture();
-      try {
-        const { default: appData } = await import("../../src/appData");
-        asWritable(appData).allVanillaPackNames = new Set(["db.pack"]);
-        asWritable(appData).currentLanguage = "en";
-        const mods = [{ name: "original.pack", path: path.join(fx.dir, "original.pack"), loadOrder: 1 }];
-        const originalModPath = mods[0].path;
-        const result = Promise.resolve(state.handlers.get("getEsfMap")!(state.event, mods, "test_campaign"));
-        await vi.waitFor(() => expect(resolveIndex).toHaveBeenCalledTimes(1));
-        asWritable(appData).currentGame = "rome2";
-        asWritable(appData).currentLanguage = "fr";
-        asWritable(appData).allVanillaPackNames = new Set(["other.pack"]);
-        asWritable(appData).isUsingEnglishLocalizations = !appData.isUsingEnglishLocalizations;
-        mods[0].path = path.join(fx.dir, "changed.pack");
-        const index = {
-          identity: { game: "wh3", dataFolder: fx.dir, manifestSize: 1, manifestMtimeMs: 2, packCount: 1 },
-          path: null,
-        };
-        releaseIndex(index);
-        await expect(result).resolves.toBe('{"success":true,"map":{}}');
-        expect(resolveIndex).toHaveBeenCalledTimes(1);
-        expect(buildings).toHaveLength(2);
-        for (const build of buildings) {
-          expect(build).toMatchObject({
-            game: "wh3",
-            language: "en",
-            cacheOnly: true,
-            vanillaPackIndex: null,
-            mods: [{ path: originalModPath }],
-          });
-        }
-        expect(maps).toHaveLength(2);
-        for (const map of maps) {
-          expect(map.build).toMatchObject({
-            game: "wh3",
-            dataFolder: fx.dir,
-            vanillaPackIndex: index,
-            mods: [{ path: originalModPath }],
-          });
-        }
-      } finally {
-        releaseIndex({
-          identity: { game: "wh3", dataFolder: fx.dir, manifestSize: 1, manifestMtimeMs: 2, packCount: 1 },
-          path: null,
-        });
-        await cleanup(fx.dir);
-        vi.doUnmock("../../src/vanillaPackIndex/main");
-        vi.doUnmock("../../src/backend/native");
-      }
-    },
-  );
-});
+// The campaign map's index capture is Rust's since T3d: `uv_tests.rs` `the_map_resolves_the_index_once_*` and
+// `the_map_uses_the_buildings_capture_*` cover what this file's map scenario did.
 
 describe.skipIf(!getNativeBinding())("degraded model handles through Electron IPC", () => {
   it.each([
     { feature: "tech", handler: "getTechnologyNodeSets", args: [], query: "tech_node_sets" },
-    // The Unit Viewer's handle is Rust's since T3c: `handles.rs` and `uv_tests.rs` cover its degraded rebuild and cooldown.
-    { feature: "buildings", handler: "getBuildingsCaiRows", args: [[], "chain"], query: "buildings_cai_rows" },
-    { feature: "ancillaries", handler: "getAncillariesDetail", args: [[], "item"], query: "ancillaries_detail" },
+    // The Unit Viewer's (T3c), Buildings' and Ancillaries' (T3d) handles are Rust's: `handles.rs` and `uv_tests.rs` cover their
+    // degraded rebuild and cooldown.
   ])(
     "$feature keeps its old handle for 30 seconds after a failed rebuild",
     { timeout: 60_000 },

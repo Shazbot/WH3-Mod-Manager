@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-get-buildings-cai-rows"
+description = "Enables the app_get_buildings_cai_rows command without any pre-configured scope."
+commands.allow = ["app_get_buildings_cai_rows"]
+
+[[permission]]
+identifier = "deny-app-get-buildings-cai-rows"
+description = "Denies the app_get_buildings_cai_rows command without any pre-configured scope."
+commands.deny = ["app_get_buildings_cai_rows"]

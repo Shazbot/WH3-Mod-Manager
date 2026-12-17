@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-get-ancillaries-detail"
+description = "Enables the app_get_ancillaries_detail command without any pre-configured scope."
+commands.allow = ["app_get_ancillaries_detail"]
+
+[[permission]]
+identifier = "deny-app-get-ancillaries-detail"
+description = "Denies the app_get_ancillaries_detail command without any pre-configured scope."
+commands.deny = ["app_get_ancillaries_detail"]

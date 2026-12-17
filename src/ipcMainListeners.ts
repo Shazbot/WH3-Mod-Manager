@@ -40,28 +40,12 @@ import {
   validateOnnxBundlePaths,
 } from "./nodeGraph/onnxFlow";
 import { inspectStandaloneOnnxBytes } from "./nodeGraph/onnxInference";
-import { BUILDINGS_TABLES } from "./buildingsData/data";
-import { LOC_TABLE, newRowsByTable, type BuildingsEditState } from "./buildingsData/edits";
-import type {
-  BuildingsCaiRowsResponse,
-  BuildingsRegionQuery,
-  BuildingsRegionViewResponse,
-} from "./buildingsData/types";
-import {
-  buildBuildingsBuildArgs,
-  isBuildingsModelGone,
-} from "./backend/buildings";
-import { newRowsByTable as ancillariesNewRowsByTable, type AncillariesEditState } from "./ancillariesData/edits";
+import type { BuildingsEditState } from "./buildingsData/edits";
+import type { BuildingsRegionQuery } from "./buildingsData/types";
+import type { AncillariesEditState } from "./ancillariesData/edits";
 import type { AncillariesDetailResponse, AncillaryAbilityTooltips } from "./ancillariesData/types";
-import {
-  ANCILLARIES_TABLE_NAMES,
-  buildAncillariesBuildArgs,
-  isAncillariesModelGone,
-} from "./backend/ancillaries";
 import { campaignEditsToJson } from "./esfMap/campaignEdits";
-import { runEsfRequest } from "./backend/esfRequests";
-import type { EsfMapDiplomacyIconUrls } from "./esfMap/types";
-import { buildEsfMapArgs, esfMapResponseText, startposSlotTemplatesCachePath } from "./backend/esfMap";
+import type { CampaignSaveEdits } from "./esfMap/campaignSaveTypes";
 import { getVanillaLocalisationPackPaths as getVanillaLocalisationPackPathsFor } from "./vanillaLocCache/packs";
 import { ensureMainVanillaLocCachePath } from "./vanillaLocCache/main";
 import { resolveSearchTargets } from "./globalSearch/plan";
@@ -107,7 +91,6 @@ import type { SerializedNode, SerializedConnection } from "./nodeGraph/types";
 import { writeGeneratedPack } from "./backend/generatedPack";
 import i18n from "./configs/i18next.config";
 import { buildDBIndirectReferences, buildDBReferenceTree } from "./DBClone";
-import { getSavesFolderPath } from "./gameSaves";
 import { stopGameLogWatchers } from "./gameLogIpc";
 import { removeFromPackFileCollisions } from "./modCompat/packFileCollisions";
 import { removeFromPackTableCollisions } from "./modCompat/packTableCollisions";
@@ -323,6 +306,7 @@ import { normalizeWorkshopOptimizerOptions } from "./workshopModOptimizer/option
 import { registerVisualAssetCheckIpc } from "./workshopModOptimizer/visualCheckIpc";
 import { registerGameLogIpc } from "./gameLogIpc";
 import { toSortedModArgs } from "./featureModArgs";
+import { toAncillariesPendingRows, toBuildingsPendingRows } from "./featurePendingRows";
 import { createMainCommands, getMainBackend, registerBackendIpc, subscribeBackendEvents } from "./backend/main";
 import {
   buildGlobalSearchArgs,
@@ -503,31 +487,6 @@ const getSchemaPayloadForGame = async (game: SupportedGames) => {
     references: gameToReferences[game],
   };
 };
-/** The Buildings model in the backend: what main needs to ask it again and to serve its icons (S3d-2). */
-type BuildingsHandle = {
-  key: string;
-  signature: string;
-  iconGeneration: number;
-  degraded: DegradedState;
-  /** Runtime URLs for the extended map's diplomacy controls. */
-  diplomacyIconUrls: EsfMapDiplomacyIconUrls;
-};
-let buildingsHandle: BuildingsHandle | undefined;
-/** Reads a campaign `.save`/`.esf` into extended map JSON for the map panel. */
-const readSaveForMap = async (filePath: string) => {
-  requireNativeBinding("Reading a campaign save");
-  // The map tab loads the map (and so the Buildings model) before it can import, so the model is normally there; the
-  // backend reads without the slot-template resources when the signature no longer resolves.
-  const saved = await runEsfRequest(
-    "campaign-save-read",
-    60 * 1000,
-    "Timed out reading the save file",
-    (commands, requestId) =>
-      commands.campaignSaveRead({ filePath, buildingsSignature: buildingsHandle?.signature ?? null }, requestId),
-  );
-  return { success: true, text: saved.text, filePath, campaignKey: saved.campaignKey, warnings: saved.warnings };
-};
-
 const dbDuplicationCancelStateByWebContentsId = new Map<number, { canceled: boolean }>();
 const compressionAnalysisCancelStateByWebContentsId = new Map<number, { canceled: boolean; requestId: string }>();
 const compressionPackPathsInProgress = new Set<string>();
@@ -1125,27 +1084,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     return fallback;
   };
   /**
-   * The key the Buildings, Ancillaries and map handles are kept under (their handle host moves to Rust in T3d; the Unit
-   * Viewer's own key is Rust's now).
-   */
-  const getUnitViewerHandleKey = (enabledMods: Mod[]) =>
-    hash({
-      game: appData.currentGame,
-      language: appData.currentLanguage || "",
-      dataFolder: appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder || "",
-      enabledMods: sortByNameAndLoadOrder(enabledMods).map((mod) => ({
-        path: mod.path,
-        loadOrder: mod.loadOrder,
-        lastChangedLocal: mod.lastChangedLocal,
-      })),
-    });
-  /** The answers of `unit_viewer_catalog` / `unit_viewer_parts` are JSON text; `{success, ...}` is spliced in front. */
-  const withBackendJsonFields = (text: string, fields: Record<string, unknown>) => {
-    const head = JSON.stringify(fields).slice(0, -1);
-    return text === "{}" ? `${head}}` : `${head},${text.slice(1)}`;
-  };
-
-  /**
    * The Unit Viewer and Visuals members (T3c) are Rust's: each one command that answers the member's final JSON text. The
    * large answers are forwarded as text (the preload parses them), the small ones are parsed here; a call that cannot run
    * (no addon) answers the member's failure shape.
@@ -1378,65 +1316,19 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }),
     );
 
-  // --- Campaign map ----------------------------------------------------------
-  /**
-   * The map payload comes from the backend as JSON text (decorated over the Buildings model, images as `whmm://`
-   * cached files) and travels to the renderer as text; the preload parses it, like the Buildings catalog.
-   */
-  ipcMain.handle("getEsfMap", async (_event, enabledMods: Mod[], campaignName?: string) => {
-    try {
-      // Everything the map reads of the app is read here, before the first await: the game, folder, pack names and
-      // paths, localisation packs, mods, user data folder and the index request. The index is resolved once per call,
-      // also when `runBuildingsCall` repeats the call.
-      const capture = captureFeatureInputs(enabledMods, "buildings");
-      if (!capture) throw new Error("The Warhammer 3 data folder is not configured.");
-      const { game, dataFolder, request: indexRequest } = capture;
-      const vanillaPackPaths = getMainVanillaPackPaths(indexRequest);
-      const englishLocalizationPackPaths = getVanillaLocalisationPackPathsFor(
-        indexRequest.packNames,
-        capture.currentLanguage,
-        dataFolder,
-        true,
-      );
-      const sortedMods = capture.sortedMods;
-      const cacheKey = getUnitViewerHandleKey(enabledMods);
-      const { appVersion, userDataPath } = capture;
-      const { arg: vanillaPackIndex } = await resolveMainVanillaPackIndex(indexRequest);
-      const { payloadJson } = await runBuildingsCall(
-        enabledMods,
-        (handle) =>
-          createMainCommands().esfMap(
-            buildEsfMapArgs({
-              game,
-              dataFolder,
-              vanillaPackPaths,
-              englishLocalizationPackPaths,
-              vanillaPackIndex,
-              sortedMods,
-              campaign: campaignName,
-              buildingsSignature: handle.signature,
-              iconGeneration: handle.iconGeneration,
-              diplomacyIconUrls: handle.diplomacyIconUrls,
-              appVersion,
-              userDataPath,
-            }),
-          ),
-        capture,
-        cacheKey,
-      );
-      return esfMapResponseText(payloadJson);
-    } catch (error) {
-      console.log("getEsfMap failed:", error);
-      return { success: false, error: error instanceof Error ? error.message : String(error) };
-    }
-  });
+  const featureResponse = async <T>(command: string, args: unknown): Promise<T> =>
+    JSON.parse(await memberText(command, args)) as T;
 
-  // --- Buildings -------------------------------------------------------------
+  // Large feature replies stay as JSON text on the wire. The preload also accepts a failure object.
+  const forwardFeatureResponse = (command: string, args: unknown) =>
+    parseMember(async () => {
+      const text = await memberText(command, args);
+      return text.startsWith('{"success":true') ? text : JSON.parse(text);
+    });
 
-  const sendBuildingsDataRebuild = (isRebuilding: boolean) => {
-    if (mainWindow.isDestroyed() || mainWindow.webContents.isDestroyed()) return;
-    mainWindow.webContents.send("buildingsDataRebuild", isRebuilding);
-  };
+  ipcMain.handle("getEsfMap", (_event, enabledMods: Mod[], campaign?: string) =>
+    forwardFeatureResponse("app_get_esf_map", { mods: toSortedModArgs(enabledMods), campaign }),
+  );
 
   /** Icon packs use the shared path cache only for its current game; cross-game reads stay request-local. */
   const getIconPacks = async (iconPackPaths: string[], game: SupportedGames = appData.currentGame) => {
@@ -1497,348 +1389,61 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     });
   };
 
-  /** One Buildings build at a time: the model in the backend is replaced by a build for other mods. */
-  const buildingsBuilds = createSerializedBuilds();
-  const buildBuildingsHandle = async (cacheKey: string, capture: FeatureCapture): Promise<BuildingsHandle> => {
-    // The backend reads the startpos slot template rows itself (part of the model's signature) and caches them.
-    const startpos = {
-      dataFolder: capture.dataFolder,
-      cachePath: startposSlotTemplatesCachePath(capture.userDataPath),
-    };
-    // The finished model on disk is asked first, with only the inputs its signature needs (no index work).
-    const quick = await prepareFeatureInputs(capture, true);
-    // The frame pack (ui2.pack) is part of the signature, so the pack list is needed even for the lookup.
-    let result = await createMainCommands().buildingsBuild(
-      buildBuildingsBuildArgs(
-        { ...quick.inputs, vanillaPackPaths: getMainVanillaPackPaths(capture.request) },
-        startpos,
-        true,
-      ),
-    );
-    let confirmation: number | undefined;
-    if (!result.ready) {
-      const full = await prepareFeatureInputs(capture, false);
-      confirmation = full.confirmation;
-      sendBuildingsDataRebuild(true);
-      try {
-        result = await createMainCommands().buildingsBuild(buildBuildingsBuildArgs(full.inputs, startpos));
-      } finally {
-        sendBuildingsDataRebuild(false);
-      }
-    }
-    // The backend read the icon bytes (or took them from the model cache) and registered them: no pack is opened here.
-    const iconGeneration = result.iconGeneration;
-    return {
-      key: cacheKey,
-      signature: result.signature,
-      iconGeneration,
-      degraded: degradedStateOf(result, confirmation, performance.now()),
-      diplomacyIconUrls: Object.fromEntries(
-        result.diplomacyIcons.map(({ key, path }) => [key, iconAssetUrl(iconGeneration, path)]),
-      ) as EsfMapDiplomacyIconUrls,
-    };
-  };
-  const ensureBuildingsHandle = async (
-    enabledMods: Mod[],
-    captured?: FeatureCapture,
-    capturedKey?: string,
-  ): Promise<BuildingsHandle> => {
-    if ((captured?.game ?? appData.currentGame) !== "wh3")
-      throw new Error("Buildings are available only for Warhammer 3");
-    if (!(captured?.dataFolder ?? appData.gamesToGameFolderPaths.wh3.dataFolder))
-      throw new Error("Warhammer 3 data folder is not configured");
-    // The same inputs decide the model of every backend-built feature of the wh3 tabs. The key and the capture are made
-    // in this tick, before anything is awaited or queued.
-    const cacheKey = capturedKey ?? getUnitViewerHandleKey(enabledMods);
-    const handle = await ensureFeatureHandle<BuildingsHandle>({
-      key: cacheKey,
-      current: () => buildingsHandle,
-      queue: buildingsBuilds,
-      preCaptured: captured,
-      capture: () =>
-        captured ??
-        captureFeatureInputs(enabledMods, "buildings"),
-      build: (capture) => buildBuildingsHandle(cacheKey, capture),
-      store: (built) => {
-        buildingsHandle = built;
-      },
-    });
-    if (!handle) throw new Error("Warhammer 3 data folder is not configured");
-    return handle;
-  };
-  /** Runs a call against the model for `enabledMods`; a model the backend lost is rebuilt once and the call repeated. */
-  const runBuildingsCall = async <T>(
-    enabledMods: Mod[],
-    call: (handle: BuildingsHandle) => Promise<T>,
-    captured?: FeatureCapture,
-    capturedKey?: string,
-  ): Promise<T> => {
-    const handle = await ensureBuildingsHandle(enabledMods, captured, capturedKey);
-    try {
-      return await call(handle);
-    } catch (error) {
-      if (!isBuildingsModelGone(error)) throw error;
-      if (buildingsHandle === handle) buildingsHandle = undefined;
-      return call(await ensureBuildingsHandle(enabledMods, captured, capturedKey));
-    }
-  };
-
-  /**
-   * The schema each buildings table's rows have to be written with.
-   *
-   * The version matters: writing rows against a different one than the game's own table uses makes
-   * the pack unreadable. Same choice `saveSkillsPack` makes - prefer the version the vanilla pack
-   * carries, fall back to the newest the schema knows.
-   */
-  const getBuildingsTableSchemas = async (): Promise<Record<string, DBVersion>> => {
-    const defaultTableVersions = await getDefaultTableVersionsForGame(appData.currentGame);
-    const schemas: Record<string, DBVersion> = {};
-    for (const tableName of BUILDINGS_TABLES) {
-      const versions = DBNameToDBVersions[appData.currentGame][tableName];
-      if (!versions || versions.length === 0) continue;
-      const defaultVersion = defaultTableVersions?.[tableName];
-      schemas[tableName] = versions.find((version) => version.version === defaultVersion) || versions[0];
-    }
-    return schemas;
-  };
-
-  /** The pending edits as the backend's `pendingRows`; `undefined` stays undefined (no validation, no overlay). */
-  const toBuildingsPendingRows = (pendingEdits?: BuildingsEditState) => {
-    if (!pendingEdits) return undefined;
-    return Object.fromEntries(
-      Object.entries(newRowsByTable(pendingEdits)).map(([table, rows]) => [
-        table,
-        rows.map((row) => ({ id: row.id, values: row.values, origin: row.origin })),
-      ]),
-    );
-  };
-
-  /** The catalog travels as the backend's JSON text, main's fields spliced in, parsed in the preload. */
-  ipcMain.handle("getBuildingsCatalog", async (_event, enabledMods: Mod[], pendingEdits?: BuildingsEditState) => {
-    try {
-      const pendingRows = toBuildingsPendingRows(pendingEdits);
-      const text = await runBuildingsCall(enabledMods, (handle) =>
-        getMainBackend().command(
-          "buildings_catalog",
-          JSON.stringify({ signature: handle.signature, iconGeneration: handle.iconGeneration, pendingRows }),
-          null,
-        ),
-      );
-      const dataFolder = appData.gamesToGameFolderPaths.wh3.dataFolder ?? "";
-      const catalogText = withBackendJsonFields(text, {
-        dbPackPath: nodePath.join(dataFolder, gameToPackWithDBTablesName.wh3),
-        tableSchemas: await getBuildingsTableSchemas(),
-        moddersPrefix: appData.moddersPrefix,
-      });
-      return `{"success":true,"catalog":${catalogText}}`;
-    } catch (error) {
-      console.log("getBuildingsCatalog failed:", error);
-      return { success: false, error: error instanceof Error ? error.message : String(error) };
-    }
-  });
-
+  ipcMain.handle("getBuildingsCatalog", (_event, enabledMods: Mod[], pendingEdits?: BuildingsEditState) =>
+    forwardFeatureResponse("app_get_buildings_catalog", {
+      mods: toSortedModArgs(enabledMods),
+      pendingRows: toBuildingsPendingRows(pendingEdits),
+    }),
+  );
   ipcMain.handle(
     "getBuildingsRegionView",
-    async (
-      _event,
-      enabledMods: Mod[],
-      query: BuildingsRegionQuery,
-      pendingEdits?: BuildingsEditState,
-    ): Promise<BuildingsRegionViewResponse> => {
-      try {
-        const pendingRows = toBuildingsPendingRows(pendingEdits);
-        const { view, rowIssues } = await runBuildingsCall(enabledMods, (handle) =>
-          createMainCommands().buildingsRegionView({
-            signature: handle.signature,
-            iconGeneration: handle.iconGeneration,
-            query,
-            pendingRows,
-          }),
-        );
-        return { success: true, view, rowIssues: rowIssues ?? undefined } as BuildingsRegionViewResponse;
-      } catch (error) {
-        console.log("getBuildingsRegionView failed:", error);
-        return { success: false, error: error instanceof Error ? error.message : String(error) };
-      }
-    },
+    (_event, enabledMods: Mod[], query: BuildingsRegionQuery, pendingEdits?: BuildingsEditState) =>
+      parseMember(() =>
+        featureResponse("app_get_buildings_region_view", {
+          mods: toSortedModArgs(enabledMods),
+          query,
+          pendingRows: toBuildingsPendingRows(pendingEdits),
+        }),
+      ),
   );
   ipcMain.handle(
     "getBuildingsCaiRows",
-    async (
-      _event,
-      enabledMods: Mod[],
-      chainKey: string,
-      pendingEdits?: BuildingsEditState,
-    ): Promise<BuildingsCaiRowsResponse> => {
-      try {
-        const pendingRows = toBuildingsPendingRows(pendingEdits);
-        const { rowsByTable, superChain } = await runBuildingsCall(enabledMods, (handle) =>
-          createMainCommands().buildingsCaiRows({ signature: handle.signature, chainKey, pendingRows }),
-        );
-        return { success: true, rowsByTable, superChain: superChain ?? undefined };
-      } catch (error) {
-        console.log("getBuildingsCaiRows failed:", error);
-        return { success: false, error: error instanceof Error ? error.message : String(error) };
-      }
-    },
+    (_event, enabledMods: Mod[], chainKey: string, pendingEdits?: BuildingsEditState) =>
+      parseMember(() =>
+        featureResponse("app_get_buildings_cai_rows", {
+          mods: toSortedModArgs(enabledMods),
+          chainKey,
+          pendingRows: toBuildingsPendingRows(pendingEdits),
+        }),
+      ),
   );
-
-  // --- Ancillaries -----------------------------------------------------------
-  // The data lives in the backend (`ancillaries_build` / `_catalog` / `_detail`, docs/NATIVE.md S3d-1). Main keeps a
-  // handle `{key, signature, iconGeneration}`, the pending rows conversion, the table schemas and the ability tooltips.
-  type AncillariesHandle = { key: string; signature: string; iconGeneration: number; degraded: DegradedState };
-  let ancillariesHandle: AncillariesHandle | undefined;
-  /** One Ancillaries build at a time: the model in the backend is replaced by a build for other mods. */
-  const ancillariesBuilds = createSerializedBuilds();
-  const buildAncillariesHandle = async (cacheKey: string, capture: FeatureCapture): Promise<AncillariesHandle> => {
-    // The finished model on disk is asked first, with only the inputs its signature needs (no index work).
-    const quick = await prepareFeatureInputs(capture, true);
-    let result = await createMainCommands().ancillariesBuild(buildAncillariesBuildArgs(quick.inputs, true));
-    let confirmation: number | undefined;
-    if (!result.ready) {
-      const full = await prepareFeatureInputs(capture, false);
-      confirmation = full.confirmation;
-      result = await createMainCommands().ancillariesBuild(buildAncillariesBuildArgs(full.inputs));
-    }
-    // The backend read the icon bytes (or took them from the model cache) and registered them: no pack is opened here.
-    const iconGeneration = result.iconGeneration;
-    return {
-      key: cacheKey,
-      signature: result.signature,
-      iconGeneration,
-      degraded: degradedStateOf(result, confirmation, performance.now()),
-    };
-  };
-  const ensureAncillariesHandle = async (enabledMods: Mod[]): Promise<AncillariesHandle> => {
-    if (appData.currentGame !== "wh3") throw new Error("Ancillaries are available only for Warhammer 3");
-    if (!appData.gamesToGameFolderPaths.wh3.dataFolder) throw new Error("Warhammer 3 data folder is not configured");
-    // The same inputs decide the model of every backend-built feature of the wh3 tabs. The key and the capture are made
-    // in this tick, before anything is awaited or queued.
-    const cacheKey = getUnitViewerHandleKey(enabledMods);
-    const handle = await ensureFeatureHandle<AncillariesHandle>({
-      key: cacheKey,
-      current: () => ancillariesHandle,
-      queue: ancillariesBuilds,
-      capture: () =>
-        captureFeatureInputs(enabledMods, "ancillaries"),
-      build: (capture) => buildAncillariesHandle(cacheKey, capture),
-      store: (built) => {
-        ancillariesHandle = built;
-      },
-    });
-    if (!handle) throw new Error("Warhammer 3 data folder is not configured");
-    return handle;
-  };
-  /** Runs a call against the model for `enabledMods`; a model the backend lost is rebuilt once and the call repeated. */
-  const runAncillariesCall = async <T>(
-    enabledMods: Mod[],
-    call: (handle: AncillariesHandle) => Promise<T>,
-  ): Promise<T> => {
-    const handle = await ensureAncillariesHandle(enabledMods);
-    try {
-      return await call(handle);
-    } catch (error) {
-      if (!isAncillariesModelGone(error)) throw error;
-      if (ancillariesHandle === handle) ancillariesHandle = undefined;
-      return call(await ensureAncillariesHandle(enabledMods));
-    }
-  };
-
-  /**
-   * The schema each ancillaries table's rows have to be written with.
-   *
-   * Same choice `getBuildingsTableSchemas` makes: prefer the version the vanilla pack carries, fall
-   * back to the newest the schema knows. Writing rows against a different version than the game's
-   * own table uses makes the pack unreadable.
-   */
-  const getAncillariesTableSchemas = async (): Promise<Record<string, DBVersion>> => {
-    const defaultTableVersions = await getDefaultTableVersionsForGame(appData.currentGame);
-    const schemas: Record<string, DBVersion> = {};
-    for (const tableName of ANCILLARIES_TABLE_NAMES) {
-      const versions = DBNameToDBVersions[appData.currentGame][tableName];
-      if (!versions || versions.length === 0) continue;
-      const defaultVersion = defaultTableVersions?.[tableName];
-      schemas[tableName] = versions.find((version) => version.version === defaultVersion) || versions[0];
-    }
-    return schemas;
-  };
-
-  /** The pending edits as the backend's `pendingRows`; `undefined` stays undefined (no validation, no overlay). */
-  const toAncillariesPendingRows = (pendingEdits?: AncillariesEditState) => {
-    if (!pendingEdits) return undefined;
-    return Object.fromEntries(
-      Object.entries(ancillariesNewRowsByTable(pendingEdits)).map(([table, rows]) => [
-        table,
-        rows.map((row) => ({ id: row.id, values: row.values, origin: row.origin })),
-      ]),
-    );
-  };
-
-  ipcMain.handle("getAncillariesCatalog", async (_event, enabledMods: Mod[], pendingEdits?: AncillariesEditState) => {
-    try {
-      const pendingRows = toAncillariesPendingRows(pendingEdits);
-      const text = await runAncillariesCall(enabledMods, (handle) =>
-        getMainBackend().command(
-          "ancillaries_catalog",
-          JSON.stringify({ signature: handle.signature, iconGeneration: handle.iconGeneration, pendingRows }),
-          null,
-        ),
-      );
-      const dataFolder = appData.gamesToGameFolderPaths.wh3.dataFolder ?? "";
-      // The catalog is large: it travels as the backend's JSON text, main's fields spliced in, parsed in the preload.
-      const catalogText = withBackendJsonFields(text, {
-        dbPackPath: nodePath.join(dataFolder, gameToPackWithDBTablesName.wh3),
-        tableSchemas: await getAncillariesTableSchemas(),
-        moddersPrefix: appData.moddersPrefix,
-      });
-      return `{"success":true,"catalog":${catalogText}}`;
-    } catch (error) {
-      console.log("getAncillariesCatalog failed:", error);
-      return { success: false, error: error instanceof Error ? error.message : String(error) };
-    }
-  });
-
+  ipcMain.handle("getAncillariesCatalog", (_event, enabledMods: Mod[], pendingEdits?: AncillariesEditState) =>
+    forwardFeatureResponse("app_get_ancillaries_catalog", {
+      mods: toSortedModArgs(enabledMods),
+      pendingRows: toAncillariesPendingRows(pendingEdits),
+    }),
+  );
   ipcMain.handle(
     "getAncillariesDetail",
-    async (
-      _event,
-      enabledMods: Mod[],
-      key: string,
-      pendingEdits?: AncillariesEditState,
-    ): Promise<AncillariesDetailResponse> => {
-      try {
-        const pendingRows = toAncillariesPendingRows(pendingEdits);
-        const { detail, rowIssues } = await runAncillariesCall(enabledMods, (handle) =>
-          createMainCommands().ancillariesDetail({
-            signature: handle.signature,
-            iconGeneration: handle.iconGeneration,
-            key,
-            pendingRows,
-          }),
-        );
-        let abilityTooltips: AncillaryAbilityTooltips | undefined;
-        if (detail) {
-          try {
-            abilityTooltips = await getAncillaryAbilityTooltips(
-              detail.effects.map((effect) => effect.effectKey),
-              enabledMods,
-            );
-          } catch (error) {
-            // Ability data is an enhancement to the ancillary card. A missing or malformed skill
-            // table should not make the ancillary browser itself unavailable.
-            console.log("getAncillaryAbilityTooltips failed:", error);
-          }
+    (_event, enabledMods: Mod[], key: string, pendingEdits?: AncillariesEditState) =>
+      parseMember(async () => {
+        const response = await featureResponse<AncillariesDetailResponse>("app_get_ancillaries_detail", {
+          mods: toSortedModArgs(enabledMods),
+          key,
+          pendingRows: toAncillariesPendingRows(pendingEdits),
+        });
+        if (!response.success || !response.detail) return response;
+        try {
+          const abilityTooltips = await getAncillaryAbilityTooltips(
+            response.detail.effects.map((effect) => effect.effectKey),
+            enabledMods,
+          );
+          return abilityTooltips ? { ...response, detail: { ...response.detail, abilityTooltips } } : response;
+        } catch (error) {
+          console.log("getAncillaryAbilityTooltips failed:", error);
+          return response;
         }
-        return {
-          success: true,
-          detail: detail ? (abilityTooltips ? { ...detail, abilityTooltips } : detail) : undefined,
-          rowIssues: rowIssues ?? undefined,
-        } as AncillariesDetailResponse;
-      } catch (error) {
-        console.log("getAncillariesDetail failed:", error);
-        return { success: false, error: error instanceof Error ? error.message : String(error) };
-      }
-    },
+      }),
   );
 
   // Rust (native app::game) asks for these when it switches the game or reads the config: what the unported groups
@@ -1864,12 +1469,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       // Readers hold an open handle and only check the pack and schema when they open, so drop them here: coming back to
       // this game later should revalidate rather than serve what was true before.
       closeVanillaDbCacheReaders();
-      // The Rust half of this hook (`close_handles`) already cleared the icon registry and the Unit Viewer handle, and moved the
-      // cache generation.
-      // The buildings and ancillaries data is cached under a signature that includes the game, so coming back here would
-      // otherwise serve icon URLs built with a generation the clear has just dropped.
-      buildingsHandle = undefined;
-      ancillariesHandle = undefined;
     },
     resetSessions: async () => {
       // The Visuals, hover preview and Unit Viewer sessions read the game's packs: Rust resets them when the game or its data
@@ -9784,144 +9383,61 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       if (requestingWindow && !requestingWindow.isDestroyed()) requestingWindow.focus();
     }
   });
-  /**
-   * Writes the campaign map data to a JSON file the user picks.
-   *
-   * Defaults to the game folder because that is where the game reads a hand-written map.json from.
-   */
-  ipcMain.handle(
-    "exportRegionOwnership",
-    async (
-      event,
-      json: string,
-      suggestedName: string,
-    ): Promise<{ success: boolean; savedPath?: string; canceled?: boolean; error?: string }> => {
-      const requestingWindow = BrowserWindow.fromWebContents(event.sender);
-      let savedPath: string | undefined;
-      try {
-        const defaultDirectory =
-          appData.gamesToGameFolderPaths[appData.currentGame]?.gamePath || app.getPath("documents");
-        const result = await dialog.showSaveDialog(requestingWindow || mainWindow || new BrowserWindow(), {
-          defaultPath: nodePath.join(defaultDirectory, suggestedName || "map.json"),
-          filters: [{ name: "JSON", extensions: ["json"] }],
-        });
-        if (result.canceled || !result.filePath) return { success: false, canceled: true };
-
-        savedPath = result.filePath.toLowerCase().endsWith(".json") ? result.filePath : `${result.filePath}.json`;
-        await fs.promises.writeFile(savedPath, json, "utf8");
-        return { success: true, savedPath };
-      } catch (error) {
-        console.error("Error exporting region ownership:", error);
-        return {
-          success: false,
-          savedPath,
-          error: error instanceof Error ? error.message : "Unknown error",
-        };
-      } finally {
-        if (requestingWindow && !requestingWindow.isDestroyed()) requestingWindow.focus();
-      }
-    },
+  const mapDialogDirectory = async () =>
+    (await featureResponse<string | null>("app_map_dialog_game_path", {})) || app.getPath("documents");
+  const withMapDialog = async (
+    event: Electron.IpcMainInvokeEvent,
+    run: (window: BrowserWindow) => Promise<unknown>,
+  ) => {
+    const requestingWindow = BrowserWindow.fromWebContents(event.sender);
+    try {
+      return await run(requestingWindow || mainWindow || new BrowserWindow());
+    } catch (error) {
+      return memberFailure(error);
+    } finally {
+      if (requestingWindow && !requestingWindow.isDestroyed()) requestingWindow.focus();
+    }
+  };
+  ipcMain.handle("exportRegionOwnership", (event, json: string, suggestedName: string) =>
+    withMapDialog(event, async (window) => {
+      const result = await dialog.showSaveDialog(window, {
+        defaultPath: nodePath.join(await mapDialogDirectory(), suggestedName || "map.json"),
+        filters: [{ name: "JSON", extensions: ["json"] }],
+      });
+      if (result.canceled || !result.filePath) return { success: false, canceled: true };
+      return featureResponse("app_write_region_ownership", { path: result.filePath, json });
+    }),
   );
-  /** Reads a region ownership file the user picks. Parsing stays in the renderer, with the map it applies to. */
-  ipcMain.handle(
-    "importRegionOwnership",
-    async (
-      event,
-      saveName?: string,
-    ): Promise<{
-      success: boolean;
-      text?: string;
-      filePath?: string;
-      campaignKey?: string | null;
-      warnings?: string[];
-      canceled?: boolean;
-      error?: string;
-    }> => {
-      const requestingWindow = BrowserWindow.fromWebContents(event.sender);
-      try {
-        if (saveName !== undefined) {
-          // A save picked from the list: no dialog, and the name must stay inside the saves folder.
-          const savesFolder = nodePath.resolve(await getSavesFolderPath());
-          const savePath = nodePath.resolve(savesFolder, saveName);
-          if (
-            !saveName ||
-            nodePath.basename(saveName) !== saveName ||
-            nodePath.dirname(savePath) !== savesFolder ||
-            !/\.save$/i.test(saveName)
-          ) {
-            return { success: false, error: "Invalid save name" };
-          }
-          return await readSaveForMap(savePath);
-        }
-        const defaultDirectory =
-          appData.gamesToGameFolderPaths[appData.currentGame]?.gamePath || app.getPath("documents");
-        const result = await showOpenDialog(requestingWindow || mainWindow || new BrowserWindow(), {
-          properties: ["openFile"],
-          defaultPath: defaultDirectory,
-          filters: [{ name: "Map files", extensions: ["json", "save", "esf"] }],
-        });
-        if (result.canceled || result.filePaths.length === 0) return { success: false, canceled: true };
-
-        const filePath = result.filePaths[0];
-        if (/\.(save|esf)$/i.test(filePath)) return await readSaveForMap(filePath);
-        return { success: true, text: await fs.promises.readFile(filePath, "utf8"), filePath };
-      } catch (error) {
-        console.error("Error importing region ownership:", error);
-        return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
-      } finally {
-        if (requestingWindow && !requestingWindow.isDestroyed()) requestingWindow.focus();
-      }
-    },
+  ipcMain.handle("importRegionOwnership", (event, saveName?: string) =>
+    withMapDialog(event, async (window) => {
+      if (saveName !== undefined) return featureResponse("app_read_region_ownership_save", { name: saveName });
+      const result = await showOpenDialog(window, {
+        properties: ["openFile"],
+        defaultPath: await mapDialogDirectory(),
+        filters: [{ name: "Map files", extensions: ["json", "save", "esf"] }],
+      });
+      if (result.canceled || !result.filePaths.length) return { success: false, canceled: true };
+      return featureResponse("app_read_region_ownership_file", { path: result.filePaths[0] });
+    }),
   );
-  /** Writes the map panel's edits into a copy of the save it was imported from. */
-  ipcMain.handle(
-    "exportCampaignSave",
-    async (
-      event,
-      sourcePath: string,
-      edits: import("./esfMap/campaignSaveTypes").CampaignSaveEdits,
-    ): Promise<{
-      success: boolean;
-      savedPath?: string;
-      applied?: string[];
-      skipped?: string[];
-      canceled?: boolean;
-      error?: string;
-    }> => {
-      const requestingWindow = BrowserWindow.fromWebContents(event.sender);
-      try {
-        if (typeof sourcePath !== "string" || !/\.save$/i.test(sourcePath) || !fs.existsSync(sourcePath)) {
-          return { success: false, error: "The source save is no longer available" };
-        }
-        const sourceName = nodePath.basename(sourcePath).replace(/\.save$/i, "");
-        const result = await dialog.showSaveDialog(requestingWindow || mainWindow || new BrowserWindow(), {
-          defaultPath: nodePath.join(await getSavesFolderPath(), `${sourceName}_edited.save`),
-          filters: [{ name: "Warhammer save", extensions: ["save"] }],
-        });
-        if (result.canceled || !result.filePath) return { success: false, canceled: true };
-        const savedPath = /\.save$/i.test(result.filePath) ? result.filePath : `${result.filePath}.save`;
-        if (nodePath.resolve(savedPath).toLowerCase() === nodePath.resolve(sourcePath).toLowerCase()) {
-          return { success: false, error: "Choose a different file; the source save is never overwritten" };
-        }
-        requireNativeBinding("Writing a campaign save");
-        const written = await runEsfRequest(
-          "campaign-save-write",
-          2 * 60 * 1000,
-          "Timed out writing the save file",
-          (commands, requestId) =>
-            commands.campaignSaveWrite(
-              { sourcePath, outputPath: savedPath, editsJson: campaignEditsToJson(edits) },
-              requestId,
-            ),
-        );
-        return { success: true, savedPath, applied: written.applied, skipped: written.skipped };
-      } catch (error) {
-        console.error("Error exporting campaign save:", error);
-        return { success: false, error: error instanceof Error ? error.message : "Unknown error" };
-      } finally {
-        if (requestingWindow && !requestingWindow.isDestroyed()) requestingWindow.focus();
-      }
-    },
+  ipcMain.handle("exportCampaignSave", (event, sourcePath: string, edits: CampaignSaveEdits) =>
+    withMapDialog(event, async (window) => {
+      const prepared = await featureResponse<{ success: true; defaultPath: string } | { success: false; error: string }>(
+        "app_prepare_campaign_save_export",
+        { sourcePath },
+      );
+      if (!prepared.success) return prepared;
+      const result = await dialog.showSaveDialog(window, {
+        defaultPath: prepared.defaultPath,
+        filters: [{ name: "Warhammer save", extensions: ["save"] }],
+      });
+      if (result.canceled || !result.filePath) return { success: false, canceled: true };
+      return featureResponse("app_write_campaign_save", {
+        sourcePath,
+        outputPath: result.filePath,
+        editsJson: campaignEditsToJson(edits),
+      });
+    }),
   );
   ipcMain.handle("selectDirectory", async (event, defaultPath?: string) => {
     // Parent the dialog on whichever window asked, not always the main one: parenting it elsewhere

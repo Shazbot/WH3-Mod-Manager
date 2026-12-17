@@ -8,7 +8,10 @@ use std::sync::{Arc, Mutex};
 use serde_json::{json, Value};
 
 use super::capture::{Feature, FeatureCaptureArgs, ModArg};
+use super::buildings::Buildings;
+use super::ancillaries::Ancillaries;
 use super::env::AppEnv;
+use whmm_features::{ancillaries::pending::AncillariesPendingRows, buildings::pending::BuildingsPendingRows};
 use super::feature_tests::{set_game, world, Shared, World};
 use super::inputs::{Fut, Ops};
 use super::unit_viewer::{asset_pack_paths, handle_key, UnitViewer, EXPIRED};
@@ -19,6 +22,8 @@ use crate::visuals_session::{open_helper_session, UnitViewerHelperSessionOpenArg
 struct FakeEnv {
     ops: Shared,
     calls: Mutex<Vec<(String, Value)>>,
+    /// The argument text of every `call_raw`, as the real environment would send it.
+    raw_texts: Mutex<Vec<(String, String)>>,
     script: Mutex<HashMap<String, VecDeque<Result<String, CommandError>>>>,
     sessions: UvHelperSessions,
     /// Holds the full (not `cacheOnly`) builds until notified; `entered` says one is held.
@@ -28,7 +33,7 @@ struct FakeEnv {
 
 impl FakeEnv {
     fn new(w: &World) -> Self {
-        Self { ops: Shared(w.ops.clone()), calls: Mutex::default(), script: Mutex::default(), sessions: UvHelperSessions::default(), hold_full: Mutex::default(), entered: Default::default() }
+        Self { ops: Shared(w.ops.clone()), calls: Mutex::default(), raw_texts: Mutex::default(), script: Mutex::default(), sessions: UvHelperSessions::default(), hold_full: Mutex::default(), entered: Default::default() }
     }
 
     /// The next answers of a command; the last one repeats.
@@ -66,6 +71,15 @@ impl AppEnv for FakeEnv {
         })
     }
 
+    fn call_raw(&self, name: &'static str, args: Value, raw: Vec<(&'static str, String)>) -> Fut<'_, Result<String, CommandError>> {
+        self.raw_texts.lock().unwrap().push((name.to_owned(), super::env::splice_raw_fields(&args, &raw)));
+        let mut merged = args;
+        for (key, text) in raw {
+            merged.as_object_mut().unwrap().insert(key.to_owned(), serde_json::from_str(&text).unwrap());
+        }
+        self.call(name, merged)
+    }
+
     fn open_uv_session(&self, open: UnitViewerHelperSessionOpenArgs, mods: Vec<ModArg>) -> Result<(), CommandError> {
         open_helper_session(&self.sessions, open, mods)
     }
@@ -98,6 +112,33 @@ fn a_mod(path: &str, load_order: f64, changed: f64) -> ModArg {
 
 fn parse(text: &str) -> Value {
     serde_json::from_str(text).unwrap_or_else(|e| panic!("not JSON ({e}): {text}"))
+}
+
+#[tokio::test]
+async fn buildings_handle_is_warm_until_close_handles_then_rebuilds() {
+    let w=world("buildings-host");let env=FakeEnv::new(&w);
+    env.say("buildings_build",vec![Ok(json!({"ready":true,"signature":"B1","iconGeneration":3,"degraded":false,"diplomacyIcons":[{"key":"peace","path":"ui\\peace.png"}]}).to_string()),Ok(json!({"ready":true,"signature":"B2","iconGeneration":4,"degraded":false,"diplomacyIcons":[]}).to_string())]);
+    env.say("buildings_region_view",vec![Ok(r#"{"view":{"regions":[]}}"#.into())]);
+    let buildings=Buildings{state:&w.state,env:&env};let mods=vec![a_mod("m.pack",1.0,2.0)];
+    assert_eq!(parse(&buildings.region_view(mods.clone(),json!({}),None).await)["success"],true);
+    assert_eq!(parse(&buildings.region_view(mods.clone(),json!({}),None).await)["success"],true);
+    assert_eq!(env.calls_of("buildings_build").len(),1,"warm handle reused");
+    w.state.feature.close_handles();
+    buildings.region_view(mods,json!({}),None).await;
+    assert_eq!(env.calls_of("buildings_build").len(),2,"every game switch clears the handle");
+}
+
+#[tokio::test]
+async fn ancillary_model_gone_rebuilds_once_from_the_captured_mods() {
+    let w=world("ancillaries-host");let env=FakeEnv::new(&w);
+    env.say("ancillaries_build",vec![Ok(json!({"ready":true,"signature":"A1","iconGeneration":2,"degraded":false}).to_string()),Ok(json!({"ready":true,"signature":"A2","iconGeneration":3,"degraded":false}).to_string())]);
+    env.say("ancillaries_detail",vec![Err(CommandError::new("ANCILLARIES_MODEL_STALE","stale")),Ok(r#"{"detail":{"effects":[]}}"#.into())]);
+    let anc=Ancillaries{state:&w.state,env:&env};
+    let text=anc.detail(vec![a_mod("a.pack",1.0,5.0)],"key",None).await;
+    assert_eq!(text,r#"{"success":true,"detail":{"effects":[]}}"#);
+    assert_eq!(env.calls_of("ancillaries_build").len(),2);
+    assert_eq!(env.calls_of("ancillaries_detail").len(),2);
+    assert_eq!(env.calls_of("ancillaries_build")[1]["mods"][0]["path"],"a.pack");
 }
 
 // ---- key, asset pack paths -----------------------------------------------------------------------------------------
@@ -612,4 +653,339 @@ fn a_members_wire_text_is_its_json_text_itself_not_a_string_holding_it() {
     let text = r#"{"success":true,"units":[{"name":"q\"x\\y","é":1}]}"#;
     assert_eq!(serde_json::to_string(&super::commands::JsonText(text.to_owned())).unwrap(), text);
     assert!(serde_json::to_string(&super::commands::JsonText("{not json".to_owned())).is_err());
+}
+
+// ---- T3d: Buildings, Ancillaries and the campaign map on the same host -------------------------------------------------
+
+fn events_of(w: &World, channel: &str) -> Vec<String> {
+    w.recorder.0.lock().unwrap().iter().filter(|(kind, name, _)| kind == "window:main" && name == channel).map(|(_, _, json)| json.clone()).collect()
+}
+
+fn ready_world(tag: &str) -> World {
+    let w = world(tag);
+    w.state.send_api_exists().unwrap();
+    w.recorder.0.lock().unwrap().clear();
+    w
+}
+
+#[tokio::test]
+async fn the_buildings_build_asks_the_finished_model_first_then_builds_with_the_reversed_mods_and_the_startpos_cache() {
+    let w = world("bld-args");
+    let env = FakeEnv::new(&w);
+    env.say("buildings_build", vec![build_answer(false, "", 0, false), build_answer(true, "SIG", 4, false)]);
+    env.say("buildings_region_view", vec![Ok(r#"{"view":{}}"#.into())]);
+    let buildings = Buildings { state: &w.state, env: &env };
+    let text = buildings.region_view(vec![a_mod("a.pack", 1.0, 5.0), a_mod("b.pack", 2.0, 6.0)], json!({ "q": 1 }), None).await;
+    assert_eq!(text, r#"{"success":true,"view":{}}"#);
+    let builds = env.calls_of("buildings_build");
+    assert_eq!(builds.len(), 2);
+    assert_eq!(builds[0]["cacheOnly"], true);
+    assert!(builds[1].get("cacheOnly").is_none(), "only the quick build says cacheOnly");
+    // The frame pack is part of the signature: the quick lookup carries the pack list (the full build too).
+    assert!(!builds[0]["vanillaPackPaths"].as_array().unwrap().is_empty(), "{}", builds[0]);
+    assert_eq!(builds[0]["vanillaPackIndex"], Value::Null);
+    for build in &builds {
+        assert_eq!(build["mods"][0]["path"], "b.pack", "the reverse of the sorted order");
+        assert_eq!(build["mods"][1]["path"], "a.pack");
+        assert_eq!(build["dataFolder"], w.data());
+        assert!(build["modelCachePath"].as_str().unwrap().ends_with("buildings\\model-cache-wh3.bin"), "{build}");
+        assert!(build["startposSlotTemplateCachePath"].as_str().unwrap().ends_with("\\startpos-slot-templates.bin"), "{build}");
+    }
+    assert_eq!(env.calls_of("buildings_region_view"), vec![json!({ "query": { "q": 1 }, "signature": "SIG", "iconGeneration": 4 })]);
+}
+
+#[tokio::test]
+async fn pending_rows_reach_every_buildings_and_ancillaries_query_and_stay_out_when_there_are_none() {
+    let w = world("pending-rows");
+    let env = FakeEnv::new(&w);
+    env.say("buildings_build", vec![build_answer(true, "SIG", 1, false)]);
+    env.say("buildings_cai_rows", vec![Ok(r#"{"rowsByTable":{}}"#.into())]);
+    env.say("ancillaries_build", vec![build_answer(true, "ASIG", 1, false)]);
+    env.say("ancillaries_detail", vec![Ok(r#"{"detail":null}"#.into())]);
+    let rows = json!({ "building_levels_tables": [{ "id": "r", "values": {}, "origin": "new" }] });
+    let buildings_rows = || -> BuildingsPendingRows { serde_json::from_value(rows.clone()).unwrap() };
+    let ancillary_rows = || -> AncillariesPendingRows { serde_json::from_value(rows.clone()).unwrap() };
+    let buildings = Buildings { state: &w.state, env: &env };
+    let mods = vec![a_mod("a.pack", 1.0, 5.0)];
+    assert_eq!(buildings.cai_rows(mods.clone(), "chain", Some(buildings_rows())).await, r#"{"success":true,"rowsByTable":{}}"#);
+    buildings.cai_rows(mods.clone(), "chain", None).await;
+    let calls = env.calls_of("buildings_cai_rows");
+    assert_eq!(calls[0], json!({ "chainKey": "chain", "signature": "SIG", "iconGeneration": 1, "pendingRows": rows }));
+    assert!(calls[1].get("pendingRows").is_none(), "{}", calls[1]);
+    let anc = Ancillaries { state: &w.state, env: &env };
+    anc.detail(mods, "k", Some(ancillary_rows())).await;
+    assert_eq!(env.calls_of("ancillaries_detail")[0]["pendingRows"], rows);
+    // The Ancillaries lookup is `cacheOnly` too but needs no pack list; its model cache sits in the ancillaries folder.
+    let build = &env.calls_of("ancillaries_build")[0];
+    assert_eq!(build["cacheOnly"], true);
+    assert!(build["modelCachePath"].as_str().unwrap().ends_with("ancillaries\\model-cache-wh3.bin"), "{build}");
+}
+
+#[tokio::test]
+async fn the_rebuild_event_is_true_before_a_full_build_and_false_after_it_even_when_it_fails() {
+    let w = ready_world("bld-event");
+    let env = FakeEnv::new(&w);
+    env.say("buildings_region_view", vec![Ok("{}".into())]);
+    let buildings = Buildings { state: &w.state, env: &env };
+    // A finished model on disk: no event.
+    env.say("buildings_build", vec![build_answer(true, "DISK", 1, false)]);
+    buildings.region_view(vec![a_mod("a.pack", 1.0, 1.0)], json!({}), None).await;
+    assert!(events_of(&w, "buildingsDataRebuild").is_empty());
+    // A full build: true, then false.
+    env.say("buildings_build", vec![build_answer(false, "", 0, false), build_answer(true, "FULL", 2, false)]);
+    buildings.region_view(vec![a_mod("a.pack", 1.0, 2.0)], json!({}), None).await;
+    assert_eq!(events_of(&w, "buildingsDataRebuild"), ["true", "false"]);
+    // A failing full build still ends with false.
+    w.recorder.0.lock().unwrap().clear();
+    env.say("buildings_build", vec![build_answer(false, "", 0, false), Err(CommandError::internal("build failed"))]);
+    let text = buildings.region_view(vec![a_mod("a.pack", 1.0, 3.0)], json!({}), None).await;
+    assert_eq!(parse(&text), json!({ "success": false, "error": "build failed" }));
+    assert_eq!(events_of(&w, "buildingsDataRebuild"), ["true", "false"]);
+    // A failing prepare (before the full build) sends no event at all: the event wraps only the full build.
+    w.recorder.0.lock().unwrap().clear();
+    *w.ops.db_error.lock().unwrap() = true;
+    env.say("buildings_build", vec![build_answer(false, "", 0, false)]);
+    let text = buildings.region_view(vec![a_mod("a.pack", 1.0, 4.0)], json!({}), None).await;
+    assert_eq!(parse(&text), json!({ "success": false, "error": "db cache failed" }));
+    assert!(events_of(&w, "buildingsDataRebuild").is_empty());
+}
+
+#[tokio::test]
+async fn a_buildings_model_the_backend_lost_is_rebuilt_once_and_other_failures_are_not_retried() {
+    let w = world("bld-gone");
+    let env = FakeEnv::new(&w);
+    env.say("buildings_build", vec![build_answer(true, "S1", 1, false), build_answer(true, "S2", 2, false)]);
+    env.say("buildings_cai_rows", vec![gone("BUILDINGS_MODEL_STALE"), Ok(r#"{"rowsByTable":{"t":1}}"#.into())]);
+    let buildings = Buildings { state: &w.state, env: &env };
+    let mods = vec![a_mod("a.pack", 1.0, 5.0)];
+    assert_eq!(buildings.cai_rows(mods.clone(), "c", None).await, r#"{"success":true,"rowsByTable":{"t":1}}"#);
+    assert_eq!(env.calls_of("buildings_build").len(), 2);
+    let signatures: Vec<Value> = env.calls_of("buildings_cai_rows").iter().map(|args| args["signature"].clone()).collect();
+    assert_eq!(signatures, vec![json!("S1"), json!("S2")]);
+    let before = env.calls_of("buildings_build").len();
+    env.say("buildings_cai_rows", vec![Err(CommandError::internal("disk"))]);
+    assert_eq!(parse(&buildings.cai_rows(mods.clone(), "c", None).await)["error"], "disk");
+    env.say("buildings_cai_rows", vec![Err(CommandError::new("ANCILLARIES_MODEL_STALE", "not this feature"))]);
+    assert_eq!(parse(&buildings.cai_rows(mods, "c", None).await)["success"], false);
+    assert_eq!(env.calls_of("buildings_build").len(), before, "only the two Buildings codes rebuild");
+}
+
+#[tokio::test]
+async fn the_catalog_text_starts_with_the_three_main_fields_in_order_then_the_backends_fields() {
+    let w = world("bld-catalog");
+    let env = FakeEnv::new(&w);
+    w.state.txn(|tx| tx.set("moddersPrefix", "mp_".into()));
+    env.say("buildings_build", vec![build_answer(true, "SIG", 1, false)]);
+    env.say("buildings_catalog", vec![Ok(r#"{"regions":[],"x":1}"#.into())]);
+    env.say("table_schemas", vec![Ok(r#"{"schemas":{}}"#.into())]);
+    let buildings = Buildings { state: &w.state, env: &env };
+    let text = buildings.catalog(vec![a_mod("a.pack", 1.0, 5.0)], None).await;
+    let db_pack = serde_json::to_string(&crate::app::folders::node_join(&[&w.data(), "db.pack"])).unwrap();
+    assert_eq!(text, format!(r#"{{"success":true,"catalog":{{"dbPackPath":{db_pack},"tableSchemas":{{}},"moddersPrefix":"mp_","regions":[],"x":1}}}}"#));
+    // A failing backend answer is the failure text, without the catalog wrapper.
+    env.say("buildings_catalog", vec![Err(CommandError::internal("no catalog"))]);
+    assert_eq!(buildings.catalog(vec![a_mod("a.pack", 1.0, 5.0)], None).await, r#"{"success":false,"error":"no catalog"}"#);
+}
+
+#[tokio::test]
+async fn the_map_uses_the_buildings_capture_and_handle_and_keeps_that_games_state_through_a_game_switch() {
+    let w = world("map-capture");
+    let env = FakeEnv::new(&w);
+    env.say("buildings_build", vec![build_answer(false, "", 0, false), Ok(json!({ "ready": true, "signature": "BS", "iconGeneration": 6, "degraded": false, "diplomacyIcons": [{ "key": "war", "path": "ui/war.png" }, { "key": "peace", "path": "ui/peace.png" }] }).to_string())]);
+    env.say("esf_map", vec![Ok(r#"{"payloadJson":"{\"regions\":[]}"}"#.into())]);
+    let (state, dir) = (w.state.clone(), w.dir.clone());
+    let switched = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = switched.clone();
+    w.ops.on(move |_| {
+        if !flag.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            set_game(&state, "rome2", &dir.join("other-data").to_string_lossy(), &["other.pack", "local_fr.pack"], Some("fr"), true);
+        }
+    });
+    let buildings = Buildings { state: &w.state, env: &env };
+    let text = buildings.esf_map(vec![a_mod("a.pack", 1.0, 5.0)], Some(String::new())).await;
+    assert_eq!(text, r#"{"success":true,"map":{"regions":[]}}"#);
+    assert!(switched.load(std::sync::atomic::Ordering::SeqCst));
+    assert_eq!(env.calls_of("buildings_build").len(), 2, "the map builds the Buildings model once, under its own capture");
+    let call = &env.calls_of("esf_map")[0];
+    let all = serde_json::to_string(call).unwrap();
+    assert!(!all.contains("other-data") && !all.contains("rome2") && !all.contains("\"fr\""), "game B leaked into the map: {all}");
+    assert_eq!(call["buildingsSignature"], "BS");
+    assert_eq!(call["iconGeneration"], 6);
+    assert_eq!(call["build"]["vanillaPackIndex"]["identity"]["game"], "wh3");
+    assert_eq!(call["build"]["mods"], json!([{ "path": "a.pack" }]));
+    assert_eq!(call["build"]["campaign"], Value::Null, "an empty campaign name is no campaign");
+    let urls = call["diplomacyIconUrls"].as_array().unwrap();
+    assert_eq!(urls.iter().map(|icon| icon["key"].as_str().unwrap()).collect::<Vec<_>>(), ["war", "peace"], "the order the handle has");
+    assert_eq!(urls[0]["url"], whmm_features::asset_url::icon_asset_url(6, "ui/war.png"));
+    assert!(call["cachePath"].as_str().unwrap().ends_with("\\esf-map-payload-cache.bin"));
+    assert!(call["imageDir"].as_str().unwrap().ends_with("\\esf-map-images"));
+    // The Buildings tab afterwards finds the handle the map built (same key): no second build.
+    env.say("buildings_region_view", vec![Ok("{}".into())]);
+    buildings.region_view(vec![a_mod("a.pack", 1.0, 5.0)], json!({}), None).await;
+}
+
+#[tokio::test]
+async fn the_map_rebuilds_a_lost_model_once_and_fails_when_the_game_is_not_warhammer_3() {
+    let w = world("map-gone");
+    let env = FakeEnv::new(&w);
+    env.say("buildings_build", vec![build_answer(true, "S1", 1, false), build_answer(true, "S2", 2, false)]);
+    env.say("esf_map", vec![gone("BUILDINGS_MODEL_MISSING"), Ok(r#"{"payloadJson":"{}"}"#.into())]);
+    let buildings = Buildings { state: &w.state, env: &env };
+    assert_eq!(buildings.esf_map(vec![a_mod("a.pack", 1.0, 5.0)], Some("camp".into())).await, r#"{"success":true,"map":{}}"#);
+    let calls = env.calls_of("esf_map");
+    assert_eq!(calls.iter().map(|c| c["buildingsSignature"].clone()).collect::<Vec<_>>(), vec![json!("S1"), json!("S2")]);
+    assert_eq!(calls[1]["build"]["campaign"], "camp");
+    set_game(&w.state, "wh2", &w.data(), &["db.pack"], Some("en"), false);
+    assert_eq!(parse(&buildings.esf_map(vec![], None).await), json!({ "success": false, "error": "Buildings are available only for Warhammer 3" }));
+}
+
+#[tokio::test]
+async fn closing_the_handles_drops_the_buildings_and_ancillaries_handles_and_their_next_use_rebuilds() {
+    let w = world("bld-anc-close");
+    let env = FakeEnv::new(&w);
+    env.say("buildings_build", vec![build_answer(true, "B", 1, false)]);
+    env.say("ancillaries_build", vec![build_answer(true, "A", 1, false)]);
+    env.say("buildings_cai_rows", vec![Ok("{}".into())]);
+    env.say("ancillaries_detail", vec![Ok(r#"{"detail":null}"#.into())]);
+    let (buildings, anc) = (Buildings { state: &w.state, env: &env }, Ancillaries { state: &w.state, env: &env });
+    let mods = vec![a_mod("a.pack", 1.0, 5.0)];
+    buildings.cai_rows(mods.clone(), "c", None).await;
+    anc.detail(mods.clone(), "k", None).await;
+    assert!(w.state.feature.buildings.current().is_some() && w.state.feature.ancillaries.current().is_some());
+    w.state.feature.close_handles();
+    assert!(w.state.feature.buildings.current().is_none() && w.state.feature.ancillaries.current().is_none());
+    buildings.cai_rows(mods.clone(), "c", None).await;
+    anc.detail(mods, "k", None).await;
+    assert_eq!((env.calls_of("buildings_build").len(), env.calls_of("ancillaries_build").len()), (2, 2));
+}
+
+#[tokio::test]
+async fn a_buildings_handle_with_an_unconfirmed_index_is_checked_cheaply_and_rebuilt_once_a_new_number_confirms_it() {
+    let w = world("bld-degraded");
+    *w.ops.confirmation.lock().unwrap() = None;
+    let env = FakeEnv::new(&w);
+    env.say("buildings_build", vec![build_answer(false, "", 0, false), build_answer(true, "S1", 1, true), build_answer(false, "", 0, false), build_answer(true, "S2", 2, false)]);
+    env.say("buildings_cai_rows", vec![Ok("{}".into())]);
+    let buildings = Buildings { state: &w.state, env: &env };
+    let mods = vec![a_mod("a.pack", 1.0, 1.0)];
+    let full_builds = || env.calls_of("buildings_build").iter().filter(|build| build.get("cacheOnly").is_none()).count();
+    buildings.cai_rows(mods.clone(), "c", None).await;
+    assert_eq!(full_builds(), 1);
+    let before = w.ops.order().len();
+    buildings.cai_rows(mods.clone(), "c", None).await;
+    assert_eq!(w.ops.order().len(), before, "a reuse does no cache or index work");
+    *w.ops.confirmation.lock().unwrap() = Some(5);
+    let request = w.state.capture_index_request().unwrap();
+    assert!(w.state.resolve_index(&w.ops_shared(), &request, true).await.confirmation.is_some());
+    buildings.cai_rows(mods.clone(), "c", None).await;
+    assert_eq!(full_builds(), 2, "rebuilt once");
+    buildings.cai_rows(mods, "c", None).await;
+    assert_eq!(full_builds(), 2);
+}
+
+#[tokio::test]
+async fn only_warhammer_3_has_buildings_and_ancillaries() {
+    let w = world("bld-game");
+    let env = FakeEnv::new(&w);
+    set_game(&w.state, "wh2", &w.data(), &["db.pack"], Some("en"), false);
+    assert_eq!(parse(&Buildings { state: &w.state, env: &env }.cai_rows(vec![], "c", None).await)["error"], "Buildings are available only for Warhammer 3");
+    assert_eq!(parse(&Ancillaries { state: &w.state, env: &env }.detail(vec![], "k", None).await)["error"], "Ancillaries are available only for Warhammer 3");
+    set_game(&w.state, "wh3", "", &["db.pack"], Some("en"), false);
+    assert_eq!(parse(&Buildings { state: &w.state, env: &env }.cai_rows(vec![], "c", None).await)["error"], "Warhammer 3 data folder is not configured");
+    assert!(env.calls.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn the_ancillaries_catalog_text_has_the_same_three_fields_for_the_ancillaries_tables() {
+    let w = world("anc-catalog");
+    let env = FakeEnv::new(&w);
+    env.say("ancillaries_build", vec![build_answer(true, "ASIG", 3, false)]);
+    env.say("ancillaries_catalog", vec![Ok(r#"{"items":[]}"#.into())]);
+    env.say("table_schemas", vec![Ok(r#"{"schemas":{"ancillaries_tables":{"version":0}}}"#.into())]);
+    let anc = Ancillaries { state: &w.state, env: &env };
+    let text = anc.catalog(vec![a_mod("a.pack", 1.0, 5.0)], None).await;
+    let db_pack = serde_json::to_string(&crate::app::folders::node_join(&[&w.data(), "db.pack"])).unwrap();
+    // The backend picks the version; the app layer asks for the Ancillaries tables only.
+    assert_eq!(text, format!(r#"{{"success":true,"catalog":{{"dbPackPath":{db_pack},"tableSchemas":{{"ancillaries_tables":{{"version":0}}}},"moddersPrefix":"","items":[]}}}}"#));
+    assert_eq!(env.calls_of("ancillaries_catalog"), vec![json!({ "signature": "ASIG", "iconGeneration": 3 })]);
+}
+
+#[tokio::test]
+async fn pending_rows_keep_the_renderers_table_order_all_the_way_to_the_backend_call() {
+    let w = world("pending-order");
+    let env = FakeEnv::new(&w);
+    env.say("buildings_build", vec![build_answer(true, "SIG", 1, false)]);
+    env.say("buildings_region_view", vec![Ok(r#"{"view":{}}"#.into())]);
+    // `__loc__` last: a sorted object (serde_json's) would put it first and the row issues would come in another order.
+    let text = r#"{"building_levels_tables":[{"id":"a","values":{"zz":"1","aa":"2"}}],"__loc__":[{"id":"b","values":{"key":""}}]}"#;
+    let rows: BuildingsPendingRows = serde_json::from_str(text).unwrap();
+    Buildings { state: &w.state, env: &env }.region_view(vec![a_mod("a.pack", 1.0, 5.0)], json!({}), Some(rows)).await;
+    let raw = env.raw_texts.lock().unwrap().iter().find(|(name, _)| name == "buildings_region_view").unwrap().1.clone();
+    assert!(raw.ends_with(&format!(r#","pendingRows":{text}}}"#)), "{raw}");
+}
+
+#[tokio::test]
+async fn the_map_resolves_the_index_once_under_its_own_capture_when_the_model_is_on_disk() {
+    let w = world("map-index");
+    let env = FakeEnv::new(&w);
+    env.say("buildings_build", vec![build_answer(true, "FROM-DISK", 1, false)]);
+    env.say("esf_map", vec![Ok(r#"{"payloadJson":"{}"}"#.into())]);
+    let (state, dir) = (w.state.clone(), w.dir.clone());
+    let switched = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = switched.clone();
+    w.ops.on(move |_| {
+        if !flag.swap(true, std::sync::atomic::Ordering::SeqCst) {
+            set_game(&state, "rome2", &dir.join("other-data").to_string_lossy(), &["other.pack", "local_fr.pack"], Some("fr"), true);
+        }
+    });
+    let buildings = Buildings { state: &w.state, env: &env };
+    assert_eq!(buildings.esf_map(vec![a_mod("original.pack", 1.0, 1.0)], Some("test_campaign".into())).await, r#"{"success":true,"map":{}}"#);
+    // The quick build asks no index; the map's own resolve is the only one, made for the captured request.
+    assert_eq!(w.ops.order().iter().filter(|op| op.as_str() == "index").count(), 1, "{:?}", w.ops.order());
+    let builds = env.calls_of("buildings_build");
+    assert_eq!(builds.len(), 1);
+    assert_eq!((builds[0]["game"].clone(), builds[0]["language"].clone(), builds[0]["cacheOnly"].clone(), builds[0]["vanillaPackIndex"].clone()), (json!("wh3"), json!("en"), json!(true), Value::Null));
+    assert_eq!(builds[0]["mods"], json!([{ "path": "original.pack", "loadOrder": 1.0, "lastChangedLocal": 1.0 }]));
+    let call = &env.calls_of("esf_map")[0];
+    assert_eq!(call["build"]["game"], "wh3");
+    assert_eq!(call["build"]["dataFolder"], w.data());
+    assert_eq!(call["build"]["vanillaPackIndex"]["identity"]["game"], "wh3");
+    assert_eq!(call["build"]["campaign"], "test_campaign");
+    let all = serde_json::to_string(call).unwrap();
+    assert!(!all.contains("other-data") && !all.contains("\"fr\""), "game B leaked into the map: {all}");
+}
+
+#[tokio::test]
+async fn an_unknown_ancillary_has_no_detail_field_and_a_known_one_keeps_the_row_issues() {
+    let w = world("anc-unknown");
+    let env = FakeEnv::new(&w);
+    env.say("ancillaries_build", vec![build_answer(true, "A", 1, false)]);
+    let anc = Ancillaries { state: &w.state, env: &env };
+    let mods = vec![a_mod("a.pack", 1.0, 5.0)];
+    env.say("ancillaries_detail", vec![Ok(r#"{"detail":null}"#.into())]);
+    assert_eq!(anc.detail(mods.clone(), "none", None).await, r#"{"success":true}"#);
+    env.say("ancillaries_detail", vec![Ok(r#"{"detail":null,"rowIssues":[]}"#.into())]);
+    assert_eq!(anc.detail(mods.clone(), "none", None).await, r#"{"success":true,"rowIssues":[]}"#);
+    env.say("ancillaries_detail", vec![Ok(r#"{"detail":{"effects":[]},"rowIssues":[]}"#.into())]);
+    assert_eq!(anc.detail(mods, "k", None).await, r#"{"success":true,"detail":{"effects":[]},"rowIssues":[]}"#);
+}
+
+#[tokio::test]
+async fn the_catalog_schemas_and_db_pack_path_come_from_the_capture_of_the_same_call() {
+    let w = world("bld-catalog-capture");
+    let env = FakeEnv::new(&w);
+    w.state.txn(|tx| tx.set("moddersPrefix", "mp_".into()));
+    env.say("buildings_build", vec![build_answer(true, "SIG", 1, false)]);
+    env.say("buildings_catalog", vec![Ok(r#"{"x":1}"#.into())]);
+    env.say("table_schemas", vec![Ok(r#"{"schemas":{}}"#.into())]);
+    // The app switches games while the model is being looked up, after the capture was taken.
+    let (state, dir) = (w.state.clone(), w.dir.clone());
+    w.ops.on(move |_| set_game(&state, "rome2", &dir.join("other-data").to_string_lossy(), &["other.pack"], Some("fr"), true));
+    let text = Buildings { state: &w.state, env: &env }.catalog(vec![a_mod("a.pack", 1.0, 5.0)], None).await;
+    let db_pack = serde_json::to_string(&crate::app::folders::node_join(&[&w.data(), "db.pack"])).unwrap();
+    assert!(text.starts_with(&format!(r#"{{"success":true,"catalog":{{"dbPackPath":{db_pack},"tableSchemas":{{}},"moddersPrefix":"mp_""#)), "{text}");
+    let call = &env.calls_of("table_schemas")[0];
+    assert!(!serde_json::to_string(call).unwrap().contains("other-data"), "{call}");
+    assert_eq!(call["game"], "wh3");
+    assert_eq!(call["tables"].as_array().unwrap().len(), super::tables::BUILDINGS_TABLES.len());
 }

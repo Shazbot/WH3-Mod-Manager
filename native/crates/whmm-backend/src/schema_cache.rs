@@ -440,8 +440,64 @@ fn default_table_versions_inner(
     Ok(Some(record))
 }
 
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TableSchemasArgs {
+    pub game: String,
+    pub schema_path: String,
+    /// The game's vanilla DB pack: its tables' own versions are preferred; absent gives the newest.
+    pub db_pack_path: Option<String>,
+    pub user_data_path: String,
+    pub tables: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TableSchemasResult {
+    /// Table to its chosen schema version, in the order of `tables` (tables the schema lacks are left out).
+    #[specta(type = Unknown)]
+    pub schemas: Json,
+}
+
+/// For each table the schema version the vanilla pack carries, else the newest (`versions[0]`): what the Buildings and
+/// Ancillaries catalogs hand the renderer to write new rows with.
+pub(crate) fn select_table_schemas(schema: &ViewSchema, defaults: Option<&Json>, tables: &[String]) -> Json {
+    let mut selected = JsonObject::new();
+    for table in tables {
+        let Some(items) = schema.tables.get(table).filter(|items| !items.is_empty()) else {
+            continue;
+        };
+        let versions: Vec<Json> = items
+            .iter()
+            .map(|version| serde_json::from_str::<Json>(&version.json()).unwrap_or(Json::Null))
+            .collect();
+        let default = defaults.and_then(|defaults| defaults.get(table));
+        let chosen = versions.iter().find(|version| version.get("version") == default).unwrap_or(&versions[0]);
+        selected.insert(table.clone(), chosen.clone());
+    }
+    Json::Obj(selected)
+}
+
+/// The schema version each of `tables` is written with (no other table's versions are built).
+#[specta::specta]
+pub async fn table_schemas(ctx: CommandContext, args: TableSchemasArgs) -> Result<TableSchemasResult, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || {
+            let schema = crate::packs::view_schema(&args.schema_path)?;
+            let defaults = default_table_versions_inner(DefaultTableVersionsArgs {
+                game: args.game,
+                db_pack_path: args.db_pack_path,
+                schema_path: args.schema_path,
+                user_data_path: args.user_data_path,
+            })?;
+            let defaults = defaults.map(|record| record.versions);
+            Ok(TableSchemasResult { schemas: select_table_schemas(&schema, defaults.as_ref(), &args.tables) })
+        })
+        .await?
+}
+
 pub(crate) fn commands() -> Vec<Command> {
-    collect_commands![schema_db_versions, default_table_versions]
+    collect_commands![schema_db_versions, default_table_versions, table_schemas]
 }
 
 #[cfg(test)]
@@ -861,5 +917,28 @@ mod tests {
                 "cold-build"
             },
         );
+    }
+
+    #[test]
+    fn the_table_schemas_of_the_buildings_and_ancillaries_lists_equal_the_electron_golden_text() {
+        let golden = Json::parse(include_str!("../../../../test/fixtures/buildingsAncillariesTableSchemasGolden.json")).unwrap();
+        let schema = crate::packs::view_schema(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../schema/schema_wh3.json.zst").to_str().unwrap(),
+        )
+        .unwrap();
+        for (section, tables) in [
+            ("buildings", crate::app::feature::tables::BUILDINGS_TABLES),
+            ("ancillaries", crate::app::feature::tables::ANCILLARIES_TABLE_NAMES),
+        ] {
+            let expected = golden.get(section).unwrap();
+            // The vanilla pack's own versions are the golden's versions.
+            let mut defaults = JsonObject::new();
+            for (table, schema) in expected.as_obj().unwrap().iter() {
+                defaults.insert(table.clone(), schema.get("version").unwrap().clone());
+            }
+            let tables: Vec<String> = tables.iter().map(|table| (*table).to_owned()).collect();
+            let chosen = select_table_schemas(&schema, Some(&Json::Obj(defaults)), &tables);
+            assert_eq!(chosen.to_json_string(), expected.to_json_string(), "{section}");
+        }
     }
 }

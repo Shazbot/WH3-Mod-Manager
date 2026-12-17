@@ -324,6 +324,82 @@ pub async fn app_export_compat_report(
     })
 }
 
+const MAP_JSON_FILTER: (&str, &[&str]) = ("JSON", &["json"]);
+const MAP_FILE_FILTER: (&str, &[&str]) = ("Map files", &["json", "save", "esf"]);
+const CAMPAIGN_SAVE_FILTER: (&str, &[&str]) = ("Warhammer save", &["save"]);
+const MAP_DIALOG_CANCELED: &str = r#"{"success":false,"canceled":true}"#;
+
+fn map_dialog_directory(app: &AppHandle, backend: &Backend) -> PathBuf {
+    backend
+        .app()
+        .map_dialog_game_path()
+        .filter(|path| !path.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| app.path().document_dir().ok())
+        .unwrap_or_default()
+}
+
+/// Pick the destination for a region ownership JSON file, then write it through the shared backend.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_export_region_ownership(
+    app: AppHandle,
+    window: WebviewWindow,
+    backend: State<'_, Backend>,
+    json: String,
+    suggested_name: String,
+) -> Result<String, String> {
+    let directory = map_dialog_directory(&app, &backend);
+    let name = if suggested_name.is_empty() { "map.json" } else { &suggested_name };
+    let Some(path) = save_dialog(&app, &window, directory, name, MAP_JSON_FILTER).await else {
+        return Ok(MAP_DIALOG_CANCELED.to_owned());
+    };
+    Ok(backend.app().write_region_ownership_text(&text(&path), json).await)
+}
+
+/// Import a named save directly, or let the user pick JSON, a save or an ESF file.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_import_region_ownership(
+    app: AppHandle,
+    window: WebviewWindow,
+    backend: State<'_, Backend>,
+    last: State<'_, LastDialogDirectory>,
+    save_name: Option<String>,
+) -> Result<String, String> {
+    if let Some(name) = save_name {
+        return Ok(backend.app().read_region_ownership_save_text(&name).await);
+    }
+    let directory = map_dialog_directory(&app, &backend);
+    let paths = open_dialog(&app, &window, &last, Kind::File, Some(directory), Some(MAP_FILE_FILTER)).await;
+    let Some(path) = paths.first() else {
+        return Ok(MAP_DIALOG_CANCELED.to_owned());
+    };
+    Ok(backend.app().read_region_ownership_file_text(&text(path)).await)
+}
+
+/// Pick where to export a copy of the active save with the map edits applied.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_export_campaign_save(
+    app: AppHandle,
+    window: WebviewWindow,
+    backend: State<'_, Backend>,
+    source_path: String,
+    edits_json: String,
+) -> Result<String, String> {
+    let default = match backend.app().prepare_campaign_save_export(&source_path).await {
+        Ok(path) => PathBuf::from(path),
+        Err(error) => return Ok(serde_json::json!({ "success": false, "error": error }).to_string()),
+    };
+    let directory = default.parent().map(Path::to_path_buf).unwrap_or_default();
+    let name = default.file_name().unwrap_or_default().to_string_lossy();
+    let Some(path) = save_dialog(&app, &window, directory, &name, CAMPAIGN_SAVE_FILTER).await else {
+        return Ok(MAP_DIALOG_CANCELED.to_owned());
+    };
+    Ok(backend.app().write_campaign_save_text(&source_path, &text(&path), edits_json).await)
+}
+
 /// `openDiagnosticPath`'s answer (`DiagnosticPathResult`).
 #[derive(Debug, Clone, Default, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]

@@ -644,3 +644,97 @@ describe("tauri app control members (T2c)", () => {
     expect(received).toHaveBeenCalledWith(placeholderIpcEvent, { v: 1, id: "r", method: "listMods" });
   });
 });
+
+describe("Tauri Buildings, Ancillaries and campaign map members", () => {
+  it("sorts mods and forwards catalog, region, row and detail arguments", async () => {
+    const reply = '{"success":true,"value":42}';
+    const command = () => vi.fn(async () => reply);
+    const commands = {
+      appGetBuildingsCatalog: command(),
+      appGetBuildingsRegionView: command(),
+      appGetBuildingsCaiRows: command(),
+      appGetAncillariesCatalog: command(),
+      appGetAncillariesDetail: command(),
+      appGetEsfMap: command(),
+    };
+    const api = createTauriApi({ commands: fakeCommands(commands), subscribeBackendEvents: () => () => {} });
+    const mod = (name: string, loadOrder?: number): Mod =>
+      ({ name, path: `C:\\mods\\${name}`, humanName: name, loadOrder, lastChangedLocal: 7 }) as Mod;
+    const mods = [mod("b.pack"), mod("c.pack", 0), mod("a.pack")];
+    const expectedMods = [mods[1], mods[2], mods[0]];
+    const values = { key: "my_row", marker: "true" };
+    const row = { id: "row", groupId: "group", origin: "manual" as const, values };
+    const buildingsEdits = {
+      rowsById: { row: { ...row, table: "building_levels" } },
+      order: ["row"],
+      numericIdCursors: {},
+      nextRowSeq: 2,
+    };
+    const ancillaryEdits = {
+      rowsById: { row: { ...row, table: "__loc__" } },
+      order: ["row"],
+      numericIdCursors: {},
+      nextRowSeq: 2,
+    };
+    const expectedRow = { id: "row", origin: "manual", values };
+    const query = { campaign: "wh3_main_combi", region: "my_region" };
+    await expect(api.getBuildingsCatalog(mods, buildingsEdits)).resolves.toEqual(JSON.parse(reply));
+    await expect(api.getBuildingsRegionView(mods, query)).resolves.toEqual(JSON.parse(reply));
+    await expect(api.getBuildingsCaiRows(mods, "chain", buildingsEdits)).resolves.toEqual(JSON.parse(reply));
+    await expect(api.getAncillariesCatalog(mods)).resolves.toEqual(JSON.parse(reply));
+    await expect(api.getAncillariesDetail(mods, "item", ancillaryEdits)).resolves.toEqual(JSON.parse(reply));
+    await expect(api.getEsfMap(mods, "wh3_main_combi")).resolves.toEqual(JSON.parse(reply));
+    expect(commands.appGetBuildingsCatalog).toHaveBeenCalledWith({ mods: expectedMods, pendingRows: { building_levels: [expectedRow] } });
+    expect(commands.appGetBuildingsRegionView).toHaveBeenCalledWith({ mods: expectedMods, query, pendingRows: null });
+    expect(commands.appGetBuildingsCaiRows).toHaveBeenCalledWith({ mods: expectedMods, chainKey: "chain", pendingRows: { building_levels: [expectedRow] } });
+    expect(commands.appGetAncillariesCatalog).toHaveBeenCalledWith({ mods: expectedMods, pendingRows: null });
+    expect(commands.appGetAncillariesDetail).toHaveBeenCalledWith({ mods: expectedMods, key: "item", pendingRows: { __loc__: [expectedRow] } });
+    expect(commands.appGetEsfMap).toHaveBeenCalledWith(expectedMods, "wh3_main_combi");
+  });
+
+  it("forwards the map dialog arguments and campaign edits, and preserves canceled and rejected results", async () => {
+    const commands = {
+      appExportRegionOwnership: vi.fn(async () => '{"success":false,"canceled":true}'),
+      appImportRegionOwnership: vi.fn(async () => '{"success":true,"filePath":"input.save"}'),
+      appExportCampaignSave: vi.fn(async () => {
+        throw new Error("write failed");
+      }),
+    };
+    const api = createTauriApi({ commands: fakeCommands(commands), subscribeBackendEvents: () => () => {} });
+    await expect(api.exportRegionOwnership("{}", "map.json")).resolves.toEqual({ success: false, canceled: true });
+    expect(commands.appExportRegionOwnership).toHaveBeenCalledWith("{}", "map.json");
+    await expect(api.importRegionOwnership()).resolves.toEqual({ success: true, filePath: "input.save" });
+    await api.importRegionOwnership("input.save");
+    expect(commands.appImportRegionOwnership).toHaveBeenNthCalledWith(1, null);
+    expect(commands.appImportRegionOwnership).toHaveBeenNthCalledWith(2, "input.save");
+    await expect(api.exportCampaignSave("input.save", { ownership: { region: null }, actions: [] })).resolves.toEqual({
+      success: false,
+      error: "write failed",
+    });
+    expect(commands.appExportCampaignSave).toHaveBeenCalledWith(
+      "input.save",
+      '{"ownership":{"region":null},"actions":[]}',
+    );
+  });
+
+  it("delivers Buildings rebuild events with the Electron callback shape", () => {
+    const received = vi.fn();
+    const off = vi.fn();
+    let emit: ((payload: unknown) => void) | undefined;
+    const listenChannel = vi.fn((channel: string, callback: (payload: unknown) => void) => {
+      if (channel === "buildingsDataRebuild") emit = callback;
+      return off;
+    });
+    const api = createTauriApi({ subscribeBackendEvents: () => () => {}, listenChannel });
+    const remove = api.onBuildingsDataRebuild(received);
+    expect(emit).toBeDefined();
+    emit?.(true);
+    emit?.(false);
+    expect(received.mock.calls).toEqual([
+      [placeholderIpcEvent, true],
+      [placeholderIpcEvent, false],
+    ]);
+    remove();
+    expect(off).toHaveBeenCalledOnce();
+  });
+});

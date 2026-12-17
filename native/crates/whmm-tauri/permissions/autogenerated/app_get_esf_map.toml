@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-get-esf-map"
+description = "Enables the app_get_esf_map command without any pre-configured scope."
+commands.allow = ["app_get_esf_map"]
+
+[[permission]]
+identifier = "deny-app-get-esf-map"
+description = "Denies the app_get_esf_map command without any pre-configured scope."
+commands.deny = ["app_get_esf_map"]

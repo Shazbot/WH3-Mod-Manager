@@ -19,6 +19,14 @@ pub(crate) mod inputs;
 pub(crate) mod tables;
 pub(crate) mod unit_viewer;
 pub(crate) mod visuals;
+pub(crate) mod buildings;
+pub(crate) mod ancillaries;
+pub(crate) mod shared;
+
+#[cfg(test)]
+pub(crate) fn buildings_handle_for_test(signature: &str) -> buildings::BuildingsHandle {
+    buildings::BuildingsHandle { key: "test".into(), signature: signature.into(), icon_generation: 1, degraded: handles::DegradedState::of(false, None, 0.0), diplomacy_icons: Vec::new() }
+}
 
 #[cfg(test)]
 mod asset_tests;
@@ -39,7 +47,9 @@ use capture::RequestGeneration;
 use confirm::Confirmed;
 pub use confirm::IndexResolution;
 pub use visuals::ExtractArgs;
+pub use commands::{AppAncillariesCatalogArgs, AppAncillariesDetailArgs, AppBuildingsCaiArgs, AppBuildingsCatalogArgs, AppBuildingsRegionArgs};
 use inputs::RealOps;
+use whmm_features::{ancillaries::pending::AncillariesPendingRows, buildings::pending::BuildingsPendingRows};
 pub use inputs::{PreparedFeature, PreparedInputs};
 
 /// Size and modification time of a file, as `fs.statSync` reports them.
@@ -64,6 +74,10 @@ pub(crate) struct FeatureHost {
     pub(crate) icons: icons::IconRegistry,
     /// The handle of the Unit Viewer model (T3c); a game switch drops it.
     pub(crate) unit_viewer: handles::HandleHost<unit_viewer::UnitViewerHandle>,
+    /// Buildings model handle (T3d).
+    pub(crate) buildings: handles::HandleHost<buildings::BuildingsHandle>,
+    /// Ancillaries model handle (T3d).
+    pub(crate) ancillaries: handles::HandleHost<ancillaries::AncillariesHandle>,
     /// The Visuals sessions whose skipped packs were already logged (the first search builds the file list).
     diagnosed: Mutex<HashSet<String>>,
     /// The sessions of the backend a game switch resets (set once by `Backend`).
@@ -104,6 +118,8 @@ impl FeatureHost {
         // they rebuild for the new one; a handle holding a generation the clear dropped would hand out dead icon URLs.
         self.icons.clear();
         self.unit_viewer.clear();
+        self.buildings.clear();
+        self.ancillaries.clear();
         let tokens: Vec<CancelToken> =
             self.inflight.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).values().cloned().collect();
         for token in tokens {
@@ -285,6 +301,38 @@ impl AppApi<'_> {
     pub async fn visuals_extract_text(&self, args: visuals::ExtractArgs) -> String {
         let env = self.uv_env();
         visuals::Visuals { state: self.state(), env: &env }.extract(args).await
+    }
+
+    // ---- Buildings and Ancillaries handles (T3d) --------------------------------------------------------------
+
+    pub async fn buildings_catalog_text(&self, mods: Vec<ModArg>, pending: Option<BuildingsPendingRows>) -> String {
+        let env = self.uv_env();
+        buildings::Buildings { state: self.state(), env: &env }.catalog(mods, pending).await
+    }
+
+    pub async fn buildings_region_view_text(&self, mods: Vec<ModArg>, query: serde_json::Value, pending: Option<BuildingsPendingRows>) -> String {
+        let env = self.uv_env();
+        buildings::Buildings { state: self.state(), env: &env }.region_view(mods, query, pending).await
+    }
+
+    pub async fn buildings_cai_rows_text(&self, mods: Vec<ModArg>, chain_key: &str, pending: Option<BuildingsPendingRows>) -> String {
+        let env = self.uv_env();
+        buildings::Buildings { state: self.state(), env: &env }.cai_rows(mods, chain_key, pending).await
+    }
+
+    pub async fn esf_map_text(&self, mods: Vec<ModArg>, campaign: Option<String>) -> String {
+        let env = self.uv_env();
+        buildings::Buildings { state: self.state(), env: &env }.esf_map(mods, campaign).await
+    }
+
+    pub async fn ancillaries_catalog_text(&self, mods: Vec<ModArg>, pending: Option<AncillariesPendingRows>) -> String {
+        let env = self.uv_env();
+        ancillaries::Ancillaries { state: self.state(), env: &env }.catalog(mods, pending).await
+    }
+
+    pub async fn ancillaries_detail_text(&self, mods: Vec<ModArg>, key: &str, pending: Option<AncillariesPendingRows>) -> String {
+        let env = self.uv_env();
+        ancillaries::Ancillaries { state: self.state(), env: &env }.detail(mods, key, pending).await
     }
 
     /// `openInAssetEditor`.

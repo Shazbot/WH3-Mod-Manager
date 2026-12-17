@@ -322,6 +322,17 @@ export type AppAddCustomFolderArgs = {
 	path: string,
 };
 
+export type AppAncillariesCatalogArgs = {
+	mods: ModArg[],
+	pendingRows?: { [key in string]: AncillariesPendingRow[] } | null,
+};
+
+export type AppAncillariesDetailArgs = {
+	mods: ModArg[],
+	key: string,
+	pendingRows?: { [key in string]: AncillariesPendingRow[] } | null,
+};
+
 export type AppAssetServeArgs = {
 	/**  The request URL as Electron's `protocol.handle` sees it (`whmm://<host>/<path>?<query>`). */
 	url: string,
@@ -341,6 +352,34 @@ export type AppBinClipsArgs = {
 	tableName?: string | null,
 	/**  Any JSON value as the renderer sent it (an absent one is `ground`; `null` and other values are the backend's to refuse). */
 	profile?: unknown,
+};
+
+export type AppBuildingsCaiArgs = {
+	mods: ModArg[],
+	chainKey: string,
+	pendingRows?: { [key in string]: BuildingsPendingRow[] } | null,
+};
+
+/**  The pending rows travel as the engines' ordered `JsObject`s: the table order decides the order of the row issues. */
+export type AppBuildingsCatalogArgs = {
+	mods: ModArg[],
+	pendingRows?: { [key in string]: BuildingsPendingRow[] } | null,
+};
+
+export type AppBuildingsRegionArgs = {
+	mods: ModArg[],
+	query: unknown,
+	pendingRows?: { [key in string]: BuildingsPendingRow[] } | null,
+};
+
+export type AppCampaignPrepareArgs = {
+	sourcePath: string,
+};
+
+export type AppCampaignWriteArgs = {
+	sourcePath: string,
+	outputPath: string,
+	editsJson: string,
 };
 
 export type AppCompareFilesArgs = {
@@ -411,6 +450,11 @@ export type AppEnabledArgs = {
 	enabled: boolean,
 };
 
+export type AppEsfMapArgs = {
+	mods: ModArg[],
+	campaign?: string | null,
+};
+
 export type AppFeaturePrepareArgs = {
 	capture: FeatureCapture,
 	cacheOnly: boolean,
@@ -467,6 +511,20 @@ export type AppJsonArgs = {
 
 export type AppLanguageArgs = {
 	language: string,
+};
+
+/**  The campaign map's file services (the shell shows the dialogs). */
+export type AppMapPathArgs = {
+	path: string,
+};
+
+export type AppMapSaveNameArgs = {
+	name: string,
+};
+
+export type AppMapWriteArgs = {
+	path: string,
+	json: string,
 };
 
 export type AppModsArgs = {
@@ -1309,6 +1367,12 @@ export type CampaignLoadWaitArgs = {
 	pollIntervalMs?: number | null,
 	/**  How long the game may look stopped before giving up (default 5 s). */
 	exitGraceMs?: number | null,
+};
+
+export type CampaignPrepareResult = {
+	success: boolean,
+	defaultPath?: string | null,
+	error?: string | null,
 };
 
 export type CampaignSaveReadArgs = {
@@ -4363,6 +4427,20 @@ export type SubtypeAndSet = {
 	forNavy: string,
 };
 
+export type TableSchemasArgs = {
+	game: string,
+	schemaPath: string,
+	/**  The game's vanilla DB pack: its tables' own versions are preferred; absent gives the newest. */
+	dbPackPath: string | null,
+	userDataPath: string,
+	tables: string[],
+};
+
+export type TableSchemasResult = {
+	/**  Table to its chosen schema version, in the order of `tables` (tables the schema lacks are left out). */
+	schemas: unknown,
+};
+
 export type TargetKind = "vanilla" | "pack";
 
 export type TechBuildArgs = {
@@ -6384,6 +6462,7 @@ export const COMMAND_NAMES = [
   "app_custom_mod_folder_statuses",
   "app_diagnostic_path",
   "app_discover_game_folders",
+  "app_esf_cancel_all",
   "app_extract_visuals_files_to_directory",
   "app_feature_prepare",
   "app_fetch_mod_data",
@@ -6395,8 +6474,14 @@ export const COMMAND_NAMES = [
   "app_game_log_search",
   "app_game_log_stop_watching",
   "app_game_logs_stop",
+  "app_get_ancillaries_catalog",
+  "app_get_ancillaries_detail",
+  "app_get_buildings_cai_rows",
+  "app_get_buildings_catalog",
+  "app_get_buildings_region_view",
   "app_get_customizable_mods",
   "app_get_data_folder",
+  "app_get_esf_map",
   "app_get_unit_viewer_animation_bin_clips",
   "app_get_unit_viewer_catalog",
   "app_get_unit_viewer_details",
@@ -6409,14 +6494,18 @@ export const COMMAND_NAMES = [
   "app_icons_clear",
   "app_icons_register",
   "app_list_mods",
+  "app_map_dialog_game_path",
   "app_mod_thumbnail_mime",
   "app_open_in_asset_editor",
   "app_pack_deleted",
   "app_pack_found",
   "app_packs_in_save",
+  "app_prepare_campaign_save_export",
   "app_prewarm_unit_viewer_assets",
   "app_read_config",
   "app_read_mods",
+  "app_read_region_ownership_file",
+  "app_read_region_ownership_save",
   "app_read_variant_mesh_definition",
   "app_renderer_main_mounted",
   "app_request_game_change",
@@ -6442,6 +6531,8 @@ export const COMMAND_NAMES = [
   "app_vanilla_db_cache_ensure",
   "app_vanilla_index_resolve",
   "app_vanilla_loc_cache_ensure",
+  "app_write_campaign_save",
+  "app_write_region_ownership",
   "asset_editor_open",
   "asset_host_animation_catalog",
   "asset_host_decision_respond",
@@ -6577,6 +6668,7 @@ export const COMMAND_NAMES = [
   "steam_parse_library_folders",
   "steam_worker_run",
   "steam_workshop_read_subscriptions",
+  "table_schemas",
   "tech_build",
   "tech_catalog",
   "tech_node_sets",
@@ -6701,6 +6793,7 @@ export interface Commands {
   appCustomModFolderStatuses(args: AppPathsArgs, requestId?: string): Promise<string>;
   appDiagnosticPath(args: AppDiagnosticPathArgs, requestId?: string): Promise<AppDiagnosticPath>;
   appDiscoverGameFolders(args: AppGameArgs, requestId?: string): Promise<string>;
+  appEsfCancelAll(args: AppNoArgs, requestId?: string): Promise<null>;
   appExtractVisualsFilesToDirectory(args: ExtractArgs, requestId?: string): Promise<JsonText>;
   appFeaturePrepare(args: AppFeaturePrepareArgs, requestId?: string): Promise<PreparedFeature>;
   appFetchModData(args: AppIdsArgs, requestId?: string): Promise<null>;
@@ -6712,8 +6805,14 @@ export interface Commands {
   appGameLogSearch(args: GameLogSearchArgs, requestId?: string): Promise<GameLogSearchResult>;
   appGameLogStopWatching(args: AppNoArgs, requestId?: string): Promise<GameLogDone>;
   appGameLogsStop(args: AppNoArgs, requestId?: string): Promise<null>;
+  appGetAncillariesCatalog(args: AppAncillariesCatalogArgs, requestId?: string): Promise<JsonText>;
+  appGetAncillariesDetail(args: AppAncillariesDetailArgs, requestId?: string): Promise<JsonText>;
+  appGetBuildingsCaiRows(args: AppBuildingsCaiArgs, requestId?: string): Promise<JsonText>;
+  appGetBuildingsCatalog(args: AppBuildingsCatalogArgs, requestId?: string): Promise<JsonText>;
+  appGetBuildingsRegionView(args: AppBuildingsRegionArgs, requestId?: string): Promise<JsonText>;
   appGetCustomizableMods(args: AppCustomizableModsArgs, requestId?: string): Promise<null>;
   appGetDataFolder(args: AppNoArgs, requestId?: string): Promise<string | null>;
+  appGetEsfMap(args: AppEsfMapArgs, requestId?: string): Promise<JsonText>;
   appGetUnitViewerAnimationBinClips(args: AppBinClipsArgs, requestId?: string): Promise<JsonText>;
   appGetUnitViewerCatalog(args: AppModsArgs, requestId?: string): Promise<JsonText>;
   appGetUnitViewerDetails(args: AppUnitViewerDetailsArgs, requestId?: string): Promise<JsonText>;
@@ -6725,14 +6824,18 @@ export interface Commands {
   appHookDone(args: AppHookDoneArgs, requestId?: string): Promise<null>;
   appIconsClear(args: AppNoArgs, requestId?: string): Promise<AppIconGeneration>;
   appListMods(args: AppNoArgs, requestId?: string): Promise<string>;
+  appMapDialogGamePath(args: AppNoArgs, requestId?: string): Promise<string | null>;
   appModThumbnailMime(args: AppPathArgs, requestId?: string): Promise<string | null>;
   appOpenInAssetEditor(args: AppOpenInAssetEditorArgs, requestId?: string): Promise<JsonText>;
   appPackDeleted(args: AppPathArgs, requestId?: string): Promise<null>;
   appPackFound(args: AppPathArgs, requestId?: string): Promise<null>;
   appPacksInSave(args: AppSaveNameArgs, requestId?: string): Promise<string[]>;
+  appPrepareCampaignSaveExport(args: AppCampaignPrepareArgs, requestId?: string): Promise<CampaignPrepareResult>;
   appPrewarmUnitViewerAssets(args: AppPrewarmArgs, requestId?: string): Promise<JsonText>;
   appReadConfig(args: AppNoArgs, requestId?: string): Promise<null>;
   appReadMods(args: AppReadModsArgs, requestId?: string): Promise<string[]>;
+  appReadRegionOwnershipFile(args: AppMapPathArgs, requestId?: string): Promise<JsonText>;
+  appReadRegionOwnershipSave(args: AppMapSaveNameArgs, requestId?: string): Promise<JsonText>;
   appReadVariantMeshDefinition(args: AppReadVmdArgs, requestId?: string): Promise<JsonText>;
   appRendererMainMounted(args: AppNoArgs, requestId?: string): Promise<null>;
   appRequestGameChange(args: AppGameChangeArgs, requestId?: string): Promise<null>;
@@ -6758,6 +6861,8 @@ export interface Commands {
   appVanillaDbCacheEnsure(args: AppVanillaDbCacheArgs, requestId?: string): Promise<AppVanillaDbCacheEnsure>;
   appVanillaIndexResolve(args: AppVanillaIndexResolveArgs, requestId?: string): Promise<IndexResolution>;
   appVanillaLocCacheEnsure(args: AppVanillaLocCacheArgs, requestId?: string): Promise<VanillaLocCacheEnsureResult>;
+  appWriteCampaignSave(args: AppCampaignWriteArgs, requestId?: string): Promise<JsonText>;
+  appWriteRegionOwnership(args: AppMapWriteArgs, requestId?: string): Promise<JsonText>;
   assetEditorOpen(args: AssetEditorOpenArgs, requestId?: string): Promise<AssetEditorOpenResult>;
   assetHostAnimationCatalog(args: AssetHostAnimationCatalogArgs, requestId?: string): Promise<AssetHostCatalogResult>;
   assetHostDecisionRespond(args: AssetHostDecisionRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
@@ -6890,6 +6995,7 @@ export interface Commands {
   steamParseLibraryFolders(args: SteamParseLibraryArgs, requestId?: string): Promise<string[]>;
   steamWorkerRun(args: SteamWorkerRunArgs, requestId?: string): Promise<SteamWorkerExit>;
   steamWorkshopReadSubscriptions(args: SteamWorkshopSubscriptionsArgs, requestId?: string): Promise<SteamWorkshopSubscriptionsResult>;
+  tableSchemas(args: TableSchemasArgs, requestId?: string): Promise<TableSchemasResult>;
   techBuild(args: TechBuildArgs, requestId?: string): Promise<TechBuildResult>;
   techCatalog(args: TechCatalogArgs, requestId?: string): Promise<TechCatalog>;
   techNodeSets(args: TechSignatureArgs, requestId?: string): Promise<SetRow[]>;
@@ -7021,6 +7127,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_diagnostic_path", JSON.stringify(args), requestId)) as AppDiagnosticPath,
   appDiscoverGameFolders: async (args, requestId) =>
     JSON.parse(await transport("app_discover_game_folders", JSON.stringify(args), requestId)) as string,
+  appEsfCancelAll: async (args, requestId) =>
+    JSON.parse(await transport("app_esf_cancel_all", JSON.stringify(args), requestId)) as null,
   appExtractVisualsFilesToDirectory: async (args, requestId) =>
     JSON.parse(await transport("app_extract_visuals_files_to_directory", JSON.stringify(args), requestId)) as JsonText,
   appFeaturePrepare: async (args, requestId) =>
@@ -7043,10 +7151,22 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_game_log_stop_watching", JSON.stringify(args), requestId)) as GameLogDone,
   appGameLogsStop: async (args, requestId) =>
     JSON.parse(await transport("app_game_logs_stop", JSON.stringify(args), requestId)) as null,
+  appGetAncillariesCatalog: async (args, requestId) =>
+    JSON.parse(await transport("app_get_ancillaries_catalog", JSON.stringify(args), requestId)) as JsonText,
+  appGetAncillariesDetail: async (args, requestId) =>
+    JSON.parse(await transport("app_get_ancillaries_detail", JSON.stringify(args), requestId)) as JsonText,
+  appGetBuildingsCaiRows: async (args, requestId) =>
+    JSON.parse(await transport("app_get_buildings_cai_rows", JSON.stringify(args), requestId)) as JsonText,
+  appGetBuildingsCatalog: async (args, requestId) =>
+    JSON.parse(await transport("app_get_buildings_catalog", JSON.stringify(args), requestId)) as JsonText,
+  appGetBuildingsRegionView: async (args, requestId) =>
+    JSON.parse(await transport("app_get_buildings_region_view", JSON.stringify(args), requestId)) as JsonText,
   appGetCustomizableMods: async (args, requestId) =>
     JSON.parse(await transport("app_get_customizable_mods", JSON.stringify(args), requestId)) as null,
   appGetDataFolder: async (args, requestId) =>
     JSON.parse(await transport("app_get_data_folder", JSON.stringify(args), requestId)) as string | null,
+  appGetEsfMap: async (args, requestId) =>
+    JSON.parse(await transport("app_get_esf_map", JSON.stringify(args), requestId)) as JsonText,
   appGetUnitViewerAnimationBinClips: async (args, requestId) =>
     JSON.parse(await transport("app_get_unit_viewer_animation_bin_clips", JSON.stringify(args), requestId)) as JsonText,
   appGetUnitViewerCatalog: async (args, requestId) =>
@@ -7069,6 +7189,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_icons_clear", JSON.stringify(args), requestId)) as AppIconGeneration,
   appListMods: async (args, requestId) =>
     JSON.parse(await transport("app_list_mods", JSON.stringify(args), requestId)) as string,
+  appMapDialogGamePath: async (args, requestId) =>
+    JSON.parse(await transport("app_map_dialog_game_path", JSON.stringify(args), requestId)) as string | null,
   appModThumbnailMime: async (args, requestId) =>
     JSON.parse(await transport("app_mod_thumbnail_mime", JSON.stringify(args), requestId)) as string | null,
   appOpenInAssetEditor: async (args, requestId) =>
@@ -7079,12 +7201,18 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_pack_found", JSON.stringify(args), requestId)) as null,
   appPacksInSave: async (args, requestId) =>
     JSON.parse(await transport("app_packs_in_save", JSON.stringify(args), requestId)) as string[],
+  appPrepareCampaignSaveExport: async (args, requestId) =>
+    JSON.parse(await transport("app_prepare_campaign_save_export", JSON.stringify(args), requestId)) as CampaignPrepareResult,
   appPrewarmUnitViewerAssets: async (args, requestId) =>
     JSON.parse(await transport("app_prewarm_unit_viewer_assets", JSON.stringify(args), requestId)) as JsonText,
   appReadConfig: async (args, requestId) =>
     JSON.parse(await transport("app_read_config", JSON.stringify(args), requestId)) as null,
   appReadMods: async (args, requestId) =>
     JSON.parse(await transport("app_read_mods", JSON.stringify(args), requestId)) as string[],
+  appReadRegionOwnershipFile: async (args, requestId) =>
+    JSON.parse(await transport("app_read_region_ownership_file", JSON.stringify(args), requestId)) as JsonText,
+  appReadRegionOwnershipSave: async (args, requestId) =>
+    JSON.parse(await transport("app_read_region_ownership_save", JSON.stringify(args), requestId)) as JsonText,
   appReadVariantMeshDefinition: async (args, requestId) =>
     JSON.parse(await transport("app_read_variant_mesh_definition", JSON.stringify(args), requestId)) as JsonText,
   appRendererMainMounted: async (args, requestId) =>
@@ -7135,6 +7263,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_vanilla_index_resolve", JSON.stringify(args), requestId)) as IndexResolution,
   appVanillaLocCacheEnsure: async (args, requestId) =>
     JSON.parse(await transport("app_vanilla_loc_cache_ensure", JSON.stringify(args), requestId)) as VanillaLocCacheEnsureResult,
+  appWriteCampaignSave: async (args, requestId) =>
+    JSON.parse(await transport("app_write_campaign_save", JSON.stringify(args), requestId)) as JsonText,
+  appWriteRegionOwnership: async (args, requestId) =>
+    JSON.parse(await transport("app_write_region_ownership", JSON.stringify(args), requestId)) as JsonText,
   assetEditorOpen: async (args, requestId) =>
     JSON.parse(await transport("asset_editor_open", JSON.stringify(args), requestId)) as AssetEditorOpenResult,
   assetHostAnimationCatalog: async (args, requestId) =>
@@ -7399,6 +7531,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("steam_worker_run", JSON.stringify(args), requestId)) as SteamWorkerExit,
   steamWorkshopReadSubscriptions: async (args, requestId) =>
     JSON.parse(await transport("steam_workshop_read_subscriptions", JSON.stringify(args), requestId)) as SteamWorkshopSubscriptionsResult,
+  tableSchemas: async (args, requestId) =>
+    JSON.parse(await transport("table_schemas", JSON.stringify(args), requestId)) as TableSchemasResult,
   techBuild: async (args, requestId) =>
     JSON.parse(await transport("tech_build", JSON.stringify(args), requestId)) as TechBuildResult,
   techCatalog: async (args, requestId) =>

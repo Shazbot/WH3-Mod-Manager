@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-export-region-ownership"
+description = "Enables the app_export_region_ownership command without any pre-configured scope."
+commands.allow = ["app_export_region_ownership"]
+
+[[permission]]
+identifier = "deny-app-export-region-ownership"
+description = "Denies the app_export_region_ownership command without any pre-configured scope."
+commands.deny = ["app_export_region_ownership"]

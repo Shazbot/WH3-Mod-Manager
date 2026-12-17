@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-import-region-ownership"
+description = "Enables the app_import_region_ownership command without any pre-configured scope."
+commands.allow = ["app_import_region_ownership"]
+
+[[permission]]
+identifier = "deny-app-import-region-ownership"
+description = "Denies the app_import_region_ownership command without any pre-configured scope."
+commands.deny = ["app_import_region_ownership"]

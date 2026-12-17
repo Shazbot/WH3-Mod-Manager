@@ -60,6 +60,15 @@
     "allow-app-read-variant-mesh-definition",
     "allow-app-search-visuals-files",
     "allow-app-open-in-asset-editor",
-    "allow-app-extract-visuals-files-to-directory"
+    "allow-app-extract-visuals-files-to-directory",
+    "allow-app-get-buildings-catalog",
+    "allow-app-get-buildings-region-view",
+    "allow-app-get-buildings-cai-rows",
+    "allow-app-get-ancillaries-catalog",
+    "allow-app-get-ancillaries-detail",
+    "allow-app-get-esf-map",
+    "allow-app-export-region-ownership",
+    "allow-app-import-region-ownership",
+    "allow-app-export-campaign-save"
   ]
 }

@@ -31,7 +31,20 @@ const state = vi.hoisted(() => {
     },
   };
   const event = { sender: webContents, reply: () => undefined };
-  return { handlers, listeners, rendererListeners, sent, webContents, event, userData: "", schemaPath: "" };
+  const saveDialog = vi.fn();
+  const openDialog = vi.fn();
+  return {
+    handlers,
+    listeners,
+    rendererListeners,
+    sent,
+    webContents,
+    event,
+    saveDialog,
+    openDialog,
+    userData: "",
+    schemaPath: "",
+  };
 });
 
 vi.mock("electron", () => {
@@ -72,7 +85,7 @@ vi.mock("electron", () => {
     webUtils: stub(),
     BrowserWindow: Object.assign(stub(), { getAllWindows: () => [], getFocusedWindow: () => null }),
     clipboard: stub(),
-    dialog: stub(),
+    dialog: { showSaveDialog: state.saveDialog, showOpenDialog: state.openDialog },
     shell: stub(),
     screen: stub(),
     Menu: stub(),
@@ -189,7 +202,7 @@ afterEach(async () => {
 
 // --- The fake addon: Rust's side of the contract ---------------------------------------------------------------------
 
-type Feature = "skills" | "tech" | "unitViewer" | "buildings" | "ancillaries";
+type Feature = "skills" | "tech";
 /** What the app state holds. The fake's capture reads it at the moment of the call, like Rust's one state read. */
 interface World {
   game: string;
@@ -215,8 +228,6 @@ interface Fake {
   confirmation: number | undefined;
   /** Whether builds report `degraded`. */
   degraded: boolean;
-  /** Whether a `cacheOnly` build finds its finished model. */
-  quickReady: boolean;
   /** Runs right after the capture was taken (the same tick in which the app could switch games). */
   afterCapture?: () => void;
   /** Runs at the start of a prepare / a cache ensure, so a test can switch the game while it is awaited. */
@@ -225,28 +236,20 @@ interface Fake {
   holdFullBuild?: () => Promise<void>;
   fullBuilds: number;
   trees: number;
+  memberAnswer?: (name: string, args: Record<string, unknown>) => unknown;
 }
 
 const queryOf: Record<Feature, string> = {
   skills: "skills_tree",
   tech: "tech_node_sets",
-  unitViewer: "unit_viewer_parts",
-  buildings: "buildings_cai_rows",
-  ancillaries: "ancillaries_detail",
 };
 const cacheFolder: Record<Feature, string> = {
   skills: "skills",
   tech: "technology",
-  unitViewer: "unit-viewer",
-  buildings: "buildings",
-  ancillaries: "ancillaries",
 };
 const nativeFeature: Record<Feature, string> = {
   skills: "skills",
   tech: "tech",
-  unitViewer: "unit_viewer",
-  buildings: "buildings",
-  ancillaries: "ancillaries",
 };
 
 const requestOf = (world: World) => ({
@@ -287,7 +290,7 @@ const inputsOf = (fake: Fake, capture: Record<string, any>, cacheOnly: boolean) 
   appVersion: capture.appVersion,
 });
 
-const installFake = (options: Partial<Pick<Fake, "confirmation" | "degraded" | "quickReady">> = {}): Fake => {
+const installFake = (options: Partial<Pick<Fake, "confirmation" | "degraded">> = {}): Fake => {
   const fake: Fake = {
     world: {
       game: "wh3",
@@ -307,12 +310,13 @@ const installFake = (options: Partial<Pick<Fake, "confirmation" | "degraded" | "
     locEnsures: [],
     confirmation: options.confirmation,
     degraded: options.degraded ?? false,
-    quickReady: options.quickReady ?? false,
     fullBuilds: 0,
     trees: 0,
   };
   const command = async (name: string, argsJson: string) => {
     const args = JSON.parse(argsJson) as Record<string, any>;
+    const memberAnswer = fake.memberAnswer?.(name, args);
+    if (memberAnswer !== undefined) return JSON.stringify(memberAnswer);
     if (name === "app_feature_prepare") {
       fake.log.push(`prepare:${args.cacheOnly}`);
       fake.prepares.push({ capture: args.capture, cacheOnly: args.cacheOnly });
@@ -364,7 +368,6 @@ const installFake = (options: Partial<Pick<Fake, "confirmation" | "degraded" | "
           iconGeneration: 1,
           diplomacyIcons: [],
         });
-      if (args.cacheOnly) return fake.quickReady ? (fake.fullBuilds++, done(true)) : JSON.stringify({ ready: false });
       await fake.holdFullBuild?.();
       fake.fullBuilds++;
       return done(true);
@@ -467,24 +470,9 @@ const modOf = (dir: string, name: string, loadOrder: number) =>
   ({ name, path: path.join(dir, name), loadOrder, isEnabled: true, lastChangedLocal: loadOrder }) as Mod;
 
 interface Case {
-  feature: Exclude<Feature, "unitViewer">;
-  /** Asks for the finished model first (a `cacheOnly` build). */
-  quick: boolean;
+  feature: Feature;
 }
-const cases: Case[] = [
-  { feature: "skills", quick: false },
-  { feature: "tech", quick: false },
-  // The Unit Viewer's handle host is Rust's since T3c: these four scenarios are the `uv_tests.rs` tests
-  // `a_capture_stays_one_games_state_*`, `a_call_waiting_in_the_queue_*`, `a_disk_model_hit_*` and `a_degraded_handle_*`.
-  { feature: "buildings", quick: true },
-  { feature: "ancillaries", quick: true },
-];
-const handlerOf: Record<Exclude<Feature, "skills" | "unitViewer">, string> = {
-  tech: "getTechnologyNodeSets",
-  buildings: "getBuildingsCaiRows",
-  ancillaries: "getAncillariesDetail",
-};
-
+const cases: Case[] = [{ feature: "skills" }, { feature: "tech" }];
 /** Starts one call of a feature for `mods`. The promise settles when its backend work has finished. */
 const startFeature = (fake: Fake, c: Case, mods: Mod[], appData: typeof import("../../src/appData").default) => {
   asWritable(appData).enabledMods = mods;
@@ -493,12 +481,11 @@ const startFeature = (fake: Fake, c: Case, mods: Mod[], appData: typeof import("
     state.listeners.get("requestSkillsData")!(state.event, mods);
     return vi.waitFor(() => expect(fake.trees).toBeGreaterThanOrEqual(target), { timeout: 30_000 });
   }
-  const args = { tech: [], buildings: [mods, "chain"], ancillaries: [mods, "item"] }[c.feature];
-  return Promise.resolve(state.handlers.get(handlerOf[c.feature])!(state.event, ...args));
+  return Promise.resolve(state.handlers.get("getTechnologyNodeSets")!(state.event));
 };
 
 const withScenario = async <T>(
-  options: Partial<Pick<Fake, "confirmation" | "degraded" | "quickReady">>,
+  options: Partial<Pick<Fake, "confirmation" | "degraded">>,
   body: (fake: Fake, dir: string, appData: typeof import("../../src/appData").default) => Promise<T>,
 ): Promise<T> => {
   vi.resetModules();
@@ -533,12 +520,12 @@ describe.skipIf(!getNativeBinding())("feature inputs through Electron IPC: the a
         expect(switched).toBe(true);
         expect(fake.log.filter((entry) => entry.startsWith("capture:"))).toEqual([`capture:${c.feature}`]);
         // Every prepare of the call (the quick stage and the full one) was given the SAME capture, game A's.
-        expect(fake.prepares.length).toBe(c.quick ? 2 : 1);
+        expect(fake.prepares.length).toBe(1);
         for (const prepare of fake.prepares) {
           expect(prepare.capture).toEqual(fake.captures[0].capture);
           expect(prepare.capture.game).toBe("wh3");
         }
-        expect(fake.prepares.map((prepare) => prepare.cacheOnly)).toEqual(c.quick ? [true, false] : [false]);
+        expect(fake.prepares.map((prepare) => prepare.cacheOnly)).toEqual([false]);
         // The build arguments come from that prepare: game A's, with the mods of the call in the order the adapter sorted.
         expect(fake.builds.length).toBeGreaterThan(0);
         expect(JSON.stringify(fake.builds)).not.toMatch(GAME_B_MARKERS);
@@ -591,32 +578,20 @@ describe.skipIf(!getNativeBinding())("feature inputs through Electron IPC: the a
     },
   );
 
-  it.each(cases)(
-    "$feature: a finished model on disk and an in-memory hit on a good handle do no index work",
-    { timeout: 120_000 },
-    async (c) => {
-      await withScenario({ confirmation: 1, quickReady: true }, async (fake, dir, appData) => {
-        const mods = [modOf(dir, "original.pack", 1)];
-        await startFeature(fake, c, mods, appData);
-        if (c.quick) {
-          // A `cacheOnly` call that finds its model: no index work of any kind, not even a confirmed check.
-          expect(fake.builds.map((build) => Boolean(build.arg.cacheOnly))).toEqual([true]);
-          expect(fake.log.filter((entry) => entry === "resolve" || entry.startsWith("confirmed"))).toEqual([]);
-          expect(fake.prepares.map((prepare) => prepare.cacheOnly)).toEqual([true]);
-        } else {
-          // Skills and Technology have no cacheOnly call; this shows the log sees a build's prepare.
-          expect(fake.prepares.map((prepare) => prepare.cacheOnly)).toEqual([false]);
-        }
-        const before = [...fake.log];
-        await startFeature(fake, c, mods, appData);
-        await startFeature(fake, c, mods, appData);
-        const added = fake.log.slice(before.length);
-        expect(added.filter((entry) => entry.startsWith("prepare") || entry === "resolve")).toEqual([]);
-        expect(added.filter((entry) => entry.startsWith("confirmed"))).toEqual([]);
-        expect(fake.builds.filter((build) => !build.arg.cacheOnly)).toHaveLength(c.quick ? 0 : 1);
-      });
-    },
-  );
+  it.each(cases)("$feature: an in-memory hit on a good handle does no index work", { timeout: 120_000 }, async (c) => {
+    await withScenario({ confirmation: 1 }, async (fake, dir, appData) => {
+      const mods = [modOf(dir, "original.pack", 1)];
+      await startFeature(fake, c, mods, appData);
+      expect(fake.prepares.map((prepare) => prepare.cacheOnly)).toEqual([false]);
+      const before = [...fake.log];
+      await startFeature(fake, c, mods, appData);
+      await startFeature(fake, c, mods, appData);
+      const added = fake.log.slice(before.length);
+      expect(added.filter((entry) => entry.startsWith("prepare") || entry === "resolve")).toEqual([]);
+      expect(added.filter((entry) => entry.startsWith("confirmed"))).toEqual([]);
+      expect(fake.builds.filter((build) => !build.arg.cacheOnly)).toHaveLength(1);
+    });
+  });
 
   it.each(cases)(
     "$feature: an in-memory hit on a degraded handle only makes the cheap confirmed check, and rebuilds once a new number confirms it",
@@ -903,169 +878,96 @@ describe.skipIf(!!getNativeBinding())("without the addon", () => {
   });
 });
 
-// --- The campaign map with the real addon -------------------------------------------------------------------------
-
-/** The smallest startpos the map loader accepts as a campaign: only the identity record (a port of `test_world`). */
-const minimalStartpos = (campaign: string, map: string) => {
-  const names = ["CAMPAIGN_PREOPEN_MAP_INFO", "CAMPAIGN_STARTPOS", "REGIONS_ARRAY"];
-  const strings = [campaign, map];
-  const u32 = (value: number) => {
-    const out = Buffer.alloc(4);
-    out.writeUInt32LE(value);
-    return out;
-  };
-  const u16 = (value: number) => {
-    const out = Buffer.alloc(2);
-    out.writeUInt16LE(value);
-    return out;
-  };
-  const cauleb = (value: number) => {
-    const digits = [value % 128];
-    for (let rest = Math.floor(value / 128); rest > 0; rest = Math.floor(rest / 128))
-      digits.unshift((rest % 128) | 0x80);
-    return Buffer.from(digits);
-  };
-  const record = (name: string, body: Buffer) =>
-    Buffer.concat([Buffer.from([0xa0]), u16(names.indexOf(name)), Buffer.from([0]), cauleb(body.length), body]);
-  const ascii = (text: string) => Buffer.concat([Buffer.from([0x0f]), u32(strings.indexOf(text) + 1)]);
-  const identity = record("CAMPAIGN_PREOPEN_MAP_INFO", Buffer.concat([ascii(campaign), ascii(map)]));
-  const root = record("CAMPAIGN_STARTPOS", Buffer.concat([identity, record("REGIONS_ARRAY", Buffer.alloc(0))]));
-  return Buffer.concat([
-    u32(0xabcb),
-    u32(7),
-    u32(1234),
-    u32(16 + root.length),
-    root,
-    u16(names.length),
-    ...names.map((name) => Buffer.concat([u16(name.length), Buffer.from(name)])),
-    u32(0),
-    u32(strings.length),
-    ...strings.map((text, index) => Buffer.concat([u32(text.length), Buffer.from(text), u32(index + 1)])),
-  ]);
-};
-
-describe.skipIf(!getNativeBinding())("campaign map index confirmation through Electron IPC and the addon", () => {
-  it(
-    "reads the packs when the confirmed index file is replaced before Rust opens it, and trusts a matching file",
-    { timeout: 120_000 },
-    async () => {
-      type Replace = "none" | "otherIdentity" | "sameIdentity";
-      let replace: Replace = "none";
-      const sentPaths: Array<string | null | undefined> = [];
-      const mapResults: string[] = [];
-      vi.doMock("../../src/backend/native", async (importOriginal) => {
-        const actual = await importOriginal<typeof import("../../src/backend/native")>();
-        const { buildVanillaPackIndex, encodeVanillaPackIndex } = await import("../../src/vanillaPackIndex/format");
-        return {
-          ...actual,
-          createNativeBackend: (...params: Parameters<typeof actual.createNativeBackend>) => {
-            const backend = actual.createNativeBackend(...params);
-            return {
-              // The real addon: its own capture, resolve and confirmation (the state is booted below).
-              ...Object.fromEntries(
-                [
-                  "appCaptureFeature",
-                  "appCaptureIndexRequest",
-                  "appConfirmedIndexNumber",
-                  "appCacheGeneration",
-                  "appInvalidateCacheGeneration",
-                ].map((name) => [
-                  name,
-                  (...args: unknown[]) =>
-                    (backend as never as Record<string, (...a: unknown[]) => unknown>)[name](...args),
-                ]),
-              ),
-              commandNames: backend.commandNames.bind(backend),
-              cancel: backend.cancel.bind(backend),
-              releaseMemory: backend.releaseMemory?.bind(backend),
-              command: async (name: string, args: string, requestId: string | null) => {
-                if (name === "esf_map") {
-                  const index = (
-                    JSON.parse(args) as {
-                      build: { vanillaPackIndex: import("../../src/backend/bindings").VanillaPackIndexArg | null };
-                    }
-                  ).build.vanillaPackIndex;
-                  sentPaths.push(index?.path);
-                  if (replace !== "none" && index?.path) {
-                    // Claims the map file in a pack that has none: trusted, it changes what the plan finds.
-                    const changed = buildVanillaPackIndex(
-                      {
-                        ...index.identity,
-                        manifestSize: (index.identity.manifestSize ?? 0) + (replace === "otherIdentity" ? 1 : 0),
-                        manifestMtimeMs: index.identity.manifestMtimeMs ?? 0,
-                        packCount: index.identity.packCount ?? 0,
-                      },
-                      [{ packName: "ghost.pack", fileNames: ["campaign_maps\\wh3_main_combi\\map_data.esf"] }],
-                    );
-                    await fs.writeFile(index.path, Buffer.from(await compress(encodeVanillaPackIndex(changed))));
-                    const replacementTime = new Date(Date.now() - 60_000);
-                    await fs.utimes(index.path, replacementTime, replacementTime);
-                  }
-                }
-                try {
-                  return await backend.command(name, args, requestId);
-                } catch (error) {
-                  if (name === "esf_map") mapResults.push(error instanceof Error ? error.message : String(error));
-                  throw error;
-                }
-              },
-            };
-          },
-        };
+describe.skipIf(!getNativeBinding())("T3d feature replies through Electron IPC", () => {
+  it("uses one command for the map and Buildings members and preserves their IPC reply forms", async () => {
+    await withScenario({}, async (fake, dir) => {
+      const expected = { success: true, model: { key: "one" } };
+      const answer = vi.fn((name: string) =>
+        name === "app_get_esf_map" ? { success: false, error: "map missing" } : expected,
+      );
+      fake.memberAnswer = answer;
+      const mods = [modOf(dir, "b.pack", 2), modOf(dir, "a.pack", 1)];
+      const sentMods = mods.toReversed().map(({ path, name, humanName, loadOrder, lastChangedLocal }) => ({
+        path,
+        name,
+        humanName,
+        loadOrder,
+        lastChangedLocal,
+      }));
+      const query = { campaign: "wh3_main_combi", region: "one" };
+      await expect(state.handlers.get("getBuildingsCatalog")!(state.event, mods)).resolves.toBe(
+        JSON.stringify(expected),
+      );
+      await expect(state.handlers.get("getBuildingsRegionView")!(state.event, mods, query)).resolves.toEqual(expected);
+      await expect(state.handlers.get("getBuildingsCaiRows")!(state.event, mods, "chain")).resolves.toEqual(expected);
+      await expect(state.handlers.get("getEsfMap")!(state.event, mods, "wh3_main_combi")).resolves.toEqual({
+        success: false,
+        error: "map missing",
       });
-      const fx = await makeFixture();
-      try {
-        // The app state is Rust's: game A with its data folder, the pack names and the language.
-        const { bootRustAppState } = await import("../helpers/rustAppState");
-        await bootRustAppState({
-          userDataDir: fx.dir,
-          fields: {
-            currentGame: "wh3",
-            currentLanguage: "en",
-            gamesToGameFolderPaths: { wh3: { dataFolder: fx.dir } },
-            allVanillaPackNames: ["db.pack", "extra.pack"],
-          },
-        });
-        await fs.writeFile(path.join(fx.dir, "manifest.txt"), "db.pack\nextra.pack\n");
-        await fs.utimes(path.join(fx.dir, "manifest.txt"), new Date(0), new Date(0));
-        await writeRawPack(
-          path.join(fx.dir, "extra.pack"),
-          [{ name: "campaign_maps\\wh3_main_combi\\map_data.esf", buffer: Buffer.from("not an esf file") }],
-          metadata,
-        );
-        await fs.mkdir(path.join(fx.dir, "campaigns", "wh3_main_combi"), { recursive: true });
-        await fs.writeFile(
-          path.join(fx.dir, "campaigns", "wh3_main_combi", "startpos.esf"),
-          minimalStartpos("wh3_main_combi", "wh3_main_combi"),
-        );
-        const ask = async () => {
-          const result = await state.handlers.get("getEsfMap")!(state.event, [], "wh3_main_combi");
-          return typeof result === "string" ? result : JSON.stringify(result);
-        };
-        const indexFile = path.join(fx.dir, "vanilla-pack-index-wh3.bin");
+      expect(answer.mock.calls).toEqual([
+        ["app_get_buildings_catalog", { mods: sentMods }],
+        ["app_get_buildings_region_view", { mods: sentMods, query }],
+        ["app_get_buildings_cai_rows", { mods: sentMods, chainKey: "chain" }],
+        ["app_get_esf_map", { mods: sentMods, campaign: "wh3_main_combi" }],
+      ]);
+    });
+  });
 
-        const confirmed = await ask();
-        // The packs hold a map file that is not an ESF: this failure is what a read of the packs gives.
-        expect(confirmed).toContain("Invalid ESF file");
-        expect(confirmed).not.toContain("ghost.pack");
-        expect(sentPaths).toEqual([indexFile]);
+  it("adds the Electron-only Skills tooltips to a native ancillary detail", async () => {
+    await withScenario({ confirmation: 1 }, async (fake) => {
+      const detail = { effects: [{ effectKey: "effect" }] };
+      const rowIssues = [{ rowId: "row" }];
+      const tooltips = { byEffect: { effect: [] }, abilityData: {} };
+      const answer = vi.fn((name: string) => {
+        if (name === "app_get_ancillaries_detail") return { success: true, detail, rowIssues };
+        if (name === "ancillary_ability_tooltips") return tooltips;
+      });
+      fake.memberAnswer = answer;
+      await expect(state.handlers.get("getAncillariesDetail")!(state.event, [], "item")).resolves.toEqual({
+        success: true,
+        detail: { ...detail, abilityTooltips: tooltips },
+        rowIssues,
+      });
+      expect(answer).toHaveBeenCalledWith(
+        "ancillary_ability_tooltips",
+        expect.objectContaining({ effectKeys: ["effect"] }),
+      );
+    });
+  });
 
-        replace = "otherIdentity";
-        const rejected = await ask();
-        expect(sentPaths).toEqual([indexFile, indexFile]);
-        // Rust did not trust the replaced file: the same packs were read, so the same failure.
-        expect(rejected).toBe(confirmed);
-
-        replace = "sameIdentity";
-        const trusted = await ask();
-        expect(sentPaths).toHaveLength(3);
-        // Control: a file that matches the identity IS trusted, and what it claims changes the answer.
-        expect(trusted).not.toBe(confirmed);
-        expect(JSON.stringify(mapResults) + trusted).toContain("ghost");
-      } finally {
-        await cleanup(fx.dir);
-        vi.doUnmock("../../src/backend/native");
-      }
-    },
-  );
+  it("keeps the path picker in Electron and delegates the campaign file operations", async () => {
+    await withScenario({}, async (fake) => {
+      const answer = vi.fn((name: string) => {
+        if (name === "app_map_dialog_game_path") return "game";
+        if (name === "app_prepare_campaign_save_export") return { success: true, defaultPath: "copy.save" };
+        return { success: true };
+      });
+      fake.memberAnswer = answer;
+      state.saveDialog.mockReset().mockResolvedValue({ canceled: false, filePath: "selected" });
+      state.openDialog.mockReset().mockResolvedValue({ canceled: false, filePaths: ["picked.save"] });
+      await expect(state.handlers.get("exportRegionOwnership")!(state.event, "{}", "")).resolves.toEqual({
+        success: true,
+      });
+      expect(state.saveDialog).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ defaultPath: path.join("game", "map.json") }),
+      );
+      await expect(state.handlers.get("importRegionOwnership")!(state.event)).resolves.toEqual({ success: true });
+      await expect(state.handlers.get("importRegionOwnership")!(state.event, "named.save")).resolves.toEqual({
+        success: true,
+      });
+      await expect(
+        state.handlers.get("exportCampaignSave")!(state.event, "source.save", { actions: [] }),
+      ).resolves.toEqual({ success: true });
+      expect(answer.mock.calls).toEqual([
+        ["app_map_dialog_game_path", {}],
+        ["app_write_region_ownership", { path: "selected", json: "{}" }],
+        ["app_map_dialog_game_path", {}],
+        ["app_read_region_ownership_file", { path: "picked.save" }],
+        ["app_read_region_ownership_save", { name: "named.save" }],
+        ["app_prepare_campaign_save_export", { sourcePath: "source.save" }],
+        ["app_write_campaign_save", { sourcePath: "source.save", outputPath: "selected", editsJson: '{"actions":[]}' }],
+      ]);
+    });
+  });
 });

@@ -1,7 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { ANCILLARIES_TABLE_NAMES } from "../src/backend/ancillaries";
 import { SKILLS_TABLE_NAMES } from "../src/backend/skills";
 import { TECH_TABLE_NAMES } from "../src/backend/tech";
 import { BUILDINGS_TABLES } from "../src/buildingsData/data";
@@ -61,6 +60,18 @@ const UNIT_VIEWER_TABLE_NAMES: readonly string[] = [
   "warscape_animated_lod_tables",
   "land_units_to_battle_personalities_junctions_tables",
   "battle_personalities_tables",
+];
+
+/** The former TypeScript Ancillaries table list, pinned across the T3d move. */
+const ANCILLARIES_TABLE_NAMES: readonly string[] = [
+  "ancillaries_tables",
+  "ancillary_info_tables",
+  "ancillary_types_tables",
+  "ancillary_uniqueness_groupings_tables",
+  "ancillaries_categories_tables",
+  "ancillaries_subcategories_tables",
+  "ancillary_to_effects_tables",
+  "effects_tables",
 ];
 
 const rustList = (source: string, name: string): string[] => {

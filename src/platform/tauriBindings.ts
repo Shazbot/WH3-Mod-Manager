@@ -116,6 +116,24 @@ export const commands = {
 	appOpenInAssetEditor: (sessionId: string, packInternalPath: string, mode: string, preferredPackPath: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_open_in_asset_editor", { sessionId, packInternalPath, mode, preferredPackPath }, options),
 	/**  `extractVisualsFilesToDirectory` (the folder was picked by `selectDirectory`). */
 	appExtractVisualsFilesToDirectory: (args: ExtractArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_extract_visuals_files_to_directory", { args }, options),
+	/**  `getBuildingsCatalog`. */
+	appGetBuildingsCatalog: (args: AppBuildingsCatalogArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_buildings_catalog", { args }, options),
+	/**  `getBuildingsRegionView`. */
+	appGetBuildingsRegionView: (args: AppBuildingsRegionArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_buildings_region_view", { args }, options),
+	/**  `getBuildingsCaiRows`. */
+	appGetBuildingsCaiRows: (args: AppBuildingsCaiArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_buildings_cai_rows", { args }, options),
+	/**  `getAncillariesCatalog`. */
+	appGetAncillariesCatalog: (args: AppAncillariesCatalogArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_ancillaries_catalog", { args }, options),
+	/**  `getAncillariesDetail`. */
+	appGetAncillariesDetail: (args: AppAncillariesDetailArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_ancillaries_detail", { args }, options),
+	/**  `getEsfMap`. */
+	appGetEsfMap: (mods: ModArg_Deserialize[], campaign: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_get_esf_map", { mods, campaign }, options),
+	/**  Pick the destination for a region ownership JSON file, then write it through the shared backend. */
+	appExportRegionOwnership: (json: string, suggestedName: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_export_region_ownership", { json, suggestedName }, options),
+	/**  Import a named save directly, or let the user pick JSON, a save or an ESF file. */
+	appImportRegionOwnership: (saveName: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_import_region_ownership", { saveName }, options),
+	/**  Pick where to export a copy of the active save with the map edits applied. */
+	appExportCampaignSave: (sourcePath: string, editsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_export_campaign_save", { sourcePath, editsJson }, options),
 	/**  Smoke only: makes the backend emit one `smoke_pong` event through the Tauri `EventSink`. */
 	smokePing: (options?: InvokeOptions) => __TAURI_INVOKE<null>("smoke_ping", undefined, options),
 	/**  Smoke only: writes the result file and exits (0 when the report shows every step done). */
@@ -123,12 +141,123 @@ export const commands = {
 };
 
 /* Types */
+/**  One pending row (`AncillariesNewRow`). */
+export type AncillariesPendingRow = AncillariesPendingRow_Serialize | AncillariesPendingRow_Deserialize;
+
+/**  One pending row (`AncillariesNewRow`). */
+export type AncillariesPendingRow_Deserialize = {
+	id: string,
+	/**  Column to value, in the order the caller wrote them. */
+	values: { [key in string]: string },
+	/**  `newAncillary`, `editAncillary`, ...; only `editAncillary` matters (no "overrides existing" issue). */
+	origin?: string | null,
+};
+
+/**  One pending row (`AncillariesNewRow`). */
+export type AncillariesPendingRow_Serialize = {
+	id: string,
+	/**  Column to value, in the order the caller wrote them. */
+	values: { [key in string]: string },
+	/**  `newAncillary`, `editAncillary`, ...; only `editAncillary` matters (no "overrides existing" issue). */
+	origin?: string,
+};
+
+export type AppAncillariesCatalogArgs = AppAncillariesCatalogArgs_Serialize | AppAncillariesCatalogArgs_Deserialize;
+
+export type AppAncillariesCatalogArgs_Deserialize = {
+	mods: ModArg_Deserialize[],
+	pendingRows?: { [key in string]: AncillariesPendingRow_Deserialize[] } | null,
+};
+
+export type AppAncillariesCatalogArgs_Serialize = {
+	mods: ModArg_Serialize[],
+	pendingRows?: { [key in string]: AncillariesPendingRow_Serialize[] } | null,
+};
+
+export type AppAncillariesDetailArgs = AppAncillariesDetailArgs_Serialize | AppAncillariesDetailArgs_Deserialize;
+
+export type AppAncillariesDetailArgs_Deserialize = {
+	mods: ModArg_Deserialize[],
+	key: string,
+	pendingRows?: { [key in string]: AncillariesPendingRow_Deserialize[] } | null,
+};
+
+export type AppAncillariesDetailArgs_Serialize = {
+	mods: ModArg_Serialize[],
+	key: string,
+	pendingRows?: { [key in string]: AncillariesPendingRow_Serialize[] } | null,
+};
+
+export type AppBuildingsCaiArgs = AppBuildingsCaiArgs_Serialize | AppBuildingsCaiArgs_Deserialize;
+
+export type AppBuildingsCaiArgs_Deserialize = {
+	mods: ModArg_Deserialize[],
+	chainKey: string,
+	pendingRows?: { [key in string]: BuildingsPendingRow_Deserialize[] } | null,
+};
+
+export type AppBuildingsCaiArgs_Serialize = {
+	mods: ModArg_Serialize[],
+	chainKey: string,
+	pendingRows?: { [key in string]: BuildingsPendingRow_Serialize[] } | null,
+};
+
+/**  The pending rows travel as the engines' ordered `JsObject`s: the table order decides the order of the row issues. */
+export type AppBuildingsCatalogArgs = AppBuildingsCatalogArgs_Serialize | AppBuildingsCatalogArgs_Deserialize;
+
+/**  The pending rows travel as the engines' ordered `JsObject`s: the table order decides the order of the row issues. */
+export type AppBuildingsCatalogArgs_Deserialize = {
+	mods: ModArg_Deserialize[],
+	pendingRows?: { [key in string]: BuildingsPendingRow_Deserialize[] } | null,
+};
+
+/**  The pending rows travel as the engines' ordered `JsObject`s: the table order decides the order of the row issues. */
+export type AppBuildingsCatalogArgs_Serialize = {
+	mods: ModArg_Serialize[],
+	pendingRows?: { [key in string]: BuildingsPendingRow_Serialize[] } | null,
+};
+
+export type AppBuildingsRegionArgs = AppBuildingsRegionArgs_Serialize | AppBuildingsRegionArgs_Deserialize;
+
+export type AppBuildingsRegionArgs_Deserialize = {
+	mods: ModArg_Deserialize[],
+	query: unknown,
+	pendingRows?: { [key in string]: BuildingsPendingRow_Deserialize[] } | null,
+};
+
+export type AppBuildingsRegionArgs_Serialize = {
+	mods: ModArg_Serialize[],
+	query: unknown,
+	pendingRows?: { [key in string]: BuildingsPendingRow_Serialize[] } | null,
+};
+
 export type AppInfo = {
 	version: string,
 	isDev: boolean,
 	platform: string,
 	/**  True when the process was started with `WHMM_TAURI_SMOKE` (the shim then reports to `smoke_report`). */
 	smoke: boolean,
+};
+
+/**  One pending row (`BuildingsNewRow` without its table and group). */
+export type BuildingsPendingRow = BuildingsPendingRow_Serialize | BuildingsPendingRow_Deserialize;
+
+/**  One pending row (`BuildingsNewRow` without its table and group). */
+export type BuildingsPendingRow_Deserialize = {
+	id: string,
+	/**  Column to value, in the order the caller wrote them. */
+	values: { [key in string]: string },
+	/**  `addBuilding`, `shiftBuildingLevel`, `moveBuilding`, ...; the two moves skip the "overrides existing" issue. */
+	origin?: string | null,
+};
+
+/**  One pending row (`BuildingsNewRow` without its table and group). */
+export type BuildingsPendingRow_Serialize = {
+	id: string,
+	/**  Column to value, in the order the caller wrote them. */
+	values: { [key in string]: string },
+	/**  `addBuilding`, `shiftBuildingLevel`, `moveBuilding`, ...; the two moves skip the "overrides existing" issue. */
+	origin?: string,
 };
 
 /**  `exportCompatReport`'s answer (`{ success, savedPath? | canceled? | error? }`). */

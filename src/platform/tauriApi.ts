@@ -11,6 +11,13 @@ import type { WhmmApi, WhmmApiMember } from "./apiContract";
 import debounce from "just-debounce-it";
 import { serializeModNames, serializeSharedModList } from "../sharedModList";
 import { toSortedModArgs } from "../featureModArgs";
+import { toBuildingsPendingRows, toAncillariesPendingRows } from "../featurePendingRows";
+import type { BuildingsRegionQuery } from "../buildingsData/types";
+import type { BuildingsEditState } from "../buildingsData/edits";
+import type { AncillariesEditState } from "../ancillariesData/edits";
+import { campaignEditsToJson } from "../esfMap/campaignEdits";
+import type { CampaignSaveEdits } from "../esfMap/campaignSaveTypes";
+import type { commands as generatedCommands } from "./tauriBindings";
 import type { ModArg } from "../backend/bindings";
 import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "../gameLogIpc";
 
@@ -87,7 +94,18 @@ export const WINDOW_CHANNEL_MEMBERS = {
 } as const satisfies Partial<Record<WhmmApiMember, string>>;
 
 /** The Rust commands the Tauri build calls for the ported members (`tauriBindings.ts` has them all). */
-export interface TauriAppCommands {
+export interface TauriAppCommands extends Pick<
+  typeof generatedCommands,
+  | "appGetBuildingsCatalog"
+  | "appGetBuildingsRegionView"
+  | "appGetBuildingsCaiRows"
+  | "appGetAncillariesCatalog"
+  | "appGetAncillariesDetail"
+  | "appGetEsfMap"
+  | "appExportRegionOwnership"
+  | "appImportRegionOwnership"
+  | "appExportCampaignSave"
+> {
   appSendApiExists(): Promise<unknown>;
   appOpenPath(path: string, reveal: boolean): Promise<unknown>;
   appCopyText(text: string): Promise<unknown>;
@@ -474,6 +492,57 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
           return { ...logFailure(error), writtenCount: 0, skipped: [] } as PackExportResult;
         }
       },
+    ),
+    getBuildingsCatalog: invoke("getBuildingsCatalog", (commands, mods: Mod[], pendingEdits?: BuildingsEditState) =>
+      parseMember(() =>
+        commands.appGetBuildingsCatalog({ mods: toSortedModArgs(mods), pendingRows: toBuildingsPendingRows(pendingEdits) ?? null }),
+      ),
+    ),
+    getBuildingsRegionView: invoke(
+      "getBuildingsRegionView",
+      (commands, mods: Mod[], query: BuildingsRegionQuery, pendingEdits?: BuildingsEditState) =>
+        parseMember(() =>
+          commands.appGetBuildingsRegionView({ mods: toSortedModArgs(mods), query, pendingRows: toBuildingsPendingRows(pendingEdits) ?? null }),
+        ),
+    ),
+    getBuildingsCaiRows: invoke(
+      "getBuildingsCaiRows",
+      (commands, mods: Mod[], chainKey: string, pendingEdits?: BuildingsEditState) =>
+        parseMember(() =>
+          commands.appGetBuildingsCaiRows({ mods: toSortedModArgs(mods), chainKey, pendingRows: toBuildingsPendingRows(pendingEdits) ?? null }),
+        ),
+    ),
+    getAncillariesCatalog: invoke(
+      "getAncillariesCatalog",
+      (commands, mods: Mod[], pendingEdits?: AncillariesEditState) =>
+        parseMember(() =>
+          commands.appGetAncillariesCatalog({ mods: toSortedModArgs(mods), pendingRows: toAncillariesPendingRows(pendingEdits) ?? null }),
+        ),
+    ),
+    getAncillariesDetail: invoke(
+      "getAncillariesDetail",
+      (commands, mods: Mod[], key: string, pendingEdits?: AncillariesEditState) =>
+        parseMember(() =>
+          commands.appGetAncillariesDetail({ mods: toSortedModArgs(mods), key, pendingRows: toAncillariesPendingRows(pendingEdits) ?? null }),
+        ),
+    ),
+    getEsfMap: invoke("getEsfMap", (commands, mods: Mod[], campaign?: string) =>
+      parseMember(() => commands.appGetEsfMap(toSortedModArgs(mods), campaign ?? null)),
+    ),
+    onBuildingsDataRebuild: (callback: Parameters<WhmmApi["onBuildingsDataRebuild"]>[0]) =>
+      subscribeChannel("onBuildingsDataRebuild", "buildingsDataRebuild", (payload) =>
+        callback(placeholderIpcEvent, payload as boolean),
+      ),
+    exportRegionOwnership: invoke("exportRegionOwnership", (commands, json: string, suggestedName: string) =>
+      parseMember(() => commands.appExportRegionOwnership(json, suggestedName)),
+    ),
+    importRegionOwnership: invoke("importRegionOwnership", (commands, saveName?: string) =>
+      parseMember(() => commands.appImportRegionOwnership(saveName ?? null)),
+    ),
+    exportCampaignSave: invoke(
+      "exportCampaignSave",
+      (commands, sourcePath: string, edits: Parameters<WhmmApi["exportCampaignSave"]>[1]) =>
+        parseMember(() => commands.appExportCampaignSave(sourcePath, campaignEditsToJson(edits as CampaignSaveEdits))),
     ),
     onBackendEvent: (callback: (name: string, payloadJson: string) => void) => {
       const off = deps.subscribeBackendEvents(callback);

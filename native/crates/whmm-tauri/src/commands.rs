@@ -431,6 +431,69 @@ pub async fn app_extract_visuals_files_to_directory(backend: Backends<'_>, args:
     Ok(backend.app().visuals_extract_text(args).await)
 }
 
+// ---- Buildings, Ancillaries and campaign map (T3d) ----
+
+/// `getBuildingsCatalog`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_buildings_catalog(
+    backend: Backends<'_>,
+    args: whmm_backend::app::feature::AppBuildingsCatalogArgs,
+) -> Result<String, String> {
+    Ok(backend.app().buildings_catalog_text(args.mods, args.pending_rows).await)
+}
+
+/// `getBuildingsRegionView`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_buildings_region_view(
+    backend: Backends<'_>,
+    args: whmm_backend::app::feature::AppBuildingsRegionArgs,
+) -> Result<String, String> {
+    Ok(backend.app().buildings_region_view_text(args.mods, args.query, args.pending_rows).await)
+}
+
+/// `getBuildingsCaiRows`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_buildings_cai_rows(
+    backend: Backends<'_>,
+    args: whmm_backend::app::feature::AppBuildingsCaiArgs,
+) -> Result<String, String> {
+    Ok(backend.app().buildings_cai_rows_text(args.mods, &args.chain_key, args.pending_rows).await)
+}
+
+/// `getAncillariesCatalog`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_ancillaries_catalog(
+    backend: Backends<'_>,
+    args: whmm_backend::app::feature::AppAncillariesCatalogArgs,
+) -> Result<String, String> {
+    Ok(backend.app().ancillaries_catalog_text(args.mods, args.pending_rows).await)
+}
+
+/// `getAncillariesDetail`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_ancillaries_detail(
+    backend: Backends<'_>,
+    args: whmm_backend::app::feature::AppAncillariesDetailArgs,
+) -> Result<String, String> {
+    Ok(backend.app().ancillaries_detail_text(args.mods, &args.key, args.pending_rows).await)
+}
+
+/// `getEsfMap`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_esf_map(
+    backend: Backends<'_>,
+    mods: Vec<whmm_backend::app::feature::ModArg>,
+    campaign: Option<String>,
+) -> Result<String, String> {
+    Ok(backend.app().esf_map_text(mods, campaign).await)
+}
+
 /// Process-wide smoke state. `path` is the `WHMM_TAURI_SMOKE` result file.
 pub struct SmokeState {
     path: Option<PathBuf>,

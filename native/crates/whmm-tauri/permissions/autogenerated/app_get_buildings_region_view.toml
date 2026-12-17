@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-get-buildings-region-view"
+description = "Enables the app_get_buildings_region_view command without any pre-configured scope."
+commands.allow = ["app_get_buildings_region_view"]
+
+[[permission]]
+identifier = "deny-app-get-buildings-region-view"
+description = "Denies the app_get_buildings_region_view command without any pre-configured scope."
+commands.deny = ["app_get_buildings_region_view"]

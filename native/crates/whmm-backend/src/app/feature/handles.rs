@@ -107,6 +107,15 @@ impl<H: FeatureHandle> HandleHost<H> {
         lock(&self.slot).current.clone()
     }
 
+    /// Stores a handle without a build (tests of the code that only reads the current handle).
+    #[cfg(test)]
+    pub(crate) fn set_for_test(&self, handle: H) {
+        let mut slot = lock(&self.slot);
+        slot.next_serial += 1;
+        let serial = slot.next_serial;
+        slot.current = Some(Stored { serial, handle });
+    }
+
     /// Drops the handle (a game switch).
     pub(crate) fn clear(&self) {
         let epoch = {
