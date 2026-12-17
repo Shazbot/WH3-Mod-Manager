@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Instant;
+use std::time::{Instant, SystemTime};
 
 use serde::{Deserialize, Serialize};
 use whmm_core::json::{Json, JsonObject};
@@ -76,7 +76,11 @@ impl AppStateDelta {
             Some(Json::Num(version)) => *version as u64,
             _ => return Err("delta without a version".into()),
         };
-        let changes = json.get("changes").and_then(Json::as_obj).cloned().ok_or("delta without changes")?;
+        let changes = json
+            .get("changes")
+            .and_then(Json::as_obj)
+            .cloned()
+            .ok_or("delta without changes")?;
         Ok(Self { version, changes })
     }
 }
@@ -137,7 +141,12 @@ impl Txn<'_> {
     }
 
     pub(crate) fn get_str(&self, key: &str) -> String {
-        self.inner.fields.get(key).and_then(Json::as_str).unwrap_or_default().to_owned()
+        self.inner
+            .fields
+            .get(key)
+            .and_then(Json::as_str)
+            .unwrap_or_default()
+            .to_owned()
     }
 
     pub(crate) fn get_bool(&self, key: &str) -> bool {
@@ -153,7 +162,12 @@ impl Txn<'_> {
     }
 
     /// Queues `channel` for a window (no readiness gate: the secondary windows say hello on their own).
-    pub(crate) fn send_window<T: Serialize>(&mut self, target: WindowTarget, channel: &str, payload: &T) {
+    pub(crate) fn send_window<T: Serialize>(
+        &mut self,
+        target: WindowTarget,
+        channel: &str,
+        payload: &T,
+    ) {
         if let Ok(json) = serde_json::to_string(payload) {
             self.windows.push((target, channel.to_owned(), json));
         }
@@ -187,10 +201,20 @@ pub(crate) struct AppState {
     pub(crate) scan_done: tokio::sync::Notify,
     /// Workshop metadata waiting to be sent (`setModData` is debounced): the queue and the number of the last addition.
     pub(crate) mod_data: Mutex<(Vec<Json>, u64)>,
+    /// Viewer window lifetime and tab state are process-wide so either shell adapter can replay them after reload.
+    pub(crate) viewer: Mutex<super::ViewerSession>,
+    /// Exact identities of recent app writes, consumed by the corresponding filesystem event only.
+    programmatic_pack_writes: Mutex<HashMap<String, (u64, Option<SystemTime>)>>,
 }
 
 /// The mirrored fields the control server's snapshot is built from.
-const CONTROL_FIELDS: [&str; 5] = ["currentGame", "gamesToGameFolderPaths", "isAppControlEnabled", "isWH3Running", "enabledMods"];
+const CONTROL_FIELDS: [&str; 5] = [
+    "currentGame",
+    "gamesToGameFolderPaths",
+    "isAppControlEnabled",
+    "isWH3Running",
+    "enabledMods",
+];
 
 fn initial_fields() -> JsonObject {
     let mut folder_paths = JsonObject::new();
@@ -290,6 +314,8 @@ impl AppState {
             esf_requests: Default::default(),
             scan_done: Default::default(),
             mod_data: Mutex::new((Vec::new(), 0)),
+            viewer: Mutex::new(super::ViewerSession::default()),
+            programmatic_pack_writes: Mutex::new(HashMap::new()),
         }
     }
 
@@ -300,10 +326,50 @@ impl AppState {
         }
     }
 
+    /// Record the exact file identity produced by a successful pack writer.
+    pub(crate) fn note_programmatic_pack_write(&self, path: &str) {
+        if self.hooks.is_enabled() {
+            return;
+        }
+        let Ok(metadata) = std::fs::symlink_metadata(path) else {
+            return;
+        };
+        self.programmatic_pack_writes
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(
+                super::scan::pack_path_key(path),
+                (metadata.len(), metadata.modified().ok()),
+            );
+    }
+
+    /// Consume a write stamp only if the filesystem event still describes that exact write. A later external edit
+    /// therefore remains visible even when the app previously wrote the same path.
+    pub(crate) fn take_matching_programmatic_pack_write(&self, path: &str) -> bool {
+        let key = super::scan::pack_path_key(path);
+        let expected = self
+            .programmatic_pack_writes
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(&key);
+        let Some(expected) = expected else {
+            return false;
+        };
+        std::fs::symlink_metadata(path)
+            .is_ok_and(|metadata| (metadata.len(), metadata.modified().ok()) == expected)
+    }
+
     /// Rebuilds the control snapshot from the mirrored fields (everything `status` reports except `ready`).
     fn refresh_control(&self, inner: &Inner) {
-        let Some(hub) = self.control.get() else { return };
-        let game = inner.fields.get("currentGame").and_then(Json::as_str).unwrap_or_default().to_owned();
+        let Some(hub) = self.control.get() else {
+            return;
+        };
+        let game = inner
+            .fields
+            .get("currentGame")
+            .and_then(Json::as_str)
+            .unwrap_or_default()
+            .to_owned();
         let game_path = inner
             .fields
             .get("gamesToGameFolderPaths")
@@ -313,10 +379,19 @@ impl AppState {
             .filter(|path| !path.is_empty())
             .map(std::path::PathBuf::from);
         hub.apply_app_fields(crate::app_control::hub::AppState {
-            app_version: inner.facts.as_ref().map(|facts| facts.app_version.clone()).unwrap_or_default(),
+            app_version: inner
+                .facts
+                .as_ref()
+                .map(|facts| facts.app_version.clone())
+                .unwrap_or_default(),
             ready: false,
-            control_enabled: matches!(inner.fields.get("isAppControlEnabled"), Some(Json::Bool(true))),
-            process_name: super::games::process_name(&game).unwrap_or_default().to_owned(),
+            control_enabled: matches!(
+                inner.fields.get("isAppControlEnabled"),
+                Some(Json::Bool(true))
+            ),
+            process_name: super::games::process_name(&game)
+                .unwrap_or_default()
+                .to_owned(),
             game,
             game_path,
             is_game_running: matches!(inner.fields.get("isWH3Running"), Some(Json::Bool(true))),
@@ -328,15 +403,23 @@ impl AppState {
     }
 
     pub(crate) fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.inner
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// Runs `f` under the lock; emits the delta and the queued window events before unlocking.
     pub(crate) fn txn<R>(&self, f: impl FnOnce(&mut Txn<'_>) -> R) -> R {
         let mut guard = self.lock();
-        let mut txn = Txn { inner: &mut guard, changes: JsonObject::new(), windows: Vec::new() };
+        let mut txn = Txn {
+            inner: &mut guard,
+            changes: JsonObject::new(),
+            windows: Vec::new(),
+        };
         let result = f(&mut txn);
-        let Txn { changes, windows, .. } = txn;
+        let Txn {
+            changes, windows, ..
+        } = txn;
         if !changes.is_empty() {
             guard.version += 1;
             let version = guard.version;
@@ -346,7 +429,8 @@ impl AppState {
             if CONTROL_FIELDS.iter().any(|key| changes.contains_key(key)) {
                 self.refresh_control(&guard);
             }
-            self.sink.emit_state_delta(AppStateDelta { version, changes }.to_json_string());
+            self.sink
+                .emit_state_delta(AppStateDelta { version, changes }.to_json_string());
         }
         for (target, channel, json) in windows {
             self.sink.emit_window(target, &channel, json);
@@ -360,7 +444,10 @@ impl AppState {
     }
 
     fn snapshot_of(inner: &Inner) -> AppStateDelta {
-        AppStateDelta { version: inner.version, changes: inner.fields.clone() }
+        AppStateDelta {
+            version: inner.version,
+            changes: inner.fields.clone(),
+        }
     }
 
     /// Every mirrored field with the current version (the init snapshot).
@@ -379,7 +466,10 @@ impl AppState {
                 changes.insert(key.clone(), value.clone());
             }
         }
-        AppStateDelta { version: inner.version, changes }
+        AppStateDelta {
+            version: inner.version,
+            changes,
+        }
     }
 
     pub(crate) fn log(&self) -> Option<&Arc<AppLog>> {
@@ -393,7 +483,8 @@ impl AppState {
     /// Records `facts`, detects admin and symlink rights, opens the log file and returns the full snapshot. Once per process.
     pub(crate) fn init(&self, facts: PlatformFacts) -> Result<AppStateDelta, CommandError> {
         let is_admin = platform::is_admin();
-        let can_symlink = platform::can_create_symbolic_links(is_admin, platform::developer_mode_enabled);
+        let can_symlink =
+            platform::can_create_symbolic_links(is_admin, platform::developer_mode_enabled);
         self.init_with(facts, is_admin, can_symlink)
     }
 
@@ -405,19 +496,45 @@ impl AppState {
     ) -> Result<AppStateDelta, CommandError> {
         let mut guard = self.lock();
         if guard.facts.is_some() {
-            return Err(CommandError::invalid_args("The app state is already initialised"));
+            return Err(CommandError::invalid_args(
+                "The app state is already initialised",
+            ));
         }
-        let max_size = if facts.is_dev { DEV_MAX_SIZE } else { DEFAULT_MAX_SIZE };
+        let max_size = if facts.is_dev {
+            DEV_MAX_SIZE
+        } else {
+            DEFAULT_MAX_SIZE
+        };
         match AppLog::open(std::path::Path::new(&facts.user_data_dir), max_size) {
             Ok(log) => {
                 let _ = self.log.set(Arc::new(log));
             }
-            Err(error) => eprintln!("whmm: the log file could not be opened under {}: {error}", facts.user_data_dir),
+            Err(error) => eprintln!(
+                "whmm: the log file could not be opened under {}: {error}",
+                facts.user_data_dir
+            ),
         }
-        let language = super::lang::default_language(facts.os_locale.clone().or_else(platform::os_locale).as_deref());
-        guard.fields.insert("startArgs", Json::Arr(facts.start_args.iter().map(|arg| Json::from(arg.as_str())).collect()));
+        let language = super::lang::default_language(
+            facts
+                .os_locale
+                .clone()
+                .or_else(platform::os_locale)
+                .as_deref(),
+        );
+        guard.fields.insert(
+            "startArgs",
+            Json::Arr(
+                facts
+                    .start_args
+                    .iter()
+                    .map(|arg| Json::from(arg.as_str()))
+                    .collect(),
+            ),
+        );
         guard.fields.insert("isAdmin", is_admin.into());
-        guard.fields.insert("canCreateSymbolicLinks", can_symlink.into());
+        guard
+            .fields
+            .insert("canCreateSymbolicLinks", can_symlink.into());
         guard.fields.insert("currentLanguage", language.into());
         self.hooks.set_enabled(facts.external_hooks);
         whmm_features::asset_url::set_base(&facts.asset_url_base);
@@ -437,7 +554,11 @@ impl AppState {
 
     /// Test seam (`app_test_boot`, only with `WHMM_TEST_STATE=1`): initialises the state if nobody did, with hooks on and the
     /// main window ready, then sets the given mirrored fields. Returns every field with the current version.
-    pub(crate) fn test_boot(&self, user_data_dir: &str, fields: &JsonObject) -> Result<AppStateDelta, CommandError> {
+    pub(crate) fn test_boot(
+        &self,
+        user_data_dir: &str,
+        fields: &JsonObject,
+    ) -> Result<AppStateDelta, CommandError> {
         if self.facts().is_none() {
             let mut facts = PlatformFacts {
                 is_dev: false,
@@ -473,8 +594,15 @@ impl AppState {
                 } else if tx.inner.fields.contains_key(key) {
                     if key == "allVanillaPackNames" {
                         // The scan keeps the names beside the field; the feature capture reads them from there.
-                        tx.inner.all_vanilla_pack_names =
-                            value.as_arr().map(|names| names.iter().filter_map(|name| name.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+                        tx.inner.all_vanilla_pack_names = value
+                            .as_arr()
+                            .map(|names| {
+                                names
+                                    .iter()
+                                    .filter_map(|name| name.as_str().map(str::to_owned))
+                                    .collect()
+                            })
+                            .unwrap_or_default();
                     }
                     tx.set(key, value.clone());
                 }
@@ -504,23 +632,35 @@ impl AppState {
         if self.mounted.swap(true, Ordering::SeqCst) {
             return;
         }
-        let elapsed = self.started.get().map(|at| at.elapsed().as_millis()).unwrap_or(0);
+        let elapsed = self
+            .started
+            .get()
+            .map(|at| at.elapsed().as_millis())
+            .unwrap_or(0);
         if let Some(log) = self.log() {
-            log.write_now("info", &format!("[startup] Main renderer React mounted after {elapsed}ms"));
+            log.write_now(
+                "info",
+                &format!("[startup] Main renderer React mounted after {elapsed}ms"),
+            );
         }
     }
 
     /// `sendApiExists`: the renderer's listeners exist. Sends the start-up facts. The first call also starts the game poll.
     pub(crate) fn send_api_exists(&self) -> Result<(), CommandError> {
         let Some(facts) = self.facts() else {
-            return Err(CommandError::internal("The app state was not initialised before sendApiExists"));
+            return Err(CommandError::internal(
+                "The app state was not initialised before sendApiExists",
+            ));
         };
         // The renderer starts over with an empty customizable mods map.
         self.customizable.forget_sent();
         self.txn(|tx| {
             tx.inner.main_ready = true;
             let start_args = tx.get("startArgs").cloned().unwrap_or(Json::Arr(vec![]));
-            let (is_admin, can_symlink) = (tx.get_bool("isAdmin"), tx.get_bool("canCreateSymbolicLinks"));
+            let (is_admin, can_symlink) = (
+                tx.get_bool("isAdmin"),
+                tx.get_bool("canCreateSymbolicLinks"),
+            );
             let skills = skills_view_options(tx);
             tx.send_main("handleLog", &"API now exists");
             tx.send_main("setIsDev", &facts.is_dev);
@@ -538,7 +678,14 @@ impl AppState {
     }
 
     pub(crate) fn current_game(&self) -> String {
-        self.read(|inner| inner.fields.get("currentGame").and_then(Json::as_str).unwrap_or("wh3").to_owned())
+        self.read(|inner| {
+            inner
+                .fields
+                .get("currentGame")
+                .and_then(Json::as_str)
+                .unwrap_or("wh3")
+                .to_owned()
+        })
     }
 
     /// Records whether the game runs. A change is mirrored and sent to the main window; returns whether it changed.
@@ -599,13 +746,23 @@ pub(crate) mod test_support {
 
     impl EventSink for Recorder {
         fn emit(&self, name: &str, json: String) {
-            self.0.lock().unwrap().push(("event".into(), name.into(), json));
+            self.0
+                .lock()
+                .unwrap()
+                .push(("event".into(), name.into(), json));
         }
         fn emit_window(&self, target: WindowTarget, channel: &str, json: String) {
-            self.0.lock().unwrap().push((format!("window:{}", target.as_str()), channel.into(), json));
+            self.0.lock().unwrap().push((
+                format!("window:{}", target.as_str()),
+                channel.into(),
+                json,
+            ));
         }
         fn emit_state_delta(&self, json: String) {
-            self.0.lock().unwrap().push(("delta".into(), String::new(), json));
+            self.0
+                .lock()
+                .unwrap()
+                .push(("delta".into(), String::new(), json));
         }
     }
 
@@ -640,7 +797,12 @@ pub(crate) mod test_support {
     }
 
     impl AppState {
-        pub fn init_for_test(&self, dir: &std::path::Path, is_admin: bool, can_symlink: bool) -> AppStateDelta {
+        pub fn init_for_test(
+            &self,
+            dir: &std::path::Path,
+            is_admin: bool,
+            can_symlink: bool,
+        ) -> AppStateDelta {
             self.init_with(facts(dir), is_admin, can_symlink).unwrap()
         }
     }
@@ -662,11 +824,26 @@ mod tests {
         let snapshot = state.init_for_test(&dir, true, true);
         assert_eq!(snapshot.version, 1);
         assert_eq!(snapshot.changes.get("isAdmin"), Some(&Json::Bool(true)));
-        assert_eq!(snapshot.changes.get("canCreateSymbolicLinks"), Some(&Json::Bool(true)));
-        assert_eq!(snapshot.changes.get("isWH3Running"), Some(&Json::Bool(false)));
-        assert_eq!(snapshot.changes.get("startArgs").unwrap().to_json_string(), r#"["-nogpu","x"]"#);
-        assert_eq!(snapshot.changes.get("currentLanguage"), Some(&Json::from("de")));
-        assert_eq!(snapshot.changes.get("currentGame"), Some(&Json::from("wh3")));
+        assert_eq!(
+            snapshot.changes.get("canCreateSymbolicLinks"),
+            Some(&Json::Bool(true))
+        );
+        assert_eq!(
+            snapshot.changes.get("isWH3Running"),
+            Some(&Json::Bool(false))
+        );
+        assert_eq!(
+            snapshot.changes.get("startArgs").unwrap().to_json_string(),
+            r#"["-nogpu","x"]"#
+        );
+        assert_eq!(
+            snapshot.changes.get("currentLanguage"),
+            Some(&Json::from("de"))
+        );
+        assert_eq!(
+            snapshot.changes.get("currentGame"),
+            Some(&Json::from("wh3"))
+        );
         assert!(state.init_with(facts(&dir), false, false).is_err());
         assert!(dir.join("logs").join("main.log").exists());
         std::fs::remove_dir_all(dir).unwrap();
@@ -680,10 +857,20 @@ mod tests {
         state.init_for_test(&dir, false, true);
         state.send_api_exists().unwrap();
         let events = recorded(&recorder);
-        let channels: Vec<_> = events.iter().map(|(_, channel, _)| channel.as_str()).collect();
+        let channels: Vec<_> = events
+            .iter()
+            .map(|(_, channel, _)| channel.as_str())
+            .collect();
         assert_eq!(
             channels,
-            ["handleLog", "setIsDev", "setStartArgs", "setIsAdmin", "setCanCreateSymbolicLinks", "setSkillsViewOptions"]
+            [
+                "handleLog",
+                "setIsDev",
+                "setStartArgs",
+                "setIsAdmin",
+                "setCanCreateSymbolicLinks",
+                "setSkillsViewOptions"
+            ]
         );
         assert_eq!(events[2].2, r#"["-nogpu","x"]"#);
         assert_eq!(events[3].2, "false");
@@ -698,7 +885,11 @@ mod tests {
         state.init_for_test(&dir, true, true);
         assert!(state.set_game_running(true));
         let events = recorded(&recorder);
-        assert_eq!(events.len(), 1, "only the delta, no window event: {events:?}");
+        assert_eq!(
+            events.len(),
+            1,
+            "only the delta, no window event: {events:?}"
+        );
         assert_eq!(events[0].0, "delta");
         state.send_api_exists().unwrap();
         recorder.0.lock().unwrap().clear();
@@ -706,7 +897,14 @@ mod tests {
         let events = recorded(&recorder);
         assert_eq!(events.len(), 2);
         assert_eq!(events[0].0, "delta");
-        assert_eq!(events[1], ("window:main".into(), "setIsWH3Running".into(), "false".into()));
+        assert_eq!(
+            events[1],
+            (
+                "window:main".into(),
+                "setIsWH3Running".into(),
+                "false".into()
+            )
+        );
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -747,8 +945,15 @@ mod tests {
             .filter(|event| event.0 == "delta")
             .map(|event| AppStateDelta::from_json(&event.2).unwrap().version)
             .collect();
-        assert!(versions.len() > 100, "contention produced {} deltas", versions.len());
-        assert!(versions.windows(2).all(|pair| pair[1] == pair[0] + 1), "versions must be consecutive in emit order");
+        assert!(
+            versions.len() > 100,
+            "contention produced {} deltas",
+            versions.len()
+        );
+        assert!(
+            versions.windows(2).all(|pair| pair[1] == pair[0] + 1),
+            "versions must be consecutive in emit order"
+        );
         assert_eq!(*versions.last().unwrap(), state.snapshot().version);
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -768,9 +973,16 @@ mod tests {
         let delta = state.changes_since(1);
         assert_eq!(delta.version, 4);
         let keys: Vec<&String> = delta.changes.keys().collect();
-        assert_eq!(keys, ["isWH3Running", "currentGame", "moddersPrefix"], "in field order");
+        assert_eq!(
+            keys,
+            ["isWH3Running", "currentGame", "moddersPrefix"],
+            "in field order"
+        );
         let later = state.changes_since(2);
-        assert_eq!(later.changes.keys().cloned().collect::<Vec<_>>(), ["isWH3Running", "moddersPrefix"]);
+        assert_eq!(
+            later.changes.keys().cloned().collect::<Vec<_>>(),
+            ["isWH3Running", "moddersPrefix"]
+        );
         assert!(state.changes_since(4).changes.is_empty());
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -797,7 +1009,13 @@ mod tests {
     #[test]
     fn mirrored_field_names_are_the_appdata_names() {
         let names = mirrored_field_names();
-        for expected in ["currentGame", "gamesToGameFolderPaths", "gameToConfig", "isWH3Running", "recentPackPaths"] {
+        for expected in [
+            "currentGame",
+            "gamesToGameFolderPaths",
+            "gameToConfig",
+            "isWH3Running",
+            "recentPackPaths",
+        ] {
             assert!(names.iter().any(|name| name == expected), "{expected}");
         }
     }

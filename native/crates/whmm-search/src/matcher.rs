@@ -71,8 +71,17 @@ pub fn constrain_whole_file_anchors(pattern: &[u16], allow_start: bool, allow_en
 
 impl Matcher {
     pub fn new(query: &[u16], case_sensitive: bool, regex: bool) -> Self {
+        Self::with_query_limit(query, case_sensitive, regex, MAX_QUERY_LENGTH)
+    }
+
+    /// Legacy pack-wide search accepts arbitrary term lengths, unlike the bounded global-search UI.
+    pub fn new_unbounded(query: &[u16], case_sensitive: bool, regex: bool) -> Self {
+        Self::with_query_limit(query, case_sensitive, regex, usize::MAX)
+    }
+
+    fn with_query_limit(query: &[u16], case_sensitive: bool, regex: bool, max_query_length: usize) -> Self {
         let empty = query.is_empty();
-        let within_limit = query.len() <= MAX_QUERY_LENGTH;
+        let within_limit = query.len() <= max_query_length;
         let re = if regex && within_limit { compile(query, case_sensitive) } else { None };
         let valid_regex = !regex || (within_limit && re.is_some());
         let table = crate::units::canon_table();

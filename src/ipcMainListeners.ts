@@ -341,7 +341,6 @@ import {
 import { formatSavedBytes, totalOptimizations } from "./workshopModOptimizer/summary";
 import { type OptimizerRunReport } from "./workshopModOptimizer/runReport";
 import { findGameProcessIds, terminateGameProcess } from "./utility/gameProcess";
-import { packFileContains } from "./utility/packSearch";
 import steamCollectionScript from "./utility/steamCollectionScript";
 import {
   type CompressionAnalysisProgress,
@@ -2148,7 +2147,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     try {
       if (packPath.startsWith("memory://"))
         return appData.packsData.find((pack) => pack.path === packPath)?.packedFiles.map((file) => file.name) ?? [];
-      return await createMainCommands().packFilesList({ path: packPath, game: appData.currentGame });
+      return await createMainCommands().appViewerPackFiles({ path: packPath });
     } catch (error) {
       console.error("Failed to get pack files list:", error);
       throw error;
@@ -2183,6 +2182,17 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       pathFilter?: string,
     ) => {
       try {
+        if (getNativeBinding()) {
+          await createMainCommands().packBulkRename({
+            path: packPath,
+            searchPattern: searchRegex,
+            replaceTarget: replaceText,
+            useRegex,
+            isDev: isDev ?? false,
+            pathFilter: pathFilter ?? null,
+          });
+          return;
+        }
         const { renamePackedFilesWithOptions } = await import("./packFileSerializer");
         await renamePackedFilesWithOptions(packPath, searchRegex, replaceText, useRegex, isDev, pathFilter);
       } catch (error) {
@@ -6066,6 +6076,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (windows.viewerWindow.isDestroyed()) {
       windows.viewerWindow = undefined;
       appData.isViewerReady = false;
+      void createMainCommands().appViewerWindowClosed({}).catch((error: unknown) => console.warn("Could not reset viewer session:", error));
       return undefined;
     }
     return windows.viewerWindow;
@@ -6237,6 +6248,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       getPackData(modPath, undefined, undefined, "viewer");
     }
     appData.activeViewerPackPath = modPath;
+    void createMainCommands().appViewerOpenPack({ path: modPath }).catch((error: unknown) => console.warn("Could not track viewer tab:", error));
     let viewerWindow = getLiveViewerWindow();
     if (!viewerWindow) {
       createViewerWindow();
@@ -6268,6 +6280,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       .catch((error) => console.warn("Could not close viewer pack state:", packPath, error));
     broadcastPackStagingState(packPath);
     updateViewerTitle();
+    void createMainCommands().appViewerClosePack({ path: packPath }).catch((error: unknown) => console.warn("Could not close viewer session tab:", error));
   });
   ipcMain.on("setViewerActivePack", (_event, packPath: string) => {
     appData.activeViewerPackPath = packPath;
@@ -6748,6 +6761,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.on("viewerIsReady", async () => {
     console.log("VIEWER IS NOW READY");
     appData.isViewerReady = true;
+    void createMainCommands().appViewerReady({}).catch((error: unknown) => console.warn("Could not mark viewer ready:", error));
     const schemaGame = appData.currentGame;
     await initializeAllSchemaForGame(schemaGame);
     const schemaPayload = await getSchemaPayloadForGame(schemaGame);
@@ -7529,34 +7543,18 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     );
     await clipboard.writeText(scriptWithIDs).catch((error) => console.error("Failed to copy mod data:", error));
   });
-  const appendToSearchInsidePacks = async (
-    mods: Mod[],
-    modsIndex: number,
-    packNamesAll: string[],
-    searchTerm: string,
-  ) => {
-    if (modsIndex * 10 >= mods.length) {
-      console.log("setPackSearchResults", modsIndex);
-      mainWindow?.webContents.send("setPackSearchResults", Array.from(new Set(packNamesAll)));
-      return;
-    }
-
-    const slicedMods = mods.slice(modsIndex * 10, modsIndex * 10 + 10);
-    console.log("Searching pack batch", modsIndex, searchTerm, "num mods:", slicedMods.length);
-    for (const mod of slicedMods) {
-      try {
-        if (await packFileContains(mod.path, searchTerm)) packNamesAll.push(mod.path);
-      } catch (error) {
-        console.error(`Failed to search pack ${mod.path}:`, error);
-      }
-    }
-
-    await appendToSearchInsidePacks(mods, modsIndex + 1, packNamesAll, searchTerm);
-  };
   ipcMain.on("searchInsidePacks", async (event, searchTerm: string, mods: Mod[]) => {
-    const packNamesAll = [] as string[];
-    console.log("search inside mods:", searchTerm, "num mods:", mods.length);
-    await appendToSearchInsidePacks(mods, 0, packNamesAll, searchTerm);
+    try {
+      const packNames = await getMainBackend().command(
+        "pack_search",
+        JSON.stringify({ searchTerm, packPaths: mods.map((mod) => mod.path) }),
+        null,
+      );
+      mainWindow?.webContents.send("setPackSearchResults", JSON.parse(packNames) as string[]);
+    } catch (error) {
+      console.error("Could not search enabled packs:", error);
+      mainWindow?.webContents.send("setPackSearchResults", []);
+    }
   });
   const readTablesFromMods = async (mods: Mod[], tablesToRead: string[]) => {
     for (const mod of mods) {

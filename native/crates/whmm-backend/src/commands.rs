@@ -104,6 +104,7 @@ pub fn all_commands() -> Vec<Command> {
     commands.extend(crate::campaign_save::commands());
     commands.extend(crate::mixer_startpos::commands());
     commands.extend(crate::packs::commands());
+    commands.extend(crate::pack_search::commands());
     commands.extend(crate::db_clone::commands());
     commands.extend(crate::game_paths::commands());
     commands.extend(crate::game_log_list::commands());

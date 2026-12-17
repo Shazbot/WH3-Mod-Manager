@@ -11,16 +11,16 @@ pub mod feature;
 mod folders;
 pub mod game;
 mod game_logs;
+pub(crate) mod game_manifests;
 pub mod games;
 mod hooks;
-mod map;
 pub mod lang;
 pub mod log;
+mod map;
+pub(crate) mod mods;
 pub mod platform;
 mod poll;
 mod readmods;
-pub(crate) mod game_manifests;
-pub(crate) mod mods;
 mod saves;
 mod scan;
 pub mod state;
@@ -45,12 +45,31 @@ use crate::backend::Backend;
 use crate::error::CommandError;
 use crate::log_bridge::LogSink;
 pub use diagnostics::FilesComparison;
-pub use game_logs::{GameLogDone, GameLogListResult, GameLogOpenResult, GameLogSearchArgs, GameLogSearchMatch, GameLogSearchResult};
-pub use folders::{find_steam_app_location, find_steam_install_path, steam_install_candidates, SteamAppLocation};
+pub use folders::{
+    find_steam_app_location, find_steam_install_path, steam_install_candidates, SteamAppLocation,
+};
+pub use game_logs::{
+    GameLogDone, GameLogListResult, GameLogOpenResult, GameLogSearchArgs, GameLogSearchMatch,
+    GameLogSearchResult,
+};
 pub use readmods::ReadModArg;
 pub use state::{mirrored_field_names, AppStateDelta, PlatformFacts};
 
 pub(crate) use state::AppState;
+
+/// Process-wide viewer state shared by the Electron and Tauri shell adapters.
+#[derive(
+    Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type,
+)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewerSessionSnapshot {
+    pub ready: bool,
+    pub open_pack_paths: Vec<String>,
+    pub active_pack_path: Option<String>,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct ViewerSession(ViewerSessionSnapshot);
 
 /// The shells' door into the app state.
 pub struct AppApi<'a> {
@@ -80,6 +99,54 @@ impl AppApi<'_> {
         state(self.backend)
     }
 
+    /// Marks the viewer renderer ready and returns the tabs to replay after its listeners have registered.
+    pub fn viewer_ready(&self) -> ViewerSessionSnapshot {
+        let mut viewer = self
+            .state()
+            .viewer
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        viewer.0.ready = true;
+        viewer.0.clone()
+    }
+
+    /// Tracks an opened/activated pack and returns the resulting session for shell title updates.
+    pub fn viewer_open_pack(&self, path: &str) -> ViewerSessionSnapshot {
+        let mut viewer = self
+            .state()
+            .viewer
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        if !viewer.0.open_pack_paths.iter().any(|open| open == path) {
+            viewer.0.open_pack_paths.push(path.to_owned());
+        }
+        viewer.0.active_pack_path = Some(path.to_owned());
+        viewer.0.clone()
+    }
+
+    /// Removes a confirmed-closed tab and selects the last remaining tab when needed.
+    pub fn viewer_close_pack(&self, path: &str) -> ViewerSessionSnapshot {
+        let mut viewer = self
+            .state()
+            .viewer
+            .lock()
+            .unwrap_or_else(|p| p.into_inner());
+        viewer.0.open_pack_paths.retain(|open| open != path);
+        if viewer.0.active_pack_path.as_deref() == Some(path) {
+            viewer.0.active_pack_path = viewer.0.open_pack_paths.last().cloned();
+        }
+        viewer.0.clone()
+    }
+
+    /// A closed viewer starts a fresh session; a page reload must use `viewer_ready` instead.
+    pub fn viewer_window_closed(&self) {
+        *self
+            .state()
+            .viewer
+            .lock()
+            .unwrap_or_else(|p| p.into_inner()) = ViewerSession::default();
+    }
+
     /// Records the platform facts and returns the snapshot JSON (`{ version, changes }`). Once per process, first thing.
     pub fn state_init(&self, facts: PlatformFacts) -> Result<String, CommandError> {
         let snapshot = self.state().init(facts)?;
@@ -88,7 +155,8 @@ impl AppApi<'_> {
 
     /// [`Self::state_init`] from the facts JSON (the napi entry).
     pub fn state_init_json(&self, facts_json: &str) -> Result<String, CommandError> {
-        let facts: PlatformFacts = serde_json::from_str(facts_json).map_err(|e| invalid(format!("invalid platform facts: {e}")))?;
+        let facts: PlatformFacts = serde_json::from_str(facts_json)
+            .map_err(|e| invalid(format!("invalid platform facts: {e}")))?;
         self.state_init(facts)
     }
 
@@ -121,7 +189,9 @@ impl AppApi<'_> {
 
     /// A `log` bridge sink that writes the app log file (the Tauri shell installs it; Electron routes through `console`).
     pub fn log_sink(&self) -> Arc<dyn LogSink> {
-        Arc::new(FileLogSink { backend: self.backend.clone() })
+        Arc::new(FileLogSink {
+            backend: self.backend.clone(),
+        })
     }
 
     // ---- State access ----------------------------------------------------------------------------------------
@@ -133,15 +203,25 @@ impl AppApi<'_> {
 
     /// `saveConfig` on the calling thread. Applies the payload, queues the file write and returns the delta since `since`.
     pub fn save_config_sync(&self, payload_json: &str, since: u64) -> Result<String, CommandError> {
-        self.state().save_config_sync(payload_json, since).map(|delta| delta_text(&delta)).map_err(invalid)
+        self.state()
+            .save_config_sync(payload_json, since)
+            .map(|delta| delta_text(&delta))
+            .map_err(invalid)
     }
 
     pub async fn read_config(&self) {
         self.state().read_app_config().await;
     }
 
-    pub async fn request_game_change(&self, game: &str, payload_json: &str) -> Result<(), CommandError> {
-        self.state().request_game_change(game, payload_json).await.map_err(invalid)
+    pub async fn request_game_change(
+        &self,
+        game: &str,
+        payload_json: &str,
+    ) -> Result<(), CommandError> {
+        self.state()
+            .request_game_change(game, payload_json)
+            .await
+            .map_err(invalid)
     }
 
     pub fn request_language_change(&self, language: &str) {
@@ -171,7 +251,8 @@ impl AppApi<'_> {
     }
 
     pub fn add_recent_pack_path(&self, pack_path: &str, known_vanilla_names: &[String]) -> bool {
-        self.state().add_recent_pack_path(pack_path, known_vanilla_names)
+        self.state()
+            .add_recent_pack_path(pack_path, known_vanilla_names)
     }
 
     /// `getAllMods`: scans the current game and returns once the newest scan has finished.
@@ -183,21 +264,31 @@ impl AppApi<'_> {
     pub async fn list_mods(&self) -> Result<String, CommandError> {
         let state = self.state();
         let game = state.current_game();
-        let source = state.scan_source(&game).filter(|source| !source.content_folder.is_empty());
+        let source = state
+            .scan_source(&game)
+            .filter(|source| !source.content_folder.is_empty());
         let source = match source {
             Some(source) => source,
             None => {
                 state.get_folder_paths(&game).await;
-                state.scan_source(&game).ok_or_else(|| CommandError::internal("Content folder not found"))?
+                state
+                    .scan_source(&game)
+                    .ok_or_else(|| CommandError::internal("Content folder not found"))?
             }
         };
-        let built = state.build_mods(&source).await.map_err(CommandError::internal)?;
+        let built = state
+            .build_mods(&source)
+            .await
+            .map_err(CommandError::internal)?;
         Ok(Json::Arr(built.mods.into_iter().map(Json::Obj).collect()).to_json_string())
     }
 
     /// `getMod` of the watcher handlers: the mod of one pack path, JSON, or `None` when it cannot be built.
     pub async fn build_mod(&self, path: &str) -> Option<String> {
-        self.state().build_mod_object(path).await.map(|built| Json::Obj(built).to_json_string())
+        self.state()
+            .build_mod_object(path)
+            .await
+            .map(|built| Json::Obj(built).to_json_string())
     }
 
     /// `onNewPackFound` for a pack the app itself made (a new link in the data folder): lists it and tells the renderer.
@@ -233,12 +324,23 @@ impl AppApi<'_> {
     pub async fn saves_folder(&self) -> String {
         let state = self.state();
         let game = state.current_game();
-        state.saves_folder(&game).await.to_string_lossy().into_owned()
+        state
+            .saves_folder(&game)
+            .await
+            .to_string_lossy()
+            .into_owned()
     }
 
     /// `readMods`: analyses the packs and answers the paths the TypeScript side still has to read into `packsData`.
-    pub async fn read_mods(&self, mods: Vec<ReadModArg>, skip_collision_check: bool, can_use_customizable_cache: bool) -> Vec<String> {
-        self.state().read_mods(mods, skip_collision_check, can_use_customizable_cache).await
+    pub async fn read_mods(
+        &self,
+        mods: Vec<ReadModArg>,
+        skip_collision_check: bool,
+        can_use_customizable_cache: bool,
+    ) -> Vec<String> {
+        self.state()
+            .read_mods(mods, skip_collision_check, can_use_customizable_cache)
+            .await
     }
 
     /// `getCustomizableMods`: answers `setCustomizableMods` when the customizable tables of `paths` changed it.
@@ -249,6 +351,12 @@ impl AppApi<'_> {
     /// A pack changed or went: its customizable entry, its cache record and its analysis go.
     pub async fn forget_pack(&self, path: &str) {
         self.state().forget_pack(path).await;
+    }
+
+    /// Marks a successful app-owned pack write so the matching watcher event refreshes caches without marking its own
+    /// open viewer tab stale. A subsequent external change has a different identity and still propagates.
+    pub fn note_programmatic_pack_write(&self, path: &str) {
+        self.state().note_programmatic_pack_write(path);
     }
 
     /// `gameLogList`: the logs of the current game's folder and the error counts already known.
@@ -289,7 +397,9 @@ impl AppApi<'_> {
                 self.state().set_enabled_mods(mods);
                 Ok(())
             }
-            _ => Err(CommandError::invalid_args("The enabled mods must be a JSON array")),
+            _ => Err(CommandError::invalid_args(
+                "The enabled mods must be a JSON array",
+            )),
         }
     }
 
@@ -299,7 +409,9 @@ impl AppApi<'_> {
                 self.state().set_mod_load_order_rules(rules);
                 Ok(())
             }
-            _ => Err(CommandError::invalid_args("The rules must be a JSON object")),
+            _ => Err(CommandError::invalid_args(
+                "The rules must be a JSON object",
+            )),
         }
     }
 
@@ -324,11 +436,20 @@ impl AppApi<'_> {
     }
 
     pub async fn update_custom_mod_sources(&self, data_json: &str) -> Result<String, CommandError> {
-        let data = Json::parse(data_json).map_err(|e| invalid(format!("invalid custom mod sources: {e}")))?;
-        Ok(self.state().update_custom_mod_sources(&data).await.to_json_string())
+        let data = Json::parse(data_json)
+            .map_err(|e| invalid(format!("invalid custom mod sources: {e}")))?;
+        Ok(self
+            .state()
+            .update_custom_mod_sources(&data)
+            .await
+            .to_json_string())
     }
 
-    pub fn validate_custom_mod_folders(&self, game: &str, folders_json: &str) -> Result<Option<String>, CommandError> {
+    pub fn validate_custom_mod_folders(
+        &self,
+        game: &str,
+        folders_json: &str,
+    ) -> Result<Option<String>, CommandError> {
         match Json::parse(folders_json) {
             Ok(Json::Arr(folders)) => Ok(self.state().validate_custom_mod_folders(game, &folders)),
             _ => Err(invalid("the custom mod folders must be a list")),
@@ -336,7 +457,9 @@ impl AppApi<'_> {
     }
 
     pub fn add_custom_mod_folder(&self, game: &str, id: &str, path: &str) -> String {
-        self.state().add_custom_mod_folder(game, id, path).to_json_string()
+        self.state()
+            .add_custom_mod_folder(game, id, path)
+            .to_json_string()
     }
 
     pub fn custom_mod_folder_statuses(&self, paths: &[String]) -> String {
@@ -347,8 +470,656 @@ impl AppApi<'_> {
     pub fn data_folder(&self) -> Option<String> {
         let game = self.state().current_game();
         self.state().read(|inner| {
-            inner.fields.get("gamesToGameFolderPaths").and_then(|all| all.get(&game)).and_then(|paths| paths.get("dataFolder")).and_then(Json::as_str).map(str::to_owned)
+            inner
+                .fields
+                .get("gamesToGameFolderPaths")
+                .and_then(|all| all.get(&game))
+                .and_then(|paths| paths.get("dataFolder"))
+                .and_then(Json::as_str)
+                .map(str::to_owned)
         })
+    }
+
+    /// True only when `path` resolves to the current game's vanilla DB pack, matching the cache routing check.
+    pub fn is_current_vanilla_db_pack(&self, path: &str) -> bool {
+        let game = self.state().current_game();
+        let Some(data_folder) = self.data_folder() else {
+            return false;
+        };
+        let Some(pack_name) = games::db_pack_name(&game) else {
+            return false;
+        };
+        let expected = std::path::Path::new(&data_folder).join(pack_name);
+        let normalize = |path: &std::path::Path| {
+            std::fs::canonicalize(path)
+                .unwrap_or_else(|_| {
+                    std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf())
+                })
+                .to_string_lossy()
+                .to_lowercase()
+        };
+        normalize(&expected) == normalize(std::path::Path::new(path))
+    }
+
+    /// Full path of the current game's vanilla DB pack, when its data folder is configured.
+    pub fn current_vanilla_db_pack_path(&self) -> Option<String> {
+        let game = self.state().current_game();
+        let folder = self.data_folder()?;
+        Some(
+            std::path::Path::new(&folder)
+                .join(games::db_pack_name(&game)?)
+                .to_string_lossy()
+                .into_owned(),
+        )
+    }
+
+    /// Resolve a viewer file in vanilla `db.pack` to its indexed winning vanilla pack. Any missing or stale WVPI
+    /// capture falls back to the selected DB pack, matching Electron's lazy file-read path.
+    pub async fn viewer_vanilla_source_path(&self, pack_path: &str, file_name: &str) -> String {
+        if !self.is_current_vanilla_db_pack(pack_path) {
+            return pack_path.to_owned();
+        }
+        let Ok(request) = self.capture_vanilla_index_request_json() else {
+            return pack_path.to_owned();
+        };
+        let capture: serde_json::Value = serde_json::from_str(&request).unwrap_or_default();
+        let (Some(game), Some(data_folder)) = (
+            capture.get("game").and_then(serde_json::Value::as_str),
+            capture
+                .get("dataFolder")
+                .and_then(serde_json::Value::as_str),
+        ) else {
+            return pack_path.to_owned();
+        };
+        let Ok(resolution) = self.resolve_vanilla_index_request_text(&request).await else {
+            return pack_path.to_owned();
+        };
+        let resolution: serde_json::Value = serde_json::from_str(&resolution).unwrap_or_default();
+        let Some(index_path) = resolution
+            .get("arg")
+            .and_then(|arg| arg.get("path"))
+            .and_then(serde_json::Value::as_str)
+        else {
+            return pack_path.to_owned();
+        };
+        let args = serde_json::json!({"path": index_path, "files": [file_name]}).to_string();
+        let Ok(result) = self
+            .backend
+            .call("vanilla_pack_index_find", &args, None)
+            .await
+        else {
+            return pack_path.to_owned();
+        };
+        let result: serde_json::Value = serde_json::from_str(&result).unwrap_or_default();
+        let Some(pack_name) = result
+            .get("packs")
+            .and_then(serde_json::Value::as_array)
+            .and_then(|packs| packs.first())
+            .and_then(serde_json::Value::as_str)
+        else {
+            return pack_path.to_owned();
+        };
+        let current = self
+            .capture_vanilla_index_request_json()
+            .unwrap_or_default();
+        let current: serde_json::Value = serde_json::from_str(&current).unwrap_or_default();
+        let unchanged = current.get("game").and_then(serde_json::Value::as_str) == Some(game)
+            && current
+                .get("dataFolder")
+                .and_then(serde_json::Value::as_str)
+                == Some(data_folder)
+            && current.get("generation") == capture.get("generation")
+            && self.is_current_vanilla_db_pack(pack_path);
+        if unchanged {
+            std::path::Path::new(data_folder)
+                .join(pack_name)
+                .to_string_lossy()
+                .into_owned()
+        } else {
+            pack_path.to_owned()
+        }
+    }
+
+    pub async fn viewer_pack_files(&self, path: String) -> Result<Vec<String>, CommandError> {
+        if path.starts_with("memory://") {
+            return Ok(Vec::new());
+        }
+        let game = crate::packs::game_of(&self.state().current_game())?;
+        crate::packs::files_list(self.backend, path, game).await
+    }
+
+    /// Immediate timestamp-backed bulk filename rename. The pack implementation leaves any staged overlay intact.
+    pub async fn viewer_bulk_rename_text(
+        &self,
+        path: String,
+        search_pattern: String,
+        replace_target: String,
+        use_regex: bool,
+        is_dev: bool,
+        path_filter: Option<String>,
+    ) -> Result<String, CommandError> {
+        let args = serde_json::json!({"path": path, "searchPattern": search_pattern, "replaceTarget": replace_target, "useRegex": use_regex, "isDev": is_dev, "pathFilter": path_filter}).to_string();
+        self.backend.call("pack_bulk_rename", &args, None).await
+    }
+
+    /// Full viewer payload (`getPackData` / `getPackDataWithLocs`) as raw JSON text. Keeping the response text intact
+    /// avoids a second serialization of large pack tables in the shell adapter.
+    pub async fn viewer_pack_view_text(
+        &self,
+        path: String,
+        selector_json: Option<String>,
+        get_locs: bool,
+        schema_path: String,
+    ) -> Result<String, CommandError> {
+        let game = self.state().current_game();
+        crate::packs::game_of(&game)?;
+        let selector = selector_json
+            .map(|json| {
+                serde_json::from_str::<serde_json::Value>(&json)
+                    .map_err(|error| invalid(format!("invalid viewer selector: {error}")))
+            })
+            .transpose()?;
+        let mut args = serde_json::json!({"path": path, "game": game, "schemaPath": schema_path, "getLocs": get_locs});
+        if let Some(selector) = selector {
+            args["selector"] = selector;
+        }
+        self.backend
+            .call("pack_view", &args.to_string(), None)
+            .await
+    }
+
+    /// Read a viewer file in its renderer shape, decoding DDS previews to PNG with the shared feature decoder.
+    pub async fn viewer_read_file_text(
+        &self,
+        path: String,
+        file_name: String,
+        want_bytes: bool,
+    ) -> Result<String, CommandError> {
+        let game = self.state().current_game();
+        let args = serde_json::json!({"path": path, "fileName": file_name, "game": game, "wantText": !want_bytes, "wantBytes": want_bytes});
+        let result = self
+            .backend
+            .call("pack_read_file", &args.to_string(), None)
+            .await?;
+        if !want_bytes {
+            return Ok(result);
+        }
+        let mut file: serde_json::Value =
+            serde_json::from_str(&result).map_err(|error| invalid(error.to_string()))?;
+        if file.get("found").and_then(serde_json::Value::as_bool) != Some(true) {
+            return Ok(result);
+        }
+        let encoded = file
+            .get("bytesBase64")
+            .and_then(serde_json::Value::as_str)
+            .ok_or_else(|| invalid("Image data is unavailable"))?;
+        let mut bytes =
+            whmm_core::db::base64_decode(encoded).map_err(|error| invalid(error.to_string()))?;
+        let is_dds = file_name.to_ascii_lowercase().ends_with(".dds");
+        let mime = if is_dds {
+            bytes = whmm_features::esf_map::dds::encode_dds_as_png(&bytes, None, None)
+                .map_err(invalid)?
+                .png;
+            Some("image/png")
+        } else {
+            None
+        };
+        let mut base64 = String::new();
+        whmm_core::db::base64_encode(&bytes, &mut base64);
+        file.as_object_mut()
+            .ok_or_else(|| invalid("Invalid packed file read result"))?
+            .remove("bytesBase64");
+        file["base64"] = base64.into();
+        if let Some(mime) = mime {
+            file["mimeType"] = mime.into();
+        }
+        Ok(file.to_string())
+    }
+
+    /// Current game id used by viewer shell adapters to locate the matching schema file.
+    pub fn current_game_name(&self) -> String {
+        self.state().current_game()
+    }
+
+    /// Export selected packed-file bytes safely beneath the requested directory, returning the renderer's result JSON.
+    pub async fn viewer_export_files_text(
+        &self,
+        path: String,
+        output_directory: String,
+        file_paths_json: &str,
+        schema_path: &str,
+    ) -> Result<String, CommandError> {
+        let selection: serde_json::Value =
+            serde_json::from_str(file_paths_json).map_err(|error| invalid(error.to_string()))?;
+        let all_files = selection.as_str() == Some("all");
+        let mut names = if all_files {
+            self.viewer_pack_files(path.clone()).await?
+        } else if let Some(paths) = selection.as_array() {
+            paths
+                .iter()
+                .filter_map(serde_json::Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        } else {
+            return Ok(serde_json::json!({"success": false, "writtenCount": 0, "skipped": [], "error": "Invalid export file list"}).to_string());
+        };
+        let staging_json = self
+            .backend
+            .call(
+                "pack_staging",
+                &serde_json::json!({"path": path}).to_string(),
+                None,
+            )
+            .await?;
+        let staging: serde_json::Value =
+            serde_json::from_str(&staging_json).map_err(|error| invalid(error.to_string()))?;
+        let key = |name: &str| whmm_core::pack_write::normalize_pack_file_path_key(name);
+        let deleted: std::collections::HashSet<String> = staging
+            .get("deleted")
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+            .map(key)
+            .collect();
+        names.retain(|name| !deleted.contains(&key(name)));
+        if all_files {
+            for name in staging
+                .get("upserts")
+                .and_then(serde_json::Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|file| file.get("name").and_then(serde_json::Value::as_str))
+            {
+                if !names.iter().any(|existing| key(existing) == key(name)) {
+                    names.push(name.to_owned());
+                }
+            }
+        }
+        if output_directory.is_empty() {
+            return Ok(serde_json::json!({"success": false, "writtenCount": 0, "skipped": [], "error": "No output directory selected"}).to_string());
+        }
+        let mut skipped = Vec::new();
+        let mut written_count = 0usize;
+        let game = self.state().current_game();
+        let root = std::path::PathBuf::from(output_directory);
+        let mut table_names = Vec::new();
+        for name in names {
+            let lower = name.to_ascii_lowercase();
+            if lower.ends_with(".loc")
+                || lower.starts_with("db\\")
+                || lower.starts_with("unusedtables\\")
+            {
+                table_names.push(name);
+                continue;
+            }
+            let relative = std::path::Path::new(&name);
+            if relative.is_absolute()
+                || relative
+                    .components()
+                    .any(|part| !matches!(part, std::path::Component::Normal(_)))
+            {
+                skipped.push(serde_json::json!({"name": name, "reason": "Invalid output path"}));
+                continue;
+            }
+            let args = serde_json::json!({"path": path, "game": game, "fileName": name, "wantBytes": true}).to_string();
+            let result = match self.backend.call("pack_read_file", &args, None).await {
+                Ok(result) => result,
+                Err(error) => {
+                    skipped.push(serde_json::json!({"name": name, "reason": error.message}));
+                    continue;
+                }
+            };
+            let value: serde_json::Value = match serde_json::from_str(&result) {
+                Ok(value) => value,
+                Err(error) => {
+                    skipped.push(serde_json::json!({"name": name, "reason": error.to_string()}));
+                    continue;
+                }
+            };
+            let Some(encoded) = value.get("bytesBase64").and_then(serde_json::Value::as_str) else {
+                skipped.push(serde_json::json!({"name": name, "reason": "Packed-file bytes are unavailable"}));
+                continue;
+            };
+            let bytes = match whmm_core::db::base64_decode(encoded) {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    skipped.push(serde_json::json!({"name": name, "reason": error.to_string()}));
+                    continue;
+                }
+            };
+            let output = root.join(relative);
+            let result = async {
+                if let Some(parent) = output.parent() {
+                    std::fs::create_dir_all(parent)?;
+                }
+                std::fs::write(&output, bytes)
+            }
+            .await;
+            match result {
+                Ok(()) => written_count += 1,
+                Err(error) => {
+                    skipped.push(serde_json::json!({"name": name, "reason": error.to_string()}))
+                }
+            }
+        }
+        for chunk in table_names.chunks(50) {
+            let args = serde_json::json!({
+                "path": path,
+                "game": game,
+                "schemaPath": schema_path,
+                "tsvExport": true,
+                "selector": {"kind": "files", "fileNames": chunk},
+            })
+            .to_string();
+            let view = match self.backend.call("pack_view", &args, None).await {
+                Ok(view) => view,
+                Err(error) => {
+                    for name in chunk {
+                        skipped.push(serde_json::json!({"name": name, "reason": error.message}));
+                    }
+                    continue;
+                }
+            };
+            let view: serde_json::Value = match serde_json::from_str(&view) {
+                Ok(view) => view,
+                Err(error) => {
+                    for name in chunk {
+                        skipped
+                            .push(serde_json::json!({"name": name, "reason": error.to_string()}));
+                    }
+                    continue;
+                }
+            };
+            for name in chunk {
+                let file = view
+                    .get("packedFiles")
+                    .and_then(serde_json::Value::as_object)
+                    .and_then(|files| {
+                        files.values().find(|file| {
+                            file.get("name")
+                                .and_then(serde_json::Value::as_str)
+                                .is_some_and(|candidate| {
+                                    whmm_core::pack_write::normalize_pack_file_path_key(candidate)
+                                        == whmm_core::pack_write::normalize_pack_file_path_key(name)
+                                })
+                        })
+                    });
+                let content = match file.and_then(|file| build_legacy_rpfm_tsv(name, file).ok()) {
+                    Some(content) => content,
+                    None => {
+                        skipped.push(serde_json::json!({"name": name, "reason": "No matching parsed table schema"}));
+                        continue;
+                    }
+                };
+                let normalized = name.replace('\\', "/");
+                let normalized = normalized.strip_prefix("./").unwrap_or(&normalized);
+                let base = if normalized.to_ascii_lowercase().ends_with(".tsv") {
+                    &normalized[..normalized.len() - 4]
+                } else {
+                    normalized
+                };
+                let relative = format!("{base}.tsv");
+                let relative_path = std::path::Path::new(&relative);
+                if relative_path.is_absolute()
+                    || relative_path
+                        .components()
+                        .any(|part| !matches!(part, std::path::Component::Normal(_)))
+                {
+                    skipped
+                        .push(serde_json::json!({"name": name, "reason": "Invalid output path"}));
+                    continue;
+                }
+                let output = root.join(relative_path);
+                let result = (|| {
+                    if let Some(parent) = output.parent() {
+                        std::fs::create_dir_all(parent)?;
+                    }
+                    std::fs::write(&output, content)
+                })();
+                match result {
+                    Ok(()) => written_count += 1,
+                    Err(error) => {
+                        skipped.push(serde_json::json!({"name": name, "reason": error.to_string()}))
+                    }
+                }
+            }
+        }
+        Ok(serde_json::json!({"success": skipped.is_empty(), "writtenCount": written_count, "skipped": skipped}).to_string())
+    }
+
+    /// Plan disk imports with Rust's shared path and conflict validation.
+    pub async fn viewer_import_plan_text(
+        &self,
+        sources_json: &str,
+        target_folder: &str,
+        existing_json: &str,
+    ) -> Result<String, CommandError> {
+        let sources: serde_json::Value =
+            serde_json::from_str(sources_json).map_err(|error| invalid(error.to_string()))?;
+        let existing: serde_json::Value =
+            serde_json::from_str(existing_json).map_err(|error| invalid(error.to_string()))?;
+        let args = serde_json::json!({"sources": sources, "targetFolder": target_folder, "existingPackFilePaths": existing}).to_string();
+        self.backend.call("pack_import_plan", &args, None).await
+    }
+
+    /// Catalog the current Rust mod snapshot for the viewer's open-pack picker.
+    pub fn viewer_pack_catalog_text(&self) -> String {
+        let snapshot = self.changes_since(0);
+        let state: serde_json::Value = serde_json::from_str(&snapshot).unwrap_or_default();
+        let changes = state.get("changes").cloned().unwrap_or_default();
+        let game = changes
+            .get("currentGame")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("wh3");
+        let folders = changes
+            .get("gamesToGameFolderPaths")
+            .and_then(|games| games.get(game))
+            .cloned()
+            .unwrap_or_default();
+        let custom_ids: Vec<String> = folders
+            .get("customModFolders")
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|folder| folder.get("id").and_then(serde_json::Value::as_str))
+            .map(str::to_owned)
+            .collect();
+        let mut source_order: Vec<String> = folders
+            .get("modSourceOrder")
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+            .filter(|id| {
+                *id == "data" || *id == "workshop" || custom_ids.iter().any(|custom| custom == id)
+            })
+            .map(str::to_owned)
+            .fold(Vec::new(), |mut order, id| {
+                if !order.contains(&id) {
+                    order.push(id);
+                }
+                order
+            });
+        if !source_order.iter().any(|id| id == "data") {
+            source_order.insert(0, "data".into());
+        }
+        if !source_order.iter().any(|id| id == "workshop") {
+            source_order.push("workshop".into());
+        }
+        let mut insert_at = source_order.iter().position(|id| id == "data").unwrap_or(0) + 1;
+        for id in &custom_ids {
+            if !source_order.contains(id) {
+                source_order.insert(insert_at, id.clone());
+                insert_at += 1;
+            }
+        }
+        if changes
+            .get("isFeaturesForModdersEnabled")
+            .and_then(serde_json::Value::as_bool)
+            != Some(true)
+        {
+            let data = source_order.iter().position(|id| id == "data").unwrap_or(0);
+            let workshop = source_order
+                .iter()
+                .position(|id| id == "workshop")
+                .unwrap_or(0);
+            if workshop < data {
+                source_order.swap(workshop, data);
+            }
+        }
+        let all_mods = changes
+            .get("allMods")
+            .and_then(serde_json::Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let enabled: std::collections::HashSet<String> = changes
+            .get("enabledMods")
+            .and_then(serde_json::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|m| m.get("path").and_then(serde_json::Value::as_str))
+            .map(|path| path.replace('/', "\\").to_lowercase())
+            .collect();
+        let mut seen = std::collections::HashSet::new();
+        let mut packs: Vec<serde_json::Value> = all_mods.into_iter().filter_map(|mod_| {
+            let path = mod_.get("path")?.as_str()?;
+            if mod_.get("isDeleted").and_then(serde_json::Value::as_bool) == Some(true) { return None; }
+            let key = path.replace('/', "\\").to_lowercase();
+            if !seen.insert(key.clone()) { return None; }
+            let source_id = mod_.get("sourceId").and_then(serde_json::Value::as_str).unwrap_or(if mod_.get("isInData").and_then(serde_json::Value::as_bool) == Some(true) { "data" } else { "workshop" });
+            let priority = source_order.iter().position(|id| id == source_id).unwrap_or(source_order.len()) * 2
+                + usize::from(!(source_id == "data" && mod_.get("isInModding").and_then(serde_json::Value::as_bool) == Some(true)));
+            Some(serde_json::json!({
+                "path": path,
+                "name": mod_.get("name").and_then(serde_json::Value::as_str).unwrap_or(path),
+                "humanName": mod_.get("humanName"),
+                "isEnabled": enabled.contains(&key),
+                "isInData": mod_.get("isInData").and_then(serde_json::Value::as_bool).unwrap_or(false),
+                "priority": priority
+            }))
+        }).collect();
+        packs.sort_by(|a, b| {
+            let a_label = a
+                .get("humanName")
+                .and_then(serde_json::Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .or_else(|| a.get("name").and_then(serde_json::Value::as_str))
+                .unwrap_or("");
+            let b_label = b
+                .get("humanName")
+                .and_then(serde_json::Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .or_else(|| b.get("name").and_then(serde_json::Value::as_str))
+                .unwrap_or("");
+            a_label.to_lowercase().cmp(&b_label.to_lowercase())
+        });
+        serde_json::json!({"packs": packs}).to_string()
+    }
+
+    /// Read, convert and stage disk imports one by one, preserving per-file errors.
+    pub async fn viewer_apply_import_files_text(
+        &self,
+        path: String,
+        items_json: &str,
+        schema_path: &str,
+    ) -> Result<String, CommandError> {
+        let items: Vec<serde_json::Value> =
+            serde_json::from_str(items_json).map_err(|error| invalid(error.to_string()))?;
+        let mut errors = Vec::new();
+        let mut imported_files = Vec::new();
+        let mut imported_count = 0usize;
+        for item in items {
+            let disk_path = item
+                .get("diskPath")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            let pack_file_path = item
+                .get("packFilePath")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            let contents = match std::fs::read(disk_path) {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    errors.push(
+                        serde_json::json!({"diskPath": disk_path, "message": error.to_string()}),
+                    );
+                    continue;
+                }
+            };
+            let mut final_name = pack_file_path.to_owned();
+            let bytes = if item.get("isRpfmTsv").and_then(serde_json::Value::as_bool) == Some(true)
+            {
+                let conversion_args = serde_json::json!({
+                    "contents": String::from_utf8_lossy(&contents),
+                    "fallbackPackedFileName": pack_file_path,
+                    "sourcePath": disk_path,
+                    "schemaPath": schema_path,
+                })
+                .to_string();
+                let conversion = match self
+                    .backend
+                    .call("rpfm_tsv_convert", &conversion_args, None)
+                    .await
+                {
+                    Ok(result) => result,
+                    Err(error) => {
+                        errors.push(
+                            serde_json::json!({"diskPath": disk_path, "message": error.message}),
+                        );
+                        continue;
+                    }
+                };
+                let result: serde_json::Value = match serde_json::from_str(&conversion) {
+                    Ok(result) => result,
+                    Err(error) => {
+                        errors.push(serde_json::json!({"diskPath": disk_path, "message": error.to_string()}));
+                        continue;
+                    }
+                };
+                match result.get("converted") {
+                    Some(serde_json::Value::Object(converted)) => {
+                        final_name = converted
+                            .get("name")
+                            .and_then(serde_json::Value::as_str)
+                            .unwrap_or(pack_file_path)
+                            .to_owned();
+                        match converted
+                            .get("tableBytes")
+                            .and_then(serde_json::Value::as_array)
+                        {
+                            Some(data) => data
+                                .iter()
+                                .filter_map(serde_json::Value::as_u64)
+                                .map(|byte| byte as u8)
+                                .collect::<Vec<u8>>(),
+                            None => {
+                                errors.push(serde_json::json!({"diskPath": disk_path, "message": "RPFM TSV conversion returned invalid table bytes"}));
+                                continue;
+                            }
+                        }
+                    }
+                    Some(serde_json::Value::Null) => contents,
+                    _ => {
+                        errors.push(serde_json::json!({"diskPath": disk_path, "message": "RPFM TSV conversion returned an invalid result"}));
+                        continue;
+                    }
+                }
+            } else {
+                contents
+            };
+            let mut encoded = String::new();
+            whmm_core::db::base64_encode(&bytes, &mut encoded);
+            let operation = serde_json::json!([{"kind": "upsertBytes", "name": final_name, "bytesBase64": encoded}]);
+            let stage = serde_json::json!({"path": path, "game": self.state().current_game(), "operations": operation}).to_string();
+            if let Err(error) = self.backend.call("pack_stage", &stage, None).await {
+                errors.push(serde_json::json!({"diskPath": disk_path, "message": error.message}));
+            } else {
+                imported_count += 1;
+                imported_files.push(serde_json::json!({"diskPath": disk_path, "packFilePath": final_name, "file_size": bytes.len()}));
+            }
+        }
+        Ok(serde_json::json!({"success": errors.is_empty(), "importedCount": imported_count, "errors": errors, "importedFiles": imported_files}).to_string())
     }
 
     /// `getSteamAppsFolder`: the `steamapps` folder of a game (remembered).
@@ -360,14 +1131,26 @@ impl AppApi<'_> {
     pub async fn discover_game_folders(&self, game: &str) -> String {
         self.state().get_folder_paths(game).await;
         let paths: JsonObject = self.state().read(|inner| {
-            inner.fields.get("gamesToGameFolderPaths").and_then(|all| all.get(game)).and_then(Json::as_obj).cloned().unwrap_or_default()
+            inner
+                .fields
+                .get("gamesToGameFolderPaths")
+                .and_then(|all| all.get(game))
+                .and_then(Json::as_obj)
+                .cloned()
+                .unwrap_or_default()
         });
         Json::Obj(paths).to_json_string()
     }
 
     /// The test seam of `app_test_boot`.
-    pub(crate) fn test_boot(&self, user_data_dir: &str, fields: &JsonObject) -> Result<String, CommandError> {
-        self.state().test_boot(user_data_dir, fields).map(|delta| delta_text(&delta))
+    pub(crate) fn test_boot(
+        &self,
+        user_data_dir: &str,
+        fields: &JsonObject,
+    ) -> Result<String, CommandError> {
+        self.state()
+            .test_boot(user_data_dir, fields)
+            .map(|delta| delta_text(&delta))
     }
 
     /// TypeScript answers a hook request.
@@ -384,7 +1167,11 @@ impl AppApi<'_> {
 
     /// Serves the control pipe or socket until `shutdown` resolves (Tauri; Electron runs the `app_control_serve` command).
     /// `packaged` is the shell's `app.isPackaged`. Resolves with whether the endpoint was bound.
-    pub async fn app_control_serve(&self, packaged: bool, shutdown: impl std::future::Future<Output = ()>) -> Result<bool, CommandError> {
+    pub async fn app_control_serve(
+        &self,
+        packaged: bool,
+        shutdown: impl std::future::Future<Output = ()>,
+    ) -> Result<bool, CommandError> {
         let ctx = self.backend.standalone_context();
         let token = ctx.clone();
         let stop = async move {
@@ -411,19 +1198,32 @@ impl AppApi<'_> {
 
     /// A shell that cannot start the game (Tauri before the launch is ported): `launch` and `relaunch` fail at once with `message`.
     pub fn set_game_launch_unsupported(&self, message: &str) {
-        self.backend.shared.app_control.set_launch_unsupported(Some(message.to_owned()));
+        self.backend
+            .shared
+            .app_control
+            .set_launch_unsupported(Some(message.to_owned()));
     }
 
     /// The `afterGameExit` hook: the work after a stopped game (Electron: Workshop staging cleanup). Immediate without hooks.
     /// TypeScript answers `{ "error": message }` when it failed.
     pub(crate) async fn run_after_game_exit_hook(&self) -> Result<(), String> {
         let state = self.state();
-        let answer = state.hooks.run_result(&state.sink, "afterGameExit", serde_json::json!({}), hooks::HOOK_TIMEOUT).await;
+        let answer = state
+            .hooks
+            .run_result(
+                &state.sink,
+                "afterGameExit",
+                serde_json::json!({}),
+                hooks::HOOK_TIMEOUT,
+            )
+            .await;
         match answer.and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok()) {
-            Some(serde_json::Value::Object(object)) => match object.get("error").and_then(|error| error.as_str()) {
-                Some(message) => Err(message.to_owned()),
-                None => Ok(()),
-            },
+            Some(serde_json::Value::Object(object)) => {
+                match object.get("error").and_then(|error| error.as_str()) {
+                    Some(message) => Err(message.to_owned()),
+                    None => Ok(()),
+                }
+            }
             _ => Ok(()),
         }
     }
@@ -440,16 +1240,175 @@ struct FileLogSink {
 
 impl LogSink for FileLogSink {
     fn log(&self, level: &str, target: &str, message: &str) {
-        self.backend.app().log_write_now(level, &format!("[{target}] {message}"));
+        self.backend
+            .app()
+            .log_write_now(level, &format!("[{target}] {message}"));
     }
 }
 
 /// The mime types of the images a mod thumbnail may be.
 pub(crate) fn thumbnail_mime(path: &str) -> Option<&'static str> {
-    let extension = std::path::Path::new(path).extension()?.to_string_lossy().to_lowercase();
+    let extension = std::path::Path::new(path)
+        .extension()?
+        .to_string_lossy()
+        .to_lowercase();
     match extension.as_str() {
         "png" => Some("image/png"),
         "jpg" | "jpeg" => Some("image/jpeg"),
         _ => None,
+    }
+}
+
+fn legacy_tsv_value(value: Option<&serde_json::Value>) -> String {
+    match value {
+        None | Some(serde_json::Value::Null) => String::new(),
+        Some(serde_json::Value::String(text)) => text.clone(),
+        Some(serde_json::Value::Number(number)) => {
+            let text = number.to_string();
+            text.strip_suffix(".0").unwrap_or(&text).to_owned()
+        }
+        Some(serde_json::Value::Bool(value)) => value.to_string(),
+        Some(other) => other.to_string(),
+    }
+}
+
+/// The legacy/default `buildRpfmTsvContent` layout used by Export to Directory.
+fn build_legacy_rpfm_tsv(packed_path: &str, file: &serde_json::Value) -> Result<String, String> {
+    let schema = file.get("tableSchema").ok_or("No table schema")?;
+    let columns = schema
+        .get("fields")
+        .and_then(serde_json::Value::as_array)
+        .ok_or("No schema fields")?;
+    if columns.is_empty() {
+        return Err("No schema fields".into());
+    }
+    let cells = file
+        .get("schemaFields")
+        .and_then(serde_json::Value::as_array)
+        .ok_or("No parsed rows")?;
+    if cells.len() % columns.len() != 0 {
+        return Err("Parsed cells do not match table schema".into());
+    }
+    let is_loc = packed_path.to_ascii_lowercase().ends_with(".loc");
+    let table_name = if is_loc {
+        "Loc"
+    } else {
+        crate::packs::parse_db_table_path(packed_path)
+            .map(|(_, table, _)| table)
+            .ok_or("Not a DB table path")?
+    };
+    let version = if is_loc {
+        schema.get("version")
+    } else {
+        file.get("version").or_else(|| schema.get("version"))
+    };
+    let version = legacy_tsv_value(version);
+    let names: Vec<&str> = columns
+        .iter()
+        .map(|column| {
+            column
+                .get("name")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default()
+        })
+        .collect();
+    let normalized_path = packed_path.replace('\\', "/");
+    let metadata_path = normalized_path
+        .strip_prefix("./")
+        .unwrap_or(&normalized_path);
+    let metadata_path = if metadata_path.to_ascii_lowercase().ends_with(".tsv") {
+        &metadata_path[..metadata_path.len() - 4]
+    } else {
+        metadata_path
+    };
+    let mut lines = vec![
+        names.join("\t"),
+        format!("#{table_name};{version};{metadata_path}"),
+    ];
+    for row in cells.chunks(columns.len()) {
+        let mut values = Vec::with_capacity(columns.len());
+        for (column, cell) in columns.iter().zip(row) {
+            let ty = column
+                .get("field_type")
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or_default();
+            let fields = cell
+                .get("fields")
+                .and_then(serde_json::Value::as_array)
+                .map(Vec::as_slice)
+                .unwrap_or_default();
+            let field_value = |index: usize| fields.get(index).and_then(|field| field.get("val"));
+            let mut value = if matches!(ty, "I16" | "I32" | "I64" | "ColourRGB") {
+                let raw = field_value(0)
+                    .and_then(serde_json::Value::as_f64)
+                    .unwrap_or(0.0);
+                format!("{raw:.0}")
+            } else if matches!(ty, "F32" | "F64") {
+                match field_value(0) {
+                    Some(serde_json::Value::String(raw))
+                        if matches!(raw.as_str(), "NaN" | "Infinity" | "-Infinity") =>
+                    {
+                        raw.clone()
+                    }
+                    value => format!(
+                        "{:.3}",
+                        value.and_then(serde_json::Value::as_f64).unwrap_or(0.0)
+                    ),
+                }
+            } else if matches!(ty, "OptionalStringU8" | "StringU8") {
+                let present = match field_value(0) {
+                    None | Some(serde_json::Value::Null) | Some(serde_json::Value::Bool(false)) => {
+                        false
+                    }
+                    Some(serde_json::Value::Number(n)) => n.as_f64().unwrap_or(0.0) != 0.0,
+                    Some(serde_json::Value::String(s)) => !s.is_empty(),
+                    _ => true,
+                };
+                if present {
+                    legacy_tsv_value(field_value(2).or_else(|| field_value(1)).or(field_value(0)))
+                } else {
+                    String::new()
+                }
+            } else {
+                legacy_tsv_value(field_value(1).or_else(|| field_value(0)))
+            };
+            if ty == "Boolean" {
+                value = (value != "" && value != "0").to_string();
+            }
+            value = value
+                .replace('\t', " ")
+                .replace("\r\n", " ")
+                .replace('\r', " ")
+                .replace('\n', " ");
+            values.push(value);
+        }
+        lines.push(values.join("\t"));
+    }
+    Ok(lines.join("\n"))
+}
+
+#[cfg(test)]
+mod viewer_export_tests {
+    use super::build_legacy_rpfm_tsv;
+
+    #[test]
+    fn exports_parsed_db_rows_in_the_legacy_rpfm_tsv_shape() {
+        let file = serde_json::json!({
+            "version": 2,
+            "tableSchema": {"version": 1, "fields": [
+                {"name": "key", "field_type": "StringU8"},
+                {"name": "enabled", "field_type": "Boolean"},
+                {"name": "amount", "field_type": "F32"}
+            ]},
+            "schemaFields": [
+                {"fields": [{"val": 4}, {"val": "name"}]},
+                {"fields": [{"val": 1}]},
+                {"fields": [{"val": 1.23456}]}
+            ]
+        });
+        assert_eq!(
+            build_legacy_rpfm_tsv("db\\things_tables\\data__", &file).unwrap(),
+            "key\tenabled\tamount\n#things_tables;2;db/things_tables/data__\nname\ttrue\t1.235"
+        );
     }
 }

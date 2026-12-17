@@ -25,20 +25,34 @@ impl Fixture {
         state.send_api_exists().unwrap();
         state.watchers.enable_with_stability(100);
         state.txn(|tx| {
-            let mut all = tx.get("gamesToGameFolderPaths").and_then(Json::as_obj).cloned().unwrap();
+            let mut all = tx
+                .get("gamesToGameFolderPaths")
+                .and_then(Json::as_obj)
+                .cloned()
+                .unwrap();
             for game in ["wh3", "wh2"] {
                 let root = dir.join(game);
                 std::fs::create_dir_all(root.join("data")).unwrap();
                 std::fs::create_dir_all(root.join("content")).unwrap();
                 let mut paths = all.get(game).and_then(Json::as_obj).cloned().unwrap();
                 paths.insert("gamePath", root.to_string_lossy().as_ref().into());
-                paths.insert("dataFolder", root.join("data").to_string_lossy().as_ref().into());
-                paths.insert("contentFolder", root.join("content").to_string_lossy().as_ref().into());
+                paths.insert(
+                    "dataFolder",
+                    root.join("data").to_string_lossy().as_ref().into(),
+                );
+                paths.insert(
+                    "contentFolder",
+                    root.join("content").to_string_lossy().as_ref().into(),
+                );
                 all.insert(game, Json::Obj(paths));
             }
             tx.set("gamesToGameFolderPaths", Json::Obj(all));
         });
-        Self { state, recorder, dir }
+        Self {
+            state,
+            recorder,
+            dir,
+        }
     }
 
     fn data(&self, game: &str) -> PathBuf {
@@ -55,15 +69,34 @@ impl Fixture {
     }
 
     fn sent(&self, channel: &str) -> Vec<String> {
-        self.recorder.0.lock().unwrap().iter().filter(|event| event.1 == channel && event.0.starts_with("window:")).map(|event| event.2.clone()).collect()
+        self.recorder
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|event| event.1 == channel && event.0.starts_with("window:"))
+            .map(|event| event.2.clone())
+            .collect()
     }
 
     fn listed(&self) -> Vec<String> {
         let mut names: Vec<String> = self
             .state
-            .read(|inner| inner.fields.get("allMods").and_then(Json::as_arr).cloned().unwrap_or_default())
+            .read(|inner| {
+                inner
+                    .fields
+                    .get("allMods")
+                    .and_then(Json::as_arr)
+                    .cloned()
+                    .unwrap_or_default()
+            })
             .iter()
-            .map(|mod_| mod_.get("name").and_then(Json::as_str).unwrap_or_default().to_owned())
+            .map(|mod_| {
+                mod_.get("name")
+                    .and_then(Json::as_str)
+                    .unwrap_or_default()
+                    .to_owned()
+            })
             .collect();
         names.sort();
         names
@@ -77,7 +110,12 @@ impl Fixture {
             }
             tokio::time::sleep(Duration::from_millis(20)).await;
         }
-        panic!("timed out waiting for {what}; listed {:?}, addMod {:?}, removeMod {:?}", self.listed(), self.sent("addMod").len(), self.sent("removeMod"));
+        panic!(
+            "timed out waiting for {what}; listed {:?}, addMod {:?}, removeMod {:?}",
+            self.listed(),
+            self.sent("addMod").len(),
+            self.sent("removeMod")
+        );
     }
 
     /// Waits a while and then checks that `condition` still holds (nothing unexpected arrived).
@@ -114,22 +152,76 @@ async fn adding_changing_and_removing_a_pack_update_the_list_once_each() {
     f.scan().await;
     assert_eq!(f.listed(), ["a.pack"]);
     // The watchers are ready once the scan returned: the first scan found a.pack, no event for it.
-    f.stays("an existing pack is not an event", |f| f.sent("addMod").is_empty()).await;
+    f.stays("an existing pack is not an event", |f| {
+        f.sent("addMod").is_empty()
+    })
+    .await;
 
     write(&f.data("wh3").join("b.pack"), b"bb");
-    f.until("the add", |f| f.listed() == ["a.pack", "b.pack"] && f.sent("addMod").len() == 1).await;
-    f.stays("one add", |f| f.sent("addMod").len() == 1 && f.sent("removeMod").is_empty()).await;
+    f.until("the add", |f| {
+        f.listed() == ["a.pack", "b.pack"] && f.sent("addMod").len() == 1
+    })
+    .await;
+    f.stays("one add", |f| {
+        f.sent("addMod").len() == 1 && f.sent("removeMod").is_empty()
+    })
+    .await;
     assert_eq!(f.sent("addToast").len(), 1);
 
     // A change lists the pack again: one removal and one addition.
     write(&f.data("wh3").join("b.pack"), b"bbbbbb");
-    f.until("the change", |f| f.sent("addMod").len() == 2 && f.sent("removeMod").len() == 1).await;
-    f.stays("one change", |f| f.sent("addMod").len() == 2 && f.sent("removeMod").len() == 1).await;
+    f.until("the change", |f| {
+        f.sent("addMod").len() == 2 && f.sent("removeMod").len() == 1
+    })
+    .await;
+    f.stays("one change", |f| {
+        f.sent("addMod").len() == 2 && f.sent("removeMod").len() == 1
+    })
+    .await;
     assert_eq!(f.listed(), ["a.pack", "b.pack"]);
 
     std::fs::remove_file(f.data("wh3").join("b.pack")).unwrap();
-    f.until("the removal", |f| f.listed() == ["a.pack"] && f.sent("removeMod").len() == 2).await;
-    f.stays("one removal", |f| f.sent("removeMod").len() == 2 && f.sent("addMod").len() == 2).await;
+    f.until("the removal", |f| {
+        f.listed() == ["a.pack"] && f.sent("removeMod").len() == 2
+    })
+    .await;
+    f.stays("one removal", |f| {
+        f.sent("removeMod").len() == 2 && f.sent("addMod").len() == 2
+    })
+    .await;
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn tauri_watcher_marks_external_pack_changes_stale_but_consumes_the_matching_app_write() {
+    let f = Fixture::new("watch-viewer-stale");
+    let pack = f.data("wh3").join("a.pack");
+    write(&pack, b"original");
+    f.scan().await;
+    f.state.close_watchers().await; // Drive the same handler directly below, without racing a native fs event.
+                                    // This is the Tauri path: no Electron main-process hook is enabled.
+    f.state.hooks.set_enabled(false);
+    let scope = f.state.capture_scope();
+
+    write(&pack, b"app-owned write");
+    f.state
+        .note_programmatic_pack_write(pack.to_string_lossy().as_ref());
+    f.state
+        .pack_changed_on_disk(pack.to_string_lossy().as_ref(), true, &scope)
+        .await;
+    assert!(
+        f.sent("viewerPackChangedOnDisk").is_empty(),
+        "the matching app write must not mark its tab stale"
+    );
+
+    write(&pack, b"later external write");
+    f.state
+        .pack_changed_on_disk(pack.to_string_lossy().as_ref(), true, &scope)
+        .await;
+    assert_eq!(
+        f.sent("viewerPackChangedOnDisk"),
+        [serde_json::json!(pack.to_string_lossy()).to_string()]
+    );
     f.finish().await;
 }
 
@@ -141,7 +233,8 @@ async fn a_workshop_pack_in_the_content_folder_is_listed_and_unlisted() {
     f.until("the add", |f| f.listed() == ["w.pack"]).await;
     std::fs::remove_dir_all(f.content("wh3").join("77")).unwrap();
     f.until("the removal", |f| f.listed().is_empty()).await;
-    f.stays("one removal", |f| f.sent("removeMod").len() == 1).await;
+    f.stays("one removal", |f| f.sent("removeMod").len() == 1)
+        .await;
     f.finish().await;
 }
 
@@ -151,10 +244,14 @@ async fn an_event_after_a_game_switch_is_ignored() {
     f.scan().await;
     // Control: the watchers deliver while the game is current.
     write(&f.data("wh3").join("early.pack"), b"x");
-    f.until("the control add", |f| f.sent("addMod").len() == 1).await;
+    f.until("the control add", |f| f.sent("addMod").len() == 1)
+        .await;
     f.state.txn(|tx| tx.set("currentGame", "wh2".into()));
     write(&f.data("wh3").join("late.pack"), b"x");
-    f.stays("the old game's add is ignored", |f| f.sent("addMod").len() == 1 && f.listed() == ["early.pack"]).await;
+    f.stays("the old game's add is ignored", |f| {
+        f.sent("addMod").len() == 1 && f.listed() == ["early.pack"]
+    })
+    .await;
     f.finish().await;
 }
 
@@ -168,9 +265,11 @@ async fn a_delete_never_touches_the_new_games_data_folder() {
     // Control: a content delete is handled while the game is current.
     let control = f.content("wh3").join("88").join("c.pack");
     write(&control, b"c");
-    f.until("the control add", |f| f.listed() == ["c.pack", "w.pack"]).await;
+    f.until("the control add", |f| f.listed() == ["c.pack", "w.pack"])
+        .await;
     std::fs::remove_file(&control).unwrap();
-    f.until("the control delete", |f| f.sent("removeMod").len() == 1).await;
+    f.until("the control delete", |f| f.sent("removeMod").len() == 1)
+        .await;
     // The new game's data folder holds a link of the same name that points at the old game's pack (the games share
     // the folder here, the worst case: the unlink would find the link right where the old handler looks).
     let link = f.data("wh3").join("w.pack");
@@ -180,7 +279,11 @@ async fn a_delete_never_touches_the_new_games_data_folder() {
     }
     let shared = f.data("wh3").to_string_lossy().into_owned();
     f.state.txn(|tx| {
-        let mut all = tx.get("gamesToGameFolderPaths").and_then(Json::as_obj).cloned().unwrap();
+        let mut all = tx
+            .get("gamesToGameFolderPaths")
+            .and_then(Json::as_obj)
+            .cloned()
+            .unwrap();
         let mut paths = all.get("wh2").and_then(Json::as_obj).cloned().unwrap();
         paths.insert("dataFolder", shared.as_str().into());
         all.insert("wh2", Json::Obj(paths));
@@ -188,7 +291,11 @@ async fn a_delete_never_touches_the_new_games_data_folder() {
         tx.set("currentGame", "wh2".into());
     });
     std::fs::remove_file(&old_pack).unwrap();
-    f.stays("the old game's delete is ignored", |f| std::fs::symlink_metadata(f.data("wh3").join("w.pack")).is_ok() && f.sent("removeMod").len() == 1).await;
+    f.stays("the old game's delete is ignored", |f| {
+        std::fs::symlink_metadata(f.data("wh3").join("w.pack")).is_ok()
+            && f.sent("removeMod").len() == 1
+    })
+    .await;
     f.finish().await;
 }
 
@@ -207,7 +314,9 @@ async fn a_handler_that_started_before_a_switch_leaves_the_new_games_link_alone(
     f.state.txn(|tx| tx.set("currentGame", "wh2".into()));
     std::fs::remove_file(&old_pack).unwrap();
     // The handler of the old game runs after the switch: it publishes nothing and unlinks nothing.
-    f.state.pack_deleted(&old_pack.to_string_lossy(), true, &scope).await;
+    f.state
+        .pack_deleted(&old_pack.to_string_lossy(), true, &scope)
+        .await;
     assert!(std::fs::symlink_metadata(&new_link).is_ok());
     assert!(f.sent("removeMod").is_empty());
     f.finish().await;
@@ -228,13 +337,23 @@ async fn a_data_link_is_removed_only_when_it_points_at_the_deleted_pack() {
         return f.finish().await;
     }
     let scope = f.state.capture_scope();
-    f.state.pack_deleted(&pack.to_string_lossy(), true, &scope).await;
-    assert!(std::fs::symlink_metadata(&link).is_ok(), "a link to another pack must stay");
+    f.state
+        .pack_deleted(&pack.to_string_lossy(), true, &scope)
+        .await;
+    assert!(
+        std::fs::symlink_metadata(&link).is_ok(),
+        "a link to another pack must stay"
+    );
     // A link that points at the deleted pack goes.
     std::fs::remove_file(&link).unwrap();
     assert!(symlink(&pack, &link));
-    f.state.pack_deleted(&pack.to_string_lossy(), true, &scope).await;
-    assert!(std::fs::symlink_metadata(&link).is_err(), "the link to the deleted pack goes");
+    f.state
+        .pack_deleted(&pack.to_string_lossy(), true, &scope)
+        .await;
+    assert!(
+        std::fs::symlink_metadata(&link).is_err(),
+        "the link to the deleted pack goes"
+    );
     f.finish().await;
 }
 
@@ -250,12 +369,26 @@ async fn replacing_a_set_with_the_same_folders_loses_no_events() {
     let second = f.state.watchers.take_for_test_peek().unwrap();
     assert_ne!(first.id(), second.id());
     assert!(!f.state.watcher_is_live(&first) && f.state.watcher_is_live(&second));
-    f.state.pack_found(&f.data("wh3").join("a.pack").to_string_lossy(), false, &scope).await;
-    assert_eq!(f.sent("addMod").len(), 1, "the handler of the old set still publishes");
+    f.state
+        .pack_found(
+            &f.data("wh3").join("a.pack").to_string_lossy(),
+            false,
+            &scope,
+        )
+        .await;
+    assert_eq!(
+        f.sent("addMod").len(),
+        1,
+        "the handler of the old set still publishes"
+    );
     // The new set sees new files once.
     write(&f.data("wh3").join("b.pack"), b"b");
-    f.until("the new set's add", |f| f.listed() == ["a.pack", "b.pack"] && f.sent("addMod").len() == 2).await;
-    f.stays("no second add", |f| f.sent("addMod").len() == 2).await;
+    f.until("the new set's add", |f| {
+        f.listed() == ["a.pack", "b.pack"] && f.sent("addMod").len() == 2
+    })
+    .await;
+    f.stays("no second add", |f| f.sent("addMod").len() == 2)
+        .await;
     f.finish().await;
 }
 
@@ -267,7 +400,25 @@ async fn the_rescan_after_the_watchers_are_ready_runs_once_and_deletes_nothing()
     write(&content_pack, b"g");
     f.scan().await;
     let run = f.state.read(|inner| inner.scan_generation);
-    let first: Vec<_> = f.state.read(|inner| inner.fields.get("allMods").and_then(Json::as_arr).cloned().unwrap_or_default()).into_iter().filter_map(|mod_| if let Json::Obj(mod_) = mod_ { Some(mod_) } else { None }).collect();
+    let first: Vec<_> = f
+        .state
+        .read(|inner| {
+            inner
+                .fields
+                .get("allMods")
+                .and_then(Json::as_arr)
+                .cloned()
+                .unwrap_or_default()
+        })
+        .into_iter()
+        .filter_map(|mod_| {
+            if let Json::Obj(mod_) = mod_ {
+                Some(mod_)
+            } else {
+                None
+            }
+        })
+        .collect();
     // A link in data that points at a pack which vanishes while the app was not looking.
     let link = f.data("wh3").join("gone.pack");
     let linked = symlink(&content_pack, &link);
@@ -276,10 +427,24 @@ async fn the_rescan_after_the_watchers_are_ready_runs_once_and_deletes_nothing()
     // `gone.pack` vanished after the first scan.
     std::fs::remove_dir_all(f.content("wh3").join("77")).unwrap();
     f.state.install_watchers(run, "wh3", Some(first)).await;
-    let of = |channel: &str, name: &str| f.sent(channel).into_iter().filter(|payload| payload.contains(name)).count();
-    f.until("the re-scan", |f| f.listed().contains(&"late.pack".to_owned()) && f.sent("removeMod").iter().any(|path| path.contains("77"))).await;
+    let of = |channel: &str, name: &str| {
+        f.sent(channel)
+            .into_iter()
+            .filter(|payload| payload.contains(name))
+            .count()
+    };
+    f.until("the re-scan", |f| {
+        f.listed().contains(&"late.pack".to_owned())
+            && f.sent("removeMod").iter().any(|path| path.contains("77"))
+    })
+    .await;
     f.stays("it runs once", |f| {
-        let count = |channel: &str, name: &str| f.sent(channel).into_iter().filter(|payload| payload.contains(name)).count();
+        let count = |channel: &str, name: &str| {
+            f.sent(channel)
+                .into_iter()
+                .filter(|payload| payload.contains(name))
+                .count()
+        };
         count("addMod", "late.pack") == 1 && count("removeMod", "gone.pack") == 1
     })
     .await;
@@ -287,7 +452,10 @@ async fn the_rescan_after_the_watchers_are_ready_runs_once_and_deletes_nothing()
     // Nothing on disk was deleted by it.
     assert!(f.data("wh3").join("a.pack").exists() && f.data("wh3").join("late.pack").exists());
     if linked {
-        assert!(std::fs::symlink_metadata(&link).is_ok(), "the re-scan never deletes a link");
+        assert!(
+            std::fs::symlink_metadata(&link).is_ok(),
+            "the re-scan never deletes a link"
+        );
     }
     f.finish().await;
 }

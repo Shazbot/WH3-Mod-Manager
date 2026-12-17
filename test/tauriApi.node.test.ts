@@ -248,6 +248,14 @@ describe("tauri config and game members", () => {
   });
 });
 
+it("forwards viewer file lists to the shared app command", async () => {
+  const appViewerPackFiles = vi.fn(async () => ["script\\example.lua"]);
+  const { api } = make({ appViewerPackFiles });
+
+  await expect(api.getPackFilesList("example.pack")).resolves.toEqual(["script\\example.lua"]);
+  expect(appViewerPackFiles).toHaveBeenCalledWith("example.pack");
+});
+
 describe("tauri dialog, clipboard and shell members (T2a)", () => {
   const make = (overrides: Partial<TauriAppCommands> = {}) =>
     createTauriApi({

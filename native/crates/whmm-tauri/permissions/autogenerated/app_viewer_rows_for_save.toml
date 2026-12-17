@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-viewer-rows-for-save"
+description = "Enables the app_viewer_rows_for_save command without any pre-configured scope."
+commands.allow = ["app_viewer_rows_for_save"]
+
+[[permission]]
+identifier = "deny-app-viewer-rows-for-save"
+description = "Denies the app_viewer_rows_for_save command without any pre-configured scope."
+commands.deny = ["app_viewer_rows_for_save"]

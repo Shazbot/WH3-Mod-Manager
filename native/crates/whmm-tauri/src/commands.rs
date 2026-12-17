@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use tauri::ipc::Response;
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use whmm_backend::Backend;
 
 use crate::sink::TauriEventSink;
@@ -70,25 +70,38 @@ pub fn renderer_log(backend: State<'_, Backend>, level: RendererLogLevel, messag
     backend.app().log_write_now(level.as_str(), &message);
 }
 
-pub(crate) async fn open_shell_target(backend: &Backend, kind: &str, target: &str) -> Result<(), String> {
+pub(crate) async fn open_shell_target(
+    backend: &Backend,
+    kind: &str,
+    target: &str,
+) -> Result<(), String> {
     #[derive(Deserialize)]
     struct Outcome {
         ok: bool,
         error: Option<String>,
     }
     let args = serde_json::json!({ "kind": kind, "target": target }).to_string();
-    let result = backend.call("shell_open", &args, None).await.map_err(|error| error.message)?;
+    let result = backend
+        .call("shell_open", &args, None)
+        .await
+        .map_err(|error| error.message)?;
     let result: Outcome = serde_json::from_str(&result).map_err(|error| error.to_string())?;
     if result.ok {
         Ok(())
     } else {
-        Err(result.error.unwrap_or_else(|| "Could not open the requested target".to_owned()))
+        Err(result
+            .error
+            .unwrap_or_else(|| "Could not open the requested target".to_owned()))
     }
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn app_open_path(backend: State<'_, Backend>, path: String, reveal: bool) -> Result<(), String> {
+pub async fn app_open_path(
+    backend: State<'_, Backend>,
+    path: String,
+    reveal: bool,
+) -> Result<(), String> {
     open_shell_target(&backend, if reveal { "reveal" } else { "path" }, &path).await
 }
 
@@ -124,20 +137,35 @@ pub async fn app_read_config(backend: Backends<'_>) -> Result<(), String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn app_save_config(backend: Backends<'_>, payload_json: String) -> Result<(), String> {
-    backend.app().save_config_sync(&payload_json, 0).map(|_| ()).map_err(|e| e.message)
+    backend
+        .app()
+        .save_config_sync(&payload_json, 0)
+        .map(|_| ())
+        .map_err(|e| e.message)
 }
 
 /// `requestGameChange`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_request_game_change(backend: Backends<'_>, game: String, payload_json: String) -> Result<(), String> {
-    backend.app().request_game_change(&game, &payload_json).await.map_err(|e| e.message)
+pub async fn app_request_game_change(
+    backend: Backends<'_>,
+    game: String,
+    payload_json: String,
+) -> Result<(), String> {
+    backend
+        .app()
+        .request_game_change(&game, &payload_json)
+        .await
+        .map_err(|e| e.message)
 }
 
 /// `requestLanguageChange`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_request_language_change(backend: Backends<'_>, language: String) -> Result<(), String> {
+pub async fn app_request_language_change(
+    backend: Backends<'_>,
+    language: String,
+) -> Result<(), String> {
     backend.app().request_language_change(&language);
     Ok(())
 }
@@ -145,7 +173,10 @@ pub async fn app_request_language_change(backend: Backends<'_>, language: String
 /// `syncIsFeaturesForModdersEnabled`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_sync_features_for_modders(backend: Backends<'_>, enabled: bool) -> Result<(), String> {
+pub async fn app_sync_features_for_modders(
+    backend: Backends<'_>,
+    enabled: bool,
+) -> Result<(), String> {
     backend.app().sync_features_for_modders(enabled);
     Ok(())
 }
@@ -161,7 +192,11 @@ pub async fn app_sync_modders_prefix(backend: Backends<'_>, prefix: String) -> R
 /// `syncTreeDisplayModes`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_sync_tree_display_modes(backend: Backends<'_>, skills: String, technology: String) -> Result<(), String> {
+pub async fn app_sync_tree_display_modes(
+    backend: Backends<'_>,
+    skills: String,
+    technology: String,
+) -> Result<(), String> {
     backend.app().sync_tree_display_modes(&skills, &technology);
     Ok(())
 }
@@ -169,8 +204,758 @@ pub async fn app_sync_tree_display_modes(backend: Backends<'_>, skills: String, 
 /// `setSkillsViewOptions` (the options object as JSON text).
 #[tauri::command]
 #[specta::specta]
-pub async fn app_set_skills_view_options(backend: Backends<'_>, json: String) -> Result<(), String> {
-    backend.app().set_skills_view_options(&json).map_err(|e| e.message)
+pub async fn app_set_skills_view_options(
+    backend: Backends<'_>,
+    json: String,
+) -> Result<(), String> {
+    backend
+        .app()
+        .set_skills_view_options(&json)
+        .map_err(|e| e.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_pack_files(
+    backend: Backends<'_>,
+    path: String,
+) -> Result<Vec<String>, String> {
+    backend
+        .app()
+        .viewer_pack_files(path)
+        .await
+        .map_err(|error| error.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_bulk_rename(
+    backend: Backends<'_>,
+    path: String,
+    search_pattern: String,
+    replace_target: String,
+    use_regex: bool,
+    is_dev: bool,
+    path_filter: Option<String>,
+) -> Result<String, String> {
+    backend
+        .app()
+        .viewer_bulk_rename_text(
+            path,
+            search_pattern,
+            replace_target,
+            use_regex,
+            is_dev,
+            path_filter,
+        )
+        .await
+        .map_err(|error| error.message)
+}
+
+/// Viewer payload as a raw JSON IPC response; the Tauri shim forwards it to local `setPacksData` subscribers.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_pack_view(
+    backend: Backends<'_>,
+    path: String,
+    selector_json: Option<String>,
+    get_locs: bool,
+) -> MemberAnswer {
+    let captured_game = backend.app().current_game_name();
+    let schema = crate::schema_dir();
+    let schema_path = std::path::Path::new(&schema)
+        .join(format!("schema_{captured_game}.json.zst"))
+        .to_string_lossy()
+        .into_owned();
+    let text = backend
+        .app()
+        .viewer_pack_view_text(path, selector_json, get_locs, schema_path)
+        .await
+        .map_err(|error| error.message)?;
+    if backend.app().current_game_name() != captured_game {
+        return Ok(member_answer("null".to_owned()));
+    }
+    Ok(member_answer(text))
+}
+
+/// Reload a disk pack from Rust, dropping cached and staged edits only after invalidation succeeds.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_reload_pack(
+    window: WebviewWindow,
+    backend: Backends<'_>,
+    path: String,
+) -> MemberAnswer {
+    let path_json = serde_json::json!({"path": path}).to_string();
+    backend
+        .call("pack_invalidate", &path_json, None)
+        .await
+        .map_err(|error| error.message)?;
+    let game = backend.app().current_game_name();
+    let schema = crate::schema_dir();
+    let schema_path = std::path::Path::new(&schema)
+        .join(format!("schema_{game}.json.zst"))
+        .to_string_lossy()
+        .into_owned();
+    let pack_data = backend
+        .app()
+        .viewer_pack_view_text(path.clone(), None, false, schema_path)
+        .await
+        .map_err(|error| error.message)?;
+    if pack_data == "null" || backend.app().current_game_name() != game {
+        return Ok(member_answer(
+            serde_json::json!({"success": false, "error": "Pack could not be reloaded"})
+                .to_string(),
+        ));
+    }
+    backend
+        .call("pack_discard", &path_json, None)
+        .await
+        .map_err(|error| error.message)?;
+    let _ = window.emit(
+        "setUnsavedPacksData",
+        (path.clone(), Vec::<serde_json::Value>::new()),
+    );
+    let _ = window.emit(
+        "setDeletedPackFilePaths",
+        (path.clone(), Vec::<String>::new()),
+    );
+    Ok(member_answer(format!(
+        "{{\"success\":true,\"packData\":{pack_data}}}"
+    )))
+}
+
+/// Read a packed file and return the shared Rust reader's JSON result as the invoke response body.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_read_file(
+    backend: Backends<'_>,
+    path: String,
+    file_name: String,
+    want_bytes: bool,
+) -> MemberAnswer {
+    let source_path = backend
+        .app()
+        .viewer_vanilla_source_path(&path, &file_name)
+        .await;
+    let result = backend
+        .app()
+        .viewer_read_file_text(source_path, file_name, want_bytes)
+        .await
+        .map_err(|error| error.message)?;
+    Ok(member_answer(result))
+}
+
+/// Extract editable rows for serialization with the same pack/schema readers as Electron.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_rows_for_save(
+    backend: Backends<'_>,
+    path: String,
+    tables: Vec<String>,
+    include_locs: bool,
+) -> MemberAnswer {
+    let game = backend.app().current_game_name();
+    let schema = crate::schema_dir();
+    let schema_path = std::path::Path::new(&schema)
+        .join(format!("schema_{game}.json.zst"))
+        .to_string_lossy()
+        .into_owned();
+    let args = serde_json::json!({"path": path, "game": game, "schemaPath": schema_path, "tables": tables, "includeLocs": include_locs}).to_string();
+    let result = backend
+        .call("pack_rows_for_save", &args, None)
+        .await
+        .map_err(|error| error.message)?;
+    Ok(member_answer(result))
+}
+
+/// Stage JSON operations in the shared pack overlay; only the named operations are deserialized by Rust's pack API.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_pack_stage(
+    backend: Backends<'_>,
+    path: String,
+    operations_json: String,
+    rebase_source: bool,
+) -> MemberAnswer {
+    let operations = serde_json::from_str::<serde_json::Value>(&operations_json)
+        .map_err(|error| error.to_string())?;
+    let game = backend.app().current_game_name();
+    let schema = crate::schema_dir();
+    let schema_path = std::path::Path::new(&schema)
+        .join(format!("schema_{game}.json.zst"))
+        .to_string_lossy()
+        .into_owned();
+    let args = serde_json::json!({"path": path, "game": game, "schemaPath": schema_path, "operations": operations, "rebaseSource": rebase_source}).to_string();
+    let result = backend
+        .call("pack_stage", &args, None)
+        .await
+        .map_err(|error| error.message)?;
+    Ok(member_answer(result))
+}
+
+/// Commit a staged viewer pack, preserving staged edits on failure and falling back to `_modified.pack` when locked.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_pack_save(backend: Backends<'_>, path: String) -> MemberAnswer {
+    let game = backend.app().current_game_name();
+    let args = serde_json::json!({"path": path, "game": game}).to_string();
+    let (result, warning) = match backend.call("pack_save", &args, None).await {
+        Ok(result) => (result, None),
+        Err(error) if error.code == "PACK_TARGET_LOCKED" => {
+            let source = std::path::Path::new(&path);
+            let stem = source
+                .file_stem()
+                .and_then(std::ffi::OsStr::to_str)
+                .unwrap_or("pack");
+            let destination = source
+                .with_file_name(format!("{stem}_modified.pack"))
+                .to_string_lossy()
+                .into_owned();
+            let fallback = serde_json::json!({"path": path, "game": game, "destination": destination, "overwrite": true}).to_string();
+            (backend.call("pack_save", &fallback, None).await.map_err(|error| error.message)?, Some("Could not replace the original pack because it is in use. Saved as _modified.pack instead."))
+        }
+        Err(error) => {
+            return Ok(member_answer(
+                serde_json::json!({"success": false, "error": error.message}).to_string(),
+            ))
+        }
+    };
+    let result: serde_json::Value =
+        serde_json::from_str(&result).map_err(|error| error.to_string())?;
+    if let Some(saved_path) = result.get("savedPath").and_then(serde_json::Value::as_str) {
+        // The atomic writer replaced the on-disk identity; drop retained analysis/customizable state immediately.
+        backend.app().forget_pack(saved_path).await;
+    }
+    let mut response = serde_json::json!({"success": true, "savedPath": result["savedPath"], "replacedOriginal": result["replacedOriginal"]});
+    if let Some(warning) = warning {
+        response["warning"] = warning.into();
+    }
+    Ok(member_answer(response.to_string()))
+}
+
+/// Create a new empty viewer pack using the shared atomic Rust pack writer.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_create_empty_pack(
+    backend: Backends<'_>,
+    pack_name: String,
+    pack_directory: String,
+) -> MemberAnswer {
+    let path = std::path::PathBuf::from(&pack_directory)
+        .join(format!("{pack_name}.pack"))
+        .to_string_lossy()
+        .into_owned();
+    let args =
+        serde_json::json!({"path": path, "game": backend.app().current_game_name()}).to_string();
+    match backend.call("pack_create_empty", &args, None).await {
+        Ok(result) => {
+            let created: serde_json::Value = serde_json::from_str(&result).map_err(|error| error.to_string())?;
+            if let Some(saved_path) = created.get("savedPath").and_then(serde_json::Value::as_str) {
+                backend.app().forget_pack(saved_path).await;
+            }
+            Ok(member_answer(serde_json::json!({"success": true, "packPath": created["savedPath"]}).to_string()))
+        }
+        Err(error) => Ok(member_answer(serde_json::json!({"success": false, "error": if error.code == "PACK_TARGET_EXISTS" { format!("Pack file already exists at: {path}") } else { error.message }}).to_string())),
+    }
+}
+
+/// Save the Rust staging overlay as a new pack path, including a no-edit copy and overwrite confirmation outcome.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_pack_save_as(
+    backend: Backends<'_>,
+    path: String,
+    new_pack_name: String,
+    new_pack_directory: String,
+    overwrite_existing: bool,
+) -> MemberAnswer {
+    let destination = std::path::PathBuf::from(&new_pack_directory)
+        .join(format!("{new_pack_name}.pack"))
+        .to_string_lossy()
+        .into_owned();
+    let staging_args = serde_json::json!({"path": path}).to_string();
+    let staging = backend
+        .call("pack_staging", &staging_args, None)
+        .await
+        .map_err(|error| error.message)?;
+    let staging: serde_json::Value =
+        serde_json::from_str(&staging).map_err(|error| error.to_string())?;
+    let changed = staging["upserts"]
+        .as_array()
+        .is_some_and(|files| !files.is_empty())
+        || staging["deleted"]
+            .as_array()
+            .is_some_and(|files| !files.is_empty());
+    if path.starts_with("memory://") && !changed {
+        return Ok(member_answer(serde_json::json!({"success": false, "error": "This pack is empty, so there is nothing to save yet."}).to_string()));
+    }
+    let target_exists = std::fs::symlink_metadata(&destination).is_ok();
+    if target_exists && !overwrite_existing {
+        return Ok(member_answer(serde_json::json!({"success": false, "alreadyExists": true, "savedPath": destination, "error": format!("Pack file already exists at: {destination}")}).to_string()));
+    }
+    let same_source = target_exists
+        && if cfg!(windows) {
+            path.replace('/', "\\")
+                .eq_ignore_ascii_case(&destination.replace('/', "\\"))
+        } else {
+            std::path::Path::new(&path) == std::path::Path::new(&destination)
+        };
+    if !changed && same_source {
+        return Ok(member_answer(serde_json::json!({"success": true, "savedPath": destination, "warning": "There were no unsaved changes, so the pack was left as it is."}).to_string()));
+    }
+    let args = serde_json::json!({"path": path, "game": backend.app().current_game_name(), "destination": destination, "overwrite": overwrite_existing}).to_string();
+    match backend.call("pack_save", &args, None).await {
+        Ok(result) => {
+            let saved: serde_json::Value = serde_json::from_str(&result).map_err(|error| error.to_string())?;
+            if let Some(saved_path) = saved.get("savedPath").and_then(serde_json::Value::as_str) {
+                backend.app().forget_pack(saved_path).await;
+            }
+            Ok(member_answer(serde_json::json!({"success": true, "savedPath": saved["savedPath"]}).to_string()))
+        }
+        Err(error) if error.code == "PACK_TARGET_EXISTS" => Ok(member_answer(serde_json::json!({"success": false, "alreadyExists": true, "savedPath": destination, "error": error.message}).to_string())),
+        Err(error) => Ok(member_answer(serde_json::json!({"success": false, "error": error.message}).to_string())),
+    }
+}
+
+/// Export selected packed-file bytes under a chosen directory, rejecting absolute and parent-traversal paths.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_export_files(
+    backend: Backends<'_>,
+    path: String,
+    output_directory: String,
+    file_paths_json: String,
+) -> MemberAnswer {
+    let game = backend.app().current_game_name();
+    let schema = std::path::Path::new(&crate::schema_dir())
+        .join(format!("schema_{game}.json.zst"))
+        .to_string_lossy()
+        .into_owned();
+    let result = backend
+        .app()
+        .viewer_export_files_text(path, output_directory, &file_paths_json, &schema)
+        .await
+        .map_err(|error| error.message)?;
+    Ok(member_answer(result))
+}
+
+/// Plan disk imports using the same Rust conflict and path validation as the Electron shell.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_import_plan(
+    backend: Backends<'_>,
+    path: String,
+    sources_json: String,
+    target_folder: String,
+    unsaved_paths_json: String,
+) -> MemberAnswer {
+    let files = backend
+        .app()
+        .viewer_pack_files(path)
+        .await
+        .map_err(|error| error.message)?;
+    let unsaved: Vec<String> =
+        serde_json::from_str(&unsaved_paths_json).map_err(|error| error.to_string())?;
+    let existing = serde_json::json!({"pack": files, "unsaved": unsaved}).to_string();
+    let result = backend
+        .app()
+        .viewer_import_plan_text(&sources_json, &target_folder, &existing)
+        .await
+        .map_err(|error| error.message)?;
+    Ok(member_answer(result))
+}
+
+/// Apply raw file imports into the shared Rust staging overlay, preserving per-file failures.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_apply_import(
+    backend: Backends<'_>,
+    path: String,
+    items_json: String,
+) -> MemberAnswer {
+    let game = backend.app().current_game_name();
+    let schema_path = std::path::Path::new(&crate::schema_dir())
+        .join(format!("schema_{game}.json.zst"))
+        .to_string_lossy()
+        .into_owned();
+    let result = backend
+        .app()
+        .viewer_apply_import_files_text(path, &items_json, &schema_path)
+        .await
+        .map_err(|error| error.message)?;
+    Ok(member_answer(result))
+}
+
+/// Return the Rust app's current mod snapshot for the viewer pack picker.
+#[tauri::command]
+#[specta::specta]
+pub fn app_viewer_pack_catalog(backend: Backends<'_>) -> Response {
+    member_answer(backend.app().viewer_pack_catalog_text())
+}
+
+fn same_vanilla_index_capture(first_json: &str, second_json: &str) -> bool {
+    let first: serde_json::Value = serde_json::from_str(first_json).unwrap_or_default();
+    let second: serde_json::Value = serde_json::from_str(second_json).unwrap_or_default();
+    first.get("game") == second.get("game")
+        && first.get("dataFolder") == second.get("dataFolder")
+        && first.get("generation") == second.get("generation")
+}
+
+/// Read immediate vanilla pack tree children from the captured and confirmed WVPI.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_vanilla_file_tree(
+    backend: Backends<'_>,
+    path: String,
+    prefix: String,
+) -> MemberAnswer {
+    if !backend.app().is_current_vanilla_db_pack(&path) {
+        return Ok(member_answer(
+            r#"{"success":false,"error":"Not the current DB pack"}"#.to_owned(),
+        ));
+    }
+    let request = match backend.app().capture_vanilla_index_request_json() {
+        Ok(request) => request,
+        Err(error) => {
+            return Ok(member_answer(
+                serde_json::json!({"success": true, "children": [], "error": error.message})
+                    .to_string(),
+            ))
+        }
+    };
+    let resolution = match backend
+        .app()
+        .resolve_vanilla_index_request_text(&request)
+        .await
+    {
+        Ok(result) => result,
+        Err(_) => {
+            return Ok(member_answer(
+                r#"{"success":true,"children":[]}"#.to_owned(),
+            ))
+        }
+    };
+    let resolution: serde_json::Value = serde_json::from_str(&resolution).unwrap_or_default();
+    let Some(index_path) = resolution
+        .get("arg")
+        .and_then(|arg| arg.get("path"))
+        .and_then(serde_json::Value::as_str)
+    else {
+        return Ok(member_answer(
+            r#"{"success":true,"children":[]}"#.to_owned(),
+        ));
+    };
+    let args = serde_json::json!({"path": index_path, "prefix": prefix, "filter": {"excludeViewerTables": true, "excludeBranches": ["db", "unusedtables"]}}).to_string();
+    let result = match backend
+        .call("vanilla_pack_index_tree_children_all", &args, None)
+        .await
+    {
+        Ok(result) => result,
+        Err(error) => {
+            return Ok(member_answer(
+                serde_json::json!({"success": false, "error": error.message}).to_string(),
+            ))
+        }
+    };
+    let current = backend
+        .app()
+        .capture_vanilla_index_request_json()
+        .unwrap_or_default();
+    if !same_vanilla_index_capture(&request, &current)
+        || !backend.app().is_current_vanilla_db_pack(&path)
+    {
+        return Ok(member_answer(
+            r#"{"success":true,"children":[]}"#.to_owned(),
+        ));
+    }
+    let mut result: serde_json::Value = serde_json::from_str(&result).unwrap_or_default();
+    result["success"] = true.into();
+    Ok(member_answer(result.to_string()))
+}
+
+/// Search vanilla files using the same capped WVPI query as Electron.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_search_vanilla_pack_files(
+    backend: Backends<'_>,
+    path: String,
+    query: String,
+) -> MemberAnswer {
+    if !backend.app().is_current_vanilla_db_pack(&path) {
+        return Ok(member_answer(
+            r#"{"success":false,"error":"Not the current DB pack"}"#.to_owned(),
+        ));
+    }
+    let request = match backend.app().capture_vanilla_index_request_json() {
+        Ok(request) => request,
+        Err(error) => return Ok(member_answer(serde_json::json!({"success": true, "filePaths": [], "folderPaths": [], "truncated": false, "error": error.message}).to_string())),
+    };
+    let resolution = match backend
+        .app()
+        .resolve_vanilla_index_request_text(&request)
+        .await
+    {
+        Ok(result) => result,
+        Err(_) => {
+            return Ok(member_answer(
+                r#"{"success":true,"filePaths":[],"folderPaths":[],"truncated":false}"#.to_owned(),
+            ))
+        }
+    };
+    let resolution: serde_json::Value = serde_json::from_str(&resolution).unwrap_or_default();
+    let Some(index_path) = resolution
+        .get("arg")
+        .and_then(|arg| arg.get("path"))
+        .and_then(serde_json::Value::as_str)
+    else {
+        return Ok(member_answer(
+            r#"{"success":true,"filePaths":[],"folderPaths":[],"truncated":false}"#.to_owned(),
+        ));
+    };
+    let args = serde_json::json!({"path": index_path, "query": query, "maxResults": 1000, "filter": {"excludeViewerTables": true}}).to_string();
+    let result = match backend.call("vanilla_pack_index_search", &args, None).await {
+        Ok(result) => result,
+        Err(error) => {
+            return Ok(member_answer(
+                serde_json::json!({"success": false, "error": error.message}).to_string(),
+            ))
+        }
+    };
+    let current = backend
+        .app()
+        .capture_vanilla_index_request_json()
+        .unwrap_or_default();
+    if !same_vanilla_index_capture(&request, &current)
+        || !backend.app().is_current_vanilla_db_pack(&path)
+    {
+        return Ok(member_answer(
+            r#"{"success":true,"filePaths":[],"folderPaths":[],"truncated":false}"#.to_owned(),
+        ));
+    }
+    let mut result: serde_json::Value = serde_json::from_str(&result).unwrap_or_default();
+    result["success"] = true.into();
+    Ok(member_answer(result.to_string()))
+}
+
+/// Stream-search raw pack files in input order; the shim routes the result to the main window's legacy channel.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_search_inside_packs(
+    backend: Backends<'_>,
+    search_term: String,
+    pack_paths_json: String,
+) -> MemberAnswer {
+    let paths: Vec<String> =
+        serde_json::from_str(&pack_paths_json).map_err(|error| error.to_string())?;
+    let args = serde_json::json!({"searchTerm": search_term, "packPaths": paths}).to_string();
+    let result = backend
+        .call("pack_search", &args, None)
+        .await
+        .map_err(|error| error.message)?;
+    Ok(member_answer(result))
+}
+
+/// Return Rust's cached default DB table versions for the configured current game's vanilla DB pack.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_default_table_versions(backend: Backends<'_>) -> MemberAnswer {
+    let game = backend.app().current_game_name();
+    let Some(user_data) = backend.app().user_data_dir() else {
+        return Ok(member_answer("{}".into()));
+    };
+    let Some(db_pack_path) = backend.app().current_vanilla_db_pack_path() else {
+        return Ok(member_answer("{}".into()));
+    };
+    let schema = std::path::Path::new(&crate::schema_dir())
+        .join(format!("schema_{game}.json.zst"))
+        .to_string_lossy()
+        .into_owned();
+    let args = serde_json::json!({"game": game, "dbPackPath": db_pack_path, "schemaPath": schema, "userDataPath": user_data}).to_string();
+    let result = backend
+        .call("default_table_versions", &args, None)
+        .await
+        .map_err(|error| error.message)?;
+    let result: serde_json::Value = serde_json::from_str(&result).unwrap_or_default();
+    Ok(member_answer(
+        result
+            .get("versions")
+            .cloned()
+            .unwrap_or_else(|| serde_json::json!({}))
+            .to_string(),
+    ))
+}
+
+/// Viewer listener registration has completed; return the authoritative tabs to replay after a page reload.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_ready(
+    app: AppHandle,
+    backend: State<'_, Backend>,
+) -> Result<whmm_backend::app::ViewerSessionSnapshot, String> {
+    let session = backend.app().viewer_ready();
+    let game = backend.app().current_game_name();
+    let schema = crate::schema_dir();
+    let schema_path = std::path::Path::new(&schema)
+        .join(format!("schema_{game}.json.zst"))
+        .to_string_lossy()
+        .into_owned();
+    let schema_args = serde_json::json!({"game": game, "schemaPath": schema_path}).to_string();
+    let schema_json = backend
+        .call("schema_db_versions", &schema_args, None)
+        .await
+        .map_err(|error| error.message)?;
+    let schema: serde_json::Value =
+        serde_json::from_str(&schema_json).map_err(|error| error.to_string())?;
+    let _ = app.emit_to(
+        "viewer",
+        "setDBNameToDBVersions",
+        (
+            schema.get("versions").cloned().unwrap_or_default(),
+            schema.get("thatReference").cloned().unwrap_or_default(),
+            schema.get("references").cloned().unwrap_or_default(),
+        ),
+    );
+    let changes: serde_json::Value =
+        serde_json::from_str(&backend.app().changes_since(0)).map_err(|error| error.to_string())?;
+    let fields = changes.get("changes").cloned().unwrap_or_default();
+    for (field, channel) in [
+        ("currentGame", "setCurrentGameNaive"),
+        ("startArgs", "setStartArgs"),
+        ("currentLanguage", "setCurrentLanguage"),
+        (
+            "isFeaturesForModdersEnabled",
+            "setIsFeaturesForModdersEnabled",
+        ),
+        ("moddersPrefix", "setModdersPrefix"),
+        ("recentPackPaths", "setRecentPackPaths"),
+    ] {
+        if let Some(value) = fields.get(field) {
+            let _ = app.emit_to("viewer", channel, value);
+        }
+    }
+    for path in &session.open_pack_paths {
+        let _ = app.emit_to("viewer", "openModInViewer", path);
+    }
+    Ok(session)
+}
+
+/// Record the selected tab and return the session used to derive the native window title.
+#[tauri::command]
+#[specta::specta]
+pub fn app_viewer_open_pack(
+    app: AppHandle,
+    backend: State<'_, Backend>,
+    path: String,
+) -> whmm_backend::app::ViewerSessionSnapshot {
+    let session = backend.app().viewer_open_pack(&path);
+    if let Some(window) = app.get_webview_window("viewer") {
+        let name = std::path::Path::new(&path)
+            .file_name()
+            .and_then(std::ffi::OsStr::to_str)
+            .unwrap_or(&path);
+        let extra = session.open_pack_paths.len().saturating_sub(1);
+        let title = if extra > 0 {
+            format!("{name} (+{extra} more)")
+        } else {
+            name.to_owned()
+        };
+        let _ = window.set_title(&title);
+    }
+    session
+}
+
+/// Record a user-confirmed tab close; staging discard remains handled by the pack close command.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_close_pack(
+    app: AppHandle,
+    backend: Backends<'_>,
+    path: String,
+) -> Result<whmm_backend::app::ViewerSessionSnapshot, String> {
+    let args = serde_json::json!({"path": path.clone()}).to_string();
+    backend
+        .call("pack_close", &args, None)
+        .await
+        .map_err(|error| error.message)?;
+    let session = backend.app().viewer_close_pack(&path);
+    if let Some(window) = app.get_webview_window("viewer") {
+        let _ = window.emit(
+            "setUnsavedPacksData",
+            (path.clone(), Vec::<serde_json::Value>::new()),
+        );
+        let _ = window.emit(
+            "setDeletedPackFilePaths",
+            (path.clone(), Vec::<String>::new()),
+        );
+    }
+    if let Some(window) = app.get_webview_window("viewer") {
+        let name = session
+            .active_pack_path
+            .as_deref()
+            .and_then(|active| std::path::Path::new(active).file_name())
+            .and_then(std::ffi::OsStr::to_str)
+            .unwrap_or("WH3 Mod Manager Mod Viewer");
+        let extra = session.open_pack_paths.len().saturating_sub(1);
+        let title = if extra > 0 {
+            format!("{name} (+{extra} more)")
+        } else {
+            name.to_owned()
+        };
+        let _ = window.set_title(&title);
+    }
+    Ok(session)
+}
+
+/// Reset all viewer state when its native window closes (reloads do not call this).
+#[tauri::command]
+#[specta::specta]
+pub fn app_viewer_window_closed(backend: State<'_, Backend>) {
+    backend.app().viewer_window_closed();
+}
+
+/// Open or focus the standalone pack viewer, then update the shared active tab and native title.
+#[tauri::command]
+#[specta::specta]
+pub fn app_request_open_viewer(
+    app: AppHandle,
+    backend: State<'_, Backend>,
+    path: String,
+) -> Result<(), String> {
+    let session = backend.app().viewer_open_pack(&path);
+    let name = session
+        .active_pack_path
+        .as_deref()
+        .map(std::path::Path::new)
+        .and_then(std::path::Path::file_name)
+        .and_then(std::ffi::OsStr::to_str)
+        .unwrap_or("WH3 Mod Manager Mod Viewer");
+    let extra = session.open_pack_paths.len().saturating_sub(1);
+    let title = if extra > 0 {
+        format!("{name} (+{extra} more)")
+    } else {
+        name.to_owned()
+    };
+    if let Some(window) = app.get_webview_window("viewer") {
+        window
+            .set_title(&title)
+            .map_err(|error| error.to_string())?;
+        window.set_focus().map_err(|error| error.to_string())?;
+        let _ = window.emit("openModInViewer", path);
+        return Ok(());
+    }
+    let window = tauri::WebviewWindowBuilder::new(
+        &app,
+        "viewer",
+        tauri::WebviewUrl::App("viewer/index.html".into()),
+    )
+    .title(&title)
+    .inner_size(1280.0, 900.0)
+    .decorations(!cfg!(windows))
+    .build()
+    .map_err(|error| error.to_string())?;
+    let _ = window.emit("openModInViewer", path);
+    Ok(())
 }
 
 /// `getDataFolder`.
@@ -189,13 +974,20 @@ pub async fn app_read_mods(
     skip_collision_check: bool,
     can_use_customizable_cache: bool,
 ) -> Result<Vec<String>, String> {
-    Ok(backend.app().read_mods(mods, skip_collision_check, can_use_customizable_cache).await)
+    Ok(backend
+        .app()
+        .read_mods(mods, skip_collision_check, can_use_customizable_cache)
+        .await)
 }
 
 /// `getCustomizableMods`: refreshes the renderer-owned customizable table map through the shared Rust app state.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_customizable_mods(backend: Backends<'_>, paths: Vec<String>, tables: Vec<String>) -> Result<(), String> {
+pub async fn app_get_customizable_mods(
+    backend: Backends<'_>,
+    paths: Vec<String>,
+    tables: Vec<String>,
+) -> Result<(), String> {
     backend.app().get_customizable_mods(paths, tables).await;
     Ok(())
 }
@@ -219,22 +1011,35 @@ pub async fn app_get_packs_in_save(backend: Backends<'_>, save_name: String) -> 
 /// `getListOfPacksInSave`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_list_of_packs_in_save(backend: Backends<'_>, save_name: String) -> Result<Vec<String>, String> {
+pub async fn app_get_list_of_packs_in_save(
+    backend: Backends<'_>,
+    save_name: String,
+) -> Result<Vec<String>, String> {
     Ok(backend.app().packs_in_save(&save_name).await)
 }
 
 /// `getCustomModFolderStatuses`: `{ path: isFolder }` JSON.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_custom_mod_folder_statuses(backend: Backends<'_>, paths: Vec<String>) -> Result<String, String> {
+pub async fn app_custom_mod_folder_statuses(
+    backend: Backends<'_>,
+    paths: Vec<String>,
+) -> Result<String, String> {
     Ok(backend.app().custom_mod_folder_statuses(&paths))
 }
 
 /// `updateCustomModSources` (the request and the answer as JSON text).
 #[tauri::command]
 #[specta::specta]
-pub async fn app_update_custom_mod_sources(backend: Backends<'_>, json: String) -> Result<String, String> {
-    backend.app().update_custom_mod_sources(&json).await.map_err(|e| e.message)
+pub async fn app_update_custom_mod_sources(
+    backend: Backends<'_>,
+    json: String,
+) -> Result<String, String> {
+    backend
+        .app()
+        .update_custom_mod_sources(&json)
+        .await
+        .map_err(|e| e.message)
 }
 
 // ---- Game logs (T2b): thin wrappers over `whmm_backend::app` ------------------------------------------------------------
@@ -242,21 +1047,28 @@ pub async fn app_update_custom_mod_sources(backend: Backends<'_>, json: String) 
 /// `gameLogList`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_game_log_list(backend: Backends<'_>) -> Result<whmm_backend::app::GameLogListResult, String> {
+pub async fn app_game_log_list(
+    backend: Backends<'_>,
+) -> Result<whmm_backend::app::GameLogListResult, String> {
     Ok(backend.app().game_log_list().await)
 }
 
 /// `gameLogOpen`: the log's lines now, `gameLogAppend` events after. The newest open wins.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_game_log_open(backend: Backends<'_>, path: Option<String>) -> Result<whmm_backend::app::GameLogOpenResult, String> {
+pub async fn app_game_log_open(
+    backend: Backends<'_>,
+    path: Option<String>,
+) -> Result<whmm_backend::app::GameLogOpenResult, String> {
     Ok(backend.app().game_log_open(path).await)
 }
 
 /// `gameLogClose`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_game_log_close(backend: Backends<'_>) -> Result<whmm_backend::app::GameLogDone, String> {
+pub async fn app_game_log_close(
+    backend: Backends<'_>,
+) -> Result<whmm_backend::app::GameLogDone, String> {
     Ok(backend.app().game_log_close())
 }
 
@@ -277,14 +1089,19 @@ pub fn app_control_response(backend: Backends<'_>, response_json: String) {
 /// `gameLogStopWatching`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_game_log_stop_watching(backend: Backends<'_>) -> Result<whmm_backend::app::GameLogDone, String> {
+pub async fn app_game_log_stop_watching(
+    backend: Backends<'_>,
+) -> Result<whmm_backend::app::GameLogDone, String> {
     Ok(backend.app().game_log_stop_watching())
 }
 
 /// `gameLogSearch`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_game_log_search(backend: Backends<'_>, request: whmm_backend::app::GameLogSearchArgs) -> Result<whmm_backend::app::GameLogSearchResult, String> {
+pub async fn app_game_log_search(
+    backend: Backends<'_>,
+    request: whmm_backend::app::GameLogSearchArgs,
+) -> Result<whmm_backend::app::GameLogSearchResult, String> {
     Ok(backend.app().game_log_search(request).await)
 }
 
@@ -299,7 +1116,10 @@ pub async fn app_select_content_folder(
     game: Option<String>,
 ) -> Result<(), String> {
     if let Some(path) = crate::dialogs::pick_folder(&app, &window, &last).await {
-        backend.app().set_content_folder(game.as_deref(), &path.to_string_lossy()).await;
+        backend
+            .app()
+            .set_content_folder(game.as_deref(), &path.to_string_lossy())
+            .await;
     }
     Ok(())
 }
@@ -315,7 +1135,10 @@ pub async fn app_select_game_folder(
     game: Option<String>,
 ) -> Result<(), String> {
     if let Some(path) = crate::dialogs::pick_folder(&app, &window, &last).await {
-        backend.app().set_game_folder(game.as_deref(), &path.to_string_lossy()).await;
+        backend
+            .app()
+            .set_game_folder(game.as_deref(), &path.to_string_lossy())
+            .await;
     }
     Ok(())
 }
@@ -336,29 +1159,53 @@ pub fn member_answer(text: String) -> Response {
 /// `getVisualsUnitsData`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_visuals_units_data(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> MemberAnswer {
-    Ok(member_answer(backend.app().visuals_units_data_text(mods).await))
+pub async fn app_get_visuals_units_data(
+    backend: Backends<'_>,
+    mods: Vec<whmm_backend::app::feature::ModArg>,
+) -> MemberAnswer {
+    Ok(member_answer(
+        backend.app().visuals_units_data_text(mods).await,
+    ))
 }
 
 /// `getVisualsUnitParts`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_visuals_unit_parts(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> MemberAnswer {
-    Ok(member_answer(backend.app().unit_viewer_parts_text(mods).await))
+pub async fn app_get_visuals_unit_parts(
+    backend: Backends<'_>,
+    mods: Vec<whmm_backend::app::feature::ModArg>,
+) -> MemberAnswer {
+    Ok(member_answer(
+        backend.app().unit_viewer_parts_text(mods).await,
+    ))
 }
 
 /// `getUnitViewerCatalog`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_unit_viewer_catalog(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> MemberAnswer {
-    Ok(member_answer(backend.app().unit_viewer_catalog_text(mods).await))
+pub async fn app_get_unit_viewer_catalog(
+    backend: Backends<'_>,
+    mods: Vec<whmm_backend::app::feature::ModArg>,
+) -> MemberAnswer {
+    Ok(member_answer(
+        backend.app().unit_viewer_catalog_text(mods).await,
+    ))
 }
 
 /// `getUnitViewerDetails`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_unit_viewer_details(backend: Backends<'_>, session_id: String, unit_key: String) -> MemberAnswer {
-    Ok(member_answer(backend.app().unit_viewer_details_text(&session_id, &unit_key).await))
+pub async fn app_get_unit_viewer_details(
+    backend: Backends<'_>,
+    session_id: String,
+    unit_key: String,
+) -> MemberAnswer {
+    Ok(member_answer(
+        backend
+            .app()
+            .unit_viewer_details_text(&session_id, &unit_key)
+            .await,
+    ))
 }
 
 /// `getUnitViewerAnimationBinClips` (`profile` defaults to `ground`).
@@ -370,42 +1217,96 @@ pub async fn app_get_unit_viewer_animation_bin_clips(
     table_name: String,
     profile: Option<String>,
 ) -> MemberAnswer {
-    Ok(member_answer(backend.app().unit_viewer_bin_clips_text(&session_id, &table_name, profile.map(serde_json::Value::from)).await))
+    Ok(member_answer(
+        backend
+            .app()
+            .unit_viewer_bin_clips_text(
+                &session_id,
+                &table_name,
+                profile.map(serde_json::Value::from),
+            )
+            .await,
+    ))
 }
 
 /// `getUnitViewerSkeletonAnim`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_unit_viewer_skeleton_anim(backend: Backends<'_>, session_id: String, asset_path: String) -> MemberAnswer {
-    Ok(member_answer(backend.app().unit_viewer_skeleton_anim_text(&session_id, &asset_path).await))
+pub async fn app_get_unit_viewer_skeleton_anim(
+    backend: Backends<'_>,
+    session_id: String,
+    asset_path: String,
+) -> MemberAnswer {
+    Ok(member_answer(
+        backend
+            .app()
+            .unit_viewer_skeleton_anim_text(&session_id, &asset_path)
+            .await,
+    ))
 }
 
 /// `getUnitViewerVariantMeshCatalog`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_unit_viewer_variant_mesh_catalog(backend: Backends<'_>, session_id: String, asset_path: String) -> MemberAnswer {
-    Ok(member_answer(backend.app().unit_viewer_vmd_catalog_text(&session_id, &asset_path).await))
+pub async fn app_get_unit_viewer_variant_mesh_catalog(
+    backend: Backends<'_>,
+    session_id: String,
+    asset_path: String,
+) -> MemberAnswer {
+    Ok(member_answer(
+        backend
+            .app()
+            .unit_viewer_vmd_catalog_text(&session_id, &asset_path)
+            .await,
+    ))
 }
 
 /// `getVisualsVariantMeshCatalog`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_get_visuals_variant_mesh_catalog(backend: Backends<'_>, session_id: String, asset_path: String) -> MemberAnswer {
-    Ok(member_answer(backend.app().visuals_vmd_catalog_text(&session_id, &asset_path).await))
+pub async fn app_get_visuals_variant_mesh_catalog(
+    backend: Backends<'_>,
+    session_id: String,
+    asset_path: String,
+) -> MemberAnswer {
+    Ok(member_answer(
+        backend
+            .app()
+            .visuals_vmd_catalog_text(&session_id, &asset_path)
+            .await,
+    ))
 }
 
 /// `prewarmUnitViewerAssets`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_prewarm_unit_viewer_assets(backend: Backends<'_>, session_id: String, asset_paths: Vec<String>) -> MemberAnswer {
-    Ok(member_answer(backend.app().unit_viewer_prewarm_text(&session_id, asset_paths).await))
+pub async fn app_prewarm_unit_viewer_assets(
+    backend: Backends<'_>,
+    session_id: String,
+    asset_paths: Vec<String>,
+) -> MemberAnswer {
+    Ok(member_answer(
+        backend
+            .app()
+            .unit_viewer_prewarm_text(&session_id, asset_paths)
+            .await,
+    ))
 }
 
 /// `readVariantMeshDefinition`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_read_variant_mesh_definition(backend: Backends<'_>, session_id: String, file_name: String) -> MemberAnswer {
-    Ok(member_answer(backend.app().visuals_read_vmd_text(&session_id, &file_name).await))
+pub async fn app_read_variant_mesh_definition(
+    backend: Backends<'_>,
+    session_id: String,
+    file_name: String,
+) -> MemberAnswer {
+    Ok(member_answer(
+        backend
+            .app()
+            .visuals_read_vmd_text(&session_id, &file_name)
+            .await,
+    ))
 }
 
 /// `searchVisualsFiles` (`offset` defaults to 0, `limit` to 1000).
@@ -419,7 +1320,12 @@ pub async fn app_search_visuals_files(
     limit: Option<f64>,
 ) -> MemberAnswer {
     let value = |number: Option<f64>| number.map(|number| serde_json::json!(number));
-    Ok(member_answer(backend.app().visuals_search_text(&session_id, &query, value(offset), value(limit)).await))
+    Ok(member_answer(
+        backend
+            .app()
+            .visuals_search_text(&session_id, &query, value(offset), value(limit))
+            .await,
+    ))
 }
 
 /// `openInAssetEditor`.
@@ -432,14 +1338,29 @@ pub async fn app_open_in_asset_editor(
     mode: String,
     preferred_pack_path: Option<String>,
 ) -> MemberAnswer {
-    Ok(member_answer(backend.app().open_in_asset_editor_text(&session_id, &pack_internal_path, &mode, preferred_pack_path.as_deref()).await))
+    Ok(member_answer(
+        backend
+            .app()
+            .open_in_asset_editor_text(
+                &session_id,
+                &pack_internal_path,
+                &mode,
+                preferred_pack_path.as_deref(),
+            )
+            .await,
+    ))
 }
 
 /// `extractVisualsFilesToDirectory` (the folder was picked by `selectDirectory`).
 #[tauri::command]
 #[specta::specta]
-pub async fn app_extract_visuals_files_to_directory(backend: Backends<'_>, args: whmm_backend::app::feature::ExtractArgs) -> MemberAnswer {
-    Ok(member_answer(backend.app().visuals_extract_text(args).await))
+pub async fn app_extract_visuals_files_to_directory(
+    backend: Backends<'_>,
+    args: whmm_backend::app::feature::ExtractArgs,
+) -> MemberAnswer {
+    Ok(member_answer(
+        backend.app().visuals_extract_text(args).await,
+    ))
 }
 
 // ---- Buildings, Ancillaries and campaign map (T3d) ----
@@ -451,7 +1372,12 @@ pub async fn app_get_buildings_catalog(
     backend: Backends<'_>,
     args: whmm_backend::app::feature::AppBuildingsCatalogArgs,
 ) -> MemberAnswer {
-    Ok(member_answer(backend.app().buildings_catalog_text(args.mods, args.pending_rows).await))
+    Ok(member_answer(
+        backend
+            .app()
+            .buildings_catalog_text(args.mods, args.pending_rows)
+            .await,
+    ))
 }
 
 /// `getBuildingsRegionView`.
@@ -461,7 +1387,12 @@ pub async fn app_get_buildings_region_view(
     backend: Backends<'_>,
     args: whmm_backend::app::feature::AppBuildingsRegionArgs,
 ) -> MemberAnswer {
-    Ok(member_answer(backend.app().buildings_region_view_text(args.mods, args.query, args.pending_rows).await))
+    Ok(member_answer(
+        backend
+            .app()
+            .buildings_region_view_text(args.mods, args.query, args.pending_rows)
+            .await,
+    ))
 }
 
 /// `getBuildingsCaiRows`.
@@ -471,7 +1402,12 @@ pub async fn app_get_buildings_cai_rows(
     backend: Backends<'_>,
     args: whmm_backend::app::feature::AppBuildingsCaiArgs,
 ) -> MemberAnswer {
-    Ok(member_answer(backend.app().buildings_cai_rows_text(args.mods, &args.chain_key, args.pending_rows).await))
+    Ok(member_answer(
+        backend
+            .app()
+            .buildings_cai_rows_text(args.mods, &args.chain_key, args.pending_rows)
+            .await,
+    ))
 }
 
 /// `getAncillariesCatalog`.
@@ -481,7 +1417,12 @@ pub async fn app_get_ancillaries_catalog(
     backend: Backends<'_>,
     args: whmm_backend::app::feature::AppAncillariesCatalogArgs,
 ) -> MemberAnswer {
-    Ok(member_answer(backend.app().ancillaries_catalog_text(args.mods, args.pending_rows).await))
+    Ok(member_answer(
+        backend
+            .app()
+            .ancillaries_catalog_text(args.mods, args.pending_rows)
+            .await,
+    ))
 }
 
 /// `getAncillariesDetail`.
@@ -491,7 +1432,12 @@ pub async fn app_get_ancillaries_detail(
     backend: Backends<'_>,
     args: whmm_backend::app::feature::AppAncillariesDetailArgs,
 ) -> MemberAnswer {
-    Ok(member_answer(backend.app().ancillaries_detail_text(args.mods, &args.key, args.pending_rows).await))
+    Ok(member_answer(
+        backend
+            .app()
+            .ancillaries_detail_text(args.mods, &args.key, args.pending_rows)
+            .await,
+    ))
 }
 
 /// `getEsfMap`.
@@ -502,7 +1448,9 @@ pub async fn app_get_esf_map(
     mods: Vec<whmm_backend::app::feature::ModArg>,
     campaign: Option<String>,
 ) -> MemberAnswer {
-    Ok(member_answer(backend.app().esf_map_text(mods, campaign).await))
+    Ok(member_answer(
+        backend.app().esf_map_text(mods, campaign).await,
+    ))
 }
 
 /// Process-wide smoke state. `path` is the `WHMM_TAURI_SMOKE` result file.
@@ -514,8 +1462,14 @@ pub struct SmokeState {
 
 impl SmokeState {
     pub fn from_env() -> Self {
-        let path = std::env::var_os("WHMM_TAURI_SMOKE").filter(|v| !v.is_empty()).map(PathBuf::from);
-        Self { path, started: Instant::now(), done: Mutex::new(false) }
+        let path = std::env::var_os("WHMM_TAURI_SMOKE")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from);
+        Self {
+            path,
+            started: Instant::now(),
+            done: Mutex::new(false),
+        }
     }
 
     pub fn enabled(&self) -> bool {
@@ -601,9 +1555,14 @@ pub fn smoke_report(
     if !smoke.enabled() {
         return Err("smoke mode is off".into());
     }
-    let handshake_ok = ["setIsDev", "setStartArgs", "setIsAdmin", "setCanCreateSymbolicLinks"]
-        .iter()
-        .all(|channel| report.handshake_events.iter().any(|seen| seen == channel));
+    let handshake_ok = [
+        "setIsDev",
+        "setStartArgs",
+        "setIsAdmin",
+        "setCanCreateSymbolicLinks",
+    ]
+    .iter()
+    .all(|channel| report.handshake_events.iter().any(|seen| seen == channel));
     let ok = report.mounted
         && report.app_info_ok
         && report.pong_received
@@ -640,7 +1599,10 @@ mod tests {
     fn member_answers_send_the_text_unchanged_as_a_json_body() {
         let text = "{\"success\":true,\"name\":\"K\u{f6}nigsm\u{f6}rder \u{2028} \u{2029} \u{65e5}\u{672c}\u{8a9e} \u{1f409}\",\"q\":\"a\\\"b\\\\c\"}";
         let body = member_answer(text.to_owned()).body().expect("body");
-        assert!(matches!(&body, InvokeResponseBody::Json(sent) if sent == text), "{body:?}");
+        assert!(
+            matches!(&body, InvokeResponseBody::Json(sent) if sent == text),
+            "{body:?}"
+        );
         let empty = member_answer(String::new()).body().expect("body");
         assert!(matches!(&empty, InvokeResponseBody::Json(sent) if sent.is_empty()));
     }

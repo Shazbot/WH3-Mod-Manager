@@ -13,9 +13,8 @@
 //!   with the check (no wait in between), and only a link that points at the deleted pack;
 //! - the background re-scan after the watchers are ready never deletes a link.
 //!
-//! What still belongs to TypeScript (pack, compat, viewer and optimizer caches, the Workshop resubscribe queue) is asked
-//! for through main-only hooks (`packInvalidate`, `packChanged`, `packChangedViewer`, `packRemoved`, `packAdded`); they
-//! are no-ops in the Tauri shell.
+//! In Electron, TypeScript still owns pack, compat, viewer and optimizer caches and the Workshop resubscribe queue, so
+//! the watcher asks it through main-only hooks. Tauri receives viewer-stale events directly from Rust.
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
@@ -34,7 +33,10 @@ use super::state::{AppState, Inner};
 use crate::backend::CancelToken;
 use crate::mod_files::{remove_data_link_pointing_at, DataLinkOutcome};
 use crate::pack_headers::{self, PackHeadersScanArgs};
-use crate::watch::{watch_run, WatchEventItem, WatchEventKind, WatchOut, WatchRootArgs, WatchSettleArgs, WatchStartArgs};
+use crate::watch::{
+    watch_run, WatchEventItem, WatchEventKind, WatchOut, WatchRootArgs, WatchSettleArgs,
+    WatchStartArgs,
+};
 
 /// How long closing a set waits for its watchers to stop.
 const CLOSE_WAIT: Duration = Duration::from_secs(2);
@@ -86,7 +88,10 @@ pub(crate) struct Scope {
 impl Inner {
     /// The folders `game` has right now: data, content, the custom folder paths.
     fn watch_folders(&self, game: &str) -> (String, String, Vec<String>) {
-        let folders = self.fields.get("gamesToGameFolderPaths").and_then(|all| all.get(game));
+        let folders = self
+            .fields
+            .get("gamesToGameFolderPaths")
+            .and_then(|all| all.get(game));
         let get = |key: &str| text(folders.and_then(|folders| folders.get(key)));
         let custom = folders
             .and_then(|folders| folders.get("customModFolders"))
@@ -97,12 +102,18 @@ impl Inner {
     }
 
     fn current_game_name(&self) -> &str {
-        self.fields.get("currentGame").and_then(Json::as_str).unwrap_or("wh3")
+        self.fields
+            .get("currentGame")
+            .and_then(Json::as_str)
+            .unwrap_or("wh3")
     }
 
     fn scope_is_valid(&self, scope: &Scope) -> bool {
         let (data, content, custom) = self.watch_folders(&scope.game);
-        self.current_game_name() == scope.game && data == scope.data_folder && content == scope.content_folder && custom == scope.custom_folders
+        self.current_game_name() == scope.game
+            && data == scope.data_folder
+            && content == scope.content_folder
+            && custom == scope.custom_folders
     }
 }
 
@@ -128,7 +139,12 @@ impl WatcherSet {
     }
 
     fn scope(&self) -> Scope {
-        Scope { game: self.game.clone(), data_folder: self.data_folder.clone(), content_folder: self.content_folder.clone(), custom_folders: self.custom_folders.clone() }
+        Scope {
+            game: self.game.clone(),
+            data_folder: self.data_folder.clone(),
+            content_folder: self.content_folder.clone(),
+            custom_folders: self.custom_folders.clone(),
+        }
     }
 }
 
@@ -147,7 +163,9 @@ impl WatcherOwner {
     pub(crate) fn new() -> Self {
         let owner = Self::default();
         owner.disabled.store(cfg!(test), Ordering::SeqCst);
-        owner.stability_ms.store(DEFAULT_STABILITY_MS, Ordering::SeqCst);
+        owner
+            .stability_ms
+            .store(DEFAULT_STABILITY_MS, Ordering::SeqCst);
         owner
     }
 
@@ -167,7 +185,9 @@ impl WatcherOwner {
     }
 
     fn active(&self) -> std::sync::MutexGuard<'_, Option<Arc<WatcherSet>>> {
-        self.active.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.active
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     /// Removes the live set from the owner at once; the caller closes it. Its waiters learn it is retired.
@@ -182,10 +202,18 @@ impl WatcherOwner {
     /// Cancels the watchers of `set` and waits (a short while) until they ended.
     pub(crate) async fn close(set: &Arc<WatcherSet>) {
         set.token.cancel();
-        let tasks = std::mem::take(&mut *set.tasks.lock().unwrap_or_else(|poisoned| poisoned.into_inner()));
+        let tasks = std::mem::take(
+            &mut *set
+                .tasks
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner()),
+        );
         for task in tasks {
             if tokio::time::timeout(CLOSE_WAIT, task).await.is_err() {
-                log::warn!("a mod folder watcher did not stop within {} s", CLOSE_WAIT.as_secs());
+                log::warn!(
+                    "a mod folder watcher did not stop within {} s",
+                    CLOSE_WAIT.as_secs()
+                );
             }
         }
     }
@@ -203,7 +231,9 @@ impl WatcherOwner {
     }
 
     fn is_active(&self, set: &WatcherSet) -> bool {
-        self.active().as_ref().is_some_and(|active| active.id == set.id)
+        self.active()
+            .as_ref()
+            .is_some_and(|active| active.id == set.id)
     }
 
     /// True once every waited-for watcher is ready and the set still is the live one; false if the set is taken first.
@@ -254,7 +284,12 @@ impl WatchOut for SetOut {
                 WatchEventKind::AddedDir | WatchEventKind::RemovedDir => continue,
             };
             let path = String::from_utf16_lossy(&item.path_units);
-            let _ = self.events.send(SetEvent { watched: self.watched, kind, path, is_directory: item.is_directory });
+            let _ = self.events.send(SetEvent {
+                watched: self.watched,
+                kind,
+                path,
+                is_directory: item.is_directory,
+            });
         }
     }
 
@@ -269,13 +304,22 @@ fn is_legacy_bin(path: &str) -> bool {
     path.to_lowercase().ends_with("_legacy.bin")
 }
 
-fn root(index: usize, path: &Path, depth: u32, follow_symlinks: bool, stability_ms: u32) -> WatchRootArgs {
+fn root(
+    index: usize,
+    path: &Path,
+    depth: u32,
+    follow_symlinks: bool,
+    stability_ms: u32,
+) -> WatchRootArgs {
     WatchRootArgs {
         root_id: index.to_string(),
         path_units: crate::watch::units_of(path),
         depth,
         follow_symlinks,
-        settle: Some(WatchSettleArgs { stability_ms, poll_ms: 100 }),
+        settle: Some(WatchSettleArgs {
+            stability_ms,
+            poll_ms: 100,
+        }),
     }
 }
 
@@ -288,7 +332,10 @@ struct Plan {
 
 /// The downloads folder beside the content folder (the same text replacement the TypeScript did).
 fn downloads_folder(content_folder: &str) -> String {
-    content_folder.replace('\\', "/").replace("//", "/").replacen("/content/", "/downloads/", 1)
+    content_folder
+        .replace('\\', "/")
+        .replace("//", "/")
+        .replacen("/content/", "/downloads/", 1)
 }
 
 impl AppState {
@@ -297,7 +344,12 @@ impl AppState {
         self.read(|inner| {
             let game = inner.current_game_name().to_owned();
             let (data_folder, content_folder, custom_folders) = inner.watch_folders(&game);
-            Scope { game, data_folder, content_folder, custom_folders }
+            Scope {
+                game,
+                data_folder,
+                content_folder,
+                custom_folders,
+            }
         })
     }
 
@@ -330,18 +382,32 @@ impl AppState {
             },
             Plan {
                 watched: Watched::Downloads,
-                roots: vec![root(0, Path::new(&downloads_folder(content)), 1, true, stability_ms)],
+                roots: vec![root(
+                    0,
+                    Path::new(&downloads_folder(content)),
+                    1,
+                    true,
+                    stability_ms,
+                )],
                 ignore_substrings: ignore.clone(),
                 file_extensions: extensions.clone(),
             },
         ];
-        let data_roots: Vec<_> = [Path::new(set_data).to_path_buf(), Path::new(set_data).join("modding")]
-            .into_iter()
-            .filter(|folder| folder.exists())
-            .enumerate()
-            .map(|(index, folder)| root(index, &folder, 0, false, stability_ms))
-            .collect();
-        plans.push(Plan { watched: Watched::Data, roots: data_roots, ignore_substrings: ignore.clone(), file_extensions: extensions.clone() });
+        let data_roots: Vec<_> = [
+            Path::new(set_data).to_path_buf(),
+            Path::new(set_data).join("modding"),
+        ]
+        .into_iter()
+        .filter(|folder| folder.exists())
+        .enumerate()
+        .map(|(index, folder)| root(index, &folder, 0, false, stability_ms))
+        .collect();
+        plans.push(Plan {
+            watched: Watched::Data,
+            roots: data_roots,
+            ignore_substrings: ignore.clone(),
+            file_extensions: extensions.clone(),
+        });
         let custom_roots: Vec<_> = custom
             .iter()
             .filter(|folder| Path::new(folder.as_str()).exists())
@@ -349,7 +415,12 @@ impl AppState {
             .map(|(index, folder)| root(index, Path::new(folder), 1, false, stability_ms))
             .collect();
         if !custom_roots.is_empty() {
-            plans.push(Plan { watched: Watched::Custom, roots: custom_roots, ignore_substrings: ignore, file_extensions: extensions });
+            plans.push(Plan {
+                watched: Watched::Custom,
+                roots: custom_roots,
+                ignore_substrings: ignore,
+                file_extensions: extensions,
+            });
         }
         plans
     }
@@ -357,7 +428,12 @@ impl AppState {
     /// Installs the watchers of the run's game, once the TypeScript tail of the scan has finished. A newer scan or a
     /// switch to another game since the run started means nothing is installed. `first_scan` is the run's listing before
     /// the subscription filter; with it, one background re-scan runs once the watchers are ready.
-    pub(crate) async fn install_watchers(self: &Arc<Self>, run: u64, game: &str, first_scan: Option<Vec<JsonObject>>) {
+    pub(crate) async fn install_watchers(
+        self: &Arc<Self>,
+        run: u64,
+        game: &str,
+        first_scan: Option<Vec<JsonObject>>,
+    ) {
         if self.watchers.is_disabled() || !self.read(|inner| inner.scan_is_current(run, game)) {
             return;
         }
@@ -380,18 +456,31 @@ impl AppState {
         if let Some(first) = first_scan {
             let state = self.clone();
             let game = game.to_owned();
-            tokio::spawn(async move { state.check_for_missed_changes(run, &game, set, first).await });
+            tokio::spawn(
+                async move { state.check_for_missed_changes(run, &game, set, first).await },
+            );
         }
     }
 
     /// Creates the watchers of one set and installs it. Called under the state lock.
-    fn start_set(self: &Arc<Self>, game: &str, data: String, content: String, custom: Vec<String>) -> Arc<WatcherSet> {
+    fn start_set(
+        self: &Arc<Self>,
+        game: &str,
+        data: String,
+        content: String,
+        custom: Vec<String>,
+    ) -> Arc<WatcherSet> {
         log::info!("content folder: {content}");
         let id = self.watchers.next_id.fetch_add(1, Ordering::SeqCst) + 1;
         let token = CancelToken::new();
         let (retired, _) = tokio_watch::channel(false);
         let (events_tx, events_rx) = unbounded_channel();
-        let plans = Self::plans(&data, &content, &custom, self.watchers.stability_ms.load(Ordering::SeqCst));
+        let plans = Self::plans(
+            &data,
+            &content,
+            &custom,
+            self.watchers.stability_ms.load(Ordering::SeqCst),
+        );
         let mut tasks = Vec::new();
         let mut ready = Vec::new();
         for plan in plans {
@@ -399,7 +488,13 @@ impl AppState {
             if plan.watched != Watched::Downloads {
                 ready.push(ready_rx);
             }
-            let out = Arc::new(SetOut { watched: plan.watched, events: events_tx.clone(), ready: ready_tx, roots: plan.roots.len(), ready_roots: AtomicUsize::new(0) });
+            let out = Arc::new(SetOut {
+                watched: plan.watched,
+                events: events_tx.clone(),
+                ready: ready_tx,
+                roots: plan.roots.len(),
+                ready_roots: AtomicUsize::new(0),
+            });
             if plan.roots.is_empty() {
                 out.mark_ready();
                 continue;
@@ -427,7 +522,17 @@ impl AppState {
                 out.mark_ready();
             }));
         }
-        let set = Arc::new(WatcherSet { id, game: game.to_owned(), data_folder: data, content_folder: content, custom_folders: custom, token, tasks: Mutex::new(tasks), retired, ready });
+        let set = Arc::new(WatcherSet {
+            id,
+            game: game.to_owned(),
+            data_folder: data,
+            content_folder: content,
+            custom_folders: custom,
+            token,
+            tasks: Mutex::new(tasks),
+            retired,
+            ready,
+        });
         let state = self.clone();
         let consumer_set = set.clone();
         tokio::spawn(async move { state.consume_events(consumer_set, events_rx).await });
@@ -435,7 +540,11 @@ impl AppState {
         set
     }
 
-    async fn consume_events(self: Arc<Self>, set: Arc<WatcherSet>, mut events: UnboundedReceiver<SetEvent>) {
+    async fn consume_events(
+        self: Arc<Self>,
+        set: Arc<WatcherSet>,
+        mut events: UnboundedReceiver<SetEvent>,
+    ) {
         while let Some(event) = events.recv().await {
             if self.watcher_event_is_ignored(&set, &event) || !self.watcher_is_live(&set) {
                 continue;
@@ -462,12 +571,24 @@ impl AppState {
     /// exists, and a game update reports a change; either would otherwise list the vanilla pack as a mod.
     fn is_vanilla_data_pack(&self, set: &WatcherSet, path: &str) -> bool {
         let file = Path::new(path);
-        let in_data_folder = file.parent().is_some_and(|parent| match (std::path::absolute(parent), std::path::absolute(&set.data_folder)) {
-            (Ok(parent), Ok(data)) => parent == data,
-            _ => false,
+        let in_data_folder = file.parent().is_some_and(|parent| {
+            match (
+                std::path::absolute(parent),
+                std::path::absolute(&set.data_folder),
+            ) {
+                (Ok(parent), Ok(data)) => parent == data,
+                _ => false,
+            }
         });
-        let name = file.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-        in_data_folder && self.read(|inner| inner.current_game_name() == set.game && inner.all_vanilla_pack_names.contains(&name))
+        let name = file
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        in_data_folder
+            && self.read(|inner| {
+                inner.current_game_name() == set.game
+                    && inner.all_vanilla_pack_names.contains(&name)
+            })
     }
 
     async fn handle_watcher_event(self: &Arc<Self>, set: &Arc<WatcherSet>, event: SetEvent) {
@@ -479,8 +600,12 @@ impl AppState {
                 if is_legacy_bin(path) {
                     // the created .pack link fires its own add event
                     if let Some(folder) = Path::new(path).parent() {
-                        let id = folder.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
-                        self.ensure_legacy_pack(&folder.to_string_lossy(), &id).await;
+                        let id = folder
+                            .file_name()
+                            .map(|name| name.to_string_lossy().into_owned())
+                            .unwrap_or_default();
+                        self.ensure_legacy_pack(&folder.to_string_lossy(), &id)
+                            .await;
                     }
                     return;
                 }
@@ -500,12 +625,22 @@ impl AppState {
             }
             (Watched::Downloads, Kind::Add) => {
                 log::info!("NEW DOWNLOADS ADD {path}");
-                let steam_id = games::game(&set.game).map_or("", |info| info.steam_id).to_owned();
+                let steam_id = games::game(&set.game)
+                    .map_or("", |info| info.steam_id)
+                    .to_owned();
                 let state = self.clone();
                 let game = set.game.clone();
                 tokio::spawn(async move {
                     let payload = json!({ "game": game, "args": [steam_id, "justRun"] });
-                    state.hooks.run_result(&state.sink, "steamWorker", payload, Duration::from_secs(120)).await;
+                    state
+                        .hooks
+                        .run_result(
+                            &state.sink,
+                            "steamWorker",
+                            payload,
+                            Duration::from_secs(120),
+                        )
+                        .await;
                 });
             }
             (Watched::Downloads, Kind::Unlink) => log::info!("NEW DOWNLOADS UNLINK {path}"),
@@ -526,7 +661,12 @@ impl AppState {
     }
 
     /// A watcher's "add": nothing happens for a pack the list already knows unchanged.
-    async fn pack_found_by_watcher(self: &Arc<Self>, path: &str, from_watcher: bool, scope: &Scope) {
+    async fn pack_found_by_watcher(
+        self: &Arc<Self>,
+        path: &str,
+        from_watcher: bool,
+        scope: &Scope,
+    ) {
         if self.is_known_unchanged_pack(path).await || !self.scope_is_valid(scope) {
             return;
         }
@@ -536,20 +676,45 @@ impl AppState {
     /// Makes the packs of a legacy (Shogun 2) Workshop item, which downloads as `<ugchandle>_legacy.bin`.
     async fn ensure_legacy_pack(self: &Arc<Self>, folder: &str, workshop_id: &str) {
         let key = pack_path_key(folder);
-        if !self.watchers.legacy_in_flight.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(key.clone()) {
+        if !self
+            .watchers
+            .legacy_in_flight
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(key.clone())
+        {
             return;
         }
         let listed = folder.to_owned();
         let names: Vec<String> = tokio::task::spawn_blocking(move || {
-            std::fs::read_dir(listed).map(|entries| entries.flatten().map(|entry| entry.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default()
+            std::fs::read_dir(listed)
+                .map(|entries| {
+                    entries
+                        .flatten()
+                        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                        .collect()
+                })
+                .unwrap_or_default()
         })
         .await
         .unwrap_or_default();
-        let bin: Option<String> = if names.iter().any(|name| name.to_lowercase().ends_with(".pack")) { None } else { names.into_iter().find(|name| is_legacy_bin(name)) };
+        let bin: Option<String> = if names
+            .iter()
+            .any(|name| name.to_lowercase().ends_with(".pack"))
+        {
+            None
+        } else {
+            names.into_iter().find(|name| is_legacy_bin(name))
+        };
         if let Some(bin) = bin {
-            self.materialize_legacy_pack(folder, workshop_id, &bin).await;
+            self.materialize_legacy_pack(folder, workshop_id, &bin)
+                .await;
         }
-        self.watchers.legacy_in_flight.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(&key);
+        self.watchers
+            .legacy_in_flight
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(&key);
     }
 
     // ---- The handlers ---------------------------------------------------------------------------------------------
@@ -560,7 +725,8 @@ impl AppState {
         let path = path.to_owned();
         let built = tokio::task::spawn_blocking(move || {
             let mut log = Vec::new();
-            let result = super::mods::build_one(&source, &path, &std::collections::HashMap::new(), &mut log);
+            let result =
+                super::mods::build_one(&source, &path, &std::collections::HashMap::new(), &mut log);
             (result, log)
         })
         .await
@@ -569,7 +735,11 @@ impl AppState {
             log::info!("{line}");
         }
         let built = built.0.ok().flatten()?;
-        if let Some(image) = built.get("imgPath").and_then(Json::as_str).filter(|image| !image.is_empty()) {
+        if let Some(image) = built
+            .get("imgPath")
+            .and_then(Json::as_str)
+            .filter(|image| !image.is_empty())
+        {
             let image = image.to_owned();
             self.txn(|tx| tx.inner.mod_thumbnails.insert(image));
         }
@@ -577,7 +747,12 @@ impl AppState {
     }
 
     /// `onNewPackFound`: builds the mod, reads its header, lists it and tells the renderer.
-    pub(crate) async fn pack_found(self: &Arc<Self>, path: &str, from_watcher: bool, scope: &Scope) {
+    pub(crate) async fn pack_found(
+        self: &Arc<Self>,
+        path: &str,
+        from_watcher: bool,
+        scope: &Scope,
+    ) {
         let message = format!("MOD ADDED: {path}");
         log::info!("{message}");
         self.send_to_main("handleLog", &message);
@@ -586,13 +761,25 @@ impl AppState {
             return;
         }
         let Some(mut mod_) = built else { return };
-        if let Some(header) = self.read_pack_header(&scope.game, &text(mod_.get("path"))).await {
+        if let Some(header) = self
+            .read_pack_header(&scope.game, &text(mod_.get("path")))
+            .await
+        {
             if !self.scope_is_valid(scope) {
                 return;
             }
             mod_.insert("isMovie", Json::Bool(header.is_movie));
             mod_.insert("hasStartpos", Json::Bool(header.has_startpos));
-            mod_.insert("dependencyPacks", Json::Arr(header.dependency_packs.iter().map(|name| Json::from(name.as_str())).collect()));
+            mod_.insert(
+                "dependencyPacks",
+                Json::Arr(
+                    header
+                        .dependency_packs
+                        .iter()
+                        .map(|name| Json::from(name.as_str()))
+                        .collect(),
+                ),
+            );
         }
         if !self.scope_is_valid(scope) {
             return;
@@ -614,12 +801,23 @@ impl AppState {
         }
     }
 
-    async fn read_pack_header(self: &Arc<Self>, game: &str, path: &str) -> Option<pack_headers::PackHeaderData> {
+    async fn read_pack_header(
+        self: &Arc<Self>,
+        game: &str,
+        path: &str,
+    ) -> Option<pack_headers::PackHeaderData> {
         let user_data = self.facts().map(|facts| facts.user_data_dir)?;
-        let args = PackHeadersScanArgs { game: game.to_owned(), user_data_path: user_data, paths: vec![path.to_owned()] };
+        let args = PackHeadersScanArgs {
+            game: game.to_owned(),
+            user_data_path: user_data,
+            paths: vec![path.to_owned()],
+        };
         match tokio::task::spawn_blocking(move || pack_headers::scan(args)).await {
             Ok(Ok(result)) => {
-                let header = result.headers.into_iter().find(|header| header.path == path);
+                let header = result
+                    .headers
+                    .into_iter()
+                    .find(|header| header.path == path);
                 if header.is_none() {
                     log::info!("Native pack header scan returned no entry for {path}");
                 }
@@ -638,11 +836,18 @@ impl AppState {
 
     /// `onPackDeleted`: takes the pack out of the list and tells the renderer. `from_content` is a Workshop pack that left
     /// the content folder: the link to it in the data folder goes too, when it points at the deleted pack.
-    pub(crate) async fn pack_deleted(self: &Arc<Self>, path: &str, from_content: bool, scope: &Scope) {
+    pub(crate) async fn pack_deleted(
+        self: &Arc<Self>,
+        path: &str,
+        from_content: bool,
+        scope: &Scope,
+    ) {
         // The pack's customizable entry, its cache record and its analysis go in both shells (TypeScript's hook below
         // still drops its own caches).
         self.forget_pack(path).await;
-        self.hooks.run(&self.sink, "packInvalidate", json!({ "path": path })).await;
+        self.hooks
+            .run(&self.sink, "packInvalidate", json!({ "path": path }))
+            .await;
         if !self.scope_is_valid(scope) {
             return;
         }
@@ -657,7 +862,9 @@ impl AppState {
         if from_content && !scope.data_folder.is_empty() {
             // One step from this check to the unlink: after a switch the link of that name is another game's.
             let outcome = self.read(|inner| {
-                if inner.current_game_name() != scope.game || inner.watch_folders(&scope.game).0 != scope.data_folder {
+                if inner.current_game_name() != scope.game
+                    || inner.watch_folders(&scope.game).0 != scope.data_folder
+                {
                     return None;
                 }
                 let data: Vec<u16> = scope.data_folder.encode_utf16().collect();
@@ -668,7 +875,12 @@ impl AppState {
                 None => return,
                 Some(DataLinkOutcome::Removed) => self.send_to_main("removeMod", &path),
                 // Only a link that points at the deleted pack goes; a link of that name to another pack stays.
-                Some(DataLinkOutcome::Refused(reason)) => log::info!("data link {} kept: {reason}", Path::new(&scope.data_folder).join(Path::new(path).file_name().unwrap_or_default()).display()),
+                Some(DataLinkOutcome::Refused(reason)) => log::info!(
+                    "data link {} kept: {reason}",
+                    Path::new(&scope.data_folder)
+                        .join(Path::new(path).file_name().unwrap_or_default())
+                        .display()
+                ),
                 Some(DataLinkOutcome::Failed { message, .. }) => {
                     log::info!("deleted content pack doesn't have a symbolic link in data");
                     log::info!("{message}");
@@ -678,7 +890,9 @@ impl AppState {
         if !self.scope_is_valid(scope) {
             return;
         }
-        self.hooks.run(&self.sink, "packRemoved", json!({ "path": path })).await;
+        self.hooks
+            .run(&self.sink, "packRemoved", json!({ "path": path }))
+            .await;
     }
 
     /// The disk reports events for packs that did not change (e.g. a read updating the last-access time on Windows).
@@ -686,16 +900,31 @@ impl AppState {
     pub(crate) async fn is_known_unchanged_pack(&self, path: &str) -> bool {
         let key = pack_path_key(path);
         let known = self.read(|inner| {
-            inner.fields.get("allMods").and_then(Json::as_arr).and_then(|all| all.iter().find(|listed| pack_path_key(&text(listed.get("path"))) == key).cloned())
+            inner
+                .fields
+                .get("allMods")
+                .and_then(Json::as_arr)
+                .and_then(|all| {
+                    all.iter()
+                        .find(|listed| pack_path_key(&text(listed.get("path"))) == key)
+                        .cloned()
+                })
         });
         let Some(known) = known else { return false };
-        let (Some(Json::Num(time)), Some(Json::Num(size))) = (known.get("lastChangedLocal"), known.get("size")) else { return false };
+        let (Some(Json::Num(time)), Some(Json::Num(size))) =
+            (known.get("lastChangedLocal"), known.get("size"))
+        else {
+            return false;
+        };
         if *size < 0.0 {
             return false;
         }
         let (path, size, time) = (path.to_owned(), *size, *time);
         tokio::task::spawn_blocking(move || match std::fs::symlink_metadata(path) {
-            Ok(stats) => stats.len() as f64 == size && stats.modified().ok().and_then(whmm_core::js::node_mtime_ms) == Some(time),
+            Ok(stats) => {
+                stats.len() as f64 == size
+                    && stats.modified().ok().and_then(whmm_core::js::node_mtime_ms) == Some(time)
+            }
             Err(_) => false,
         })
         .await
@@ -703,17 +932,39 @@ impl AppState {
     }
 
     /// `onPackChangedOnDisk`: lists the pack again.
-    pub(crate) async fn pack_changed_on_disk(self: &Arc<Self>, path: &str, from_watcher: bool, scope: &Scope) {
+    pub(crate) async fn pack_changed_on_disk(
+        self: &Arc<Self>,
+        path: &str,
+        from_watcher: bool,
+        scope: &Scope,
+    ) {
         if self.is_known_unchanged_pack(path).await || !self.scope_is_valid(scope) {
             return;
         }
-        self.hooks.run(&self.sink, "packChanged", json!({ "path": path })).await;
+        self.hooks
+            .run(&self.sink, "packChanged", json!({ "path": path }))
+            .await;
         self.pack_deleted(path, false, scope).await;
         if !self.scope_is_valid(scope) {
             return;
         }
-        // The open viewer is told, unless the app wrote the pack itself a moment ago; that is TypeScript's to know.
-        self.hooks.run(&self.sink, "packChangedViewer", json!({ "game": scope.game, "path": path })).await;
+        // Electron resolves physical aliases and applies its own write suppression. Tauri has no main-process hook, so
+        // send the equivalent stale event directly, except when this exact file identity came from our writer.
+        let hooks_enabled = self.hooks.is_enabled();
+        self.hooks
+            .run(
+                &self.sink,
+                "packChangedViewer",
+                json!({ "game": scope.game, "path": path }),
+            )
+            .await;
+        if !hooks_enabled && !self.take_matching_programmatic_pack_write(path) {
+            self.sink.emit_window(
+                crate::events::WindowTarget::Viewer,
+                "viewerPackChangedOnDisk",
+                json!(path).to_string(),
+            );
+        }
         // Also after the viewer step, whichever way it went.
         if !self.scope_is_valid(scope) {
             return;
@@ -724,16 +975,25 @@ impl AppState {
     /// Once, after the watchers of a new set are ready: lists the mods again and handles what the first scan missed,
     /// because the watchers ignore what existed when they started and the scan can be older than a change.
     /// Compared against the first scan before the subscription filter, so a filtered pack is never added back.
-    async fn check_for_missed_changes(self: &Arc<Self>, run: u64, game: &str, set: Arc<WatcherSet>, first_scan: Vec<JsonObject>) {
+    async fn check_for_missed_changes(
+        self: &Arc<Self>,
+        run: u64,
+        game: &str,
+        set: Arc<WatcherSet>,
+        first_scan: Vec<JsonObject>,
+    ) {
         if !self.watchers.when_ready(&set).await {
             return;
         }
-        let still_valid = || self.read(|inner| inner.scan_is_current(run, game)) && self.watcher_is_live(&set);
+        let still_valid =
+            || self.read(|inner| inner.scan_is_current(run, game)) && self.watcher_is_live(&set);
         if !still_valid() {
             return;
         }
         let scope = self.capture_scope();
-        let Some(source) = self.scan_source(game) else { return };
+        let Some(source) = self.scan_source(game) else {
+            return;
+        };
         let second_scan = match self.build_mods(&source).await {
             Ok(built) => built.mods,
             Err(error) => {
@@ -741,11 +1001,29 @@ impl AppState {
                 return;
             }
         };
-        let keyed = |mods: &[JsonObject]| mods.iter().map(|mod_| (pack_path_key(&text(mod_.get("path"))), mod_.clone())).collect::<Vec<_>>();
+        let keyed = |mods: &[JsonObject]| {
+            mods.iter()
+                .map(|mod_| (pack_path_key(&text(mod_.get("path"))), mod_.clone()))
+                .collect::<Vec<_>>()
+        };
         let (first, second) = (keyed(&first_scan), keyed(&second_scan));
-        let first_by_key: std::collections::HashMap<&str, &JsonObject> = first.iter().map(|(key, mod_)| (key.as_str(), mod_)).collect();
+        let first_by_key: std::collections::HashMap<&str, &JsonObject> = first
+            .iter()
+            .map(|(key, mod_)| (key.as_str(), mod_))
+            .collect();
         let second_keys: HashSet<&str> = second.iter().map(|(key, _)| key.as_str()).collect();
-        let is_listed = |key: &str| self.read(|inner| inner.fields.get("allMods").and_then(Json::as_arr).is_some_and(|all| all.iter().any(|listed| pack_path_key(&text(listed.get("path"))) == key)));
+        let is_listed = |key: &str| {
+            self.read(|inner| {
+                inner
+                    .fields
+                    .get("allMods")
+                    .and_then(Json::as_arr)
+                    .is_some_and(|all| {
+                        all.iter()
+                            .any(|listed| pack_path_key(&text(listed.get("path"))) == key)
+                    })
+            })
+        };
         for (key, mod_) in &second {
             if !still_valid() {
                 return;
@@ -762,7 +1040,8 @@ impl AppState {
                     self.pack_found(&path, true, &scope).await;
                 }
                 Some(before) => {
-                    let changed = before.get("size") != mod_.get("size") || before.get("lastChangedLocal") != mod_.get("lastChangedLocal");
+                    let changed = before.get("size") != mod_.get("size")
+                        || before.get("lastChangedLocal") != mod_.get("lastChangedLocal");
                     if changed && is_listed(key) {
                         self.pack_changed_on_disk(&path, true, &scope).await;
                     }

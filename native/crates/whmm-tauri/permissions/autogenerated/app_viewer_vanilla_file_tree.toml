@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-viewer-vanilla-file-tree"
+description = "Enables the app_viewer_vanilla_file_tree command without any pre-configured scope."
+commands.allow = ["app_viewer_vanilla_file_tree"]
+
+[[permission]]
+identifier = "deny-app-viewer-vanilla-file-tree"
+description = "Denies the app_viewer_vanilla_file_tree command without any pre-configured scope."
+commands.deny = ["app_viewer_vanilla_file_tree"]

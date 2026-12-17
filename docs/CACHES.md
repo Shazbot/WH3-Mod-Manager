@@ -145,6 +145,7 @@ These are rebuilt or cleared by design. Do not treat them as caches to key on:
 These live for one session and are not listed above:
 
 - the parsed packs in `appData.packsData` and `packReadRegistry`;
+- the Rust pack registry owns open disk readers, parsed viewer tables, and pending pack edits. Its reader is refreshed when the disk stamp changes. Successful Tauri pack writes invalidate Rust analysis/customizable state and leave a one-shot path/size/mtime stamp for the matching watcher event, so the app's own write does not mark its viewer tab stale; later external writes still do. Viewer readiness and the standalone window’s tab list are held in the Rust app session and reset on window close.
 - the open vanilla DB and loc readers;
 - the Skills handle (`appData.skillsData`) and the Technology handle (`technologyHandle` in `ipcMainListeners.ts`), TypeScript until T8, each checked against its disk model by key and signature. The Unit Viewer, Buildings and Ancillaries handles are Rust's (below);
 - The Ancillaries model (data, texts, origins, icon bytes) is held by the Rust backend under the signature of the last `ancillaries_build` (Rust keeps the handle `{key, signature, icon_generation, degraded}` since T3c; a game switch drops it); a pending-rows query derives a copy per call and never changes it. A rebuild for another mod set reuses the previous model's bytes of every icon whose pack path and pack identity (size, mtime) are unchanged.

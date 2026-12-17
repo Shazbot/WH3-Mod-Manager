@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-search-inside-packs"
+description = "Enables the app_search_inside_packs command without any pre-configured scope."
+commands.allow = ["app_search_inside_packs"]
+
+[[permission]]
+identifier = "deny-app-search-inside-packs"
+description = "Denies the app_search_inside_packs command without any pre-configured scope."
+commands.deny = ["app_search_inside_packs"]

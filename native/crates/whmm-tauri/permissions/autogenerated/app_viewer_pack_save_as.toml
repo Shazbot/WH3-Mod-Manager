@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-viewer-pack-save-as"
+description = "Enables the app_viewer_pack_save_as command without any pre-configured scope."
+commands.allow = ["app_viewer_pack_save_as"]
+
+[[permission]]
+identifier = "deny-app-viewer-pack-save-as"
+description = "Denies the app_viewer_pack_save_as command without any pre-configured scope."
+commands.deny = ["app_viewer_pack_save_as"]

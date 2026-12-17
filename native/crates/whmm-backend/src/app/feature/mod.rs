@@ -8,7 +8,9 @@
 //!
 //! The TypeScript that still needs these (Skills and Technology until T8, global search, DB Clone, flows, compat, the
 //! viewer, the optimizer) keeps its function names as thin adapters over the commands and napi calls in [`commands`].
+pub(crate) mod ancillaries;
 pub mod assets;
+pub(crate) mod buildings;
 pub(crate) mod capture;
 pub(crate) mod commands;
 pub(crate) mod confirm;
@@ -16,16 +18,20 @@ pub(crate) mod env;
 pub(crate) mod handles;
 pub(crate) mod icons;
 pub(crate) mod inputs;
+pub(crate) mod shared;
 pub(crate) mod tables;
 pub(crate) mod unit_viewer;
 pub(crate) mod visuals;
-pub(crate) mod buildings;
-pub(crate) mod ancillaries;
-pub(crate) mod shared;
 
 #[cfg(test)]
 pub(crate) fn buildings_handle_for_test(signature: &str) -> buildings::BuildingsHandle {
-    buildings::BuildingsHandle { key: "test".into(), signature: signature.into(), icon_generation: 1, degraded: handles::DegradedState::of(false, None, 0.0), diplomacy_icons: Vec::new() }
+    buildings::BuildingsHandle {
+        key: "test".into(),
+        signature: signature.into(),
+        icon_generation: 1,
+        degraded: handles::DegradedState::of(false, None, 0.0),
+        diplomacy_icons: Vec::new(),
+    }
 }
 
 #[cfg(test)]
@@ -42,15 +48,20 @@ use std::sync::{Mutex, MutexGuard, OnceLock, Weak};
 use super::AppApi;
 use crate::backend::CancelToken;
 use crate::error::CommandError;
-pub use capture::{Feature, FeatureCapture, FeatureCaptureArgs, IndexRequest, ModArg};
 use capture::RequestGeneration;
+pub use capture::{Feature, FeatureCapture, FeatureCaptureArgs, IndexRequest, ModArg};
+pub use commands::{
+    AppAncillariesCatalogArgs, AppAncillariesDetailArgs, AppBuildingsCaiArgs,
+    AppBuildingsCatalogArgs, AppBuildingsRegionArgs,
+};
 use confirm::Confirmed;
 pub use confirm::IndexResolution;
-pub use visuals::ExtractArgs;
-pub use commands::{AppAncillariesCatalogArgs, AppAncillariesDetailArgs, AppBuildingsCaiArgs, AppBuildingsCatalogArgs, AppBuildingsRegionArgs};
 use inputs::RealOps;
-use whmm_features::{ancillaries::pending::AncillariesPendingRows, buildings::pending::BuildingsPendingRows};
 pub use inputs::{PreparedFeature, PreparedInputs};
+pub use visuals::ExtractArgs;
+use whmm_features::{
+    ancillaries::pending::AncillariesPendingRows, buildings::pending::BuildingsPendingRows,
+};
 
 /// Size and modification time of a file, as `fs.statSync` reports them.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -92,13 +103,19 @@ pub(crate) struct InflightGuard<'a> {
 
 impl Drop for InflightGuard<'_> {
     fn drop(&mut self) {
-        self.host.inflight.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(&self.id);
+        self.host
+            .inflight
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(&self.id);
     }
 }
 
 impl FeatureHost {
     pub(crate) fn requests(&self) -> MutexGuard<'_, RequestGeneration> {
-        self.requests.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+        self.requests
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     pub(crate) fn cache_generation(&self) -> u64 {
@@ -120,8 +137,13 @@ impl FeatureHost {
         self.unit_viewer.clear();
         self.buildings.clear();
         self.ancillaries.clear();
-        let tokens: Vec<CancelToken> =
-            self.inflight.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).values().cloned().collect();
+        let tokens: Vec<CancelToken> = self
+            .inflight
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .values()
+            .cloned()
+            .collect();
         for token in tokens {
             token.cancel();
         }
@@ -130,7 +152,10 @@ impl FeatureHost {
     /// `resetSessions` (only when the game or its data folder changed): the Visuals, hover preview and Unit Viewer helper
     /// sessions read the game's packs.
     pub(crate) fn reset_sessions(&self) {
-        self.diagnosed.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clear();
+        self.diagnosed
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clear();
         if let Some(shared) = self.sessions.get().and_then(Weak::upgrade) {
             shared.visuals_sessions.clear();
             shared.visuals_dds.clear();
@@ -144,29 +169,48 @@ impl FeatureHost {
 
     /// Whether this is the first time the session's diagnostics are asked for (and records it).
     pub(crate) fn mark_diagnosed(&self, session_id: &str) -> bool {
-        self.diagnosed.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(session_id.to_owned())
+        self.diagnosed
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(session_id.to_owned())
     }
 
     pub(crate) fn forget_diagnosed(&self, session_id: &str) {
-        self.diagnosed.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(session_id);
+        self.diagnosed
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(session_id);
     }
 
     pub(crate) fn register_inflight(&self, token: CancelToken) -> InflightGuard<'_> {
         let id = self.next_inflight.fetch_add(1, Ordering::SeqCst);
-        self.inflight.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(id, token);
+        self.inflight
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(id, token);
         InflightGuard { host: self, id }
     }
 
     pub(crate) fn record_confirmed(&self, game: &str, record: Confirmed) {
-        self.confirmed.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).insert(game.to_owned(), record);
+        self.confirmed
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .insert(game.to_owned(), record);
     }
 
     pub(crate) fn confirmed_of(&self, game: &str) -> Option<Confirmed> {
-        self.confirmed.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).get(game).cloned()
+        self.confirmed
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .get(game)
+            .cloned()
     }
 
     pub(crate) fn forget_confirmed(&self, game: &str) {
-        self.confirmed.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).remove(game);
+        self.confirmed
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .remove(game);
     }
 }
 
@@ -176,29 +220,43 @@ fn invalid(message: impl Into<String>) -> CommandError {
 
 impl AppApi<'_> {
     fn real_ops(&self, token: Option<CancelToken>) -> RealOps {
-        RealOps { backend: self.backend.clone(), token }
+        RealOps {
+            backend: self.backend.clone(),
+            token,
+        }
     }
 
     /// `captureFeatureInputs` (synchronous napi `appCaptureFeature`): `{ feature, mods }` in, the capture JSON out, or
     /// `null` when the current game has no data folder.
     pub fn capture_feature_json(&self, args_json: &str) -> Result<String, CommandError> {
-        let args: FeatureCaptureArgs = serde_json::from_str(args_json).map_err(|e| invalid(format!("invalid feature capture arguments: {e}")))?;
-        let capture = self.state().capture_feature(&args).map_err(CommandError::internal)?;
+        let args: FeatureCaptureArgs = serde_json::from_str(args_json)
+            .map_err(|e| invalid(format!("invalid feature capture arguments: {e}")))?;
+        let capture = self
+            .state()
+            .capture_feature(&args)
+            .map_err(CommandError::internal)?;
         serde_json::to_string(&capture).map_err(|e| CommandError::internal(e.to_string()))
     }
 
     /// `captureMainVanillaPackIndexRequest` (synchronous napi `appCaptureIndexRequest`).
     pub fn capture_index_request_json(&self) -> Result<String, CommandError> {
-        let request = self.state().capture_index_request().map_err(CommandError::internal)?;
+        let request = self
+            .state()
+            .capture_index_request()
+            .map_err(CommandError::internal)?;
         serde_json::to_string(&request).map_err(|e| CommandError::internal(e.to_string()))
     }
 
     /// `getConfirmedMainVanillaPackIndexNumber` (synchronous napi `appConfirmedIndexNumber`): the request JSON, or none to
     /// capture the current one first.
-    pub fn confirmed_index_number(&self, request_json: Option<&str>) -> Result<Option<u64>, CommandError> {
+    pub fn confirmed_index_number(
+        &self,
+        request_json: Option<&str>,
+    ) -> Result<Option<u64>, CommandError> {
         match request_json {
             Some(text) => {
-                let request: IndexRequest = serde_json::from_str(text).map_err(|e| invalid(format!("invalid index request: {e}")))?;
+                let request: IndexRequest = serde_json::from_str(text)
+                    .map_err(|e| invalid(format!("invalid index request: {e}")))?;
                 Ok(self.state().confirmed_index_number(&request))
             }
             None => Ok(self.state().confirmed_index_number_now()),
@@ -216,13 +274,47 @@ impl AppApi<'_> {
     }
 
     /// `resolveMainVanillaPackIndex`.
-    pub async fn resolve_vanilla_index(&self, request: &IndexRequest, retry_failed_save: bool) -> IndexResolution {
-        self.state().resolve_index(&self.real_ops(None), request, retry_failed_save).await
+    pub async fn resolve_vanilla_index(
+        &self,
+        request: &IndexRequest,
+        retry_failed_save: bool,
+    ) -> IndexResolution {
+        self.state()
+            .resolve_index(&self.real_ops(None), request, retry_failed_save)
+            .await
+    }
+
+    /// Captures the same one-tick request Electron's vanilla index adapter uses.
+    pub fn capture_vanilla_index_request_json(&self) -> Result<String, CommandError> {
+        self.state()
+            .capture_index_request()
+            .and_then(|request| serde_json::to_string(&request).map_err(|error| error.to_string()))
+            .map_err(CommandError::internal)
+    }
+
+    /// Resolves a previously captured request without retrying a failed cache save, as the viewer does.
+    pub async fn resolve_vanilla_index_request_text(
+        &self,
+        request_json: &str,
+    ) -> Result<String, CommandError> {
+        let request: IndexRequest = serde_json::from_str(request_json)
+            .map_err(|error| invalid(format!("invalid index request: {error}")))?;
+        let result = self
+            .state()
+            .resolve_index(&self.real_ops(None), &request, false)
+            .await;
+        serde_json::to_string(&result).map_err(|error| CommandError::internal(error.to_string()))
     }
 
     /// `prepareFeatureInputs`.
-    pub async fn prepare_feature(&self, capture: &FeatureCapture, cache_only: bool) -> Result<PreparedFeature, CommandError> {
-        self.state().prepare_feature(&self.real_ops(None), capture, cache_only).await
+    pub async fn prepare_feature(
+        &self,
+        capture: &FeatureCapture,
+        cache_only: bool,
+    ) -> Result<PreparedFeature, CommandError> {
+        self.state()
+            .prepare_feature(&self.real_ops(None), capture, cache_only)
+            .await
     }
 
     // ---- The Unit Viewer and Visuals members (T3c): each answers the final JSON text -------------------------------
@@ -234,110 +326,253 @@ impl AppApi<'_> {
     /// `getVisualsUnitParts`.
     pub async fn unit_viewer_parts_text(&self, mods: Vec<ModArg>) -> String {
         let env = self.uv_env();
-        unit_viewer::UnitViewer { state: self.state(), env: &env }.parts(mods).await
+        unit_viewer::UnitViewer {
+            state: self.state(),
+            env: &env,
+        }
+        .parts(mods)
+        .await
     }
 
     /// `getUnitViewerCatalog`.
     pub async fn unit_viewer_catalog_text(&self, mods: Vec<ModArg>) -> String {
         let env = self.uv_env();
-        unit_viewer::UnitViewer { state: self.state(), env: &env }.catalog(mods).await
+        unit_viewer::UnitViewer {
+            state: self.state(),
+            env: &env,
+        }
+        .catalog(mods)
+        .await
     }
 
     /// `getUnitViewerDetails`.
     pub async fn unit_viewer_details_text(&self, session_id: &str, unit_key: &str) -> String {
         let env = self.uv_env();
-        unit_viewer::UnitViewer { state: self.state(), env: &env }.details(session_id, unit_key).await
+        unit_viewer::UnitViewer {
+            state: self.state(),
+            env: &env,
+        }
+        .details(session_id, unit_key)
+        .await
     }
 
     /// `prewarmUnitViewerAssets`.
     pub async fn unit_viewer_prewarm_text(&self, session_id: &str, paths: Vec<String>) -> String {
         let env = self.uv_env();
-        unit_viewer::UnitViewer { state: self.state(), env: &env }.prewarm(session_id, paths).await
+        unit_viewer::UnitViewer {
+            state: self.state(),
+            env: &env,
+        }
+        .prewarm(session_id, paths)
+        .await
     }
 
     /// `getUnitViewerVariantMeshCatalog`.
     pub async fn unit_viewer_vmd_catalog_text(&self, session_id: &str, asset_path: &str) -> String {
         let env = self.uv_env();
-        unit_viewer::UnitViewer { state: self.state(), env: &env }.vmd_catalog(session_id, asset_path).await
+        unit_viewer::UnitViewer {
+            state: self.state(),
+            env: &env,
+        }
+        .vmd_catalog(session_id, asset_path)
+        .await
     }
 
     /// `getUnitViewerAnimationBinClips` (`profile` defaults to `ground`).
-    pub async fn unit_viewer_bin_clips_text(&self, session_id: &str, table_name: &str, profile: Option<serde_json::Value>) -> String {
+    pub async fn unit_viewer_bin_clips_text(
+        &self,
+        session_id: &str,
+        table_name: &str,
+        profile: Option<serde_json::Value>,
+    ) -> String {
         let env = self.uv_env();
-        unit_viewer::UnitViewer { state: self.state(), env: &env }.bin_clips(session_id, table_name, profile.unwrap_or_else(|| serde_json::json!("ground"))).await
+        unit_viewer::UnitViewer {
+            state: self.state(),
+            env: &env,
+        }
+        .bin_clips(
+            session_id,
+            table_name,
+            profile.unwrap_or_else(|| serde_json::json!("ground")),
+        )
+        .await
     }
 
     /// `getUnitViewerSkeletonAnim`.
-    pub async fn unit_viewer_skeleton_anim_text(&self, session_id: &str, asset_path: &str) -> String {
+    pub async fn unit_viewer_skeleton_anim_text(
+        &self,
+        session_id: &str,
+        asset_path: &str,
+    ) -> String {
         let env = self.uv_env();
-        unit_viewer::UnitViewer { state: self.state(), env: &env }.skeleton_anim(session_id, asset_path).await
+        unit_viewer::UnitViewer {
+            state: self.state(),
+            env: &env,
+        }
+        .skeleton_anim(session_id, asset_path)
+        .await
     }
 
     /// `getVisualsUnitsData`.
     pub async fn visuals_units_data_text(&self, mods: Vec<ModArg>) -> String {
         let env = self.uv_env();
-        visuals::Visuals { state: self.state(), env: &env }.units_data(mods).await
+        visuals::Visuals {
+            state: self.state(),
+            env: &env,
+        }
+        .units_data(mods)
+        .await
     }
 
     /// `searchVisualsFiles` (`offset` defaults to 0, `limit` to 1000).
-    pub async fn visuals_search_text(&self, session_id: &str, query: &str, offset: Option<serde_json::Value>, limit: Option<serde_json::Value>) -> String {
+    pub async fn visuals_search_text(
+        &self,
+        session_id: &str,
+        query: &str,
+        offset: Option<serde_json::Value>,
+        limit: Option<serde_json::Value>,
+    ) -> String {
         let env = self.uv_env();
-        visuals::Visuals { state: self.state(), env: &env }.search(session_id, query, offset, limit).await
+        visuals::Visuals {
+            state: self.state(),
+            env: &env,
+        }
+        .search(session_id, query, offset, limit)
+        .await
     }
 
     /// `readVariantMeshDefinition`.
     pub async fn visuals_read_vmd_text(&self, session_id: &str, file_name: &str) -> String {
         let env = self.uv_env();
-        visuals::Visuals { state: self.state(), env: &env }.read_vmd(session_id, file_name).await
+        visuals::Visuals {
+            state: self.state(),
+            env: &env,
+        }
+        .read_vmd(session_id, file_name)
+        .await
     }
 
     /// `getVisualsVariantMeshCatalog`.
     pub async fn visuals_vmd_catalog_text(&self, session_id: &str, asset_path: &str) -> String {
         let env = self.uv_env();
-        visuals::Visuals { state: self.state(), env: &env }.vmd_catalog(session_id, asset_path).await
+        visuals::Visuals {
+            state: self.state(),
+            env: &env,
+        }
+        .vmd_catalog(session_id, asset_path)
+        .await
     }
 
     /// `extractVisualsFilesToDirectory`.
     pub async fn visuals_extract_text(&self, args: visuals::ExtractArgs) -> String {
         let env = self.uv_env();
-        visuals::Visuals { state: self.state(), env: &env }.extract(args).await
+        visuals::Visuals {
+            state: self.state(),
+            env: &env,
+        }
+        .extract(args)
+        .await
     }
 
     // ---- Buildings and Ancillaries handles (T3d) --------------------------------------------------------------
 
-    pub async fn buildings_catalog_text(&self, mods: Vec<ModArg>, pending: Option<BuildingsPendingRows>) -> String {
+    pub async fn buildings_catalog_text(
+        &self,
+        mods: Vec<ModArg>,
+        pending: Option<BuildingsPendingRows>,
+    ) -> String {
         let env = self.uv_env();
-        buildings::Buildings { state: self.state(), env: &env }.catalog(mods, pending).await
+        buildings::Buildings {
+            state: self.state(),
+            env: &env,
+        }
+        .catalog(mods, pending)
+        .await
     }
 
-    pub async fn buildings_region_view_text(&self, mods: Vec<ModArg>, query: serde_json::Value, pending: Option<BuildingsPendingRows>) -> String {
+    pub async fn buildings_region_view_text(
+        &self,
+        mods: Vec<ModArg>,
+        query: serde_json::Value,
+        pending: Option<BuildingsPendingRows>,
+    ) -> String {
         let env = self.uv_env();
-        buildings::Buildings { state: self.state(), env: &env }.region_view(mods, query, pending).await
+        buildings::Buildings {
+            state: self.state(),
+            env: &env,
+        }
+        .region_view(mods, query, pending)
+        .await
     }
 
-    pub async fn buildings_cai_rows_text(&self, mods: Vec<ModArg>, chain_key: &str, pending: Option<BuildingsPendingRows>) -> String {
+    pub async fn buildings_cai_rows_text(
+        &self,
+        mods: Vec<ModArg>,
+        chain_key: &str,
+        pending: Option<BuildingsPendingRows>,
+    ) -> String {
         let env = self.uv_env();
-        buildings::Buildings { state: self.state(), env: &env }.cai_rows(mods, chain_key, pending).await
+        buildings::Buildings {
+            state: self.state(),
+            env: &env,
+        }
+        .cai_rows(mods, chain_key, pending)
+        .await
     }
 
     pub async fn esf_map_text(&self, mods: Vec<ModArg>, campaign: Option<String>) -> String {
         let env = self.uv_env();
-        buildings::Buildings { state: self.state(), env: &env }.esf_map(mods, campaign).await
+        buildings::Buildings {
+            state: self.state(),
+            env: &env,
+        }
+        .esf_map(mods, campaign)
+        .await
     }
 
-    pub async fn ancillaries_catalog_text(&self, mods: Vec<ModArg>, pending: Option<AncillariesPendingRows>) -> String {
+    pub async fn ancillaries_catalog_text(
+        &self,
+        mods: Vec<ModArg>,
+        pending: Option<AncillariesPendingRows>,
+    ) -> String {
         let env = self.uv_env();
-        ancillaries::Ancillaries { state: self.state(), env: &env }.catalog(mods, pending).await
+        ancillaries::Ancillaries {
+            state: self.state(),
+            env: &env,
+        }
+        .catalog(mods, pending)
+        .await
     }
 
-    pub async fn ancillaries_detail_text(&self, mods: Vec<ModArg>, key: &str, pending: Option<AncillariesPendingRows>) -> String {
+    pub async fn ancillaries_detail_text(
+        &self,
+        mods: Vec<ModArg>,
+        key: &str,
+        pending: Option<AncillariesPendingRows>,
+    ) -> String {
         let env = self.uv_env();
-        ancillaries::Ancillaries { state: self.state(), env: &env }.detail(mods, key, pending).await
+        ancillaries::Ancillaries {
+            state: self.state(),
+            env: &env,
+        }
+        .detail(mods, key, pending)
+        .await
     }
 
     /// `openInAssetEditor`.
-    pub async fn open_in_asset_editor_text(&self, session_id: &str, pack_internal_path: &str, mode: &str, preferred_pack_path: Option<&str>) -> String {
+    pub async fn open_in_asset_editor_text(
+        &self,
+        session_id: &str,
+        pack_internal_path: &str,
+        mode: &str,
+        preferred_pack_path: Option<&str>,
+    ) -> String {
         let env = self.uv_env();
-        visuals::Visuals { state: self.state(), env: &env }.open_in_asset_editor(session_id, pack_internal_path, mode, preferred_pack_path).await
+        visuals::Visuals {
+            state: self.state(),
+            env: &env,
+        }
+        .open_in_asset_editor(session_id, pack_internal_path, mode, preferred_pack_path)
+        .await
     }
 }

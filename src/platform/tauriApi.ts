@@ -19,6 +19,8 @@ import { campaignEditsToJson } from "../esfMap/campaignEdits";
 import type { CampaignSaveEdits } from "../esfMap/campaignSaveTypes";
 import type { commands as generatedCommands } from "./tauriBindings";
 import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "../gameLogIpc";
+import { hasParentSegment, normalizePackFilePath, normalizePackFilePathKey } from "../utility/packFilePathUtils";
+import { getPackedFileMimeType, getPackedFileViewerKind } from "../utility/packFileViewing";
 
 /** Stands in for the `IpcRendererEvent` first argument of Electron callbacks (renderers never read it). */
 export const placeholderIpcEvent = Object.freeze({}) as never;
@@ -54,6 +56,11 @@ export type ImplementedMembers = Partial<{ [K in WhmmApiMember]: WhmmApi[K] }>;
  * listens on (the preload names a few differently: `onSkillsViewOptions` listens on `setSkillsViewOptions`).
  */
 export const WINDOW_CHANNEL_MEMBERS = {
+  openModInViewer: "openModInViewer",
+  viewerPackChangedOnDisk: "viewerPackChangedOnDisk",
+  setPackSearchResults: "setPackSearchResults",
+  setUnsavedPacksData: "setUnsavedPacksData",
+  setDeletedPackFilePaths: "setDeletedPackFilePaths",
   handleLog: "handleLog",
   setIsDev: "setIsDev",
   setIsAdmin: "setIsAdmin",
@@ -120,6 +127,27 @@ export interface TauriAppCommands extends Pick<
   | "appExportRegionOwnership"
   | "appImportRegionOwnership"
   | "appExportCampaignSave"
+  | "appViewerReady"
+  | "appViewerOpenPack"
+  | "appViewerClosePack"
+  | "appViewerWindowClosed"
+  | "appRequestOpenViewer"
+  | "appViewerReloadPack"
+  | "appViewerReadFile"
+  | "appViewerRowsForSave"
+  | "appViewerPackStage"
+  | "appViewerPackSave"
+  | "appViewerCreateEmptyPack"
+  | "appViewerPackSaveAs"
+  | "appViewerExportFiles"
+  | "appViewerImportPlan"
+  | "appViewerApplyImport"
+  | "appViewerPackCatalog"
+  | "appViewerBulkRename"
+  | "appViewerVanillaFileTree"
+  | "appViewerSearchVanillaPackFiles"
+  | "appSearchInsidePacks"
+  | "appGetDefaultTableVersions"
 > {
   appSendApiExists(): Promise<unknown>;
   appOpenPath(path: string, reveal: boolean): Promise<unknown>;
@@ -145,6 +173,9 @@ export interface TauriAppCommands extends Pick<
   appSyncTreeDisplayModes(skills: string, technology: string): Promise<unknown>;
   appSetSkillsViewOptions(json: string): Promise<unknown>;
   appGetDataFolder(): Promise<string | null>;
+  appViewerPackFiles(path: string): Promise<string[]>;
+  appViewerBulkRename(path: string, searchPattern: string, replaceTarget: string, useRegex: boolean, isDev: boolean, pathFilter: string | null): Promise<string>;
+  appViewerPackView(path: string, selectorJson: string | null, getLocs: boolean): Promise<unknown>;
   appReadMods(mods: ReadModPayload, skipCollisionCheck: boolean, canUseCustomizableCache: boolean): Promise<string[]>;
   appGetCustomizableMods(paths: string[], tables: string[]): Promise<unknown>;
   appRequestSaves(): Promise<unknown>;
@@ -208,18 +239,67 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
   };
 
   const api: Record<string, unknown> = {};
+  const localViewerDataListeners = new Set<(payload: unknown) => void>();
+  const localWindowListeners = new Map<string, Set<(payload: unknown) => void>>();
+  const localStagingListeners = new Map<string, Set<(...payload: unknown[]) => void>>();
+  const deletedFilesByPack = new Map<string, string[]>();
+  const unsavedFilesByPack = new Map<string, Array<Record<string, unknown>>>();
+  const emitStaging = (channel: string, ...payload: unknown[]) => {
+    if (channel === "setUnsavedPacksData" && typeof payload[0] === "string" && Array.isArray(payload[1])) {
+      const packPath = payload[0];
+      const incoming = payload[1] as Array<Record<string, unknown>>;
+      if (!incoming.length) unsavedFilesByPack.delete(packPath);
+      else {
+        const files = new Map((unsavedFilesByPack.get(packPath) ?? []).map((file) => [normalizePackFilePathKey(String(file.name ?? "")), file]));
+        for (const file of incoming) files.set(normalizePackFilePathKey(String(file.name ?? "")), file);
+        unsavedFilesByPack.set(packPath, [...files.values()]);
+      }
+    }
+    if (channel === "setDeletedPackFilePaths" && typeof payload[0] === "string" && Array.isArray(payload[1])) {
+      if (payload[1].length) deletedFilesByPack.set(payload[0], payload[1] as string[]);
+      else deletedFilesByPack.delete(payload[0]);
+    }
+    for (const listener of [...(localStagingListeners.get(channel) ?? [])]) listener(...payload);
+  };
+  const packViewGeneration = new Map<string, number>();
+  const emitPackData = (payload: unknown) => {
+    for (const listener of [...localViewerDataListeners]) listener(payload);
+  };
+  const emitWindowChannel = (channel: string, payload: unknown) => {
+    for (const listener of [...(localWindowListeners.get(channel) ?? [])]) listener(payload);
+  };
   for (const [name, kind] of Object.entries(API_MEMBER_KINDS) as [WhmmApiMember, ApiMemberKind][]) {
     api[name] = placeholder(name, kind);
   }
 
   const channelMembers: Record<string, unknown> = {};
   for (const [member, channel] of Object.entries(WINDOW_CHANNEL_MEMBERS)) {
-    channelMembers[member] = (callback: (event: never, payload: unknown) => void) => {
-      if (deps.listenChannel) deps.listenChannel(channel, (payload) => callback(placeholderIpcEvent, payload));
+    channelMembers[member] = (callback: (event: never, ...payload: unknown[]) => void) => {
+      const localListeners = localWindowListeners.get(channel) ?? new Set<(payload: unknown) => void>();
+      localListeners.add((payload) => {
+        if ((member === "setUnsavedPacksData" || member === "setDeletedPackFilePaths") && Array.isArray(payload)) callback(placeholderIpcEvent, ...payload);
+        else callback(placeholderIpcEvent, payload);
+      });
+      localWindowListeners.set(channel, localListeners);
+      if (member === "setUnsavedPacksData" || member === "setDeletedPackFilePaths") {
+        const listeners = localStagingListeners.get(channel) ?? new Set<(...payload: unknown[]) => void>();
+        listeners.add((...payload) => callback(placeholderIpcEvent, ...payload));
+        localStagingListeners.set(channel, listeners);
+      }
+      if (deps.listenChannel) deps.listenChannel(channel, (payload) => {
+        if ((member === "setUnsavedPacksData" || member === "setDeletedPackFilePaths") && Array.isArray(payload)) {
+          callback(placeholderIpcEvent, ...payload);
+        } else callback(placeholderIpcEvent, payload);
+      });
       else noteUnavailable(member, "on");
       return ipcRendererStub;
     };
   }
+  channelMembers.setPacksData = (callback: (event: never, payload: unknown) => void) => {
+    const listener = (payload: unknown) => callback(placeholderIpcEvent, payload);
+    localViewerDataListeners.add(listener);
+    return ipcRendererStub;
+  };
 
   // Tauri registers listeners asynchronously, but the renderer registered its own synchronously: nothing may be sent
   // to Rust before every registration finished, or the first events would be lost. The two start-up sends also run in
@@ -257,6 +337,26 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       }
       return call(commands, ...args);
     };
+  const requestPackView = async (path: string, table: Parameters<WhmmApi["getPackData"]>[1], getLocs: boolean) => {
+    const { commands } = deps;
+    if (!commands) {
+      noteUnavailable(getLocs ? "getPackDataWithLocs" : "getPackData", "send");
+      return;
+    }
+    const selector = table
+      ? JSON.stringify({ kind: "table", dbName: table.dbName, dbSubname: table.dbSubname, ...(table.dbFolder !== undefined ? { dbFolder: table.dbFolder } : {}) })
+      : null;
+    const key = JSON.stringify([path, selector, getLocs]);
+    const generation = (packViewGeneration.get(key) ?? 0) + 1;
+    packViewGeneration.set(key, generation);
+    try {
+      await deps.listenersReady?.();
+      const result = await commands.appViewerPackView(path, selector, getLocs);
+      if (packViewGeneration.get(key) === generation && result !== null) emitPackData([result]);
+    } catch (error) {
+      deps.onError?.(`${getLocs ? "getPackDataWithLocs" : "getPackData"}: ${String(error)}`);
+    }
+  };
   /**
    * The answer of a member: Rust sends its JSON text as the response body unchanged, so `invoke` already resolves to the parsed
    * value. A command that rejects answers `{ success: false, error }` as the Electron handlers do.
@@ -287,6 +387,210 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
 
   const implemented: ImplementedMembers = {
     ...(channelMembers as ImplementedMembers),
+    viewerIsReady: send("viewerIsReady", (commands) => commands.appViewerReady()),
+    requestOpenModInViewer: send("requestOpenModInViewer", (commands, path: string) => commands.appRequestOpenViewer(path)),
+    viewerClosedPack: send("viewerClosedPack", (commands, path: string) => commands.appViewerClosePack(path)),
+    setViewerActivePack: send("setViewerActivePack", (commands, path: string) => commands.appViewerOpenPack(path)),
+    getPackData: (path: string, table?: Parameters<WhmmApi["getPackData"]>[1]) => requestPackView(path, table, false),
+    getPackDataWithLocs: (path: string, table?: Parameters<WhmmApi["getPackDataWithLocs"]>[1]) => requestPackView(path, table, true),
+    reloadPackForViewer: invoke("reloadPackForViewer", async (commands, path: string) => {
+      try {
+        return (await commands.appViewerReloadPack(path)) as Awaited<ReturnType<WhmmApi["reloadPackForViewer"]>>;
+      } catch (error) {
+        return { success: false, error: String(error) };
+      }
+    }),
+    readFileFromPack: invoke("readFileFromPack", async (commands, path: string, fileName: string) => {
+      try {
+        const viewerKind = getPackedFileViewerKind(fileName);
+        if (!viewerKind) return { success: false, error: "Unsupported file type" };
+        const result = (await commands.appViewerReadFile(path, fileName, viewerKind === "image")) as { found?: boolean; text?: string; base64?: string; mimeType?: string };
+        if (!result.found) return { success: false, error: `File "${fileName}" not found in pack` };
+        if (viewerKind === "image") {
+          if (!result.base64) return { success: false, error: "Image data is unavailable" };
+          return { success: true, base64: result.base64, mimeType: result.mimeType || getPackedFileMimeType(fileName) };
+        }
+        if (result.text === undefined) return { success: false, error: "File has no readable content" };
+        return { success: true, text: result.text };
+      } catch (error) {
+        return { success: false, error: String(error) };
+      }
+    }),
+    getPackRowsForSave: invoke("getPackRowsForSave", async (commands, path: string, tables: string[], includeLocs: boolean) =>
+      (await commands.appViewerRowsForSave(path, tables, includeLocs)) as Awaited<ReturnType<WhmmApi["getPackRowsForSave"]>>,
+    ),
+    saveDBTableEdits: invoke("saveDBTableEdits", async (commands, path: string, packedFile: Parameters<WhmmApi["saveDBTableEdits"]>[1]) => {
+      try {
+        if (packedFile.readOnly || packedFile.parseError || !packedFile.schemaFields || !packedFile.tableSchema) {
+          return { success: false, error: `Cannot save unreadable DB table "${packedFile.name}"` };
+        }
+        const isLoc = packedFile.name.toLowerCase().endsWith(".loc");
+        const operation = { kind: isLoc ? "upsertLoc" : "upsertDb", name: packedFile.name, schemaFields: packedFile.schemaFields, tableSchema: packedFile.tableSchema,
+          ...(!isLoc ? { version: packedFile.version ?? null, dbPreamble: Array.from(packedFile.dbPreamble ?? []) } : {}) };
+        await commands.appViewerPackStage(path, JSON.stringify([operation]), false);
+        emitStaging("setUnsavedPacksData", path, [packedFile]);
+        return { success: true };
+      } catch (error) { return { success: false, error: String(error) }; }
+    }),
+    saveTextPackedFileEdits: invoke("saveTextPackedFileEdits", async (commands, path: string, filePath: string, text: string) => {
+      try {
+        await commands.appViewerPackStage(path, JSON.stringify([{ kind: "upsertText", name: filePath, text }]), false);
+        emitStaging("setUnsavedPacksData", path, [{ name: filePath, file_size: new TextEncoder().encode(text).length, start_pos: -1, text }]);
+        return { success: true };
+      } catch (error) { return { success: false, error: String(error) }; }
+    }),
+    deletePackedFiles: invoke("deletePackedFiles", async (commands, path: string, filePaths: string[]) => {
+      try {
+        await commands.appViewerPackStage(path, JSON.stringify(filePaths.map((name) => ({ kind: "delete", name }))), false);
+        const deleted = [...new Set([...(deletedFilesByPack.get(path) ?? []), ...filePaths])];
+        deletedFilesByPack.set(path, deleted);
+        emitStaging("setDeletedPackFilePaths", path, deleted);
+        const deletedKeys = new Set(filePaths.map(normalizePackFilePathKey));
+        const nextSnapshots = (unsavedFilesByPack.get(path) ?? []).filter((file) => !deletedKeys.has(normalizePackFilePathKey(String(file.name ?? ""))));
+        unsavedFilesByPack.set(path, nextSnapshots);
+        emitStaging("setUnsavedPacksData", path, nextSnapshots);
+        return { success: true, removedPaths: filePaths };
+      } catch (error) { return { success: false, error: String(error) }; }
+    }),
+    renamePackedFilesInPack: invoke("renamePackedFilesInPack", async (commands, path: string, entries: Parameters<WhmmApi["renamePackedFilesInPack"]>[1]) => {
+      try {
+        if (!entries.length) return { success: true, removedPaths: [] };
+        const sources = entries.map((entry) => normalizePackFilePath(entry.originalPath));
+        const destinations = entries.map((entry) => normalizePackFilePath(entry.newPath));
+        if (sources.some((value, i) => !value || !destinations[i] || hasParentSegment(destinations[i]))) {
+          return { success: false, error: "Invalid rename path" };
+        }
+        if (new Set(sources.map(normalizePackFilePathKey)).size !== sources.length) {
+          return { success: false, error: "A source file is listed more than once" };
+        }
+        if (new Set(destinations.map(normalizePackFilePathKey)).size !== destinations.length) {
+          return { success: false, error: "Multiple files would be written to the same destination" };
+        }
+        const existing = await commands.appViewerPackFiles(path);
+        const stagedFiles = unsavedFilesByPack.get(path) ?? [];
+        const deletedKeys = new Set((deletedFilesByPack.get(path) ?? []).map(normalizePackFilePathKey));
+        const visibleExisting = existing.filter((name) => !deletedKeys.has(normalizePackFilePathKey(name)));
+        const existingKeys = new Set([...visibleExisting, ...stagedFiles.map((file) => String(file.name ?? ""))].map(normalizePackFilePathKey));
+        const sourceKeys = new Set(sources.map(normalizePackFilePathKey));
+        for (let i = 0; i < entries.length; i++) {
+          if (!existingKeys.has(normalizePackFilePathKey(sources[i]))) return { success: false, error: `Could not find "${sources[i]}" in the pack` };
+          const destKey = normalizePackFilePathKey(destinations[i]);
+          if (existingKeys.has(destKey) && !sourceKeys.has(destKey)) return { success: false, error: `The destination already exists: ${destinations[i]}` };
+        }
+        const snapshots = sources.map((name) => stagedFiles.find((file) => normalizePackFilePathKey(String(file.name ?? "")) === normalizePackFilePathKey(name)));
+        const operationsForDestinations: Array<Record<string, unknown>> = [];
+        const outputSnapshots: Array<Record<string, unknown>> = [];
+        for (let i = 0; i < sources.length; i++) {
+          const snapshot = snapshots[i];
+          if (snapshot?.schemaFields && snapshot.tableSchema) {
+            const isLoc = sources[i].toLowerCase().endsWith(".loc");
+            operationsForDestinations.push({ kind: isLoc ? "upsertLoc" : "upsertDb", name: destinations[i], schemaFields: snapshot.schemaFields, tableSchema: snapshot.tableSchema,
+              ...(!isLoc ? { version: snapshot.version ?? null, dbPreamble: Array.from((snapshot.dbPreamble as number[] | undefined) ?? []) } : {}) });
+            outputSnapshots.push({ ...snapshot, name: destinations[i] });
+          } else if (typeof snapshot?.text === "string") {
+            operationsForDestinations.push({ kind: "upsertText", name: destinations[i], text: snapshot.text });
+            outputSnapshots.push({ ...snapshot, name: destinations[i] });
+          } else if (typeof snapshot?.bytesBase64 === "string") {
+            operationsForDestinations.push({ kind: "upsertBytes", name: destinations[i], bytesBase64: snapshot.bytesBase64 });
+            outputSnapshots.push({ ...snapshot, name: destinations[i] });
+          } else {
+            const result = await commands.appViewerReadFile(path, sources[i], true) as { found?: boolean; bytesBase64?: string };
+            if (!result.found || result.bytesBase64 == null) return { success: false, error: `Could not read "${sources[i]}" for rename` };
+            operationsForDestinations.push({ kind: "upsertBytes", name: destinations[i], bytesBase64: result.bytesBase64 });
+            outputSnapshots.push({ name: destinations[i], file_size: 0, start_pos: -1, bytesBase64: result.bytesBase64 });
+          }
+        }
+        // Delete every source first, then upsert every destination. This preserves swaps and
+        // case-only renames under Rust's sequential overlay operations.
+        const operations = [
+          ...sources.map((name) => ({ kind: "delete", name })),
+          ...operationsForDestinations,
+        ];
+        await commands.appViewerPackStage(path, JSON.stringify(operations), false);
+        const oldDeleted = deletedFilesByPack.get(path) ?? [];
+        const nextDeleted = [...new Set([...oldDeleted, ...sources])].filter((name) => !destinations.some((dest) => normalizePackFilePathKey(dest) === normalizePackFilePathKey(name)));
+        deletedFilesByPack.set(path, nextDeleted);
+        emitStaging("setDeletedPackFilePaths", path, nextDeleted);
+        const movedSourceKeys = new Set(sources.map(normalizePackFilePathKey));
+        const nextSnapshots = [...stagedFiles.filter((file) => !movedSourceKeys.has(normalizePackFilePathKey(String(file.name ?? "")))), ...outputSnapshots];
+        unsavedFilesByPack.set(path, nextSnapshots);
+        emitStaging("setUnsavedPacksData", path, nextSnapshots);
+        return { success: true, removedPaths: sources };
+      } catch (error) { return { success: false, error: String(error) }; }
+    }),
+    copyPackedFileToPack: invoke("copyPackedFileToPack", async (commands, sourcePackPath: string, filePath: string, targetPackPath: string, overwriteExisting = false, destinationFilePath?: string) => {
+      try {
+        if (!sourcePackPath || !filePath || !targetPackPath) return { success: false, error: "A source pack, file, and target pack are required" };
+        if (sourcePackPath.replaceAll("/", "\\").toLowerCase() === targetPackPath.replaceAll("/", "\\").toLowerCase()) return { success: false, error: "The destination must be a different pack" };
+        const sourceName = normalizePackFilePath(filePath);
+        const targetName = normalizePackFilePath(destinationFilePath || sourceName);
+        if (!sourceName || !targetName || hasParentSegment(targetName)) return { success: false, error: "Invalid packed-file path" };
+        const dbMatch = /^(?:db|unusedtables)\\([^\\]+)\\/i.exec(sourceName);
+        if (dbMatch && !destinationFilePath) return { success: false, tableNameRequired: true, targetPackPath, filePath: sourceName, tableName: dbMatch[1] };
+        const names = await commands.appViewerPackFiles(targetPackPath);
+        const targetStaged = unsavedFilesByPack.get(targetPackPath) ?? [];
+        const targetDeletedKeys = new Set((deletedFilesByPack.get(targetPackPath) ?? []).map(normalizePackFilePathKey));
+        const visibleNames = [...names, ...targetStaged.map((file) => String(file.name ?? ""))]
+          .filter((name) => !targetDeletedKeys.has(normalizePackFilePathKey(name)));
+        const targetExists = visibleNames.some((name) => normalizePackFilePathKey(name) === normalizePackFilePathKey(targetName));
+        const destinationDbMatch = /^(?:db|unusedtables)\\([^\\]+)\\/i.exec(targetName);
+        if (dbMatch && destinationDbMatch && destinationFilePath && !overwriteExisting &&
+            visibleNames.some((name) => {
+              const match = /^(?:db|unusedtables)\\([^\\]+)\\/i.exec(name);
+              return match?.[1].toLowerCase() === destinationDbMatch[1].toLowerCase();
+            })) {
+          return { success: false, targetPackPath, filePath: targetName, error: `The destination already contains a table named "${destinationDbMatch[1]}"` };
+        }
+        if (targetExists && !overwriteExisting) return { success: false, overwriteRequired: true, targetPackPath, filePath: targetName };
+        const read = await commands.appViewerReadFile(sourcePackPath, sourceName, true) as { found?: boolean; bytesBase64?: string };
+        if (!read.found || read.bytesBase64 == null) return { success: false, error: `File "${sourceName}" not found in pack` };
+        await commands.appViewerPackStage(targetPackPath, JSON.stringify([{ kind: "upsertBytes", name: targetName, bytesBase64: read.bytesBase64 }]), false);
+        emitStaging("setUnsavedPacksData", targetPackPath, [{ name: targetName, file_size: 0, start_pos: -1, bytesBase64: read.bytesBase64 }]);
+        return { success: true, targetPackPath, filePath: targetName };
+      } catch (error) { return { success: false, error: String(error) }; }
+    }),
+    savePackWithUnsavedFiles: invoke("savePackWithUnsavedFiles", async (commands, path: string) => {
+      try {
+        const result = (await commands.appViewerPackSave(path)) as Awaited<ReturnType<WhmmApi["savePackWithUnsavedFiles"]>>;
+        if (result.success) {
+          emitStaging("setUnsavedPacksData", path, []);
+          emitStaging("setDeletedPackFilePaths", path, []);
+        }
+        return result;
+      } catch (error) { return { success: false, error: String(error) }; }
+    }),
+    savePackAsWithUnsavedFiles: invoke("savePackAsWithUnsavedFiles", async (commands, path: string, newPackName: string, newPackDirectory: string, overwriteExisting = false) => {
+      try {
+        const result = (await commands.appViewerPackSaveAs(path, newPackName, newPackDirectory, overwriteExisting)) as Awaited<ReturnType<WhmmApi["savePackAsWithUnsavedFiles"]>>;
+        if (result.success) {
+          emitStaging("setUnsavedPacksData", path, []);
+          emitStaging("setDeletedPackFilePaths", path, []);
+        }
+        return result;
+      } catch (error) { return { success: false, error: String(error) }; }
+    }),
+    createNewPack: invoke("createNewPack", async (commands, packName: string, packDirectory: string) =>
+      (await commands.appViewerCreateEmptyPack(packName, packDirectory)) as Awaited<ReturnType<WhmmApi["createNewPack"]>>,
+    ),
+    exportPackedFilesToDirectory: invoke("exportPackedFilesToDirectory", async (commands, path: string, directory: string, files: string[] | "all") =>
+      (await commands.appViewerExportFiles(path, directory, JSON.stringify(files))) as Awaited<ReturnType<WhmmApi["exportPackedFilesToDirectory"]>>,
+    ),
+    planPackImportFromDisk: invoke("planPackImportFromDisk", async (commands, path: string, sources: Parameters<WhmmApi["planPackImportFromDisk"]>[1], targetFolder: string) => {
+      const unsaved = (unsavedFilesByPack.get(path) ?? []).map((file) => String(file.name ?? ""));
+      return (await commands.appViewerImportPlan(path, JSON.stringify(sources), targetFolder, JSON.stringify(unsaved))) as Awaited<ReturnType<WhmmApi["planPackImportFromDisk"]>>;
+    }),
+    applyPackImportFromDisk: invoke("applyPackImportFromDisk", async (commands, path: string, items: Parameters<WhmmApi["applyPackImportFromDisk"]>[1]) => {
+      try {
+        const result = await commands.appViewerApplyImport(path, JSON.stringify(items)) as Awaited<ReturnType<WhmmApi["applyPackImportFromDisk"]>> & { importedFiles?: Array<{ packFilePath: string; file_size: number }> };
+        const succeeded = result.importedFiles?.map((file) => ({ name: file.packFilePath, file_size: file.file_size, start_pos: -1 })) ?? [];
+        if (succeeded.length) emitStaging("setUnsavedPacksData", path, succeeded);
+        return result;
+      } catch (error) { return { success: false, importedCount: 0, errors: [{ diskPath: "", message: String(error) }] }; }
+    }),
+    getViewerPackCatalog: invoke("getViewerPackCatalog", async (commands) => {
+      try { return JSON.parse(await commands.appViewerPackCatalog() as string) as Awaited<ReturnType<WhmmApi["getViewerPackCatalog"]>>; }
+      catch (error) { return { success: false, error: String(error) }; }
+    }),
     sendApiExists: () => afterListeners("sendApiExists", (commands) => commands.appSendApiExists()),
     readAppConfig: () => afterListeners("readAppConfig", (commands) => commands.appReadConfig()),
     saveConfig: send("saveConfig", (commands, payload: ConfigSavePayload) =>
@@ -346,7 +650,34 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       commands.appExportCompatReport(reportText, suggestedName),
     ),
     getPathForFile: () => "",
+    getPackFilesList: invoke("getPackFilesList", (commands, path: string) => commands.appViewerPackFiles(path)),
+    renamePackedFiles: invoke("renamePackedFiles", async (commands, path: string, searchPattern: string, replaceTarget: string, useRegex: boolean, isDev = false, pathFilter?: string) => {
+      const raw = await commands.appViewerBulkRename(path, searchPattern, replaceTarget, useRegex, isDev, pathFilter ?? null);
+      const result = JSON.parse(raw) as { renamedCount?: number };
+      if ((result.renamedCount ?? 0) > 0) emitWindowChannel("viewerPackChangedOnDisk", path);
+    }),
+    getVanillaPackFileTree: invoke("getVanillaPackFileTree", async (commands, path: string, prefix: string) => {
+      try { return JSON.parse(await commands.appViewerVanillaFileTree(path, prefix) as string) as Awaited<ReturnType<WhmmApi["getVanillaPackFileTree"]>>; }
+      catch (error) { return { success: false, error: String(error) }; }
+    }),
+    searchVanillaPackFiles: invoke("searchVanillaPackFiles", async (commands, path: string, query: string) => {
+      try { return JSON.parse(await commands.appViewerSearchVanillaPackFiles(path, query) as string) as Awaited<ReturnType<WhmmApi["searchVanillaPackFiles"]>>; }
+      catch (error) { return { success: false, error: String(error) }; }
+    }),
+    searchInsidePacks: send("searchInsidePacks", async (commands, searchTerm: string, mods: Mod[]) => {
+      try {
+        const result = await commands.appSearchInsidePacks(searchTerm, JSON.stringify(mods.map((mod) => mod.path))) as string;
+        emitWindowChannel("setPackSearchResults", JSON.parse(result));
+      } catch (error) {
+        deps.onError?.(`searchInsidePacks: ${String(error)}`);
+        emitWindowChannel("setPackSearchResults", []);
+      }
+    }),
     getDataFolder: invoke("getDataFolder", async (commands) => (await commands.appGetDataFolder()) ?? undefined),
+    getDefaultTableVersions: invoke("getDefaultTableVersions", async (commands) => {
+      try { return JSON.parse(await commands.appGetDefaultTableVersions() as string) as Record<string, number>; }
+      catch { return {}; }
+    }),
     readMods: debounce(send(
       "readMods",
       (commands, mods: ReadModPayload, skipCollisionCheck: boolean = true, canUseCustomizableCache: boolean = true) =>

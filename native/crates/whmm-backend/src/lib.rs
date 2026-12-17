@@ -5,7 +5,8 @@ mod ancillaries;
 pub mod app;
 mod app_control;
 mod asset_editor_ipc;
-#[cfg_attr(not(windows), allow(dead_code))] // the serve client is Windows only (named pipe); its codec and session core build everywhere
+#[cfg_attr(not(windows), allow(dead_code))]
+// the serve client is Windows only (named pipe); its codec and session core build everywhere
 mod asset_host_frame;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod asset_host_manager;
@@ -14,91 +15,93 @@ mod asset_host_run;
 mod asset_host_serve;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod asset_host_serve_run;
-mod buildings;
 mod backend;
 pub mod bindings;
+mod buildings;
+mod campaign_load;
+mod campaign_save;
 pub mod commands;
 mod compat;
 pub mod config_io;
+mod customizable_mods;
 mod db_clone;
 mod error;
 mod esf_common;
 mod esf_map;
-mod campaign_save;
-mod mixer_startpos;
+pub mod events;
 mod file_identity;
 mod flows;
-pub mod game_paths;
-pub mod game_logs;
 mod game_log_list;
-mod campaign_load;
-mod rpfm_tsv;
-mod pack_import_plan;
-mod modding_packs;
+pub mod game_logs;
+pub mod game_paths;
 mod http_lookup;
-pub mod events;
-pub mod log_bridge;
 mod launch_io;
 mod launch_packs;
-mod node_fs_error;
+pub mod log_bridge;
+mod mixer_startpos;
+mod mod_file_actions;
+pub mod mod_files;
+pub mod mod_scan;
+mod modding_packs;
 mod native_patch_handles;
 mod native_patch_templates;
 mod native_patches;
 mod native_patches_protocol;
-mod pack_headers;
+mod node_fs_error;
 mod pack_compression;
-mod customizable_mods;
-pub mod mod_files;
-mod mod_file_actions;
-pub mod mod_scan;
+mod pack_headers;
+mod pack_import_plan;
+mod pack_search;
 mod pack_view;
 mod packs;
 mod registry;
+mod rpfm_tsv;
 mod schema_cache;
 mod search;
 mod shell_open;
 mod skills;
-mod steam_workshop;
 mod steam_worker;
-mod workshop_optimizer;
-mod workshop_staging;
+mod steam_workshop;
 mod tech;
 mod unit_viewer;
-mod visuals;
-mod visuals_session;
 mod vanilla_cache;
 mod vanilla_loc_store;
 mod vanilla_pack_cache;
 mod vanilla_pack_files_store;
+mod visuals;
+mod visuals_session;
 mod watch;
+mod workshop_optimizer;
+mod workshop_staging;
 
 pub use backend::{Backend, CancelToken, CommandContext};
 pub use error::{
-    CommandError, CACHE_INTEGRITY, CACHE_INVALID, CACHE_MISS, CANCELLED, INTERNAL, INVALID_ARGS, UNKNOWN_COMMAND,
+    CommandError, CACHE_INTEGRITY, CACHE_INVALID, CACHE_MISS, CANCELLED, INTERNAL, INVALID_ARGS,
+    UNKNOWN_COMMAND,
 };
 pub use events::{BackendEvent, EventSink, NullSink, WindowTarget};
 pub use log_bridge::LogSink;
 pub use registry::{Command, CommandSignature};
 
 #[cfg(test)]
-mod s24_test_support;
-#[cfg(test)]
 mod campaign_save_tests;
 #[cfg(test)]
-mod mixer_startpos_tests;
-#[cfg(test)]
 mod esf_removal_golden_tests;
+#[cfg(test)]
+mod http_lookup_tests;
 #[cfg(test)]
 mod index_test_support;
 #[cfg(test)]
 mod index_tests;
 #[cfg(test)]
-mod http_lookup_tests;
+mod mixer_startpos_tests;
 #[cfg(test)]
-mod vanilla_db_store_tests;
-#[cfg(test)]
-mod vanilla_loc_store_tests;
+mod s24_test_support;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod unsupported_tables_tests;
+#[cfg(test)]
+mod vanilla_db_store_tests;
+#[cfg(test)]
+mod vanilla_loc_store_tests;

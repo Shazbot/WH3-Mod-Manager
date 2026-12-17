@@ -22,12 +22,23 @@ pub const LAUNCH_UNAVAILABLE: &str = "Launching the game is not available in the
 
 /// The running control server: stopped on quit (the Unix socket is removed before the process ends).
 #[derive(Default)]
-struct ControlServer(std::sync::Mutex<Option<(tokio::sync::oneshot::Sender<()>, tauri::async_runtime::JoinHandle<()>)>>);
+struct ControlServer(
+    std::sync::Mutex<
+        Option<(
+            tokio::sync::oneshot::Sender<()>,
+            tauri::async_runtime::JoinHandle<()>,
+        )>,
+    >,
+);
 
 impl ControlServer {
     /// Asks the server to stop; returns its task, once.
     fn stop(&self) -> Option<tauri::async_runtime::JoinHandle<()>> {
-        let (stop, task) = self.0.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).take()?;
+        let (stop, task) = self
+            .0
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .take()?;
         let _ = stop.send(());
         Some(task)
     }
@@ -40,15 +51,19 @@ pub const MAIN_PAGE: &str = "main_window/index.html";
 
 /// The WebView2 default context menu cannot be switched off through Tauri 2.13's builder, so the page
 /// suppresses it (bubble phase: React `onContextMenu` handlers still run). Electron shows no menu either.
-const NO_CONTEXT_MENU: &str = "document.addEventListener('contextmenu', function (e) { e.preventDefault(); });";
+const NO_CONTEXT_MENU: &str =
+    "document.addEventListener('contextmenu', function (e) { e.preventDefault(); });";
 
 /// The folder with the bundled `schema_<game>.json.zst` files: `WHMM_SCHEMA_DIR`, else `<exe>/schema`, else the nearest
 /// `schema/` above the executable that has them (a dev run from `native/target`). Packaging the folder is T10.
-fn schema_dir() -> String {
+pub(crate) fn schema_dir() -> String {
     if let Some(dir) = std::env::var_os("WHMM_SCHEMA_DIR").filter(|dir| !dir.is_empty()) {
         return std::path::PathBuf::from(dir).to_string_lossy().into_owned();
     }
-    let exe_dir = std::env::current_exe().ok().and_then(|exe| exe.parent().map(std::path::Path::to_path_buf)).unwrap_or_default();
+    let exe_dir = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf))
+        .unwrap_or_default();
     let beside = exe_dir.join("schema");
     if beside.is_dir() {
         return beside.to_string_lossy().into_owned();
@@ -98,6 +113,29 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_sync_tree_display_modes,
             commands::app_set_skills_view_options,
             commands::app_get_data_folder,
+            commands::app_viewer_pack_files,
+            commands::app_viewer_bulk_rename,
+            commands::app_viewer_pack_view,
+            commands::app_viewer_reload_pack,
+            commands::app_viewer_read_file,
+            commands::app_viewer_rows_for_save,
+            commands::app_viewer_pack_stage,
+            commands::app_viewer_pack_save,
+            commands::app_viewer_create_empty_pack,
+            commands::app_viewer_pack_save_as,
+            commands::app_viewer_export_files,
+            commands::app_viewer_import_plan,
+            commands::app_viewer_apply_import,
+            commands::app_viewer_pack_catalog,
+            commands::app_viewer_vanilla_file_tree,
+            commands::app_viewer_search_vanilla_pack_files,
+            commands::app_search_inside_packs,
+            commands::app_get_default_table_versions,
+            commands::app_viewer_ready,
+            commands::app_viewer_open_pack,
+            commands::app_viewer_close_pack,
+            commands::app_viewer_window_closed,
+            commands::app_request_open_viewer,
             commands::app_read_mods,
             commands::app_get_customizable_mods,
             commands::app_request_saves,
@@ -138,17 +176,38 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
 /// The answer to one request of the `whmm` protocol: the resolver's reply with the headers the page needs. The page is
 /// `http://tauri.localhost`, so a fetch of `http://whmm.localhost/...` is cross-origin and every answer (the 404 and the
 /// 500 too) carries `Access-Control-Allow-Origin: *`; `<img>` and canvas `drawImage` need nothing more.
-async fn asset_response(backend: whmm_backend::Backend, path: String, query: Option<String>) -> tauri::http::Response<Vec<u8>> {
+async fn asset_response(
+    backend: whmm_backend::Backend,
+    path: String,
+    query: Option<String>,
+) -> tauri::http::Response<Vec<u8>> {
     use whmm_backend::app::feature::assets::AssetReply;
-    let builder = |status: u16| tauri::http::Response::builder().status(status).header("Access-Control-Allow-Origin", "*");
-    let reply = whmm_backend::app::asset_url::serve_path(&backend.app(), &path, query.as_deref()).await;
+    let builder = |status: u16| {
+        tauri::http::Response::builder()
+            .status(status)
+            .header("Access-Control-Allow-Origin", "*")
+    };
+    let reply =
+        whmm_backend::app::asset_url::serve_path(&backend.app(), &path, query.as_deref()).await;
     let response = match reply {
-        AssetReply::Bytes { body, mime, cache_control } => {
-            builder(200).header("Content-Type", mime).header("Cache-Control", cache_control).body(body.into_vec())
-        }
+        AssetReply::Bytes {
+            body,
+            mime,
+            cache_control,
+        } => builder(200)
+            .header("Content-Type", mime)
+            .header("Cache-Control", cache_control)
+            .body(body.into_vec()),
         // Tauri's protocol has no streaming body: the file is read whole (the peak is the file size, once).
-        AssetReply::File { path, mime, cache_control } => match backend.spawn_cpu(move || std::fs::read(path)).await {
-            Ok(Ok(bytes)) => builder(200).header("Content-Type", mime).header("Cache-Control", cache_control).body(bytes),
+        AssetReply::File {
+            path,
+            mime,
+            cache_control,
+        } => match backend.spawn_cpu(move || std::fs::read(path)).await {
+            Ok(Ok(bytes)) => builder(200)
+                .header("Content-Type", mime)
+                .header("Cache-Control", cache_control)
+                .body(bytes),
             _ => builder(404).body(Vec::new()),
         },
         AssetReply::NotFound => builder(404).body(Vec::new()),
@@ -170,7 +229,10 @@ pub fn run() {
     let builder = specta_builder();
     let mut window_state = tauri_plugin_window_state::Builder::default()
         .with_filter(|label| label == MAIN_WINDOW)
-        .with_state_flags(tauri_plugin_window_state::StateFlags::all() - tauri_plugin_window_state::StateFlags::DECORATIONS);
+        .with_state_flags(
+            tauri_plugin_window_state::StateFlags::all()
+                - tauri_plugin_window_state::StateFlags::DECORATIONS,
+        );
     if std::env::var_os("WHMM_USER_DATA").is_some() {
         let path = user_data::resolve_current(tauri::is_dev()).join(".window-state.json");
         window_state = window_state.with_filename(path.to_string_lossy());
@@ -187,10 +249,16 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         // The `whmm` asset protocol (`http://whmm.localhost/<host>/<path>` in WebView2). One handler for every asset host.
         .register_asynchronous_uri_scheme_protocol("whmm", |context, request, responder| {
-            let backend = context.app_handle().state::<whmm_backend::Backend>().inner().clone();
+            let backend = context
+                .app_handle()
+                .state::<whmm_backend::Backend>()
+                .inner()
+                .clone();
             let path = request.uri().path().to_owned();
             let query = request.uri().query().map(str::to_owned);
-            tauri::async_runtime::spawn(async move { responder.respond(asset_response(backend, path, query).await) });
+            tauri::async_runtime::spawn(async move {
+                responder.respond(asset_response(backend, path, query).await)
+            });
         })
         .invoke_handler(builder.invoke_handler())
         .on_window_event(|window, event| {
@@ -200,7 +268,9 @@ pub fn run() {
                     let backend = backend.inner().clone();
                     // The page is gone: the CLI and MCP must not treat the app as ready.
                     backend.app().app_control_not_ready(MAIN_PAGE_SOURCE);
-                    tauri::async_runtime::spawn(async move { backend.app().stop_game_logs().await });
+                    tauri::async_runtime::spawn(
+                        async move { backend.app().stop_game_logs().await },
+                    );
                 }
             }
         })
@@ -220,7 +290,10 @@ pub fn run() {
                     is_dev: tauri::is_dev(),
                     app_version: app.package_info().version.to_string(),
                     user_data_dir: user_data.to_string_lossy().into_owned(),
-                    exe_dir: std::env::current_exe().ok().and_then(|exe| exe.parent().map(|dir| dir.to_string_lossy().into_owned())).unwrap_or_default(),
+                    exe_dir: std::env::current_exe()
+                        .ok()
+                        .and_then(|exe| exe.parent().map(|dir| dir.to_string_lossy().into_owned()))
+                        .unwrap_or_default(),
                     start_args: std::env::args().skip(1).collect(),
                     os_locale: None,
                     // No TypeScript runs next to the Tauri shell: game switches have no unported side effects to wait for.
@@ -237,50 +310,61 @@ pub fn run() {
 
             // The CLI and MCP control pipe. A second instance never gets here: the single-instance plugin ends it first,
             // so only the first instance serves and keeps answering.
-            backend.app().set_game_launch_unsupported(LAUNCH_UNAVAILABLE);
+            backend
+                .app()
+                .set_game_launch_unsupported(LAUNCH_UNAVAILABLE);
             let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
             let serving = backend.clone();
             let task = tauri::async_runtime::spawn(async move {
                 let shutdown = async {
                     let _ = stopped.await;
                 };
-                if let Err(error) = serving.app().app_control_serve(!tauri::is_dev(), shutdown).await {
+                if let Err(error) = serving
+                    .app()
+                    .app_control_serve(!tauri::is_dev(), shutdown)
+                    .await
+                {
                     log::warn!("The control server failed: {}", error.message);
                 }
             });
             app.manage(ControlServer(std::sync::Mutex::new(Some((stop, task)))));
             let page_backend = backend.clone();
 
-            let mut window = WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::App(MAIN_PAGE.into()))
-                .title("WH3 Mod Manager")
-                .inner_size(1280.0, 900.0)
-                .decorations(!cfg!(windows))
-                .on_new_window(move |url, _| {
-                    if matches!(url.scheme(), "http" | "https") {
-                        let backend = backend.clone();
-                        tauri::async_runtime::spawn(async move {
-                            if let Err(error) = commands::open_shell_target(&backend, "url", url.as_str()).await {
-                                log::warn!("Could not open external URL: {error}");
-                            }
-                        });
-                    }
-                    NewWindowResponse::Deny
-                })
-                // A load of the main page (reload, navigation, crash recovery) drops the renderer's handlers until it
-                // reports ready again. WebView2 raises no NavigationStarting for a same-document move (a link to `#...`),
-                // so those keep the flag (checked on the release build with an `href="#"` click and a hash change).
-                .on_page_load(move |_webview, payload| {
-                    if payload.event() == PageLoadEvent::Started {
-                        page_backend.app().app_control_not_ready(MAIN_PAGE_SOURCE);
-                    }
-                })
-                .data_directory(webview_dir)
-                // HTML5 drag and drop (mod rows, node editor) needs Tauri's own drop handler off; native file
-                // drops are only wanted in the viewer window (audit section 5).
-                .disable_drag_drop_handler();
+            let mut window =
+                WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::App(MAIN_PAGE.into()))
+                    .title("WH3 Mod Manager")
+                    .inner_size(1280.0, 900.0)
+                    .decorations(!cfg!(windows))
+                    .on_new_window(move |url, _| {
+                        if matches!(url.scheme(), "http" | "https") {
+                            let backend = backend.clone();
+                            tauri::async_runtime::spawn(async move {
+                                if let Err(error) =
+                                    commands::open_shell_target(&backend, "url", url.as_str()).await
+                                {
+                                    log::warn!("Could not open external URL: {error}");
+                                }
+                            });
+                        }
+                        NewWindowResponse::Deny
+                    })
+                    // A load of the main page (reload, navigation, crash recovery) drops the renderer's handlers until it
+                    // reports ready again. WebView2 raises no NavigationStarting for a same-document move (a link to `#...`),
+                    // so those keep the flag (checked on the release build with an `href="#"` click and a hash change).
+                    .on_page_load(move |_webview, payload| {
+                        if payload.event() == PageLoadEvent::Started {
+                            page_backend.app().app_control_not_ready(MAIN_PAGE_SOURCE);
+                        }
+                    })
+                    .data_directory(webview_dir)
+                    // HTML5 drag and drop (mod rows, node editor) needs Tauri's own drop handler off; native file
+                    // drops are only wanted in the viewer window (audit section 5).
+                    .disable_drag_drop_handler();
             #[cfg(windows)]
             if std::env::args().any(|arg| arg == "-nogpu") {
-                window = window.additional_browser_args("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu");
+                window = window.additional_browser_args(
+                    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu",
+                );
             }
             if !tauri::is_dev() {
                 window = window.initialization_script(NO_CONTEXT_MENU);
@@ -295,6 +379,18 @@ pub fn run() {
         .build(tauri::generate_context!())
         .map(|app| {
             app.run(|app, event| {
+                if let tauri::RunEvent::WindowEvent {
+                    label,
+                    event: tauri::WindowEvent::Destroyed,
+                    ..
+                } = &event
+                {
+                    if label == "viewer" {
+                        if let Some(backend) = app.try_state::<whmm_backend::Backend>() {
+                            backend.app().viewer_window_closed();
+                        }
+                    }
+                }
                 // Quit: the control server stops first (it removes the Unix socket); `Exit` waits for it.
                 if let tauri::RunEvent::ExitRequested { .. } = event {
                     if let Some(backend) = app.try_state::<whmm_backend::Backend>() {
@@ -315,13 +411,18 @@ pub fn run() {
                     }
                     if let Some(backend) = app.try_state::<whmm_backend::Backend>() {
                         let backend = backend.inner().clone();
-                        tauri::async_runtime::block_on(async move { backend.app().stop_game_logs().await });
+                        tauri::async_runtime::block_on(async move {
+                            backend.app().stop_game_logs().await
+                        });
                     }
                 }
             });
         });
     if let Err(error) = result {
-        platform::fatal_message("WH3 Mod Manager", &format!("The application failed to start:\n\n{error}"));
+        platform::fatal_message(
+            "WH3 Mod Manager",
+            &format!("The application failed to start:\n\n{error}"),
+        );
         std::process::exit(1);
     }
 }
@@ -331,7 +432,8 @@ mod tests {
     use super::*;
 
     fn bindings_path() -> std::path::PathBuf {
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../src/platform/tauriBindings.ts")
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../src/platform/tauriBindings.ts")
     }
 
     /// Generates the bindings next to the target dir and returns the text (LF).
@@ -339,9 +441,15 @@ mod tests {
         use std::sync::atomic::{AtomicUsize, Ordering};
         static NEXT_OUTPUT: AtomicUsize = AtomicUsize::new(0);
         let id = NEXT_OUTPUT.fetch_add(1, Ordering::Relaxed);
-        let out = std::env::temp_dir().join(format!("whmm-tauri-bindings-{}-{id}.ts", std::process::id()));
+        let out = std::env::temp_dir().join(format!(
+            "whmm-tauri-bindings-{}-{id}.ts",
+            std::process::id()
+        ));
         specta_builder()
-            .export(specta_typescript::Typescript::default().header("/* eslint-disable */"), &out)
+            .export(
+                specta_typescript::Typescript::default().header("/* eslint-disable */"),
+                &out,
+            )
             .expect("export bindings");
         let text = std::fs::read_to_string(&out).expect("read generated bindings");
         let _ = std::fs::remove_file(&out);
@@ -357,7 +465,9 @@ mod tests {
             std::fs::write(&path, &fresh).unwrap();
             return;
         }
-        let current = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
+        let current = std::fs::read_to_string(&path)
+            .unwrap_or_default()
+            .replace("\r\n", "\n");
         assert!(
             current == fresh,
             "src/platform/tauriBindings.ts is stale. Regenerate: cd native && WHMM_UPDATE_BINDINGS=1 cargo test -p whmm-tauri tauri_bindings"
@@ -367,11 +477,24 @@ mod tests {
     #[test]
     fn bindings_expose_only_the_webview_commands() {
         let text = generate();
-        for needle in ["appInfo", "appSendApiExists", "appRendererMainMounted", "appReadConfig", "appSaveConfig", "appSelectContentFolder", "rendererLog", "smokePing", "smokeReport"] {
+        for needle in [
+            "appInfo",
+            "appSendApiExists",
+            "appRendererMainMounted",
+            "appReadConfig",
+            "appSaveConfig",
+            "appSelectContentFolder",
+            "rendererLog",
+            "smokePing",
+            "smokeReport",
+        ] {
             assert!(text.contains(needle), "missing {needle}");
         }
         for banned in ["backendCommand", "nativeStatus", "devTicker"] {
-            assert!(!text.contains(banned), "F1 command {banned} must not be exposed");
+            assert!(
+                !text.contains(banned),
+                "F1 command {banned} must not be exposed"
+            );
         }
     }
 
@@ -386,27 +509,139 @@ mod tests {
         let commands_rs = std::fs::read_to_string(manifest.join("src/commands.rs")).unwrap();
         let bindings = generate();
         for banned in ["test_boot", "app-test-boot", "appTestBoot", "TestBoot"] {
-            for (name, text) in [("build.rs", &build_rs), ("capability", &cap), ("commands.rs", &commands_rs), ("bindings", &bindings)] {
+            for (name, text) in [
+                ("build.rs", &build_rs),
+                ("capability", &cap),
+                ("commands.rs", &commands_rs),
+                ("bindings", &bindings),
+            ] {
                 assert!(!text.contains(banned), "{banned} must not appear in {name}");
             }
         }
         // lib.rs holds this test, which names the seam; look at the command list only.
-        let list = lib_rs.split("collect_commands![").nth(1).and_then(|rest| rest.split(']').next()).unwrap();
+        let list = lib_rs
+            .split("collect_commands![")
+            .nth(1)
+            .and_then(|rest| rest.split(']').next())
+            .unwrap();
         assert!(!list.contains("test_boot"));
-        for main_only in ["app_scan_mods", "app_list_mods", "app_build_mod", "app_pack_found", "app_pack_deleted", "app_close_watchers", "app_fetch_mod_data", "app_mod_thumbnail_mime"] {
-            assert!(!list.contains(main_only) && !build_rs.contains(main_only) && !cap.contains(main_only), "{main_only} is main-only");
+        for main_only in [
+            "app_scan_mods",
+            "app_list_mods",
+            "app_build_mod",
+            "app_pack_found",
+            "app_pack_deleted",
+            "app_close_watchers",
+            "app_fetch_mod_data",
+            "app_mod_thumbnail_mime",
+        ] {
+            assert!(
+                !list.contains(main_only)
+                    && !build_rs.contains(main_only)
+                    && !cap.contains(main_only),
+                "{main_only} is main-only"
+            );
         }
     }
 
     /// `build.rs` (app manifest), the capability and the specta list must name the same commands.
     #[test]
     fn capability_and_manifest_list_the_same_commands() {
-        let build_rs = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("build.rs")).unwrap();
-        let cap = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities/main.json")).unwrap();
-        for name in std::iter::once("app_info").chain(["renderer_log", "smoke_ping", "smoke_report", "app_open_path", "app_copy_text", "app_select_directory", "app_select_import_files", "app_select_import_folders", "app_select_flow_pack_file", "app_select_flow_pack_save_path", "app_export_compat_report", "app_open_diagnostic_path", "app_open_in_steam", "app_compare_files", "app_game_log_list", "app_game_log_open", "app_game_log_close", "app_game_log_stop_watching", "app_game_log_search", "app_control_ready", "app_control_response"]).chain(["app_send_api_exists", "app_renderer_main_mounted", "app_read_config", "app_save_config", "app_request_game_change", "app_request_language_change", "app_sync_features_for_modders", "app_sync_modders_prefix", "app_sync_tree_display_modes", "app_set_skills_view_options", "app_get_data_folder", "app_read_mods", "app_get_customizable_mods", "app_request_saves", "app_get_packs_in_save", "app_get_list_of_packs_in_save", "app_custom_mod_folder_statuses", "app_update_custom_mod_sources", "app_select_content_folder", "app_select_game_folder"]).chain(["app_get_visuals_units_data", "app_get_visuals_unit_parts", "app_get_unit_viewer_catalog", "app_get_unit_viewer_details", "app_get_unit_viewer_animation_bin_clips", "app_get_unit_viewer_skeleton_anim", "app_get_unit_viewer_variant_mesh_catalog", "app_get_visuals_variant_mesh_catalog", "app_prewarm_unit_viewer_assets", "app_read_variant_mesh_definition", "app_search_visuals_files", "app_open_in_asset_editor", "app_extract_visuals_files_to_directory"])
-            .chain(["app_get_buildings_catalog", "app_get_buildings_region_view", "app_get_buildings_cai_rows", "app_get_ancillaries_catalog", "app_get_ancillaries_detail", "app_get_esf_map", "app_export_region_ownership", "app_import_region_ownership", "app_export_campaign_save"])
+        let build_rs = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("build.rs"),
+        )
+        .unwrap();
+        let cap = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("capabilities/main.json"),
+        )
+        .unwrap();
+        for name in std::iter::once("app_info")
+            .chain([
+                "renderer_log",
+                "smoke_ping",
+                "smoke_report",
+                "app_open_path",
+                "app_copy_text",
+                "app_select_directory",
+                "app_select_import_files",
+                "app_select_import_folders",
+                "app_select_flow_pack_file",
+                "app_select_flow_pack_save_path",
+                "app_export_compat_report",
+                "app_open_diagnostic_path",
+                "app_open_in_steam",
+                "app_compare_files",
+                "app_game_log_list",
+                "app_game_log_open",
+                "app_game_log_close",
+                "app_game_log_stop_watching",
+                "app_game_log_search",
+                "app_control_ready",
+                "app_control_response",
+            ])
+            .chain([
+                "app_send_api_exists",
+                "app_renderer_main_mounted",
+                "app_read_config",
+                "app_save_config",
+                "app_request_game_change",
+                "app_request_language_change",
+                "app_sync_features_for_modders",
+                "app_sync_modders_prefix",
+                "app_sync_tree_display_modes",
+                "app_set_skills_view_options",
+                "app_get_data_folder",
+                "app_viewer_pack_files",
+                "app_viewer_bulk_rename",
+                "app_viewer_pack_view",
+                "app_viewer_reload_pack",
+                "app_viewer_read_file",
+                "app_viewer_ready",
+                "app_viewer_open_pack",
+                "app_viewer_close_pack",
+                "app_viewer_window_closed",
+                "app_request_open_viewer",
+                "app_read_mods",
+                "app_get_customizable_mods",
+                "app_request_saves",
+                "app_get_packs_in_save",
+                "app_get_list_of_packs_in_save",
+                "app_custom_mod_folder_statuses",
+                "app_update_custom_mod_sources",
+                "app_select_content_folder",
+                "app_select_game_folder",
+            ])
+            .chain([
+                "app_get_visuals_units_data",
+                "app_get_visuals_unit_parts",
+                "app_get_unit_viewer_catalog",
+                "app_get_unit_viewer_details",
+                "app_get_unit_viewer_animation_bin_clips",
+                "app_get_unit_viewer_skeleton_anim",
+                "app_get_unit_viewer_variant_mesh_catalog",
+                "app_get_visuals_variant_mesh_catalog",
+                "app_prewarm_unit_viewer_assets",
+                "app_read_variant_mesh_definition",
+                "app_search_visuals_files",
+                "app_open_in_asset_editor",
+                "app_extract_visuals_files_to_directory",
+            ])
+            .chain([
+                "app_get_buildings_catalog",
+                "app_get_buildings_region_view",
+                "app_get_buildings_cai_rows",
+                "app_get_ancillaries_catalog",
+                "app_get_ancillaries_detail",
+                "app_get_esf_map",
+                "app_export_region_ownership",
+                "app_import_region_ownership",
+                "app_export_campaign_save",
+            ])
         {
-            assert!(build_rs.contains(&format!("\"{name}\"")), "build.rs misses {name}");
+            assert!(
+                build_rs.contains(&format!("\"{name}\"")),
+                "build.rs misses {name}"
+            );
             let perm = format!("allow-{}", name.replace('_', "-"));
             assert!(cap.contains(&perm), "capability misses {perm}");
         }

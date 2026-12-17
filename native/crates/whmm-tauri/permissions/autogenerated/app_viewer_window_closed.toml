@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-viewer-window-closed"
+description = "Enables the app_viewer_window_closed command without any pre-configured scope."
+commands.allow = ["app_viewer_window_closed"]
+
+[[permission]]
+identifier = "deny-app-viewer-window-closed"
+description = "Denies the app_viewer_window_closed command without any pre-configured scope."
+commands.deny = ["app_viewer_window_closed"]

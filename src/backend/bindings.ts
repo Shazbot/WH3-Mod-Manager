@@ -3298,6 +3298,20 @@ export type PackAnalysis = {
 	success: boolean,
 };
 
+export type PackBulkRenameArgs = {
+	path: string,
+	searchPattern: string,
+	replaceTarget: string,
+	useRegex: boolean,
+	isDev?: boolean,
+	pathFilter?: string | null,
+};
+
+export type PackBulkRenameResult = {
+	renamedCount: number,
+	backupPath: string | null,
+};
+
 export type PackClosed = {
 	/**  Whether the pack was open. */
 	closed: boolean,
@@ -3496,6 +3510,11 @@ export type PackSaveArgs = {
 export type PackSaveResult = {
 	savedPath: string,
 	replacedOriginal: boolean,
+};
+
+export type PackSearchArgs = {
+	searchTerm: string,
+	packPaths: string[],
 };
 
 export type PackSelector =
@@ -5810,6 +5829,22 @@ export type ViewField = {
 
 export type ViewFieldValue = number | null | string;
 
+export type ViewerBulkRenameArgs = {
+	path: string,
+	searchPattern: string,
+	replaceTarget: string,
+	useRegex: boolean,
+	isDev?: boolean,
+	pathFilter?: string | null,
+};
+
+/**  Process-wide viewer state shared by the Electron and Tauri shell adapters. */
+export type ViewerSessionSnapshot = {
+	ready: boolean,
+	openPackPaths: string[],
+	activePackPath: string | null,
+};
+
 export type VisualCheckFinding = {
 	severity: string,
 	code: string,
@@ -6531,6 +6566,12 @@ export const COMMAND_NAMES = [
   "app_vanilla_db_cache_ensure",
   "app_vanilla_index_resolve",
   "app_vanilla_loc_cache_ensure",
+  "app_viewer_bulk_rename",
+  "app_viewer_close_pack",
+  "app_viewer_open_pack",
+  "app_viewer_pack_files",
+  "app_viewer_ready",
+  "app_viewer_window_closed",
   "app_write_campaign_save",
   "app_write_region_ownership",
   "asset_editor_open",
@@ -6626,6 +6667,7 @@ export const COMMAND_NAMES = [
   "native_patches_prepare",
   "native_patches_protocol_run",
   "native_status",
+  "pack_bulk_rename",
   "pack_close",
   "pack_compression_analyze",
   "pack_compression_compress",
@@ -6640,6 +6682,7 @@ export const COMMAND_NAMES = [
   "pack_read_file",
   "pack_rows_for_save",
   "pack_save",
+  "pack_search",
   "pack_signature_stat",
   "pack_stage",
   "pack_staging",
@@ -6861,6 +6904,12 @@ export interface Commands {
   appVanillaDbCacheEnsure(args: AppVanillaDbCacheArgs, requestId?: string): Promise<AppVanillaDbCacheEnsure>;
   appVanillaIndexResolve(args: AppVanillaIndexResolveArgs, requestId?: string): Promise<IndexResolution>;
   appVanillaLocCacheEnsure(args: AppVanillaLocCacheArgs, requestId?: string): Promise<VanillaLocCacheEnsureResult>;
+  appViewerBulkRename(args: ViewerBulkRenameArgs, requestId?: string): Promise<string>;
+  appViewerClosePack(args: AppPathArgs, requestId?: string): Promise<ViewerSessionSnapshot>;
+  appViewerOpenPack(args: AppPathArgs, requestId?: string): Promise<ViewerSessionSnapshot>;
+  appViewerPackFiles(args: AppPathArgs, requestId?: string): Promise<string[]>;
+  appViewerReady(args: AppNoArgs, requestId?: string): Promise<ViewerSessionSnapshot>;
+  appViewerWindowClosed(args: AppNoArgs, requestId?: string): Promise<null>;
   appWriteCampaignSave(args: AppCampaignWriteArgs, requestId?: string): Promise<JsonText>;
   appWriteRegionOwnership(args: AppMapWriteArgs, requestId?: string): Promise<JsonText>;
   assetEditorOpen(args: AssetEditorOpenArgs, requestId?: string): Promise<AssetEditorOpenResult>;
@@ -6953,6 +7002,7 @@ export interface Commands {
   nativePatchesPrepare(args: NativePatchesPrepareArgs, requestId?: string): Promise<NativePatchesPrepareResult>;
   nativePatchesProtocolRun(args: NativePatchesProtocolRunArgs, requestId?: string): Promise<NativePatchesProtocolRunResult>;
   nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
+  packBulkRename(args: PackBulkRenameArgs, requestId?: string): Promise<PackBulkRenameResult>;
   packClose(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
   packCompressionAnalyze(args: AnalysisArgs, requestId?: string): Promise<AnalysisResult>;
   packCompressionCompress(args: CompressArgs, requestId?: string): Promise<CompressResult>;
@@ -6967,6 +7017,7 @@ export interface Commands {
   packReadFile(args: PackReadFileArgs, requestId?: string): Promise<PackReadFileResult>;
   packRowsForSave(args: PackRowsForSaveArgs, requestId?: string): Promise<PackRowsForSave>;
   packSave(args: PackSaveArgs, requestId?: string): Promise<PackSaveResult>;
+  packSearch(args: PackSearchArgs, requestId?: string): Promise<string[]>;
   packSignatureStat(args: PackSignatureStatArgs, requestId?: string): Promise<PackSignatureStat[]>;
   packStage(args: PackStageArgs, requestId?: string): Promise<StagedPackState>;
   packStaging(args: PackPathArgs, requestId?: string): Promise<StagedPackState>;
@@ -7263,6 +7314,18 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_vanilla_index_resolve", JSON.stringify(args), requestId)) as IndexResolution,
   appVanillaLocCacheEnsure: async (args, requestId) =>
     JSON.parse(await transport("app_vanilla_loc_cache_ensure", JSON.stringify(args), requestId)) as VanillaLocCacheEnsureResult,
+  appViewerBulkRename: async (args, requestId) =>
+    JSON.parse(await transport("app_viewer_bulk_rename", JSON.stringify(args), requestId)) as string,
+  appViewerClosePack: async (args, requestId) =>
+    JSON.parse(await transport("app_viewer_close_pack", JSON.stringify(args), requestId)) as ViewerSessionSnapshot,
+  appViewerOpenPack: async (args, requestId) =>
+    JSON.parse(await transport("app_viewer_open_pack", JSON.stringify(args), requestId)) as ViewerSessionSnapshot,
+  appViewerPackFiles: async (args, requestId) =>
+    JSON.parse(await transport("app_viewer_pack_files", JSON.stringify(args), requestId)) as string[],
+  appViewerReady: async (args, requestId) =>
+    JSON.parse(await transport("app_viewer_ready", JSON.stringify(args), requestId)) as ViewerSessionSnapshot,
+  appViewerWindowClosed: async (args, requestId) =>
+    JSON.parse(await transport("app_viewer_window_closed", JSON.stringify(args), requestId)) as null,
   appWriteCampaignSave: async (args, requestId) =>
     JSON.parse(await transport("app_write_campaign_save", JSON.stringify(args), requestId)) as JsonText,
   appWriteRegionOwnership: async (args, requestId) =>
@@ -7447,6 +7510,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("native_patches_protocol_run", JSON.stringify(args), requestId)) as NativePatchesProtocolRunResult,
   nativeStatus: async (args, requestId) =>
     JSON.parse(await transport("native_status", JSON.stringify(args), requestId)) as NativeStatus,
+  packBulkRename: async (args, requestId) =>
+    JSON.parse(await transport("pack_bulk_rename", JSON.stringify(args), requestId)) as PackBulkRenameResult,
   packClose: async (args, requestId) =>
     JSON.parse(await transport("pack_close", JSON.stringify(args), requestId)) as PackClosed,
   packCompressionAnalyze: async (args, requestId) =>
@@ -7475,6 +7540,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("pack_rows_for_save", JSON.stringify(args), requestId)) as PackRowsForSave,
   packSave: async (args, requestId) =>
     JSON.parse(await transport("pack_save", JSON.stringify(args), requestId)) as PackSaveResult,
+  packSearch: async (args, requestId) =>
+    JSON.parse(await transport("pack_search", JSON.stringify(args), requestId)) as string[],
   packSignatureStat: async (args, requestId) =>
     JSON.parse(await transport("pack_signature_stat", JSON.stringify(args), requestId)) as PackSignatureStat[],
   packStage: async (args, requestId) =>

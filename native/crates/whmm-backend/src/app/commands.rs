@@ -13,13 +13,19 @@ pub struct AppNoArgs {}
 
 /// `sendApiExists`: the start-up facts to the main window, then the game-running poll.
 #[specta::specta]
-pub async fn app_send_api_exists(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+pub async fn app_send_api_exists(
+    ctx: CommandContext,
+    _args: AppNoArgs,
+) -> Result<(), CommandError> {
     ctx.backend().app().send_api_exists()
 }
 
 /// `rendererMainMounted`: the main renderer's React tree mounted (diagnostic only).
 #[specta::specta]
-pub async fn app_renderer_main_mounted(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+pub async fn app_renderer_main_mounted(
+    ctx: CommandContext,
+    _args: AppNoArgs,
+) -> Result<(), CommandError> {
     ctx.backend().app().renderer_main_mounted();
     Ok(())
 }
@@ -33,7 +39,10 @@ pub struct AppSinceArgs {
 /// The `appData` fields that changed after version `since`, as `{ version, changes }` JSON: how a caller that awaited a
 /// state-changing command makes sure its mirror has everything the command did.
 #[specta::specta]
-pub async fn app_changes_since(ctx: CommandContext, args: AppSinceArgs) -> Result<String, CommandError> {
+pub async fn app_changes_since(
+    ctx: CommandContext,
+    args: AppSinceArgs,
+) -> Result<String, CommandError> {
     Ok(ctx.backend().app().changes_since(args.since as u64))
 }
 
@@ -53,8 +62,14 @@ pub struct AppGameChangeArgs {
 
 /// `requestGameChange`: saves what the renderer sent, then switches the game.
 #[specta::specta]
-pub async fn app_request_game_change(ctx: CommandContext, args: AppGameChangeArgs) -> Result<(), CommandError> {
-    ctx.backend().app().request_game_change(&args.game, &args.payload_json).await
+pub async fn app_request_game_change(
+    ctx: CommandContext,
+    args: AppGameChangeArgs,
+) -> Result<(), CommandError> {
+    ctx.backend()
+        .app()
+        .request_game_change(&args.game, &args.payload_json)
+        .await
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -64,7 +79,10 @@ pub struct AppLanguageArgs {
 }
 
 #[specta::specta]
-pub async fn app_request_language_change(ctx: CommandContext, args: AppLanguageArgs) -> Result<(), CommandError> {
+pub async fn app_request_language_change(
+    ctx: CommandContext,
+    args: AppLanguageArgs,
+) -> Result<(), CommandError> {
     ctx.backend().app().request_language_change(&args.language);
     Ok(())
 }
@@ -76,7 +94,10 @@ pub struct AppEnabledArgs {
 }
 
 #[specta::specta]
-pub async fn app_sync_features_for_modders(ctx: CommandContext, args: AppEnabledArgs) -> Result<(), CommandError> {
+pub async fn app_sync_features_for_modders(
+    ctx: CommandContext,
+    args: AppEnabledArgs,
+) -> Result<(), CommandError> {
     ctx.backend().app().sync_features_for_modders(args.enabled);
     Ok(())
 }
@@ -88,7 +109,10 @@ pub struct AppPrefixArgs {
 }
 
 #[specta::specta]
-pub async fn app_sync_modders_prefix(ctx: CommandContext, args: AppPrefixArgs) -> Result<(), CommandError> {
+pub async fn app_sync_modders_prefix(
+    ctx: CommandContext,
+    args: AppPrefixArgs,
+) -> Result<(), CommandError> {
     ctx.backend().app().sync_modders_prefix(&args.prefix);
     Ok(())
 }
@@ -101,8 +125,14 @@ pub struct AppTreeModesArgs {
 }
 
 #[specta::specta]
-pub async fn app_sync_tree_display_modes(ctx: CommandContext, args: AppTreeModesArgs) -> Result<(), CommandError> {
-    ctx.backend().app().sync_tree_display_modes(&args.skill_trees_display_mode, &args.technology_trees_display_mode);
+pub async fn app_sync_tree_display_modes(
+    ctx: CommandContext,
+    args: AppTreeModesArgs,
+) -> Result<(), CommandError> {
+    ctx.backend().app().sync_tree_display_modes(
+        &args.skill_trees_display_mode,
+        &args.technology_trees_display_mode,
+    );
     Ok(())
 }
 
@@ -113,7 +143,10 @@ pub struct AppJsonArgs {
 }
 
 #[specta::specta]
-pub async fn app_set_skills_view_options(ctx: CommandContext, args: AppJsonArgs) -> Result<(), CommandError> {
+pub async fn app_set_skills_view_options(
+    ctx: CommandContext,
+    args: AppJsonArgs,
+) -> Result<(), CommandError> {
     ctx.backend().app().set_skills_view_options(&args.json)
 }
 
@@ -126,8 +159,14 @@ pub struct AppRecentPackArgs {
 
 /// Puts a pack at the front of the recent packs. Answers whether the list changed.
 #[specta::specta]
-pub async fn app_add_recent_pack_path(ctx: CommandContext, args: AppRecentPackArgs) -> Result<bool, CommandError> {
-    Ok(ctx.backend().app().add_recent_pack_path(&args.pack_path, &args.known_vanilla_names))
+pub async fn app_add_recent_pack_path(
+    ctx: CommandContext,
+    args: AppRecentPackArgs,
+) -> Result<bool, CommandError> {
+    Ok(ctx
+        .backend()
+        .app()
+        .add_recent_pack_path(&args.pack_path, &args.known_vanilla_names))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -157,7 +196,10 @@ pub async fn app_list_mods(ctx: CommandContext, _args: AppNoArgs) -> Result<Stri
 
 /// The mod (JSON) of one pack path, or null when none can be built.
 #[specta::specta]
-pub async fn app_build_mod(ctx: CommandContext, args: AppPathArgs) -> Result<Option<String>, CommandError> {
+pub async fn app_build_mod(
+    ctx: CommandContext,
+    args: AppPathArgs,
+) -> Result<Option<String>, CommandError> {
     Ok(ctx.backend().app().build_mod(&args.path).await)
 }
 
@@ -193,8 +235,19 @@ pub struct AppReadModsArgs {
 /// `readMods`: analyses the packs (`setPacksDataRead`, `setOverwrittenDataPackedFiles`, `setOutdatedPackFiles`) and answers
 /// the paths of the mods the TypeScript side still has to read into `appData.packsData`.
 #[specta::specta]
-pub async fn app_read_mods(ctx: CommandContext, args: AppReadModsArgs) -> Result<Vec<String>, CommandError> {
-    Ok(ctx.backend().app().read_mods(args.mods, args.skip_collision_check, args.can_use_customizable_cache).await)
+pub async fn app_read_mods(
+    ctx: CommandContext,
+    args: AppReadModsArgs,
+) -> Result<Vec<String>, CommandError> {
+    Ok(ctx
+        .backend()
+        .app()
+        .read_mods(
+            args.mods,
+            args.skip_collision_check,
+            args.can_use_customizable_cache,
+        )
+        .await)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -206,8 +259,14 @@ pub struct AppCustomizableModsArgs {
 
 /// `getCustomizableMods`: answers `setCustomizableMods` when the map changed.
 #[specta::specta]
-pub async fn app_get_customizable_mods(ctx: CommandContext, args: AppCustomizableModsArgs) -> Result<(), CommandError> {
-    ctx.backend().app().get_customizable_mods(args.paths, args.tables).await;
+pub async fn app_get_customizable_mods(
+    ctx: CommandContext,
+    args: AppCustomizableModsArgs,
+) -> Result<(), CommandError> {
+    ctx.backend()
+        .app()
+        .get_customizable_mods(args.paths, args.tables)
+        .await;
     Ok(())
 }
 
@@ -233,30 +292,48 @@ pub struct AppSaveNameArgs {
 
 /// `getPacksInSave`: answers `packsInSave` with the packs a save lists.
 #[specta::specta]
-pub async fn app_send_packs_in_save(ctx: CommandContext, args: AppSaveNameArgs) -> Result<(), CommandError> {
-    ctx.backend().app().send_packs_in_save(&args.save_name).await;
+pub async fn app_send_packs_in_save(
+    ctx: CommandContext,
+    args: AppSaveNameArgs,
+) -> Result<(), CommandError> {
+    ctx.backend()
+        .app()
+        .send_packs_in_save(&args.save_name)
+        .await;
     Ok(())
 }
 
 /// `getListOfPacksInSave`: the packs a save lists.
 #[specta::specta]
-pub async fn app_packs_in_save(ctx: CommandContext, args: AppSaveNameArgs) -> Result<Vec<String>, CommandError> {
+pub async fn app_packs_in_save(
+    ctx: CommandContext,
+    args: AppSaveNameArgs,
+) -> Result<Vec<String>, CommandError> {
     Ok(ctx.backend().app().packs_in_save(&args.save_name).await)
 }
 
 /// `getSavesFolderPath`: the current game's saves folder.
 #[specta::specta]
-pub async fn app_saves_folder(ctx: CommandContext, _args: AppNoArgs) -> Result<String, CommandError> {
+pub async fn app_saves_folder(
+    ctx: CommandContext,
+    _args: AppNoArgs,
+) -> Result<String, CommandError> {
     Ok(ctx.backend().app().saves_folder().await)
 }
 
 #[specta::specta]
-pub async fn app_set_enabled_mods(ctx: CommandContext, args: AppJsonArgs) -> Result<(), CommandError> {
+pub async fn app_set_enabled_mods(
+    ctx: CommandContext,
+    args: AppJsonArgs,
+) -> Result<(), CommandError> {
     ctx.backend().app().set_enabled_mods(&args.json)
 }
 
 #[specta::specta]
-pub async fn app_set_mod_load_order_rules(ctx: CommandContext, args: AppJsonArgs) -> Result<(), CommandError> {
+pub async fn app_set_mod_load_order_rules(
+    ctx: CommandContext,
+    args: AppJsonArgs,
+) -> Result<(), CommandError> {
     ctx.backend().app().set_mod_load_order_rules(&args.json)
 }
 
@@ -269,8 +346,15 @@ pub async fn app_fetch_mod_data(ctx: CommandContext, args: AppIdsArgs) -> Result
 
 /// The mime type of a mod thumbnail the asset protocol may serve, or null for any other path.
 #[specta::specta]
-pub async fn app_mod_thumbnail_mime(ctx: CommandContext, args: AppPathArgs) -> Result<Option<String>, CommandError> {
-    Ok(ctx.backend().app().mod_thumbnail_mime(&args.path).map(str::to_owned))
+pub async fn app_mod_thumbnail_mime(
+    ctx: CommandContext,
+    args: AppPathArgs,
+) -> Result<Option<String>, CommandError> {
+    Ok(ctx
+        .backend()
+        .app()
+        .mod_thumbnail_mime(&args.path)
+        .map(str::to_owned))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -282,21 +366,39 @@ pub struct AppFolderArgs {
 
 /// The state half of `selectContentFolder` (the dialog is the shell's).
 #[specta::specta]
-pub async fn app_set_content_folder(ctx: CommandContext, args: AppFolderArgs) -> Result<(), CommandError> {
-    ctx.backend().app().set_content_folder(args.game.as_deref(), &args.path).await;
+pub async fn app_set_content_folder(
+    ctx: CommandContext,
+    args: AppFolderArgs,
+) -> Result<(), CommandError> {
+    ctx.backend()
+        .app()
+        .set_content_folder(args.game.as_deref(), &args.path)
+        .await;
     Ok(())
 }
 
 /// The state half of `selectWarhammer3Folder` (the dialog is the shell's).
 #[specta::specta]
-pub async fn app_set_game_folder(ctx: CommandContext, args: AppFolderArgs) -> Result<(), CommandError> {
-    ctx.backend().app().set_game_folder(args.game.as_deref(), &args.path).await;
+pub async fn app_set_game_folder(
+    ctx: CommandContext,
+    args: AppFolderArgs,
+) -> Result<(), CommandError> {
+    ctx.backend()
+        .app()
+        .set_game_folder(args.game.as_deref(), &args.path)
+        .await;
     Ok(())
 }
 
 #[specta::specta]
-pub async fn app_update_custom_mod_sources(ctx: CommandContext, args: AppJsonArgs) -> Result<String, CommandError> {
-    ctx.backend().app().update_custom_mod_sources(&args.json).await
+pub async fn app_update_custom_mod_sources(
+    ctx: CommandContext,
+    args: AppJsonArgs,
+) -> Result<String, CommandError> {
+    ctx.backend()
+        .app()
+        .update_custom_mod_sources(&args.json)
+        .await
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -312,7 +414,9 @@ pub async fn app_validate_custom_mod_folders(
     ctx: CommandContext,
     args: AppValidateFoldersArgs,
 ) -> Result<Option<String>, CommandError> {
-    ctx.backend().app().validate_custom_mod_folders(&args.game, &args.folders_json)
+    ctx.backend()
+        .app()
+        .validate_custom_mod_folders(&args.game, &args.folders_json)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -325,8 +429,14 @@ pub struct AppAddCustomFolderArgs {
 
 /// Adds a custom mod folder after Data once its mods were copied (`copyModsToNewCustomFolder`). Answers the folder paths JSON.
 #[specta::specta]
-pub async fn app_add_custom_mod_folder(ctx: CommandContext, args: AppAddCustomFolderArgs) -> Result<String, CommandError> {
-    Ok(ctx.backend().app().add_custom_mod_folder(&args.game, &args.id, &args.path))
+pub async fn app_add_custom_mod_folder(
+    ctx: CommandContext,
+    args: AppAddCustomFolderArgs,
+) -> Result<String, CommandError> {
+    Ok(ctx
+        .backend()
+        .app()
+        .add_custom_mod_folder(&args.game, &args.id, &args.path))
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -337,13 +447,91 @@ pub struct AppPathsArgs {
 
 /// `{ path: isFolder }` JSON.
 #[specta::specta]
-pub async fn app_custom_mod_folder_statuses(ctx: CommandContext, args: AppPathsArgs) -> Result<String, CommandError> {
+pub async fn app_custom_mod_folder_statuses(
+    ctx: CommandContext,
+    args: AppPathsArgs,
+) -> Result<String, CommandError> {
     Ok(ctx.backend().app().custom_mod_folder_statuses(&args.paths))
+}
+
+#[specta::specta]
+pub async fn app_viewer_pack_files(
+    ctx: CommandContext,
+    args: AppPathArgs,
+) -> Result<Vec<String>, CommandError> {
+    ctx.backend().app().viewer_pack_files(args.path).await
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ViewerBulkRenameArgs {
+    pub path: String,
+    pub search_pattern: String,
+    pub replace_target: String,
+    pub use_regex: bool,
+    #[serde(default)]
+    pub is_dev: bool,
+    #[serde(default)]
+    pub path_filter: Option<String>,
+}
+
+#[specta::specta]
+pub async fn app_viewer_bulk_rename(
+    ctx: CommandContext,
+    args: ViewerBulkRenameArgs,
+) -> Result<String, CommandError> {
+    ctx.backend()
+        .app()
+        .viewer_bulk_rename_text(
+            args.path,
+            args.search_pattern,
+            args.replace_target,
+            args.use_regex,
+            args.is_dev,
+            args.path_filter,
+        )
+        .await
+}
+
+#[specta::specta]
+pub async fn app_viewer_ready(
+    ctx: CommandContext,
+    _args: AppNoArgs,
+) -> Result<super::ViewerSessionSnapshot, CommandError> {
+    Ok(ctx.backend().app().viewer_ready())
+}
+
+#[specta::specta]
+pub async fn app_viewer_open_pack(
+    ctx: CommandContext,
+    args: AppPathArgs,
+) -> Result<super::ViewerSessionSnapshot, CommandError> {
+    Ok(ctx.backend().app().viewer_open_pack(&args.path))
+}
+
+#[specta::specta]
+pub async fn app_viewer_close_pack(
+    ctx: CommandContext,
+    args: AppPathArgs,
+) -> Result<super::ViewerSessionSnapshot, CommandError> {
+    Ok(ctx.backend().app().viewer_close_pack(&args.path))
+}
+
+#[specta::specta]
+pub async fn app_viewer_window_closed(
+    ctx: CommandContext,
+    _args: AppNoArgs,
+) -> Result<(), CommandError> {
+    ctx.backend().app().viewer_window_closed();
+    Ok(())
 }
 
 /// `getDataFolder`: the current game's data folder.
 #[specta::specta]
-pub async fn app_get_data_folder(ctx: CommandContext, _args: AppNoArgs) -> Result<Option<String>, CommandError> {
+pub async fn app_get_data_folder(
+    ctx: CommandContext,
+    _args: AppNoArgs,
+) -> Result<Option<String>, CommandError> {
     Ok(ctx.backend().app().data_folder())
 }
 
@@ -355,13 +543,19 @@ pub struct AppGameArgs {
 
 /// The `steamapps` folder of a game (remembered), or null.
 #[specta::specta]
-pub async fn app_steam_apps_folder(ctx: CommandContext, args: AppGameArgs) -> Result<Option<String>, CommandError> {
+pub async fn app_steam_apps_folder(
+    ctx: CommandContext,
+    args: AppGameArgs,
+) -> Result<Option<String>, CommandError> {
     Ok(ctx.backend().app().steam_apps_folder(&args.game).await)
 }
 
 /// `getFolderPaths`: discovers a game's folders from Steam; answers the folder paths JSON.
 #[specta::specta]
-pub async fn app_discover_game_folders(ctx: CommandContext, args: AppGameArgs) -> Result<String, CommandError> {
+pub async fn app_discover_game_folders(
+    ctx: CommandContext,
+    args: AppGameArgs,
+) -> Result<String, CommandError> {
     Ok(ctx.backend().app().discover_game_folders(&args.game).await)
 }
 
@@ -382,9 +576,14 @@ pub async fn app_hook_done(ctx: CommandContext, args: AppHookDoneArgs) -> Result
 
 /// `flushAppConfigWrites`: waits for the pending config write (quit).
 #[specta::specta]
-pub async fn app_flush_config_writes(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+pub async fn app_flush_config_writes(
+    ctx: CommandContext,
+    _args: AppNoArgs,
+) -> Result<(), CommandError> {
     let backend = ctx.backend().clone();
-    ctx.backend().spawn_cpu(move || backend.app().flush_config_writes()).await
+    ctx.backend()
+        .spawn_cpu(move || backend.app().flush_config_writes())
+        .await
 }
 
 // ---- Steam discovery and config reading for the headless tools (CLI/MCP) ---------------------------------------------
@@ -398,14 +597,21 @@ pub struct SteamCandidatesArgs {
 
 /// `getSteamInstallCandidates`: the conventional Steam roots of a platform (`linux`, `darwin`, else none).
 #[specta::specta]
-pub async fn steam_install_candidates(ctx: CommandContext, args: SteamCandidatesArgs) -> Result<Vec<String>, CommandError> {
-    ctx.backend().spawn_cpu(move || {
-        super::folders::steam_install_candidates(&args.platform, std::path::Path::new(&args.home))
+pub async fn steam_install_candidates(
+    ctx: CommandContext,
+    args: SteamCandidatesArgs,
+) -> Result<Vec<String>, CommandError> {
+    ctx.backend()
+        .spawn_cpu(move || {
+            super::folders::steam_install_candidates(
+                &args.platform,
+                std::path::Path::new(&args.home),
+            )
             .into_iter()
             .map(|path| path.to_string_lossy().into_owned())
             .collect()
-    })
-    .await
+        })
+        .await
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -420,7 +626,11 @@ pub async fn steam_parse_library_folders(
     ctx: CommandContext,
     args: SteamParseLibraryArgs,
 ) -> Result<Vec<String>, CommandError> {
-    ctx.backend().spawn_cpu(move || whmm_core::game_paths::parse_library_folders(&args.contents).unwrap_or_default()).await
+    ctx.backend()
+        .spawn_cpu(move || {
+            whmm_core::game_paths::parse_library_folders(&args.contents).unwrap_or_default()
+        })
+        .await
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -447,8 +657,16 @@ pub async fn steam_find_app_location(
 ) -> Result<Option<SteamAppLocationResult>, CommandError> {
     ctx.backend()
         .spawn_cpu(move || {
-            super::folders::find_steam_app_location(&args.app_id, args.steam_install_path.as_deref(), &args.platform, std::path::Path::new(&args.home))
-                .map(|found| SteamAppLocationResult { steam_install_path: found.steam_install_path, steam_apps_folder: found.steam_apps_folder })
+            super::folders::find_steam_app_location(
+                &args.app_id,
+                args.steam_install_path.as_deref(),
+                &args.platform,
+                std::path::Path::new(&args.home),
+            )
+            .map(|found| SteamAppLocationResult {
+                steam_install_path: found.steam_install_path,
+                steam_apps_folder: found.steam_apps_folder,
+            })
         })
         .await
 }
@@ -463,7 +681,10 @@ pub struct AppConfigFoldersArgs {
 /// The folders a game has in a stored `config.json` text, migrated like the app does (`{ dataFolder?, contentFolder? }`
 /// JSON), or null when the text is not a valid config.
 #[specta::specta]
-pub async fn app_config_game_folders(ctx: CommandContext, args: AppConfigFoldersArgs) -> Result<Option<String>, CommandError> {
+pub async fn app_config_game_folders(
+    ctx: CommandContext,
+    args: AppConfigFoldersArgs,
+) -> Result<Option<String>, CommandError> {
     ctx.backend()
         .spawn_cpu(move || {
             let parsed = whmm_core::json::Json::parse(&args.config_text).ok()?;
@@ -490,9 +711,14 @@ pub struct AppTestBootArgs {
 /// Test seam for the Electron integration tests: initialises the state and sets mirrored fields. Refuses unless the
 /// process was started with `WHMM_TEST_STATE=1`, so the app never exposes it. Answers the `{ version, changes }` JSON.
 #[specta::specta]
-pub async fn app_test_boot(ctx: CommandContext, args: AppTestBootArgs) -> Result<String, CommandError> {
+pub async fn app_test_boot(
+    ctx: CommandContext,
+    args: AppTestBootArgs,
+) -> Result<String, CommandError> {
     if std::env::var("WHMM_TEST_STATE").as_deref() != Ok("1") {
-        return Err(CommandError::invalid_args("app_test_boot is only available with WHMM_TEST_STATE=1"));
+        return Err(CommandError::invalid_args(
+            "app_test_boot is only available with WHMM_TEST_STATE=1",
+        ));
     }
     let fields = match whmm_core::json::Json::parse(&args.fields_json) {
         Ok(whmm_core::json::Json::Obj(fields)) => fields,
@@ -521,7 +747,10 @@ pub struct AppDiagnosticPath {
 
 /// `gameLogList`: the current game's logs and the error counts already known.
 #[specta::specta]
-pub async fn app_game_log_list(ctx: CommandContext, _args: AppNoArgs) -> Result<super::GameLogListResult, CommandError> {
+pub async fn app_game_log_list(
+    ctx: CommandContext,
+    _args: AppNoArgs,
+) -> Result<super::GameLogListResult, CommandError> {
     Ok(ctx.backend().app().game_log_list().await)
 }
 
@@ -534,28 +763,44 @@ pub struct AppGameLogOpenArgs {
     pub path: Option<String>,
 }
 
-fn lenient_string<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Option<String>, D::Error> {
-    Ok(serde_json::Value::deserialize(deserializer)?.as_str().map(str::to_owned))
+fn lenient_string<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<String>, D::Error> {
+    Ok(serde_json::Value::deserialize(deserializer)?
+        .as_str()
+        .map(str::to_owned))
 }
 
 /// `gameLogOpen`: the log's lines now, `gameLogAppend` after. The newest open wins.
 #[specta::specta]
-pub async fn app_game_log_open(ctx: CommandContext, args: AppGameLogOpenArgs) -> Result<super::GameLogOpenResult, CommandError> {
+pub async fn app_game_log_open(
+    ctx: CommandContext,
+    args: AppGameLogOpenArgs,
+) -> Result<super::GameLogOpenResult, CommandError> {
     Ok(ctx.backend().app().game_log_open(args.path).await)
 }
 
 #[specta::specta]
-pub async fn app_game_log_close(ctx: CommandContext, _args: AppNoArgs) -> Result<super::GameLogDone, CommandError> {
+pub async fn app_game_log_close(
+    ctx: CommandContext,
+    _args: AppNoArgs,
+) -> Result<super::GameLogDone, CommandError> {
     Ok(ctx.backend().app().game_log_close())
 }
 
 #[specta::specta]
-pub async fn app_game_log_stop_watching(ctx: CommandContext, _args: AppNoArgs) -> Result<super::GameLogDone, CommandError> {
+pub async fn app_game_log_stop_watching(
+    ctx: CommandContext,
+    _args: AppNoArgs,
+) -> Result<super::GameLogDone, CommandError> {
     Ok(ctx.backend().app().game_log_stop_watching())
 }
 
 #[specta::specta]
-pub async fn app_game_log_search(ctx: CommandContext, args: super::GameLogSearchArgs) -> Result<super::GameLogSearchResult, CommandError> {
+pub async fn app_game_log_search(
+    ctx: CommandContext,
+    args: super::GameLogSearchArgs,
+) -> Result<super::GameLogSearchResult, CommandError> {
     Ok(ctx.backend().app().game_log_search(args).await)
 }
 
@@ -568,11 +813,22 @@ pub async fn app_game_logs_stop(ctx: CommandContext, _args: AppNoArgs) -> Result
 
 /// `openDiagnosticPath` (path half): `appLogFile`, `appLogsFolder` or `latestGameScriptLog`. The shell copies or opens it.
 #[specta::specta]
-pub async fn app_diagnostic_path(ctx: CommandContext, args: AppDiagnosticPathArgs) -> Result<AppDiagnosticPath, CommandError> {
-    Ok(match ctx.backend().app().diagnostic_path(&args.target).await {
-        Ok(path) => AppDiagnosticPath { path: Some(path), error: None },
-        Err(error) => AppDiagnosticPath { path: None, error: Some(error) },
-    })
+pub async fn app_diagnostic_path(
+    ctx: CommandContext,
+    args: AppDiagnosticPathArgs,
+) -> Result<AppDiagnosticPath, CommandError> {
+    Ok(
+        match ctx.backend().app().diagnostic_path(&args.target).await {
+            Ok(path) => AppDiagnosticPath {
+                path: Some(path),
+                error: None,
+            },
+            Err(error) => AppDiagnosticPath {
+                path: None,
+                error: Some(error),
+            },
+        },
+    )
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -584,8 +840,15 @@ pub struct AppCompareFilesArgs {
 
 /// `compareModsByteForByte`.
 #[specta::specta]
-pub async fn app_compare_files(ctx: CommandContext, args: AppCompareFilesArgs) -> Result<super::FilesComparison, CommandError> {
-    Ok(ctx.backend().app().compare_files(&args.first, &args.second).await)
+pub async fn app_compare_files(
+    ctx: CommandContext,
+    args: AppCompareFilesArgs,
+) -> Result<super::FilesComparison, CommandError> {
+    Ok(ctx
+        .backend()
+        .app()
+        .compare_files(&args.first, &args.second)
+        .await)
 }
 
 pub fn commands() -> Vec<Command> {
@@ -625,6 +888,12 @@ pub fn commands() -> Vec<Command> {
         app_add_custom_mod_folder,
         app_custom_mod_folder_statuses,
         app_get_data_folder,
+        app_viewer_pack_files,
+        app_viewer_bulk_rename,
+        app_viewer_ready,
+        app_viewer_open_pack,
+        app_viewer_close_pack,
+        app_viewer_window_closed,
         app_steam_apps_folder,
         app_discover_game_folders,
         app_hook_done,

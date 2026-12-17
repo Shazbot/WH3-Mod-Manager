@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-get-default-table-versions"
+description = "Enables the app_get_default_table_versions command without any pre-configured scope."
+commands.allow = ["app_get_default_table_versions"]
+
+[[permission]]
+identifier = "deny-app-get-default-table-versions"
+description = "Denies the app_get_default_table_versions command without any pre-configured scope."
+commands.deny = ["app_get_default_table_versions"]

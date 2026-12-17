@@ -1947,14 +1947,7 @@ const ModsViewer = memo(() => {
       depth = Math.max(0, depth - 1);
       if (depth === 0) setIsFileDragOver(false);
     };
-    const onDrop = (e: DragEvent) => {
-      if (!hasFiles(e)) return;
-      e.preventDefault();
-      depth = 0;
-      setIsFileDragOver(false);
-      const files = Array.from(e.dataTransfer?.files ?? []);
-      if (files.length === 0) return;
-      const paths = files.map((f) => window.api?.getPathForFile(f) ?? "");
+    const openDroppedFiles = (paths: string[]) => {
       const packPaths = getDroppedPackPaths(paths);
       setIsFileMenuOpen(false);
       setIsRecentPacksOpen(false);
@@ -1964,11 +1957,26 @@ const ModsViewer = memo(() => {
       }
       packPaths.forEach(handleOpenPack);
     };
+    const onDrop = (e: DragEvent) => {
+      if (!hasFiles(e)) return;
+      e.preventDefault();
+      depth = 0;
+      setIsFileDragOver(false);
+      const files = Array.from(e.dataTransfer?.files ?? []);
+      if (files.length > 0) openDroppedFiles(files.map((file) => window.api?.getPathForFile(file) ?? ""));
+    };
+    const onNativeFileDrag = (event: Event) => {
+      const detail = (event as CustomEvent<{ type: string; paths?: string[] }>).detail;
+      setIsFileDragOver(detail.type === "enter" || detail.type === "over");
+      if (detail.type === "drop" && detail.paths?.length) openDroppedFiles(detail.paths);
+    };
+    window.addEventListener("whmm-viewer-file-drag", onNativeFileDrag);
     window.addEventListener("dragenter", onDragEnter);
     window.addEventListener("dragover", onDragOver);
     window.addEventListener("dragleave", onDragLeave);
     window.addEventListener("drop", onDrop);
     return () => {
+      window.removeEventListener("whmm-viewer-file-drag", onNativeFileDrag);
       window.removeEventListener("dragenter", onDragEnter);
       window.removeEventListener("dragover", onDragOver);
       window.removeEventListener("dragleave", onDragLeave);

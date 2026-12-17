@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-viewer-search-vanilla-pack-files"
+description = "Enables the app_viewer_search_vanilla_pack_files command without any pre-configured scope."
+commands.allow = ["app_viewer_search_vanilla_pack_files"]
+
+[[permission]]
+identifier = "deny-app-viewer-search-vanilla-pack-files"
+description = "Denies the app_viewer_search_vanilla_pack_files command without any pre-configured scope."
+commands.deny = ["app_viewer_search_vanilla_pack_files"]

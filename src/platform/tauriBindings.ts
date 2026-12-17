@@ -72,6 +72,50 @@ export const commands = {
 	appSetSkillsViewOptions: (json: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_set_skills_view_options", { json }, options),
 	/**  `getDataFolder`. */
 	appGetDataFolder: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("app_get_data_folder", undefined, options),
+	appViewerPackFiles: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("app_viewer_pack_files", { path }, options),
+	appViewerBulkRename: (path: string, searchPattern: string, replaceTarget: string, useRegex: boolean, isDev: boolean, pathFilter: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_viewer_bulk_rename", { path, searchPattern, replaceTarget, useRegex, isDev, pathFilter }, options),
+	/**  Viewer payload as a raw JSON IPC response; the Tauri shim forwards it to local `setPacksData` subscribers. */
+	appViewerPackView: (path: string, selectorJson: string | null, getLocs: boolean, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_pack_view", { path, selectorJson, getLocs }, options),
+	/**  Reload a disk pack from Rust, dropping cached and staged edits only after invalidation succeeds. */
+	appViewerReloadPack: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_reload_pack", { path }, options),
+	/**  Read a packed file and return the shared Rust reader's JSON result as the invoke response body. */
+	appViewerReadFile: (path: string, fileName: string, wantBytes: boolean, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_read_file", { path, fileName, wantBytes }, options),
+	/**  Extract editable rows for serialization with the same pack/schema readers as Electron. */
+	appViewerRowsForSave: (path: string, tables: string[], includeLocs: boolean, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_rows_for_save", { path, tables, includeLocs }, options),
+	/**  Stage JSON operations in the shared pack overlay; only the named operations are deserialized by Rust's pack API. */
+	appViewerPackStage: (path: string, operationsJson: string, rebaseSource: boolean, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_pack_stage", { path, operationsJson, rebaseSource }, options),
+	/**  Commit a staged viewer pack, preserving staged edits on failure and falling back to `_modified.pack` when locked. */
+	appViewerPackSave: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_pack_save", { path }, options),
+	/**  Create a new empty viewer pack using the shared atomic Rust pack writer. */
+	appViewerCreateEmptyPack: (packName: string, packDirectory: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_create_empty_pack", { packName, packDirectory }, options),
+	/**  Save the Rust staging overlay as a new pack path, including a no-edit copy and overwrite confirmation outcome. */
+	appViewerPackSaveAs: (path: string, newPackName: string, newPackDirectory: string, overwriteExisting: boolean, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_pack_save_as", { path, newPackName, newPackDirectory, overwriteExisting }, options),
+	/**  Export selected packed-file bytes under a chosen directory, rejecting absolute and parent-traversal paths. */
+	appViewerExportFiles: (path: string, outputDirectory: string, filePathsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_export_files", { path, outputDirectory, filePathsJson }, options),
+	/**  Plan disk imports using the same Rust conflict and path validation as the Electron shell. */
+	appViewerImportPlan: (path: string, sourcesJson: string, targetFolder: string, unsavedPathsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_import_plan", { path, sourcesJson, targetFolder, unsavedPathsJson }, options),
+	/**  Apply raw file imports into the shared Rust staging overlay, preserving per-file failures. */
+	appViewerApplyImport: (path: string, itemsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_apply_import", { path, itemsJson }, options),
+	/**  Return the Rust app's current mod snapshot for the viewer pack picker. */
+	appViewerPackCatalog: (options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_pack_catalog", undefined, options),
+	/**  Read immediate vanilla pack tree children from the captured and confirmed WVPI. */
+	appViewerVanillaFileTree: (path: string, prefix: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_vanilla_file_tree", { path, prefix }, options),
+	/**  Search vanilla files using the same capped WVPI query as Electron. */
+	appViewerSearchVanillaPackFiles: (path: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_search_vanilla_pack_files", { path, query }, options),
+	/**  Stream-search raw pack files in input order; the shim routes the result to the main window's legacy channel. */
+	appSearchInsidePacks: (searchTerm: string, packPathsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_search_inside_packs", { searchTerm, packPathsJson }, options),
+	/**  Return Rust's cached default DB table versions for the configured current game's vanilla DB pack. */
+	appGetDefaultTableVersions: (options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_default_table_versions", undefined, options),
+	/**  Viewer listener registration has completed; return the authoritative tabs to replay after a page reload. */
+	appViewerReady: (options?: InvokeOptions) => __TAURI_INVOKE<ViewerSessionSnapshot_Serialize>("app_viewer_ready", undefined, options),
+	/**  Record the selected tab and return the session used to derive the native window title. */
+	appViewerOpenPack: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ViewerSessionSnapshot_Serialize>("app_viewer_open_pack", { path }, options),
+	/**  Record a user-confirmed tab close; staging discard remains handled by the pack close command. */
+	appViewerClosePack: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ViewerSessionSnapshot_Serialize>("app_viewer_close_pack", { path }, options),
+	/**  Reset all viewer state when its native window closes (reloads do not call this). */
+	appViewerWindowClosed: (options?: InvokeOptions) => __TAURI_INVOKE<void>("app_viewer_window_closed", undefined, options),
+	/**  Open or focus the standalone pack viewer, then update the shared active tab and native title. */
+	appRequestOpenViewer: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_request_open_viewer", { path }, options),
 	/**  `readMods`: analyses enabled pack indexes and answers with paths the Electron adapter still needs to read fully. */
 	appReadMods: (mods: ReadModArg_Deserialize[], skipCollisionCheck: boolean, canUseCustomizableCache: boolean, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("app_read_mods", { mods, skipCollisionCheck, canUseCustomizableCache }, options),
 	/**  `getCustomizableMods`: refreshes the renderer-owned customizable table map through the shared Rust app state. */
@@ -513,4 +557,21 @@ export type SmokeReport = {
 	errors: string[],
 	/**  Start-up channels (`setIsDev`...) the window received after `sendApiExists`, in arrival order. */
 	handshakeEvents: string[],
+};
+
+/**  Process-wide viewer state shared by the Electron and Tauri shell adapters. */
+export type ViewerSessionSnapshot = ViewerSessionSnapshot_Serialize | ViewerSessionSnapshot_Deserialize;
+
+/**  Process-wide viewer state shared by the Electron and Tauri shell adapters. */
+export type ViewerSessionSnapshot_Deserialize = {
+	ready: boolean,
+	openPackPaths: string[],
+	activePackPath?: string | null,
+};
+
+/**  Process-wide viewer state shared by the Electron and Tauri shell adapters. */
+export type ViewerSessionSnapshot_Serialize = {
+	ready: boolean,
+	openPackPaths: string[],
+	activePackPath: string | null,
 };
