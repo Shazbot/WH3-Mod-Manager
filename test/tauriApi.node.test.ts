@@ -180,7 +180,7 @@ describe("Tauri DB Clone adapter", () => {
       "input.pack", [], {}, {}, {}, { name: "root", tableName: "example_tables", columnName: "key", value: "a", children: [] },
       { isAppendSave: false, savePackedFileName: "clone", savePackFileName: "clone.pack", destination: "memory" },
     );
-    expect(result.generatedPackedFiles?.[0]?.schemaFields?.[0]?.fields[0]?.val).toEqual([0, 255]);
+    expect(result.generatedPackedFiles?.[0]?.schemaFields?.[0]?.fields[0]?.val).toEqual(new Uint8Array([0, 255]));
   });
 });
 

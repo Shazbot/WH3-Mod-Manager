@@ -195,7 +195,13 @@ const packedGeneratedFile = (file: DbCloneGeneratedFile): PackedFile => {
   const schemaFields = cells.map((cell): AmendedSchemaField => ({
     name: cell.name,
     type: "Buffer",
-    fields: [{ type: "Buffer", val: Array.from(atob(cell.bytesBase64), (byte) => byte.charCodeAt(0)) }],
+    // The Electron main process builds a Buffer, which reaches the renderer as a Uint8Array; build that directly.
+    fields: [
+      {
+        type: "Buffer",
+        val: Uint8Array.from(atob(cell.bytesBase64), (byte) => byte.charCodeAt(0)) as unknown as Buffer,
+      },
+    ],
     resolvedKeyValue: cell.value,
     ...(cell.isKey === undefined ? {} : { isKey: cell.isKey }),
   }));

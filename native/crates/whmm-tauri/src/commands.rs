@@ -316,11 +316,13 @@ pub async fn app_viewer_reload_pack(
         .call("pack_discard", &path_json, None)
         .await
         .map_err(|error| error.message)?;
-    let _ = window.emit(
+    let _ = window.emit_to(
+        window.label(),
         "setUnsavedPacksData",
         (path.clone(), Vec::<serde_json::Value>::new()),
     );
-    let _ = window.emit(
+    let _ = window.emit_to(
+        window.label(),
         "setDeletedPackFilePaths",
         (path.clone(), Vec::<String>::new()),
     );
@@ -979,11 +981,13 @@ pub async fn app_viewer_close_pack(
         .map_err(|error| error.message)?;
     let session = backend.app().viewer_close_pack(&path);
     if let Some(window) = app.get_webview_window("viewer") {
-        let _ = window.emit(
+        let _ = window.emit_to(
+            window.label(),
             "setUnsavedPacksData",
             (path.clone(), Vec::<serde_json::Value>::new()),
         );
-        let _ = window.emit(
+        let _ = window.emit_to(
+            window.label(),
             "setDeletedPackFilePaths",
             (path.clone(), Vec::<String>::new()),
         );
@@ -1044,7 +1048,7 @@ pub async fn app_request_open_viewer(
             .set_title(&title)
             .map_err(|error| error.to_string())?;
         window.set_focus().map_err(|error| error.to_string())?;
-        let _ = window.emit("openModInViewer", path);
+        let _ = window.emit_to(window.label(), "openModInViewer", path);
         return Ok(());
     }
     let window = tauri::WebviewWindowBuilder::new(
@@ -1058,7 +1062,7 @@ pub async fn app_request_open_viewer(
     .decorations(!cfg!(windows))
     .build()
     .map_err(|error| error.to_string())?;
-    let _ = window.emit("openModInViewer", path);
+    let _ = window.emit_to(window.label(), "openModInViewer", path);
     Ok(())
 }
 

@@ -125,7 +125,9 @@ impl AppApi<'_> {
                 return Ok(raw);
             }
             FlowPackRequest::List { path } => self.backend.spawn_cpu(move || {
-                let flows: Vec<_> = read_flow_entries(&registry, &path, pack_game, true, true)?.into_iter()
+                // A pack that is not on disk lists only its staged flows (empty when none), as before the port.
+                let read_disk = path.starts_with("memory://") || std::path::Path::new(&path).is_file();
+                let flows: Vec<_> = read_flow_entries(&registry, &path, pack_game, read_disk, true)?.into_iter()
                     .map(|(name, content)| json!({ "name": name, "content": content.unwrap_or_default() })).collect();
                 Ok::<_, CommandError>(json!({"success": true, "flowFiles": flows}))
             }).await??,
@@ -461,6 +463,16 @@ mod tests {
 
     use super::*;
     use crate::{Backend, events::NullSink, s24_test_support::TempRoot};
+
+    #[tokio::test]
+    async fn listing_a_missing_pack_succeeds_with_no_flows() {
+        let temp = TempRoot::new("flow-pack-missing");
+        let backend = Backend::new("test", Arc::new(NullSink));
+        let request = json!({"action": "list", "path": temp.join("missing.pack")});
+        let raw = backend.app().manual_flow_pack(&request.to_string()).await.unwrap();
+        let answer: Value = serde_json::from_str(&raw).unwrap();
+        assert_eq!(answer, json!({"success": true, "flowFiles": []}));
+    }
 
     #[tokio::test]
     async fn staged_flow_survives_direct_write_and_refused_overwrite() {

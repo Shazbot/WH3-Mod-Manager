@@ -7,7 +7,7 @@
  * It never runs in the Electron build.
  */
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { listen } from "@tauri-apps/api/event";
+import { listenInThisWindow as listen } from "./tauriListen";
 import { commands } from "./tauriBindings";
 import { createElectronRequire, createTauriApi } from "./tauriApi";
 import { runSmoke } from "./tauriSmoke";
