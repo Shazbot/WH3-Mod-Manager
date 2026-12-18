@@ -842,6 +842,7 @@ impl AppState {
         from_content: bool,
         scope: &Scope,
     ) {
+        self.packs.invalidate(path);
         // The pack's customizable entry, its cache record and its analysis go in both shells (TypeScript's hook below
         // still drops its own caches).
         self.forget_pack(path).await;
@@ -941,6 +942,21 @@ impl AppState {
         if self.is_known_unchanged_pack(path).await || !self.scope_is_valid(scope) {
             return;
         }
+        let viewer_aliases = self.viewer_aliases_for_path(path);
+        let path_key = super::scan::physical_pack_path_key(path);
+        for alias in viewer_aliases
+            .iter()
+            .filter(|alias| super::scan::physical_pack_path_key(alias) != path_key)
+        {
+            self.packs.invalidate(alias);
+            self.forget_pack(alias).await;
+            self.hooks
+                .run(&self.sink, "packInvalidate", json!({ "path": alias }))
+                .await;
+            if !self.scope_is_valid(scope) {
+                return;
+            }
+        }
         self.hooks
             .run(&self.sink, "packChanged", json!({ "path": path }))
             .await;
@@ -959,11 +975,18 @@ impl AppState {
             )
             .await;
         if !hooks_enabled && !self.take_matching_programmatic_pack_write(path) {
-            self.sink.emit_window(
-                crate::events::WindowTarget::Viewer,
-                "viewerPackChangedOnDisk",
-                json!(path).to_string(),
-            );
+            let viewer_paths = if viewer_aliases.is_empty() {
+                vec![path]
+            } else {
+                viewer_aliases.iter().map(String::as_str).collect()
+            };
+            for viewer_path in viewer_paths {
+                self.sink.emit_window(
+                    crate::events::WindowTarget::Viewer,
+                    "viewerPackChangedOnDisk",
+                    json!(viewer_path).to_string(),
+                );
+            }
         }
         // Also after the viewer step, whichever way it went.
         if !self.scope_is_valid(scope) {

@@ -4652,6 +4652,11 @@ export type TechTreeArgs = {
 
 export type TerminateResult = Record<string, never>;
 
+export type TextFileToWrite = {
+	relativePath: string,
+	content: string,
+};
+
 export type TextResult = {
 	packPath: string,
 	packLabel: string,
@@ -6460,6 +6465,17 @@ export type WriteStructuredModListArgs = {
 	extras: ExtraModListLine[],
 };
 
+export type WriteTextFilesArgs = {
+	baseDirectory: string,
+	files: TextFileToWrite[],
+};
+
+export type WriteTextFilesResult = {
+	success: boolean,
+	writtenFiles?: string[] | null,
+	error?: string | null,
+};
+
 export type CommandTransport = (name: string, argsJson: string, requestId?: string) => Promise<string>;
 
 /** What a buffer command resolves with: the result and the buffers it returned (V8-allocated copies). */
@@ -6574,6 +6590,7 @@ export const COMMAND_NAMES = [
   "app_viewer_window_closed",
   "app_write_campaign_save",
   "app_write_region_ownership",
+  "app_write_text_files",
   "asset_editor_open",
   "asset_host_animation_catalog",
   "asset_host_decision_respond",
@@ -6912,6 +6929,7 @@ export interface Commands {
   appViewerWindowClosed(args: AppNoArgs, requestId?: string): Promise<null>;
   appWriteCampaignSave(args: AppCampaignWriteArgs, requestId?: string): Promise<JsonText>;
   appWriteRegionOwnership(args: AppMapWriteArgs, requestId?: string): Promise<JsonText>;
+  appWriteTextFiles(args: WriteTextFilesArgs, requestId?: string): Promise<WriteTextFilesResult>;
   assetEditorOpen(args: AssetEditorOpenArgs, requestId?: string): Promise<AssetEditorOpenResult>;
   assetHostAnimationCatalog(args: AssetHostAnimationCatalogArgs, requestId?: string): Promise<AssetHostCatalogResult>;
   assetHostDecisionRespond(args: AssetHostDecisionRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
@@ -7330,6 +7348,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_write_campaign_save", JSON.stringify(args), requestId)) as JsonText,
   appWriteRegionOwnership: async (args, requestId) =>
     JSON.parse(await transport("app_write_region_ownership", JSON.stringify(args), requestId)) as JsonText,
+  appWriteTextFiles: async (args, requestId) =>
+    JSON.parse(await transport("app_write_text_files", JSON.stringify(args), requestId)) as WriteTextFilesResult,
   assetEditorOpen: async (args, requestId) =>
     JSON.parse(await transport("asset_editor_open", JSON.stringify(args), requestId)) as AssetEditorOpenResult,
   assetHostAnimationCatalog: async (args, requestId) =>

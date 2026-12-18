@@ -31,7 +31,7 @@ use crate::{Backend, CommandError};
 
 pub(crate) mod commands;
 mod dds_preview;
-mod extract;
+pub(crate) mod extract;
 mod file_cache;
 mod resolve;
 mod uv_assets;

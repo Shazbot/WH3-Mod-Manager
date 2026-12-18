@@ -246,14 +246,30 @@ describe("tauri config and game members", () => {
     await expect(api.updateCustomModSources({ game: "wh3" })).resolves.toEqual({ success: true, folderPaths: {} });
     await expect(api.getDataFolder()).resolves.toBeUndefined();
   });
-});
 
-it("forwards viewer file lists to the shared app command", async () => {
-  const appViewerPackFiles = vi.fn(async () => ["script\\example.lua"]);
-  const { api } = make({ appViewerPackFiles });
+  it("forwards viewer file lists to the shared app command", async () => {
+    const appViewerPackFiles = vi.fn(async () => ["script\\example.lua"]);
+    const { api } = make({ appViewerPackFiles });
 
-  await expect(api.getPackFilesList("example.pack")).resolves.toEqual(["script\\example.lua"]);
-  expect(appViewerPackFiles).toHaveBeenCalledWith("example.pack");
+    await expect(api.getPackFilesList("example.pack")).resolves.toEqual(["script\\example.lua"]);
+    expect(appViewerPackFiles).toHaveBeenCalledWith("example.pack");
+  });
+
+  it("uses parsed JSON bodies for viewer schema, catalog and text exports", async () => {
+    const versions = { units_tables: [] };
+    const catalog = { success: true, packs: [] };
+    const written = { success: true, writtenFiles: ["output/file.txt"] };
+    const { api } = make({
+      appGetSchemaDbVersions: async () => versions,
+      appViewerPackCatalog: async () => catalog,
+      appWriteTextFiles: async () => written,
+    });
+
+    await expect(api.getDBNameToDBVersions()).resolves.toEqual(versions);
+    await expect(api.getViewerPackCatalog()).resolves.toEqual(catalog);
+    await expect(api.writeTextFilesToDirectory("output", [{ relativePath: "file.txt", content: "test" }]))
+      .resolves.toEqual(written);
+  });
 });
 
 describe("tauri dialog, clipboard and shell members (T2a)", () => {

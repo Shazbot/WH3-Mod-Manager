@@ -69,7 +69,7 @@ mod vanilla_loc_store;
 mod vanilla_pack_cache;
 mod vanilla_pack_files_store;
 mod visuals;
-mod visuals_session;
+pub(crate) mod visuals_session;
 mod watch;
 mod workshop_optimizer;
 mod workshop_staging;

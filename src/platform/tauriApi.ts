@@ -60,6 +60,7 @@ export const WINDOW_CHANNEL_MEMBERS = {
   viewerPackChangedOnDisk: "viewerPackChangedOnDisk",
   setPackSearchResults: "setPackSearchResults",
   setUnsavedPacksData: "setUnsavedPacksData",
+  applySavedPackData: "applySavedPackData",
   setDeletedPackFilePaths: "setDeletedPackFilePaths",
   handleLog: "handleLog",
   setIsDev: "setIsDev",
@@ -148,6 +149,8 @@ export interface TauriAppCommands extends Pick<
   | "appViewerSearchVanillaPackFiles"
   | "appSearchInsidePacks"
   | "appGetDefaultTableVersions"
+  | "appGetSchemaDbVersions"
+  | "appWriteTextFiles"
 > {
   appSendApiExists(): Promise<unknown>;
   appOpenPath(path: string, reveal: boolean): Promise<unknown>;
@@ -252,7 +255,9 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       else {
         const files = new Map((unsavedFilesByPack.get(packPath) ?? []).map((file) => [normalizePackFilePathKey(String(file.name ?? "")), file]));
         for (const file of incoming) files.set(normalizePackFilePathKey(String(file.name ?? "")), file);
-        unsavedFilesByPack.set(packPath, [...files.values()]);
+        const snapshot = [...files.values()];
+        unsavedFilesByPack.set(packPath, snapshot);
+        payload[1] = snapshot;
       }
     }
     if (channel === "setDeletedPackFilePaths" && typeof payload[0] === "string" && Array.isArray(payload[1])) {
@@ -288,6 +293,16 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       }
       if (deps.listenChannel) deps.listenChannel(channel, (payload) => {
         if ((member === "setUnsavedPacksData" || member === "setDeletedPackFilePaths") && Array.isArray(payload)) {
+          const [packPath, files] = payload;
+          if (typeof packPath === "string" && Array.isArray(files)) {
+            if (member === "setUnsavedPacksData") {
+              if (files.length) unsavedFilesByPack.set(packPath, files);
+              else unsavedFilesByPack.delete(packPath);
+            } else {
+              if (files.length) deletedFilesByPack.set(packPath, files);
+              else deletedFilesByPack.delete(packPath);
+            }
+          }
           callback(placeholderIpcEvent, ...payload);
         } else callback(placeholderIpcEvent, payload);
       });
@@ -404,7 +419,7 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       try {
         const viewerKind = getPackedFileViewerKind(fileName);
         if (!viewerKind) return { success: false, error: "Unsupported file type" };
-        const result = (await commands.appViewerReadFile(path, fileName, viewerKind === "image")) as { found?: boolean; text?: string; base64?: string; mimeType?: string };
+        const result = (await commands.appViewerReadFile(path, fileName, viewerKind === "image", viewerKind === "image")) as { found?: boolean; text?: string; base64?: string; mimeType?: string };
         if (!result.found) return { success: false, error: `File "${fileName}" not found in pack` };
         if (viewerKind === "image") {
           if (!result.base64) return { success: false, error: "Image data is unavailable" };
@@ -494,7 +509,7 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
             operationsForDestinations.push({ kind: "upsertBytes", name: destinations[i], bytesBase64: snapshot.bytesBase64 });
             outputSnapshots.push({ ...snapshot, name: destinations[i] });
           } else {
-            const result = await commands.appViewerReadFile(path, sources[i], true) as { found?: boolean; bytesBase64?: string };
+            const result = await commands.appViewerReadFile(path, sources[i], true, false) as { found?: boolean; bytesBase64?: string };
             if (!result.found || result.bytesBase64 == null) return { success: false, error: `Could not read "${sources[i]}" for rename` };
             operationsForDestinations.push({ kind: "upsertBytes", name: destinations[i], bytesBase64: result.bytesBase64 });
             outputSnapshots.push({ name: destinations[i], file_size: 0, start_pos: -1, bytesBase64: result.bytesBase64 });
@@ -542,7 +557,7 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
           return { success: false, targetPackPath, filePath: targetName, error: `The destination already contains a table named "${destinationDbMatch[1]}"` };
         }
         if (targetExists && !overwriteExisting) return { success: false, overwriteRequired: true, targetPackPath, filePath: targetName };
-        const read = await commands.appViewerReadFile(sourcePackPath, sourceName, true) as { found?: boolean; bytesBase64?: string };
+        const read = await commands.appViewerReadFile(sourcePackPath, sourceName, true, false) as { found?: boolean; bytesBase64?: string };
         if (!read.found || read.bytesBase64 == null) return { success: false, error: `File "${sourceName}" not found in pack` };
         await commands.appViewerPackStage(targetPackPath, JSON.stringify([{ kind: "upsertBytes", name: targetName, bytesBase64: read.bytesBase64 }]), false);
         emitStaging("setUnsavedPacksData", targetPackPath, [{ name: targetName, file_size: 0, start_pos: -1, bytesBase64: read.bytesBase64 }]);
@@ -551,8 +566,13 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     }),
     savePackWithUnsavedFiles: invoke("savePackWithUnsavedFiles", async (commands, path: string) => {
       try {
+        const savedFileData = unsavedFilesByPack.get(path) ?? [];
+        const deletedFilePaths = deletedFilesByPack.get(path) ?? [];
         const result = (await commands.appViewerPackSave(path)) as Awaited<ReturnType<WhmmApi["savePackWithUnsavedFiles"]>>;
         if (result.success) {
+          if (result.replacedOriginal) {
+            emitWindowChannel("applySavedPackData", { packPath: path, savedFileData, deletedFilePaths });
+          }
           emitStaging("setUnsavedPacksData", path, []);
           emitStaging("setDeletedPackFilePaths", path, []);
         }
@@ -588,7 +608,7 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       } catch (error) { return { success: false, importedCount: 0, errors: [{ diskPath: "", message: String(error) }] }; }
     }),
     getViewerPackCatalog: invoke("getViewerPackCatalog", async (commands) => {
-      try { return JSON.parse(await commands.appViewerPackCatalog() as string) as Awaited<ReturnType<WhmmApi["getViewerPackCatalog"]>>; }
+      try { return (await commands.appViewerPackCatalog()) as Awaited<ReturnType<WhmmApi["getViewerPackCatalog"]>>; }
       catch (error) { return { success: false, error: String(error) }; }
     }),
     sendApiExists: () => afterListeners("sendApiExists", (commands) => commands.appSendApiExists()),
@@ -657,17 +677,17 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       if ((result.renamedCount ?? 0) > 0) emitWindowChannel("viewerPackChangedOnDisk", path);
     }),
     getVanillaPackFileTree: invoke("getVanillaPackFileTree", async (commands, path: string, prefix: string) => {
-      try { return JSON.parse(await commands.appViewerVanillaFileTree(path, prefix) as string) as Awaited<ReturnType<WhmmApi["getVanillaPackFileTree"]>>; }
+      try { return (await commands.appViewerVanillaFileTree(path, prefix)) as Awaited<ReturnType<WhmmApi["getVanillaPackFileTree"]>>; }
       catch (error) { return { success: false, error: String(error) }; }
     }),
     searchVanillaPackFiles: invoke("searchVanillaPackFiles", async (commands, path: string, query: string) => {
-      try { return JSON.parse(await commands.appViewerSearchVanillaPackFiles(path, query) as string) as Awaited<ReturnType<WhmmApi["searchVanillaPackFiles"]>>; }
+      try { return (await commands.appViewerSearchVanillaPackFiles(path, query)) as Awaited<ReturnType<WhmmApi["searchVanillaPackFiles"]>>; }
       catch (error) { return { success: false, error: String(error) }; }
     }),
     searchInsidePacks: send("searchInsidePacks", async (commands, searchTerm: string, mods: Mod[]) => {
       try {
-        const result = await commands.appSearchInsidePacks(searchTerm, JSON.stringify(mods.map((mod) => mod.path))) as string;
-        emitWindowChannel("setPackSearchResults", JSON.parse(result));
+        const result = await commands.appSearchInsidePacks(searchTerm, JSON.stringify(mods.map((mod) => mod.path)));
+        emitWindowChannel("setPackSearchResults", result);
       } catch (error) {
         deps.onError?.(`searchInsidePacks: ${String(error)}`);
         emitWindowChannel("setPackSearchResults", []);
@@ -675,9 +695,28 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     }),
     getDataFolder: invoke("getDataFolder", async (commands) => (await commands.appGetDataFolder()) ?? undefined),
     getDefaultTableVersions: invoke("getDefaultTableVersions", async (commands) => {
-      try { return JSON.parse(await commands.appGetDefaultTableVersions() as string) as Record<string, number>; }
+      try { return (await commands.appGetDefaultTableVersions()) as Record<string, number>; }
       catch { return {}; }
     }),
+    getDBNameToDBVersions: invoke("getDBNameToDBVersions", async (commands) => {
+      try {
+        return (await commands.appGetSchemaDbVersions()) as Awaited<
+          ReturnType<WhmmApi["getDBNameToDBVersions"]>
+        >;
+      } catch {
+        return {};
+      }
+    }),
+    writeTextFilesToDirectory: invoke(
+      "writeTextFilesToDirectory",
+      async (commands, baseDirectory: string, files: { relativePath: string; content: string }[]) => {
+        try {
+          return (await commands.appWriteTextFiles(baseDirectory, JSON.stringify(files))) as Awaited<ReturnType<WhmmApi["writeTextFilesToDirectory"]>>;
+        } catch (error) {
+          return { success: false, error: String(error) };
+        }
+      },
+    ),
     readMods: debounce(send(
       "readMods",
       (commands, mods: ReadModPayload, skipCollisionCheck: boolean = true, canUseCustomizableCache: boolean = true) =>

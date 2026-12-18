@@ -62,7 +62,7 @@ pub(crate) struct Shared {
     /// The Mixer startpos builds in flight (S22-1).
     pub(crate) mixer_startpos: crate::mixer_startpos::MixerStartposState,
     /// Open packs of the pack viewer (S4b-1).
-    pub(crate) packs: crate::packs::PackRegistry,
+    pub(crate) packs: Arc<crate::packs::PackRegistry>,
     /// Waited-for Workshop downloads of the running `steam_download_wait_start` commands (S13).
     pub(crate) download_waits: crate::steam_worker::DownloadWaits,
     /// The open Visuals sessions (S17-1b).
@@ -124,7 +124,8 @@ impl Backend {
     ) -> Self {
         let commands = commands.into_iter().map(|c| (c.name, c)).collect();
         let asset_host_manager = crate::asset_host_manager::AssetHostManager::new(sink.clone());
-        let app = Arc::new(crate::app::AppState::new(sink.clone()));
+        let packs = Arc::new(crate::packs::PackRegistry::default());
+        let app = Arc::new(crate::app::AppState::with_packs(sink.clone(), packs.clone()));
         let app_control: Arc<crate::app_control::hub::Hub> = Arc::default();
         app.attach_control(app_control.clone());
         let shared = Arc::new(Shared {
@@ -141,7 +142,7 @@ impl Backend {
                 buildings: Default::default(),
                 esf_map: Default::default(),
                 mixer_startpos: Default::default(),
-                packs: Default::default(),
+                packs,
                 download_waits: Default::default(),
                 visuals_sessions: Default::default(),
                 visuals_dds: Default::default(),

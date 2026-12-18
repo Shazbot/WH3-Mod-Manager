@@ -176,6 +176,8 @@ impl Txn<'_> {
 
 pub(crate) struct AppState {
     pub(crate) sink: Arc<dyn EventSink>,
+    /// The same open-pack registry used by commands, so watchers can detach physical path aliases synchronously.
+    pub(crate) packs: Arc<crate::packs::PackRegistry>,
     inner: Mutex<Inner>,
     log: OnceLock<Arc<AppLog>>,
     poll_started: AtomicBool,
@@ -276,9 +278,18 @@ pub fn mirrored_field_names() -> Vec<String> {
 }
 
 impl AppState {
+    #[cfg(test)]
     pub(crate) fn new(sink: Arc<dyn EventSink>) -> Self {
+        Self::with_packs(sink, Arc::new(crate::packs::PackRegistry::default()))
+    }
+
+    pub(crate) fn with_packs(
+        sink: Arc<dyn EventSink>,
+        packs: Arc<crate::packs::PackRegistry>,
+    ) -> Self {
         Self {
             sink,
+            packs,
             inner: Mutex::new(Inner {
                 version: 0,
                 field_versions: HashMap::new(),
@@ -326,19 +337,33 @@ impl AppState {
         }
     }
 
+    /// Open viewer paths that currently resolve to the same physical pack as a watcher event.
+    pub(crate) fn viewer_aliases_for_path(&self, path: &str) -> Vec<String> {
+        let changed_key = super::scan::physical_pack_path_key(path);
+        self.viewer
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .0
+            .open_pack_paths
+            .iter()
+            .filter(|open| super::scan::physical_pack_path_key(open) == changed_key)
+            .cloned()
+            .collect()
+    }
+
     /// Record the exact file identity produced by a successful pack writer.
     pub(crate) fn note_programmatic_pack_write(&self, path: &str) {
         if self.hooks.is_enabled() {
             return;
         }
-        let Ok(metadata) = std::fs::symlink_metadata(path) else {
+        let Ok(metadata) = std::fs::metadata(path) else {
             return;
         };
         self.programmatic_pack_writes
             .lock()
             .unwrap_or_else(|p| p.into_inner())
             .insert(
-                super::scan::pack_path_key(path),
+                super::scan::physical_pack_path_key(path),
                 (metadata.len(), metadata.modified().ok()),
             );
     }
@@ -346,7 +371,7 @@ impl AppState {
     /// Consume a write stamp only if the filesystem event still describes that exact write. A later external edit
     /// therefore remains visible even when the app previously wrote the same path.
     pub(crate) fn take_matching_programmatic_pack_write(&self, path: &str) -> bool {
-        let key = super::scan::pack_path_key(path);
+        let key = super::scan::physical_pack_path_key(path);
         let expected = self
             .programmatic_pack_writes
             .lock()
@@ -355,7 +380,7 @@ impl AppState {
         let Some(expected) = expected else {
             return false;
         };
-        std::fs::symlink_metadata(path)
+        std::fs::metadata(path)
             .is_ok_and(|metadata| (metadata.len(), metadata.modified().ok()) == expected)
     }
 

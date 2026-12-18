@@ -197,6 +197,16 @@ async fn tauri_watcher_marks_external_pack_changes_stale_but_consumes_the_matchi
     let f = Fixture::new("watch-viewer-stale");
     let pack = f.data("wh3").join("a.pack");
     write(&pack, b"original");
+    let alias_dir = f.data("wh3").join("alias-dir");
+    std::fs::create_dir_all(&alias_dir).unwrap();
+    let alias = alias_dir.join("..").join("a.pack");
+    f.state
+        .viewer
+        .lock()
+        .unwrap()
+        .0
+        .open_pack_paths
+        .push(alias.to_string_lossy().into_owned());
     f.scan().await;
     f.state.close_watchers().await; // Drive the same handler directly below, without racing a native fs event.
                                     // This is the Tauri path: no Electron main-process hook is enabled.
@@ -205,7 +215,7 @@ async fn tauri_watcher_marks_external_pack_changes_stale_but_consumes_the_matchi
 
     write(&pack, b"app-owned write");
     f.state
-        .note_programmatic_pack_write(pack.to_string_lossy().as_ref());
+        .note_programmatic_pack_write(alias.to_string_lossy().as_ref());
     f.state
         .pack_changed_on_disk(pack.to_string_lossy().as_ref(), true, &scope)
         .await;
@@ -220,7 +230,7 @@ async fn tauri_watcher_marks_external_pack_changes_stale_but_consumes_the_matchi
         .await;
     assert_eq!(
         f.sent("viewerPackChangedOnDisk"),
-        [serde_json::json!(pack.to_string_lossy()).to_string()]
+        [serde_json::json!(alias.to_string_lossy()).to_string()]
     );
     f.finish().await;
 }

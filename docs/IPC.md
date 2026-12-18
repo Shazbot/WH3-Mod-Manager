@@ -178,6 +178,8 @@ All of it is Rust (`app/saves.rs`; the Electron handlers in `appBridge.ts` forwa
 
 Both shells request disk pack file lists through the Rust app member `app_viewer_pack_files`. It selects the current game from Rust app state and uses the existing pack reader registry. Electron still resolves its legacy in-memory packs before calling the disk member.
 
+`getDBNameToDBVersions` reads the current game's schema versions through the shared Rust `schema_db_versions` service in both shells. `writeTextFilesToDirectory` uses the shared `app_write_text_files` service in both shells; Rust applies the existing export relative-path checks, writes UTF-8 files, and returns the legacy `{ success, writtenFiles?, error? }` result. Electron keeps its TypeScript fallback when the native addon is unavailable.
+
 Native disk views travel as JSON text inside `setPacksData` and in the `packData` field of `reloadPackForViewer`. Preload decodes them into the existing `PackViewData` contract, including table preamble bytes and the optional `readOnly` and `parseError` fields.
 
 The vanilla tree, file search and exact-file routing use the Rust ensured WVPI through `src/vanillaPackIndex/main.ts` and the `vanilla_pack_index_*` commands. A stale or unavailable index keeps the previous empty tree/search or source-pack fallback response. The viewer's lookup (`openVanillaViewerIndex`) uses the same adapter with `retryFailedSave: false`; Rust confirms and opens the index before path queries.
@@ -311,6 +313,10 @@ The vanilla DB viewer tree and search use Rust's WVPI. Each request captures and
 
 Tauri `getDefaultTableVersions` uses the shared Rust cache keyed by the current vanilla DB pack's size and modification time. Preview reads from the vanilla DB pack resolve their exact source pack through the same captured and confirmed WVPI; a missing index or winner falls back to the requested DB pack.
 
+For `memory://` packs, `getPackFilesList` returns names from the Rust staged overlay. Copy and staged rename therefore use the same source reads and destination checks as disk packs; memory pack data that has never been staged in Rust is not in this inventory.
+
 Tauri disk imports use the shared Rust RPFM TSV converter with the active game schema before staging DB/LOC bytes; ordinary imports retain their source bytes and failures are reported per file. Successful app-owned pack writes invalidate Rust analysis/customizable state and record the written file identity. The Rust watcher sends `viewerPackChangedOnDisk` directly to the viewer for external changes when shell hooks are disabled; a matching app-write event is consumed without marking the tab stale, while a later different file identity still sends the event. Electron continues through its existing `packChangedViewer` hook.
+
+Watcher identity keys resolve existing paths through symlinks before comparing an event with open viewer tabs. Rust sends the stale event using the viewer's open alias and consumes matching self-write stamps across aliases; it also invalidates the alias-specific analysis/customizable records.
 
 `renamePackedFiles` uses the shared `pack_bulk_rename` command when the Electron addon is enabled and the same command from Tauri. Rust makes a timestamped backup, preserves raw packed payloads and untouched filename hashes, then atomically replaces the pack. Entries whose filename hash would become stale are rejected before writing. Existing staged edits retain their original source stamp, so their next save reports the intervening pack change.

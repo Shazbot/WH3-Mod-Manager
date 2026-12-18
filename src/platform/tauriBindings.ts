@@ -79,7 +79,7 @@ export const commands = {
 	/**  Reload a disk pack from Rust, dropping cached and staged edits only after invalidation succeeds. */
 	appViewerReloadPack: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_reload_pack", { path }, options),
 	/**  Read a packed file and return the shared Rust reader's JSON result as the invoke response body. */
-	appViewerReadFile: (path: string, fileName: string, wantBytes: boolean, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_read_file", { path, fileName, wantBytes }, options),
+	appViewerReadFile: (path: string, fileName: string, wantBytes: boolean, previewImage: boolean, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_read_file", { path, fileName, wantBytes, previewImage }, options),
 	/**  Extract editable rows for serialization with the same pack/schema readers as Electron. */
 	appViewerRowsForSave: (path: string, tables: string[], includeLocs: boolean, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_rows_for_save", { path, tables, includeLocs }, options),
 	/**  Stage JSON operations in the shared pack overlay; only the named operations are deserialized by Rust's pack API. */
@@ -106,6 +106,10 @@ export const commands = {
 	appSearchInsidePacks: (searchTerm: string, packPathsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_search_inside_packs", { searchTerm, packPathsJson }, options),
 	/**  Return Rust's cached default DB table versions for the configured current game's vanilla DB pack. */
 	appGetDefaultTableVersions: (options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_default_table_versions", undefined, options),
+	/**  Return the current game's ordered schema versions using the shared Rust schema service. */
+	appGetSchemaDbVersions: (options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_schema_db_versions", undefined, options),
+	/**  Write renderer text outputs through the same safe relative-path resolver and result shape as Electron. */
+	appWriteTextFiles: (baseDirectory: string, filesJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_write_text_files", { baseDirectory, filesJson }, options),
 	/**  Viewer listener registration has completed; return the authoritative tabs to replay after a page reload. */
 	appViewerReady: (options?: InvokeOptions) => __TAURI_INVOKE<ViewerSessionSnapshot_Serialize>("app_viewer_ready", undefined, options),
 	/**  Record the selected tab and return the session used to derive the native window title. */

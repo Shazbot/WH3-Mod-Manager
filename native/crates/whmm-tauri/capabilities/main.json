@@ -39,6 +39,8 @@
     "allow-app-sync-tree-display-modes",
     "allow-app-set-skills-view-options",
     "allow-app-get-data-folder",
+    "allow-app-get-schema-db-versions",
+    "allow-app-write-text-files",
     "allow-app-viewer-pack-files",
     "allow-app-viewer-bulk-rename",
     "allow-app-viewer-pack-view",

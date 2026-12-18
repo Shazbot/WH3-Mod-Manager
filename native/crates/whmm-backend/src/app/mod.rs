@@ -23,6 +23,7 @@ mod poll;
 mod readmods;
 mod saves;
 mod scan;
+mod text_files;
 pub mod state;
 mod watchers;
 
@@ -581,9 +582,6 @@ impl AppApi<'_> {
     }
 
     pub async fn viewer_pack_files(&self, path: String) -> Result<Vec<String>, CommandError> {
-        if path.starts_with("memory://") {
-            return Ok(Vec::new());
-        }
         let game = crate::packs::game_of(&self.state().current_game())?;
         crate::packs::files_list(self.backend, path, game).await
     }
@@ -634,6 +632,7 @@ impl AppApi<'_> {
         path: String,
         file_name: String,
         want_bytes: bool,
+        preview_image: bool,
     ) -> Result<String, CommandError> {
         let game = self.state().current_game();
         let args = serde_json::json!({"path": path, "fileName": file_name, "game": game, "wantText": !want_bytes, "wantBytes": want_bytes});
@@ -641,7 +640,7 @@ impl AppApi<'_> {
             .backend
             .call("pack_read_file", &args.to_string(), None)
             .await?;
-        if !want_bytes {
+        if !preview_image {
             return Ok(result);
         }
         let mut file: serde_json::Value =
@@ -1014,7 +1013,7 @@ impl AppApi<'_> {
                 .unwrap_or("");
             a_label.to_lowercase().cmp(&b_label.to_lowercase())
         });
-        serde_json::json!({"packs": packs}).to_string()
+        serde_json::json!({"success": true, "packs": packs}).to_string()
     }
 
     /// Read, convert and stage disk imports one by one, preserving per-file errors.

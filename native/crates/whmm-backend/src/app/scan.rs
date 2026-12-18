@@ -652,6 +652,24 @@ pub(crate) fn pack_path_key(path: &str) -> String {
     resolved.to_string_lossy().to_lowercase()
 }
 
+/// A physical path key for aliases that reach the same file through a symlink, relative path or case variant.
+/// Unlike `pack_path_key`, this follows existing symlinks before comparing watcher events with open viewer tabs.
+pub(crate) fn physical_pack_path_key(path: &str) -> String {
+    if path.starts_with("memory://") {
+        return path.to_lowercase();
+    }
+    let path_buf = std::path::Path::new(path);
+    let resolved = std::fs::canonicalize(path_buf)
+        .or_else(|_| std::path::absolute(path_buf))
+        .unwrap_or_else(|_| path_buf.to_path_buf());
+    let value = resolved.to_string_lossy().into_owned();
+    if cfg!(windows) {
+        value.replace('/', "\\").to_lowercase()
+    } else {
+        value
+    }
+}
+
 /// The Steam install a game's Workshop subscriptions are read from (registry on Windows, the library of the app elsewhere).
 fn steam_install_path(app_id: &str) -> Option<String> {
     #[cfg(windows)]

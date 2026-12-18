@@ -7734,6 +7734,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   );
   ipcMain.handle("getDBNameToDBVersions", async (event) => {
     const game = appData.currentGame;
+    if (getNativeBinding()) {
+      const payload = await createMainCommands().schemaDbVersions({
+        game,
+        schemaPath: getSchemaFilePath(game),
+      });
+      return payload.versions as Record<string, DBVersion[]>;
+    }
     return schemaNative.commands() ? (await getSchemaPayloadForGame(game)).versions : DBNameToDBVersions[game];
   });
   ipcMain.handle("getDefaultTableVersions", async (event) => {
@@ -9889,6 +9896,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       files: { relativePath: string; content: string }[],
     ): Promise<{ success: boolean; writtenFiles?: string[]; error?: string }> => {
       try {
+        if (getNativeBinding()) {
+          const result = await createMainCommands().appWriteTextFiles({ baseDirectory, files });
+          return {
+            success: result.success,
+            ...(result.writtenFiles != null ? { writtenFiles: result.writtenFiles } : {}),
+            ...(result.error != null ? { error: result.error } : {}),
+          };
+        }
         if (!baseDirectory) {
           return { success: false, error: "No output directory selected" };
         }

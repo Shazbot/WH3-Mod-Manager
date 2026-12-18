@@ -6,6 +6,7 @@ use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::registry::Command;
+use super::text_files::app_write_text_files;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -888,6 +889,7 @@ pub fn commands() -> Vec<Command> {
         app_add_custom_mod_folder,
         app_custom_mod_folder_statuses,
         app_get_data_folder,
+        app_write_text_files,
         app_viewer_pack_files,
         app_viewer_bulk_rename,
         app_viewer_ready,

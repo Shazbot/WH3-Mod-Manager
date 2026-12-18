@@ -333,6 +333,7 @@ pub async fn app_viewer_read_file(
     path: String,
     file_name: String,
     want_bytes: bool,
+    preview_image: bool,
 ) -> MemberAnswer {
     let source_path = backend
         .app()
@@ -340,7 +341,7 @@ pub async fn app_viewer_read_file(
         .await;
     let result = backend
         .app()
-        .viewer_read_file_text(source_path, file_name, want_bytes)
+        .viewer_read_file_text(source_path, file_name, want_bytes, preview_image)
         .await
         .map_err(|error| error.message)?;
     Ok(member_answer(result))
@@ -786,6 +787,49 @@ pub async fn app_get_default_table_versions(backend: Backends<'_>) -> MemberAnsw
     ))
 }
 
+/// Return the current game's ordered schema versions using the shared Rust schema service.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_schema_db_versions(backend: Backends<'_>) -> MemberAnswer {
+    let game = backend.app().current_game_name();
+    let schema = std::path::Path::new(&crate::schema_dir())
+        .join(format!("schema_{game}.json.zst"))
+        .to_string_lossy()
+        .into_owned();
+    let args = serde_json::json!({"game": game, "schemaPath": schema}).to_string();
+    let result = backend
+        .call("schema_db_versions", &args, None)
+        .await
+        .map_err(|error| error.message)?;
+    let payload: serde_json::Value =
+        serde_json::from_str(&result).map_err(|error| error.to_string())?;
+    Ok(member_answer(
+        payload
+            .get("versions")
+            .cloned()
+            .unwrap_or_default()
+            .to_string(),
+    ))
+}
+
+/// Write renderer text outputs through the same safe relative-path resolver and result shape as Electron.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_write_text_files(
+    backend: Backends<'_>,
+    base_directory: String,
+    files_json: String,
+) -> MemberAnswer {
+    let files: serde_json::Value =
+        serde_json::from_str(&files_json).map_err(|error| error.to_string())?;
+    let args = serde_json::json!({"baseDirectory": base_directory, "files": files}).to_string();
+    let result = backend
+        .call("app_write_text_files", &args, None)
+        .await
+        .map_err(|error| error.message)?;
+    Ok(member_answer(result))
+}
+
 /// Viewer listener registration has completed; return the authoritative tabs to replay after a page reload.
 #[tauri::command]
 #[specta::specta]
@@ -917,11 +961,15 @@ pub fn app_viewer_window_closed(backend: State<'_, Backend>) {
 /// Open or focus the standalone pack viewer, then update the shared active tab and native title.
 #[tauri::command]
 #[specta::specta]
-pub fn app_request_open_viewer(
+pub async fn app_request_open_viewer(
     app: AppHandle,
     backend: State<'_, Backend>,
+    user_data: State<'_, crate::user_data::UserDataDir>,
     path: String,
 ) -> Result<(), String> {
+    // Creating a WebView2 window must let the main thread service its callbacks.
+    static OPEN_VIEWER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _opening = OPEN_VIEWER.lock().await;
     let session = backend.app().viewer_open_pack(&path);
     let name = session
         .active_pack_path
@@ -950,6 +998,7 @@ pub fn app_request_open_viewer(
         tauri::WebviewUrl::App("viewer/index.html".into()),
     )
     .title(&title)
+    .data_directory(crate::user_data::webview_data_dir(&user_data.0))
     .inner_size(1280.0, 900.0)
     .decorations(!cfg!(windows))
     .build()

@@ -34,6 +34,8 @@ const WEBVIEW_COMMANDS: &[&str] = &[
     "app_sync_tree_display_modes",
     "app_set_skills_view_options",
     "app_get_data_folder",
+    "app_get_schema_db_versions",
+    "app_write_text_files",
     "app_viewer_pack_files",
     "app_viewer_bulk_rename",
     "app_viewer_pack_view",

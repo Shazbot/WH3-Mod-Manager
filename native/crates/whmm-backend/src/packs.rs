@@ -1304,7 +1304,13 @@ pub(crate) async fn files_list(
     let backend = backend.clone();
     backend
         .clone()
-        .spawn_cpu(move || Ok(backend.shared.packs.open(&path, game)?.names()))
+        .spawn_cpu(move || {
+            if path.starts_with("memory://") {
+                let staging = backend.shared.packs.staging(&path)?;
+                return Ok(staging.upserts.into_iter().map(|file| file.name).collect());
+            }
+            Ok(backend.shared.packs.open(&path, game)?.names())
+        })
         .await?
 }
 
@@ -3441,11 +3447,14 @@ pub(crate) mod tests {
         let files = call(&b, "pack_files_list", json!({"path": path, "game": "wh3"}))
             .await
             .unwrap();
-        assert!(files
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|name| name == "script\\b.lub"), "files: {files:?}");
+        assert!(
+            files
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|name| name == "script\\b.lub"),
+            "files: {files:?}"
+        );
         assert!(!files
             .as_array()
             .unwrap()
@@ -3733,6 +3742,36 @@ pub(crate) mod tests {
             .await
             .unwrap();
         assert_eq!(list[3], "text\\db\\mod.loc");
+
+        let memory_path = "memory://copy-target";
+        call(
+            &b,
+            "pack_stage",
+            json!({
+                "path": memory_path,
+                "game": "wh3",
+                "schemaPath": schema,
+                "operations": [
+                    {"kind": "upsertBytes", "name": "text\\copied.txt", "bytesBase64": "Y29weQ=="},
+                    {"kind": "upsertText", "name": "script\\staged.lua", "text": "staged"}
+                ]
+            }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            call(
+                &b,
+                "pack_files_list",
+                json!({"path": memory_path, "game": "wh3"})
+            )
+            .await
+            .unwrap(),
+            json!(["text\\copied.txt", "script\\staged.lua"])
+        );
+        let memory_file = call(&b, "pack_read_file", json!({"path": memory_path, "game": "wh3", "fileName": "text\\copied.txt", "wantBytes": true})).await.unwrap();
+        assert_eq!(memory_file["found"], true);
+        assert_eq!(memory_file["bytesBase64"], "Y29weQ==");
 
         let file = call(&b, "pack_read_file", json!({"path": pack, "game": "wh3", "fileName": "SCRIPT/A.lua", "wantBytes": true, "wantText": true})).await.unwrap();
         assert_eq!(file["found"], true);

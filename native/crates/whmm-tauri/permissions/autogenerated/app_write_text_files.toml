@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-write-text-files"
+description = "Enables the app_write_text_files command without any pre-configured scope."
+commands.allow = ["app_write_text_files"]
+
+[[permission]]
+identifier = "deny-app-write-text-files"
+description = "Denies the app_write_text_files command without any pre-configured scope."
+commands.deny = ["app_write_text_files"]
