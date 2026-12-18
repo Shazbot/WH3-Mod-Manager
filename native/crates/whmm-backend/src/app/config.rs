@@ -313,7 +313,7 @@ fn load_order(value: &Json) -> Option<f64> {
 }
 
 /// `sortByNameAndLoadOrder` with no load order rules in force (nothing is loaded when a config is migrated).
-fn sort_by_name_and_load_order(mods: Vec<Json>) -> Vec<Json> {
+pub(crate) fn sort_by_name_and_load_order(mods: Vec<Json>) -> Vec<Json> {
     let mut sorted = mods;
     sorted.sort_by(|first, second| compare_mod_names(&mod_name(first), &mod_name(second)));
     let mut ordered: Vec<usize> = (0..sorted.len()).filter(|index| load_order(&sorted[*index]).is_some()).collect();

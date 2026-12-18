@@ -54,7 +54,7 @@ pub struct DbCloneTreeWireNode {
 }
 
 /// A `DBCell` (`[table, column, value]`).
-#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DbCloneCellRef {
     pub table_name: String,
@@ -63,7 +63,7 @@ pub struct DbCloneCellRef {
     pub value: JsTextOwned,
 }
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DbCloneTreeArgs {
     pub pack_path: String,
@@ -90,7 +90,7 @@ pub struct DbCloneTreeArgs {
     pub existing_tree: Vec<DbCloneTreeWireNode>,
 }
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DbCloneIndirectRefsArgs {
     pub pack_path: String,

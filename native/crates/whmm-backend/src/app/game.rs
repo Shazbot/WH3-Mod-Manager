@@ -179,6 +179,9 @@ impl AppState {
         // Readers and handles of the game being left go first: coming back later should revalidate. The Rust half: the cache
         // generation moves and the cache ensures in flight are cancelled.
         self.feature.close_handles();
+        self.compatibility.clear();
+        self.global_search.cancel(false);
+        self.global_search.cancel(true);
         self.hooks.run(&self.sink, "closeHandles", json!({ "game": new_game })).await;
         // The sessions read the game's packs, so they only go when the game or its data folder changed.
         let key = session_key(new_game, &text(self.folders_of(new_game).get("dataFolder")));

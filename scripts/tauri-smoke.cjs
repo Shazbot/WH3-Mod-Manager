@@ -23,9 +23,14 @@ const root = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-tauri-smoke-"));
 const resultFile = path.join(root, "result.json");
 const userData = path.join(root, "user-data");
 const limitMs = 90_000;
+const onnxPack = path.join(root, "onnx.pack");
+fs.copyFileSync(
+  path.join(__dirname, "..", "test", "fixtures", "flowParity", "onnx-standalone-manual", "packs", "onnx_mod.pack"),
+  onnxPack,
+);
 
 const child = spawn(exe, [], {
-  env: { ...process.env, WHMM_USER_DATA: userData, WHMM_TAURI_SMOKE: resultFile },
+  env: { ...process.env, WHMM_USER_DATA: userData, WHMM_TAURI_SMOKE: resultFile, WHMM_TAURI_SMOKE_ONNX_PACK: onnxPack },
   stdio: "ignore",
   windowsHide: false,
 });
@@ -34,8 +39,10 @@ const killer = setTimeout(() => child.kill(), limitMs);
 child.on("exit", (code, signal) => {
   clearTimeout(killer);
   let result = "(no result file)";
+  let t5Verified = false;
   try {
     result = fs.readFileSync(resultFile, "utf8");
+    t5Verified = JSON.parse(result).report?.t5Verified === true;
   } catch {}
   console.log(result);
   console.log(`wh3mm exit code ${code}${signal ? ` (${signal})` : ""}`);
@@ -56,5 +63,5 @@ child.on("exit", (code, signal) => {
   try {
     fs.rmSync(root, { recursive: true, force: true });
   } catch {}
-  process.exit(code === 0 ? (logOk ? 0 : 3) : code || 1);
+  process.exit(code === 0 ? (logOk && t5Verified ? 0 : 3) : code || 1);
 });

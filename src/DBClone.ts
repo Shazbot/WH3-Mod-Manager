@@ -4,13 +4,15 @@ import { getVanillaLocCache } from "./packsDataLoader";
 import { tablesToIgnore, getSchemaFilePath } from "./schema";
 import { gameToPackWithDBTablesName } from "./supportedGames";
 import { format } from "date-fns";
-import * as nodePath from "path";
 import { randomUUID } from "node:crypto";
+import * as nodePath from "path";
 import { isDBCloneTableIgnored } from "./utility/dbCloneTableRouting";
+import { describeDBCloneSaveError } from "./utility/dbCloneSave";
+import { getMainBackend, subscribeBackendEvents } from "./backend/main";
+import { toBackendCommandError } from "./backend/client";
+import { requireNativeBinding } from "./native/loader";
 import type { VanillaPackIndexArg } from "./backend/bindings";
 import { captureMainVanillaPackIndexRequest, resolveMainVanillaPackIndex } from "./vanillaPackIndex/main";
-import { describeDBCloneSaveError } from "./utility/dbCloneSave";
-import { createMainCommands, getMainBackend, subscribeBackendEvents } from "./backend/main";
 import {
   buildDbCloneExecuteArgs,
   buildDbCloneIndirectArgs,
@@ -32,13 +34,26 @@ interface DBCloneExecutionContext {
   report?: (progress: DBDuplicationProgress) => void;
 }
 
-/**
- * Starts the lookup of the vanilla pack index for Rust, and answers what Rust is given: `null` only when no index can
- * exist, else the identity with the confirmed path (or no path when the file is not confirmed: Rust then routes to the
- * db pack). Rust checks that identity against the file. Call it synchronously while the call's game is still the current
- * one: the request is captured in that tick, so neither a game switch nor time spent queued changes the answer. It never
- * rejects, so an unused (shared) lookup cannot cause an unhandled rejection.
- */
+const callDbCloneBackend = async (name: string, argsJson: string, requestId: string | null): Promise<string> => {
+  try {
+    return await getMainBackend().command(name, argsJson, requestId);
+  } catch (error) {
+    throw toBackendCommandError(error);
+  }
+};
+
+/** Capture one typed AppState snapshot before any tree-build queue or preparation await. */
+const startDbCloneHostCapture = (): Promise<string> | undefined => {
+  requireNativeBinding("DB Clone");
+  const backend = getMainBackend();
+  const names = new Set(backend.commandNames());
+  if (!names.has("app_db_clone_capture")) return undefined;
+  return callDbCloneBackend("app_db_clone_capture", JSON.stringify({}), null).then(
+    (responseJson) => JSON.parse(responseJson) as string,
+  );
+};
+
+/** Legacy native add-ons still accept the original fully populated engine arguments. */
 const startVanillaPackIndexLookup = (): Promise<VanillaPackIndexArg | null> =>
   resolveMainVanillaPackIndex(captureMainVanillaPackIndexRequest()).then((resolved) => resolved.arg);
 
@@ -81,28 +96,42 @@ export const buildDBReferenceTree = (
     })),
     existingTree: flatExistingTree,
   });
-  // Before the queue, so the cheap exits cost nothing and the index lookup starts for this game.
+  // Before the queue, so the cheap exits cost nothing.
   if (shouldIgnoreDBCloneTable(currentDBTableSelection.dbName)) return Promise.resolve(undefined);
   const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder || null;
   if (!dataFolder) return Promise.resolve(undefined);
-  const indexLookup = startVanillaPackIndexLookup();
+  const captureJsonPromise = startDbCloneHostCapture();
+  const indexLookup = captureJsonPromise ? undefined : startVanillaPackIndexLookup();
   return dbReferenceTreeBuilds.run(key, async () => {
-    const tree = await createMainCommands().dbCloneTree(
-      buildDbCloneTreeArgs({
-        packPath,
-        game,
-        schemaPath: getSchemaFilePath(game),
-        dataFolder,
-        dbPackName: gameToPackWithDBTablesName[game],
-        vanillaPackIndex: await indexLookup,
-        dbName: currentDBTableSelection.dbName,
-        dbSubname: currentDBTableSelection.dbSubname,
-        deepCloneTarget,
-        existingRefs,
-        selectedNodesByName,
-        existingTree: flatExistingTree,
-      }),
-    );
+    const vanillaPackIndex = indexLookup ? await indexLookup : null;
+    const args = buildDbCloneTreeArgs({
+      packPath,
+      game,
+      schemaPath: captureJsonPromise ? "" : getSchemaFilePath(game),
+      dataFolder,
+      dbPackName: captureJsonPromise ? "" : gameToPackWithDBTablesName[game],
+      vanillaPackIndex,
+      dbName: currentDBTableSelection.dbName,
+      dbSubname: currentDBTableSelection.dbSubname,
+      deepCloneTarget,
+      existingRefs,
+      selectedNodesByName,
+      existingTree: flatExistingTree,
+    });
+    const backend = getMainBackend();
+    let response: string;
+    if (captureJsonPromise) {
+      const captureJson = await captureJsonPromise;
+      const responseJson = await callDbCloneBackend(
+        "app_db_clone_tree",
+        JSON.stringify({ argsJson: JSON.stringify(args), captureJson }),
+        null,
+      );
+      response = JSON.parse(responseJson) as string;
+    } else {
+      response = await callDbCloneBackend("db_clone_tree", JSON.stringify(args), null);
+    }
+    const tree = JSON.parse(response) as import("./backend/bindings").DbCloneTreeWireNode[] | null;
     return tree ? rebuildDBCloneTree(tree) : undefined;
   });
 };
@@ -116,19 +145,32 @@ export const buildDBIndirectReferences = async (
   if (shouldIgnoreDBCloneTable(selectedNode.tableName)) return [];
   const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder || null;
   if (!dataFolder) return [];
-  const vanillaPackIndex = await startVanillaPackIndexLookup();
-  const nodes = await createMainCommands().dbCloneIndirectRefs(
-    buildDbCloneIndirectArgs({
-      packPath,
-      game,
-      schemaPath: getSchemaFilePath(game),
-      dataFolder,
-      dbPackName: gameToPackWithDBTablesName[game],
-      vanillaPackIndex,
-      selectedNode,
-      existingRefs,
-    }),
-  );
+  const captureJsonPromise = startDbCloneHostCapture();
+  const vanillaPackIndex = captureJsonPromise ? null : await startVanillaPackIndexLookup();
+  const args = buildDbCloneIndirectArgs({
+    packPath,
+    game,
+    schemaPath: captureJsonPromise ? "" : getSchemaFilePath(game),
+    dataFolder,
+    dbPackName: captureJsonPromise ? "" : gameToPackWithDBTablesName[game],
+    vanillaPackIndex,
+    selectedNode,
+    existingRefs,
+  });
+  const backend = getMainBackend();
+  let response: string;
+  if (captureJsonPromise) {
+    const captureJson = await captureJsonPromise;
+    const responseJson = await callDbCloneBackend(
+      "app_db_clone_indirect_refs",
+      JSON.stringify({ argsJson: JSON.stringify(args), captureJson }),
+      null,
+    );
+    response = JSON.parse(responseJson) as string;
+  } else {
+    response = await callDbCloneBackend("db_clone_indirect_refs", JSON.stringify(args), null);
+  }
+  const nodes = JSON.parse(response) as import("./backend/bindings").DbCloneTreeWireNode[];
   return rebuildDBCloneIndirectNodes(nodes);
 };
 
@@ -161,23 +203,32 @@ export async function executeDBDuplication(
     if (isCanceled()) return canceledBeforeStart();
 
     const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder || null;
-    // Started now, while `game` is current, and run next to the loc cache build; awaited where it was before.
-    const indexLookup = startVanillaPackIndexLookup();
+    const backend = getMainBackend();
+    // Both shell paths capture before the first await. The app host snapshot carries schema/catalogue as well as the
+    // index request; older native add-ons keep the original parallel index and English-cache preparation path.
+    const captureJsonPromise = startDbCloneHostCapture();
+    const indexLookup = captureJsonPromise ? undefined : startVanillaPackIndexLookup();
+    const locCacheLookup =
+      !captureJsonPromise && dataFolder ? getVanillaLocCache([nodePath.join(dataFolder, "local_en.pack")]) : undefined;
+    let captureJson: string | undefined;
+    let vanillaPackIndex: VanillaPackIndexArg | null = null;
     let vanillaLocCachePath: string | null = null;
-    if (dataFolder) {
-      const cache = await getVanillaLocCache([nodePath.join(dataFolder, "local_en.pack")]);
-      vanillaLocCachePath = cache?.path ?? null;
+    if (captureJsonPromise) {
+      captureJson = await captureJsonPromise;
+      if (isCanceled()) return canceledBeforeStart();
+    } else {
+      const locCache = await (locCacheLookup ?? Promise.resolve(undefined));
+      vanillaLocCachePath = locCache?.path ?? null;
+      if (isCanceled()) return canceledBeforeStart();
+      vanillaPackIndex = await indexLookup!;
       if (isCanceled()) return canceledBeforeStart();
     }
-    const vanillaPackIndex = await indexLookup;
-    if (isCanceled()) return canceledBeforeStart();
-
     const args = buildDbCloneExecuteArgs({
       packPath,
       game,
-      schemaPath: getSchemaFilePath(game),
+      schemaPath: captureJsonPromise ? "" : getSchemaFilePath(game),
       dataFolder,
-      dbPackName: gameToPackWithDBTablesName[game],
+      dbPackName: captureJsonPromise ? "" : gameToPackWithDBTablesName[game],
       vanillaPackIndex,
       vanillaLocCachePath,
       nodesNamesToDuplicate,
@@ -189,8 +240,6 @@ export async function executeDBDuplication(
       timestamp: format(new Date(), "ddMMyy_HHmmss"),
     });
     const requestId = `db-clone-${randomUUID()}`;
-    const commands = createMainCommands();
-
     unsubscribe = subscribeBackendEvents(createDbCloneProgressListener(requestId, report));
     cancelTimer = setInterval(() => {
       if (isCanceled()) getMainBackend().cancel(requestId);
@@ -198,9 +247,18 @@ export async function executeDBDuplication(
 
     let result: DbCloneExecuteResult;
     try {
-      const pending = commands.dbCloneExecute(args, requestId);
+      const pending = captureJsonPromise
+        ? callDbCloneBackend(
+            "app_db_clone_execute",
+            JSON.stringify({ argsJson: JSON.stringify(args), captureJson: captureJson! }),
+            requestId,
+          )
+        : callDbCloneBackend("db_clone_execute", JSON.stringify(args), requestId);
       if (isCanceled()) getMainBackend().cancel(requestId);
-      result = await pending;
+      const responseJson = await pending;
+      result = (
+        captureJsonPromise ? JSON.parse(JSON.parse(responseJson) as string) : JSON.parse(responseJson)
+      ) as DbCloneExecuteResult;
       // Native events and the command's promise travel through different queues; let events that were emitted
       // before the command returned arrive while the listener is still subscribed.
       await new Promise<void>((resolve) => setImmediate(resolve));
@@ -222,7 +280,8 @@ export async function executeDBDuplication(
     console.log(e);
     if (cancelTimer) clearInterval(cancelTimer);
     unsubscribe?.();
-    report({ stage: "error", message: e instanceof Error ? e.message : String(e) });
-    return { ok: false, error: describeDBCloneSaveError(e) };
+    const error = toBackendCommandError(e);
+    report({ stage: "error", message: error.message });
+    return { ok: false, error: describeDBCloneSaveError(error) };
   }
 }

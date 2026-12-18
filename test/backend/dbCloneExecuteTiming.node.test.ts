@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   emit: undefined as ((name: string, payload: string) => void) | undefined,
   command: vi.fn<(name: string, args: string, id: string | null) => Promise<string>>(),
+  hostEnabled: false,
   cancel: vi.fn<(id: string) => void>(),
   createBackend: undefined as (() => void) | undefined,
   locCache: vi.fn<() => Promise<{ path: string } | undefined>>(),
@@ -19,7 +20,8 @@ vi.mock("../../src/backend/native", () => ({
     return {
       command: (name: string, args: string, id?: string | null) => h.command(name, args, id ?? null),
       cancel: (id: string) => h.cancel(id),
-      commandNames: () => ["db_clone_execute"],
+      commandNames: () =>
+        h.hostEnabled ? ["app_db_clone_capture", "app_db_clone_execute", "app_db_clone_cancel"] : ["db_clone_execute"],
     };
   },
   logToConsole: () => undefined,
@@ -100,6 +102,7 @@ const commandCalled = (count = 1) =>
 
 beforeEach(() => {
   h.command.mockReset();
+  h.hostEnabled = false;
   h.cancel.mockReset();
   h.locCache.mockReset().mockResolvedValue({ path: "C:\\userdata\\loc.bin" });
   h.index.mockReset().mockResolvedValue(undefined);
@@ -268,6 +271,34 @@ describe("arguments", () => {
     await run().result;
     expect(argsOf().game).toBe("wh3");
     expect(argsOf().dataFolder).toBe("C:\\game\\data");
+  });
+
+  it("captures AppState before the host preparation await", async () => {
+    h.hostEnabled = true;
+    let releaseCapture!: () => void;
+    let capturedGame = "";
+    h.command.mockImplementation(async (name) => {
+      if (name === "app_db_clone_capture") {
+        capturedGame = appData.currentGame;
+        const captureJson = JSON.stringify({ game: capturedGame });
+        return new Promise<string>((resolve) => (releaseCapture = () => resolve(JSON.stringify(captureJson))));
+      }
+      if (name === "app_db_clone_execute") {
+        return JSON.stringify(JSON.stringify({ status: "done", message: "x" }));
+      }
+      throw new Error(`unexpected command ${name}`);
+    });
+    const pending = run().result;
+    expect(capturedGame).toBe("wh3");
+    writableAppData().currentGame = "wh2";
+    releaseCapture();
+    expect(await pending).toEqual({ ok: true, outputPackPath: undefined });
+    const executeCall = h.command.mock.calls.find(([name]) => name === "app_db_clone_execute");
+    expect(executeCall).toBeDefined();
+    const hostArgs = JSON.parse(executeCall![1]) as { argsJson: string; captureJson: string };
+    expect(JSON.parse(hostArgs.captureJson)).toEqual({ game: "wh3" });
+    expect(JSON.parse(hostArgs.argsJson)).toMatchObject({ game: "wh3", dataFolder: "C:\\game\\data" });
+    expect(h.locCache).not.toHaveBeenCalled();
   });
 
   it("sends a null data folder and skips the loc cache when none is configured", async () => {

@@ -140,6 +140,84 @@ describe("tauri handshake members (listen barrier)", () => {
   });
 });
 
+describe("Tauri DB Clone adapter", () => {
+  it("routes execute through the Rust engine and forwards request scoped progress/direct output", async () => {
+    let emit: ((name: string, payload: string) => void) | undefined;
+    const progress = vi.fn();
+    const execute = vi.fn(async (_args: string, requestId: string) => {
+      emit?.("db_clone_progress", JSON.stringify({ requestId, stage: "cloning", current: 1, total: 1 }));
+      return JSON.stringify({ status: "done", message: "Saved", outputPackPath: "out.pack" });
+    });
+    const api = createTauriApi({
+      subscribeBackendEvents: (callback) => { emit = callback; return () => {}; },
+      commands: fakeCommands({ appDbCloneExecute: execute }),
+    }) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    api.setDBDuplicationProgress(progress);
+    const result = await api.executeDBDuplication(
+      "input.pack", ["units unit : u"], { "units unit : u": { name: "units unit : u", tableName: "units_tables", columnName: "unit", value: "u", children: [] } },
+      {}, {}, { name: "root", tableName: "units_tables", columnName: "unit", value: "u", children: [] },
+      { isAppendSave: false, savePackedFileName: "clone.pack", savePackFileName: "clone.pack", destination: "pack" },
+    );
+    expect(execute).toHaveBeenCalledOnce();
+    expect(JSON.parse(execute.mock.calls[0][0]).destination).toBe("pack");
+    expect(progress.mock.calls.map(([event, item]) => [event, item.stage])).toEqual([
+      [placeholderIpcEvent, "cloning"],
+      [placeholderIpcEvent, "done"],
+    ]);
+    expect(result).toEqual({ ok: true, outputPackPath: "out.pack" });
+  });
+
+  it("rebuilds in-memory clone bytes without a Node Buffer global", async () => {
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      commands: fakeCommands({ appDbCloneExecute: async () => JSON.stringify({
+        status: "done",
+        generatedFiles: [{ kind: "db", name: "db\\example_tables\\clone", fileSize: 2, version: 1,
+          tableSchema: '{"version":1,"fields":[]}', cells: [{ name: "key", value: "a", bytesBase64: "AP8=" }] }],
+      }) }),
+    });
+    const result = await api.executeDBDuplication(
+      "input.pack", [], {}, {}, {}, { name: "root", tableName: "example_tables", columnName: "key", value: "a", children: [] },
+      { isAppendSave: false, savePackedFileName: "clone", savePackFileName: "clone.pack", destination: "memory" },
+    );
+    expect(result.generatedPackedFiles?.[0]?.schemaFields?.[0]?.fields[0]?.val).toEqual([0, 255]);
+  });
+});
+
+describe("Tauri compression adapter", () => {
+  it("passes analysis and write inputs through Rust and reports scoped progress", async () => {
+    const backendListeners: Array<(name: string, payload: string) => void> = [];
+    const appCompressionAnalysis = vi.fn(async (argsJson: string) => {
+      const { requestId } = JSON.parse(argsJson) as { requestId: string };
+      const event = JSON.stringify({ requestId, phase: "complete", packIndex: 1, packCount: 1, testedCount: 1, skippedCount: 0, errorCount: 0, acceptedCount: 1 });
+      for (const listener of backendListeners) listener("pack_compression_progress", event);
+      return JSON.stringify({ accepted: true, result: { status: "completed", packs: [], overall: {
+        currentSize: 0, projectedSize: 0, bytesSaved: 0, wholePackPercentSaved: 0,
+        projectedSizeIncludingRigidModelV2: 0, wholePackPercentSavedIncludingRigidModelV2: 0,
+        packCount: 1, analyzedPackCount: 1, testedCount: 1, skippedCount: 0, errorCount: 0,
+        acceptedCount: 1, sampledRejectedCount: 0,
+        existing: { NONE: { count: 0, storedBytes: 0 }, LZ4: { count: 0, storedBytes: 0 }, ZSTD: { count: 0, storedBytes: 0 }, UNKNOWN: { count: 0, storedBytes: 0 } },
+        existingCounts: { NONE: 0, LZ4: 0, ZSTD: 0, UNKNOWN: 0 }, existingStoredBytes: { NONE: 0, LZ4: 0, ZSTD: 0, UNKNOWN: 0 },
+      } } });
+    });
+    const appCompressPack = vi.fn(async () => JSON.stringify({ success: true, packPath: "/mods/a.pack", backupPath: "/game/whmm_backups/a.pack" }));
+    const api = createTauriApi({
+      subscribeBackendEvents: (callback) => { backendListeners.push(callback); return () => {}; },
+      commands: fakeCommands({ appCompressionAnalysis, appCompressPack }),
+    }) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    const progress = vi.fn();
+    api.onCompressionAnalysisProgress(progress);
+    const analysis = await api.startCompressionAnalysis({ packPaths: ["/mods/a.pack", "/mods/a.pack", "/game/data/data.pack"] }) as { accepted: boolean; result: { status: string } };
+    expect(analysis.accepted).toBe(true);
+    expect(analysis.result.status).toBe("completed");
+    expect(JSON.parse(appCompressionAnalysis.mock.calls[0][0]).packPaths).toEqual(["/mods/a.pack", "/mods/a.pack", "/game/data/data.pack"]);
+    expect(progress.mock.calls).toHaveLength(1);
+    const compressed = await api.compressPack({ packPath: "/mods/a.pack", includeRigidModelV2: true }) as { success: boolean };
+    expect(compressed.success).toBe(true);
+    expect(JSON.parse(appCompressPack.mock.calls[0][0])).toMatchObject({ packPath: "/mods/a.pack", includeRigidModelV2: true, copyToDataFolder: false });
+  });
+});
+
 describe("tauri config and game members", () => {
   const make = (overrides: Partial<TauriAppCommands> = {}) => {
     const channels: string[] = [];

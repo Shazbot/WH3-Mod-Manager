@@ -2,11 +2,11 @@
 //! own webview commands). Complex payloads travel as JSON text so key order survives (the config is written in it).
 use serde::{Deserialize, Serialize};
 
+use super::text_files::app_write_text_files;
 use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::registry::Command;
-use super::text_files::app_write_text_files;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -852,6 +852,172 @@ pub async fn app_compare_files(
         .await)
 }
 
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppManualFlowArgs {
+    pub request_json: String,
+    pub utc_offset_minutes: f64,
+    pub onnx_runtime_path: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppCompatibilityArgs {
+    pub mods: Vec<super::feature::ModArg>,
+}
+
+#[specta::specta]
+pub async fn app_check_compatibility(
+    ctx: CommandContext,
+    args: AppCompatibilityArgs,
+) -> Result<(), CommandError> {
+    ctx.backend().app().check_compatibility(args.mods).await;
+    Ok(())
+}
+
+#[specta::specta]
+pub async fn app_execute_manual_flow(
+    ctx: CommandContext,
+    args: AppManualFlowArgs,
+) -> Result<String, CommandError> {
+    ctx.backend()
+        .app()
+        .execute_manual_flow(
+            &args.request_json,
+            args.utc_offset_minutes,
+            args.onnx_runtime_path,
+        )
+        .await
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppFlowPackArgs {
+    pub request_json: String,
+}
+
+#[specta::specta]
+pub async fn app_manual_flow_pack(ctx: CommandContext, args: AppFlowPackArgs) -> Result<String, CommandError> {
+    ctx.backend().app().manual_flow_pack(&args.request_json).await
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppFlowInspectionArgs {
+    pub request_json: String,
+    pub onnx_runtime_path: Option<String>,
+}
+
+#[specta::specta]
+pub async fn app_inspect_manual_flow_onnx(ctx: CommandContext, args: AppFlowInspectionArgs) -> Result<String, CommandError> {
+    ctx.backend().app().inspect_manual_flow_onnx(&args.request_json, args.onnx_runtime_path).await
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppDesktopSearchArgs {
+    pub request_json: String,
+    pub viewer: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+pub struct AppDesktopSearchCancelArgs {
+    pub viewer: bool,
+}
+
+#[specta::specta]
+pub async fn app_run_desktop_search(
+    ctx: CommandContext,
+    args: AppDesktopSearchArgs,
+) -> Result<String, CommandError> {
+    Ok(ctx
+        .backend()
+        .app()
+        .run_desktop_search(&args.request_json, args.viewer)
+        .await)
+}
+
+#[specta::specta]
+pub async fn app_cancel_desktop_search(
+    ctx: CommandContext,
+    args: AppDesktopSearchCancelArgs,
+) -> Result<(), CommandError> {
+    ctx.backend().app().cancel_desktop_search(args.viewer);
+    Ok(())
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppDbCloneArgs {
+    /// The renderer-safe DB Clone wire arguments. The app host replaces environment and cache fields from AppState.
+    pub args_json: String,
+    /// Captured before Electron queues reference-tree work; absent callers capture at command execution.
+    #[serde(default)]
+    pub capture_json: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppDbCloneCancelArgs {
+    pub request_id: String,
+}
+
+/// Shared DB Clone host for Electron; injects current schema, catalogue, vanilla index and localization cache.
+#[specta::specta]
+pub async fn app_db_clone_capture(
+    ctx: CommandContext,
+    _args: AppNoArgs,
+) -> Result<String, CommandError> {
+    ctx.backend().app().db_clone_capture_json()
+}
+
+#[specta::specta]
+pub async fn app_db_clone_tree(
+    ctx: CommandContext,
+    args: AppDbCloneArgs,
+) -> Result<String, CommandError> {
+    ctx.backend()
+        .app()
+        .db_clone_tree_with_capture(&args.args_json, args.capture_json.as_deref())
+        .await
+}
+
+#[specta::specta]
+pub async fn app_db_clone_indirect_refs(
+    ctx: CommandContext,
+    args: AppDbCloneArgs,
+) -> Result<String, CommandError> {
+    ctx.backend()
+        .app()
+        .db_clone_indirect_refs_with_capture(&args.args_json, args.capture_json.as_deref())
+        .await
+}
+
+#[specta::specta]
+pub async fn app_db_clone_execute(
+    ctx: CommandContext,
+    args: AppDbCloneArgs,
+) -> Result<String, CommandError> {
+    ctx.backend()
+        .app()
+        .db_clone_execute_with_capture(
+            &args.args_json,
+            ctx.request_id(),
+            args.capture_json.as_deref(),
+            Some(&ctx),
+        )
+        .await
+}
+
+#[specta::specta]
+pub async fn app_db_clone_cancel(
+    ctx: CommandContext,
+    args: AppDbCloneCancelArgs,
+) -> Result<(), CommandError> {
+    ctx.backend().cancel(&args.request_id);
+    Ok(())
+}
+
 pub fn commands() -> Vec<Command> {
     let mut commands = collect_commands![
         app_send_api_exists,
@@ -890,6 +1056,17 @@ pub fn commands() -> Vec<Command> {
         app_custom_mod_folder_statuses,
         app_get_data_folder,
         app_write_text_files,
+        app_execute_manual_flow,
+        app_manual_flow_pack,
+        app_inspect_manual_flow_onnx,
+        app_check_compatibility,
+        app_run_desktop_search,
+        app_cancel_desktop_search,
+        app_db_clone_capture,
+        app_db_clone_tree,
+        app_db_clone_indirect_refs,
+        app_db_clone_execute,
+        app_db_clone_cancel,
         app_viewer_pack_files,
         app_viewer_bulk_rename,
         app_viewer_ready,
@@ -915,5 +1092,6 @@ pub fn commands() -> Vec<Command> {
         app_test_boot,
     ];
     commands.extend(super::feature::commands::commands());
+    commands.extend(super::compression::commands());
     commands
 }

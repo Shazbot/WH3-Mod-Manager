@@ -20,7 +20,7 @@ import { encodeDdsAsPng } from "./esfMap/dds";
 import { createInFlightTableRequests } from "./components/viewer/inFlightTableRequests";
 import { createSerializedBuilds } from "./utility/serializedBuilds";
 import type { PackRowsForSave } from "./utility/packRowsForSave";
-import type { PackHeaderData as NativePackHeaderData, PackStageOperation } from "./backend/bindings";
+import type { PackHeaderData as NativePackHeaderData, PackStageOperation, StagedPackState } from "./backend/bindings";
 import {
   isPackedFlowName,
   normalizePackedFlowName,
@@ -47,14 +47,9 @@ import type { AncillariesDetailResponse, AncillaryAbilityTooltips } from "./anci
 import { campaignEditsToJson } from "./esfMap/campaignEdits";
 import type { CampaignSaveEdits } from "./esfMap/campaignSaveTypes";
 import { getVanillaLocalisationPackPaths as getVanillaLocalisationPackPathsFor } from "./vanillaLocCache/packs";
-import { ensureMainVanillaLocCachePath } from "./vanillaLocCache/main";
-import { resolveSearchTargets } from "./globalSearch/plan";
-import { createProgressThrottle } from "./globalSearch/progressThrottle";
 import type {
-  GlobalSearchProgress,
   GlobalSearchRequest,
   GlobalSearchResponse,
-  GlobalSearchResultBatch,
 } from "./globalSearch/types";
 import { getUnitPainterFactionMaskBindings } from "./backend/visualsSession";
 import { canUseVanillaDbCacheForPack, closeVanillaDbCacheReaders } from "./vanillaDbCache/store";
@@ -207,19 +202,16 @@ import { waitForModDownloads } from "./steamDownloadWait";
 import {
   captureMainVanillaPackIndexRequest,
   getConfirmedMainVanillaPackIndexNumber,
-  getMainVanillaPackPaths,
   resolveMainVanillaPackIndex,
   selectMainVanillaPackPathsToSearch,
 } from "./vanillaPackIndex/main";
 import {
   captureFeatureInputs,
   ensureFeatureHandle,
-  getFeatureDbCachePath,
   prepareFeatureInputs,
   type FeatureCapture,
 } from "./backend/featureInputs";
 import { DEGRADED_RETRY_MS, degradedStateOf, needsDegradedRebuild, type DegradedState } from "./utility/degradedHandle";
-import type { VanillaPackIndexArg } from "./backend/bindings";
 import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
 import { ensureNativeVanillaPackFilesCache } from "./vanillaCacheNative";
 import { openNativePackReaderAsync, type CorePackEntry } from "./packCore";
@@ -308,21 +300,9 @@ import { registerGameLogIpc } from "./gameLogIpc";
 import { toSortedModArgs } from "./featureModArgs";
 import { toAncillariesPendingRows, toBuildingsPendingRows } from "./featurePendingRows";
 import { createMainCommands, getMainBackend, registerBackendIpc, subscribeBackendEvents } from "./backend/main";
-import {
-  buildGlobalSearchArgs,
-  canceledGlobalSearchResponse,
-  createGlobalSearchEventListener,
-  failedGlobalSearchResponse,
-  toGlobalSearchResponse,
-  vanillaSourcesNeeded,
-} from "./backend/globalSearch";
+import { failedGlobalSearchResponse } from "./backend/globalSearch";
 import { BackendCommandError } from "./backend/client";
-import {
-  buildCompatCheckArgs,
-  compatAnalysisCacheFileName,
-  createCompatProgressListener,
-  emptyPackCollisions,
-} from "./backend/compatCheck";
+import { emptyPackCollisions } from "./backend/compatCheck";
 import {
   type BackgroundModsPayload,
   getOptimizerBackground,
@@ -509,23 +489,6 @@ type CustomFolderStaging = {
   folderReasons: Map<string, string>;
 };
 const comparableDirectory = (directory: string) => nodePath.resolve(directory).toLowerCase();
-interface GlobalSearchRunState {
-  canceled: boolean;
-  /** The `global_search` request id the backend run is cancelled by. */
-  requestId: string;
-  done?: Promise<GlobalSearchResponse>;
-}
-const globalSearchCancelStateByWebContentsId = new Map<number, GlobalSearchRunState>();
-/** Stops one search: the flag stops the preparation, the request id cancels the Rust run (a no-op before it starts). */
-const cancelGlobalSearchRun = (state: GlobalSearchRunState) => {
-  state.canceled = true;
-  try {
-    getMainBackend().cancel(state.requestId);
-  } catch {
-    // No addon: nothing is running.
-  }
-};
-
 const workshopStagingProgressChannel = "workshopModStagingProgress";
 /** The savings line of the latest launch that optimized mods, kept for the options drawer. */
 let lastOptimizerRunText: string | undefined;
@@ -540,8 +503,6 @@ const sendWorkshopStagingProgress = (sender: Electron.WebContents, progress: Wor
     // The renderer may close between the destroyed check and send.
   }
 };
-/** Serializes the handoff between overlapping invocations from one viewer sender. */
-const globalSearchStartLockByWebContentsId = new Map<number, Promise<void>>();
 const decodePackedFileText = (packedFile: PackedFile) => {
   if (packedFile.text != null) return packedFile.text;
   if (!packedFile.buffer) return undefined;
@@ -697,20 +658,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (remainingPaths.length > 0) appData.deletedPackFilePaths[packPath] = remainingPaths;
     else delete appData.deletedPackFilePaths[packPath];
   };
-  const stagePackOperations = async (
-    packPath: string,
-    operations: PackStageOperation[],
-    snapshotFiles: PackedFile[] = [],
-    rebaseSource = false,
-  ) => {
-    const game = appData.currentGame;
-    const state = await createMainCommands().packStage({
-      path: packPath,
-      game,
-      schemaPath: getSchemaFilePath(game),
-      ...(rebaseSource ? { rebaseSource: true } : {}),
-      operations,
-    });
+  const syncStagingSnapshot = (packPath: string, state: StagedPackState, snapshotFiles: PackedFile[]) => {
     const upsertKeys = new Set(state.upserts.map((file) => normalizePackFilePathKey(file.name)));
     const snapshotsByKey = new Map(
       (appData.unsavedPacksData[packPath] ?? [])
@@ -736,6 +684,24 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     broadcastPackStagingState(packPath);
     return state;
   };
+  const stagePackOperations = async (
+    packPath: string,
+    operations: PackStageOperation[],
+    snapshotFiles: PackedFile[] = [],
+    rebaseSource = false,
+  ) => {
+    const game = appData.currentGame;
+    const state = await createMainCommands().packStage({
+      path: packPath,
+      game,
+      schemaPath: getSchemaFilePath(game),
+      ...(rebaseSource ? { rebaseSource: true } : {}),
+      operations,
+    });
+    return syncStagingSnapshot(packPath, state, snapshotFiles);
+  };
+  const flowPackRequest = async <T>(request: Record<string, unknown>): Promise<T> =>
+    JSON.parse(await createMainCommands().appManualFlowPack({ requestJson: JSON.stringify(request) })) as T;
   const getPackNameForLoadOrderRules = (packPath: string, fallbackPackName?: string) => {
     const mod = appData.allMods.find((candidate) => packPathKey(candidate.path) === packPathKey(packPath));
     return mod?.name ?? findPackByPath(packPath)?.name ?? fallbackPackName;
@@ -2009,92 +1975,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       return null;
     }
   };
-  const getPackSignatureCached = async (packPath: string): Promise<{ size: number; mtimeMs: number } | null> => {
-    const headerCache = await loadPackHeaderCache();
-    const cachedEntry = headerCache[packPath];
-    if (cachedEntry) return { size: cachedEntry.size, mtimeMs: cachedEntry.lastChangedLocal };
-    try {
-      const stat = await fs.promises.stat(packPath);
-      return { size: stat.size, mtimeMs: stat.mtimeMs };
-    } catch (error) {
-      console.error(`Failed to stat pack for signature: ${packPath}`, error);
-      return null;
-    }
-  };
-  const getCompatVanillaPackPaths = (dataFolder: string): string[] => {
-    return [...appData.allVanillaPackNames]
-      .filter(
-        (packName) =>
-          packName.startsWith("local_en") || (!packName.startsWith("audio_") && !packName.startsWith("local_")),
-      )
-      .map((packName) => nodePath.join(dataFolder, packName))
-      .toSorted((first, second) => first.localeCompare(second));
-  };
-  // 3: the Rust engine, whose result depends on the order of the mods.
-  const COMPAT_CHECK_CACHE_VERSION = 3;
-  interface CompatCheckCacheEntry {
-    signatureHash: string;
-    createdAt: number;
-    packCollisions: PackCollisions;
-  }
-  let compatCheckCache: CompatCheckCacheEntry | null = null;
-  const buildCompatCheckSignature = async (mods: Mod[], vanillaPackPaths: string[]): Promise<string | null> => {
-    const nativeCommands = packMetadataNative.commands();
-    const modsByPath = [...mods].toSorted((first, second) => first.path.localeCompare(second.path));
-    const allPaths = [...new Set([...modsByPath.map((mod) => mod.path), ...vanillaPackPaths])];
-    const nativeStats = nativeCommands ? await nativeCommands.packSignatureStat({ paths: allPaths }) : undefined;
-    const statsByPath = nativeStats ? new Map(nativeStats.map((item) => [item.path, item])) : undefined;
-    const statFor = async (path: string) => {
-      if (statsByPath) {
-        const stat = statsByPath.get(path);
-        return stat?.size != null && stat.lastChangedLocal != null
-          ? { size: stat.size, mtimeMs: stat.lastChangedLocal }
-          : null;
-      }
-      try {
-        const stat = await fs.promises.stat(path);
-        return { size: stat.size, mtimeMs: stat.mtimeMs };
-      } catch {
-        return null;
-      }
-    };
-    const modSignatureData: Array<{
-      path: string;
-      name: string;
-      loadOrder: number | null;
-      size: number;
-      mtimeMs: number;
-    }> = [];
-    for (const mod of modsByPath) {
-      const packSig = nativeCommands ? await statFor(mod.path) : await getPackSignatureCached(mod.path);
-      if (!packSig) return null;
-      modSignatureData.push({
-        path: mod.path,
-        name: mod.name,
-        loadOrder: mod.loadOrder ?? null,
-        size: packSig.size,
-        mtimeMs: packSig.mtimeMs,
-      });
-    }
-    const vanillaSignatureData: Array<{ path: string; size: number; mtimeMs: number }> = [];
-    for (const vanillaPackPath of vanillaPackPaths) {
-      const packSig = nativeCommands ? await statFor(vanillaPackPath) : await getPackSignatureCached(vanillaPackPath);
-      if (!packSig) continue;
-      vanillaSignatureData.push({
-        path: vanillaPackPath,
-        size: packSig.size,
-        mtimeMs: packSig.mtimeMs,
-      });
-    }
-    return hash({
-      cacheVersion: COMPAT_CHECK_CACHE_VERSION,
-      game: appData.currentGame,
-      modOrder: mods.map((mod) => mod.path),
-      isCompatCheckingVanillaPacks: appData.isCompatCheckingVanillaPacks,
-      mods: modSignatureData,
-      vanillaPacks: vanillaSignatureData,
-    });
-  };
   const buildFlowExecutionSignature = async (
     sortedEnabledMods: Mod[],
     startGameOptions: StartGameOptions,
@@ -2414,9 +2294,20 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         });
         // The Rust engine runs the graph; only with the addon off does the (deprecated) TypeScript executor below.
         // A native error is thrown, never retried on TypeScript.
-        const { executeManualGraphNatively } = await import("./utility/flowsNative");
-        const nativeResult = await executeManualGraphNatively(graphExecutionRequest);
-        if (nativeResult) return nativeResult;
+        if (getNativeBinding()) {
+          const { flowsNative, modLoadOrderPaths } = await import("./utility/flowsNative");
+          const answer = await createMainCommands().appExecuteManualFlow({
+            requestJson: JSON.stringify({ ...graphExecutionRequest, modLoadOrder: modLoadOrderPaths(appData.enabledMods) }),
+            utcOffsetMinutes: -new Date().getTimezoneOffset(),
+            onnxRuntimePath: flowsNative.onnxRuntimePath() ?? null,
+          });
+          const { result, opens } = JSON.parse(answer) as {
+            result: import("./utility/flowsNative").ManualGraphResult;
+            opens: import("./utility/flowsNative").SavedFileOpen[];
+          };
+          for (const open of opens) await flowsNative.openSavedFile(open);
+          return result;
+        }
         // Import graph execution function
         const { executeNodeGraph } = await import("./nodeGraphExecutor");
         const executionContext = createFlowExecutionContext();
@@ -2449,6 +2340,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   );
   ipcMain.handle("saveNodeFlow", async (event, flowName: string, flowData: string, packPath: string) => {
     try {
+      if (getNativeBinding()) {
+        const buffer = Buffer.from(flowData);
+        const { staging, ...result } = await flowPackRequest<{ success: boolean; filePath: string; staging: StagedPackState }>({
+          action: "stage", path: packPath, name: flowName, text: buffer.toString("utf8"),
+        });
+        if (result.success) syncStagingSnapshot(packPath, staging, [{ name: result.filePath, file_size: buffer.length, start_pos: -1, text: flowData } as PackedFile]);
+        return result;
+      }
       console.log("saveNodeFlow:", flowName);
       const normalizedFlowName = normalizePackedFlowName(flowName);
       if (!normalizedFlowName) {
@@ -3013,6 +2912,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   );
   ipcMain.handle("listNativePatchFlowTemplates", async (_event, packPath: string) => {
     try {
+      if (getNativeBinding()) return await flowPackRequest({ action: "templates", path: packPath });
       const native = await listNativePatchFlowTemplatesNatively(packPath, appData.currentGame);
       if (native) return native.result;
       const pack = await readPack(packPath, {
@@ -3142,6 +3042,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   });
   ipcMain.handle("getFlowFilesFromPack", async (event, packPath: string) => {
     try {
+      if (getNativeBinding()) return await flowPackRequest({ action: "list", path: packPath });
       console.log("getFlowFilesFromPack:", packPath);
       // Check if there are unsaved flow files for this pack
       const unsavedFiles = appData.unsavedPacksData[packPath] || [];
@@ -3335,10 +3236,11 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         try {
           requireNativeBinding("Compression analysis");
           nativeStarted = true;
-          result = (await createMainCommands().packCompressionAnalyze(
-            { packs: packPaths, csvPath: getVanillaCompressionCsvPath() },
-            requestId,
-          )) as unknown as CompressionAnalysisResult;
+          const json = await createMainCommands().appCompressionAnalysis({ packPaths, requestId });
+          const response = JSON.parse(json) as import("./compressionAnalysis").CompressionAnalysisStartResponse;
+          if (!response.accepted) return response;
+          if (!response.result) throw new Error("Compression analysis returned no result.");
+          result = response.result;
         } catch (error) {
           result = {
             status: "error",
@@ -3466,201 +3368,47 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       return { success: false, error: "Set the Warhammer 3 data folder before copying compressed packs." };
     }
     const outputPath = copyToDataFolder ? nodePath.join(dataFolder!, nodePath.basename(enabledMod.path)) : undefined;
-    return await compressPackWithAnalysis(enabledMod.path, request.includeRigidModelV2 === true, { outputPath });
+    if (compressionPackPathsInProgress.has(normalizedRequestedPath)) {
+      return { success: false, error: "This pack is already being compressed." };
+    }
+    compressionPackPathsInProgress.add(normalizedRequestedPath);
+    try {
+      requireNativeBinding("Compression analysis");
+      const json = await createMainCommands().appCompressPack({
+        packPath: enabledMod.path,
+        includeRigidModelV2: request.includeRigidModelV2 === true,
+        copyToDataFolder,
+      });
+      const response = JSON.parse(json) as CompressPackResponse;
+      if (response.success) await invalidateAfterPackWrite(response.packPath ?? outputPath ?? enabledMod.path);
+      return response;
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    } finally {
+      compressionPackPathsInProgress.delete(normalizedRequestedPath);
+    }
   });
   ipcMain.on("cancelGlobalSearch", (event) => {
-    const state = globalSearchCancelStateByWebContentsId.get(event.sender.id);
-    if (state) cancelGlobalSearchRun(state);
+    if (!getNativeBinding()) return;
+    void createMainCommands().appCancelDesktopSearch({ viewer: event.sender === windows.viewerWindow?.webContents })
+      .catch((error) => console.error("Could not cancel Global Search:", error));
   });
   ipcMain.handle("runGlobalSearch", async (event, request: GlobalSearchRequest): Promise<GlobalSearchResponse> => {
-    const webContentsId = event.sender.id;
-    const previousStart = globalSearchStartLockByWebContentsId.get(webContentsId);
-    let releaseStart!: () => void;
-    let startReleased = false;
-    const startGate = new Promise<void>((resolve) => {
-      releaseStart = () => {
-        if (startReleased) return;
-        startReleased = true;
-        resolve();
-      };
-    });
-    const startLock = (previousStart ?? Promise.resolve()).then(() => startGate);
-    globalSearchStartLockByWebContentsId.set(webContentsId, startLock);
-
     try {
-      await previousStart;
-      const previous = globalSearchCancelStateByWebContentsId.get(webContentsId);
-      if (previous) {
-        cancelGlobalSearchRun(previous);
-        if (previous.done) await previous.done;
-      }
+      const answer = await createMainCommands().appRunDesktopSearch({
+        requestJson: JSON.stringify(request),
+        viewer: event.sender === windows.viewerWindow?.webContents,
+      });
+      return JSON.parse(answer) as GlobalSearchResponse;
     } catch (error) {
-      releaseStart();
-      if (globalSearchStartLockByWebContentsId.get(webContentsId) === startLock) {
-        globalSearchStartLockByWebContentsId.delete(webContentsId);
-      }
-      throw error;
-    }
-
-    // The `global_search` request id: a newer search, "stop" and a closing viewer cancel the backend run by it.
-    const cancelState: GlobalSearchRunState = { canceled: false, requestId: randomUUID() };
-    globalSearchCancelStateByWebContentsId.set(webContentsId, cancelState);
-    let resolveDone!: (response: GlobalSearchResponse) => void;
-    cancelState.done = new Promise<GlobalSearchResponse>((resolve) => {
-      resolveDone = resolve;
-    });
-    releaseStart();
-    if (globalSearchStartLockByWebContentsId.get(webContentsId) === startLock) {
-      globalSearchStartLockByWebContentsId.delete(webContentsId);
-    }
-    const progressThrottle = createProgressThrottle<GlobalSearchProgress>({
-      isTerminal: (progress) => progress.stage === "done",
-      deliver: (progress) => {
-        if (event.sender.isDestroyed()) return;
-        try {
-          event.sender.send("setGlobalSearchProgress", progress);
-        } catch {
-          // The viewer may close between the destroyed check and send.
-        }
-      },
-    });
-    const sendProgress = (progress: GlobalSearchProgress) => progressThrottle.send(progress);
-    const sendResults = (batch: GlobalSearchResultBatch) => {
-      if (event.sender.isDestroyed()) return;
-      try {
-        event.sender.send("setGlobalSearchResults", batch);
-      } catch {
-        // The in-flight run can finish quietly after a window closes.
-      }
-    };
-
-    let unsubscribe: (() => void) | undefined;
-    let cancelWatchdog: ReturnType<typeof setInterval> | undefined;
-    let finalResponse: GlobalSearchResponse | undefined;
-    try {
-      const mods =
-        appData.allMods.length > 0
-          ? appData.allMods
-          : await getMods((message) => mainWindow?.webContents.send("handleLog", message));
-      const unsavedPackPaths = new Set(
-        Object.entries(appData.unsavedPacksData)
-          .filter(([, files]) => files.length > 0)
-          .map(([path]) => nodePath.resolve(path).toLowerCase()),
-      );
-      const hasUnsavedChanges = (path: string) => unsavedPackPaths.has(nodePath.resolve(path).toLowerCase());
-      const catalog = {
-        openPacks: appData.openViewerPackPaths.map((path) => ({
-          path,
-          name: nodePath.basename(path),
-          hasUnsavedChanges: hasUnsavedChanges(path),
-        })),
-        enabledMods: appData.enabledMods
-          .filter((mod) => !mod.isDeleted && !!mod.path)
-          .map((mod) => ({
-            path: mod.path,
-            name: mod.name,
-            humanName: mod.humanName,
-            hasUnsavedChanges: hasUnsavedChanges(mod.path),
-          })),
-        allMods: mods
-          .filter((mod) => !!mod.path)
-          .map((mod) => ({
-            path: mod.path,
-            name: mod.name,
-            humanName: mod.humanName,
-            isDeleted: mod.isDeleted,
-            hasUnsavedChanges: hasUnsavedChanges(mod.path),
-          })),
-      };
-      const targets = resolveSearchTargets(request, catalog);
-      const game = appData.currentGame;
-      const needed = vanillaSourcesNeeded(targets);
-      // Everything the search reads of the app is read here, in the tick `game` is, before the awaits below: the
-      // folder, the vanilla pack names (so the localisation packs and the pack paths), the schema and the index request.
-      const searchDataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder;
-      const indexRequest = captureMainVanillaPackIndexRequest();
-      const searchLocPackPaths = searchDataFolder
-        ? getVanillaLocalisationPackPathsFor(
-            indexRequest.packNames,
-            appData.currentLanguage,
-            searchDataFolder,
-            appData.isUsingEnglishLocalizations,
-          )
-        : [];
-      const searchSchemaPath = getSchemaFilePath(game);
-
-      // The vanilla caches the Rust search reads are made current here, in TypeScript, and passed by path. A cache
-      // that is unavailable is left out; Rust then reports the usual warning for it.
-      let vanillaDbCachePath: string | undefined;
-      if (needed.db && !cancelState.canceled) {
-        // Only while the current game is still the search's game: the reader belongs to the current game.
-        vanillaDbCachePath = await getFeatureDbCachePath(game);
-      }
-      let vanillaLocCachePath: string | undefined;
-      if (needed.loc && !cancelState.canceled) {
-        if (searchDataFolder && !cancelState.canceled) {
-          vanillaLocCachePath = await ensureMainVanillaLocCachePath({
-            game,
-            packPaths: searchLocPackPaths,
-            shouldCancel: () => cancelState.canceled,
-          });
-        }
-      }
-      // The index is resolved once, and only when a vanilla files target needs it; otherwise Rust is given null.
-      let vanillaPackIndex: VanillaPackIndexArg | null = null;
-      if (needed.files && !cancelState.canceled) {
-        vanillaPackIndex = (await resolveMainVanillaPackIndex(indexRequest)).arg;
-      }
-
-      if (cancelState.canceled) {
-        finalResponse = canceledGlobalSearchResponse(request.searchId);
-        return finalResponse;
-      }
-
-      unsubscribe = subscribeBackendEvents(
-        createGlobalSearchEventListener(cancelState.requestId, { onProgress: sendProgress, onResults: sendResults }),
-      );
-      // A cancel that lands before the backend has registered the request id is a no-op there; repeat it until the
-      // run ends.
-      cancelWatchdog = setInterval(() => {
-        if (cancelState.canceled) getMainBackend().cancel(cancelState.requestId);
-      }, 100);
-      const response = await createMainCommands().globalSearch(
-        buildGlobalSearchArgs({
-          request,
-          targets,
-          game,
-          schemaPath: searchSchemaPath,
-          vanillaDbCachePath,
-          vanillaLocCachePath,
-          vanillaPackIndex,
-          vanillaPackPathsInLoadOrder: getMainVanillaPackPaths(indexRequest),
-        }),
-        cancelState.requestId,
-      );
-      finalResponse = toGlobalSearchResponse(response);
-      return finalResponse;
-    } catch (error) {
-      // A cancelled run still returns `canceled: true` from Rust; this is only a failure (the missing-addon error too).
-      finalResponse = failedGlobalSearchResponse(
-        request.searchId,
-        cancelState.canceled,
-        error instanceof Error ? error.message : String(error),
-      );
-      return finalResponse;
-    } finally {
-      if (cancelWatchdog) clearInterval(cancelWatchdog);
-      unsubscribe?.();
-      // A run that ends without a "done" report - the error path - can leave a coalesced update
-      // queued, which would land after the response the panel has already settled on.
-      progressThrottle.cancel();
-      if (globalSearchCancelStateByWebContentsId.get(webContentsId) === cancelState) {
-        globalSearchCancelStateByWebContentsId.delete(webContentsId);
-      }
-      resolveDone(finalResponse ?? failedGlobalSearchResponse(request.searchId, cancelState.canceled, "Search ended."));
+      return failedGlobalSearchResponse(request.searchId, false, error instanceof Error ? error.message : String(error));
     }
   });
   ipcMain.handle("getFlowPackCatalog", async () => {
+    if (getNativeBinding()) {
+      const result = await flowPackRequest<{ success: boolean; packs: FlowPackCatalogEntry[] }>({ action: "catalog" });
+      return { ...result, packs: orderFlowPackCatalog(result.packs) };
+    }
     const mods = appData.allMods.filter((mod) => !mod.isDeleted && !!mod.path);
     const enabledModPaths = new Set(appData.enabledMods.map((mod) => nodePath.resolve(mod.path)));
     const entries: FlowPackCatalogEntry[] = [];
@@ -3711,6 +3459,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     "saveFlowToPack",
     async (event, packPath: string, flowName: string, flowData: string, overwriteExisting = false) => {
       try {
+        if (getNativeBinding()) {
+          const { staging, ...result } = await flowPackRequest<{ success: boolean; packPath: string; staging?: StagedPackState }>({
+            action: "write", path: packPath, name: flowName, text: Buffer.from(flowData, "utf8").toString("utf8"), overwrite: !!overwriteExisting,
+          });
+          if (result.success && staging) {
+            await invalidateAfterPackWrite(result.packPath);
+            syncStagingSnapshot(result.packPath, staging, []);
+          }
+          return result;
+        }
         if (!packPath) return { success: false, error: "No target pack selected" };
         const normalizedFlowName = normalizePackedFlowName(flowName);
         if (!normalizedFlowName) {
@@ -3828,77 +3586,17 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     return "";
   });
   // The `compat_check` request of the check in flight, so a newer request can cancel it.
-  let activeCompatCheckRequestId: string | undefined;
-  ipcMain.on("getCompatData", async (event, mods: Mod[]) => {
-    console.log("SET PACK COLLISIONS");
-    const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
-    if (!dataFolder) return;
-    const vanillaPackPaths = getCompatVanillaPackPaths(dataFolder);
-    const compatSignature = await buildCompatCheckSignature(mods, vanillaPackPaths);
-    if (compatSignature && compatCheckCache?.signatureHash === compatSignature) {
-      console.log("getCompatData: cache hit, sending cached collisions");
-      mainWindow?.webContents.send("setPackCollisions", compatCheckCache.packCollisions);
-      return;
-    }
-    // The Rust engine (`compat_check`) reads the packs itself, in the order of `mods`, and keeps a per-pack
-    // analysis cache of its own. Nothing is retained in appData.packsData / vanillaPacks for it.
-    const requestId = randomUUID();
-    if (activeCompatCheckRequestId) getMainBackend().cancel(activeCompatCheckRequestId);
-    activeCompatCheckRequestId = requestId;
-    const game = appData.currentGame;
-    const unsubscribe = subscribeBackendEvents(
-      createCompatProgressListener(requestId, (progress) => {
-        mainWindow?.webContents.send("setPackCollisionsCheckProgress", progress);
-      }),
-    );
+  ipcMain.on("getCompatData", async (_event, mods: Mod[]) => {
     try {
-      // Opens (or builds) the vanilla DB cache and checks it against the current db.pack, so the engine never
-      // reads a stale one.
-      const vanillaDbCachePath = await getMainVanillaDbCachePath(game);
-      const { loadWarnings, ...packCollisions } = await createMainCommands().compatCheck(
-        buildCompatCheckArgs({
-          mods,
-          vanillaPackPaths,
-          game,
-          schemaPath: getSchemaFilePath(game),
-          vanillaDbCachePath,
-          isCompatCheckingVanillaPacks: appData.isCompatCheckingVanillaPacks,
-          allVanillaPackNames: appData.allVanillaPackNames,
-          analysisCachePath: nodePath.join(app.getPath("userData"), compatAnalysisCacheFileName(game)),
-          appVersion: app.getVersion(),
-        }),
-        requestId,
-      );
-      for (const warning of loadWarnings) {
-        console.warn(`getCompatData: ${warning}`);
-        mainWindow?.webContents.send("handleLog", warning);
-      }
-      // `PackCollisions` has the same shape on both sides; the JSON was parsed once, by the typed command.
-      const result = packCollisions as PackCollisions;
-      if (compatSignature) {
-        compatCheckCache = {
-          signatureHash: compatSignature,
-          createdAt: Date.now(),
-          packCollisions: result,
-        };
-      }
-      mainWindow?.webContents.send("setPackCollisions", result);
+      await createMainCommands().appCheckCompatibility({
+        mods: mods.map(({ path, name, loadOrder }) => ({ path, name, loadOrder })),
+      });
     } catch (error) {
-      // A newer request cancelled this one and will answer for itself.
-      if (error instanceof BackendCommandError && error.code === "CANCELLED") return;
-      const message = error instanceof Error ? error.message : String(error);
-      console.error("getCompatData failed:", error);
-      mainWindow?.webContents.send("handleLog", `Compatibility check failed: ${message}`);
-      mainWindow?.webContents.send("addToast", {
-        type: "warning",
-        messages: [`Compatibility check failed: ${message}`],
-        startTime: Date.now(),
-      } as Toast);
-      // A new result object is what ends the panel's "checking" state.
+      const message = `Compatibility check failed: ${error instanceof Error ? error.message : String(error)}`;
+      console.error(message);
+      mainWindow?.webContents.send("handleLog", message);
+      mainWindow?.webContents.send("addToast", { type: "warning", messages: [message], startTime: Date.now() } as Toast);
       mainWindow?.webContents.send("setPackCollisions", emptyPackCollisions());
-    } finally {
-      unsubscribe();
-      if (activeCompatCheckRequestId === requestId) activeCompatCheckRequestId = undefined;
     }
   });
   const reportFileOperationFailures = (operation: string, failures: unknown[]) => {
@@ -6118,10 +5816,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     });
     viewerWindow.on("closed", () => {
       dbDuplicationCancelStateByWebContentsId.delete(viewerWebContentsId);
-      const globalSearchState = globalSearchCancelStateByWebContentsId.get(viewerWebContentsId);
-      if (globalSearchState) cancelGlobalSearchRun(globalSearchState);
-      globalSearchCancelStateByWebContentsId.delete(viewerWebContentsId);
-      globalSearchStartLockByWebContentsId.delete(viewerWebContentsId);
       if (windows.viewerWindow === viewerWindow) {
         windows.viewerWindow = undefined;
       }

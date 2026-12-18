@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-db-clone-cancel"
+description = "Enables the app_db_clone_cancel command without any pre-configured scope."
+commands.allow = ["app_db_clone_cancel"]
+
+[[permission]]
+identifier = "deny-app-db-clone-cancel"
+description = "Denies the app_db_clone_cancel command without any pre-configured scope."
+commands.deny = ["app_db_clone_cancel"]

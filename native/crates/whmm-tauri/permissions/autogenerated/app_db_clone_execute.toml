@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-db-clone-execute"
+description = "Enables the app_db_clone_execute command without any pre-configured scope."
+commands.allow = ["app_db_clone_execute"]
+
+[[permission]]
+identifier = "deny-app-db-clone-execute"
+description = "Denies the app_db_clone_execute command without any pre-configured scope."
+commands.deny = ["app_db_clone_execute"]

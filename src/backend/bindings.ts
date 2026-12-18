@@ -387,6 +387,10 @@ export type AppCompareFilesArgs = {
 	second: string,
 };
 
+export type AppCompatibilityArgs = {
+	mods: ModArg[],
+};
+
 export type AppConfigFoldersArgs = {
 	configText: string,
 	game: string,
@@ -436,6 +440,26 @@ export type AppCustomizableModsArgs = {
 	tables: string[],
 };
 
+export type AppDbCloneArgs = {
+	/**  The renderer-safe DB Clone wire arguments. The app host replaces environment and cache fields from AppState. */
+	argsJson: string,
+	/**  Captured before Electron queues reference-tree work; absent callers capture at command execution. */
+	captureJson?: string | null,
+};
+
+export type AppDbCloneCancelArgs = {
+	requestId: string,
+};
+
+export type AppDesktopSearchArgs = {
+	requestJson: string,
+	viewer: boolean,
+};
+
+export type AppDesktopSearchCancelArgs = {
+	viewer: boolean,
+};
+
 /**  What `app_diagnostic_path` answers: the path, or the text the renderer shows. */
 export type AppDiagnosticPath = {
 	path?: string | null,
@@ -458,6 +482,15 @@ export type AppEsfMapArgs = {
 export type AppFeaturePrepareArgs = {
 	capture: FeatureCapture,
 	cacheOnly: boolean,
+};
+
+export type AppFlowInspectionArgs = {
+	requestJson: string,
+	onnxRuntimePath: string | null,
+};
+
+export type AppFlowPackArgs = {
+	requestJson: string,
 };
 
 export type AppFolderArgs = {
@@ -511,6 +544,12 @@ export type AppJsonArgs = {
 
 export type AppLanguageArgs = {
 	language: string,
+};
+
+export type AppManualFlowArgs = {
+	requestJson: string,
+	utcOffsetMinutes: number | null,
+	onnxRuntimePath: string | null,
 };
 
 /**  The campaign map's file services (the shell shows the dialogs). */
@@ -1400,6 +1439,10 @@ export type CampaignSaveWriteResult = {
 	skipped: string[],
 };
 
+export type CancelCompressionArgs = {
+	requestId: string,
+};
+
 export type CheckType = "Files" | "TableKeys" | "MissingKeys";
 
 export type CodecResult = {
@@ -1462,6 +1505,12 @@ export type CompressArgs = {
 	csvPath: string,
 };
 
+export type CompressPackArgs = {
+	packPath: string,
+	includeRigidModelV2?: boolean,
+	copyToDataFolder?: boolean,
+};
+
 export type CompressResult = {
 	success: boolean,
 	packPath?: string | null,
@@ -1470,6 +1519,11 @@ export type CompressResult = {
 	compressedSize?: number | null,
 	compressedFileCount?: number | null,
 	error?: string | null,
+};
+
+export type CompressionAnalysisArgs = {
+	packPaths: string[],
+	requestId: string,
 };
 
 export type CompressionResult = {
@@ -6500,9 +6554,14 @@ export const COMMAND_NAMES = [
   "app_add_recent_pack_path",
   "app_asset_serve",
   "app_build_mod",
+  "app_cancel_compression_analysis",
+  "app_cancel_desktop_search",
   "app_changes_since",
+  "app_check_compatibility",
   "app_close_watchers",
   "app_compare_files",
+  "app_compress_pack",
+  "app_compression_analysis",
   "app_config_game_folders",
   "app_control_forward_reply",
   "app_control_launch_begin",
@@ -6511,9 +6570,15 @@ export const COMMAND_NAMES = [
   "app_control_ready",
   "app_control_serve",
   "app_custom_mod_folder_statuses",
+  "app_db_clone_cancel",
+  "app_db_clone_capture",
+  "app_db_clone_execute",
+  "app_db_clone_indirect_refs",
+  "app_db_clone_tree",
   "app_diagnostic_path",
   "app_discover_game_folders",
   "app_esf_cancel_all",
+  "app_execute_manual_flow",
   "app_extract_visuals_files_to_directory",
   "app_feature_prepare",
   "app_fetch_mod_data",
@@ -6544,7 +6609,9 @@ export const COMMAND_NAMES = [
   "app_hook_done",
   "app_icons_clear",
   "app_icons_register",
+  "app_inspect_manual_flow_onnx",
   "app_list_mods",
+  "app_manual_flow_pack",
   "app_map_dialog_game_path",
   "app_mod_thumbnail_mime",
   "app_open_in_asset_editor",
@@ -6562,6 +6629,7 @@ export const COMMAND_NAMES = [
   "app_request_game_change",
   "app_request_language_change",
   "app_request_saves",
+  "app_run_desktop_search",
   "app_saves_folder",
   "app_scan_mods",
   "app_search_visuals_files",
@@ -6840,9 +6908,14 @@ export interface Commands {
   appAddCustomModFolder(args: AppAddCustomFolderArgs, requestId?: string): Promise<string>;
   appAddRecentPackPath(args: AppRecentPackArgs, requestId?: string): Promise<boolean>;
   appBuildMod(args: AppPathArgs, requestId?: string): Promise<string | null>;
+  appCancelCompressionAnalysis(args: CancelCompressionArgs, requestId?: string): Promise<null>;
+  appCancelDesktopSearch(args: AppDesktopSearchCancelArgs, requestId?: string): Promise<null>;
   appChangesSince(args: AppSinceArgs, requestId?: string): Promise<string>;
+  appCheckCompatibility(args: AppCompatibilityArgs, requestId?: string): Promise<null>;
   appCloseWatchers(args: AppNoArgs, requestId?: string): Promise<null>;
   appCompareFiles(args: AppCompareFilesArgs, requestId?: string): Promise<FilesComparison>;
+  appCompressPack(args: CompressPackArgs, requestId?: string): Promise<string>;
+  appCompressionAnalysis(args: CompressionAnalysisArgs, requestId?: string): Promise<string>;
   appConfigGameFolders(args: AppConfigFoldersArgs, requestId?: string): Promise<string | null>;
   appControlForwardReply(args: AppControlForwardReplyArgs, requestId?: string): Promise<AppControlMatched>;
   appControlLaunchBegin(args: AppControlLaunchBeginArgs, requestId?: string): Promise<AppControlEmptyResult>;
@@ -6851,9 +6924,15 @@ export interface Commands {
   appControlReady(args: AppControlSourceArgs, requestId?: string): Promise<AppControlEmptyResult>;
   appControlServe(args: AppControlServeArgs, requestId?: string): Promise<AppControlServeResult>;
   appCustomModFolderStatuses(args: AppPathsArgs, requestId?: string): Promise<string>;
+  appDbCloneCancel(args: AppDbCloneCancelArgs, requestId?: string): Promise<null>;
+  appDbCloneCapture(args: AppNoArgs, requestId?: string): Promise<string>;
+  appDbCloneExecute(args: AppDbCloneArgs, requestId?: string): Promise<string>;
+  appDbCloneIndirectRefs(args: AppDbCloneArgs, requestId?: string): Promise<string>;
+  appDbCloneTree(args: AppDbCloneArgs, requestId?: string): Promise<string>;
   appDiagnosticPath(args: AppDiagnosticPathArgs, requestId?: string): Promise<AppDiagnosticPath>;
   appDiscoverGameFolders(args: AppGameArgs, requestId?: string): Promise<string>;
   appEsfCancelAll(args: AppNoArgs, requestId?: string): Promise<null>;
+  appExecuteManualFlow(args: AppManualFlowArgs, requestId?: string): Promise<string>;
   appExtractVisualsFilesToDirectory(args: ExtractArgs, requestId?: string): Promise<JsonText>;
   appFeaturePrepare(args: AppFeaturePrepareArgs, requestId?: string): Promise<PreparedFeature>;
   appFetchModData(args: AppIdsArgs, requestId?: string): Promise<null>;
@@ -6883,7 +6962,9 @@ export interface Commands {
   appGetVisualsVariantMeshCatalog(args: AppSessionPathArgs, requestId?: string): Promise<JsonText>;
   appHookDone(args: AppHookDoneArgs, requestId?: string): Promise<null>;
   appIconsClear(args: AppNoArgs, requestId?: string): Promise<AppIconGeneration>;
+  appInspectManualFlowOnnx(args: AppFlowInspectionArgs, requestId?: string): Promise<string>;
   appListMods(args: AppNoArgs, requestId?: string): Promise<string>;
+  appManualFlowPack(args: AppFlowPackArgs, requestId?: string): Promise<string>;
   appMapDialogGamePath(args: AppNoArgs, requestId?: string): Promise<string | null>;
   appModThumbnailMime(args: AppPathArgs, requestId?: string): Promise<string | null>;
   appOpenInAssetEditor(args: AppOpenInAssetEditorArgs, requestId?: string): Promise<JsonText>;
@@ -6901,6 +6982,7 @@ export interface Commands {
   appRequestGameChange(args: AppGameChangeArgs, requestId?: string): Promise<null>;
   appRequestLanguageChange(args: AppLanguageArgs, requestId?: string): Promise<null>;
   appRequestSaves(args: AppNoArgs, requestId?: string): Promise<null>;
+  appRunDesktopSearch(args: AppDesktopSearchArgs, requestId?: string): Promise<string>;
   appSavesFolder(args: AppNoArgs, requestId?: string): Promise<string>;
   appScanMods(args: AppNoArgs, requestId?: string): Promise<null>;
   appSearchVisualsFiles(args: AppSearchVisualsArgs, requestId?: string): Promise<JsonText>;
@@ -7170,12 +7252,22 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_add_recent_pack_path", JSON.stringify(args), requestId)) as boolean,
   appBuildMod: async (args, requestId) =>
     JSON.parse(await transport("app_build_mod", JSON.stringify(args), requestId)) as string | null,
+  appCancelCompressionAnalysis: async (args, requestId) =>
+    JSON.parse(await transport("app_cancel_compression_analysis", JSON.stringify(args), requestId)) as null,
+  appCancelDesktopSearch: async (args, requestId) =>
+    JSON.parse(await transport("app_cancel_desktop_search", JSON.stringify(args), requestId)) as null,
   appChangesSince: async (args, requestId) =>
     JSON.parse(await transport("app_changes_since", JSON.stringify(args), requestId)) as string,
+  appCheckCompatibility: async (args, requestId) =>
+    JSON.parse(await transport("app_check_compatibility", JSON.stringify(args), requestId)) as null,
   appCloseWatchers: async (args, requestId) =>
     JSON.parse(await transport("app_close_watchers", JSON.stringify(args), requestId)) as null,
   appCompareFiles: async (args, requestId) =>
     JSON.parse(await transport("app_compare_files", JSON.stringify(args), requestId)) as FilesComparison,
+  appCompressPack: async (args, requestId) =>
+    JSON.parse(await transport("app_compress_pack", JSON.stringify(args), requestId)) as string,
+  appCompressionAnalysis: async (args, requestId) =>
+    JSON.parse(await transport("app_compression_analysis", JSON.stringify(args), requestId)) as string,
   appConfigGameFolders: async (args, requestId) =>
     JSON.parse(await transport("app_config_game_folders", JSON.stringify(args), requestId)) as string | null,
   appControlForwardReply: async (args, requestId) =>
@@ -7192,12 +7284,24 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_control_serve", JSON.stringify(args), requestId)) as AppControlServeResult,
   appCustomModFolderStatuses: async (args, requestId) =>
     JSON.parse(await transport("app_custom_mod_folder_statuses", JSON.stringify(args), requestId)) as string,
+  appDbCloneCancel: async (args, requestId) =>
+    JSON.parse(await transport("app_db_clone_cancel", JSON.stringify(args), requestId)) as null,
+  appDbCloneCapture: async (args, requestId) =>
+    JSON.parse(await transport("app_db_clone_capture", JSON.stringify(args), requestId)) as string,
+  appDbCloneExecute: async (args, requestId) =>
+    JSON.parse(await transport("app_db_clone_execute", JSON.stringify(args), requestId)) as string,
+  appDbCloneIndirectRefs: async (args, requestId) =>
+    JSON.parse(await transport("app_db_clone_indirect_refs", JSON.stringify(args), requestId)) as string,
+  appDbCloneTree: async (args, requestId) =>
+    JSON.parse(await transport("app_db_clone_tree", JSON.stringify(args), requestId)) as string,
   appDiagnosticPath: async (args, requestId) =>
     JSON.parse(await transport("app_diagnostic_path", JSON.stringify(args), requestId)) as AppDiagnosticPath,
   appDiscoverGameFolders: async (args, requestId) =>
     JSON.parse(await transport("app_discover_game_folders", JSON.stringify(args), requestId)) as string,
   appEsfCancelAll: async (args, requestId) =>
     JSON.parse(await transport("app_esf_cancel_all", JSON.stringify(args), requestId)) as null,
+  appExecuteManualFlow: async (args, requestId) =>
+    JSON.parse(await transport("app_execute_manual_flow", JSON.stringify(args), requestId)) as string,
   appExtractVisualsFilesToDirectory: async (args, requestId) =>
     JSON.parse(await transport("app_extract_visuals_files_to_directory", JSON.stringify(args), requestId)) as JsonText,
   appFeaturePrepare: async (args, requestId) =>
@@ -7256,8 +7360,12 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_hook_done", JSON.stringify(args), requestId)) as null,
   appIconsClear: async (args, requestId) =>
     JSON.parse(await transport("app_icons_clear", JSON.stringify(args), requestId)) as AppIconGeneration,
+  appInspectManualFlowOnnx: async (args, requestId) =>
+    JSON.parse(await transport("app_inspect_manual_flow_onnx", JSON.stringify(args), requestId)) as string,
   appListMods: async (args, requestId) =>
     JSON.parse(await transport("app_list_mods", JSON.stringify(args), requestId)) as string,
+  appManualFlowPack: async (args, requestId) =>
+    JSON.parse(await transport("app_manual_flow_pack", JSON.stringify(args), requestId)) as string,
   appMapDialogGamePath: async (args, requestId) =>
     JSON.parse(await transport("app_map_dialog_game_path", JSON.stringify(args), requestId)) as string | null,
   appModThumbnailMime: async (args, requestId) =>
@@ -7292,6 +7400,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_request_language_change", JSON.stringify(args), requestId)) as null,
   appRequestSaves: async (args, requestId) =>
     JSON.parse(await transport("app_request_saves", JSON.stringify(args), requestId)) as null,
+  appRunDesktopSearch: async (args, requestId) =>
+    JSON.parse(await transport("app_run_desktop_search", JSON.stringify(args), requestId)) as string,
   appSavesFolder: async (args, requestId) =>
     JSON.parse(await transport("app_saves_folder", JSON.stringify(args), requestId)) as string,
   appScanMods: async (args, requestId) =>

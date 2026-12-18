@@ -343,16 +343,17 @@ describe("the executeNodeGraph handler", () => {
     return source.slice(start, end);
   };
 
-  it("calls the native adapter first and keeps the TypeScript executor for routing and for addon off", () => {
+  it("calls the shared app host when the addon is loaded and keeps the TypeScript fallback", () => {
     const handler = handlerOf("executeNodeGraph");
     const adapter = handler.indexOf('await import("./utility/flowsNative")');
-    const call = handler.indexOf("executeManualGraphNatively(graphExecutionRequest)");
-    const early = handler.indexOf("if (nativeResult) return nativeResult;");
+    const call = handler.indexOf("createMainCommands().appExecuteManualFlow(");
+    const early = handler.indexOf("return result;");
     const typescript = handler.indexOf('await import("./nodeGraphExecutor")');
     expect(adapter).toBeGreaterThan(0);
     expect(call).toBeGreaterThan(adapter);
     expect(early).toBeGreaterThan(call);
     expect(typescript).toBeGreaterThan(early);
+    expect(handler).toContain("if (getNativeBinding())");
     expect(handler).toContain("await executeNodeGraph({");
     expect(handler).toContain("executionContext.isManualRun = true;");
   });

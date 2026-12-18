@@ -15,6 +15,7 @@ export interface SmokeDeps {
     unavailableMembers: string[];
     errors: string[];
     handshakeEvents: string[];
+    t5Verified?: boolean;
   }) => Promise<unknown>;
   unavailableMembers: () => string[];
   errors: () => string[];
@@ -24,6 +25,7 @@ export interface SmokeDeps {
   /** Lets startup calls that follow the mount reach the placeholders before the list is read. */
   settle?: () => Promise<void>;
   verifyShell?: () => Promise<void>;
+  verifyT5?: () => Promise<void>;
 }
 
 export async function runSmoke(deps: SmokeDeps): Promise<void> {
@@ -49,6 +51,16 @@ export async function runSmoke(deps: SmokeDeps): Promise<void> {
   } catch (error) {
     errors.push(`window shell: ${String(error)}`);
   }
+  let t5Verified: boolean | undefined;
+  if (deps.verifyT5) {
+    try {
+      await deps.verifyT5();
+      t5Verified = true;
+    } catch (error) {
+      t5Verified = false;
+      errors.push(`T5: ${String(error)}`);
+    }
+  }
   await deps.report({
     pathname: deps.pathname,
     mounted: true,
@@ -57,5 +69,6 @@ export async function runSmoke(deps: SmokeDeps): Promise<void> {
     unavailableMembers: deps.unavailableMembers(),
     errors: [...errors, ...deps.errors()],
     handshakeEvents: deps.handshakeEvents(),
+    ...(t5Verified !== undefined ? { t5Verified } : {}),
   });
 }

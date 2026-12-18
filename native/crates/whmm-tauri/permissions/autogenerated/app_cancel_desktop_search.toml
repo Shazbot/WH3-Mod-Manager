@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-cancel-desktop-search"
+description = "Enables the app_cancel_desktop_search command without any pre-configured scope."
+commands.allow = ["app_cancel_desktop_search"]
+
+[[permission]]
+identifier = "deny-app-cancel-desktop-search"
+description = "Denies the app_cancel_desktop_search command without any pre-configured scope."
+commands.deny = ["app_cancel_desktop_search"]

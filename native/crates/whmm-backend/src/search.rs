@@ -12,7 +12,7 @@ use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::compat::load_schema;
 use crate::error::CommandError;
-use crate::events::BackendEvent;
+use crate::events::{BackendEvent, WindowTarget};
 use crate::registry::Command;
 use crate::vanilla_cache::{db_reader, loc_reader};
 use crate::vanilla_pack_cache::{resolve_index, VanillaPackIndexArg};
@@ -93,10 +93,17 @@ impl BackendEvent for GlobalSearchResultsEvent {
 struct Sink {
     ctx: CommandContext,
     search_id: String,
+    window: Option<WindowTarget>,
 }
 
 impl whmm_search::Report for Sink {
     fn progress(&self, progress: &SearchProgress) {
+        if let Some(window) = self.window {
+            let mut payload = serde_json::to_value(progress).expect("serialize search progress");
+            payload["searchId"] = self.search_id.clone().into();
+            self.ctx.backend().shared.sink.emit_window(window, "setGlobalSearchProgress", payload.to_string());
+            return;
+        }
         self.ctx.emit(&GlobalSearchProgressEvent {
             request_id: self.ctx.request_id().map(str::to_string),
             search_id: self.search_id.clone(),
@@ -105,6 +112,14 @@ impl whmm_search::Report for Sink {
     }
 
     fn results(&self, batch: &[SearchResult]) {
+        if let Some(window) = self.window {
+            if self.ctx.is_cancelled() {
+                return;
+            }
+            let payload = serde_json::json!({"searchId": self.search_id, "results": batch});
+            self.ctx.backend().shared.sink.emit_window(window, "setGlobalSearchResults", payload.to_string());
+            return;
+        }
         self.ctx.emit(&GlobalSearchResultsEvent {
             request_id: self.ctx.request_id().map(str::to_string),
             search_id: self.search_id.clone(),
@@ -125,6 +140,10 @@ fn byte_count(value: Option<f64>, default: usize) -> usize {
 /// run returns `canceled: true` with the results so far, like the TypeScript; it is not a `CANCELLED` error.
 #[specta::specta]
 pub async fn global_search(ctx: CommandContext, args: GlobalSearchArgs) -> Result<SearchResponse, CommandError> {
+    run_global_search(ctx, args, None).await
+}
+
+pub(crate) async fn run_global_search(ctx: CommandContext, args: GlobalSearchArgs, window: Option<WindowTarget>) -> Result<SearchResponse, CommandError> {
     let game = PackGame::from_id(&args.game).ok_or_else(|| CommandError::invalid_args(format!("Unknown game {}", args.game)))?;
     for target in &args.targets {
         if target.kind == whmm_search::TargetKind::Pack && target.path.is_none() {
@@ -164,7 +183,7 @@ pub async fn global_search(ctx: CommandContext, args: GlobalSearchArgs) -> Resul
                 byte_chunk_bytes: byte_count(args.byte_scan_chunk_bytes, whmm_search::scan::DEFAULT_CHUNK_BYTES),
                 byte_overlap_bytes: byte_count(args.byte_scan_overlap_bytes, whmm_search::scan::DEFAULT_OVERLAP_BYTES),
             };
-            let sink = Sink { ctx, search_id: args.search_id };
+            let sink = Sink { ctx, search_id: args.search_id, window };
             Ok::<_, CommandError>(whmm_search::run(&input, &sink))
         })
         .await?

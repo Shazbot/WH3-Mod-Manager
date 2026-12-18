@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-check-compatibility"
+description = "Enables the app_check_compatibility command without any pre-configured scope."
+commands.allow = ["app_check_compatibility"]
+
+[[permission]]
+identifier = "deny-app-check-compatibility"
+description = "Denies the app_check_compatibility command without any pre-configured scope."
+commands.deny = ["app_check_compatibility"]

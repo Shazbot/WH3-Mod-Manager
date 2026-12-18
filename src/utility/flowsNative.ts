@@ -252,18 +252,12 @@ export const executeManualGraphNatively = async (
 type OnnxInspector = NonNullable<Window["api"]>["inspectOnnxFlowPack"];
 
 export async function inspectOnnxPackNatively(request: Parameters<OnnxInspector>[0]) {
-  const commands = flowsNative.commands();
-  if (!commands) return undefined;
-  const game = appData.currentGame;
-  const dataFolder = appData.gamesToGameFolderPaths[game]?.dataFolder ?? "";
-  const result = (await commands.flowsInspectOnnxPack({
-    ...request,
-    game,
-    dataFolder,
-    schemaPath: getSchemaFilePath(game),
-    userDataPath: app.getPath("userData"),
-    runtimePath: request.mode === "standalone" ? flowsNative.onnxRuntimePath() : undefined,
-  })) as Awaited<ReturnType<OnnxInspector>>;
+  if (!getNativeBinding()) return undefined;
+  const json = await createMainCommands().appInspectManualFlowOnnx({
+    requestJson: JSON.stringify(request),
+    onnxRuntimePath: request.mode === "standalone" ? (flowsNative.onnxRuntimePath() ?? null) : null,
+  });
+  const result = JSON.parse(json) as Awaited<ReturnType<OnnxInspector>>;
   // Use the same Node ICU collation as the TypeScript inspector, including non-ASCII labels.
   const byLabel = (first: { label: string }, second: { label: string }) => first.label.localeCompare(second.label);
   result.bindingCandidates?.columns.sort(byLabel);

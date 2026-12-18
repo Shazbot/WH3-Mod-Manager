@@ -150,7 +150,7 @@ impl AppState {
         inner.facts.as_ref().map(|facts| facts.user_data_dir.as_str()).ok_or_else(|| "The app state is not initialised".to_owned())
     }
 
-    fn index_request_of(&self, inner: &Inner) -> Result<IndexRequest, String> {
+    pub(crate) fn index_request_of(&self, inner: &Inner) -> Result<IndexRequest, String> {
         let game = game_of(inner);
         let data_folder = folder_of(inner, &game);
         let pack_names = inner.all_vanilla_pack_names.clone();

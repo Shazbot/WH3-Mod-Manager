@@ -14,7 +14,7 @@ use whmm_core::pack::PackGame;
 use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::error::CommandError;
-use crate::events::BackendEvent;
+use crate::events::{BackendEvent, WindowTarget};
 use crate::registry::Command;
 
 #[derive(Debug, Clone, Default, Deserialize, specta::Type)]
@@ -100,6 +100,7 @@ pub(crate) fn load_schema(path: &str) -> Result<Arc<Schema>, CommandError> {
 struct ProgressReporter {
     ctx: CommandContext,
     state: Mutex<(Option<Instant>, Option<CheckType>)>,
+    window_progress: bool,
 }
 
 impl Report for ProgressReporter {
@@ -115,14 +116,22 @@ impl Report for ProgressReporter {
             }
             *state = (Some(now), Some(kind));
         }
-        self.ctx.emit(&CompatProgress {
+        if self.ctx.is_cancelled() { return; }
+        let progress = CompatProgress {
             request_id: self.ctx.request_id().map(str::to_string),
             current_index: current_index as u32,
             max_index: max_index as u32,
             first_pack_name: first.to_string(),
             second_pack_name: second.to_string(),
             kind,
-        });
+        };
+        if self.window_progress {
+            let payload = serde_json::json!({"currentIndex": progress.current_index, "maxIndex": progress.max_index,
+                "firstPackName": progress.first_pack_name, "secondPackName": progress.second_pack_name, "type": progress.kind});
+            self.ctx.backend().shared.sink.emit_window(WindowTarget::Main, "setPackCollisionsCheckProgress", payload.to_string());
+        } else {
+            self.ctx.emit(&progress);
+        }
     }
 
     fn cancelled(&self) -> bool {
@@ -133,6 +142,10 @@ impl Report for ProgressReporter {
 /// Runs the mod compat check over real packs, including DB table reference resolution. Events: `compat_progress`.
 #[specta::specta]
 pub async fn compat_check(ctx: CommandContext, args: CompatCheckArgs) -> Result<PackCollisions, CommandError> {
+    run_compat_check(ctx, args, false).await
+}
+
+pub(crate) async fn run_compat_check(ctx: CommandContext, args: CompatCheckArgs, window_progress: bool) -> Result<PackCollisions, CommandError> {
     let game = PackGame::from_id(&args.game)
         .ok_or_else(|| CommandError::invalid_args(format!("Unknown game {}", args.game)))?;
     let schema_path =
@@ -152,7 +165,7 @@ pub async fn compat_check(ctx: CommandContext, args: CompatCheckArgs) -> Result<
                 analysis_cache_path: args.analysis_cache_path,
                 app_version: args.app_version,
             };
-            let reporter = ProgressReporter { ctx, state: Mutex::new((None, None)) };
+            let reporter = ProgressReporter { ctx, state: Mutex::new((None, None)), window_progress };
             whmm_compat::run(&input, &reporter).map_err(|e| match e {
                 CompatError::Cancelled => CommandError::cancelled(),
                 CompatError::Failed(message) => CommandError::internal(message),

@@ -301,6 +301,31 @@ impl Backend {
         CatchPanic { fut }.await
     }
 
+    /// Runs one plain command under an already-registered context (same cancel token, request id and events), without
+    /// registering the request id a second time.
+    pub(crate) async fn call_in(
+        &self,
+        ctx: &CommandContext,
+        name: &str,
+        args_json: &str,
+    ) -> Result<String, CommandError> {
+        let command = self
+            .shared
+            .commands
+            .get(name)
+            .ok_or_else(|| CommandError::unknown_command(name))?;
+        let Invoke::Plain(invoke) = &command.invoke else {
+            return Err(CommandError::invalid_args(format!(
+                "Command '{name}' takes buffers: call it with commandWithBuffers."
+            )));
+        };
+        let fut = std::panic::catch_unwind(AssertUnwindSafe(|| {
+            invoke(ctx.clone(), args_json.to_string())
+        }))
+        .map_err(|p| CommandError::internal(panic_message(p.as_ref())))?;
+        CatchPanic { fut }.await
+    }
+
     /// Runs one buffer command: `buffers` are the byte attachments the args refer to as `{"$buffer": i}` (owned copies:
     /// the caller copies them out of JavaScript before the call), and the result carries the buffers the command
     /// returns. A plain command is `INVALID_ARGS` here: use [`Backend::call`].

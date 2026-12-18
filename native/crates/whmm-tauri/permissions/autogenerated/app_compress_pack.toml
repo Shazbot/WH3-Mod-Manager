@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-compress-pack"
+description = "Enables the app_compress_pack command without any pre-configured scope."
+commands.allow = ["app_compress_pack"]
+
+[[permission]]
+identifier = "deny-app-compress-pack"
+description = "Denies the app_compress_pack command without any pre-configured scope."
+commands.deny = ["app_compress_pack"]

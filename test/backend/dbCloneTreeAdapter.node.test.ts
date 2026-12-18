@@ -8,6 +8,7 @@ import { writableAppData } from "../helpers/writableAppData";
 
 const h = vi.hoisted(() => ({
   command: vi.fn<(name: string, args: string, id: string | null) => Promise<string>>(),
+  hostEnabled: false,
   index: vi.fn<() => Promise<string | null | undefined>>(),
   schemaPath: vi.fn<(game: string) => string>(),
 }));
@@ -16,7 +17,10 @@ vi.mock("../../src/backend/native", () => ({
   createNativeBackend: () => ({
     command: (name: string, args: string, id?: string | null) => h.command(name, args, id ?? null),
     cancel: () => undefined,
-    commandNames: () => ["db_clone_tree", "db_clone_indirect_refs"],
+    commandNames: () =>
+      h.hostEnabled
+        ? ["app_db_clone_capture", "app_db_clone_tree", "app_db_clone_indirect_refs"]
+        : ["db_clone_tree", "db_clone_indirect_refs"],
   }),
   logToConsole: () => undefined,
 }));
@@ -69,12 +73,17 @@ const build = (
   selected: IViewerTreeNodeWithData[] = [],
   existing?: IViewerTreeNodeWithData,
 ) => buildDBReferenceTree("C:\\mods\\a.pack", selection(), target, refs, selected, existing);
-const treeArgs = (call = 0) => JSON.parse(h.command.mock.calls[call][1]) as DbCloneTreeArgs;
+const treeArgs = (call = 0) => {
+  const [name, json] = h.command.mock.calls[call];
+  const outer = JSON.parse(json);
+  return JSON.parse(name === "app_db_clone_tree" ? outer.argsJson : json) as DbCloneTreeArgs;
+};
 const reply = (nodes: DbCloneTreeWireNode[] | null) => JSON.stringify(nodes);
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 5));
 
 beforeEach(() => {
   h.command.mockReset().mockResolvedValue(reply([wire("key", null), wire("a", 0)]));
+  h.hostEnabled = false;
   h.index.mockReset().mockResolvedValue(undefined);
   h.schemaPath.mockReset().mockImplementation((game) => `C:\\schema-${game}.zst`);
   writableAppData().currentGame = "wh3";
@@ -333,5 +342,36 @@ describe("serialized builds", () => {
     expect(await failed).toBe("boom");
     expect(await next).toBeDefined();
     expect(h.command).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("shared AppState host", () => {
+  it("captures the game before a queued host tree call and preserves that snapshot", async () => {
+    h.hostEnabled = true;
+    let releaseFirst!: () => void;
+    const captures: string[] = [];
+    h.command.mockImplementation(async (name, json) => {
+      if (name === "app_db_clone_capture") {
+        const capture = JSON.stringify({ game: appData.currentGame });
+        return JSON.stringify(capture);
+      }
+      if (name !== "app_db_clone_tree") throw new Error(`unexpected command ${name}`);
+      const request = JSON.parse(json) as { captureJson: string };
+      captures.push(request.captureJson);
+      if (captures.length === 1)
+        return new Promise<string>((resolve) => (releaseFirst = () => resolve(JSON.stringify(reply(null)))));
+      return JSON.stringify(reply(null));
+    });
+
+    const first = buildDBReferenceTree("p1", selection(), { row: 0, col: 0 }, [], []);
+    await vi.waitFor(() => expect(h.command.mock.calls.some(([name]) => name === "app_db_clone_tree")).toBe(true));
+    const second = buildDBReferenceTree("p2", selection(), { row: 0, col: 0 }, [], []);
+    await vi.waitFor(() => expect(captures).toHaveLength(1));
+    writableAppData().currentGame = "rome2";
+    releaseFirst();
+    await Promise.all([first, second]);
+
+    expect(captures).toEqual([JSON.stringify({ game: "wh3" }), JSON.stringify({ game: "wh3" })]);
+    expect(h.index).not.toHaveBeenCalled();
   });
 });

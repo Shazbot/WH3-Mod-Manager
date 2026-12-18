@@ -88,11 +88,49 @@ const verifyWindowShell = async (platform: string) => {
 };
 
 const smokeInfo = commands.appInfo().catch(() => undefined);
+
+const verifyT5 = async (onnxPack: string, platform: string) => {
+  const api = window.api;
+  if (!api) throw new Error("Missing app API");
+  if (platform === "windows") {
+    const inspection = await api.inspectOnnxFlowPack({
+      packPath: onnxPack,
+      mode: "standalone",
+      rootTableName: "land_units_tables",
+      standaloneModelPath: "onnx_models/land_units__hit_points.onnx",
+    });
+    if (!inspection.success || !inspection.outputs?.length)
+      throw new Error(inspection.error ?? "ONNX inspection found no outputs");
+  }
+  const graph = await api.executeNodeGraph({ nodes: [], connections: [] });
+  if (graph.error !== "No starting nodes found in the graph")
+    throw new Error(graph.error ?? "Manual flow answered unexpectedly");
+  const packPath = onnxPack.replace(/\.pack$/i, "-flows.pack");
+  const saved = await api.saveFlowToPack(packPath, "smoke", '{"name":"whmm-smoke-flow"}');
+  if (!saved.success) throw new Error(saved.error ?? "Flow pack save failed");
+  const flows = await api.getFlowFilesFromPack(packPath);
+  if (!flows.flowFiles?.some((file) => file.content.includes("whmm-smoke-flow")))
+    throw new Error("Saved flow could not be reopened");
+  const existing = await api.saveFlowToPack(packPath, "SMOKE", "{}", false);
+  if (!existing.alreadyExists) throw new Error("Flow overwrite was not refused");
+  const search = await api.runGlobalSearch({
+    searchId: "tauri-smoke",
+    query: "whmm-smoke-flow",
+    caseSensitive: true,
+    regex: false,
+    kinds: { db: false, loc: false, text: true, rigidModel: false },
+    sources: [{ kind: "pack", path: packPath }],
+  });
+  if (!search.success || search.counts.text !== 1)
+    throw new Error(search.error ?? "Global Search could not find the saved flow");
+};
+
 let smokeStarted = false;
 const startSmoke = async () => {
   const info = await smokeInfo;
   if (smokeStarted || !info?.smoke || !window.location.pathname.includes("/main_window")) return;
   smokeStarted = true;
+  const smokeOnnxPack = info.smokeOnnxPack;
   const pong = new Promise<void>((resolve) => {
     const off = subscribeBackendEvents((name) => {
       if (name === "smoke_pong") {
@@ -111,6 +149,7 @@ const startSmoke = async () => {
     handshakeEvents: () => [...handshakeEvents],
     pathname: window.location.pathname,
     verifyShell: () => verifyWindowShell(info.platform),
+    ...(smokeOnnxPack ? { verifyT5: () => verifyT5(smokeOnnxPack, info.platform) } : {}),
     settle: () => new Promise((resolve) => setTimeout(resolve, 1500)),
   });
 };
@@ -137,6 +176,21 @@ window.api = createTauriApi(
     onUnavailable,
     listenChannel,
     listenersReady,
+    onWindowCloseRequested: (callback) => {
+      let off: (() => void) | undefined;
+      let disposed = false;
+      void getCurrentWindow()
+        .onCloseRequested(() => callback())
+        .then((unlisten) => {
+          if (disposed) unlisten();
+          else off = unlisten;
+        })
+        .catch((error) => errors.push(`close listener: ${String(error)}`));
+      return () => {
+        disposed = true;
+        off?.();
+      };
+    },
     commands,
     onError: (message) => errors.push(message),
   },

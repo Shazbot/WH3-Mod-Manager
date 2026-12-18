@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-inspect-manual-flow-onnx"
+description = "Enables the app_inspect_manual_flow_onnx command without any pre-configured scope."
+commands.allow = ["app_inspect_manual_flow_onnx"]
+
+[[permission]]
+identifier = "deny-app-inspect-manual-flow-onnx"
+description = "Denies the app_inspect_manual_flow_onnx command without any pre-configured scope."
+commands.deny = ["app_inspect_manual_flow_onnx"]

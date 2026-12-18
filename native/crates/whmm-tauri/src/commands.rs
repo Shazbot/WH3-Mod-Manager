@@ -25,6 +25,9 @@ pub struct AppInfo {
     pub platform: String,
     /// True when the process was started with `WHMM_TAURI_SMOKE` (the shim then reports to `smoke_report`).
     pub smoke: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub smoke_onnx_pack: Option<String>,
 }
 
 #[tauri::command]
@@ -35,6 +38,7 @@ pub fn app_info(app: AppHandle, smoke: State<'_, std::sync::Arc<SmokeState>>) ->
         is_dev: tauri::is_dev(),
         platform: std::env::consts::OS.to_string(),
         smoke: smoke.enabled(),
+        smoke_onnx_pack: smoke.enabled().then(|| std::env::var("WHMM_TAURI_SMOKE_ONNX_PACK").ok()).flatten(),
     }
 }
 
@@ -739,6 +743,28 @@ pub async fn app_viewer_search_vanilla_pack_files(
     Ok(member_answer(result.to_string()))
 }
 
+/// Search the configured pack sources for the requesting window.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_run_desktop_search(backend: Backends<'_>, window: WebviewWindow, request_json: String) -> MemberAnswer {
+    Ok(member_answer(backend.app().run_desktop_search(&request_json, window.label() == "viewer").await))
+}
+
+/// Cancel the requesting window's search.
+#[tauri::command]
+#[specta::specta]
+pub fn app_cancel_desktop_search(backend: Backends<'_>, window: WebviewWindow) {
+    backend.app().cancel_desktop_search(window.label() == "viewer");
+}
+
+/// Check the requested mods and emit the main-window compatibility result.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_check_compatibility(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> Result<(), String> {
+    backend.app().check_compatibility(mods).await;
+    Ok(())
+}
+
 /// Stream-search raw pack files in input order; the shim routes the result to the main window's legacy channel.
 #[tauri::command]
 #[specta::specta]
@@ -755,6 +781,35 @@ pub async fn app_search_inside_packs(
         .await
         .map_err(|error| error.message)?;
     Ok(member_answer(result))
+}
+
+fn staged_onnx_runtime() -> Option<String> {
+    let exe = std::env::current_exe().ok()?;
+    let path = exe.parent()?.join("onnxruntime.dll");
+    path.is_file().then(|| path.to_string_lossy().into_owned())
+}
+
+/// List, stage, or save flows and read flow templates using the shared pack registry.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_manual_flow_pack(backend: Backends<'_>, request_json: String) -> MemberAnswer {
+    backend.app().manual_flow_pack(&request_json).await.map(member_answer).map_err(|error| error.message)
+}
+
+/// Execute a graph in the editor and return its result and saved-file open requests.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_execute_manual_flow(backend: Backends<'_>, request_json: String, utc_offset_minutes: f64) -> MemberAnswer {
+    backend.app().execute_manual_flow(&request_json, utc_offset_minutes, staged_onnx_runtime()).await
+        .map(member_answer).map_err(|error| error.message)
+}
+
+/// Inspect ONNX models and bindings using the desktop runtime.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_inspect_manual_flow_onnx(backend: Backends<'_>, request_json: String) -> MemberAnswer {
+    backend.app().inspect_manual_flow_onnx(&request_json, staged_onnx_runtime()).await
+        .map(member_answer).map_err(|error| error.message)
 }
 
 /// Return Rust's cached default DB table versions for the configured current game's vanilla DB pack.
@@ -1412,6 +1467,66 @@ pub async fn app_extract_visuals_files_to_directory(
     ))
 }
 
+// ---- DB Clone (T5) ----
+
+/// Builds the DB Clone reference tree using the shared Rust engine.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_db_clone_tree(
+    backend: Backends<'_>,
+    args_json: String,
+) -> Result<String, String> {
+    backend.app().db_clone_tree(&args_json).await.map_err(|error| error.message)
+}
+
+/// Finds indirect DB Clone references using the shared Rust engine.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_db_clone_indirect_refs(
+    backend: Backends<'_>,
+    args_json: String,
+) -> Result<String, String> {
+    backend.app().db_clone_indirect_refs(&args_json).await.map_err(|error| error.message)
+}
+
+/// Executes DB Clone using dispatcher-scoped progress and cancellation.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_db_clone_execute(
+    backend: Backends<'_>,
+    args_json: String,
+    request_id: Option<String>,
+) -> Result<String, String> {
+    backend.app().db_clone_execute(&args_json, request_id.as_deref()).await.map_err(|error| error.message)
+}
+
+/// Cancels one in-flight DB Clone request.
+#[tauri::command]
+#[specta::specta]
+pub fn app_db_clone_cancel(backend: Backends<'_>, request_id: String) {
+    backend.cancel(&request_id);
+}
+
+// ---- Pack compression ----
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_compression_analysis(backend: Backends<'_>, args_json: String) -> Result<String, String> {
+    backend.app().compression_analysis_json(&args_json).await.map_err(|error| error.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_compress_pack(backend: Backends<'_>, args_json: String) -> Result<String, String> {
+    backend.app().compress_pack_json(&args_json).await.map_err(|error| error.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub fn app_cancel_compression_analysis(backend: Backends<'_>, request_id: String) {
+    backend.cancel(&request_id);
+}
+
 // ---- Buildings, Ancillaries and campaign map (T3d) ----
 
 /// `getBuildingsCatalog`.
@@ -1576,6 +1691,9 @@ pub struct SmokeReport {
     pub errors: Vec<String>,
     /// Start-up channels (`setIsDev`...) the window received after `sendApiExists`, in arrival order.
     pub handshake_events: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub t5_verified: Option<bool>,
 }
 
 /// Smoke only: makes the backend emit one `smoke_pong` event through the Tauri `EventSink`.
@@ -1615,6 +1733,7 @@ pub fn smoke_report(
     let ok = report.mounted
         && report.app_info_ok
         && report.pong_received
+        && report.errors.is_empty()
         && handshake_ok
         && report.pathname.contains("/main_window");
     let result = serde_json::json!({

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-manual-flow-pack"
+description = "Enables the app_manual_flow_pack command without any pre-configured scope."
+commands.allow = ["app_manual_flow_pack"]
+
+[[permission]]
+identifier = "deny-app-manual-flow-pack"
+description = "Denies the app_manual_flow_pack command without any pre-configured scope."
+commands.deny = ["app_manual_flow_pack"]

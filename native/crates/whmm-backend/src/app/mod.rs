@@ -3,6 +3,8 @@
 //! `app_*` backend commands and the synchronous napi functions of `whmm-node`.
 pub mod asset_url;
 pub mod commands;
+mod compatibility;
+mod compression;
 pub mod config;
 mod config_store;
 mod customizable;
@@ -13,9 +15,11 @@ pub mod game;
 mod game_logs;
 pub(crate) mod game_manifests;
 pub mod games;
+mod global_search;
 mod hooks;
 pub mod lang;
 pub mod log;
+mod manual_flow;
 mod map;
 pub(crate) mod mods;
 pub mod platform;
@@ -23,8 +27,8 @@ mod poll;
 mod readmods;
 mod saves;
 mod scan;
-mod text_files;
 pub mod state;
+mod text_files;
 mod watchers;
 
 #[cfg(test)]
@@ -47,14 +51,14 @@ use crate::error::CommandError;
 use crate::log_bridge::LogSink;
 pub use diagnostics::FilesComparison;
 pub use folders::{
-    find_steam_app_location, find_steam_install_path, steam_install_candidates, SteamAppLocation,
+    SteamAppLocation, find_steam_app_location, find_steam_install_path, steam_install_candidates,
 };
 pub use game_logs::{
     GameLogDone, GameLogListResult, GameLogOpenResult, GameLogSearchArgs, GameLogSearchMatch,
     GameLogSearchResult,
 };
 pub use readmods::ReadModArg;
-pub use state::{mirrored_field_names, AppStateDelta, PlatformFacts};
+pub use state::{AppStateDelta, PlatformFacts, mirrored_field_names};
 
 pub(crate) use state::AppState;
 
@@ -100,6 +104,135 @@ impl AppApi<'_> {
         state(self.backend)
     }
 
+    fn db_clone_capture_from_json(
+        &self,
+        capture_json: Option<&str>,
+    ) -> Result<crate::app::feature::FeatureCapture, CommandError> {
+        if let Some(text) = capture_json {
+            return serde_json::from_str(text).map_err(|error| invalid(error.to_string()));
+        }
+        self.state()
+            .capture_feature(&crate::app::feature::FeatureCaptureArgs {
+                feature: crate::app::feature::Feature::UnitViewer,
+                mods: Vec::new(),
+            })
+            .map_err(CommandError::internal)?
+            .ok_or_else(|| invalid("Set a data folder for the current game before using DB Clone."))
+    }
+
+    /// Captures the game, schema, pack catalogue, user-data path and index request in one AppState read.
+    pub fn db_clone_capture_json(&self) -> Result<String, CommandError> {
+        let capture = self.db_clone_capture_from_json(None)?;
+        serde_json::to_string(&capture).map_err(|error| CommandError::internal(error.to_string()))
+    }
+
+    /// Runs a DB Clone reference-tree query through the same command registry used by Electron.
+    pub async fn db_clone_tree(&self, args_json: &str) -> Result<String, CommandError> {
+        self.db_clone_tree_with_capture(args_json, None).await
+    }
+
+    pub async fn db_clone_tree_with_capture(
+        &self,
+        args_json: &str,
+        capture_json: Option<&str>,
+    ) -> Result<String, CommandError> {
+        let mut args: crate::db_clone::DbCloneTreeArgs =
+            serde_json::from_str(args_json).map_err(|error| invalid(error.to_string()))?;
+        let capture = self.db_clone_capture_from_json(capture_json)?;
+        let request = capture.request.clone();
+        args.game = capture.game.clone();
+        args.data_folder = Some(capture.data_folder.clone());
+        args.db_pack_name = crate::app::games::db_pack_name(&capture.game)
+            .unwrap_or("db.pack")
+            .to_owned();
+        args.vanilla_pack_index = self.resolve_vanilla_index(&request, true).await.arg;
+        args.schema_path = capture.schema_path;
+        let json = serde_json::to_string(&args).map_err(|error| invalid(error.to_string()))?;
+        self.backend.call("db_clone_tree", &json, None).await
+    }
+
+    /// Runs a DB Clone indirect-reference query through the shared engine.
+    pub async fn db_clone_indirect_refs(&self, args_json: &str) -> Result<String, CommandError> {
+        self.db_clone_indirect_refs_with_capture(args_json, None)
+            .await
+    }
+
+    pub async fn db_clone_indirect_refs_with_capture(
+        &self,
+        args_json: &str,
+        capture_json: Option<&str>,
+    ) -> Result<String, CommandError> {
+        let mut args: crate::db_clone::DbCloneIndirectRefsArgs =
+            serde_json::from_str(args_json).map_err(|error| invalid(error.to_string()))?;
+        let capture = self.db_clone_capture_from_json(capture_json)?;
+        let request = capture.request.clone();
+        args.game = capture.game.clone();
+        args.data_folder = Some(capture.data_folder.clone());
+        args.db_pack_name = crate::app::games::db_pack_name(&capture.game)
+            .unwrap_or("db.pack")
+            .to_owned();
+        args.vanilla_pack_index = self.resolve_vanilla_index(&request, true).await.arg;
+        args.schema_path = capture.schema_path;
+        let json = serde_json::to_string(&args).map_err(|error| invalid(error.to_string()))?;
+        self.backend
+            .call("db_clone_indirect_refs", &json, None)
+            .await
+    }
+
+    /// Runs a DB Clone execution with dispatcher-scoped cancellation and progress events.
+    pub async fn db_clone_execute(
+        &self,
+        args_json: &str,
+        request_id: Option<&str>,
+    ) -> Result<String, CommandError> {
+        self.db_clone_execute_with_capture(args_json, request_id, None, None)
+            .await
+    }
+
+    pub async fn db_clone_execute_with_capture(
+        &self,
+        args_json: &str,
+        request_id: Option<&str>,
+        capture_json: Option<&str>,
+        ctx: Option<&crate::backend::CommandContext>,
+    ) -> Result<String, CommandError> {
+        let mut args: crate::db_clone::DbCloneExecuteArgs =
+            serde_json::from_str(args_json).map_err(|error| invalid(error.to_string()))?;
+        let capture = self.db_clone_capture_from_json(capture_json)?;
+        let request = capture.request.clone();
+        args.game = capture.game.clone();
+        args.data_folder = Some(capture.data_folder.clone());
+        args.db_pack_name = crate::app::games::db_pack_name(&capture.game)
+            .unwrap_or("db.pack")
+            .to_owned();
+        let (index, loc_cache) = tokio::join!(
+            self.resolve_vanilla_index(&request, true),
+            self.db_clone_english_loc_cache_path(&capture),
+        );
+        args.vanilla_pack_index = index.arg;
+        args.vanilla_loc_cache_path = loc_cache;
+        args.schema_path = capture.schema_path;
+        let json = serde_json::to_string(&args).map_err(|error| invalid(error.to_string()))?;
+        let result = match ctx {
+            Some(ctx) => self.backend.call_in(ctx, "db_clone_execute", &json).await?,
+            None => self.backend.call("db_clone_execute", &json, request_id).await?,
+        };
+        if args.destination == crate::db_clone::DbCloneDestination::Pack {
+            if let Ok(outcome) = serde_json::from_str::<serde_json::Value>(&result) {
+                if outcome.get("status").and_then(serde_json::Value::as_str) == Some("done") {
+                    if let Some(path) = outcome
+                        .get("outputPackPath")
+                        .and_then(serde_json::Value::as_str)
+                    {
+                        self.note_programmatic_pack_write(path);
+                        self.forget_pack(path).await;
+                    }
+                }
+            }
+        }
+        Ok(result)
+    }
+
     /// Marks the viewer renderer ready and returns the tabs to replay after its listeners have registered.
     pub fn viewer_ready(&self) -> ViewerSessionSnapshot {
         let mut viewer = self
@@ -141,6 +274,7 @@ impl AppApi<'_> {
 
     /// A closed viewer starts a fresh session; a page reload must use `viewer_ready` instead.
     pub fn viewer_window_closed(&self) {
+        self.cancel_desktop_search(true);
         *self
             .state()
             .viewer

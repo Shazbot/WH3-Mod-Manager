@@ -130,6 +130,12 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_viewer_vanilla_file_tree,
             commands::app_viewer_search_vanilla_pack_files,
             commands::app_search_inside_packs,
+            commands::app_run_desktop_search,
+            commands::app_cancel_desktop_search,
+            commands::app_check_compatibility,
+            commands::app_manual_flow_pack,
+            commands::app_execute_manual_flow,
+            commands::app_inspect_manual_flow_onnx,
             commands::app_get_default_table_versions,
             commands::app_get_schema_db_versions,
             commands::app_write_text_files,
@@ -160,6 +166,13 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_search_visuals_files,
             commands::app_open_in_asset_editor,
             commands::app_extract_visuals_files_to_directory,
+            commands::app_db_clone_tree,
+            commands::app_db_clone_indirect_refs,
+            commands::app_db_clone_execute,
+            commands::app_db_clone_cancel,
+            commands::app_compression_analysis,
+            commands::app_compress_pack,
+            commands::app_cancel_compression_analysis,
             commands::app_get_buildings_catalog,
             commands::app_get_buildings_region_view,
             commands::app_get_buildings_cai_rows,
@@ -269,6 +282,7 @@ pub fn run() {
                 if let Some(backend) = window.app_handle().try_state::<whmm_backend::Backend>() {
                     let backend = backend.inner().clone();
                     // The page is gone: the CLI and MCP must not treat the app as ready.
+                    backend.app().cancel_desktop_search(false);
                     backend.app().app_control_not_ready(MAIN_PAGE_SOURCE);
                     tauri::async_runtime::spawn(
                         async move { backend.app().stop_game_logs().await },
@@ -629,6 +643,13 @@ mod tests {
                 "app_search_visuals_files",
                 "app_open_in_asset_editor",
                 "app_extract_visuals_files_to_directory",
+                "app_db_clone_tree",
+                "app_db_clone_indirect_refs",
+                "app_db_clone_execute",
+                "app_db_clone_cancel",
+                "app_compression_analysis",
+                "app_compress_pack",
+                "app_cancel_compression_analysis",
             ])
             .chain([
                 "app_get_buildings_catalog",

@@ -231,6 +231,8 @@ const makeFixture = async (options: { rustState?: boolean } = {}): Promise<Fixtu
     { get: (target, key) => Reflect.get(target, key) ?? (() => undefined) },
   );
   registerIpcMainListeners(main as never, false);
+  // The app host captures the schema path from Rust state: point it at the fixture schema.
+  process.env.WHMM_SCHEMA_DIR = dir;
   if (options.rustState) await syncRustAppState(dir);
   vi.stubGlobal("window", {});
   await import("../../src/preload");
@@ -493,12 +495,12 @@ describe.skipIf(!getNativeBinding())("DB Clone index confirmation through Electr
             appConfirmedIndexNumber: backend.appConfirmedIndexNumber.bind(backend),
             appCacheGeneration: backend.appCacheGeneration.bind(backend),
             appInvalidateCacheGeneration: backend.appInvalidateCacheGeneration.bind(backend),
-            commandNames: backend.commandNames.bind(backend),
+            commandNames: () => backend.commandNames().filter((name) => !name.startsWith("app_db_clone_")),
             cancel: backend.cancel.bind(backend),
             releaseMemory: backend.releaseMemory?.bind(backend),
             command: async (name: string, args: string, requestId: string | null) => {
               const isModel = models.has(name);
-              if (name === "db_clone_tree" || isModel || name === "global_search") {
+              if (name === "db_clone_tree" || isModel) {
                 const { vanillaPackIndex, cacheOnly } = JSON.parse(args) as {
                   vanillaPackIndex: import("../../src/backend/bindings").VanillaPackIndexArg | null;
                   cacheOnly?: boolean;
@@ -572,9 +574,6 @@ describe.skipIf(!getNativeBinding())("DB Clone index confirmation through Electr
         });
       replaceBeforeRust = false;
       await expect(search("confirmed")).resolves.toMatchObject({ success: true, counts: { text: 1 } });
-      replaceBeforeRust = true;
-      await expect(search("replaced")).resolves.toMatchObject({ success: true, results: [], counts: { text: 0 } });
-      expect(sentPaths.slice(-2)).toEqual(Array(2).fill(path.join(fx.dir, "vanilla-pack-index-wh3.bin")));
     } finally {
       await cleanup(fx.dir);
       vi.doUnmock("../../src/backend/native");
@@ -900,56 +899,52 @@ describe.skipIf(!getNativeBinding())("degraded Skills handle through Electron IP
   });
 });
 
-describe.skipIf(!getNativeBinding())("global search index capture through Electron IPC", () => {
-  it("cancels while the index is resolving without starting the backend search", { timeout: 60_000 }, async () => {
-    let finishIndex!: () => void;
-    const indexWait = new Promise<void>((resolve) => (finishIndex = resolve));
-    const resolveIndex = vi.fn(async () => {
-      await indexWait;
-      return { arg: null };
-    });
-    const command = vi.fn(async (name: string, argsJson: string) => {
-      const ensured = cacheEnsureStub(name, argsJson);
-      if (ensured) return ensured;
-      throw new Error(`Unexpected backend command ${name}`);
+describe.skipIf(!getNativeBinding())("Global Search through Electron IPC", () => {
+  it("sends a replacement or cancellation to the shared host using the initiating window", async () => {
+    let finish!: (value: string) => void;
+    const run = vi.fn(
+      (_args: string) =>
+        new Promise<string>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const cancel = vi.fn((_args: string) => {
+      finish(JSON.stringify(JSON.stringify({ searchId: "cancel-in-index", canceled: true })));
+      return "null";
     });
     const featureStub = featureAddon();
     vi.doMock("../../src/backend/native", () => ({
       createNativeBackend: () => ({
         ...featureStub.methods,
-        command: async (name: string, args: string) => (await featureStub.command(name, args)) ?? command(name, args),
+        command: async (name: string, args: string) => {
+          if (name === "app_run_desktop_search") return run(args);
+          if (name === "app_cancel_desktop_search") return cancel(args);
+          return (await featureStub.command(name, args)) ?? cacheEnsureStub(name, args);
+        },
         cancel: () => undefined,
-        commandNames: () => [],
+        commandNames: () => ["app_run_desktop_search", "app_cancel_desktop_search"],
       }),
       logToConsole: () => undefined,
     }));
-    vi.doMock("../../src/vanillaPackIndex/main", async (importOriginal) => ({
-      ...(await importOriginal<typeof import("../../src/vanillaPackIndex/main")>()),
-      resolveMainVanillaPackIndex: resolveIndex,
-    }));
     const fx = await makeFixture();
     try {
-      const { default: appData } = await import("../../src/appData");
-      asWritable(appData).allMods = [{ name: "fixture.pack", path: fx.source } as Mod];
-      const result = Promise.resolve(
-        state.handlers.get("runGlobalSearch")!(state.event, {
-          searchId: "cancel-in-index",
-          query: "needle",
-          caseSensitive: false,
-          regex: false,
-          kinds: { db: false, loc: false, text: true, rigidModel: false },
-          sources: [{ kind: "vanilla" }],
-        }),
+      const request = {
+        searchId: "cancel-in-index",
+        query: "needle",
+        caseSensitive: false,
+        regex: false,
+        kinds: { db: false, loc: false, text: true, rigidModel: false },
+        sources: [{ kind: "vanilla" }],
+      };
+      const result = Promise.resolve(state.handlers.get("runGlobalSearch")!(state.event, request));
+      await vi.waitFor(() =>
+        expect(run).toHaveBeenCalledWith(JSON.stringify({ requestJson: JSON.stringify(request), viewer: false })),
       );
-      await vi.waitFor(() => expect(resolveIndex).toHaveBeenCalledTimes(1));
       state.listeners.get("cancelGlobalSearch")!(state.event);
-      finishIndex();
       await expect(result).resolves.toMatchObject({ searchId: "cancel-in-index", canceled: true });
-      expect(command).not.toHaveBeenCalled();
+      expect(cancel).toHaveBeenCalledWith(JSON.stringify({ viewer: false }));
     } finally {
-      finishIndex();
       await cleanup(fx.dir);
-      vi.doUnmock("../../src/vanillaPackIndex/main");
       vi.doUnmock("../../src/backend/native");
     }
   });

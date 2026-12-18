@@ -194,6 +194,8 @@ pub(crate) struct AppState {
     pub(crate) game_logs: super::game_logs::GameLogHost,
     /// The customizable mods map the renderer shows.
     pub(crate) customizable: super::customizable::CustomizableOwner,
+    pub(crate) compatibility: super::compatibility::CompatibilityOwner,
+    pub(crate) global_search: super::global_search::SearchOwner,
     /// What the main window learned of the packs `readMods` read.
     pub(crate) analysis: super::readmods::PackAnalysis,
     /// The feature inputs layer: request generations, index confirmations, the cache generation (T3a).
@@ -320,6 +322,8 @@ impl AppState {
             saves: super::saves::SavesOwner::new(),
             game_logs: Default::default(),
             customizable: Default::default(),
+            compatibility: Default::default(),
+            global_search: Default::default(),
             analysis: Default::default(),
             feature: Default::default(),
             esf_requests: Default::default(),

@@ -210,6 +210,8 @@ const makeFixture = async (options: { withLoc?: boolean } = {}): Promise<Fixture
     customModFolders: [],
     modSourceOrder: ["data", "workshop"],
   };
+  // The app host captures the schema path from Rust state: point it at the fixture schema.
+  process.env.WHMM_SCHEMA_DIR = dir;
   await syncRustAppState(dir);
   const main = new Proxy(
     { webContents: state.webContents, isDestroyed: () => false },

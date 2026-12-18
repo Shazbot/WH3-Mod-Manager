@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-execute-manual-flow"
+description = "Enables the app_execute_manual_flow command without any pre-configured scope."
+commands.allow = ["app_execute_manual_flow"]
+
+[[permission]]
+identifier = "deny-app-execute-manual-flow"
+description = "Denies the app_execute_manual_flow command without any pre-configured scope."
+commands.deny = ["app_execute_manual_flow"]

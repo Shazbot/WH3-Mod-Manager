@@ -390,6 +390,12 @@ impl PackRegistry {
         Ok(state.staging.clone())
     }
 
+    pub(crate) fn has_staged_upserts(&self, path: &str) -> bool {
+        self.find_slot(path).ok().flatten().is_some_and(|slot| {
+            slot.lock().is_ok_and(|state| !state.staging.upserts.is_empty())
+        })
+    }
+
     /// The open pack for this path, reopened when its file stamp or game changes.
     pub(crate) fn open(&self, path: &str, game: PackGame) -> Result<Arc<OpenPack>, CommandError> {
         self.open_slot(path, game, &self.slot(path)?)
@@ -1312,6 +1318,38 @@ pub(crate) async fn files_list(
             Ok(backend.shared.packs.open(&path, game)?.names())
         })
         .await?
+}
+
+fn is_flow_entry(name: &str) -> bool {
+    name.trim().replace('/', "\\").to_ascii_lowercase().starts_with("whmmflows\\")
+}
+
+/// List effective flow entries, retaining disk order followed by pending upserts.
+pub(crate) fn read_flow_entries(
+    registry: &PackRegistry,
+    path: &str,
+    game: PackGame,
+    read_disk: bool,
+    read_content: bool,
+) -> Result<Vec<(String, Option<String>)>, CommandError> {
+    let staging = registry.staging(path)?;
+    let pending = staging.upserts.iter().filter(|file| is_flow_entry(&file.name));
+    let overridden: std::collections::HashSet<_> = staging.deleted.iter().chain(pending.clone().map(|file| &file.name))
+        .map(|name| normalize_pack_file_path_key(name)).collect();
+    let mut flows = Vec::new();
+    let disk = read_disk && !path.starts_with("memory://");
+    let reader = if disk { Some(registry.open(path, game)?) } else { None };
+    if let Some(reader) = reader {
+        for (index, entry) in reader.sorted().filter(|(_, file)| is_flow_entry(&file.name) && !overridden.contains(&normalize_pack_file_path_key(&file.name))) {
+            let content = if read_content {
+                let bytes = reader.payload(index).map_err(CommandError::internal)?;
+                Some(String::from_utf8_lossy(&bytes).into_owned())
+            } else { None };
+            flows.push((entry.name.clone(), content));
+        }
+    }
+    flows.extend(pending.map(|file| (file.name.clone(), read_content.then(|| String::from_utf8_lossy(&file.bytes).into_owned()))));
+    Ok(flows)
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]

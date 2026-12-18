@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
+use super::AppApi;
 use super::capture::FeatureCapture;
 use super::confirm::{compute_vanilla_pack_paths, IndexResolution};
 use super::tables;
@@ -226,6 +227,36 @@ impl AppState {
             },
             confirmation: resolved.and_then(|resolution| resolution.confirmation),
         })
+    }
+}
+
+impl AppApi<'_> {
+    /// Gets the English vanilla localisation cache used by DB Clone from the same captured pack catalogue as its
+    /// schema and index request. This mirrors `getVanillaLocCache([dataFolder/local_en.pack])` while using the app's
+    /// cache generation and confirmation rules.
+    pub(crate) async fn db_clone_english_loc_cache_path(
+        &self,
+        capture: &FeatureCapture,
+    ) -> Option<String> {
+        if self.state().current_game() != capture.game {
+            return None;
+        }
+        let pack_paths = vec![node_join(&[&capture.data_folder, "local_en.pack"])];
+        let result = self
+            .state()
+            .ensure_loc_cache(
+                &RealOps {
+                    backend: self.backend.clone(),
+                    token: None,
+                },
+                &capture.game,
+                pack_paths,
+                LocFileOrder::Gui,
+                &capture.user_data_path,
+            )
+            .await
+            .ok()?;
+        confirmed_loc(&result).filter(|_| self.state().current_game() == capture.game)
     }
 }
 

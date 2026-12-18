@@ -6,7 +6,7 @@ import type { InvokeOptions } from "@tauri-apps/api/core";
 
 /** Commands */
 export const commands = {
-	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("app_info", undefined, options),
+	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo_Serialize>("app_info", undefined, options),
 	/**
 	 *  `sendApiExists`: the main renderer's listeners exist; sends the start-up facts and starts the game poll. Async so
 	 *  it runs on the tokio runtime (the poll task is spawned there, a sync command would run on the main thread).
@@ -104,6 +104,18 @@ export const commands = {
 	appViewerSearchVanillaPackFiles: (path: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_search_vanilla_pack_files", { path, query }, options),
 	/**  Stream-search raw pack files in input order; the shim routes the result to the main window's legacy channel. */
 	appSearchInsidePacks: (searchTerm: string, packPathsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_search_inside_packs", { searchTerm, packPathsJson }, options),
+	/**  Search the configured pack sources for the requesting window. */
+	appRunDesktopSearch: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_run_desktop_search", { requestJson }, options),
+	/**  Cancel the requesting window's search. */
+	appCancelDesktopSearch: (options?: InvokeOptions) => __TAURI_INVOKE<void>("app_cancel_desktop_search", undefined, options),
+	/**  Check the requested mods and emit the main-window compatibility result. */
+	appCheckCompatibility: (mods: ModArg_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<null>("app_check_compatibility", { mods }, options),
+	/**  List, stage, or save flows and read flow templates using the shared pack registry. */
+	appManualFlowPack: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_manual_flow_pack", { requestJson }, options),
+	/**  Execute a graph in the editor and return its result and saved-file open requests. */
+	appExecuteManualFlow: (requestJson: string, utcOffsetMinutes: number | null, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_execute_manual_flow", { requestJson, utcOffsetMinutes }, options),
+	/**  Inspect ONNX models and bindings using the desktop runtime. */
+	appInspectManualFlowOnnx: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_inspect_manual_flow_onnx", { requestJson }, options),
 	/**  Return Rust's cached default DB table versions for the configured current game's vanilla DB pack. */
 	appGetDefaultTableVersions: (options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_default_table_versions", undefined, options),
 	/**  Return the current game's ordered schema versions using the shared Rust schema service. */
@@ -164,6 +176,17 @@ export const commands = {
 	appOpenInAssetEditor: (sessionId: string, packInternalPath: string, mode: string, preferredPackPath: string | null, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_open_in_asset_editor", { sessionId, packInternalPath, mode, preferredPackPath }, options),
 	/**  `extractVisualsFilesToDirectory` (the folder was picked by `selectDirectory`). */
 	appExtractVisualsFilesToDirectory: (args: ExtractArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_extract_visuals_files_to_directory", { args }, options),
+	/**  Builds the DB Clone reference tree using the shared Rust engine. */
+	appDbCloneTree: (argsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_db_clone_tree", { argsJson }, options),
+	/**  Finds indirect DB Clone references using the shared Rust engine. */
+	appDbCloneIndirectRefs: (argsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_db_clone_indirect_refs", { argsJson }, options),
+	/**  Executes DB Clone using dispatcher-scoped progress and cancellation. */
+	appDbCloneExecute: (argsJson: string, requestId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_db_clone_execute", { argsJson, requestId }, options),
+	/**  Cancels one in-flight DB Clone request. */
+	appDbCloneCancel: (requestId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("app_db_clone_cancel", { requestId }, options),
+	appCompressionAnalysis: (argsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_compression_analysis", { argsJson }, options),
+	appCompressPack: (argsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_compress_pack", { argsJson }, options),
+	appCancelCompressionAnalysis: (requestId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("app_cancel_compression_analysis", { requestId }, options),
 	/**  `getBuildingsCatalog`. */
 	appGetBuildingsCatalog: (args: AppBuildingsCatalogArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_buildings_catalog", { args }, options),
 	/**  `getBuildingsRegionView`. */
@@ -185,7 +208,7 @@ export const commands = {
 	/**  Smoke only: makes the backend emit one `smoke_pong` event through the Tauri `EventSink`. */
 	smokePing: (options?: InvokeOptions) => __TAURI_INVOKE<null>("smoke_ping", undefined, options),
 	/**  Smoke only: writes the result file and exits (0 when the report shows every step done). */
-	smokeReport: (report: SmokeReport, options?: InvokeOptions) => __TAURI_INVOKE<null>("smoke_report", { report }, options),
+	smokeReport: (report: SmokeReport_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("smoke_report", { report }, options),
 };
 
 /* Types */
@@ -279,12 +302,24 @@ export type AppBuildingsRegionArgs_Serialize = {
 	pendingRows?: { [key in string]: BuildingsPendingRow_Serialize[] } | null,
 };
 
-export type AppInfo = {
+export type AppInfo = AppInfo_Serialize | AppInfo_Deserialize;
+
+export type AppInfo_Deserialize = {
 	version: string,
 	isDev: boolean,
 	platform: string,
 	/**  True when the process was started with `WHMM_TAURI_SMOKE` (the shim then reports to `smoke_report`). */
 	smoke: boolean,
+	smokeOnnxPack?: string | null,
+};
+
+export type AppInfo_Serialize = {
+	version: string,
+	isDev: boolean,
+	platform: string,
+	/**  True when the process was started with `WHMM_TAURI_SMOKE` (the shim then reports to `smoke_report`). */
+	smoke: boolean,
+	smokeOnnxPack?: string,
 };
 
 /**  One pending row (`BuildingsNewRow` without its table and group). */
@@ -551,7 +586,10 @@ export type ReadModArg_Serialize = {
 export type RendererLogLevel = "error" | "warn" | "info" | "verbose" | "debug" | "silly";
 
 /**  What the main window's shim reports once it has mounted, called `app_info` and received the pong. */
-export type SmokeReport = {
+export type SmokeReport = SmokeReport_Serialize | SmokeReport_Deserialize;
+
+/**  What the main window's shim reports once it has mounted, called `app_info` and received the pong. */
+export type SmokeReport_Deserialize = {
 	pathname: string,
 	mounted: boolean,
 	appInfoOk: boolean,
@@ -561,6 +599,21 @@ export type SmokeReport = {
 	errors: string[],
 	/**  Start-up channels (`setIsDev`...) the window received after `sendApiExists`, in arrival order. */
 	handshakeEvents: string[],
+	t5Verified?: boolean | null,
+};
+
+/**  What the main window's shim reports once it has mounted, called `app_info` and received the pong. */
+export type SmokeReport_Serialize = {
+	pathname: string,
+	mounted: boolean,
+	appInfoOk: boolean,
+	pongReceived: boolean,
+	/**  Distinct `window.api` members that were called and are not available yet. */
+	unavailableMembers: string[],
+	errors: string[],
+	/**  Start-up channels (`setIsDev`...) the window received after `sendApiExists`, in arrival order. */
+	handshakeEvents: string[],
+	t5Verified?: boolean,
 };
 
 /**  Process-wide viewer state shared by the Electron and Tauri shell adapters. */

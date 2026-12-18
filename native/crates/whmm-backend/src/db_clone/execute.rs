@@ -39,7 +39,7 @@ use crate::vanilla_pack_cache::VanillaPackIndexArg;
 
 /// One node of the clone tree. The tree is sent as a flat pre-order list (every parent before its children), because
 /// a nested tree can be thousands of levels deep and JSON parsers stop at a fixed depth.
-#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DbCloneTreeNode {
     #[specta(type = String)]
@@ -55,7 +55,7 @@ pub struct DbCloneTreeNode {
 }
 
 /// An entry of `nodeNameToRef`: the node under the name that was looked up, without children.
-#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DbCloneSelectedNode {
     /// The key in `nodeNameToRef` (the node's own name is `name`).
@@ -70,14 +70,14 @@ pub struct DbCloneSelectedNode {
     pub is_indirect_ref: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "lowercase")]
 pub enum DbCloneDestination {
     Pack,
     Memory,
 }
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct DbCloneExecuteArgs {
     pub pack_path: String,

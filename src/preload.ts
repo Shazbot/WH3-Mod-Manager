@@ -617,7 +617,7 @@ const api = {
     existingRefs: DBCell[],
     selectedNodesByName: IViewerTreeNodeWithData[],
     existingTree?: IViewerTreeNodeWithData,
-  ): Promise<IViewerTreeNodeWithData> =>
+  ): Promise<IViewerTreeNodeWithData | undefined> =>
     ipcRenderer.invoke(
       "buildDBReferenceTree",
       packPath,

@@ -21,6 +21,22 @@ import type { commands as generatedCommands } from "./tauriBindings";
 import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "../gameLogIpc";
 import { hasParentSegment, normalizePackFilePath, normalizePackFilePathKey } from "../utility/packFilePathUtils";
 import { getPackedFileMimeType, getPackedFileViewerKind } from "../utility/packFileViewing";
+import { describeDBCloneSaveError } from "../utility/dbCloneSave";
+import {
+  buildDbCloneIndirectArgs,
+  buildDbCloneExecuteArgs,
+  buildDbCloneTreeArgs,
+  flattenExistingDBCloneTree,
+  rebuildDBCloneIndirectNodes,
+  rebuildDBCloneTree,
+  rebuildDbCloneGeneratedFiles,
+} from "../dbCloneTreeWire";
+import type { DbCloneExecuteResult, DbCloneProgress, DbCloneTreeArgs, DbCloneIndirectRefsArgs, DbCloneTreeWireNode } from "../backend/bindings";
+import { createCompressionAnalysisEventListener } from "../backend/compressionAnalysis";
+import type { CompressionAnalysisProgress, CompressionAnalysisResult, CompressionAnalysisStartResponse, CompressPackRequest, CompressPackResponse } from "../compressionAnalysis/types";
+import { orderFlowPackCatalog } from "../nodeGraph/flowPackOperations";
+import { resolveLoadOrderRules } from "../loadOrderRules";
+import { sortByNameAndLoadOrder } from "../modSortingHelpers";
 
 /** Stands in for the `IpcRendererEvent` first argument of Electron callbacks (renderers never read it). */
 export const placeholderIpcEvent = Object.freeze({}) as never;
@@ -37,6 +53,8 @@ export interface TauriApiDeps {
   listenChannel?: (channel: string, callback: (payload: unknown) => void) => () => void;
   /** Resolves once every `listenChannel` registration made so far (and any made while waiting) has completed. */
   listenersReady?: () => Promise<void>;
+  /** Registers a one-shot cancellation hook when the requesting webview closes. */
+  onWindowCloseRequested?: (callback: () => void) => () => void;
   /** The ported shell commands. */
   commands?: TauriAppCommands;
   /** Reports a failure of a fire-and-forget call. */
@@ -59,6 +77,8 @@ export const WINDOW_CHANNEL_MEMBERS = {
   openModInViewer: "openModInViewer",
   viewerPackChangedOnDisk: "viewerPackChangedOnDisk",
   setPackSearchResults: "setPackSearchResults",
+  setPackCollisions: "setPackCollisions",
+  setPackCollisionsCheckProgress: "setPackCollisionsCheckProgress",
   setUnsavedPacksData: "setUnsavedPacksData",
   applySavedPackData: "applySavedPackData",
   setDeletedPackFilePaths: "setDeletedPackFilePaths",
@@ -119,6 +139,13 @@ export interface TauriAppCommands extends Pick<
   | "appSearchVisualsFiles"
   | "appOpenInAssetEditor"
   | "appExtractVisualsFilesToDirectory"
+  | "appDbCloneTree"
+  | "appDbCloneIndirectRefs"
+  | "appDbCloneExecute"
+  | "appDbCloneCancel"
+  | "appCompressionAnalysis"
+  | "appCompressPack"
+  | "appCancelCompressionAnalysis"
   | "appGetBuildingsCatalog"
   | "appGetBuildingsRegionView"
   | "appGetBuildingsCaiRows"
@@ -148,6 +175,12 @@ export interface TauriAppCommands extends Pick<
   | "appViewerVanillaFileTree"
   | "appViewerSearchVanillaPackFiles"
   | "appSearchInsidePacks"
+  | "appCheckCompatibility"
+  | "appRunDesktopSearch"
+  | "appCancelDesktopSearch"
+  | "appExecuteManualFlow"
+  | "appManualFlowPack"
+  | "appInspectManualFlowOnnx"
   | "appGetDefaultTableVersions"
   | "appGetSchemaDbVersions"
   | "appWriteTextFiles"
@@ -204,7 +237,7 @@ const ipcRendererStub = new Proxy(
   {
     get: () => () => ipcRendererStub,
   },
-);
+) as unknown as Electron.IpcRenderer;
 
 export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {}): WhmmApi {
   const warned = new Set<string>();
@@ -388,17 +421,61 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
   const subscribeChannel = (member: string, channel: string, callback: (payload: unknown) => void) => {
     if (!deps.listenChannel) {
       noteUnavailable(member, "subscribe");
-      return () => ipcRendererStub as never;
+      return () => ipcRendererStub;
     }
     const off = deps.listenChannel(channel, callback);
     return () => {
       off();
-      return ipcRendererStub as never;
+      return ipcRendererStub;
     };
   };
   /** What the renderer's `ConfigSavePayload` sends Rust: the settings and the mod lists it keeps as `allMods`/`enabledMods`. */
   const settingsJson = (payload: ConfigSavePayload) =>
     JSON.stringify({ currentGame: payload.currentGame, config: payload.config, mods: payload.mods });
+
+  let activeDbCloneRequestId: string | undefined;
+  let dbCloneCancelRequested = false;
+  const dbCloneProgressCallbacks = new Set<(progress: DBDuplicationProgress) => void>();
+  let activeCompressionRequestId: string | undefined;
+  let compressionCanceled = false;
+  const compressionProgressCallbacks = new Set<(progress: CompressionAnalysisProgress) => void>();
+  const compressionErrorResult = (message: string, requestedPackCount: number): CompressionAnalysisResult => {
+    const methods = { NONE: 0, LZ4: 0, ZSTD: 0, UNKNOWN: 0 };
+    const bytes = { NONE: 0, LZ4: 0, ZSTD: 0, UNKNOWN: 0 };
+    return {
+      status: "error", packs: [], requestedPackCount, error: message,
+      overall: {
+        currentSize: 0, projectedSize: 0, bytesSaved: 0, wholePackPercentSaved: 0,
+        projectedSizeIncludingRigidModelV2: 0, wholePackPercentSavedIncludingRigidModelV2: 0,
+        packCount: requestedPackCount, analyzedPackCount: 0, testedCount: 0, skippedCount: 0,
+        errorCount: 1, acceptedCount: 0, sampledRejectedCount: 0,
+        existing: { NONE: { count: 0, storedBytes: 0 }, LZ4: { count: 0, storedBytes: 0 }, ZSTD: { count: 0, storedBytes: 0 }, UNKNOWN: { count: 0, storedBytes: 0 } },
+        existingCounts: methods, existingStoredBytes: bytes,
+      },
+    };
+  };
+  const dbCloneProgressListener = (requestId: string, report: (progress: DBDuplicationProgress) => void) =>
+    (name: string, payloadJson: string) => {
+      if (name !== "db_clone_progress") return;
+      let progress: DbCloneProgress;
+      try {
+        progress = JSON.parse(payloadJson) as DbCloneProgress;
+      } catch {
+        return;
+      }
+      if (progress.requestId !== requestId) return;
+      report({
+        stage: progress.stage as DBDuplicationStage,
+        message: progress.message ?? undefined,
+        current: progress.current ?? undefined,
+        total: progress.total ?? undefined,
+      });
+    };
+  const dbCloneTimestamp = () => {
+    const now = new Date();
+    const two = (value: number) => String(value).padStart(2, "0");
+    return `${two(now.getDate())}${two(now.getMonth() + 1)}${two(now.getFullYear() % 100)}_${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
+  };
 
   const implemented: ImplementedMembers = {
     ...(channelMembers as ImplementedMembers),
@@ -693,7 +770,94 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
         emitWindowChannel("setPackSearchResults", []);
       }
     }),
+    getCompatData: send("getCompatData", async (commands, mods: Mod[]) => {
+      await deps.listenersReady?.();
+      return commands.appCheckCompatibility(mods.map(({ path, name, loadOrder }) => ({ path, name, loadOrder })));
+    }),
+    runGlobalSearch: invoke("runGlobalSearch", async (commands, request: Parameters<WhmmApi["runGlobalSearch"]>[0]) => {
+      await deps.listenersReady?.();
+      return (await commands.appRunDesktopSearch(JSON.stringify(request))) as Awaited<ReturnType<WhmmApi["runGlobalSearch"]>>;
+    }),
+    cancelGlobalSearch: send("cancelGlobalSearch", (commands) => commands.appCancelDesktopSearch()),
+    onGlobalSearchProgress: (callback) => subscribeChannel("onGlobalSearchProgress", "setGlobalSearchProgress",
+      (payload) => callback(placeholderIpcEvent, payload as Parameters<typeof callback>[1])),
+    onGlobalSearchResults: (callback) => subscribeChannel("onGlobalSearchResults", "setGlobalSearchResults",
+      (payload) => callback(placeholderIpcEvent, payload as Parameters<typeof callback>[1])),
     getDataFolder: invoke("getDataFolder", async (commands) => (await commands.appGetDataFolder()) ?? undefined),
+    getFlowFilesFromPack: invoke("getFlowFilesFromPack", (commands, path: string) =>
+      parseMember(() => commands.appManualFlowPack(JSON.stringify({ action: "list", path }))),
+    ),
+    getFlowPackCatalog: invoke("getFlowPackCatalog", async (commands) => {
+      const result = await parseMember(() => commands.appManualFlowPack(JSON.stringify({ action: "catalog" }))) as Awaited<ReturnType<WhmmApi["getFlowPackCatalog"]>>;
+      if (result.packs) result.packs = orderFlowPackCatalog(result.packs);
+      return result;
+    }),
+    listNativePatchFlowTemplates: invoke("listNativePatchFlowTemplates", (commands, path: string) =>
+      parseMember(() => commands.appManualFlowPack(JSON.stringify({ action: "templates", path }))),
+    ),
+    saveNodeFlow: invoke("saveNodeFlow", async (commands, name: string, content: string, path: string) => {
+      const bytes = new TextEncoder().encode(content);
+      const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+      const { staging: _, ...result } = await parseMember(() => commands.appManualFlowPack(JSON.stringify({ action: "stage", path, name, text }))) as Awaited<ReturnType<WhmmApi["saveNodeFlow"]>> & { staging?: unknown };
+      if (result.success && result.filePath) {
+        emitStaging("setUnsavedPacksData", path, [{ name: result.filePath, file_size: bytes.length, start_pos: -1, text }]);
+      }
+      return result;
+    }),
+    saveFlowToPack: invoke("saveFlowToPack", async (commands, path: string, name: string, content: string, overwrite = false) => {
+      const bytes = new TextEncoder().encode(content);
+      const text = new TextDecoder("utf-8", { ignoreBOM: true }).decode(bytes);
+      const { staging: _, ...result } = await parseMember(() => commands.appManualFlowPack(JSON.stringify({ action: "write", path, name, text, overwrite }))) as Awaited<ReturnType<WhmmApi["saveFlowToPack"]>> & { staging?: unknown };
+      if (result.success && result.packPath && result.flowName) {
+        emitStaging("setUnsavedPacksData", result.packPath, [{ name: result.flowName, file_size: bytes.length, start_pos: -1, text }]);
+      }
+      return result;
+    }),
+    executeNodeGraph: invoke("executeNodeGraph", async (commands, request: Parameters<WhmmApi["executeNodeGraph"]>[0]) => {
+      try {
+        const order = (await commands.appManualFlowPack(JSON.stringify({ action: "order" }))) as {
+          enabledMods: Array<Pick<Mod, "name" | "path" | "loadOrder">>;
+          loadOrderRules: Parameters<typeof resolveLoadOrderRules>[0]["userRules"];
+          modLoadOrderRules: Parameters<typeof resolveLoadOrderRules>[0]["modRules"];
+          disabledModLoadOrderRules: string[];
+          loadOrderRuleDisabledPacks: string[];
+          presentPackNames: string[];
+        };
+        const { edges } = resolveLoadOrderRules({
+          userRules: order.loadOrderRules,
+          modRules: order.modLoadOrderRules,
+          disabledRuleKeys: order.disabledModLoadOrderRules,
+          disabledPackNames: order.loadOrderRuleDisabledPacks,
+          presentPackNames: order.presentPackNames,
+        });
+        const modLoadOrder = sortByNameAndLoadOrder(order.enabledMods, edges).map((mod) => mod.path);
+        const answer = (await commands.appExecuteManualFlow(JSON.stringify({ ...request, modLoadOrder }), -new Date().getTimezoneOffset())) as {
+          result: Awaited<ReturnType<WhmmApi["executeNodeGraph"]>>;
+          opens: Array<{ path: string; inViewer: boolean; inWindows: boolean }>;
+        };
+        for (const open of answer.opens) {
+          if (open.inViewer) await commands.appRequestOpenViewer(open.path).catch((error) => deps.onError?.(String(error)));
+          if (open.inWindows) await commands.appOpenPath(open.path, false).catch((error) => deps.onError?.(String(error)));
+        }
+        return answer.result;
+      } catch (error) {
+        return { success: false, executionResults: [], totalExecuted: 0, successCount: 0, failureCount: 0, error: String(error) };
+      }
+    }),
+    inspectOnnxFlowPack: invoke("inspectOnnxFlowPack", async (commands, request: Parameters<WhmmApi["inspectOnnxFlowPack"]>[0]) => {
+      try {
+        const result = (await commands.appInspectManualFlowOnnx(JSON.stringify(request))) as Awaited<ReturnType<WhmmApi["inspectOnnxFlowPack"]>>;
+        const byLabel = (first: { label: string }, second: { label: string }) => first.label.localeCompare(second.label);
+        result.bindingCandidates?.columns.sort(byLabel);
+        result.bindingCandidates?.references.sort(byLabel);
+        for (const input of result.inputs ?? []) {
+          if (input.defaultBinding?.reason === "Set this input explicitly") input.options?.sort(byLabel);
+        }
+        return result;
+      } catch (error) {
+        return { success: false, error: String(error) };
+      }
+    }),
     getDefaultTableVersions: invoke("getDefaultTableVersions", async (commands) => {
       try { return (await commands.appGetDefaultTableVersions()) as Record<string, number>; }
       catch { return {}; }
@@ -862,6 +1026,177 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
         commands.appGetBuildingsCatalog({ mods: toSortedModArgs(mods), pendingRows: toBuildingsPendingRows(pendingEdits) ?? null }),
       ),
     ),
+
+    onCompressionAnalysisProgress: (callback: (event: never, progress: CompressionAnalysisProgress) => void) => {
+      const listener = (progress: CompressionAnalysisProgress) => callback(placeholderIpcEvent, progress);
+      compressionProgressCallbacks.add(listener);
+      return () => {
+        compressionProgressCallbacks.delete(listener);
+        return ipcRendererStub;
+      };
+    },
+    cancelCompressionAnalysis: () => {
+      compressionCanceled = true;
+      const requestId = activeCompressionRequestId;
+      if (requestId) void deps.commands?.appCancelCompressionAnalysis(requestId).catch((error) => deps.onError?.(`cancelCompressionAnalysis: ${String(error)}`));
+    },
+    startCompressionAnalysis: invoke(
+      "startCompressionAnalysis",
+      async (commands, request: { packPaths: string[] }): Promise<CompressionAnalysisStartResponse> => {
+        if (!Array.isArray(request?.packPaths) || !request.packPaths.length) return { accepted: false, reason: "noEnabledMods" };
+        if (activeCompressionRequestId) return { accepted: false, busy: true, reason: "alreadyRunning" };
+        const requestId = crypto.randomUUID();
+        activeCompressionRequestId = requestId;
+        compressionCanceled = false;
+        const events = createCompressionAnalysisEventListener(requestId, (progress) => {
+          for (const listener of [...compressionProgressCallbacks]) listener(progress);
+        });
+        const unsubscribe = deps.subscribeBackendEvents(events.listener);
+        const unsubscribeClose = deps.onWindowCloseRequested?.(() => {
+          compressionCanceled = true;
+          void commands.appCancelCompressionAnalysis(requestId).catch(() => undefined);
+        });
+        const watchdog = setInterval(() => {
+          if (compressionCanceled) void commands.appCancelCompressionAnalysis(requestId).catch(() => undefined);
+        }, 100);
+        let nativeStarted = false;
+        try {
+          let response: CompressionAnalysisStartResponse;
+          try {
+            nativeStarted = true;
+            response = JSON.parse(await commands.appCompressionAnalysis(JSON.stringify({ packPaths: request.packPaths, requestId }))) as CompressionAnalysisStartResponse;
+          } catch (error) {
+            response = { accepted: true, result: compressionErrorResult(error instanceof Error ? error.message : String(error), request.packPaths.length) };
+          }
+          if (!response.accepted || !response.result) return response;
+          const result = response.result;
+          if (nativeStarted && result.status !== "error") {
+            await events.waitForTerminal(40);
+            events.ensureTerminal({
+              phase: result.status === "canceled" ? "canceled" : "complete",
+              packIndex: result.packs.length,
+              packCount: result.requestedPackCount ?? request.packPaths.length,
+              errorCount: result.overall.errorCount,
+              testedCount: result.overall.testedCount,
+              skippedCount: result.overall.skippedCount,
+              acceptedCount: result.overall.acceptedCount,
+              ...(result.error ? { message: result.error } : {}),
+            });
+          }
+          return response;
+        } finally {
+          clearInterval(watchdog);
+          unsubscribe();
+          unsubscribeClose?.();
+          activeCompressionRequestId = undefined;
+          compressionCanceled = false;
+        }
+      },
+    ),
+    compressPack: invoke("compressPack", async (commands, request: CompressPackRequest): Promise<CompressPackResponse> => {
+      if (!request || typeof request.packPath !== "string" || !request.packPath.trim()) return { success: false, error: "No pack was selected." };
+      try {
+        return JSON.parse(await commands.appCompressPack(JSON.stringify({
+          packPath: request.packPath, includeRigidModelV2: request.includeRigidModelV2 === true,
+          copyToDataFolder: request.copyToDataFolder === true,
+        }))) as CompressPackResponse;
+      } catch (error) {
+        return { success: false, error: error instanceof Error ? error.message : String(error) };
+      }
+    }),
+
+    buildDBReferenceTree: invoke(
+      "buildDBReferenceTree",
+      async (commands, packPath: string, selection: DBTableSelection, target: { row: number; col: number }, refs: DBCell[], selected: IViewerTreeNodeWithData[], existingTree?: IViewerTreeNodeWithData) => {
+        const game = "wh3";
+        const args: DbCloneTreeArgs = buildDbCloneTreeArgs({
+          packPath, game, schemaPath: "", dataFolder: null,
+          dbPackName: "", vanillaPackIndex: null,
+          dbName: selection.dbName, dbSubname: selection.dbSubname, deepCloneTarget: target,
+          existingRefs: refs, selectedNodesByName: selected, existingTree: flattenExistingDBCloneTree(existingTree),
+        });
+        const wire = JSON.parse(await commands.appDbCloneTree(JSON.stringify(args))) as DbCloneTreeWireNode[] | null;
+        return wire ? rebuildDBCloneTree(wire) : undefined;
+      },
+    ),
+    buildDBIndirectReferences: invoke(
+      "buildDBIndirectReferences",
+      async (commands, packPath: string, selectedNode: IViewerTreeNodeWithData, refs: DBCell[]) => {
+        const game = "wh3";
+        const args: DbCloneIndirectRefsArgs = buildDbCloneIndirectArgs({
+          packPath, game, schemaPath: "", dataFolder: null,
+          dbPackName: "", vanillaPackIndex: null,
+          selectedNode, existingRefs: refs,
+        });
+        return rebuildDBCloneIndirectNodes(JSON.parse(await commands.appDbCloneIndirectRefs(JSON.stringify(args))) as DbCloneTreeWireNode[]);
+      },
+    ),
+    setDBDuplicationProgress: (callback: (event: never, progress: DBDuplicationProgress) => void) => {
+      const listener = (progress: DBDuplicationProgress) => callback(placeholderIpcEvent, progress);
+      dbCloneProgressCallbacks.add(listener);
+      return ipcRendererStub;
+    },
+    cancelDBDuplication: () => {
+      dbCloneCancelRequested = true;
+      const requestId = activeDbCloneRequestId;
+      if (requestId) void deps.commands?.appDbCloneCancel(requestId).catch((error) => deps.onError?.(`cancelDBDuplication: ${String(error)}`));
+    },
+    executeDBDuplication: invoke(
+      "executeDBDuplication",
+      async (commands, packPath: string, names: string[], nodeNameToRef: Record<string, IViewerTreeNodeWithData>,
+        renameValues: Record<string, string>, defaultRenameValues: Record<string, string>, treeData: IViewerTreeNodeWithData,
+        saveOptions: DBCloneSaveOptions) => {
+        const requestId = `db-clone-${crypto.randomUUID()}`;
+        activeDbCloneRequestId = requestId;
+        dbCloneCancelRequested = false;
+        const report = (progress: DBDuplicationProgress) => {
+          for (const callback of [...dbCloneProgressCallbacks]) callback(progress);
+        };
+        const args = buildDbCloneExecuteArgs({
+          packPath, game: "wh3", schemaPath: "", dataFolder: null,
+          dbPackName: "", vanillaPackIndex: null,
+          nodesNamesToDuplicate: names, nodeNameToRef, nodeNameToRenameValue: renameValues,
+          defaultNodeNameToRenameValue: defaultRenameValues, treeData, saveOptions, timestamp: dbCloneTimestamp(),
+        });
+        if (dbCloneCancelRequested) {
+          report({ stage: "validating", message: "Preparing clone" });
+          report({ stage: "canceled", message: "Canceled" });
+          activeDbCloneRequestId = undefined;
+          return { ok: false, error: "Canceled" };
+        }
+        let timer: ReturnType<typeof setInterval> | undefined;
+        let unsubscribe: (() => void) | undefined;
+        const unsubscribeClose = deps.onWindowCloseRequested?.(() => {
+          dbCloneCancelRequested = true;
+          void commands.appDbCloneCancel(requestId).catch(() => undefined);
+        });
+        try {
+          unsubscribe = deps.subscribeBackendEvents(dbCloneProgressListener(requestId, report));
+          timer = setInterval(() => {
+            if (dbCloneCancelRequested) void commands.appDbCloneCancel(requestId).catch(() => undefined);
+          }, 100);
+          if (dbCloneCancelRequested) void commands.appDbCloneCancel(requestId).catch(() => undefined);
+          const result = JSON.parse(await commands.appDbCloneExecute(JSON.stringify(args), requestId)) as DbCloneExecuteResult;
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+          if (result.message) report({ stage: result.status, message: result.message });
+          if (result.status !== "done") return { ok: false, error: result.error ?? result.message ?? "Clone failed" };
+          if (args.destination === "memory") return { ok: true, generatedPackedFiles: rebuildDbCloneGeneratedFiles(result.generatedFiles ?? []) };
+          return { ok: true, outputPackPath: result.outputPackPath ?? undefined };
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          report({ stage: "error", message });
+          return { ok: false, error: describeDBCloneSaveError(error) };
+        } finally {
+          if (timer) clearInterval(timer);
+          unsubscribe?.();
+          unsubscribeClose?.();
+          if (activeDbCloneRequestId === requestId) {
+            activeDbCloneRequestId = undefined;
+            dbCloneCancelRequested = false;
+          }
+        }
+      },
+    ),
     getBuildingsRegionView: invoke(
       "getBuildingsRegionView",
       (commands, mods: Mod[], query: BuildingsRegionQuery, pendingEdits?: BuildingsEditState) =>
@@ -913,7 +1248,7 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       // Electron's remover returns the ipcRenderer (`removeListener`); nobody uses it.
       return () => {
         off();
-        return ipcRendererStub as never;
+        return ipcRendererStub;
       };
     },
     ...extra,
