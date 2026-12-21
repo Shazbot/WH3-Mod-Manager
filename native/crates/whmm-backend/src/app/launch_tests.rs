@@ -2,6 +2,7 @@
 //! folder, with the recorded Electron baseline (`test/launch-baseline/windows-electron-4248e2e1.json`) as the golden.
 //! Nothing here starts the real game or Steam. The fake game is an example binary: run `cargo test -p whmm-backend`
 //! (not only `--lib`) or `cargo build -p whmm-backend --example fake_game` first.
+#![cfg_attr(not(unix), allow(dead_code))] // helpers of the Unix-only flow and staging tests
 use super::*;
 use crate::app::state::test_support::{facts, temp_dir};
 use crate::events::{EventSink, WindowTarget};
@@ -1159,9 +1160,13 @@ fn the_request_must_have_a_mods_array() {
     );
 }
 
+// Unix only: the fake game, host and helper run through bash wrapper scripts.
+#[cfg(unix)]
 #[path = "launch_flow_tests.rs"]
 mod flow_tests;
 #[path = "launch_prep_tests.rs"]
 mod prep_tests;
+// Unix only: the fake game, host and helper run through bash wrapper scripts.
+#[cfg(unix)]
 #[path = "launch_staging_tests.rs"]
 mod staging_tests;

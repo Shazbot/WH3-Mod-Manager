@@ -1,0 +1,1533 @@
+{
+ "changes_full": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/changes_full.pack",
+   "packName": "changes_full.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "2c12fbf51a5c7f272e34229600eed55a",
+   "files": [
+    {
+     "name": "db/technologies_tables/my_pre_my_pre_set_a_set_a___1700000000000",
+     "sha": "a6a9c4e3d92c98ff605c8bcf621e1320",
+     "version": 7,
+     "rows": [
+      "key=t_two|building_level=wh_main_chs_port_ruin|position_index=0|icon_name=T2_Icon|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=12|is_civil=0|is_engineering=0|is_military=0|is_hidden=1",
+      "key=t_three|building_level=|position_index=0|icon_name=t2_icon|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=13|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=t_four|building_level=wh_main_human_port_ruin|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=14|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=t_one|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=11|is_civil=0|is_engineering=0|is_military=0|is_hidden=1"
+     ]
+    },
+    {
+     "name": "db/technologies_tables/my_pre_my_pre_set_a_set_a___1700000000000_new",
+     "sha": "a07d1365ec808455dc04cd327c324cb9",
+     "version": 7,
+     "rows": [
+      "key=t_brand|building_level=wh_main_chs_port_ruin|position_index=0|icon_name=t1_icon|mp_available_early=0|mp_available_late=0|info_pic=\"placeholder.tga\"|unique_index=10|is_civil=0|is_engineering=0|is_military=1|is_hidden=0",
+      "key=t_bare|building_level=custom_level|position_index=0|icon_name=c|mp_available_early=0|mp_available_late=0|info_pic=\"placeholder.tga\"|unique_index=17|is_civil=0|is_engineering=0|is_military=1|is_hidden=1",
+      "key=t_nulls|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=\"placeholder.tga\"|unique_index=18|is_civil=0|is_engineering=0|is_military=1|is_hidden=0",
+      "key=t_blank_level|building_level=wh_main_chs_port_ruin|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=\"placeholder.tga\"|unique_index=19|is_civil=0|is_engineering=0|is_military=1|is_hidden=0"
+     ]
+    },
+    {
+     "name": "db/technology_effects_junction_tables/my_pre_my_pre_set_a_set_a___1700000000000",
+     "sha": "b10bd354f1cffb307c63bd6b1c641def",
+     "version": 0,
+     "rows": [
+      "technology=t_brand|effect=e_atk|effect_scope=faction_to_faction_own|value=5",
+      "technology=t_brand|effect=e_modonly|effect_scope=faction_to_faction_own|value=-2",
+      "technology=t_brand|effect=e_hp|effect_scope=character_to_character_own|value=0"
+     ]
+    },
+    {
+     "name": "db/technology_node_links_tables/my_pre_my_pre_set_a_set_a___1700000000000",
+     "sha": "1db8ee0b2eeccda8fdfa2033dc893f9b",
+     "version": 2,
+     "rows": [
+      "child_key=n_a2|initial_descent_tiers=1|parent_key=n_a1|parent_link_position=2|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1",
+      "child_key=n_a3|initial_descent_tiers=1|parent_key=n_a1|parent_link_position=2|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1",
+      "child_key=n_a4|initial_descent_tiers=0|parent_key=n_a3|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=n_b2|initial_descent_tiers=0|parent_key=n_b1|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=n_n2|initial_descent_tiers=0|parent_key=n_n1|parent_link_position=2|child_link_position=0|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=n_a2|initial_descent_tiers=1|parent_key=n_new1|parent_link_position=2|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/my_pre_my_pre_set_a_set_a___1700000000000",
+     "sha": "582fa5c6507ed0b84c544ad713afbb84",
+     "version": 2,
+     "rows": [
+      "campaign_key=0|faction_key=0|indent=0|key=n_a1|technology_key=t_one|technology_node_set=set_a|tier=4|research_points_required=999|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=1|key=n_a2|technology_key=t_two|technology_node_set=set_a|tier=3|research_points_required=200|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=f_x|indent=2|key=n_a3|technology_key=t_three|technology_node_set=set_a|tier=2|research_points_required=7|cost_per_round=0|food_cost=0",
+      "campaign_key=main_warhammer|faction_key=f_b|indent=0|key=n_b1|technology_key=t_five|technology_node_set=set_b|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=n_b2|technology_key=t_one|technology_node_set=set_b|tier=2|research_points_required=200|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=n_n1|technology_key=t_new|technology_node_set=set_new|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=n_n2|technology_key=t_one|technology_node_set=set_new|tier=2|research_points_required=200|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/my_pre_my_pre_set_a_set_a___1700000000000_new",
+     "sha": "8ca25dcfcec09fde76aaccde3b592d3d",
+     "version": 2,
+     "rows": [
+      "campaign_key=main_warhammer|faction_key=~|indent=3|key=n_new1|technology_key=t_brand|technology_node_set=set_a|tier=2|research_points_required=120|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=~|indent=3|key=n_new2|technology_key=t_one|technology_node_set=set_a|tier=2|research_points_required=120|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=~|indent=3|key=n_new3|technology_key=t_bare|technology_node_set=set_a|tier=2|research_points_required=120|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=~|indent=3|key=n_new4|technology_key=t_nulls|technology_node_set=set_a|tier=2|research_points_required=120|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=~|indent=3|key=n_new5|technology_key=t_blank_level|technology_node_set=set_a|tier=2|research_points_required=120|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_tabs_to_technology_nodes_junctions_tables/my_pre_my_pre_set_a_set_a___1700000000000",
+     "sha": "dcbfec534fdb132b01dc46fcfc3e4853",
+     "version": 0,
+     "rows": [
+      "node=n_new4|tab=2",
+      "node=n_new4|tab=2",
+      "node=n_new3|tab=10",
+      "node=n_new2|tab=tab_civ",
+      "node=n_new1|tab=tab_civ"
+     ]
+    },
+    {
+     "name": "text/db/my_pre_my_pre_set_a_set_a___1700000000000.loc",
+     "sha": "a98eed736ba503b3e9ab15c1d2660d05",
+     "rows": [
+      "key=technologies_onscreen_name_t_brand|text=Zażółć – 剣|tooltip=0",
+      "key=technologies_short_description_t_brand|text=short|tooltip=0",
+      "key=technologies_long_description_t_brand|text=long|tooltip=0",
+      "key=technologies_onscreen_name_t_nulls|text=Name t_nulls|tooltip=0",
+      "key=technologies_onscreen_name_t_blank_level|text=Name t_blank_level|tooltip=0",
+      "key=technologies_onscreen_name_t_three|text=Renamed Three|tooltip=0",
+      "key=technologies_short_description_t_three|text=S3|tooltip=0",
+      "key=technologies_long_description_t_three|text=|tooltip=0",
+      "key=technologies_onscreen_name_t_two|text=|tooltip=0",
+      "key=technologies_short_description_t_two|text=|tooltip=0",
+      "key=technologies_onscreen_name_t_four|text=deleted node, its technology is still edited|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_no_fallback": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/changes_no_fallback.pack",
+   "packName": "changes_no_fallback.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "e201653450d498de165045f7cb023465",
+   "files": [
+    {
+     "name": "db/technologies_tables/custom_set_a_1700000000000",
+     "sha": "7a8bf4564b75d632eb9a679b331dc0ae",
+     "version": 7,
+     "rows": [
+      "key=t_x|building_level=wh_main_chs_port_ruin|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=\"placeholder.tga\"|unique_index=1000|is_civil=0|is_engineering=0|is_military=1|is_hidden=0"
+     ]
+    },
+    {
+     "name": "db/technology_effects_junction_tables/custom_set_a_1700000000000",
+     "sha": "ec6c205c37cd965eefeb9e0f154cbf3f",
+     "version": 0,
+     "rows": [
+      "technology=t_x|effect=e_atk|effect_scope=faction_to_faction_own|value=1"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/custom_set_a_1700000000000",
+     "sha": "da317de1f46bc96a87d7ddb1ce5084e1",
+     "version": 2,
+     "rows": [
+      "campaign_key=~|faction_key=~|indent=3|key=n_x|technology_key=t_x|technology_node_set=set_a|tier=2|research_points_required=120|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_set_a_1700000000000.loc",
+     "sha": "838759f940edb9693a8c4ce51567a8a7",
+     "rows": [
+      "key=technologies_onscreen_name_t_x|text=Name t_x|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_edit_new_technology": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/changes_edit_new_technology.pack",
+   "packName": "changes_edit_new_technology.pack",
+   "warning": "2 technology effect rows used fallback effect_scope 'default'."
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "d3beadaa34d88effbd6c08dbdf3be7fa",
+   "files": [
+    {
+     "name": "db/technologies_tables/custom_set_a_1700000000000",
+     "sha": "63c97b1143c73ce62396156f1d8d22a5",
+     "version": 7,
+     "rows": [
+      "key=t_from_edit|building_level=|position_index=0|icon_name=t1_icon|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=11|is_civil=0|is_engineering=0|is_military=0|is_hidden=1",
+      "key=t_from_edit_2|building_level=wh_main_chs_port_ruin|position_index=0|icon_name=T2_Icon|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=12|is_civil=0|is_engineering=0|is_military=0|is_hidden=1",
+      "key=t_no_source|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=\"placeholder.tga\"|unique_index=1000|is_civil=0|is_engineering=0|is_military=1|is_hidden=0"
+     ]
+    },
+    {
+     "name": "db/technology_effects_junction_tables/custom_set_a_1700000000000",
+     "sha": "e49cf03b46561c02657ca9ef820d59d9",
+     "version": 0,
+     "rows": [
+      "technology=t_from_edit|effect=e_atk|effect_scope=faction_to_faction_own|value=1",
+      "technology=t_from_edit|effect=e_hp|effect_scope=character_to_character_own|value=2",
+      "technology=t_from_edit|effect=e_neg|effect_scope=faction_to_faction_own|value=0",
+      "technology=t_from_edit|effect=e_unknown|effect_scope=default|value=3",
+      "technology=t_from_edit_2|effect=e_unused|effect_scope=default|value=0",
+      "technology=t_no_source|effect=e_atk|effect_scope=faction_to_faction_own|value=4"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/custom_set_a_1700000000000",
+     "sha": "dd019f4fb57d9648f60fd611bc1ae623",
+     "version": 2,
+     "rows": [
+      "campaign_key=0|faction_key=0|indent=0|key=n_a1|technology_key=t_from_edit|technology_node_set=set_a|tier=4|research_points_required=33|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=n_a2|technology_key=t_from_edit_2|technology_node_set=set_a|tier=2|research_points_required=200|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=1|key=n_a3|technology_key=t_three|technology_node_set=set_a|tier=2|research_points_required=200|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_set_a_1700000000000.loc",
+     "sha": "6875145fc16ebc9687246f9fe3d218a2",
+     "rows": [
+      "key=technologies_onscreen_name_t_from_edit|text=From edit|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_one_fallback": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/changes_one_fallback.pack",
+   "packName": "changes_one_fallback.pack",
+   "warning": "1 technology effect row used fallback effect_scope 'default'."
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "4da919cdbebe52b8f854421579139e54",
+   "files": [
+    {
+     "name": "db/technologies_tables/custom_set_a_1700000000000",
+     "sha": "7a8bf4564b75d632eb9a679b331dc0ae",
+     "version": 7,
+     "rows": [
+      "key=t_x|building_level=wh_main_chs_port_ruin|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=\"placeholder.tga\"|unique_index=1000|is_civil=0|is_engineering=0|is_military=1|is_hidden=0"
+     ]
+    },
+    {
+     "name": "db/technology_effects_junction_tables/custom_set_a_1700000000000",
+     "sha": "943ff574469ce3dba53081125a56b910",
+     "version": 0,
+     "rows": [
+      "technology=t_x|effect=e_unknown|effect_scope=default|value=0"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/custom_set_a_1700000000000",
+     "sha": "da317de1f46bc96a87d7ddb1ce5084e1",
+     "version": 2,
+     "rows": [
+      "campaign_key=~|faction_key=~|indent=3|key=n_x|technology_key=t_x|technology_node_set=set_a|tier=2|research_points_required=120|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_set_a_1700000000000.loc",
+     "sha": "838759f940edb9693a8c4ce51567a8a7",
+     "rows": [
+      "key=technologies_onscreen_name_t_x|text=Name t_x|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_same_definition_twice": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/changes_same_definition_twice.pack",
+   "packName": "changes_same_definition_twice.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "008a03d4721a070365467206a0d6bb5c",
+   "files": [
+    {
+     "name": "db/technologies_tables/custom_set_a_1700000000000",
+     "sha": "7a8bf4564b75d632eb9a679b331dc0ae",
+     "version": 7,
+     "rows": [
+      "key=t_x|building_level=wh_main_chs_port_ruin|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=\"placeholder.tga\"|unique_index=1000|is_civil=0|is_engineering=0|is_military=1|is_hidden=0"
+     ]
+    },
+    {
+     "name": "db/technology_effects_junction_tables/custom_set_a_1700000000000",
+     "sha": "721cfcedf997a5175ac93874188decf0",
+     "version": 0,
+     "rows": [
+      "technology=t_x|effect=e_hp|effect_scope=character_to_character_own|value=2",
+      "technology=t_x|effect=e_atk|effect_scope=faction_to_faction_own|value=1"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/custom_set_a_1700000000000",
+     "sha": "c4322c2392026827eccfa900447b7ce5",
+     "version": 2,
+     "rows": [
+      "campaign_key=~|faction_key=~|indent=3|key=n_x|technology_key=t_x|technology_node_set=set_a|tier=2|research_points_required=120|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=~|indent=3|key=n_y|technology_key=t_x|technology_node_set=set_a|tier=2|research_points_required=120|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_set_a_1700000000000.loc",
+     "sha": "56f4a9c46514c86c195120b62af68661",
+     "rows": [
+      "key=technologies_onscreen_name_t_x|text=Name t_x|tooltip=0",
+      "key=technologies_onscreen_name_t_x|text=Name t_x|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_conflicting_definitions": {
+  "answer": {
+   "success": false,
+   "error": "Duplicate custom technology key has conflicting definitions: t_x"
+  }
+ },
+ "changes_duplicate_node_key": {
+  "answer": {
+   "success": false,
+   "error": "Duplicate technology node key: n_x"
+  }
+ },
+ "changes_node_key_exists": {
+  "answer": {
+   "success": false,
+   "error": "Technology node key already exists: n_b1"
+  }
+ },
+ "changes_nothing": {
+  "answer": {
+   "success": false,
+   "error": "No technology changes detected"
+  }
+ },
+ "changes_only_hidden_unknown": {
+  "answer": {
+   "success": false,
+   "error": "No technology changes detected"
+  }
+ },
+ "changes_only_hidden": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/changes_only_hidden.pack",
+   "packName": "changes_only_hidden.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "c3ae4ad80343abad4c879267a138a4ad",
+   "files": [
+    {
+     "name": "db/technologies_tables/custom_set_a_1700000000000",
+     "sha": "f716356d7426b880c3b66dfc0461cd6d",
+     "version": 7,
+     "rows": [
+      "key=t_one|building_level=|position_index=0|icon_name=t1_icon|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=11|is_civil=0|is_engineering=0|is_military=0|is_hidden=0"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_only_links": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/changes_only_links.pack",
+   "packName": "changes_only_links.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "1272144985a88522c4e2fd9431307063",
+   "files": [
+    {
+     "name": "db/technology_node_links_tables/custom_set_a_1700000000000",
+     "sha": "2a3b3b2067e2d276b4e5953148b7f0eb",
+     "version": 2,
+     "rows": [
+      "child_key=b|initial_descent_tiers=1|parent_key=a|parent_link_position=2|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_only_node_deletions": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/changes_only_node_deletions.pack",
+   "packName": "changes_only_node_deletions.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "9a5c27ba3212991582ae0f24085fc884",
+   "files": [
+    {
+     "name": "db/technology_nodes_tables/custom_set_a_1700000000000",
+     "sha": "8652d8dbc86f2b29ee7f5bd4c7f7fc72",
+     "version": 2,
+     "rows": [
+      "campaign_key=0|faction_key=0|indent=0|key=n_a1|technology_key=t_one|technology_node_set=set_a|tier=4|research_points_required=999|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=n_a4|technology_key=t_four|technology_node_set=set_a|tier=3|research_points_required=300|cost_per_round=0|food_cost=0",
+      "campaign_key=main_warhammer|faction_key=f_b|indent=0|key=n_b1|technology_key=t_five|technology_node_set=set_b|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=n_b2|technology_key=t_one|technology_node_set=set_b|tier=2|research_points_required=200|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=n_n1|technology_key=t_new|technology_node_set=set_new|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=n_n2|technology_key=t_one|technology_node_set=set_new|tier=2|research_points_required=200|cost_per_round=0|food_cost=0"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_only_link_deletions": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/changes_only_link_deletions.pack",
+   "packName": "changes_only_link_deletions.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "995a9a230b40b1e5c8fae37ae16d133c",
+   "files": [
+    {
+     "name": "db/technology_node_links_tables/custom_set_a_1700000000000",
+     "sha": "6482fc38c5f25d4b65c260712c50ea4a",
+     "version": 2,
+     "rows": [
+      "child_key=n_a3|initial_descent_tiers=0|parent_key=n_a1|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=n_a4|initial_descent_tiers=0|parent_key=n_a2|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=n_a4|initial_descent_tiers=0|parent_key=n_a3|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=n_b2|initial_descent_tiers=0|parent_key=n_b1|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=n_n2|initial_descent_tiers=0|parent_key=n_n1|parent_link_position=2|child_link_position=0|parent_link_position_offset=0|child_link_position_offset=0"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_default_name.pack": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/changes_default_name.pack",
+   "packName": "changes_default_name.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "18062c60efa36d65aa040530d96724fb",
+   "files": [
+    {
+     "name": "db/technology_nodes_tables/custom_set_a_1700000000000",
+     "sha": "2f44797c43132a279735aeb30bd6cbb8",
+     "version": 2,
+     "rows": [
+      "campaign_key=0|faction_key=0|indent=1|key=n_a1|technology_key=t_one|technology_node_set=set_a|tier=1|research_points_required=999|cost_per_round=0|food_cost=0"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_default_folder": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/game/data/changes_default_folder.pack",
+   "packName": "changes_default_folder.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "18062c60efa36d65aa040530d96724fb",
+   "files": [
+    {
+     "name": "db/technology_nodes_tables/custom_set_a_1700000000000",
+     "sha": "2f44797c43132a279735aeb30bd6cbb8",
+     "version": 2,
+     "rows": [
+      "campaign_key=0|faction_key=0|indent=1|key=n_a1|technology_key=t_one|technology_node_set=set_a|tier=1|research_points_required=999|cost_per_round=0|food_cost=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_clone_all": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/pack_clone_all.pack",
+   "packName": "pack_clone_all.pack",
+   "warning": "1 technology effect row used fallback effect_scope 'default'."
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "46fb4bef8b3057074ad71d8f2a78ce49",
+   "files": [
+    {
+     "name": "db/technologies_tables/pre_pre_set_a_clone_1700000000000",
+     "sha": "3adad5617ae128b22d17d3646e3660c6",
+     "version": 7,
+     "rows": [
+      "key=pre_tech_pre_set_a_clone_0_1_-LxeQnjEXf8|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=10|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=pre_tech_pre_set_a_clone_0_2_SFKx-G9pZXU|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=17|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=pre_tech_pre_set_a_clone_1_1|building_level=|position_index=0|icon_name=x|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=18|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=pre_tech_pre_set_a_clone_3_1|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=\"placeholder.tga\"|unique_index=19|is_civil=0|is_engineering=0|is_military=1|is_hidden=0"
+     ]
+    },
+    {
+     "name": "db/technology_effects_junction_tables/pre_pre_set_a_clone_1700000000000",
+     "sha": "a885bb98deafcbd4234c67e412676b29",
+     "version": 0,
+     "rows": [
+      "technology=pre_tech_pre_set_a_clone_0_1_-LxeQnjEXf8|effect=e_atk|effect_scope=faction_to_faction_own|value=5",
+      "technology=pre_tech_pre_set_a_clone_0_1_-LxeQnjEXf8|effect=e_modonly|effect_scope=faction_to_faction_own|value=-2",
+      "technology=pre_tech_pre_set_a_clone_0_1_-LxeQnjEXf8|effect=e_hp|effect_scope=character_to_character_own|value=0",
+      "technology=pre_tech_pre_set_a_clone_3_1|effect=e_unknown|effect_scope=default|value=2"
+     ]
+    },
+    {
+     "name": "db/technology_node_links_tables/pre_pre_set_a_clone_1700000000000",
+     "sha": "816018b849f4bfedb5f3f98e9b67748d",
+     "version": 2,
+     "rows": [
+      "child_key=pre_tech_node_pre_set_a_clone_0_2_SFKx-G9pZXU|initial_descent_tiers=1|parent_key=pre_tech_node_pre_set_a_clone_0_1_-LxeQnjEXf8|parent_link_position=4|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1",
+      "child_key=pre_tech_node_pre_set_a_clone_1_1|initial_descent_tiers=1|parent_key=pre_tech_node_pre_set_a_clone_0_1_-LxeQnjEXf8|parent_link_position=2|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1",
+      "child_key=pre_tech_node_pre_set_a_clone_3_1|initial_descent_tiers=1|parent_key=pre_tech_node_pre_set_a_clone_1_1|parent_link_position=2|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1"
+     ]
+    },
+    {
+     "name": "db/technology_node_sets_tables/pre_pre_set_a_clone_1700000000000",
+     "sha": "9e70643d24dd64d2e13f6a3ab4f99034",
+     "version": 3,
+     "rows": [
+      "campaign_key=main_warhammer|faction_key=f_a2|culture=c1|subculture=sub1|key=pre_set_a_clone|colour_r=0|colour_g=0|colour_b=0"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/pre_pre_set_a_clone_1700000000000",
+     "sha": "fd5598104f2f0af06b341e064b239d95",
+     "version": 2,
+     "rows": [
+      "campaign_key=main_warhammer|faction_key=~|indent=0|key=pre_tech_node_pre_set_a_clone_0_1_-LxeQnjEXf8|technology_key=pre_tech_pre_set_a_clone_0_1_-LxeQnjEXf8|technology_node_set=pre_set_a_clone|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=f_a|indent=0|key=pre_tech_node_pre_set_a_clone_0_2_SFKx-G9pZXU|technology_key=pre_tech_pre_set_a_clone_0_2_SFKx-G9pZXU|technology_node_set=pre_set_a_clone|tier=2|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key= |faction_key=~|indent=1|key=pre_tech_node_pre_set_a_clone_1_1|technology_key=pre_tech_pre_set_a_clone_1_1|technology_node_set=pre_set_a_clone|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=~|indent=3|key=pre_tech_node_pre_set_a_clone_3_1|technology_key=pre_tech_pre_set_a_clone_3_1|technology_node_set=pre_set_a_clone|tier=1|research_points_required=100|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_tables/pre_pre_set_a_clone_1700000000000",
+     "sha": "93f11e3c26894b48fe8acb46fc47ef07",
+     "version": 6,
+     "rows": [
+      "key=pre_pre_set_a_clone_3|colour_red=1|colour_green=2|colour_blue=3|optional_background_image=0",
+      "key=pre_pre_set_a_clone_2|colour_red=9|colour_green=8|colour_blue=7|optional_background_image=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_to_technology_nodes_junctions_tables/pre_pre_set_a_clone_1700000000000",
+     "sha": "42dd3305d1f53f34bd06192eadb3ec1b",
+     "version": 2,
+     "rows": [
+      "bottom_right_node=pre_tech_node_pre_set_a_clone_1_1|tech_ui_group=pre_pre_set_a_clone_2|top_left_node=pre_tech_node_pre_set_a_clone_0_2_SFKx-G9pZXU|optional_top_right_node=pre_tech_node_pre_set_a_clone_0_1_-LxeQnjEXf8|optional_bottom_left_node=~",
+      "bottom_right_node=pre_tech_node_pre_set_a_clone_0_2_SFKx-G9pZXU|tech_ui_group=pre_pre_set_a_clone_4|top_left_node=pre_tech_node_pre_set_a_clone_0_1_-LxeQnjEXf8|optional_top_right_node=~|optional_bottom_left_node=~"
+     ]
+    },
+    {
+     "name": "db/technology_ui_tabs_to_technology_nodes_junctions_tables/pre_pre_set_a_clone_1700000000000",
+     "sha": "49f282b06fadef1106dbdb62c8e8d827",
+     "version": 0,
+     "rows": [
+      "node=pre_tech_node_pre_set_a_clone_0_1_-LxeQnjEXf8|tab=7",
+      "node=pre_tech_node_pre_set_a_clone_0_1_-LxeQnjEXf8|tab=7",
+      "node=pre_tech_node_pre_set_a_clone_1_1|tab=tab_mil",
+      "node=pre_tech_node_pre_set_a_clone_3_1|tab=tab_mil",
+      "node=pre_tech_node_pre_set_a_clone_0_2_SFKx-G9pZXU|tab=tab_civ"
+     ]
+    },
+    {
+     "name": "text/db/pre_pre_set_a_clone_1700000000000.loc",
+     "sha": "ee54d9b28ee5a1e44d2c119c021619d2",
+     "rows": [
+      "key=technologies_onscreen_name_pre_tech_pre_set_a_clone_0_1_-LxeQnjEXf8|text=Name t_one|tooltip=0",
+      "key=technologies_onscreen_name_pre_tech_pre_set_a_clone_0_2_SFKx-G9pZXU|text=Name t_two|tooltip=0",
+      "key=technologies_short_description_pre_tech_pre_set_a_clone_0_2_SFKx-G9pZXU|text=s|tooltip=0",
+      "key=technologies_long_description_pre_tech_pre_set_a_clone_0_2_SFKx-G9pZXU|text=l|tooltip=0",
+      "key=technologies_onscreen_name_pre_tech_pre_set_a_clone_1_1|text=Name t_three|tooltip=0",
+      "key=technologies_onscreen_name_pre_tech_pre_set_a_clone_3_1|text=Name t_fresh|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_pre_pre_set_a_clone_1|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_pre_pre_set_a_clone_1|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_pre_pre_set_a_clone_2|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_pre_pre_set_a_clone_2|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_pre_pre_set_a_clone_3|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_pre_pre_set_a_clone_3|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_pre_pre_set_a_clone_4|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_pre_pre_set_a_clone_4|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_pre_pre_set_a_clone_5|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_pre_pre_set_a_clone_5|text=|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_templates": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/pack_templates.pack",
+   "packName": "pack_templates.pack",
+   "warning": "1 technology effect row used fallback effect_scope 'default'."
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "913472898a847361769d8e48ec20b8df",
+   "files": [
+    {
+     "name": "db/technologies_tables/custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}-1700000000000-----${other}",
+     "sha": "ad0a5ce1fa54de775dd62a8cc01620d0",
+     "version": 7,
+     "rows": [
+      "key=t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-1-1-${other}_-LxeQnjEXf8|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=1000|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-2-2-${other}_SFKx-G9pZXU|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=1001|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--1-1-1-1-${other}|building_level=|position_index=0|icon_name=x|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=1002|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--3-3-1-1-${other}|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=\"placeholder.tga\"|unique_index=1003|is_civil=0|is_engineering=0|is_military=1|is_hidden=0"
+     ]
+    },
+    {
+     "name": "db/technology_effects_junction_tables/custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}-1700000000000-----${other}",
+     "sha": "bea3424f688d49b5193a1eb3e22eba1d",
+     "version": 0,
+     "rows": [
+      "technology=t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-1-1-${other}_-LxeQnjEXf8|effect=e_atk|effect_scope=faction_to_faction_own|value=5",
+      "technology=t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-1-1-${other}_-LxeQnjEXf8|effect=e_modonly|effect_scope=faction_to_faction_own|value=-2",
+      "technology=t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-1-1-${other}_-LxeQnjEXf8|effect=e_hp|effect_scope=character_to_character_own|value=0",
+      "technology=t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--3-3-1-1-${other}|effect=e_unknown|effect_scope=default|value=2"
+     ]
+    },
+    {
+     "name": "db/technology_node_links_tables/custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}-1700000000000-----${other}",
+     "sha": "c811aa7164901931486d9dd9008fc2a9",
+     "version": 2,
+     "rows": [
+      "child_key=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-2-2-${other}_SFKx-G9pZXU|initial_descent_tiers=1|parent_key=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-1-1-${other}_-LxeQnjEXf8|parent_link_position=4|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1",
+      "child_key=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--1-1-1-1-${other}_|initial_descent_tiers=1|parent_key=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-1-1-${other}_-LxeQnjEXf8|parent_link_position=2|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1",
+      "child_key=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--3-3-1-1-${other}_|initial_descent_tiers=1|parent_key=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--1-1-1-1-${other}_|parent_link_position=2|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1"
+     ]
+    },
+    {
+     "name": "db/technology_node_sets_tables/custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}-1700000000000-----${other}",
+     "sha": "75296279ee2327ccc006948da02bb735",
+     "version": 3,
+     "rows": [
+      "campaign_key=main_warhammer|faction_key=f_a2|culture=c1|subculture=sub1|key=custom-custom-set_a-set_a-1700000000000-----${other}|colour_r=0|colour_g=0|colour_b=0"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}-1700000000000-----${other}",
+     "sha": "3a3ff36260e522d697a69c6c39aab21d",
+     "version": 2,
+     "rows": [
+      "campaign_key=main_warhammer|faction_key=~|indent=0|key=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-1-1-${other}_-LxeQnjEXf8|technology_key=t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-1-1-${other}_-LxeQnjEXf8|technology_node_set=custom-custom-set_a-set_a-1700000000000-----${other}|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=f_a|indent=0|key=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-2-2-${other}_SFKx-G9pZXU|technology_key=t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-2-2-${other}_SFKx-G9pZXU|technology_node_set=custom-custom-set_a-set_a-1700000000000-----${other}|tier=2|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key= |faction_key=~|indent=1|key=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--1-1-1-1-${other}_|technology_key=t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--1-1-1-1-${other}|technology_node_set=custom-custom-set_a-set_a-1700000000000-----${other}|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=~|indent=3|key=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--3-3-1-1-${other}_|technology_key=t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--3-3-1-1-${other}|technology_node_set=custom-custom-set_a-set_a-1700000000000-----${other}|tier=1|research_points_required=100|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_tables/custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}-1700000000000-----${other}",
+     "sha": "1512e5f9c20e3c871bcce8e81025a9c7",
+     "version": 6,
+     "rows": [
+      "key=custom_custom-custom-set_a-set_a-1700000000000-----${other}_3|colour_red=1|colour_green=2|colour_blue=3|optional_background_image=0",
+      "key=custom_custom-custom-set_a-set_a-1700000000000-----${other}_2|colour_red=9|colour_green=8|colour_blue=7|optional_background_image=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_to_technology_nodes_junctions_tables/custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}-1700000000000-----${other}",
+     "sha": "3963b0cc08da805c20fbb02dad4530c8",
+     "version": 2,
+     "rows": [
+      "bottom_right_node=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--1-1-1-1-${other}_|tech_ui_group=custom_custom-custom-set_a-set_a-1700000000000-----${other}_2|top_left_node=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-2-2-${other}_SFKx-G9pZXU|optional_top_right_node=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-1-1-${other}_-LxeQnjEXf8|optional_bottom_left_node=~",
+      "bottom_right_node=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-2-2-${other}_SFKx-G9pZXU|tech_ui_group=custom_custom-custom-set_a-set_a-1700000000000-----${other}_4|top_left_node=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-1-1-${other}_-LxeQnjEXf8|optional_top_right_node=~|optional_bottom_left_node=~"
+     ]
+    },
+    {
+     "name": "db/technology_ui_tabs_to_technology_nodes_junctions_tables/custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}-1700000000000-----${other}",
+     "sha": "bb53e7df07e14a1f07725fb101eec7b9",
+     "version": 0,
+     "rows": [
+      "node=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-1-1-${other}_-LxeQnjEXf8|tab=7",
+      "node=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-1-1-${other}_-LxeQnjEXf8|tab=7",
+      "node=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--1-1-1-1-${other}_|tab=tab_mil",
+      "node=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--3-3-1-1-${other}_|tab=tab_mil",
+      "node=n_${indent}_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-2-2-${other}_SFKx-G9pZXU|tab=tab_civ"
+     ]
+    },
+    {
+     "name": "text/db/custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}-1700000000000-----${other}.loc",
+     "sha": "ee985db96442c3a45e02c8fbae9049f8",
+     "rows": [
+      "key=technologies_onscreen_name_t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-1-1-${other}_-LxeQnjEXf8|text=Name t_one|tooltip=0",
+      "key=technologies_onscreen_name_t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-2-2-${other}_SFKx-G9pZXU|text=Name t_two|tooltip=0",
+      "key=technologies_short_description_t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-2-2-${other}_SFKx-G9pZXU|text=s|tooltip=0",
+      "key=technologies_long_description_t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-2-2-${other}_SFKx-G9pZXU|text=l|tooltip=0",
+      "key=technologies_onscreen_name_t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--1-1-1-1-${other}|text=Name t_three|tooltip=0",
+      "key=technologies_onscreen_name_t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--3-3-1-1-${other}|text=Name t_fresh|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_custom_custom-custom-set_a-set_a-1700000000000-----${other}_1|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_custom_custom-custom-set_a-set_a-1700000000000-----${other}_1|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_custom_custom-custom-set_a-set_a-1700000000000-----${other}_2|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_custom_custom-custom-set_a-set_a-1700000000000-----${other}_2|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_custom_custom-custom-set_a-set_a-1700000000000-----${other}_3|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_custom_custom-custom-set_a-set_a-1700000000000-----${other}_3|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_custom_custom-custom-set_a-set_a-1700000000000-----${other}_4|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_custom_custom-custom-set_a-set_a-1700000000000-----${other}_4|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_custom_custom-custom-set_a-set_a-1700000000000-----${other}_5|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_custom_custom-custom-set_a-set_a-1700000000000-----${other}_5|text=|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_clone_set_only": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/pack_clone_set_only.pack",
+   "packName": "pack_clone_set_only.pack",
+   "warning": "1 technology effect row used fallback effect_scope 'default'."
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "aad8c6225da3bf1891a36863001e649d",
+   "files": [
+    {
+     "name": "db/technologies_tables/custom_set_clone_1700000000000",
+     "sha": "4697b64e1fcce91b7f40ea86f3c23025",
+     "version": 7,
+     "rows": [
+      "key=t_one|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=11|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=t_two|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=12|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=t_three|building_level=|position_index=0|icon_name=x|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=13|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=t_fresh|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=\"placeholder.tga\"|unique_index=1000|is_civil=0|is_engineering=0|is_military=1|is_hidden=0"
+     ]
+    },
+    {
+     "name": "db/technology_effects_junction_tables/custom_set_clone_1700000000000",
+     "sha": "eefdb77d82ee8420d36384031f4aa6b6",
+     "version": 0,
+     "rows": [
+      "technology=t_one|effect=e_atk|effect_scope=faction_to_faction_own|value=5",
+      "technology=t_one|effect=e_modonly|effect_scope=faction_to_faction_own|value=-2",
+      "technology=t_one|effect=e_hp|effect_scope=character_to_character_own|value=0",
+      "technology=t_fresh|effect=e_unknown|effect_scope=default|value=2"
+     ]
+    },
+    {
+     "name": "db/technology_node_links_tables/custom_set_clone_1700000000000",
+     "sha": "5874770e5849032691f9d4423bcd2f51",
+     "version": 2,
+     "rows": [
+      "child_key=custom_tech_node_set_clone_0_2_SFKx-G9pZXU|initial_descent_tiers=1|parent_key=custom_tech_node_set_clone_0_1_-LxeQnjEXf8|parent_link_position=4|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1",
+      "child_key=custom_tech_node_set_clone_1_1|initial_descent_tiers=1|parent_key=custom_tech_node_set_clone_0_1_-LxeQnjEXf8|parent_link_position=2|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1",
+      "child_key=custom_tech_node_set_clone_3_1|initial_descent_tiers=1|parent_key=custom_tech_node_set_clone_1_1|parent_link_position=2|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1"
+     ]
+    },
+    {
+     "name": "db/technology_node_sets_tables/custom_set_clone_1700000000000",
+     "sha": "6c0461b135b069266f0f41761f11d6fc",
+     "version": 3,
+     "rows": [
+      "campaign_key=main_warhammer|faction_key=f_a2|culture=c1|subculture=sub1|key=set_clone|colour_r=0|colour_g=0|colour_b=0"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/custom_set_clone_1700000000000",
+     "sha": "b1a5a99cfeb578e2f0d18eab8a5e2ee5",
+     "version": 2,
+     "rows": [
+      "campaign_key=main_warhammer|faction_key=~|indent=0|key=custom_tech_node_set_clone_0_1_-LxeQnjEXf8|technology_key=t_one|technology_node_set=set_clone|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=f_a|indent=0|key=custom_tech_node_set_clone_0_2_SFKx-G9pZXU|technology_key=t_two|technology_node_set=set_clone|tier=2|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key= |faction_key=~|indent=1|key=custom_tech_node_set_clone_1_1|technology_key=t_three|technology_node_set=set_clone|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=~|indent=3|key=custom_tech_node_set_clone_3_1|technology_key=t_fresh|technology_node_set=set_clone|tier=1|research_points_required=100|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_tables/custom_set_clone_1700000000000",
+     "sha": "7be69bef9b87af553d42a64b50f5ae17",
+     "version": 6,
+     "rows": [
+      "key=custom_set_clone_3|colour_red=1|colour_green=2|colour_blue=3|optional_background_image=0",
+      "key=custom_set_clone_2|colour_red=9|colour_green=8|colour_blue=7|optional_background_image=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_to_technology_nodes_junctions_tables/custom_set_clone_1700000000000",
+     "sha": "24da24fb756a511670af5adc61e9163e",
+     "version": 2,
+     "rows": [
+      "bottom_right_node=custom_tech_node_set_clone_1_1|tech_ui_group=custom_set_clone_2|top_left_node=custom_tech_node_set_clone_0_2_SFKx-G9pZXU|optional_top_right_node=custom_tech_node_set_clone_0_1_-LxeQnjEXf8|optional_bottom_left_node=~",
+      "bottom_right_node=custom_tech_node_set_clone_0_2_SFKx-G9pZXU|tech_ui_group=custom_set_clone_4|top_left_node=custom_tech_node_set_clone_0_1_-LxeQnjEXf8|optional_top_right_node=~|optional_bottom_left_node=~"
+     ]
+    },
+    {
+     "name": "db/technology_ui_tabs_to_technology_nodes_junctions_tables/custom_set_clone_1700000000000",
+     "sha": "f27f0bc1c14cf35cac582c488d611cbe",
+     "version": 0,
+     "rows": [
+      "node=custom_tech_node_set_clone_0_1_-LxeQnjEXf8|tab=7",
+      "node=custom_tech_node_set_clone_0_1_-LxeQnjEXf8|tab=7",
+      "node=custom_tech_node_set_clone_1_1|tab=tab_mil",
+      "node=custom_tech_node_set_clone_3_1|tab=tab_mil",
+      "node=custom_tech_node_set_clone_0_2_SFKx-G9pZXU|tab=tab_civ"
+     ]
+    },
+    {
+     "name": "text/db/custom_set_clone_1700000000000.loc",
+     "sha": "d426396127a93417dfaa265e3a852199",
+     "rows": [
+      "key=technologies_onscreen_name_t_one|text=Name t_one|tooltip=0",
+      "key=technologies_onscreen_name_t_two|text=Name t_two|tooltip=0",
+      "key=technologies_short_description_t_two|text=s|tooltip=0",
+      "key=technologies_long_description_t_two|text=l|tooltip=0",
+      "key=technologies_onscreen_name_t_three|text=Name t_three|tooltip=0",
+      "key=technologies_onscreen_name_t_fresh|text=Name t_fresh|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_custom_set_clone_1|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_custom_set_clone_1|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_custom_set_clone_2|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_custom_set_clone_2|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_custom_set_clone_3|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_custom_set_clone_3|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_custom_set_clone_4|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_custom_set_clone_4|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_custom_set_clone_5|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_custom_set_clone_5|text=|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_same_set": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/pack_same_set.pack",
+   "packName": "pack_same_set.pack",
+   "warning": "1 technology effect row used fallback effect_scope 'default'."
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "0bea47c00aae91fe4b2f67d2ef831683",
+   "files": [
+    {
+     "name": "db/technologies_tables/custom_set_a_1700000000000",
+     "sha": "4697b64e1fcce91b7f40ea86f3c23025",
+     "version": 7,
+     "rows": [
+      "key=t_one|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=11|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=t_two|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=12|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=t_three|building_level=|position_index=0|icon_name=x|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=13|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=t_fresh|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=\"placeholder.tga\"|unique_index=1000|is_civil=0|is_engineering=0|is_military=1|is_hidden=0"
+     ]
+    },
+    {
+     "name": "db/technology_effects_junction_tables/custom_set_a_1700000000000",
+     "sha": "eefdb77d82ee8420d36384031f4aa6b6",
+     "version": 0,
+     "rows": [
+      "technology=t_one|effect=e_atk|effect_scope=faction_to_faction_own|value=5",
+      "technology=t_one|effect=e_modonly|effect_scope=faction_to_faction_own|value=-2",
+      "technology=t_one|effect=e_hp|effect_scope=character_to_character_own|value=0",
+      "technology=t_fresh|effect=e_unknown|effect_scope=default|value=2"
+     ]
+    },
+    {
+     "name": "db/technology_node_links_tables/custom_set_a_1700000000000",
+     "sha": "e207bf5b16b9d4613dcab2da34b8c01d",
+     "version": 2,
+     "rows": [
+      "child_key=n_a2|initial_descent_tiers=1|parent_key=n_a1|parent_link_position=4|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1",
+      "child_key=n_a3|initial_descent_tiers=1|parent_key=n_a1|parent_link_position=2|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1",
+      "child_key=n_a4|initial_descent_tiers=1|parent_key=n_a3|parent_link_position=2|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/custom_set_a_1700000000000",
+     "sha": "a5224449cd870bbecd7ffc5ca09a4e8d",
+     "version": 2,
+     "rows": [
+      "campaign_key=main_warhammer|faction_key=~|indent=0|key=n_a1|technology_key=t_one|technology_node_set=set_a|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=f_a|indent=0|key=n_a2|technology_key=t_two|technology_node_set=set_a|tier=2|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key= |faction_key=~|indent=1|key=n_a3|technology_key=t_three|technology_node_set=set_a|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=~|indent=3|key=n_a4|technology_key=t_fresh|technology_node_set=set_a|tier=1|research_points_required=100|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_tables/custom_set_a_1700000000000",
+     "sha": "753db51f00ff5c3808ab8f5a675d3448",
+     "version": 6,
+     "rows": [
+      "key=grp_b|colour_red=1|colour_green=2|colour_blue=3|optional_background_image=0",
+      "key=grp_a|colour_red=9|colour_green=8|colour_blue=7|optional_background_image=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_to_technology_nodes_junctions_tables/custom_set_a_1700000000000",
+     "sha": "f67cdd3f307f9b646cc03a6ae4834ea1",
+     "version": 2,
+     "rows": [
+      "bottom_right_node=n_a3|tech_ui_group=grp_a|top_left_node=n_a2|optional_top_right_node=n_a1|optional_bottom_left_node=~",
+      "bottom_right_node=n_a2|tech_ui_group=grp_c|top_left_node=n_a1|optional_top_right_node=~|optional_bottom_left_node=~"
+     ]
+    },
+    {
+     "name": "db/technology_ui_tabs_to_technology_nodes_junctions_tables/custom_set_a_1700000000000",
+     "sha": "e760f4caa3d6e51eb5a7a4b4413e05f5",
+     "version": 0,
+     "rows": [
+      "node=n_a1|tab=7",
+      "node=n_a1|tab=7",
+      "node=n_a3|tab=tab_mil",
+      "node=n_a4|tab=tab_mil",
+      "node=n_a2|tab=tab_civ"
+     ]
+    },
+    {
+     "name": "text/db/custom_set_a_1700000000000.loc",
+     "sha": "3362bf5e8536b62a67708931199c300a",
+     "rows": [
+      "key=technologies_onscreen_name_t_one|text=Name t_one|tooltip=0",
+      "key=technologies_onscreen_name_t_two|text=Name t_two|tooltip=0",
+      "key=technologies_short_description_t_two|text=s|tooltip=0",
+      "key=technologies_long_description_t_two|text=l|tooltip=0",
+      "key=technologies_onscreen_name_t_three|text=Name t_three|tooltip=0",
+      "key=technologies_onscreen_name_t_fresh|text=Name t_fresh|tooltip=0",
+      "key=technology_ui_groups_optional_display_name__under|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption__under|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_grp_a|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_grp_a|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_grp_b|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_grp_b|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_grp_c|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_grp_c|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_Zed|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_Zed|text=|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_same_set_clone_technologies": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/pack_same_set_clone_technologies.pack",
+   "packName": "pack_same_set_clone_technologies.pack",
+   "warning": "1 technology effect row used fallback effect_scope 'default'."
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "3c4cf7c16e574092f8fd00f23ad78f26",
+   "files": [
+    {
+     "name": "db/technologies_tables/custom_set_a_1700000000000",
+     "sha": "71664272acb6dd1cd55faede37436a97",
+     "version": 7,
+     "rows": [
+      "key=custom_tech_set_a_0_1_-LxeQnjEXf8|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=1000|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=custom_tech_set_a_0_2_SFKx-G9pZXU|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=1001|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=custom_tech_set_a_1_1|building_level=|position_index=0|icon_name=x|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=1002|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=custom_tech_set_a_3_1|building_level=|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=\"placeholder.tga\"|unique_index=1003|is_civil=0|is_engineering=0|is_military=1|is_hidden=0"
+     ]
+    },
+    {
+     "name": "db/technology_effects_junction_tables/custom_set_a_1700000000000",
+     "sha": "73af45ed441e4be526df585c0534f595",
+     "version": 0,
+     "rows": [
+      "technology=custom_tech_set_a_0_1_-LxeQnjEXf8|effect=e_atk|effect_scope=faction_to_faction_own|value=5",
+      "technology=custom_tech_set_a_0_1_-LxeQnjEXf8|effect=e_modonly|effect_scope=faction_to_faction_own|value=-2",
+      "technology=custom_tech_set_a_0_1_-LxeQnjEXf8|effect=e_hp|effect_scope=character_to_character_own|value=0",
+      "technology=custom_tech_set_a_3_1|effect=e_unknown|effect_scope=default|value=2"
+     ]
+    },
+    {
+     "name": "db/technology_node_links_tables/custom_set_a_1700000000000",
+     "sha": "e207bf5b16b9d4613dcab2da34b8c01d",
+     "version": 2,
+     "rows": [
+      "child_key=n_a2|initial_descent_tiers=1|parent_key=n_a1|parent_link_position=4|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1",
+      "child_key=n_a3|initial_descent_tiers=1|parent_key=n_a1|parent_link_position=2|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1",
+      "child_key=n_a4|initial_descent_tiers=1|parent_key=n_a3|parent_link_position=2|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/custom_set_a_1700000000000",
+     "sha": "993480d4d182689f2b1dedeac8aecf90",
+     "version": 2,
+     "rows": [
+      "campaign_key=main_warhammer|faction_key=~|indent=0|key=n_a1|technology_key=custom_tech_set_a_0_1_-LxeQnjEXf8|technology_node_set=set_a|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=f_a|indent=0|key=n_a2|technology_key=custom_tech_set_a_0_2_SFKx-G9pZXU|technology_node_set=set_a|tier=2|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key= |faction_key=~|indent=1|key=n_a3|technology_key=custom_tech_set_a_1_1|technology_node_set=set_a|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=~|indent=3|key=n_a4|technology_key=custom_tech_set_a_3_1|technology_node_set=set_a|tier=1|research_points_required=100|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_tables/custom_set_a_1700000000000",
+     "sha": "753db51f00ff5c3808ab8f5a675d3448",
+     "version": 6,
+     "rows": [
+      "key=grp_b|colour_red=1|colour_green=2|colour_blue=3|optional_background_image=0",
+      "key=grp_a|colour_red=9|colour_green=8|colour_blue=7|optional_background_image=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_to_technology_nodes_junctions_tables/custom_set_a_1700000000000",
+     "sha": "f67cdd3f307f9b646cc03a6ae4834ea1",
+     "version": 2,
+     "rows": [
+      "bottom_right_node=n_a3|tech_ui_group=grp_a|top_left_node=n_a2|optional_top_right_node=n_a1|optional_bottom_left_node=~",
+      "bottom_right_node=n_a2|tech_ui_group=grp_c|top_left_node=n_a1|optional_top_right_node=~|optional_bottom_left_node=~"
+     ]
+    },
+    {
+     "name": "db/technology_ui_tabs_to_technology_nodes_junctions_tables/custom_set_a_1700000000000",
+     "sha": "e760f4caa3d6e51eb5a7a4b4413e05f5",
+     "version": 0,
+     "rows": [
+      "node=n_a1|tab=7",
+      "node=n_a1|tab=7",
+      "node=n_a3|tab=tab_mil",
+      "node=n_a4|tab=tab_mil",
+      "node=n_a2|tab=tab_civ"
+     ]
+    },
+    {
+     "name": "text/db/custom_set_a_1700000000000.loc",
+     "sha": "9dbfc6245c00731c7e134e2f28797799",
+     "rows": [
+      "key=technologies_onscreen_name_custom_tech_set_a_0_1_-LxeQnjEXf8|text=Name t_one|tooltip=0",
+      "key=technologies_onscreen_name_custom_tech_set_a_0_2_SFKx-G9pZXU|text=Name t_two|tooltip=0",
+      "key=technologies_short_description_custom_tech_set_a_0_2_SFKx-G9pZXU|text=s|tooltip=0",
+      "key=technologies_long_description_custom_tech_set_a_0_2_SFKx-G9pZXU|text=l|tooltip=0",
+      "key=technologies_onscreen_name_custom_tech_set_a_1_1|text=Name t_three|tooltip=0",
+      "key=technologies_onscreen_name_custom_tech_set_a_3_1|text=Name t_fresh|tooltip=0",
+      "key=technology_ui_groups_optional_display_name__under|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption__under|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_grp_a|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_grp_a|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_grp_b|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_grp_b|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_grp_c|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_grp_c|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_Zed|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_Zed|text=|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_tree_unchanged": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/pack_tree_unchanged.pack",
+   "packName": "pack_tree_unchanged.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "5e8889ccac515519164d8c6e4705fac1",
+   "files": [
+    {
+     "name": "db/technology_node_links_tables/custom_set_a_1700000000000",
+     "sha": "111f9dd54f2699c8cf023a6c46c5e960",
+     "version": 2,
+     "rows": [
+      "child_key=n_a2|initial_descent_tiers=0|parent_key=n_a1|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=n_a3|initial_descent_tiers=0|parent_key=n_a1|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=n_a4|initial_descent_tiers=0|parent_key=n_a2|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=n_a4|initial_descent_tiers=0|parent_key=n_a3|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/custom_set_a_1700000000000",
+     "sha": "b59f45bca77c8f87d00c629fe7840cc1",
+     "version": 2,
+     "rows": [
+      "campaign_key=0|faction_key=0|indent=0|key=n_a1|technology_key=t_one|technology_node_set=set_a|tier=4|research_points_required=999|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=n_a2|technology_key=t_two|technology_node_set=set_a|tier=2|research_points_required=200|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=1|key=n_a3|technology_key=t_three|technology_node_set=set_a|tier=2|research_points_required=200|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=n_a4|technology_key=t_four|technology_node_set=set_a|tier=3|research_points_required=300|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_tables/custom_set_a_1700000000000",
+     "sha": "ba10b9d3fd1a8ed859464f39ac6dfeea",
+     "version": 6,
+     "rows": [
+      "key=grp_a|colour_red=9|colour_green=8|colour_blue=7|optional_background_image=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_to_technology_nodes_junctions_tables/custom_set_a_1700000000000",
+     "sha": "ca7e1c6014040178a69348e2875da407",
+     "version": 2,
+     "rows": [
+      "bottom_right_node=n_a3|tech_ui_group=grp_a|top_left_node=n_a2|optional_top_right_node=~|optional_bottom_left_node=~"
+     ]
+    },
+    {
+     "name": "db/technology_ui_tabs_to_technology_nodes_junctions_tables/custom_set_a_1700000000000",
+     "sha": "1897348c8ee229764b0e62dbf17ef2c4",
+     "version": 0,
+     "rows": [
+      "node=n_a3|tab=tab_mil",
+      "node=n_a4|tab=tab_mil",
+      "node=n_a1|tab=tab_civ",
+      "node=n_a2|tab=tab_civ"
+     ]
+    },
+    {
+     "name": "text/db/custom_set_a_1700000000000.loc",
+     "sha": "0db94d0b47af5769068a49d90c719ecd",
+     "rows": [
+      "key=technology_ui_groups_optional_display_name_0|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_0|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_grp_a|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_grp_a|text=|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_tree_edited": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/pack_tree_edited.pack",
+   "packName": "pack_tree_edited.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "3ab7e62aaf4153a91823fc665cb021f0",
+   "files": [
+    {
+     "name": "db/technologies_tables/custom_set_a_1700000000000",
+     "sha": "d902dbfbdc68fbf52b5b8f5a0a79d365",
+     "version": 7,
+     "rows": [
+      "key=t_two|building_level=|position_index=0|icon_name=other|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=12|is_civil=0|is_engineering=0|is_military=0|is_hidden=0"
+     ]
+    },
+    {
+     "name": "db/technology_effects_junction_tables/custom_set_a_1700000000000",
+     "sha": "80f571450e42739a96862bce1a1fefe4",
+     "version": 0,
+     "rows": [
+      "technology=t_one|effect=e_hp|effect_scope=character_to_character_own|value=9",
+      "technology=t_two|effect=e_atk|effect_scope=faction_to_faction_own|value=10",
+      "technology=t_two|effect=e_neg|effect_scope=faction_to_faction_own|value=2"
+     ]
+    },
+    {
+     "name": "db/technology_node_links_tables/custom_set_a_1700000000000",
+     "sha": "111f9dd54f2699c8cf023a6c46c5e960",
+     "version": 2,
+     "rows": [
+      "child_key=n_a2|initial_descent_tiers=0|parent_key=n_a1|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=n_a3|initial_descent_tiers=0|parent_key=n_a1|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=n_a4|initial_descent_tiers=0|parent_key=n_a2|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=n_a4|initial_descent_tiers=0|parent_key=n_a3|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/custom_set_a_1700000000000",
+     "sha": "dae9ce5bc153c3e49a65069a2fe3888e",
+     "version": 2,
+     "rows": [
+      "campaign_key=0|faction_key=0|indent=0|key=n_a1|technology_key=t_one|technology_node_set=set_a|tier=5|research_points_required=999|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=n_a2|technology_key=t_two|technology_node_set=set_a|tier=2|research_points_required=1|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=1|key=n_a3|technology_key=t_three|technology_node_set=set_a|tier=2|research_points_required=200|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=n_a4|technology_key=t_four|technology_node_set=set_a|tier=3|research_points_required=300|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_tables/custom_set_a_1700000000000",
+     "sha": "ba10b9d3fd1a8ed859464f39ac6dfeea",
+     "version": 6,
+     "rows": [
+      "key=grp_a|colour_red=9|colour_green=8|colour_blue=7|optional_background_image=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_to_technology_nodes_junctions_tables/custom_set_a_1700000000000",
+     "sha": "ca7e1c6014040178a69348e2875da407",
+     "version": 2,
+     "rows": [
+      "bottom_right_node=n_a3|tech_ui_group=grp_a|top_left_node=n_a2|optional_top_right_node=~|optional_bottom_left_node=~"
+     ]
+    },
+    {
+     "name": "db/technology_ui_tabs_to_technology_nodes_junctions_tables/custom_set_a_1700000000000",
+     "sha": "3bd1eec6a88180b27a93c0ad5749bc38",
+     "version": 0,
+     "rows": [
+      "node=n_a1|tab=tab_civ",
+      "node=n_a2|tab=tab_mil",
+      "node=n_a3|tab=tab_mil",
+      "node=n_a4|tab=tab_mil"
+     ]
+    },
+    {
+     "name": "text/db/custom_set_a_1700000000000.loc",
+     "sha": "e24e427469d3d6a2c0de245db4e04ddb",
+     "rows": [
+      "key=technologies_onscreen_name_t_one|text=Edited|tooltip=0",
+      "key=technologies_short_description_t_one|text=new short|tooltip=0",
+      "key=technologies_long_description_t_one|text=Long one (B) (rep A)|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_0|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_0|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_grp_a|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_grp_a|text=|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_tree_cloned": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/pack_tree_cloned.pack",
+   "packName": "pack_tree_cloned.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "38e135a60f5cfba63aff817df96f0fdb",
+   "files": [
+    {
+     "name": "db/technologies_tables/custom_set_copy_1700000000000",
+     "sha": "61556774d04657e1b2a0687e39c4d585",
+     "version": 7,
+     "rows": [
+      "key=custom_tech_set_copy_0_4_jhR7oPKv4Kg|building_level=|position_index=0|icon_name=t1_icon|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=1000|is_civil=0|is_engineering=0|is_military=0|is_hidden=1",
+      "key=custom_tech_set_copy_0_2_jhR7oPKv4Kg|building_level=|position_index=0|icon_name=T2_Icon|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=1001|is_civil=0|is_engineering=0|is_military=0|is_hidden=0",
+      "key=custom_tech_set_copy_1_2_jhR7oPKv4Kg|building_level=|position_index=0|icon_name=t3_missing|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=1002|is_civil=0|is_engineering=0|is_military=0|is_hidden=1",
+      "key=custom_tech_set_copy_0_3_jhR7oPKv4Kg|building_level=wh_main_human_port_ruin|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=|unique_index=1003|is_civil=0|is_engineering=0|is_military=0|is_hidden=0"
+     ]
+    },
+    {
+     "name": "db/technology_effects_junction_tables/custom_set_copy_1700000000000",
+     "sha": "f63ba6ce2d9d1dd9d2dfefbea30d327b",
+     "version": 0,
+     "rows": [
+      "technology=custom_tech_set_copy_0_4_jhR7oPKv4Kg|effect=e_atk|effect_scope=faction_to_faction_own|value=50",
+      "technology=custom_tech_set_copy_0_4_jhR7oPKv4Kg|effect=e_hp|effect_scope=character_to_character_own|value=-3",
+      "technology=custom_tech_set_copy_0_2_jhR7oPKv4Kg|effect=e_atk|effect_scope=faction_to_faction_own|value=10",
+      "technology=custom_tech_set_copy_0_2_jhR7oPKv4Kg|effect=e_neg|effect_scope=faction_to_faction_own|value=2",
+      "technology=custom_tech_set_copy_0_3_jhR7oPKv4Kg|effect=e_hp|effect_scope=character_to_character_own|value=0"
+     ]
+    },
+    {
+     "name": "db/technology_node_links_tables/custom_set_copy_1700000000000",
+     "sha": "b3eef93b5626df011dbf5c314aece7d6",
+     "version": 2,
+     "rows": [
+      "child_key=custom_tech_node_set_copy_0_2_jhR7oPKv4Kg|initial_descent_tiers=0|parent_key=custom_tech_node_set_copy_0_4_jhR7oPKv4Kg|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=custom_tech_node_set_copy_1_2_jhR7oPKv4Kg|initial_descent_tiers=0|parent_key=custom_tech_node_set_copy_0_4_jhR7oPKv4Kg|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=custom_tech_node_set_copy_0_3_jhR7oPKv4Kg|initial_descent_tiers=0|parent_key=custom_tech_node_set_copy_0_2_jhR7oPKv4Kg|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0",
+      "child_key=custom_tech_node_set_copy_0_3_jhR7oPKv4Kg|initial_descent_tiers=0|parent_key=custom_tech_node_set_copy_1_2_jhR7oPKv4Kg|parent_link_position=3|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0"
+     ]
+    },
+    {
+     "name": "db/technology_node_sets_tables/custom_set_copy_1700000000000",
+     "sha": "f0a9357ba974d33b2d9351ec19450c07",
+     "version": 3,
+     "rows": [
+      "campaign_key=main_warhammer|faction_key=f_a2|culture=c1|subculture=sub1|key=set_copy|colour_r=0|colour_g=0|colour_b=0"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/custom_set_copy_1700000000000",
+     "sha": "a468541c7b89850b72f0d858297aa8ec",
+     "version": 2,
+     "rows": [
+      "campaign_key=0|faction_key=0|indent=0|key=custom_tech_node_set_copy_0_4_jhR7oPKv4Kg|technology_key=custom_tech_set_copy_0_4_jhR7oPKv4Kg|technology_node_set=set_copy|tier=4|research_points_required=999|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=custom_tech_node_set_copy_0_2_jhR7oPKv4Kg|technology_key=custom_tech_set_copy_0_2_jhR7oPKv4Kg|technology_node_set=set_copy|tier=2|research_points_required=200|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=1|key=custom_tech_node_set_copy_1_2_jhR7oPKv4Kg|technology_key=custom_tech_set_copy_1_2_jhR7oPKv4Kg|technology_node_set=set_copy|tier=2|research_points_required=200|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=custom_tech_node_set_copy_0_3_jhR7oPKv4Kg|technology_key=custom_tech_set_copy_0_3_jhR7oPKv4Kg|technology_node_set=set_copy|tier=3|research_points_required=300|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_tables/custom_set_copy_1700000000000",
+     "sha": "cc6d8525a7ffe1fd8ebe664c259be87a",
+     "version": 6,
+     "rows": [
+      "key=custom_set_copy_2|colour_red=9|colour_green=8|colour_blue=7|optional_background_image=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_to_technology_nodes_junctions_tables/custom_set_copy_1700000000000",
+     "sha": "c9bb86d1612a7cd8e4a5658a1fd6dbb5",
+     "version": 2,
+     "rows": [
+      "bottom_right_node=custom_tech_node_set_copy_1_2_jhR7oPKv4Kg|tech_ui_group=custom_set_copy_2|top_left_node=custom_tech_node_set_copy_0_2_jhR7oPKv4Kg|optional_top_right_node=~|optional_bottom_left_node=~"
+     ]
+    },
+    {
+     "name": "db/technology_ui_tabs_to_technology_nodes_junctions_tables/custom_set_copy_1700000000000",
+     "sha": "49c4f03ca1f540aa2dcf65fbcdaf577e",
+     "version": 0,
+     "rows": [
+      "node=custom_tech_node_set_copy_1_2_jhR7oPKv4Kg|tab=tab_mil",
+      "node=custom_tech_node_set_copy_0_3_jhR7oPKv4Kg|tab=tab_mil",
+      "node=custom_tech_node_set_copy_0_4_jhR7oPKv4Kg|tab=tab_civ",
+      "node=custom_tech_node_set_copy_0_2_jhR7oPKv4Kg|tab=tab_civ"
+     ]
+    },
+    {
+     "name": "text/db/custom_set_copy_1700000000000.loc",
+     "sha": "da1b513a5126a566fadead5ae9087aed",
+     "rows": [
+      "key=technologies_onscreen_name_custom_tech_set_copy_0_4_jhR7oPKv4Kg|text=Tech One (mod B)|tooltip=0",
+      "key=technologies_short_description_custom_tech_set_copy_0_4_jhR7oPKv4Kg|text=Short (rep A)|tooltip=0",
+      "key=technologies_long_description_custom_tech_set_copy_0_4_jhR7oPKv4Kg|text=Long one (B) (rep A)|tooltip=0",
+      "key=technologies_onscreen_name_custom_tech_set_copy_0_2_jhR7oPKv4Kg|text=Tech Two|tooltip=0",
+      "key=technologies_short_description_custom_tech_set_copy_0_2_jhR7oPKv4Kg|text=Short two|tooltip=0",
+      "key=technologies_onscreen_name_custom_tech_set_copy_1_2_jhR7oPKv4Kg|text=Aardvark Three|tooltip=0",
+      "key=technologies_onscreen_name_custom_tech_set_copy_0_3_jhR7oPKv4Kg|text=Tech Four|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_custom_set_copy_1|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_custom_set_copy_1|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_custom_set_copy_2|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_custom_set_copy_2|text=|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_new_set.pack": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/game/data/pack_new_set.pack",
+   "packName": "pack_new_set.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "f36c1fe29c9118c3bb1c32f0666e53ec",
+   "files": [
+    {
+     "name": "db/technology_node_sets_tables/custom_set_unknown_1700000000000",
+     "sha": "56098674d55d4ffe623ab5e47befc327",
+     "version": 3,
+     "rows": [
+      "campaign_key=~|faction_key=~|culture=~|subculture=~|key=set_unknown|colour_r=255|colour_g=255|colour_b=255"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/custom_set_unknown_1700000000000",
+     "sha": "af149fdd333e898cf95aa091c0df85d8",
+     "version": 2,
+     "rows": [
+      "campaign_key=0|faction_key=0|indent=0|key=n_a1|technology_key=t_one|technology_node_set=set_unknown|tier=4|research_points_required=999|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=n_a2|technology_key=t_two|technology_node_set=set_unknown|tier=2|research_points_required=200|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=1|key=n_a3|technology_key=t_three|technology_node_set=set_unknown|tier=2|research_points_required=200|cost_per_round=0|food_cost=0",
+      "campaign_key=0|faction_key=0|indent=0|key=n_a4|technology_key=t_four|technology_node_set=set_unknown|tier=3|research_points_required=300|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_tables/custom_set_unknown_1700000000000",
+     "sha": "ba10b9d3fd1a8ed859464f39ac6dfeea",
+     "version": 6,
+     "rows": [
+      "key=grp_a|colour_red=9|colour_green=8|colour_blue=7|optional_background_image=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_set_unknown_1700000000000.loc",
+     "sha": "0db94d0b47af5769068a49d90c719ecd",
+     "rows": [
+      "key=technology_ui_groups_optional_display_name_0|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_0|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_grp_a|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_grp_a|text=|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_no_name": {
+  "answer": {
+   "success": false,
+   "error": "Pack name is required"
+  }
+ },
+ "pack_no_set": {
+  "answer": {
+   "success": false,
+   "error": "Technology node set is required"
+  }
+ },
+ "pack_set_resolves_blank": {
+  "answer": {
+   "success": false,
+   "error": "Technology node set is required"
+  }
+ },
+ "pack_no_nodes": {
+  "answer": {
+   "success": false,
+   "error": "No technology nodes provided"
+  }
+ },
+ "pack_duplicate_node_key": {
+  "answer": {
+   "success": false,
+   "error": "Generated duplicate technology node key: same"
+  }
+ },
+ "pack_node_key_exists": {
+  "answer": {
+   "success": false,
+   "error": "Generated technology node key already exists: n_b1"
+  }
+ },
+ "pack_duplicate_technology_key": {
+  "answer": {
+   "success": false,
+   "error": "Generated duplicate technology key: same"
+  }
+ },
+ "pack_technology_key_exists": {
+  "answer": {
+   "success": false,
+   "error": "Generated technology key already exists: t_two"
+  }
+ },
+ "pack_conflicting_definitions": {
+  "answer": {
+   "success": false,
+   "error": "Duplicate custom technology key has conflicting definitions: t_x"
+  }
+ },
+ "pack_shared_new_technology": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out-golden/pack_shared_new_technology.pack",
+   "packName": "pack_shared_new_technology.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "0f7d30ff11c560352f34a24b5b08859f",
+   "files": [
+    {
+     "name": "db/technologies_tables/custom_set_a_1700000000000",
+     "sha": "7a8bf4564b75d632eb9a679b331dc0ae",
+     "version": 7,
+     "rows": [
+      "key=t_x|building_level=wh_main_chs_port_ruin|position_index=0|icon_name=|mp_available_early=0|mp_available_late=0|info_pic=\"placeholder.tga\"|unique_index=1000|is_civil=0|is_engineering=0|is_military=1|is_hidden=0"
+     ]
+    },
+    {
+     "name": "db/technology_effects_junction_tables/custom_set_a_1700000000000",
+     "sha": "721cfcedf997a5175ac93874188decf0",
+     "version": 0,
+     "rows": [
+      "technology=t_x|effect=e_hp|effect_scope=character_to_character_own|value=2",
+      "technology=t_x|effect=e_atk|effect_scope=faction_to_faction_own|value=1"
+     ]
+    },
+    {
+     "name": "db/technology_node_links_tables/custom_set_a_1700000000000",
+     "sha": "a809b6819a607796d0f4b7f6becea1e0",
+     "version": 2,
+     "rows": [
+      "child_key=n_a2|initial_descent_tiers=1|parent_key=n_a1|parent_link_position=4|child_link_position=0|parent_link_position_offset=0.25|child_link_position_offset=-1"
+     ]
+    },
+    {
+     "name": "db/technology_nodes_tables/custom_set_a_1700000000000",
+     "sha": "b9cd891c50821556c69b701be4b0fa84",
+     "version": 2,
+     "rows": [
+      "campaign_key=~|faction_key=~|indent=0|key=n_a1|technology_key=t_x|technology_node_set=set_a|tier=1|research_points_required=100|cost_per_round=0|food_cost=0",
+      "campaign_key=~|faction_key=~|indent=0|key=n_a2|technology_key=t_x|technology_node_set=set_a|tier=1|research_points_required=100|cost_per_round=0|food_cost=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_tables/custom_set_a_1700000000000",
+     "sha": "07a1a6d562eee0a8ac4c29c212b4f401",
+     "version": 6,
+     "rows": [
+      "key=grp_a|colour_red=9|colour_green=8|colour_blue=7|optional_background_image=0",
+      "key=grp_b|colour_red=1|colour_green=2|colour_blue=3|optional_background_image=0"
+     ]
+    },
+    {
+     "name": "db/technology_ui_groups_to_technology_nodes_junctions_tables/custom_set_a_1700000000000",
+     "sha": "ed9e013cf3e89b47eb2d5219f8c36cf7",
+     "version": 2,
+     "rows": [
+      "bottom_right_node=n_a2|tech_ui_group=grp_c|top_left_node=n_a1|optional_top_right_node=~|optional_bottom_left_node=~"
+     ]
+    },
+    {
+     "name": "db/technology_ui_tabs_to_technology_nodes_junctions_tables/custom_set_a_1700000000000",
+     "sha": "959d41f9b8ff5ea0d749a8fb3102e6d3",
+     "version": 0,
+     "rows": [
+      "node=n_a1|tab=7",
+      "node=n_a1|tab=7",
+      "node=n_a2|tab=tab_civ"
+     ]
+    },
+    {
+     "name": "text/db/custom_set_a_1700000000000.loc",
+     "sha": "8a2846ecc2103f26b5195ce05c7378b5",
+     "rows": [
+      "key=technology_ui_groups_optional_display_name_grp_a|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_grp_a|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_grp_b|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_grp_b|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_name_grp_c|text=|tooltip=0",
+      "key=technology_ui_groups_optional_display_desctiption_grp_c|text=|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "saveTechnologyPack_no_data_folder": {
+  "success": false,
+  "error": "Data folder not found"
+ },
+ "saveTechnologyChanges_no_data_folder": {
+  "success": false,
+  "error": "Data folder not found"
+ }
+}

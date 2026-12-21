@@ -50,7 +50,12 @@ const node = (
   ...extra,
 });
 
-export const buildTechWorld = async (root: string, schemaFor: SchemaFor): Promise<TechWorld> => {
+export const buildTechWorld = async (
+  root: string,
+  schemaFor: SchemaFor,
+  /** Extra packed files of `db.pack` (the save goldens add tables with an older version). */
+  extraDbFiles: Array<{ name: string; buffer: Buffer }> = [],
+): Promise<TechWorld> => {
   const dataFolder = path.join(root, "game", "data");
   const modFolder = path.join(root, "mods");
   mkdirSync(dataFolder, { recursive: true });
@@ -142,6 +147,7 @@ export const buildTechWorld = async (root: string, schemaFor: SchemaFor): Promis
       png("ui\\campaign ui\\effect_bundles\\atk.png", "atk"),
       png("ui\\campaign ui\\effect_bundles\\sub\\hp.png", "hp"),
       png("ui\\campaign ui\\effect_bundles\\unused.png", "unused"),
+      ...extraDbFiles,
     ],
     metadata,
   );

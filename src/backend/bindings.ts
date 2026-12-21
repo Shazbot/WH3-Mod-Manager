@@ -3992,6 +3992,20 @@ export type RunResult = {
 	result: string,
 };
 
+/**  What a save answers (`{success, error?, packPath?, packName?, warning?}` for the renderer). */
+export type SaveResult = {
+	success: boolean,
+	error?: string | null,
+	packPath?: string | null,
+	packName?: string | null,
+	warning?: string | null,
+	/**
+	 *  Skills only: the backend no longer had the model of the signature, so the save read nothing from it and the
+	 *  shell drops its handle.
+	 */
+	modelGone?: boolean,
+};
+
 export type SchemaDbVersionsArgs = {
 	game: string,
 	schemaPath: string,
@@ -4213,6 +4227,18 @@ export type SkillsQueryResult = {
 	skillKeys?: string[] | null,
 	/**  `pendingIcons`: the icons found since the last report; the call empties the queue. */
 	pendingIcons?: IconLoad[] | null,
+};
+
+export type SkillsSaveArgs = {
+	/**  The skills model to read; absent when the shell has none. */
+	signature?: string | null,
+	/**
+	 *  `JSON.stringify` of the renderer's payload (`SaveSkillsPackPayload` / `SaveSkillsChangesPayload`): the key order
+	 *  and the difference between absent and `null` matter.
+	 */
+	dataJson: string,
+	/**  The clock, for the default table name (`Date.now()`). */
+	nowMs: number | null,
 };
 
 export type SkillsStageSetArgs = {
@@ -4684,6 +4710,17 @@ export type TechQueryResult = {
 	locs?: { [key in string]: string } | null,
 	/**  `rawLocs`: key to the text as the loc chain holds it. */
 	rawLocs?: { [key in string]: string } | null,
+};
+
+export type TechSaveArgs = {
+	signature: string,
+	/**
+	 *  `JSON.stringify` of the renderer's payload (`SaveTechnologyPackPayload` / `SaveTechnologyChangesPayload`): the
+	 *  key order and the difference between absent and `null` matter.
+	 */
+	dataJson: string,
+	/**  The clock, for `${timestamp}` (`Date.now()`). */
+	nowMs: number | null,
 };
 
 export type TechSignatureArgs = {
@@ -6834,6 +6871,8 @@ export const COMMAND_NAMES = [
   "skills_build",
   "skills_editor_data",
   "skills_query",
+  "skills_save_changes",
+  "skills_save_pack",
   "skills_stage_set",
   "skills_tree",
   "steam_collection_lookup",
@@ -6854,6 +6893,8 @@ export const COMMAND_NAMES = [
   "tech_catalog",
   "tech_node_sets",
   "tech_query",
+  "tech_save_changes",
+  "tech_save_pack",
   "tech_tree",
   "unit_painter_faction_mask_bindings",
   "unit_viewer_asset",
@@ -7201,6 +7242,8 @@ export interface Commands {
   skillsBuild(args: SkillsBuildArgs, requestId?: string): Promise<SkillsBuildResult>;
   skillsEditorData(args: SkillsEditorDataArgs, requestId?: string): Promise<SkillsEditorData>;
   skillsQuery(args: SkillsQueryArgs, requestId?: string): Promise<SkillsQueryResult>;
+  skillsSaveChanges(args: SkillsSaveArgs, requestId?: string): Promise<SaveResult>;
+  skillsSavePack(args: SkillsSaveArgs, requestId?: string): Promise<SaveResult>;
   skillsStageSet(args: SkillsStageSetArgs, requestId?: string): Promise<SkillsStageSetResult>;
   skillsTree(args: SkillsTreeArgs, requestId?: string): Promise<SkillsTree>;
   steamCollectionLookup(args: SteamCollectionLookupArgs, requestId?: string): Promise<SteamCollectionLookupResult>;
@@ -7221,6 +7264,8 @@ export interface Commands {
   techCatalog(args: TechCatalogArgs, requestId?: string): Promise<TechCatalog>;
   techNodeSets(args: TechSignatureArgs, requestId?: string): Promise<SetRow[]>;
   techQuery(args: TechQueryArgs, requestId?: string): Promise<TechQueryResult>;
+  techSaveChanges(args: TechSaveArgs, requestId?: string): Promise<SaveResult>;
+  techSavePack(args: TechSaveArgs, requestId?: string): Promise<SaveResult>;
   techTree(args: TechTreeArgs, requestId?: string): Promise<TechTree | null>;
   unitPainterFactionMaskBindings(args: UnitPainterFactionMaskBindingsArgs, requestId?: string): Promise<UnitPainterFactionMaskBindingsResult>;
   unitViewerAssetsResolve(args: UnitViewerAssetsResolveArgs, requestId?: string): Promise<UnitViewerAssetsResolveResult>;
@@ -7798,6 +7843,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("skills_editor_data", JSON.stringify(args), requestId)) as SkillsEditorData,
   skillsQuery: async (args, requestId) =>
     JSON.parse(await transport("skills_query", JSON.stringify(args), requestId)) as SkillsQueryResult,
+  skillsSaveChanges: async (args, requestId) =>
+    JSON.parse(await transport("skills_save_changes", JSON.stringify(args), requestId)) as SaveResult,
+  skillsSavePack: async (args, requestId) =>
+    JSON.parse(await transport("skills_save_pack", JSON.stringify(args), requestId)) as SaveResult,
   skillsStageSet: async (args, requestId) =>
     JSON.parse(await transport("skills_stage_set", JSON.stringify(args), requestId)) as SkillsStageSetResult,
   skillsTree: async (args, requestId) =>
@@ -7838,6 +7887,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("tech_node_sets", JSON.stringify(args), requestId)) as SetRow[],
   techQuery: async (args, requestId) =>
     JSON.parse(await transport("tech_query", JSON.stringify(args), requestId)) as TechQueryResult,
+  techSaveChanges: async (args, requestId) =>
+    JSON.parse(await transport("tech_save_changes", JSON.stringify(args), requestId)) as SaveResult,
+  techSavePack: async (args, requestId) =>
+    JSON.parse(await transport("tech_save_pack", JSON.stringify(args), requestId)) as SaveResult,
   techTree: async (args, requestId) =>
     JSON.parse(await transport("tech_tree", JSON.stringify(args), requestId)) as TechTree | null,
   unitPainterFactionMaskBindings: async (args, requestId) =>

@@ -696,121 +696,97 @@ describe.skipIf(!getNativeBinding())("global search keeps game A's inputs throug
 });
 
 describe.skipIf(!getNativeBinding())("Skills saves through Electron IPC", () => {
-  it(
-    "reads every model query of one pack save from the same model when a rebuild becomes eligible",
-    { timeout: 60_000 },
-    async () => {
-      let buildCount = 0;
-      let currentModel = 0;
-      const treeCalls: string[] = [];
-      const queries: Array<{ kind: string; subtype?: string; model: number }> = [];
-      let releaseFirstQuery!: () => void;
-      const firstQuery = new Promise<void>((resolve) => (releaseFirstQuery = resolve));
-      let enteredFirstQuery!: () => void;
-      const started = new Promise<void>((resolve) => (enteredFirstQuery = resolve));
-      const fake = installFake({ confirmation: undefined });
-      // Wrap the fake's command with the Skills specifics (builds that are degraded at first, gated queries).
-      const base = (await import("../../src/backend/native")).createNativeBackend(
-        () => undefined,
-        () => undefined,
-      );
-      const command = base.command;
-      vi.doMock("../../src/backend/native", () => ({
-        createNativeBackend: () => ({
-          ...base,
-          command: async (name: string, args: string, requestId: string | null) => {
-            if (name === "pack_write_generated") return JSON.stringify({ savedPath: JSON.parse(args).path });
-            if (name === "skills_build") {
-              currentModel = ++buildCount;
-              return JSON.stringify({
-                signature: "shared-signature",
-                degraded: buildCount === 1,
-                defaultSubtype: "default",
-                defaultIndex: 0,
-                iconLoadPlan: [],
-              });
-            }
-            if (name === "skills_tree") {
-              treeCalls.push(args);
-              return "{}";
-            }
-            if (name === "skills_query") {
-              const query = JSON.parse(args) as { kind: string; subtype?: string };
-              const model = currentModel;
-              if (query.kind === "setInfo" && query.subtype === "save-subtype") {
-                enteredFirstQuery();
-                await firstQuery;
-              }
-              queries.push({ kind: query.kind, subtype: query.subtype, model });
-              if (query.kind === "usedKeys") return JSON.stringify({ nodeKeys: [], skillKeys: [] });
-              if (query.kind === "originalSet") return JSON.stringify({ originalSet: {} });
-              return JSON.stringify({ setKey: "set", campaignKey: "campaign" });
-            }
-            return command(name, args, requestId);
-          },
+  it("runs one pack save against one model when a rebuild becomes eligible", { timeout: 60_000 }, async () => {
+    let buildCount = 0;
+    let currentModel = 0;
+    const treeCalls: string[] = [];
+    const saves: Array<{ signature?: string; model: number }> = [];
+    let releaseSave!: () => void;
+    const held = new Promise<void>((resolve) => (releaseSave = resolve));
+    let enteredSave!: () => void;
+    const started = new Promise<void>((resolve) => (enteredSave = resolve));
+    const fake = installFake({ confirmation: undefined });
+    // Wrap the fake's command with the Skills specifics (builds that are degraded at first, a gated save).
+    const base = (await import("../../src/backend/native")).createNativeBackend(
+      () => undefined,
+      () => undefined,
+    );
+    const command = base.command;
+    vi.doMock("../../src/backend/native", () => ({
+      createNativeBackend: () => ({
+        ...base,
+        command: async (name: string, args: string, requestId: string | null) => {
+          if (name === "skills_build") {
+            currentModel = ++buildCount;
+            return JSON.stringify({
+              signature: "shared-signature",
+              degraded: buildCount === 1,
+              defaultSubtype: "default",
+              defaultIndex: 0,
+              iconLoadPlan: [],
+            });
+          }
+          if (name === "skills_tree") {
+            treeCalls.push(args);
+            return "{}";
+          }
+          if (name === "skills_query") return JSON.stringify({ setKey: "set" });
+          if (name === "skills_save_pack") {
+            saves.push({ signature: JSON.parse(args).signature, model: currentModel });
+            enteredSave();
+            await held;
+            return JSON.stringify({ success: true });
+          }
+          return command(name, args, requestId);
+        },
+      }),
+      logToConsole: () => undefined,
+    }));
+    const fx = await makeFixture();
+    fake.world.dataFolder = fx.dir;
+    try {
+      const request = () => state.listeners.get("requestSkillsData")!(state.event, []);
+      request();
+      await vi.waitFor(() => expect(treeCalls).toHaveLength(1));
+      expect(buildCount).toBe(1);
+
+      const save = Promise.resolve(
+        state.handlers.get("saveSkillsPack")!(state.event, {
+          subtype: "save-subtype",
+          subtypeIndex: 0,
+          nodes: [],
+          edges: [],
+          packName: "synthetic",
+          packDirectory: fx.dir,
         }),
-        logToConsole: () => undefined,
-      }));
-      const fx = await makeFixture();
-      fake.world.dataFolder = fx.dir;
-      try {
-        const request = () => state.listeners.get("requestSkillsData")!(state.event, []);
-        request();
-        await vi.waitFor(() => expect(treeCalls).toHaveLength(1));
-        expect(buildCount).toBe(1);
-        queries.length = 0;
+      );
+      await Promise.race([
+        started,
+        save.then((result) => {
+          throw new Error(JSON.stringify(result));
+        }),
+      ]);
+      // The save is held: the model is now eligible for a rebuild, which queues behind it.
+      fake.confirmation = 1;
+      request();
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      expect(buildCount).toBe(1);
+      releaseSave();
+      const result = await save;
+      await vi.waitFor(() => expect(buildCount).toBe(2));
+      expect(result).toEqual({ success: true });
+      expect(saves).toEqual([{ signature: "shared-signature", model: 1 }]);
+    } finally {
+      releaseSave();
+      await cleanup(fx.dir);
+      vi.doUnmock("../../src/backend/native");
+    }
+  });
 
-        const save = Promise.resolve(
-          state.handlers.get("saveSkillsPack")!(state.event, {
-            subtype: "save-subtype",
-            subtypeIndex: 0,
-            nodes: [],
-            edges: [],
-            packName: "synthetic",
-            packDirectory: fx.dir,
-          }),
-        );
-        await Promise.race([
-          started,
-          save.then((result) => {
-            throw new Error(JSON.stringify(result));
-          }),
-        ]);
-        // The first query of the save is held: the model is now eligible for a rebuild, which queues behind it.
-        fake.confirmation = 1;
-        request();
-        await new Promise<void>((resolve) => setImmediate(resolve));
-        releaseFirstQuery();
-        const result = await save;
-        await vi.waitFor(() => expect(buildCount).toBe(2));
-        // The save has no nodes, so it writes only the set table, which the synthetic schema defines.
-        expect(result).toMatchObject({ success: true });
-        const saveQueries = queries.filter((query) =>
-          query.kind === "setInfo"
-            ? query.subtype === "save-subtype"
-            : ["usedKeys", "originalSet"].includes(query.kind),
-        );
-        expect(saveQueries.map((query) => `${query.kind}:model${query.model}`)).toEqual([
-          "setInfo:model1",
-          "usedKeys:model1",
-          "originalSet:model1",
-        ]);
-      } finally {
-        releaseFirstQuery();
-        await cleanup(fx.dir);
-        vi.doUnmock("../../src/backend/native");
-      }
-    },
-  );
-
-  it.each([
-    { code: "INVALID_ARGS", queried: ["setInfo", "usedKeys", "originalSet"], dropsModel: false },
-    { code: "SKILLS_MODEL_STALE", queried: ["setInfo", "usedKeys"], dropsModel: true },
-  ])(
-    "keeps the result of the other queries when one pack save query fails with $code",
+  it.each([false, true])(
+    "drops the handle only when the backend lost the save's model (%s)",
     { timeout: 60_000 },
-    async ({ code, queried, dropsModel }) => {
-      const kinds: string[] = [];
+    async (modelGone) => {
       const fake = installFake({ confirmation: undefined });
       const base = (await import("../../src/backend/native")).createNativeBackend(
         () => undefined,
@@ -821,7 +797,6 @@ describe.skipIf(!getNativeBinding())("Skills saves through Electron IPC", () => 
         createNativeBackend: () => ({
           ...base,
           command: async (name: string, args: string, requestId: string | null) => {
-            if (name === "pack_write_generated") return JSON.stringify({ savedPath: JSON.parse(args).path });
             if (name === "skills_build") {
               return JSON.stringify({
                 signature: "model",
@@ -832,15 +807,9 @@ describe.skipIf(!getNativeBinding())("Skills saves through Electron IPC", () => 
               });
             }
             if (name === "skills_tree") return "{}";
-            if (name === "skills_query") {
-              const query = JSON.parse(args) as { kind: string; subtype?: string };
-              if (query.kind === "setInfo" && query.subtype !== "save-subtype")
-                return JSON.stringify({ setKey: "set" });
-              if (query.kind === "pendingIcons") return JSON.stringify({});
-              kinds.push(query.kind);
-              if (query.kind === "usedKeys") throw new Error(JSON.stringify({ code, message: "synthetic" }));
-              return JSON.stringify({ campaignKey: "campaign", originalSet: {} });
-            }
+            if (name === "skills_query") return JSON.stringify({ setKey: "set" });
+            if (name === "skills_save_pack")
+              return JSON.stringify({ success: true, ...(modelGone ? { modelGone } : {}) });
             return command(name, args, requestId);
           },
         }),
@@ -852,17 +821,9 @@ describe.skipIf(!getNativeBinding())("Skills saves through Electron IPC", () => 
         const { default: appData } = await import("../../src/appData");
         state.listeners.get("requestSkillsData")!(state.event, []);
         await vi.waitFor(() => expect(appData.skillsData).toBeDefined());
-        const result = await state.handlers.get("saveSkillsPack")!(state.event, {
-          subtype: "save-subtype",
-          subtypeIndex: 0,
-          nodes: [],
-          edges: [],
-          packName: "synthetic",
-          packDirectory: fx.dir,
-        });
-        expect(result, JSON.stringify(result)).toMatchObject({ success: true });
-        expect(kinds).toEqual(queried);
-        expect(appData.skillsData === undefined).toBe(dropsModel);
+        const result = await state.handlers.get("saveSkillsPack")!(state.event, { packName: "synthetic" });
+        expect(result).toEqual({ success: true });
+        expect(appData.skillsData === undefined).toBe(modelGone);
       } finally {
         await cleanup(fx.dir);
         vi.doUnmock("../../src/backend/native");

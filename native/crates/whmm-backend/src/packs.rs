@@ -29,7 +29,7 @@ use whmm_core::pack_write::{
 use whmm_core::vanilla_db_cache::reader::{TypedColumn, TypedTable, VanillaDbCache};
 use whmm_features::input::cell_text;
 
-use crate::backend::CommandContext;
+use crate::backend::{Backend, CommandContext};
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::pack_view::{
@@ -2854,6 +2854,70 @@ pub struct PackWriteGeneratedArgs {
     files: Vec<GeneratedPackFile>,
 }
 
+/// Writes a complete generated pack and drops the cached reader of the path, keeping pending viewer edits.
+fn write_entries(
+    backend: &Backend,
+    path: &str,
+    game: PackGame,
+    entries: Vec<whmm_core::pack_write::PackWriteEntry>,
+) -> Result<(), CommandError> {
+    let packs = &backend.shared.packs;
+    let slot = packs.slot(path)?;
+    let _saving = packs
+        .save_gate
+        .lock()
+        .map_err(|_| CommandError::internal("pack save gate poisoned"))?;
+    let operation = slot
+        .lock()
+        .map_err(|_| CommandError::internal("pack slot poisoned"))?
+        .operation
+        .clone();
+    let _operation = operation
+        .lock()
+        .map_err(|_| CommandError::internal("pack operation poisoned"))?;
+    let mut state = slot
+        .lock()
+        .map_err(|_| CommandError::internal("pack slot poisoned"))?;
+    whmm_core::pack_write::write_pack_gui_as(
+        path,
+        game,
+        entries,
+        None,
+        &whmm_core::pack_write::RewriteOptions::default(),
+        true,
+        || Ok(()),
+    )
+    .map_err(writer_error)?;
+    state.reader = Arc::default();
+    state.staging.source_replaced =
+        !state.staging.upserts.is_empty() || !state.staging.deleted.is_empty();
+    drop(state);
+    packs.forget_empty_slot(path, &slot);
+    Ok(())
+}
+
+/// The generated files of a Rust save (name, bytes) written as a new pack.
+pub(crate) fn write_generated(
+    backend: &Backend,
+    path: String,
+    game: PackGame,
+    files: Vec<(Vec<u16>, Vec<u8>)>,
+) -> Result<(), CommandError> {
+    let entries = files
+        .into_iter()
+        .map(|(name, bytes)| {
+            if name.is_empty() || name.contains(&0) {
+                return Err(CommandError::invalid_args(format!(
+                    "{}: Invalid packed filename",
+                    String::from_utf16_lossy(&name)
+                )));
+            }
+            Ok(whmm_core::pack_write::PackWriteEntry::generated_buffer(name, bytes))
+        })
+        .collect::<Result<_, _>>()?;
+    write_entries(backend, &path, game, entries)
+}
+
 /// Publishes a complete generated pack without discarding pending viewer edits.
 #[specta::specta]
 pub async fn pack_write_generated(
@@ -2891,38 +2955,7 @@ pub async fn pack_write_generated(
                     bytes,
                 ));
             }
-            let packs = &backend.shared.packs;
-            let slot = packs.slot(&path)?;
-            let _saving = packs
-                .save_gate
-                .lock()
-                .map_err(|_| CommandError::internal("pack save gate poisoned"))?;
-            let operation = slot
-                .lock()
-                .map_err(|_| CommandError::internal("pack slot poisoned"))?
-                .operation
-                .clone();
-            let _operation = operation
-                .lock()
-                .map_err(|_| CommandError::internal("pack operation poisoned"))?;
-            let mut state = slot
-                .lock()
-                .map_err(|_| CommandError::internal("pack slot poisoned"))?;
-            whmm_core::pack_write::write_pack_gui_as(
-                &path,
-                game,
-                entries,
-                None,
-                &whmm_core::pack_write::RewriteOptions::default(),
-                true,
-                || Ok(()),
-            )
-            .map_err(writer_error)?;
-            state.reader = Arc::default();
-            state.staging.source_replaced =
-                !state.staging.upserts.is_empty() || !state.staging.deleted.is_empty();
-            drop(state);
-            packs.forget_empty_slot(&path, &slot);
+            write_entries(&backend, &path, game, entries)?;
             Ok(PackCreateEmptyResult { saved_path: path })
         })
         .await?

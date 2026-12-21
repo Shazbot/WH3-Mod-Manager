@@ -1,0 +1,2123 @@
+{
+ "pack_full": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_full.pack",
+   "packName": "pack_full.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "48ac6e421a74896da57a3380bb729a9c",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/my_pre_skill_set_st1_111",
+     "sha": "94d303bd444a29218f54878aa5136eea",
+     "version": 1,
+     "rows": [
+      "character_skill_key=my_pre_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=my_pre_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=my_pre_skill_1_2_zO_NkUBcco8|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=my_pre_skill_1_2_zO_NkUBcco8|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=my_pre_skill_3_0_Bb8c9mVomKY|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/my_pre_skill_set_st1_111",
+     "sha": "2a7e6ec353268645d2f532bd0bd677a3",
+     "version": 3,
+     "rows": [
+      "child_key=my_pre_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=my_pre_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=my_pre_skill_node_3_0_Bb8c9mVomKY|initial_descent_tiers=0|parent_key=my_pre_skill_node_2_3_LUiLidZKPuI|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=my_pre_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=my_pre_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/my_pre_skill_set_st1_111",
+     "sha": "0e221c2a47baa33ff4e25dc3ea450536",
+     "version": 0,
+     "rows": [
+      "set=my_pre_skill_set_st1|item=my_pre_skill_node_1_2_zO_NkUBcco8|mod_disabled=0",
+      "set=my_pre_skill_set_st1|item=my_pre_skill_node_2_3_LUiLidZKPuI|mod_disabled=0",
+      "set=my_pre_skill_set_st1|item=my_pre_skill_node_3_0_Bb8c9mVomKY|mod_disabled=0",
+      "set=my_pre_skill_set_st1|item=my_pre_skill_node_0_0_y_9RRwkfFcQ|mod_disabled=0",
+      "set=my_pre_skill_set_st1|item=my_pre_skill_node_1_2_zO_NkUBcco8_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/my_pre_skill_set_st1_111",
+     "sha": "6b2aee6285b12a7d099dacd28b238a52",
+     "version": 2,
+     "rows": [
+      "agent_key=hero|campaign_key=camp|faction_key=f1|key=my_pre_skill_set_st1|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/my_pre_skill_set_st1_111",
+     "sha": "32f426f2a491d7a99c144a0fd4b1c7f9",
+     "version": 0,
+     "rows": [
+      "character_skill=s2|character_skill_node=my_pre_skill_node_1_2_zO_NkUBcco8|level=2",
+      "character_skill=my_pre_skill_3_0_Bb8c9mVomKY|character_skill_node=my_pre_skill_node_2_3_LUiLidZKPuI|level=1",
+      "character_skill=my_pre_skill_1_2_zO_NkUBcco8|character_skill_node=my_pre_skill_node_3_0_Bb8c9mVomKY|level=3",
+      "character_skill=not_in_tree|character_skill_node=my_pre_skill_node_0_0_y_9RRwkfFcQ|level=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/my_pre_skill_set_st1_111",
+     "sha": "5278b152efb09058b1f6ad9e8d1fb199",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=my_pre_skill_1_2_zO_NkUBcco8|character_skill_node_set_key=|faction_key=~|indent=1|key=my_pre_skill_node_1_2_zO_NkUBcco8|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s2|character_skill_node_set_key=|faction_key=f1|indent=2|key=my_pre_skill_node_2_3_LUiLidZKPuI|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=my_pre_skill_3_0_Bb8c9mVomKY|character_skill_node_set_key=|faction_key=~|indent=3|key=my_pre_skill_node_3_0_Bb8c9mVomKY|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=my_pre_skill_0_0_y_9RRwkfFcQ|character_skill_node_set_key=|faction_key=f1|indent=0|key=my_pre_skill_node_0_0_y_9RRwkfFcQ|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=my_pre_skill_1_2_zO_NkUBcco8_2|character_skill_node_set_key=|faction_key=~|indent=1|key=my_pre_skill_node_1_2_zO_NkUBcco8_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/my_pre_skill_set_st1_111",
+     "sha": "b7a7ec27e77238ad8dc5936264304db6",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=my_pre_skill_1_2_zO_NkUBcco8|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=my_pre_skill_3_0_Bb8c9mVomKY|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=my_pre_skill_0_0_y_9RRwkfFcQ|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=my_pre_skill_1_2_zO_NkUBcco8_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/my_pre_skill_set_st1_111.loc",
+     "sha": "04e94aa2d3760084bacce3841258567f",
+     "rows": [
+      "key=character_skills_localised_name_my_pre_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_my_pre_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_my_pre_skill_3_0_Bb8c9mVomKY|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_my_pre_skill_3_0_Bb8c9mVomKY|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_my_pre_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_description_my_pre_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_name_my_pre_skill_1_2_zO_NkUBcco8_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_my_pre_skill_1_2_zO_NkUBcco8_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_no_prefix": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_no_prefix.pack",
+   "packName": "pack_no_prefix.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "758199f093718b8bbf58af11b33610c0",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
+     "sha": "1088f84ed7188dc5a98aa3862d96c38a",
+     "version": 1,
+     "rows": [
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=custom_skill_3_0_Bb8c9mVomKY|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/custom_skill_set_st1_111",
+     "sha": "329bab79a942f617cbbce2bb29c1a1dc",
+     "version": 3,
+     "rows": [
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=custom_skill_node_3_0_Bb8c9mVomKY|initial_descent_tiers=0|parent_key=custom_skill_node_2_3_LUiLidZKPuI|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_111",
+     "sha": "f4111bad1af41cae0478cdbfcac05639",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_2_3_LUiLidZKPuI|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_3_0_Bb8c9mVomKY|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_0_0_y_9RRwkfFcQ|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_st1_111",
+     "sha": "3972e134cff822712dbc7537c73488d8",
+     "version": 2,
+     "rows": [
+      "agent_key=hero|campaign_key=camp|faction_key=f1|key=custom_skill_set_st1|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom_skill_set_st1_111",
+     "sha": "92345696c0ab3136a322e4a53193f2d4",
+     "version": 0,
+     "rows": [
+      "character_skill=s2|character_skill_node=custom_skill_node_1_2_zO_NkUBcco8|level=2",
+      "character_skill=custom_skill_3_0_Bb8c9mVomKY|character_skill_node=custom_skill_node_2_3_LUiLidZKPuI|level=1",
+      "character_skill=custom_skill_1_2_zO_NkUBcco8|character_skill_node=custom_skill_node_3_0_Bb8c9mVomKY|level=3",
+      "character_skill=not_in_tree|character_skill_node=custom_skill_node_0_0_y_9RRwkfFcQ|level=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_st1_111",
+     "sha": "412f92e52ebcc89aa943c4cb8a6e9fc0",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s2|character_skill_node_set_key=|faction_key=f1|indent=2|key=custom_skill_node_2_3_LUiLidZKPuI|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=custom_skill_3_0_Bb8c9mVomKY|character_skill_node_set_key=|faction_key=~|indent=3|key=custom_skill_node_3_0_Bb8c9mVomKY|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_0_0_y_9RRwkfFcQ|character_skill_node_set_key=|faction_key=f1|indent=0|key=custom_skill_node_0_0_y_9RRwkfFcQ|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_st1_111",
+     "sha": "01f5b7f9fa8556168b4944591a333d5a",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=custom_skill_1_2_zO_NkUBcco8|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=custom_skill_3_0_Bb8c9mVomKY|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=custom_skill_0_0_y_9RRwkfFcQ|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=custom_skill_1_2_zO_NkUBcco8_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_st1_111.loc",
+     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "rows": [
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_3_0_Bb8c9mVomKY|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_3_0_Bb8c9mVomKY|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_clone_all": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_clone_all.pack",
+   "packName": "pack_clone_all.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "c78797c86ee01773fc0cd85bf646b77f",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
+     "sha": "f4237512c78b22b1bafadcfdfb3eaede",
+     "version": 1,
+     "rows": [
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=custom_skill_2_3_LUiLidZKPuI|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5",
+      "character_skill_key=custom_skill_3_0_Bb8c9mVomKY|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/custom_skill_set_st1_111",
+     "sha": "329bab79a942f617cbbce2bb29c1a1dc",
+     "version": 3,
+     "rows": [
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=custom_skill_node_3_0_Bb8c9mVomKY|initial_descent_tiers=0|parent_key=custom_skill_node_2_3_LUiLidZKPuI|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_111",
+     "sha": "f4111bad1af41cae0478cdbfcac05639",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_2_3_LUiLidZKPuI|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_3_0_Bb8c9mVomKY|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_0_0_y_9RRwkfFcQ|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_st1_111",
+     "sha": "3972e134cff822712dbc7537c73488d8",
+     "version": 2,
+     "rows": [
+      "agent_key=hero|campaign_key=camp|faction_key=f1|key=custom_skill_set_st1|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom_skill_set_st1_111",
+     "sha": "4363767f0a13aebab34650bb1218963a",
+     "version": 0,
+     "rows": [
+      "character_skill=custom_skill_2_3_LUiLidZKPuI|character_skill_node=custom_skill_node_1_2_zO_NkUBcco8|level=2",
+      "character_skill=custom_skill_3_0_Bb8c9mVomKY|character_skill_node=custom_skill_node_2_3_LUiLidZKPuI|level=1",
+      "character_skill=custom_skill_1_2_zO_NkUBcco8|character_skill_node=custom_skill_node_3_0_Bb8c9mVomKY|level=3",
+      "character_skill=not_in_tree|character_skill_node=custom_skill_node_0_0_y_9RRwkfFcQ|level=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_st1_111",
+     "sha": "6abbc85f61cd70d6fa88d6606dd926b9",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_2_3_LUiLidZKPuI|character_skill_node_set_key=|faction_key=f1|indent=2|key=custom_skill_node_2_3_LUiLidZKPuI|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=custom_skill_3_0_Bb8c9mVomKY|character_skill_node_set_key=|faction_key=~|indent=3|key=custom_skill_node_3_0_Bb8c9mVomKY|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_0_0_y_9RRwkfFcQ|character_skill_node_set_key=|faction_key=f1|indent=0|key=custom_skill_node_0_0_y_9RRwkfFcQ|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_st1_111",
+     "sha": "8f6a4db6d18677795096dd1dc5f8fa71",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=custom_skill_1_2_zO_NkUBcco8|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=custom_skill_2_3_LUiLidZKPuI|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=custom_skill_3_0_Bb8c9mVomKY|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=custom_skill_0_0_y_9RRwkfFcQ|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=custom_skill_1_2_zO_NkUBcco8_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_st1_111.loc",
+     "sha": "6208622b07326520ae4026b951ea4716",
+     "rows": [
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_2_3_LUiLidZKPuI|text=Label b|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_2_3_LUiLidZKPuI|text=Description b|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_3_0_Bb8c9mVomKY|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_3_0_Bb8c9mVomKY|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_templates": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_templates.pack",
+   "packName": "pack_templates.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "59cb7449b1545c881b0bd08561010bf0",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/pre-pre-skill_set_st1-skill_set_st1-111-----${other}",
+     "sha": "b974e6e23101523d1b97e37500865978",
+     "version": 1,
+     "rows": [
+      "character_skill_key=s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=s_pre-pre-skill_set_st1-skill_set_st1-111-3-3-0-0-${other}_Bb8c9mVomKY|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/pre-pre-skill_set_st1-skill_set_st1-111-----${other}",
+     "sha": "5959141cad3df82b4d0b44071254137d",
+     "version": 3,
+     "rows": [
+      "child_key=pre-pre-skill_set_st1-skill_set_st1-111-2-2-3-3-${other}_LUiLidZKPuI|initial_descent_tiers=0|parent_key=pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=pre-pre-skill_set_st1-skill_set_st1-111-3-3-0-0-${other}_Bb8c9mVomKY|initial_descent_tiers=0|parent_key=pre-pre-skill_set_st1-skill_set_st1-111-2-2-3-3-${other}_LUiLidZKPuI|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=pre-pre-skill_set_st1-skill_set_st1-111-2-2-3-3-${other}_LUiLidZKPuI|initial_descent_tiers=0|parent_key=pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/pre-pre-skill_set_st1-skill_set_st1-111-----${other}",
+     "sha": "aaad111022a76fd9ecd8f8ed49cd45bb",
+     "version": 0,
+     "rows": [
+      "set=pre_skill_set_st1|item=pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|mod_disabled=0",
+      "set=pre_skill_set_st1|item=pre-pre-skill_set_st1-skill_set_st1-111-2-2-3-3-${other}_LUiLidZKPuI|mod_disabled=0",
+      "set=pre_skill_set_st1|item=pre-pre-skill_set_st1-skill_set_st1-111-3-3-0-0-${other}_Bb8c9mVomKY|mod_disabled=0",
+      "set=pre_skill_set_st1|item=pre-pre-skill_set_st1-skill_set_st1-111-0-0-0-0-${other}_y_9RRwkfFcQ|mod_disabled=0",
+      "set=pre_skill_set_st1|item=pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/pre-pre-skill_set_st1-skill_set_st1-111-----${other}",
+     "sha": "39e83288ad05bb8f587a4b8d156bd81f",
+     "version": 2,
+     "rows": [
+      "agent_key=hero|campaign_key=camp|faction_key=f1|key=pre_skill_set_st1|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/pre-pre-skill_set_st1-skill_set_st1-111-----${other}",
+     "sha": "c20ef53c37988e10436142b220493a40",
+     "version": 0,
+     "rows": [
+      "character_skill=s2|character_skill_node=pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|level=2",
+      "character_skill=s_pre-pre-skill_set_st1-skill_set_st1-111-3-3-0-0-${other}_Bb8c9mVomKY|character_skill_node=pre-pre-skill_set_st1-skill_set_st1-111-2-2-3-3-${other}_LUiLidZKPuI|level=1",
+      "character_skill=s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|character_skill_node=pre-pre-skill_set_st1-skill_set_st1-111-3-3-0-0-${other}_Bb8c9mVomKY|level=3",
+      "character_skill=not_in_tree|character_skill_node=pre-pre-skill_set_st1-skill_set_st1-111-0-0-0-0-${other}_y_9RRwkfFcQ|level=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/pre-pre-skill_set_st1-skill_set_st1-111-----${other}",
+     "sha": "2eba2c8b5c687c58a63c3180fecaafa2",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|character_skill_node_set_key=|faction_key=~|indent=1|key=pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s2|character_skill_node_set_key=|faction_key=f1|indent=2|key=pre-pre-skill_set_st1-skill_set_st1-111-2-2-3-3-${other}_LUiLidZKPuI|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=s_pre-pre-skill_set_st1-skill_set_st1-111-3-3-0-0-${other}_Bb8c9mVomKY|character_skill_node_set_key=|faction_key=~|indent=3|key=pre-pre-skill_set_st1-skill_set_st1-111-3-3-0-0-${other}_Bb8c9mVomKY|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_pre-pre-skill_set_st1-skill_set_st1-111-0-0-0-0-${other}_y_9RRwkfFcQ|character_skill_node_set_key=|faction_key=f1|indent=0|key=pre-pre-skill_set_st1-skill_set_st1-111-0-0-0-0-${other}_y_9RRwkfFcQ|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8_2|character_skill_node_set_key=|faction_key=~|indent=1|key=pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/pre-pre-skill_set_st1-skill_set_st1-111-----${other}",
+     "sha": "39842f903918a36688681950a30ac0f4",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=s_pre-pre-skill_set_st1-skill_set_st1-111-3-3-0-0-${other}_Bb8c9mVomKY|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=s_pre-pre-skill_set_st1-skill_set_st1-111-0-0-0-0-${other}_y_9RRwkfFcQ|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/pre-pre-skill_set_st1-skill_set_st1-111-----${other}.loc",
+     "sha": "bc10a9e3db5a64fc9146e6614840427b",
+     "rows": [
+      "key=character_skills_localised_name_s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_s_pre-pre-skill_set_st1-skill_set_st1-111-3-3-0-0-${other}_Bb8c9mVomKY|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_s_pre-pre-skill_set_st1-skill_set_st1-111-3-3-0-0-${other}_Bb8c9mVomKY|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_s_pre-pre-skill_set_st1-skill_set_st1-111-0-0-0-0-${other}_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_description_s_pre-pre-skill_set_st1-skill_set_st1-111-0-0-0-0-${other}_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_name_s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_blank_templates": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_blank_templates.pack",
+   "packName": "pack_blank_templates.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "758199f093718b8bbf58af11b33610c0",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
+     "sha": "1088f84ed7188dc5a98aa3862d96c38a",
+     "version": 1,
+     "rows": [
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=custom_skill_3_0_Bb8c9mVomKY|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/custom_skill_set_st1_111",
+     "sha": "329bab79a942f617cbbce2bb29c1a1dc",
+     "version": 3,
+     "rows": [
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=custom_skill_node_3_0_Bb8c9mVomKY|initial_descent_tiers=0|parent_key=custom_skill_node_2_3_LUiLidZKPuI|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_111",
+     "sha": "f4111bad1af41cae0478cdbfcac05639",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_2_3_LUiLidZKPuI|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_3_0_Bb8c9mVomKY|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_0_0_y_9RRwkfFcQ|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_st1_111",
+     "sha": "3972e134cff822712dbc7537c73488d8",
+     "version": 2,
+     "rows": [
+      "agent_key=hero|campaign_key=camp|faction_key=f1|key=custom_skill_set_st1|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom_skill_set_st1_111",
+     "sha": "92345696c0ab3136a322e4a53193f2d4",
+     "version": 0,
+     "rows": [
+      "character_skill=s2|character_skill_node=custom_skill_node_1_2_zO_NkUBcco8|level=2",
+      "character_skill=custom_skill_3_0_Bb8c9mVomKY|character_skill_node=custom_skill_node_2_3_LUiLidZKPuI|level=1",
+      "character_skill=custom_skill_1_2_zO_NkUBcco8|character_skill_node=custom_skill_node_3_0_Bb8c9mVomKY|level=3",
+      "character_skill=not_in_tree|character_skill_node=custom_skill_node_0_0_y_9RRwkfFcQ|level=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_st1_111",
+     "sha": "412f92e52ebcc89aa943c4cb8a6e9fc0",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s2|character_skill_node_set_key=|faction_key=f1|indent=2|key=custom_skill_node_2_3_LUiLidZKPuI|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=custom_skill_3_0_Bb8c9mVomKY|character_skill_node_set_key=|faction_key=~|indent=3|key=custom_skill_node_3_0_Bb8c9mVomKY|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_0_0_y_9RRwkfFcQ|character_skill_node_set_key=|faction_key=f1|indent=0|key=custom_skill_node_0_0_y_9RRwkfFcQ|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_st1_111",
+     "sha": "01f5b7f9fa8556168b4944591a333d5a",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=custom_skill_1_2_zO_NkUBcco8|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=custom_skill_3_0_Bb8c9mVomKY|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=custom_skill_0_0_y_9RRwkfFcQ|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=custom_skill_1_2_zO_NkUBcco8_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_st1_111.loc",
+     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "rows": [
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_3_0_Bb8c9mVomKY|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_3_0_Bb8c9mVomKY|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_collisions": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_collisions.pack",
+   "packName": "pack_collisions.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "0b868d8d6603ee1b6cac0bb475ced5d2",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_no_such_subtype_111",
+     "sha": "470270d102e933f6d15e9b66a0a0c885",
+     "version": 1,
+     "rows": [
+      "character_skill_key=s1_2|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5",
+      "character_skill_key=s1_4|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5",
+      "character_skill_key=s1_5|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5",
+      "character_skill_key=s1_6|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_no_such_subtype_111",
+     "sha": "9b20014ebfb83412250fafd9664b0731",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_no_such_subtype|item=n1_2|mod_disabled=0",
+      "set=custom_skill_set_no_such_subtype|item=n1_3|mod_disabled=0",
+      "set=custom_skill_set_no_such_subtype|item=n1_4|mod_disabled=0",
+      "set=custom_skill_set_no_such_subtype|item=n1_5|mod_disabled=0",
+      "set=custom_skill_set_no_such_subtype|item=n1_6|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_no_such_subtype_111",
+     "sha": "bb64a439b1b05a6bdba37d2a38be3687",
+     "version": 2,
+     "rows": [
+      "agent_key=~|campaign_key=~|faction_key=~|key=custom_skill_set_no_such_subtype|subculture=~|for_army=0|for_navy=0|agent_subtype_key=no_such_subtype"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_no_such_subtype_111",
+     "sha": "ca2bb86c2aa04ef77fe19c6ff81dbf9f",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=s1_2|character_skill_node_set_key=|faction_key=~|indent=1|key=n1_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s1_4|character_skill_node_set_key=|faction_key=~|indent=1|key=n1_3|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s1_5|character_skill_node_set_key=|faction_key=~|indent=1|key=n1_4|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s1_3|character_skill_node_set_key=|faction_key=~|indent=1|key=n1_5|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s1_6|character_skill_node_set_key=|faction_key=~|indent=1|key=n1_6|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_no_such_subtype_111",
+     "sha": "d17863e6b901640c508b46f348d175a5",
+     "version": 5,
+     "rows": [
+      "image_path=icon.png|key=s1_2|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=s1_4|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=s1_5|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=s1_6|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_no_such_subtype_111.loc",
+     "sha": "d55e8c312fa2049adc9d0f1054fcd48d",
+     "rows": [
+      "key=character_skills_localised_name_s1_2|text=Label a|tooltip=0",
+      "key=character_skills_localised_description_s1_2|text=Description a|tooltip=0",
+      "key=character_skills_localised_name_s1_4|text=Label b|tooltip=0",
+      "key=character_skills_localised_description_s1_4|text=Description b|tooltip=0",
+      "key=character_skills_localised_name_s1_5|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_s1_5|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_s1_6|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_s1_6|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_scoped_underscore": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_scoped_underscore.pack",
+   "packName": "pack_scoped_underscore.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "8fe4c7a4b84f09663567ed0dd4ede447",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
+     "sha": "46d7df6b20e1e3166e3d7efee5e57ec5",
+     "version": 1,
+     "rows": [
+      "character_skill_key=key_LUiLidZKPuI|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5",
+      "character_skill_key=key_Bb8c9mVomKY|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5",
+      "character_skill_key=key_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/custom_skill_set_st1_111",
+     "sha": "601e17ad8d28c92fd1fa3ebb53fa5e3f",
+     "version": 3,
+     "rows": [
+      "child_key=key_Bb8c9mVomKY|initial_descent_tiers=0|parent_key=key_LUiLidZKPuI|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=key_zO_NkUBcco8|initial_descent_tiers=0|parent_key=key_Bb8c9mVomKY|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=key_Bb8c9mVomKY|initial_descent_tiers=0|parent_key=key_LUiLidZKPuI|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_111",
+     "sha": "aeaa2a4df2495549c7d9475e2d3a17a6",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_st1|item=key_LUiLidZKPuI|mod_disabled=0",
+      "set=custom_skill_set_st1|item=key_Bb8c9mVomKY|mod_disabled=0",
+      "set=custom_skill_set_st1|item=key_zO_NkUBcco8|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_st1_111",
+     "sha": "3972e134cff822712dbc7537c73488d8",
+     "version": 2,
+     "rows": [
+      "agent_key=hero|campaign_key=camp|faction_key=f1|key=custom_skill_set_st1|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom_skill_set_st1_111",
+     "sha": "1b5142eaadb1c12cd7b1ba9ea9508b60",
+     "version": 0,
+     "rows": [
+      "character_skill=key_Bb8c9mVomKY|character_skill_node=key_LUiLidZKPuI|level=2",
+      "character_skill=s3|character_skill_node=key_Bb8c9mVomKY|level=1",
+      "character_skill=key_LUiLidZKPuI|character_skill_node=key_zO_NkUBcco8|level=3"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_st1_111",
+     "sha": "ab0a81428eb95f7e4f2c5d3a4f0c1f2e",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=key_LUiLidZKPuI|character_skill_node_set_key=|faction_key=f1|indent=1|key=key_LUiLidZKPuI|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=key_Bb8c9mVomKY|character_skill_node_set_key=|faction_key=~|indent=1|key=key_Bb8c9mVomKY|tier=2|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=key_zO_NkUBcco8|character_skill_node_set_key=|faction_key= |indent=9|key=key_zO_NkUBcco8|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_st1_111",
+     "sha": "d696533ccb3d7671d35852a956b46128",
+     "version": 5,
+     "rows": [
+      "image_path=icon.png|key=key_LUiLidZKPuI|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=key_Bb8c9mVomKY|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=key_zO_NkUBcco8|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_st1_111.loc",
+     "sha": "9ac3f5287fccc9c216fc997dae6686cc",
+     "rows": [
+      "key=character_skills_localised_name_key_LUiLidZKPuI|text=Label a|tooltip=0",
+      "key=character_skills_localised_description_key_LUiLidZKPuI|text=Description a|tooltip=0",
+      "key=character_skills_localised_name_key_Bb8c9mVomKY|text=Label b|tooltip=0",
+      "key=character_skills_localised_description_key_Bb8c9mVomKY|text=Description b|tooltip=0",
+      "key=character_skills_localised_name_key_zO_NkUBcco8|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_key_zO_NkUBcco8|text=Description c|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_other_set": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_other_set.pack",
+   "packName": "pack_other_set.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "758199f093718b8bbf58af11b33610c0",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
+     "sha": "1088f84ed7188dc5a98aa3862d96c38a",
+     "version": 1,
+     "rows": [
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=custom_skill_3_0_Bb8c9mVomKY|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/custom_skill_set_st1_111",
+     "sha": "329bab79a942f617cbbce2bb29c1a1dc",
+     "version": 3,
+     "rows": [
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=custom_skill_node_3_0_Bb8c9mVomKY|initial_descent_tiers=0|parent_key=custom_skill_node_2_3_LUiLidZKPuI|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_111",
+     "sha": "f4111bad1af41cae0478cdbfcac05639",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_2_3_LUiLidZKPuI|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_3_0_Bb8c9mVomKY|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_0_0_y_9RRwkfFcQ|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_st1_111",
+     "sha": "3972e134cff822712dbc7537c73488d8",
+     "version": 2,
+     "rows": [
+      "agent_key=hero|campaign_key=camp|faction_key=f1|key=custom_skill_set_st1|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom_skill_set_st1_111",
+     "sha": "92345696c0ab3136a322e4a53193f2d4",
+     "version": 0,
+     "rows": [
+      "character_skill=s2|character_skill_node=custom_skill_node_1_2_zO_NkUBcco8|level=2",
+      "character_skill=custom_skill_3_0_Bb8c9mVomKY|character_skill_node=custom_skill_node_2_3_LUiLidZKPuI|level=1",
+      "character_skill=custom_skill_1_2_zO_NkUBcco8|character_skill_node=custom_skill_node_3_0_Bb8c9mVomKY|level=3",
+      "character_skill=not_in_tree|character_skill_node=custom_skill_node_0_0_y_9RRwkfFcQ|level=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_st1_111",
+     "sha": "412f92e52ebcc89aa943c4cb8a6e9fc0",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s2|character_skill_node_set_key=|faction_key=f1|indent=2|key=custom_skill_node_2_3_LUiLidZKPuI|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=custom_skill_3_0_Bb8c9mVomKY|character_skill_node_set_key=|faction_key=~|indent=3|key=custom_skill_node_3_0_Bb8c9mVomKY|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_0_0_y_9RRwkfFcQ|character_skill_node_set_key=|faction_key=f1|indent=0|key=custom_skill_node_0_0_y_9RRwkfFcQ|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_st1_111",
+     "sha": "01f5b7f9fa8556168b4944591a333d5a",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=custom_skill_1_2_zO_NkUBcco8|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=custom_skill_3_0_Bb8c9mVomKY|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=custom_skill_0_0_y_9RRwkfFcQ|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=custom_skill_1_2_zO_NkUBcco8_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_st1_111.loc",
+     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "rows": [
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_3_0_Bb8c9mVomKY|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_3_0_Bb8c9mVomKY|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_karl": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_karl.pack",
+   "packName": "pack_karl.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "fe8bf3abfae7b44a2d5a06bd17524afe",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_wh_main_emp_karl_franz_111",
+     "sha": "1088f84ed7188dc5a98aa3862d96c38a",
+     "version": 1,
+     "rows": [
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=custom_skill_3_0_Bb8c9mVomKY|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/custom_skill_set_wh_main_emp_karl_franz_111",
+     "sha": "329bab79a942f617cbbce2bb29c1a1dc",
+     "version": 3,
+     "rows": [
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=custom_skill_node_3_0_Bb8c9mVomKY|initial_descent_tiers=0|parent_key=custom_skill_node_2_3_LUiLidZKPuI|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_wh_main_emp_karl_franz_111",
+     "sha": "73a39633f709f10f67698048d41271bc",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_wh_main_emp_karl_franz|item=custom_skill_node_1_2_zO_NkUBcco8|mod_disabled=0",
+      "set=custom_skill_set_wh_main_emp_karl_franz|item=custom_skill_node_2_3_LUiLidZKPuI|mod_disabled=0",
+      "set=custom_skill_set_wh_main_emp_karl_franz|item=custom_skill_node_3_0_Bb8c9mVomKY|mod_disabled=0",
+      "set=custom_skill_set_wh_main_emp_karl_franz|item=custom_skill_node_0_0_y_9RRwkfFcQ|mod_disabled=0",
+      "set=custom_skill_set_wh_main_emp_karl_franz|item=custom_skill_node_1_2_zO_NkUBcco8_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_wh_main_emp_karl_franz_111",
+     "sha": "c45c7c252027f3262f7000b6b978d4e9",
+     "version": 2,
+     "rows": [
+      "agent_key=general|campaign_key=camp|faction_key=f1|key=custom_skill_set_wh_main_emp_karl_franz|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=wh_main_emp_karl_franz"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom_skill_set_wh_main_emp_karl_franz_111",
+     "sha": "92345696c0ab3136a322e4a53193f2d4",
+     "version": 0,
+     "rows": [
+      "character_skill=s2|character_skill_node=custom_skill_node_1_2_zO_NkUBcco8|level=2",
+      "character_skill=custom_skill_3_0_Bb8c9mVomKY|character_skill_node=custom_skill_node_2_3_LUiLidZKPuI|level=1",
+      "character_skill=custom_skill_1_2_zO_NkUBcco8|character_skill_node=custom_skill_node_3_0_Bb8c9mVomKY|level=3",
+      "character_skill=not_in_tree|character_skill_node=custom_skill_node_0_0_y_9RRwkfFcQ|level=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_wh_main_emp_karl_franz_111",
+     "sha": "412f92e52ebcc89aa943c4cb8a6e9fc0",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s2|character_skill_node_set_key=|faction_key=f1|indent=2|key=custom_skill_node_2_3_LUiLidZKPuI|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=custom_skill_3_0_Bb8c9mVomKY|character_skill_node_set_key=|faction_key=~|indent=3|key=custom_skill_node_3_0_Bb8c9mVomKY|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_0_0_y_9RRwkfFcQ|character_skill_node_set_key=|faction_key=f1|indent=0|key=custom_skill_node_0_0_y_9RRwkfFcQ|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_wh_main_emp_karl_franz_111",
+     "sha": "01f5b7f9fa8556168b4944591a333d5a",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=custom_skill_1_2_zO_NkUBcco8|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=custom_skill_3_0_Bb8c9mVomKY|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=custom_skill_0_0_y_9RRwkfFcQ|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=custom_skill_1_2_zO_NkUBcco8_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_wh_main_emp_karl_franz_111.loc",
+     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "rows": [
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_3_0_Bb8c9mVomKY|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_3_0_Bb8c9mVomKY|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_index_out_of_range": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_index_out_of_range.pack",
+   "packName": "pack_index_out_of_range.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "a1bbcb4131c5a2cb3c8b1d4d1ef089dd",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
+     "sha": "c07a7aa7e6e5263b803e580ad7fd4459",
+     "version": 1,
+     "rows": [
+      "character_skill_key=custom_skill_1_2|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=custom_skill_1_2|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=custom_skill_3_0_mhEEGUgveUw|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/custom_skill_set_st1_111",
+     "sha": "eff51d2432cb48b32839ce6be32a5743",
+     "version": 3,
+     "rows": [
+      "child_key=custom_skill_node_2_3_P1JM3AehHXw|initial_descent_tiers=0|parent_key=custom_skill_node_1_2|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=custom_skill_node_3_0_mhEEGUgveUw|initial_descent_tiers=0|parent_key=custom_skill_node_2_3_P1JM3AehHXw|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=custom_skill_node_2_3_P1JM3AehHXw|initial_descent_tiers=0|parent_key=custom_skill_node_1_2|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_111",
+     "sha": "51eb5d4572068932b497172ae8d05c81",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_2_3_P1JM3AehHXw|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_3_0_mhEEGUgveUw|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_0_0_TKSreVPSHas|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_st1_111",
+     "sha": "3972e134cff822712dbc7537c73488d8",
+     "version": 2,
+     "rows": [
+      "agent_key=hero|campaign_key=camp|faction_key=f1|key=custom_skill_set_st1|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom_skill_set_st1_111",
+     "sha": "31805c687810f56e595d16331e4882ed",
+     "version": 0,
+     "rows": [
+      "character_skill=s2|character_skill_node=custom_skill_node_1_2|level=2",
+      "character_skill=custom_skill_3_0_mhEEGUgveUw|character_skill_node=custom_skill_node_2_3_P1JM3AehHXw|level=1",
+      "character_skill=custom_skill_1_2|character_skill_node=custom_skill_node_3_0_mhEEGUgveUw|level=3",
+      "character_skill=not_in_tree|character_skill_node=custom_skill_node_0_0_TKSreVPSHas|level=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_st1_111",
+     "sha": "7cf0fb7611790ba560d69586d55f6684",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=custom_skill_1_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s2|character_skill_node_set_key=|faction_key=f1|indent=2|key=custom_skill_node_2_3_P1JM3AehHXw|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=custom_skill_3_0_mhEEGUgveUw|character_skill_node_set_key=|faction_key=~|indent=3|key=custom_skill_node_3_0_mhEEGUgveUw|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_0_0_TKSreVPSHas|character_skill_node_set_key=|faction_key=f1|indent=0|key=custom_skill_node_0_0_TKSreVPSHas|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_1_2_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_st1_111",
+     "sha": "c9454d81bf304e9e791dcc08c18e5f91",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=custom_skill_1_2|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=custom_skill_3_0_mhEEGUgveUw|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=custom_skill_0_0_TKSreVPSHas|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=custom_skill_1_2_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_st1_111.loc",
+     "sha": "43adec1ee7af9cca9ddef6db9291ccbb",
+     "rows": [
+      "key=character_skills_localised_name_custom_skill_1_2|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_3_0_mhEEGUgveUw|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_3_0_mhEEGUgveUw|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_0_0_TKSreVPSHas|text=|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_0_0_TKSreVPSHas|text=|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_1_2_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_index_negative": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_index_negative.pack",
+   "packName": "pack_index_negative.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "a1bbcb4131c5a2cb3c8b1d4d1ef089dd",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
+     "sha": "c07a7aa7e6e5263b803e580ad7fd4459",
+     "version": 1,
+     "rows": [
+      "character_skill_key=custom_skill_1_2|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=custom_skill_1_2|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=custom_skill_3_0_mhEEGUgveUw|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/custom_skill_set_st1_111",
+     "sha": "eff51d2432cb48b32839ce6be32a5743",
+     "version": 3,
+     "rows": [
+      "child_key=custom_skill_node_2_3_P1JM3AehHXw|initial_descent_tiers=0|parent_key=custom_skill_node_1_2|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=custom_skill_node_3_0_mhEEGUgveUw|initial_descent_tiers=0|parent_key=custom_skill_node_2_3_P1JM3AehHXw|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=custom_skill_node_2_3_P1JM3AehHXw|initial_descent_tiers=0|parent_key=custom_skill_node_1_2|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_111",
+     "sha": "51eb5d4572068932b497172ae8d05c81",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_2_3_P1JM3AehHXw|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_3_0_mhEEGUgveUw|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_0_0_TKSreVPSHas|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_st1_111",
+     "sha": "3972e134cff822712dbc7537c73488d8",
+     "version": 2,
+     "rows": [
+      "agent_key=hero|campaign_key=camp|faction_key=f1|key=custom_skill_set_st1|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom_skill_set_st1_111",
+     "sha": "31805c687810f56e595d16331e4882ed",
+     "version": 0,
+     "rows": [
+      "character_skill=s2|character_skill_node=custom_skill_node_1_2|level=2",
+      "character_skill=custom_skill_3_0_mhEEGUgveUw|character_skill_node=custom_skill_node_2_3_P1JM3AehHXw|level=1",
+      "character_skill=custom_skill_1_2|character_skill_node=custom_skill_node_3_0_mhEEGUgveUw|level=3",
+      "character_skill=not_in_tree|character_skill_node=custom_skill_node_0_0_TKSreVPSHas|level=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_st1_111",
+     "sha": "7cf0fb7611790ba560d69586d55f6684",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=custom_skill_1_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s2|character_skill_node_set_key=|faction_key=f1|indent=2|key=custom_skill_node_2_3_P1JM3AehHXw|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=custom_skill_3_0_mhEEGUgveUw|character_skill_node_set_key=|faction_key=~|indent=3|key=custom_skill_node_3_0_mhEEGUgveUw|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_0_0_TKSreVPSHas|character_skill_node_set_key=|faction_key=f1|indent=0|key=custom_skill_node_0_0_TKSreVPSHas|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_1_2_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_st1_111",
+     "sha": "c9454d81bf304e9e791dcc08c18e5f91",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=custom_skill_1_2|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=custom_skill_3_0_mhEEGUgveUw|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=custom_skill_0_0_TKSreVPSHas|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=custom_skill_1_2_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_st1_111.loc",
+     "sha": "43adec1ee7af9cca9ddef6db9291ccbb",
+     "rows": [
+      "key=character_skills_localised_name_custom_skill_1_2|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_3_0_mhEEGUgveUw|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_3_0_mhEEGUgveUw|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_0_0_TKSreVPSHas|text=|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_0_0_TKSreVPSHas|text=|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_1_2_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_empty": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_empty.pack",
+   "packName": "pack_empty.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "a4e136cde7b18b4a0ea674ffc98d429c",
+   "files": [
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_111",
+     "sha": "2b847824c54c52b8e5338bca7975ad40",
+     "version": 0,
+     "rows": []
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_st1_111",
+     "sha": "3972e134cff822712dbc7537c73488d8",
+     "version": 2,
+     "rows": [
+      "agent_key=hero|campaign_key=camp|faction_key=f1|key=custom_skill_set_st1|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_st1_111",
+     "sha": "93329c01d914db403ea650758015c919",
+     "version": 5,
+     "rows": []
+    }
+   ]
+  }
+ },
+ "pack_no_locks_no_links": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_no_locks_no_links.pack",
+   "packName": "pack_no_locks_no_links.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "2ba2d7bc8cee7c688aa01b2b65097186",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
+     "sha": "1088f84ed7188dc5a98aa3862d96c38a",
+     "version": 1,
+     "rows": [
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=custom_skill_3_0_Bb8c9mVomKY|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_111",
+     "sha": "f4111bad1af41cae0478cdbfcac05639",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_2_3_LUiLidZKPuI|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_3_0_Bb8c9mVomKY|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_0_0_y_9RRwkfFcQ|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_st1_111",
+     "sha": "3972e134cff822712dbc7537c73488d8",
+     "version": 2,
+     "rows": [
+      "agent_key=hero|campaign_key=camp|faction_key=f1|key=custom_skill_set_st1|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_st1_111",
+     "sha": "412f92e52ebcc89aa943c4cb8a6e9fc0",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s2|character_skill_node_set_key=|faction_key=f1|indent=2|key=custom_skill_node_2_3_LUiLidZKPuI|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=custom_skill_3_0_Bb8c9mVomKY|character_skill_node_set_key=|faction_key=~|indent=3|key=custom_skill_node_3_0_Bb8c9mVomKY|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_0_0_y_9RRwkfFcQ|character_skill_node_set_key=|faction_key=f1|indent=0|key=custom_skill_node_0_0_y_9RRwkfFcQ|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_st1_111",
+     "sha": "01f5b7f9fa8556168b4944591a333d5a",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=custom_skill_1_2_zO_NkUBcco8|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=custom_skill_3_0_Bb8c9mVomKY|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=custom_skill_0_0_y_9RRwkfFcQ|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=custom_skill_1_2_zO_NkUBcco8_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_st1_111.loc",
+     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "rows": [
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_3_0_Bb8c9mVomKY|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_3_0_Bb8c9mVomKY|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_suffix.pack": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_suffix.pack",
+   "packName": "pack_suffix.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "758199f093718b8bbf58af11b33610c0",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
+     "sha": "1088f84ed7188dc5a98aa3862d96c38a",
+     "version": 1,
+     "rows": [
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=custom_skill_3_0_Bb8c9mVomKY|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/custom_skill_set_st1_111",
+     "sha": "329bab79a942f617cbbce2bb29c1a1dc",
+     "version": 3,
+     "rows": [
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=custom_skill_node_3_0_Bb8c9mVomKY|initial_descent_tiers=0|parent_key=custom_skill_node_2_3_LUiLidZKPuI|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_111",
+     "sha": "f4111bad1af41cae0478cdbfcac05639",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_2_3_LUiLidZKPuI|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_3_0_Bb8c9mVomKY|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_0_0_y_9RRwkfFcQ|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_st1_111",
+     "sha": "3972e134cff822712dbc7537c73488d8",
+     "version": 2,
+     "rows": [
+      "agent_key=hero|campaign_key=camp|faction_key=f1|key=custom_skill_set_st1|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom_skill_set_st1_111",
+     "sha": "92345696c0ab3136a322e4a53193f2d4",
+     "version": 0,
+     "rows": [
+      "character_skill=s2|character_skill_node=custom_skill_node_1_2_zO_NkUBcco8|level=2",
+      "character_skill=custom_skill_3_0_Bb8c9mVomKY|character_skill_node=custom_skill_node_2_3_LUiLidZKPuI|level=1",
+      "character_skill=custom_skill_1_2_zO_NkUBcco8|character_skill_node=custom_skill_node_3_0_Bb8c9mVomKY|level=3",
+      "character_skill=not_in_tree|character_skill_node=custom_skill_node_0_0_y_9RRwkfFcQ|level=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_st1_111",
+     "sha": "412f92e52ebcc89aa943c4cb8a6e9fc0",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s2|character_skill_node_set_key=|faction_key=f1|indent=2|key=custom_skill_node_2_3_LUiLidZKPuI|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=custom_skill_3_0_Bb8c9mVomKY|character_skill_node_set_key=|faction_key=~|indent=3|key=custom_skill_node_3_0_Bb8c9mVomKY|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_0_0_y_9RRwkfFcQ|character_skill_node_set_key=|faction_key=f1|indent=0|key=custom_skill_node_0_0_y_9RRwkfFcQ|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_st1_111",
+     "sha": "01f5b7f9fa8556168b4944591a333d5a",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=custom_skill_1_2_zO_NkUBcco8|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=custom_skill_3_0_Bb8c9mVomKY|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=custom_skill_0_0_y_9RRwkfFcQ|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=custom_skill_1_2_zO_NkUBcco8_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_st1_111.loc",
+     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "rows": [
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_3_0_Bb8c9mVomKY|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_3_0_Bb8c9mVomKY|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_default_folder": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/game/data/pack_default_folder.pack",
+   "packName": "pack_default_folder.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "758199f093718b8bbf58af11b33610c0",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
+     "sha": "1088f84ed7188dc5a98aa3862d96c38a",
+     "version": 1,
+     "rows": [
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=custom_skill_3_0_Bb8c9mVomKY|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/custom_skill_set_st1_111",
+     "sha": "329bab79a942f617cbbce2bb29c1a1dc",
+     "version": 3,
+     "rows": [
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=custom_skill_node_3_0_Bb8c9mVomKY|initial_descent_tiers=0|parent_key=custom_skill_node_2_3_LUiLidZKPuI|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_111",
+     "sha": "f4111bad1af41cae0478cdbfcac05639",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_2_3_LUiLidZKPuI|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_3_0_Bb8c9mVomKY|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_0_0_y_9RRwkfFcQ|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_st1_111",
+     "sha": "3972e134cff822712dbc7537c73488d8",
+     "version": 2,
+     "rows": [
+      "agent_key=hero|campaign_key=camp|faction_key=f1|key=custom_skill_set_st1|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom_skill_set_st1_111",
+     "sha": "92345696c0ab3136a322e4a53193f2d4",
+     "version": 0,
+     "rows": [
+      "character_skill=s2|character_skill_node=custom_skill_node_1_2_zO_NkUBcco8|level=2",
+      "character_skill=custom_skill_3_0_Bb8c9mVomKY|character_skill_node=custom_skill_node_2_3_LUiLidZKPuI|level=1",
+      "character_skill=custom_skill_1_2_zO_NkUBcco8|character_skill_node=custom_skill_node_3_0_Bb8c9mVomKY|level=3",
+      "character_skill=not_in_tree|character_skill_node=custom_skill_node_0_0_y_9RRwkfFcQ|level=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_st1_111",
+     "sha": "412f92e52ebcc89aa943c4cb8a6e9fc0",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s2|character_skill_node_set_key=|faction_key=f1|indent=2|key=custom_skill_node_2_3_LUiLidZKPuI|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=custom_skill_3_0_Bb8c9mVomKY|character_skill_node_set_key=|faction_key=~|indent=3|key=custom_skill_node_3_0_Bb8c9mVomKY|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_0_0_y_9RRwkfFcQ|character_skill_node_set_key=|faction_key=f1|indent=0|key=custom_skill_node_0_0_y_9RRwkfFcQ|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_st1_111",
+     "sha": "01f5b7f9fa8556168b4944591a333d5a",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=custom_skill_1_2_zO_NkUBcco8|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=custom_skill_3_0_Bb8c9mVomKY|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=custom_skill_0_0_y_9RRwkfFcQ|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=custom_skill_1_2_zO_NkUBcco8_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_st1_111.loc",
+     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "rows": [
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_3_0_Bb8c9mVomKY|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_3_0_Bb8c9mVomKY|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_clock": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_clock.pack",
+   "packName": "pack_clock.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "4cfac84dcee0a727b638b98b00704b8a",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_1700000000000",
+     "sha": "1088f84ed7188dc5a98aa3862d96c38a",
+     "version": 1,
+     "rows": [
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=custom_skill_1_2_zO_NkUBcco8|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=custom_skill_3_0_Bb8c9mVomKY|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/custom_skill_set_st1_1700000000000",
+     "sha": "329bab79a942f617cbbce2bb29c1a1dc",
+     "version": 3,
+     "rows": [
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=custom_skill_node_3_0_Bb8c9mVomKY|initial_descent_tiers=0|parent_key=custom_skill_node_2_3_LUiLidZKPuI|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=custom_skill_node_2_3_LUiLidZKPuI|initial_descent_tiers=0|parent_key=custom_skill_node_1_2_zO_NkUBcco8|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_1700000000000",
+     "sha": "f4111bad1af41cae0478cdbfcac05639",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_2_3_LUiLidZKPuI|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_3_0_Bb8c9mVomKY|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_0_0_y_9RRwkfFcQ|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_zO_NkUBcco8_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_st1_1700000000000",
+     "sha": "3972e134cff822712dbc7537c73488d8",
+     "version": 2,
+     "rows": [
+      "agent_key=hero|campaign_key=camp|faction_key=f1|key=custom_skill_set_st1|subculture=sub1|for_army=1|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom_skill_set_st1_1700000000000",
+     "sha": "92345696c0ab3136a322e4a53193f2d4",
+     "version": 0,
+     "rows": [
+      "character_skill=s2|character_skill_node=custom_skill_node_1_2_zO_NkUBcco8|level=2",
+      "character_skill=custom_skill_3_0_Bb8c9mVomKY|character_skill_node=custom_skill_node_2_3_LUiLidZKPuI|level=1",
+      "character_skill=custom_skill_1_2_zO_NkUBcco8|character_skill_node=custom_skill_node_3_0_Bb8c9mVomKY|level=3",
+      "character_skill=not_in_tree|character_skill_node=custom_skill_node_0_0_y_9RRwkfFcQ|level=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_st1_1700000000000",
+     "sha": "412f92e52ebcc89aa943c4cb8a6e9fc0",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s2|character_skill_node_set_key=|faction_key=f1|indent=2|key=custom_skill_node_2_3_LUiLidZKPuI|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=custom_skill_3_0_Bb8c9mVomKY|character_skill_node_set_key=|faction_key=~|indent=3|key=custom_skill_node_3_0_Bb8c9mVomKY|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_0_0_y_9RRwkfFcQ|character_skill_node_set_key=|faction_key=f1|indent=0|key=custom_skill_node_0_0_y_9RRwkfFcQ|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_1_2_zO_NkUBcco8_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_zO_NkUBcco8_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_st1_1700000000000",
+     "sha": "01f5b7f9fa8556168b4944591a333d5a",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=custom_skill_1_2_zO_NkUBcco8|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=custom_skill_3_0_Bb8c9mVomKY|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=custom_skill_0_0_y_9RRwkfFcQ|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=custom_skill_1_2_zO_NkUBcco8_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_st1_1700000000000.loc",
+     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "rows": [
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_3_0_Bb8c9mVomKY|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_3_0_Bb8c9mVomKY|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_0_0_y_9RRwkfFcQ|text=|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_no_model": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_no_model.pack",
+   "packName": "pack_no_model.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "f106277f89dcc3868647ca4f2cb62a46",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
+     "sha": "c07a7aa7e6e5263b803e580ad7fd4459",
+     "version": 1,
+     "rows": [
+      "character_skill_key=custom_skill_1_2|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=custom_skill_1_2|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=custom_skill_3_0_mhEEGUgveUw|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/custom_skill_set_st1_111",
+     "sha": "eff51d2432cb48b32839ce6be32a5743",
+     "version": 3,
+     "rows": [
+      "child_key=custom_skill_node_2_3_P1JM3AehHXw|initial_descent_tiers=0|parent_key=custom_skill_node_1_2|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=custom_skill_node_3_0_mhEEGUgveUw|initial_descent_tiers=0|parent_key=custom_skill_node_2_3_P1JM3AehHXw|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=custom_skill_node_2_3_P1JM3AehHXw|initial_descent_tiers=0|parent_key=custom_skill_node_1_2|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_111",
+     "sha": "51eb5d4572068932b497172ae8d05c81",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_2_3_P1JM3AehHXw|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_3_0_mhEEGUgveUw|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_0_0_TKSreVPSHas|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_st1_111",
+     "sha": "cf0ce9c4d80b7548eb47b6a757ca02bf",
+     "version": 2,
+     "rows": [
+      "agent_key=~|campaign_key=~|faction_key=~|key=custom_skill_set_st1|subculture=~|for_army=0|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom_skill_set_st1_111",
+     "sha": "31805c687810f56e595d16331e4882ed",
+     "version": 0,
+     "rows": [
+      "character_skill=s2|character_skill_node=custom_skill_node_1_2|level=2",
+      "character_skill=custom_skill_3_0_mhEEGUgveUw|character_skill_node=custom_skill_node_2_3_P1JM3AehHXw|level=1",
+      "character_skill=custom_skill_1_2|character_skill_node=custom_skill_node_3_0_mhEEGUgveUw|level=3",
+      "character_skill=not_in_tree|character_skill_node=custom_skill_node_0_0_TKSreVPSHas|level=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_st1_111",
+     "sha": "7cf0fb7611790ba560d69586d55f6684",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=custom_skill_1_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s2|character_skill_node_set_key=|faction_key=f1|indent=2|key=custom_skill_node_2_3_P1JM3AehHXw|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=custom_skill_3_0_mhEEGUgveUw|character_skill_node_set_key=|faction_key=~|indent=3|key=custom_skill_node_3_0_mhEEGUgveUw|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_0_0_TKSreVPSHas|character_skill_node_set_key=|faction_key=f1|indent=0|key=custom_skill_node_0_0_TKSreVPSHas|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_1_2_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_st1_111",
+     "sha": "c9454d81bf304e9e791dcc08c18e5f91",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=custom_skill_1_2|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=custom_skill_3_0_mhEEGUgveUw|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=custom_skill_0_0_TKSreVPSHas|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=custom_skill_1_2_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_st1_111.loc",
+     "sha": "43adec1ee7af9cca9ddef6db9291ccbb",
+     "rows": [
+      "key=character_skills_localised_name_custom_skill_1_2|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_3_0_mhEEGUgveUw|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_3_0_mhEEGUgveUw|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_0_0_TKSreVPSHas|text=|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_0_0_TKSreVPSHas|text=|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_1_2_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "pack_stale_model": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/pack_stale_model.pack",
+   "packName": "pack_stale_model.pack"
+  },
+  "handleDropped": true,
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "f106277f89dcc3868647ca4f2cb62a46",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
+     "sha": "c07a7aa7e6e5263b803e580ad7fd4459",
+     "version": 1,
+     "rows": [
+      "character_skill_key=custom_skill_1_2|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=custom_skill_1_2|effect_key=e_hp|effect_scope=faction_to_faction_own|level=2|value=-1.5",
+      "character_skill_key=custom_skill_1_2|effect_key=e_neg|effect_scope=character_to_character_own|level=7|value=NaN",
+      "character_skill_key=custom_skill_3_0_mhEEGUgveUw|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=5"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/custom_skill_set_st1_111",
+     "sha": "eff51d2432cb48b32839ce6be32a5743",
+     "version": 3,
+     "rows": [
+      "child_key=custom_skill_node_2_3_P1JM3AehHXw|initial_descent_tiers=0|parent_key=custom_skill_node_1_2|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=custom_skill_node_3_0_mhEEGUgveUw|initial_descent_tiers=0|parent_key=custom_skill_node_2_3_P1JM3AehHXw|parent_link_position=3|child_link_position=2|parent_link_position_offset=1.25|child_link_position_offset=-4|link_type=REQUIRED",
+      "child_key=custom_skill_node_2_3_P1JM3AehHXw|initial_descent_tiers=0|parent_key=custom_skill_node_1_2|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_111",
+     "sha": "51eb5d4572068932b497172ae8d05c81",
+     "version": 0,
+     "rows": [
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_2_3_P1JM3AehHXw|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_3_0_mhEEGUgveUw|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_0_0_TKSreVPSHas|mod_disabled=0",
+      "set=custom_skill_set_st1|item=custom_skill_node_1_2_2|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_sets_tables/custom_skill_set_st1_111",
+     "sha": "cf0ce9c4d80b7548eb47b6a757ca02bf",
+     "version": 2,
+     "rows": [
+      "agent_key=~|campaign_key=~|faction_key=~|key=custom_skill_set_st1|subculture=~|for_army=0|for_navy=0|agent_subtype_key=st1"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom_skill_set_st1_111",
+     "sha": "31805c687810f56e595d16331e4882ed",
+     "version": 0,
+     "rows": [
+      "character_skill=s2|character_skill_node=custom_skill_node_1_2|level=2",
+      "character_skill=custom_skill_3_0_mhEEGUgveUw|character_skill_node=custom_skill_node_2_3_P1JM3AehHXw|level=1",
+      "character_skill=custom_skill_1_2|character_skill_node=custom_skill_node_3_0_mhEEGUgveUw|level=3",
+      "character_skill=not_in_tree|character_skill_node=custom_skill_node_0_0_TKSreVPSHas|level=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom_skill_set_st1_111",
+     "sha": "7cf0fb7611790ba560d69586d55f6684",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=custom_skill_1_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s2|character_skill_node_set_key=|faction_key=f1|indent=2|key=custom_skill_node_2_3_P1JM3AehHXw|tier=3|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=custom_skill_3_0_mhEEGUgveUw|character_skill_node_set_key=|faction_key=~|indent=3|key=custom_skill_node_3_0_mhEEGUgveUw|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_0_0_TKSreVPSHas|character_skill_node_set_key=|faction_key=f1|indent=0|key=custom_skill_node_0_0_TKSreVPSHas|tier=0|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=custom_skill_1_2_2|character_skill_node_set_key=|faction_key=~|indent=1|key=custom_skill_node_1_2_2|tier=2|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom_skill_set_st1_111",
+     "sha": "c9454d81bf304e9e791dcc08c18e5f91",
+     "version": 5,
+     "rows": [
+      "image_path=Ünïcode.png|key=custom_skill_1_2|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=icon.png|key=custom_skill_3_0_mhEEGUgveUw|localised_description=|localised_name=|unlocked_at_rank=4|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=custom_skill_0_0_TKSreVPSHas|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=custom/folder/x.png|key=custom_skill_1_2_2|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom_skill_set_st1_111.loc",
+     "sha": "43adec1ee7af9cca9ddef6db9291ccbb",
+     "rows": [
+      "key=character_skills_localised_name_custom_skill_1_2|text=Zażółć gęślą – 剣 🗡|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_3_0_mhEEGUgveUw|text=Label c|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_3_0_mhEEGUgveUw|text=Description c|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_0_0_TKSreVPSHas|text=|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_0_0_TKSreVPSHas|text=|tooltip=0",
+      "key=character_skills_localised_name_custom_skill_1_2_2|text=Label e|tooltip=0",
+      "key=character_skills_localised_description_custom_skill_1_2_2|text=Description e|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_full": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/changes_full.pack",
+   "packName": "changes_full.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "f92e56ccce7482b58d76136228b88d69",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/my_pre_skill_set_st1_222",
+     "sha": "aaf26570e4eac9cc623edd3ff70238ca",
+     "version": 1,
+     "rows": [
+      "character_skill_key=s_add_1|effect_key=e_hp|effect_scope=character_to_character_own|level=1|value=5",
+      "character_skill_key=s_add_1|effect_key=e_hp|effect_scope=character_to_character_own|level=1|value=5",
+      "character_skill_key=s_new_full|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=s_new_nullrank|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/my_pre_skill_set_st1_222",
+     "sha": "cd94ce6fe1cbef6dcf8331ba3f84e325",
+     "version": 3,
+     "rows": [
+      "child_key=n_new_full|initial_descent_tiers=0|parent_key=n_add_1|parent_link_position=4|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=y|initial_descent_tiers=0|parent_key=x|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=2.5|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/my_pre_skill_set_st1_222",
+     "sha": "ea73b75c92b13b104904f88ee14762b5",
+     "version": 0,
+     "rows": [
+      "set=set_a|item=n_old_full|mod_disabled=1",
+      "set=set_a|item=n_old_shared|mod_disabled=1",
+      "set=set_a|item=n_old_nolabel|mod_disabled=1",
+      "set=set_a|item=n_old_noeffects|mod_disabled=1",
+      "set=set_a|item=n_old_norank|mod_disabled=1",
+      "set=set_a|item=n_old_nullrank|mod_disabled=1",
+      "set=set_a|item=n_del_1|mod_disabled=1",
+      "set=set_a|item=n_del_2|mod_disabled=1",
+      "set=set_a|item=n_new_full|mod_disabled=0",
+      "set=set_a|item=n_new_shared|mod_disabled=0",
+      "set=set_a|item=n_new_nolabel|mod_disabled=0",
+      "set=set_a|item=n_new_noeffects|mod_disabled=0",
+      "set=set_a|item=n_new_norank|mod_disabled=0",
+      "set=set_a|item=n_new_nullrank|mod_disabled=0",
+      "set=set_a|item=n_add_1|mod_disabled=0",
+      "set=set_a|item=n_add_2|mod_disabled=0",
+      "set=set_a|item=n_add_3|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/my_pre_skill_set_st1_222",
+     "sha": "c724bfe884f2ac64a1a3e51ad0993037",
+     "version": 0,
+     "rows": [
+      "character_skill=s1|character_skill_node=n_add_1|level=2"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/my_pre_skill_set_st1_222",
+     "sha": "0dcdc8156dc15532369bb5f930730251",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=s_keep_1|character_skill_node_set_key=|faction_key=~|indent=0|key=n_keep_1|tier=0|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_keep_2|character_skill_node_set_key=|faction_key=f1|indent=0|key=n_keep_2|tier=0|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=s_new_full|character_skill_node_set_key=|faction_key=~|indent=2|key=n_new_full|tier=3|subculture=~|points_on_creation=0|required_num_parents=1|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_old_shared|character_skill_node_set_key=|faction_key=~|indent=2|key=n_new_shared|tier=3|subculture=~|points_on_creation=0|required_num_parents=1|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_new_nolabel|character_skill_node_set_key=|faction_key=~|indent=2|key=n_new_nolabel|tier=3|subculture=~|points_on_creation=0|required_num_parents=1|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_new_noeffects|character_skill_node_set_key=|faction_key=~|indent=2|key=n_new_noeffects|tier=3|subculture=~|points_on_creation=0|required_num_parents=1|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_new_norank|character_skill_node_set_key=|faction_key=~|indent=2|key=n_new_norank|tier=3|subculture=~|points_on_creation=0|required_num_parents=1|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_new_nullrank|character_skill_node_set_key=|faction_key=~|indent=2|key=n_new_nullrank|tier=3|subculture=~|points_on_creation=0|required_num_parents=1|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_add_1|character_skill_node_set_key=|faction_key=f1|indent=4|key=n_add_1|tier=1|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_add_2|character_skill_node_set_key=|faction_key=f1|indent=4|key=n_add_2|tier=1|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_add_3|character_skill_node_set_key=|faction_key=f1|indent=4|key=n_add_3|tier=1|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/my_pre_skill_set_st1_222",
+     "sha": "caeba94c866c6b5750d6180cbe3f7611",
+     "version": 5,
+     "rows": [
+      "image_path=|key=s_add_1|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=s_add_3|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=r.png|key=s_new_full|localised_description=|localised_name=|unlocked_at_rank=2|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=r.png|key=s_new_nullrank|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/my_pre_skill_set_st1_222.loc",
+     "sha": "4c6ef5a3b0c9c188d034a54a85b38390",
+     "rows": [
+      "key=character_skills_localised_name_s_add_1|text=New 1|tooltip=0",
+      "key=character_skills_localised_description_s_add_1|text=|tooltip=0",
+      "key=character_skills_localised_name_s_add_3|text=|tooltip=0",
+      "key=character_skills_localised_description_s_add_3|text=|tooltip=0",
+      "key=character_skills_localised_name_s_new_full|text=Replaced full|tooltip=0",
+      "key=character_skills_localised_description_s_new_full|text=Ünï replaced|tooltip=0",
+      "key=character_skills_localised_name_s_new_nullrank|text=|tooltip=0",
+      "key=character_skills_localised_description_s_new_nullrank|text=|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_template": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/changes_template.pack",
+   "packName": "changes_template.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "f723775740163968b835e4138aafca6f",
+   "files": [
+    {
+     "name": "db/character_skill_level_to_effects_junctions_tables/custom-custom-skill_set_st1-skill_set_st1-222-----${other}",
+     "sha": "aaf26570e4eac9cc623edd3ff70238ca",
+     "version": 1,
+     "rows": [
+      "character_skill_key=s_add_1|effect_key=e_hp|effect_scope=character_to_character_own|level=1|value=5",
+      "character_skill_key=s_add_1|effect_key=e_hp|effect_scope=character_to_character_own|level=1|value=5",
+      "character_skill_key=s_new_full|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0",
+      "character_skill_key=s_new_nullrank|effect_key=e_atk|effect_scope=character_to_character_own|level=1|value=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_links_tables/custom-custom-skill_set_st1-skill_set_st1-222-----${other}",
+     "sha": "cd94ce6fe1cbef6dcf8331ba3f84e325",
+     "version": 3,
+     "rows": [
+      "child_key=n_new_full|initial_descent_tiers=0|parent_key=n_add_1|parent_link_position=4|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=SUBSET_REQUIRED",
+      "child_key=y|initial_descent_tiers=0|parent_key=x|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=2.5|link_type=REQUIRED"
+     ]
+    },
+    {
+     "name": "db/character_skill_node_set_items_tables/custom-custom-skill_set_st1-skill_set_st1-222-----${other}",
+     "sha": "58c265f526505dfdcbfbfc64914c9e9d",
+     "version": 0,
+     "rows": [
+      "set=set_b|item=n_old_full|mod_disabled=1",
+      "set=set_b|item=n_old_shared|mod_disabled=1",
+      "set=set_b|item=n_old_nolabel|mod_disabled=1",
+      "set=set_b|item=n_old_noeffects|mod_disabled=1",
+      "set=set_b|item=n_old_norank|mod_disabled=1",
+      "set=set_b|item=n_old_nullrank|mod_disabled=1",
+      "set=set_b|item=n_del_1|mod_disabled=1",
+      "set=set_b|item=n_del_2|mod_disabled=1",
+      "set=set_b|item=n_new_full|mod_disabled=0",
+      "set=set_b|item=n_new_shared|mod_disabled=0",
+      "set=set_b|item=n_new_nolabel|mod_disabled=0",
+      "set=set_b|item=n_new_noeffects|mod_disabled=0",
+      "set=set_b|item=n_new_norank|mod_disabled=0",
+      "set=set_b|item=n_new_nullrank|mod_disabled=0",
+      "set=set_b|item=n_add_1|mod_disabled=0",
+      "set=set_b|item=n_add_2|mod_disabled=0",
+      "set=set_b|item=n_add_3|mod_disabled=0"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom-custom-skill_set_st1-skill_set_st1-222-----${other}",
+     "sha": "c724bfe884f2ac64a1a3e51ad0993037",
+     "version": 0,
+     "rows": [
+      "character_skill=s1|character_skill_node=n_add_1|level=2"
+     ]
+    },
+    {
+     "name": "db/character_skill_nodes_tables/custom-custom-skill_set_st1-skill_set_st1-222-----${other}",
+     "sha": "0dcdc8156dc15532369bb5f930730251",
+     "version": 5,
+     "rows": [
+      "campaign_key=~|character_skill_key=s_keep_1|character_skill_node_set_key=|faction_key=~|indent=0|key=n_keep_1|tier=0|subculture=~|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_keep_2|character_skill_node_set_key=|faction_key=f1|indent=0|key=n_keep_2|tier=0|subculture=~|points_on_creation=0|required_num_parents=2|visible_in_ui=0",
+      "campaign_key=~|character_skill_key=s_new_full|character_skill_node_set_key=|faction_key=~|indent=2|key=n_new_full|tier=3|subculture=~|points_on_creation=0|required_num_parents=1|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_old_shared|character_skill_node_set_key=|faction_key=~|indent=2|key=n_new_shared|tier=3|subculture=~|points_on_creation=0|required_num_parents=1|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_new_nolabel|character_skill_node_set_key=|faction_key=~|indent=2|key=n_new_nolabel|tier=3|subculture=~|points_on_creation=0|required_num_parents=1|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_new_noeffects|character_skill_node_set_key=|faction_key=~|indent=2|key=n_new_noeffects|tier=3|subculture=~|points_on_creation=0|required_num_parents=1|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_new_norank|character_skill_node_set_key=|faction_key=~|indent=2|key=n_new_norank|tier=3|subculture=~|points_on_creation=0|required_num_parents=1|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_new_nullrank|character_skill_node_set_key=|faction_key=~|indent=2|key=n_new_nullrank|tier=3|subculture=~|points_on_creation=0|required_num_parents=1|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_add_1|character_skill_node_set_key=|faction_key=f1|indent=4|key=n_add_1|tier=1|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_add_2|character_skill_node_set_key=|faction_key=f1|indent=4|key=n_add_2|tier=1|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1",
+      "campaign_key=~|character_skill_key=s_add_3|character_skill_node_set_key=|faction_key=f1|indent=4|key=n_add_3|tier=1|subculture=sub1|points_on_creation=0|required_num_parents=0|visible_in_ui=1"
+     ]
+    },
+    {
+     "name": "db/character_skills_tables/custom-custom-skill_set_st1-skill_set_st1-222-----${other}",
+     "sha": "caeba94c866c6b5750d6180cbe3f7611",
+     "version": 5,
+     "rows": [
+      "image_path=|key=s_add_1|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=|key=s_add_3|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=r.png|key=s_new_full|localised_description=|localised_name=|unlocked_at_rank=2|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0",
+      "image_path=r.png|key=s_new_nullrank|localised_description=|localised_name=|unlocked_at_rank=0|is_background_skill=0|is_female_only_background_skill=0|is_male_only_background_skill=0|background_weighting=0|influence_cost=0"
+     ]
+    },
+    {
+     "name": "text/db/custom-custom-skill_set_st1-skill_set_st1-222-----${other}.loc",
+     "sha": "4c6ef5a3b0c9c188d034a54a85b38390",
+     "rows": [
+      "key=character_skills_localised_name_s_add_1|text=New 1|tooltip=0",
+      "key=character_skills_localised_description_s_add_1|text=|tooltip=0",
+      "key=character_skills_localised_name_s_add_3|text=|tooltip=0",
+      "key=character_skills_localised_description_s_add_3|text=|tooltip=0",
+      "key=character_skills_localised_name_s_new_full|text=Replaced full|tooltip=0",
+      "key=character_skills_localised_description_s_new_full|text=Ünï replaced|tooltip=0",
+      "key=character_skills_localised_name_s_new_nullrank|text=|tooltip=0",
+      "key=character_skills_localised_description_s_new_nullrank|text=|tooltip=0"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_only_deleted": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/changes_only_deleted.pack",
+   "packName": "changes_only_deleted.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "68a81c90fc019dcc905fb1cf0c636b80",
+   "files": [
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_222",
+     "sha": "c31690019298aa6ab301c7b8c388e116",
+     "version": 0,
+     "rows": [
+      "set=set_a|item=n1|mod_disabled=1"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_only_edges": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/changes_only_edges.pack",
+   "packName": "changes_only_edges.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "f7067c08c20bb0e35280e9996a31f5d0",
+   "files": [
+    {
+     "name": "db/character_skill_node_links_tables/custom_skill_set_st1_222",
+     "sha": "95edc04b09c9d8c743612c1a40ac68d1",
+     "version": 3,
+     "rows": [
+      "child_key=n2|initial_descent_tiers=0|parent_key=n1|parent_link_position=1|child_link_position=1|parent_link_position_offset=0|child_link_position_offset=0|link_type=REQUIRED"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_only_locks": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/changes_only_locks.pack",
+   "packName": "changes_only_locks.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "114d30f0024b6527c11af02c839c4278",
+   "files": [
+    {
+     "name": "db/character_skill_nodes_skill_locks_tables/custom_skill_set_st1_222",
+     "sha": "d31ddc162be3bf9ce24cd10a57ba087d",
+     "version": 0,
+     "rows": [
+      "character_skill=s1|character_skill_node=n1|level=1"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_clock_suffix.pack": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/out/changes_clock_suffix.pack",
+   "packName": "changes_clock_suffix.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "ac4e945cee0288c6c8a04399b3d16562",
+   "files": [
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_1700000000000",
+     "sha": "c31690019298aa6ab301c7b8c388e116",
+     "version": 0,
+     "rows": [
+      "set=set_a|item=n1|mod_disabled=1"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_default_folder": {
+  "answer": {
+   "success": true,
+   "packPath": "<root>/game/data/changes_default_folder.pack",
+   "packName": "changes_default_folder.pack"
+  },
+  "pack": {
+   "magic": "PFH5",
+   "flags": 3,
+   "packSha": "68a81c90fc019dcc905fb1cf0c636b80",
+   "files": [
+    {
+     "name": "db/character_skill_node_set_items_tables/custom_skill_set_st1_222",
+     "sha": "c31690019298aa6ab301c7b8c388e116",
+     "version": 0,
+     "rows": [
+      "set=set_a|item=n1|mod_disabled=1"
+     ]
+    }
+   ]
+  }
+ },
+ "changes_none": {
+  "answer": {
+   "success": false,
+   "error": "No changes detected"
+  }
+ },
+ "changes_bad_index": {
+  "answer": {
+   "success": false,
+   "error": "No skill set found for st1 index 9"
+  }
+ },
+ "changes_bad_subtype": {
+  "answer": {
+   "success": false,
+   "error": "No skill set found for no_such_subtype index 0"
+  }
+ },
+ "changes_no_model": {
+  "answer": {
+   "success": false,
+   "error": "No skill set found for st1 index 0"
+  }
+ },
+ "changes_stale_model": {
+  "answer": {
+   "success": false,
+   "error": "No skill set found for st1 index 0"
+  },
+  "handleDropped": true
+ },
+ "saveSkillsPack_no_data_folder": {
+  "success": false,
+  "error": "Data folder not found"
+ },
+ "saveSkillsChanges_no_data_folder": {
+  "success": false,
+  "error": "Data folder not found"
+ }
+}

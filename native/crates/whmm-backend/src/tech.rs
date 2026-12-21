@@ -48,7 +48,7 @@ impl TechState {
 
 pub(crate) struct TechModel {
     signature: String,
-    tech: Tech,
+    pub(crate) tech: Tech,
     /// Highest priority first.
     mod_locs: Vec<HashMap<String, String>>,
     vanilla_loc: Option<Arc<VanillaLocCache>>,
@@ -61,7 +61,7 @@ pub(crate) struct TechModel {
 }
 
 impl TechModel {
-    fn with_loc<R>(&self, f: impl FnOnce(&dyn Fn(&str) -> Option<String>) -> R) -> R {
+    pub(crate) fn with_loc<R>(&self, f: impl FnOnce(&dyn Fn(&str) -> Option<String>) -> R) -> R {
         let vanilla = |key: &str| self.vanilla_loc.as_ref().and_then(|v| v.get(key).ok().flatten());
         let chain = LocChain::new(self.mod_locs.iter().collect(), &vanilla);
         f(&|key: &str| chain.get(key))
@@ -72,7 +72,7 @@ impl TechModel {
     }
 }
 
-fn model_for(ctx: &CommandContext, signature: &str) -> Result<Arc<TechModel>, CommandError> {
+pub(crate) fn model_for(ctx: &CommandContext, signature: &str) -> Result<Arc<TechModel>, CommandError> {
     let model = ctx.backend().shared.tech.model.lock().expect("tech lock").clone();
     match model {
         None => Err(CommandError::new(TECH_MODEL_MISSING, "The technology data was not built yet")),

@@ -386,7 +386,7 @@ pub async fn default_table_versions(
         .await?
 }
 
-fn default_table_versions_inner(
+pub(crate) fn default_table_versions_inner(
     args: DefaultTableVersionsArgs,
 ) -> Result<Option<DefaultTableVersionsResult>, CommandError> {
     let Some(pack_path) = args.db_pack_path else {

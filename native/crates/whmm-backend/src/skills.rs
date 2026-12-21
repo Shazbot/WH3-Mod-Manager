@@ -61,7 +61,7 @@ struct IconState {
 
 pub(crate) struct SkillsModel {
     signature: String,
-    core: RwLock<SkillsCore>,
+    pub(crate) core: RwLock<SkillsCore>,
     abilities: AbilityTables,
     /// Highest priority first.
     mod_locs: Vec<HashMap<String, String>>,
@@ -106,7 +106,7 @@ impl SkillsModel {
     }
 }
 
-fn model_for(ctx: &CommandContext, signature: &str) -> Result<Arc<SkillsModel>, CommandError> {
+pub(crate) fn model_for(ctx: &CommandContext, signature: &str) -> Result<Arc<SkillsModel>, CommandError> {
     let model = ctx.backend().shared.skills.model.lock().expect("skills lock").clone();
     match model {
         None => Err(CommandError::new(SKILLS_MODEL_MISSING, "The skills data was not built yet")),

@@ -59,6 +59,7 @@ export const syncRustAppState = async (userDataDir: string) => {
       isUsingEnglishLocalizations: !!appData.isUsingEnglishLocalizations,
       gamesToGameFolderPaths: appData.gamesToGameFolderPaths,
       allVanillaPackNames: [...appData.allVanillaPackNames],
+      moddersPrefix: appData.moddersPrefix,
     }),
   });
 };

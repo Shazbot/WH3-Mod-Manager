@@ -583,30 +583,27 @@ describe.skipIf(!getNativeBinding())("DB Clone index confirmation through Electr
 
 describe.skipIf(!getNativeBinding())("technology saves through Electron IPC", () => {
   it(
-    "keeps all save-view reads on one model when a same-signature rebuild becomes eligible",
+    "runs one save against one model when a same-signature rebuild becomes eligible",
     { timeout: 60_000 },
     async () => {
       let confirmation: number | undefined;
       let buildCount = 0;
       let currentModel = 0;
-      const queriedModels: number[] = [];
-      let releaseFirstRead!: () => void;
-      const firstRead = new Promise<void>((resolve) => (releaseFirstRead = resolve));
-      let enteredFirstRead!: () => void;
-      const started = new Promise<void>((resolve) => (enteredFirstRead = resolve));
+      const savedModels: number[] = [];
+      let releaseSave!: () => void;
+      const held = new Promise<void>((resolve) => (releaseSave = resolve));
+      let enteredSave!: () => void;
+      const started = new Promise<void>((resolve) => (enteredSave = resolve));
       const command = vi.fn(async (name: string, args: string) => {
         if (name === "tech_build") {
           currentModel = ++buildCount;
           return JSON.stringify({ signature: "shared-signature", iconLoadPlan: [], degraded: buildCount === 1 });
         }
-        if (name === "tech_node_sets" || name === "tech_query") {
-          const captured = currentModel;
-          if (name === "tech_node_sets") {
-            enteredFirstRead();
-            await firstRead;
-          }
-          queriedModels.push(captured);
-          return name === "tech_node_sets" ? "[]" : "{}";
+        if (name === "tech_save_pack") {
+          savedModels.push(currentModel);
+          enteredSave();
+          await held;
+          return JSON.stringify({ success: false, error: "Pack name is required" });
         }
         const ensured = cacheEnsureStub(name, args);
         if (ensured) return ensured;
@@ -644,16 +641,16 @@ describe.skipIf(!getNativeBinding())("technology saves through Electron IPC", ()
         expect(buildCount).toBe(1);
         confirmation = 1;
         const read = Promise.resolve(state.handlers.get("getTechnologyModelKey")!(state.event));
-        // Let the competing build reach the queue while the first save read remains in flight.
+        // Let the competing build reach the queue while the save remains in flight.
         await new Promise<void>((resolve) => setImmediate(resolve));
-        releaseFirstRead();
+        expect(buildCount).toBe(1);
+        releaseSave();
         await expect(save).resolves.toMatchObject({ success: false, error: "Pack name is required" });
         await expect(read).resolves.toBe("shared-signature:0");
-        expect(queriedModels).toHaveLength(12);
-        expect(new Set(queriedModels)).toEqual(new Set([1]));
+        expect(savedModels).toEqual([1]);
         expect(buildCount).toBe(2);
       } finally {
-        releaseFirstRead();
+        releaseSave();
         await cleanup(fx.dir);
         vi.doUnmock("../../src/vanillaPackIndex/main");
         vi.doUnmock("../../src/backend/featureInputs");

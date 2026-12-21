@@ -33,7 +33,12 @@ const typed = (schemaFor: SchemaFor, name: string, rows: Array<Record<string, st
   });
 };
 
-export const buildSkillsWorld = async (root: string, schemaFor: SchemaFor): Promise<SkillsWorld> => {
+export const buildSkillsWorld = async (
+  root: string,
+  schemaFor: SchemaFor,
+  /** Extra packed files of `db.pack` (the save goldens add tables with an older version). */
+  extraDbFiles: Array<{ name: string; buffer: Buffer }> = [],
+): Promise<SkillsWorld> => {
   const dataFolder = path.join(root, "game", "data");
   const modFolder = path.join(root, "mods");
   mkdirSync(dataFolder, { recursive: true });
@@ -326,6 +331,7 @@ export const buildSkillsWorld = async (root: string, schemaFor: SchemaFor): Prom
       png("ui\\campaign ui\\skills\\s2.png", "vanilla s2"),
       png("ui\\campaign ui\\skills\\s1.png", "vanilla s1"),
       png("ui\\campaign ui\\effect_bundles\\atk.png", "atk"),
+      ...extraDbFiles,
     ],
     metadata,
   );

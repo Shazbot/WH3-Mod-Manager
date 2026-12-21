@@ -15,6 +15,8 @@ import { DBNameToDBVersions, initializeAllSchemaForGame } from "../../src/schema
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
 import { asWritable } from "../helpers/writableAppData";
 import { syncRustAppState } from "../helpers/rustAppState";
+import { readSavedPack } from "../helpers/savedPack";
+import { skillsSaveCases } from "../helpers/skillsSaveCases";
 
 const state = vi.hoisted(() => ({
   userData: "",
@@ -87,6 +89,7 @@ vi.mock("electron-log/main", () => {
 const env = process.env;
 const ROOT = path.join(os.tmpdir(), `whmm-skills-synthetic-${process.pid}`);
 const GOLDEN_PATH = path.resolve(__dirname, "../fixtures/skillsSyntheticGolden.json");
+const SAVES_GOLDEN_PATH = path.resolve(__dirname, "../fixtures/skillsSavesGolden.json");
 const available = !!getNativeBinding() || env.WHMM_SYNTH_DUMP !== undefined;
 
 interface Mod {
@@ -182,14 +185,24 @@ const normalise = (value: unknown) =>
       .replace(/new_skill_set_st1_\d+/g, "new_skill_set_st1_T"),
   );
 
-const makeWorld = async () => {
+const makeWorld = async (extraDbFiles?: () => Array<{ name: string; buffer: Buffer }>) => {
   fs.rmSync(ROOT, { recursive: true, force: true });
   await initializeAllSchemaForGame("wh3");
-  return buildSkillsWorld(ROOT, (name) => {
-    const versions = DBNameToDBVersions.wh3[name];
-    if (!versions?.length) throw new Error(`no schema for ${name}`);
-    return versions[0];
-  });
+  return buildSkillsWorld(
+    ROOT,
+    (name) => {
+      const versions = DBNameToDBVersions.wh3[name];
+      if (!versions?.length) throw new Error(`no schema for ${name}`);
+      return versions[0];
+    },
+    extraDbFiles?.(),
+  );
+};
+
+/** An empty table with an older version in `db.pack`: saves must write that version, not the newest one. */
+const olderVersionTable = () => {
+  const header = Buffer.from([0xfc, 0xfd, 0xfe, 0xff, 5, 0, 0, 0, 1, 0, 0, 0, 0]);
+  return [{ name: "db\\character_skill_nodes_tables\\zz_old", buffer: header }];
 };
 
 /** Every tree (subtype x set), the editor data and a staged new set, in one user data folder. */
@@ -264,6 +277,55 @@ describe.skipIf(!available)("skills data on a synthetic world", () => {
       fs.rmSync(ROOT, { recursive: true, force: true });
     }
   }, 120_000);
+
+  it("writes the frozen save packs", async () => {
+    const world = await makeWorld(olderVersionTable);
+    const [a, b, c] = world.mods.map(toMod);
+    const userData = path.join(ROOT, "userdata-saves-golden");
+    const out = path.join(ROOT, "out");
+    fs.mkdirSync(userData, { recursive: true });
+    fs.mkdirSync(out, { recursive: true });
+    const loaded = await loadFresh(userData, world.dataFolder);
+    loaded.appData.enabledMods = [a, b, c];
+    loaded.send("requestSkillsData", loaded.appData.enabledMods);
+    await waitFor(() => !!loaded.appData.skillsData && !!loaded.appData.queuedSkillsData, "skills data");
+    const handle = loaded.appData.skillsData;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1700000000000);
+    const portable = (value: unknown) =>
+      JSON.parse(JSON.stringify(value).split(JSON.stringify(ROOT).slice(1, -1)).join("<root>").replace(/\\\\/g, "/"));
+
+    const results: Record<string, unknown> = {};
+    try {
+      for (const { name, channel, data, prefix, model } of skillsSaveCases) {
+        asWritable(loaded.appData).moddersPrefix = prefix ?? "";
+        await syncRustAppState(userData);
+        loaded.appData.skillsData =
+          model === "none" ? undefined : model === "stale" ? { ...handle, signature: "stale" } : handle;
+        const answer = await loaded.call(channel, { packName: name, packDirectory: out, ...data });
+        results[name] = portable({
+          answer,
+          handleDropped: model === "stale" ? loaded.appData.skillsData === undefined : undefined,
+          pack: answer.success ? readSavedPack(answer.packPath) : undefined,
+        });
+      }
+      // no data folder: the first thing a save answers
+      loaded.appData.gamesToGameFolderPaths.wh3 = { ...loaded.appData.gamesToGameFolderPaths.wh3, dataFolder: "" };
+      await syncRustAppState(userData);
+      for (const channel of ["saveSkillsPack", "saveSkillsChanges"]) {
+        results[`${channel}_no_data_folder`] = await loaded.call(channel, { packName: "x" });
+      }
+    } finally {
+      clock.mockRestore();
+      fs.rmSync(ROOT, { recursive: true, force: true });
+    }
+    if (env.WHMM_UPDATE_GOLDEN === "1") {
+      fs.writeFileSync(SAVES_GOLDEN_PATH, `${JSON.stringify(results, null, 1)}\n`);
+      return;
+    }
+    const golden = JSON.parse(fs.readFileSync(SAVES_GOLDEN_PATH, "utf8")) as Record<string, unknown>;
+    expect(Object.keys(results)).toEqual(Object.keys(golden));
+    for (const [name, result] of Object.entries(results)) expect(result, name).toEqual(golden[name]);
+  }, 300_000);
 
   it("builds the frozen answers", async () => {
     const world = await makeWorld();

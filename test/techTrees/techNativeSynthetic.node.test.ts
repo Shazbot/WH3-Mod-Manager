@@ -17,12 +17,14 @@ import { DBNameToDBVersions, initializeAllSchemaForGame } from "../../src/schema
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
 import { asWritable } from "../helpers/writableAppData";
 import { syncRustAppState } from "../helpers/rustAppState";
+import { readPackFiles, readSavedPack } from "../helpers/savedPack";
+import { techSaveCases } from "../helpers/techSaveCases";
 
 const state = vi.hoisted(() => ({
+  loseModel: false,
   userData: "",
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
   listeners: new Map<string, (...args: unknown[]) => unknown>(),
-  written: [] as Array<{ packPath: string; files: Array<{ name: string; buffer?: Buffer }> }>,
   nextInt: 1,
 }));
 
@@ -96,6 +98,7 @@ vi.mock("electron-log/main", () => {
 const env = process.env;
 const ROOT = path.join(os.tmpdir(), `whmm-tech-synthetic-${process.pid}`);
 const GOLDEN_PATH = path.resolve(__dirname, "../fixtures/techSyntheticGolden.json");
+const SAVES_GOLDEN_PATH = path.resolve(__dirname, "../fixtures/techSavesGolden.json");
 const available = !!getNativeBinding() || env.WHMM_SYNTH_DUMP !== undefined;
 
 interface Mod {
@@ -180,15 +183,27 @@ const asObject = (answer: unknown) =>
 const normalise = (value: unknown) =>
   JSON.parse(JSON.stringify(value).replace(/whmm:\/\/icon\/\d+\//g, "whmm://icon/0/"));
 
-const makeWorld = async () => {
+const makeWorld = async (extraDbFiles?: Array<{ name: string; buffer: Buffer }>) => {
   fs.rmSync(ROOT, { recursive: true, force: true });
   await initializeAllSchemaForGame("wh3");
-  return buildTechWorld(ROOT, (name) => {
-    const versions = DBNameToDBVersions.wh3[name];
-    if (!versions?.length) throw new Error(`no schema for ${name}`);
-    return versions[0];
-  });
+  return buildTechWorld(
+    ROOT,
+    (name) => {
+      const versions = DBNameToDBVersions.wh3[name];
+      if (!versions?.length) throw new Error(`no schema for ${name}`);
+      return versions[0];
+    },
+    extraDbFiles,
+  );
 };
+
+/** An empty table with an older version in `db.pack`: saves must write that version, not the newest one. */
+const olderVersionTable = [
+  {
+    name: "db\\technology_nodes_tables\\zz_old",
+    buffer: Buffer.from([0xfc, 0xfd, 0xfe, 0xff, 2, 0, 0, 0, 1, 0, 0, 0, 0]),
+  },
+];
 
 const CATALOG_FIELDS = ["allTechnologies", "allTechnologyIcons", "allEffects"] as const;
 /** Sets, every tree and the catalog (split off the retired TypeScript trees, which carried it). */
@@ -231,31 +246,43 @@ const locRows = (buffer: Buffer | undefined) => {
   }
   return rows;
 };
-/** The packs a save wrote: each file's name and content hash, and the result the handler answered. */
-const writtenSummary = (from: number) =>
-  state.written.slice(from).map((write) => ({
-    pack: path.basename(write.packPath),
-    files: write.files.map((file) => `${file.name}=${sha(file.buffer)}`).sort(),
-    locs: write.files.filter((file) => file.name.endsWith(".loc")).map((file) => locRows(file.buffer)),
-  }));
+/** The pack a save wrote: each file's name and content hash. */
+const writtenSummary = (packPath: string | undefined) => {
+  if (!packPath) return [];
+  const { files } = readPackFiles(packPath);
+  return [
+    {
+      pack: path.basename(packPath),
+      files: files.map((file) => `${file.name}=${sha(file.buffer)}`).sort(),
+      locs: files.filter((file) => file.name.endsWith(".loc")).map((file) => locRows(file.buffer)),
+    },
+  ];
+};
+
+/** The backend's test counter for unique indexes goes on after the ones the pack used, across saves. */
+const advanceUniqueIndex = (packPath: string) => {
+  const used = readSavedPack(packPath).files.flatMap((file) =>
+    file.rows.flatMap((row) => [...row.matchAll(/unique_index=(\d+)/g)].map((match) => Number(match[1]))),
+  );
+  env.WHMM_TEST_TECH_UNIQUE_INDEX = `${Math.max(Number(env.WHMM_TEST_TECH_UNIQUE_INDEX), ...used.map((n) => n + 1))}`;
+};
 
 /** `saveTechnologyChanges` and `saveTechnologyPack` against the loaded model, in a fresh pack folder. */
 const saves = async (loaded: Loaded, mods: Mod[], outDir: string, countBuilds: () => number) => {
   loaded.appData.enabledMods = mods;
   fs.mkdirSync(outDir, { recursive: true });
-  state.nextInt = 1000;
+  env.WHMM_TEST_TECH_UNIQUE_INDEX = "1000";
   const results: Record<string, unknown> = {};
-  const note = (name: string, answer: unknown, from: number) => {
+  const note = (name: string, answer: any) => {
+    if (answer.success) advanceUniqueIndex(answer.packPath);
     results[name] = {
       answer: JSON.parse(JSON.stringify(answer, (key, value) => (key === "packPath" ? undefined : value))),
-      written: writtenSummary(from),
+      written: writtenSummary(answer.success ? answer.packPath : undefined),
     };
   };
   const save = async (channel: string, input: { packDirectory: string; packName: string; [key: string]: unknown }) => {
     await loaded.call("getTechnologyModelKey");
     const builds = countBuilds();
-    const random = state.nextInt;
-    const writes = state.written.length;
     const missing = path.join(outDir, "missing");
     await expect(loaded.call(channel, { ...input, packDirectory: missing })).resolves.toEqual({
       success: false,
@@ -264,8 +291,6 @@ const saves = async (loaded: Loaded, mods: Mod[], outDir: string, countBuilds: (
     expect(fs.existsSync(missing)).toBe(false);
     await loaded.call("getTechnologyModelKey");
     expect(countBuilds()).toBe(builds);
-    state.nextInt = random;
-    state.written.length = writes;
 
     const result = await loaded.call(channel, input);
     expect(result).toMatchObject({
@@ -282,7 +307,6 @@ const saves = async (loaded: Loaded, mods: Mod[], outDir: string, countBuilds: (
     { effectKey: "e_modonly", localizedKey: "m", value: "-2" },
     { effectKey: "e_hp", localizedKey: "h" },
   ];
-  let from = state.written.length;
   note(
     "changes",
     await save("saveTechnologyChanges", {
@@ -364,9 +388,7 @@ const saves = async (loaded: Loaded, mods: Mod[], outDir: string, countBuilds: (
         },
       ],
     }),
-    from,
   );
-  from = state.written.length;
   const tree = asObject(await loaded.call("getTechnologyTree", "set_a"));
   const nodes = (tree.nodes as Array<Record<string, any>>).map((n) => ({
     nodeKey: n.nodeKey,
@@ -407,9 +429,7 @@ const saves = async (loaded: Loaded, mods: Mod[], outDir: string, countBuilds: (
       cloneTechnologies: true,
       nodeKeyTemplate: "${prefix}_node_${nodeSet}_${row}_${column}",
     }),
-    from,
   );
-  from = state.written.length;
   const edited = nodes.map((n, i) =>
     i === 0
       ? {
@@ -430,9 +450,7 @@ const saves = async (loaded: Loaded, mods: Mod[], outDir: string, countBuilds: (
       setKey: "set_a",
       nodes: edited,
     }),
-    from,
   );
-  from = state.written.length;
   note(
     "newSet",
     await loaded.call("saveTechnologyPack", {
@@ -445,8 +463,16 @@ const saves = async (loaded: Loaded, mods: Mod[], outDir: string, countBuilds: (
       uiTabToNodes: {},
       uiGroupBounds: [],
     }),
-    from,
   );
+  // a model the backend lost is rejected before anything is written; it is rebuilt once and the save repeated
+  await loaded.call("getTechnologyModelKey");
+  const builds = countBuilds();
+  state.loseModel = true;
+  await expect(
+    loaded.call("saveTechnologyPack", { ...wholeTree, setKey: "set_a", packName: "lost_model" }),
+  ).resolves.toMatchObject({ success: true, packName: "lost_model.pack" });
+  expect(state.loseModel).toBe(false);
+  expect(countBuilds()).toBe(builds + 1);
   return normalise(results);
 };
 
@@ -455,6 +481,54 @@ describe.skipIf(!available)("technology data on a synthetic world", () => {
     delete env.WHMM_NATIVE;
     resetNativeBindingForTests();
   });
+
+  it("writes the frozen save packs", async () => {
+    const world = await makeWorld(olderVersionTable);
+    const [a, b] = world.mods.map(toMod);
+    const userData = path.join(ROOT, "userdata-saves-golden");
+    const out = path.join(ROOT, "out-golden");
+    fs.mkdirSync(userData, { recursive: true });
+    fs.mkdirSync(out, { recursive: true });
+    const loaded = await loadFresh(userData, world.dataFolder);
+    loaded.appData.enabledMods = [a, b];
+    const tree = asObject(await loaded.call("getTechnologyTree", "set_a"));
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1700000000000);
+    const portable = (value: unknown) =>
+      JSON.parse(JSON.stringify(value).split(JSON.stringify(ROOT).slice(1, -1)).join("<root>").replace(/\\\\/g, "/"));
+
+    const results: Record<string, unknown> = {};
+    try {
+      for (const { name, channel, data, prefix, uniqueIndexBase } of techSaveCases) {
+        asWritable(loaded.appData).moddersPrefix = prefix ?? "";
+        await syncRustAppState(userData);
+        state.nextInt = uniqueIndexBase ?? 1000;
+        env.WHMM_TEST_TECH_UNIQUE_INDEX = `${state.nextInt}`;
+        const answer = await loaded.call(channel, {
+          packName: name,
+          packDirectory: out,
+          ...(typeof data === "function" ? data(tree) : data),
+        });
+        results[name] = portable({ answer, pack: answer.success ? readSavedPack(answer.packPath) : undefined });
+      }
+      // no data folder: the first thing a save answers
+      loaded.appData.gamesToGameFolderPaths.wh3 = { ...loaded.appData.gamesToGameFolderPaths.wh3, dataFolder: "" };
+      await syncRustAppState(userData);
+      for (const channel of ["saveTechnologyPack", "saveTechnologyChanges"]) {
+        results[`${channel}_no_data_folder`] = await loaded.call(channel, { packName: "x" });
+      }
+    } finally {
+      clock.mockRestore();
+      delete env.WHMM_TEST_TECH_UNIQUE_INDEX;
+      fs.rmSync(ROOT, { recursive: true, force: true });
+    }
+    if (env.WHMM_UPDATE_GOLDEN === "1") {
+      fs.writeFileSync(SAVES_GOLDEN_PATH, `${JSON.stringify(results, null, 1)}\n`);
+      return;
+    }
+    const golden = JSON.parse(fs.readFileSync(SAVES_GOLDEN_PATH, "utf8")) as Record<string, unknown>;
+    expect(Object.keys(results)).toEqual(Object.keys(golden));
+    for (const [name, result] of Object.entries(results)) expect(result, name).toEqual(golden[name]);
+  }, 300_000);
 
   it("builds the frozen answers and saves the frozen packs", async () => {
     const world = await makeWorld();
@@ -493,20 +567,18 @@ describe.skipIf(!available)("technology data on a synthetic world", () => {
           builds++;
           return commands.techBuild(...args);
         },
+        techSavePack: (args) => {
+          const signature = state.loseModel ? "gone" : args.signature;
+          state.loseModel = false;
+          return commands.techSavePack({ ...args, signature });
+        },
       };
-    });
-    const generated = await import("../../src/backend/generatedPack");
-    const write = generated.writeGeneratedPack;
-    const writeSpy = vi.spyOn(generated, "writeGeneratedPack").mockImplementation(async (...args) => {
-      const [files, packPath] = args;
-      state.written.push({ packPath, files: files.map((file) => ({ name: file.name, buffer: file.buffer })) });
-      return write(...args);
     });
     try {
       results.saves = await saves(savesLoaded, [a, b], path.join(ROOT, "out"), () => builds);
     } finally {
-      writeSpy.mockRestore();
       spy.mockRestore();
+      delete env.WHMM_TEST_TECH_UNIQUE_INDEX;
     }
     const readBefore = await reads(await loadFresh(path.join(ROOT, "userdata-saves2"), world.dataFolder), [a, b]);
     expect(await reads(savesLoaded, [a, b]), "after the saves").toEqual(readBefore);
