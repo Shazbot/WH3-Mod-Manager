@@ -76,7 +76,7 @@ impl Inner {
 }
 
 impl AppState {
-    /// Runs a Steam worker through the shell (`steamWorker` hook) and returns what it answered.
+    /// Runs the configured Steam sidecar, or asks Electron to run its Steam worker.
     fn worker(self: &Arc<Self>, game: &str, args: Vec<String>, timeout: Duration) -> impl std::future::Future<Output = WorkerAnswer> + Send + 'static {
         let state = self.clone();
         let game = game.to_owned();
@@ -84,6 +84,34 @@ impl AppState {
             let steam_id = games::game(&game).map_or("", |info| info.steam_id).to_owned();
             let mut full = vec![steam_id];
             full.extend(args);
+            if let Some(executable) = state.steam_sidecar.get() {
+                let mut first = None;
+                let command = crate::steam_worker::sidecar_command(executable, &full);
+                let result = crate::steam_worker::run_process(
+                    command,
+                    executable,
+                    |line| match line {
+                        crate::steam_worker::SidecarLine::Message(message) if first.is_none() => first = Some(message),
+                        _ => {}
+                    },
+                    tokio::time::sleep(timeout),
+                )
+                .await;
+                return match result {
+                    Ok(exit) => WorkerAnswer {
+                        message: first.and_then(|raw| Json::parse(&raw).ok()),
+                        exit: exit.code.map(|code| code.to_string()).or(exit.signal),
+                    },
+                    Err(error) if error.code == "CANCELLED" => WorkerAnswer {
+                        message: None,
+                        exit: Some("timeout".to_owned()),
+                    },
+                    Err(error) => WorkerAnswer {
+                        message: None,
+                        exit: Some(error.message),
+                    },
+                };
+            }
             worker_answer(state.hooks.run_result(&state.sink, "steamWorker", json!({ "game": game, "args": full }), timeout).await)
         }
     }
@@ -246,7 +274,8 @@ impl AppState {
     async fn run_scan(self: &Arc<Self>, run: u64, game: &str) {
         let started = tokio::time::Instant::now();
         let is_current = |state: &AppState| state.read(|inner| inner.scan_is_current(run, game));
-        let subscribed = self.hooks.is_enabled().then(|| tokio::spawn(self.worker(game, vec!["getSubscribedIds".to_owned()], SUBSCRIBED_IDS_WAIT)));
+        let has_worker = self.hooks.is_enabled() || self.steam_sidecar.get().is_some();
+        let subscribed = has_worker.then(|| tokio::spawn(self.worker(game, vec!["getSubscribedIds".to_owned()], SUBSCRIBED_IDS_WAIT)));
         let mut first_scan: Option<Json> = None;
         let outcome: Result<(), String> = async {
             let source = self.checked_source(game).await?;
@@ -296,6 +325,7 @@ impl AppState {
             self.dump_all_mods(&mod_values);
             self.report_skipped_names(&built.skipped_names);
             self.publish_pack_headers(run, game, &mods).await;
+            self.spawn_update_check(game, &mods);
             Ok(())
         }
         .await;
@@ -496,7 +526,7 @@ impl AppState {
     /// `getAllModData`: asks Steam about the Workshop mods, retrying the way `fetchModData` did, and sends `setModData`.
     pub(crate) fn fetch_mod_data(self: &Arc<Self>, ids: Vec<String>) {
         let ids: Vec<String> = ids.into_iter().filter(|id| !id.is_empty() && id.parse::<f64>().is_ok()).collect();
-        if ids.is_empty() || !self.hooks.is_enabled() {
+        if ids.is_empty() || (!self.hooks.is_enabled() && self.steam_sidecar.get().is_none()) {
             return;
         }
         let state = self.clone();
@@ -691,6 +721,49 @@ fn steam_install_path(app_id: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::skipped_messages;
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn native_steam_worker_delivers_metadata_without_desktop_hooks() {
+        use super::super::state::test_support::{state, temp_dir};
+        use std::{os::unix::fs::PermissionsExt, sync::Arc, time::Duration};
+
+        let (state, events) = state();
+        let state = Arc::new(state);
+        state.txn(|tx| tx.inner.main_ready = true);
+        let dir = temp_dir("steam-metadata");
+        let executable = dir.join("whmm-steam");
+        std::fs::write(
+            &executable,
+            concat!(
+                "#!/bin/sh\n",
+                "test \"$1:$2:$3\" = '1142710:getModsData:234' || exit 2\n",
+                "printf '%s\\n' '{\"msg\":{\"mods\":[{\"publishedFileId\":\"234\",\"title\":\"Sample mod\"}]}}'\n",
+                "printf '%s\\n' '{\"msg\":{}}'\n",
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755)).unwrap();
+        state.steam_sidecar.set(executable).unwrap();
+        state.fetch_mod_data(vec!["234".into()]);
+
+        let result = tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                let batch = events.0.lock().unwrap().iter().find_map(|(target, channel, payload)| {
+                    (target == "window:main" && channel == "setModData").then(|| payload.clone())
+                });
+                if let Some(batch) = batch {
+                    break batch;
+                }
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        })
+        .await;
+        std::fs::remove_dir_all(dir).unwrap();
+        let batch: serde_json::Value = serde_json::from_str(&result.unwrap()).unwrap();
+        assert_eq!(batch[0]["workshopId"], "234");
+        assert_eq!(batch[0]["humanName"], "Sample mod");
+    }
 
     #[test]
     fn skipped_entries_are_reported_per_containing_folder() {

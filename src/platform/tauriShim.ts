@@ -61,6 +61,19 @@ const onUnavailable = (name: string, kind: string) => unavailable.add(`${kind}:$
 
 const verifyWindowShell = async (platform: string) => {
   if (window.open("about:blank", "_blank") !== null) throw new Error("The webview opened a popup");
+  await commands.appFetchModData([]);
+  // Wiring only: the smoke run has no Steam worker, and each request is empty or names no listed mod.
+  await commands.appWorkshopSubscribe([]);
+  await commands.appWorkshopUnsubscribe("", "");
+  await commands.appWorkshopDownload([], true);
+  await commands.appWorkshopForceResubscribe([]);
+  await commands.appWorkshopRepair([]);
+  await commands.appWorkshopCancelRepair([]);
+  await commands.appWorkshopPublish({ path: "", name: "", imgPath: "", tags: [], workshopId: null });
+  const collectionError = await commands.appSteamCollectionLookup("invalid", false).then(() => "", String);
+  if (!collectionError.includes("Steam collection id must contain decimal digits only")) {
+    throw new Error(`Unexpected Steam collection lookup result: ${collectionError}`);
+  }
   if (platform !== "windows") return;
   const appWindow = getCurrentWindow();
   const button = (label: string) => {

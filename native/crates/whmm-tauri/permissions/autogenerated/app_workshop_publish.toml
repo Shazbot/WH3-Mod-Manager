@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-workshop-publish"
+description = "Enables the app_workshop_publish command without any pre-configured scope."
+commands.allow = ["app_workshop_publish"]
+
+[[permission]]
+identifier = "deny-app-workshop-publish"
+description = "Denies the app_workshop_publish command without any pre-configured scope."
+commands.deny = ["app_workshop_publish"]

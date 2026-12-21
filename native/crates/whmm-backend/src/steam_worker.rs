@@ -417,7 +417,7 @@ pub(crate) type DownloadFuture = Pin<Box<dyn Future<Output = ()> + Send>>;
 /// Runs one `download` sidecar for the given argument list; dropping the future kills it.
 pub(crate) type DownloadRunner = Arc<dyn Fn(Vec<String>) -> DownloadFuture + Send + Sync>;
 
-fn real_runner(executable: PathBuf) -> DownloadRunner {
+pub(crate) fn real_runner(executable: PathBuf) -> DownloadRunner {
     Arc::new(move |args: Vec<String>| {
         let executable = executable.clone();
         Box::pin(async move {

@@ -419,6 +419,134 @@ describe("tauri dialog, clipboard and shell members (T2a)", () => {
   });
 });
 
+describe("Tauri Workshop members", () => {
+  it("sends the subscription, download and repair requests to the native Workshop commands", async () => {
+    const calls = {
+      appWorkshopSubscribe: vi.fn(async () => null),
+      appWorkshopUnsubscribe: vi.fn(async () => null),
+      appWorkshopDownload: vi.fn(async () => null),
+      appWorkshopForceResubscribe: vi.fn(async () => null),
+      appWorkshopRepair: vi.fn(async () => null),
+      appWorkshopCancelRepair: vi.fn(async () => null),
+      appWorkshopPublish: vi.fn(async () => null),
+      appCopyText: vi.fn(async () => null),
+    };
+    const api = createTauriApi({ subscribeBackendEvents: () => () => {}, commands: fakeCommands(calls) });
+    const mod = (workshopId: string) => ({ workshopId, name: `${workshopId}.pack` }) as Mod;
+
+    api.subscribeToMods(["1", "2"]);
+    api.unsubscribeToMod(mod("3"));
+    api.forceModDownload(mod("4"));
+    api.forceDownloadMods(["5", "6"]);
+    api.forceResubscribeMods([mod("7")]);
+    api.repairOutdatedWorkshopMods([{ mod: mod("8"), remoteTimestampMs: 1234 }]);
+    api.cancelWorkshopRepairAndResubscribeMods([mod("9")]);
+    api.createSteamCollection([mod("10"), mod("11")]);
+    const pack = { path: "a.pack", name: "a.pack", imgPath: "a.png", tags: ["mod"] } as Mod;
+    api.uploadMod(pack);
+    api.updateMod(pack, { workshopId: "12", tags: ["units"] } as Mod);
+    await Promise.resolve();
+
+    expect(calls.appWorkshopSubscribe).toHaveBeenCalledWith(["1", "2"]);
+    expect(calls.appWorkshopUnsubscribe).toHaveBeenCalledWith("3", "3.pack");
+    expect(calls.appWorkshopDownload).toHaveBeenNthCalledWith(1, ["4"], false);
+    expect(calls.appWorkshopDownload).toHaveBeenNthCalledWith(2, ["5", "6"], true);
+    expect(calls.appWorkshopForceResubscribe).toHaveBeenCalledWith(["7"]);
+    expect(calls.appWorkshopRepair).toHaveBeenCalledWith([["8", 1234]]);
+    expect(calls.appWorkshopCancelRepair).toHaveBeenCalledWith(["9"]);
+    expect(calls.appCopyText).toHaveBeenCalledOnce();
+    const sent = { path: "a.pack", name: "a.pack", imgPath: "a.png" };
+    expect(calls.appWorkshopPublish).toHaveBeenNthCalledWith(1, { ...sent, tags: ["mod"], workshopId: null });
+    expect(calls.appWorkshopPublish).toHaveBeenNthCalledWith(2, { ...sent, tags: ["units"], workshopId: "12" });
+    const script = (calls.appCopyText.mock.calls[0] as unknown as [string])[0];
+    expect(script).toContain('var workshopIds = ["10","11"]');
+  });
+
+  const collectionUrl = "https://steamcommunity.com/sharedfiles/filedetails/?id=1234567890123456789";
+
+  it("uses the same collection URL validation and returns an empty title on failure", async () => {
+    const appSteamCollectionLookup = vi.fn(async () => ({ title: "Test collection", modIds: [] }));
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      commands: fakeCommands({ appSteamCollectionLookup }),
+    });
+
+    await expect(api.getSteamCollectionName(collectionUrl)).resolves.toBe("Test collection");
+    expect(appSteamCollectionLookup).toHaveBeenCalledWith("1234567890123456789", false);
+    await expect(api.getSteamCollectionName("https://example.com/sharedfiles/filedetails/?id=123")).resolves.toBe("");
+    await expect(api.getSteamCollectionName(`${collectionUrl}&id=456`)).resolves.toBe("");
+    expect(appSteamCollectionLookup).toHaveBeenCalledTimes(1);
+    appSteamCollectionLookup.mockRejectedValueOnce(new Error("Steam unavailable"));
+    await expect(api.getSteamCollectionName(collectionUrl)).resolves.toBe("");
+  });
+
+  it("delivers the collection item IDs and all import options through the existing callback", async () => {
+    const appSteamCollectionLookup = vi.fn(async () => ({ title: "Test collection", modIds: ["234", "345"] }));
+    const listenChannel = vi.fn(() => () => {});
+    const onError = vi.fn();
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      commands: fakeCommands({ appSteamCollectionLookup }),
+      listenChannel,
+      onError,
+    });
+    const response = vi.fn();
+    api.importSteamCollectionResponse(response);
+    api.importSteamCollection(collectionUrl, true, false, true, false, "Saved set", true);
+    await Promise.resolve();
+
+    expect(appSteamCollectionLookup).toHaveBeenCalledWith("1234567890123456789", true);
+    expect(response).toHaveBeenCalledWith(placeholderIpcEvent, {
+      name: "Test collection",
+      modIds: ["234", "345"],
+      isImmediateImport: true,
+      doDisableOtherMods: false,
+      isLoadOrdered: true,
+      doCreatePreset: false,
+      presetName: "Saved set",
+      isPresetLoadOrdered: true,
+    });
+
+    const opts = [true, false, true, false, "Saved set", true] as const;
+    appSteamCollectionLookup.mockResolvedValueOnce({ title: "", modIds: [] });
+    api.importSteamCollection(collectionUrl, ...opts);
+    await Promise.resolve();
+    appSteamCollectionLookup.mockRejectedValueOnce(new Error("Invalid item ID"));
+    api.importSteamCollection(collectionUrl, ...opts);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(onError).toHaveBeenCalledWith(expect.stringContaining("Invalid item ID"));
+    expect(response).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for window listeners before asking Rust for Workshop metadata", async () => {
+    const channelCallbacks = new Map<string, (payload: unknown) => void>();
+    const appFetchModData = vi.fn(async () => null);
+    let ready!: () => void;
+    const pending = new Promise<void>((resolve) => (ready = resolve));
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      commands: fakeCommands({ appFetchModData }),
+      listenChannel: (channel, callback) => {
+        channelCallbacks.set(channel, callback);
+        return () => {};
+      },
+      listenersReady: () => pending,
+    });
+    const onModData = vi.fn();
+    api.setModData(onModData);
+    api.getAllModData(["234"]);
+    await Promise.resolve();
+    expect(appFetchModData).not.toHaveBeenCalled();
+    ready();
+    await vi.waitFor(() => expect(appFetchModData).toHaveBeenCalledWith(["234"]));
+
+    const batch = [{ workshopId: "234" }];
+    channelCallbacks.get("setModData")?.(batch);
+    expect(onModData).toHaveBeenCalledWith(placeholderIpcEvent, batch);
+  });
+});
+
 describe("tauri game log members (T2b)", () => {
   it("passes the five invokes to the commands and turns a failure into the Electron failure shape", async () => {
     const appGameLogList = vi.fn(async () => ({ success: true, logs: [], errorCounts: {} }));

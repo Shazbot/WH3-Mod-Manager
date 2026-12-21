@@ -678,6 +678,25 @@ export type AppVanillaLocCacheArgs = {
 	order?: LocFileOrder | null,
 };
 
+export type AppWorkshopDownloadArgs = {
+	ids: string[],
+	wait: boolean,
+};
+
+export type AppWorkshopRepairArgs = {
+	requests: AppWorkshopRepairRequest[],
+};
+
+export type AppWorkshopRepairRequest = {
+	workshopId: string,
+	remoteTimestampMs: number | null,
+};
+
+export type AppWorkshopUnsubscribeArgs = {
+	workshopId: string,
+	name: string,
+};
+
 export type AssetEditorOpenArgs = {
 	sessionId: string,
 	packInternalPath: string,
@@ -6376,6 +6395,15 @@ export type WorkshopOptimizerSnapshot = {
 	records: OptimizerModRecord[],
 };
 
+/**  The renderer's mod: `workshop_id` is absent for a new Workshop item (`uploadMod`), else the item to update. */
+export type WorkshopPublish = {
+	path: string,
+	name: string,
+	imgPath: string,
+	tags: string[],
+	workshopId: string | null,
+};
+
 export type WorkshopStagingCleanupArgs = {
 	enabled: boolean,
 	gamePath: string | null,
@@ -6674,6 +6702,13 @@ export const COMMAND_NAMES = [
   "app_viewer_pack_files",
   "app_viewer_ready",
   "app_viewer_window_closed",
+  "app_workshop_cancel_repair",
+  "app_workshop_download",
+  "app_workshop_force_resubscribe",
+  "app_workshop_publish",
+  "app_workshop_repair",
+  "app_workshop_subscribe",
+  "app_workshop_unsubscribe",
   "app_write_campaign_save",
   "app_write_region_ownership",
   "app_write_text_files",
@@ -7037,6 +7072,13 @@ export interface Commands {
   appViewerPackFiles(args: AppPathArgs, requestId?: string): Promise<string[]>;
   appViewerReady(args: AppNoArgs, requestId?: string): Promise<ViewerSessionSnapshot>;
   appViewerWindowClosed(args: AppNoArgs, requestId?: string): Promise<null>;
+  appWorkshopCancelRepair(args: AppIdsArgs, requestId?: string): Promise<null>;
+  appWorkshopDownload(args: AppWorkshopDownloadArgs, requestId?: string): Promise<null>;
+  appWorkshopForceResubscribe(args: AppIdsArgs, requestId?: string): Promise<null>;
+  appWorkshopPublish(args: WorkshopPublish, requestId?: string): Promise<null>;
+  appWorkshopRepair(args: AppWorkshopRepairArgs, requestId?: string): Promise<null>;
+  appWorkshopSubscribe(args: AppIdsArgs, requestId?: string): Promise<null>;
+  appWorkshopUnsubscribe(args: AppWorkshopUnsubscribeArgs, requestId?: string): Promise<null>;
   appWriteCampaignSave(args: AppCampaignWriteArgs, requestId?: string): Promise<JsonText>;
   appWriteRegionOwnership(args: AppMapWriteArgs, requestId?: string): Promise<JsonText>;
   appWriteTextFiles(args: WriteTextFilesArgs, requestId?: string): Promise<WriteTextFilesResult>;
@@ -7498,6 +7540,20 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_viewer_ready", JSON.stringify(args), requestId)) as ViewerSessionSnapshot,
   appViewerWindowClosed: async (args, requestId) =>
     JSON.parse(await transport("app_viewer_window_closed", JSON.stringify(args), requestId)) as null,
+  appWorkshopCancelRepair: async (args, requestId) =>
+    JSON.parse(await transport("app_workshop_cancel_repair", JSON.stringify(args), requestId)) as null,
+  appWorkshopDownload: async (args, requestId) =>
+    JSON.parse(await transport("app_workshop_download", JSON.stringify(args), requestId)) as null,
+  appWorkshopForceResubscribe: async (args, requestId) =>
+    JSON.parse(await transport("app_workshop_force_resubscribe", JSON.stringify(args), requestId)) as null,
+  appWorkshopPublish: async (args, requestId) =>
+    JSON.parse(await transport("app_workshop_publish", JSON.stringify(args), requestId)) as null,
+  appWorkshopRepair: async (args, requestId) =>
+    JSON.parse(await transport("app_workshop_repair", JSON.stringify(args), requestId)) as null,
+  appWorkshopSubscribe: async (args, requestId) =>
+    JSON.parse(await transport("app_workshop_subscribe", JSON.stringify(args), requestId)) as null,
+  appWorkshopUnsubscribe: async (args, requestId) =>
+    JSON.parse(await transport("app_workshop_unsubscribe", JSON.stringify(args), requestId)) as null,
   appWriteCampaignSave: async (args, requestId) =>
     JSON.parse(await transport("app_write_campaign_save", JSON.stringify(args), requestId)) as JsonText,
   appWriteRegionOwnership: async (args, requestId) =>

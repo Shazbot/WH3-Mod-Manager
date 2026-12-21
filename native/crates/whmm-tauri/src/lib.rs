@@ -134,6 +134,15 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_viewer_vanilla_file_tree,
             commands::app_viewer_search_vanilla_pack_files,
             commands::app_search_inside_packs,
+            commands::app_fetch_mod_data,
+            commands::app_workshop_subscribe,
+            commands::app_workshop_unsubscribe,
+            commands::app_workshop_download,
+            commands::app_workshop_force_resubscribe,
+            commands::app_workshop_repair,
+            commands::app_workshop_cancel_repair,
+            commands::app_workshop_publish,
+            commands::app_steam_collection_lookup,
             commands::app_run_desktop_search,
             commands::app_cancel_desktop_search,
             commands::app_check_compatibility,
@@ -325,6 +334,22 @@ pub fn run() {
 
             let sink = Arc::new(TauriEventSink::new(app.handle().clone()));
             let backend = whmm_backend::Backend::new(app.package_info().version.to_string(), sink);
+            #[cfg(all(target_arch = "x86_64", any(windows, target_os = "linux")))]
+            // The smoke run never talks to the real Steam client.
+            if let Some(resources) = std::env::current_exe()
+                .ok()
+                .filter(|_| std::env::var_os("WHMM_TAURI_SMOKE").is_none())
+                .and_then(|exe| exe.parent().map(|dir| dir.join("resources")))
+            {
+                #[cfg(windows)]
+                let (worker, library) = ("whmm-steam.exe", "steam_api64.dll");
+                #[cfg(target_os = "linux")]
+                let (worker, library) = ("whmm-steam", "libsteam_api.so");
+                let worker = resources.join(worker);
+                if worker.is_file() && resources.join(library).is_file() {
+                    backend.app().configure_steam_sidecar(worker);
+                }
+            }
             backend
                 .app()
                 .state_init(whmm_backend::app::PlatformFacts {
@@ -538,6 +563,15 @@ mod tests {
             "appReadConfig",
             "appSaveConfig",
             "appSelectContentFolder",
+            "appFetchModData",
+            "appWorkshopSubscribe",
+            "appWorkshopUnsubscribe",
+            "appWorkshopDownload",
+            "appWorkshopForceResubscribe",
+            "appWorkshopRepair",
+            "appWorkshopCancelRepair",
+            "appWorkshopPublish",
+            "appSteamCollectionLookup",
             "rendererLog",
             "smokePing",
             "smokeReport",
@@ -586,7 +620,6 @@ mod tests {
             "app_pack_found",
             "app_pack_deleted",
             "app_close_watchers",
-            "app_fetch_mod_data",
             "app_mod_thumbnail_mime",
         ] {
             assert!(

@@ -35,6 +35,8 @@ mod scan;
 pub mod state;
 mod text_files;
 mod watchers;
+mod workshop;
+mod workshop_upload;
 
 #[cfg(test)]
 mod config_golden_tests;
@@ -64,6 +66,7 @@ pub use game_logs::{
 };
 pub use launch_resources::staged_onnx_runtime;
 pub use readmods::ReadModArg;
+pub use workshop_upload::WorkshopPublish;
 pub use state::{AppStateDelta, PlatformFacts, mirrored_field_names};
 
 pub(crate) use state::AppState;
@@ -106,6 +109,11 @@ fn invalid(message: impl Into<String>) -> CommandError {
 }
 
 impl AppApi<'_> {
+    /// Configure the trusted Steam worker during shell startup.
+    pub fn configure_steam_sidecar(&self, executable: std::path::PathBuf) {
+        let _ = state(self.backend).steam_sidecar.set(executable);
+    }
+
     fn state(&self) -> &Arc<AppState> {
         state(self.backend)
     }
@@ -527,9 +535,10 @@ impl AppApi<'_> {
         self.state().stop_game_logs().await;
     }
 
-    /// Stops the mod folder watchers and the saves watcher (quit).
+    /// Stops the mod folder watchers, the saves watcher and the Workshop download waits (quit).
     pub async fn close_watchers(&self) {
         self.state().close_watchers().await;
+        self.state().stop_download_waits();
     }
 
     pub fn set_enabled_mods(&self, mods_json: &str) -> Result<(), CommandError> {
@@ -558,6 +567,68 @@ impl AppApi<'_> {
 
     pub fn fetch_mod_data(&self, ids: Vec<String>) {
         self.state().fetch_mod_data(ids);
+    }
+
+    // ---- Workshop actions on the Steam sidecar (Tauri, T7) -------------------------------------------------------
+
+    /// The state once the Workshop actions may run: needs the sidecar the shell configured and a tokio runtime.
+    fn workshop_state(&self) -> Option<Arc<AppState>> {
+        let state = self.state().clone();
+        if !state.steam_available() {
+            state.send_to_main("handleLog", &"The Steam worker is not available, so the Workshop request was ignored");
+            return None;
+        }
+        state.workshop.remember_backend(self.backend);
+        Some(state)
+    }
+
+    /// `subscribeToMods`.
+    pub fn workshop_subscribe(&self, ids: Vec<String>) {
+        if let Some(state) = self.workshop_state() {
+            tokio::spawn(async move { state.subscribe_to_mods(ids).await });
+        }
+    }
+
+    /// `unsubscribeToMod`; `name` only names the mod in a refusal.
+    pub fn workshop_unsubscribe(&self, workshop_id: String, name: String) {
+        if let Some(state) = self.workshop_state() {
+            state.unsubscribe_to_mod(workshop_id, name);
+        }
+    }
+
+    /// `forceModDownload` (`wait` false) and `forceDownloadMods` (`wait` true).
+    pub fn workshop_download(&self, ids: Vec<String>, wait: bool) {
+        if let Some(state) = self.workshop_state() {
+            state.download_mods(ids, wait);
+        }
+    }
+
+    /// `forceResubscribeMods`.
+    pub fn workshop_force_resubscribe(&self, ids: Vec<String>) {
+        if let Some(state) = self.workshop_state() {
+            state.force_resubscribe_mods(ids);
+        }
+    }
+
+    /// `repairOutdatedWorkshopMods`: `(workshop id, remote timestamp in ms)`.
+    pub fn workshop_repair(&self, requests: Vec<(String, f64)>) {
+        if let Some(state) = self.workshop_state() {
+            state.repair_outdated_mods(requests);
+        }
+    }
+
+    /// `uploadMod` (no Workshop id) and `updateMod`.
+    pub fn workshop_publish(&self, request: WorkshopPublish) {
+        if let Some(state) = self.workshop_state() {
+            state.publish_mod(request);
+        }
+    }
+
+    /// `cancelWorkshopRepairAndResubscribeMods`.
+    pub fn workshop_cancel_repair(&self, ids: Vec<String>) {
+        if let Some(state) = self.workshop_state() {
+            state.cancel_repair_and_resubscribe(ids);
+        }
     }
 
     /// The image of a mod thumbnail and what to serve it as, only for a path a mod was built with.

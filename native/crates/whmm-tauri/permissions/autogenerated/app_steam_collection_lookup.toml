@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-steam-collection-lookup"
+description = "Enables the app_steam_collection_lookup command without any pre-configured scope."
+commands.allow = ["app_steam_collection_lookup"]
+
+[[permission]]
+identifier = "deny-app-steam-collection-lookup"
+description = "Denies the app_steam_collection_lookup command without any pre-configured scope."
+commands.deny = ["app_steam_collection_lookup"]

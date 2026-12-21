@@ -785,6 +785,93 @@ pub async fn app_search_inside_packs(
     Ok(member_answer(result))
 }
 
+/// Ask the shared backend to refresh Workshop metadata for the supplied published file ids.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_fetch_mod_data(backend: Backends<'_>, ids: Vec<String>) -> Result<(), String> {
+    let args = serde_json::json!({"ids": ids}).to_string();
+    backend
+        .call("app_fetch_mod_data", &args, None)
+        .await
+        .map_err(|error| error.message)?;
+    Ok(())
+}
+
+async fn workshop_call(backend: Backends<'_>, command: &str, args: serde_json::Value) -> Result<(), String> {
+    backend.call(command, &args.to_string(), None).await.map_err(|error| error.message)?;
+    Ok(())
+}
+
+/// `subscribeToMods` on the Steam sidecar; `subscribedToMods` follows when the downloads started.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_subscribe(backend: Backends<'_>, ids: Vec<String>) -> Result<(), String> {
+    workshop_call(backend, "app_workshop_subscribe", serde_json::json!({"ids": ids})).await
+}
+
+/// `unsubscribeToMod`: `name` only names the mod in a refusal.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_unsubscribe(backend: Backends<'_>, workshop_id: String, name: String) -> Result<(), String> {
+    workshop_call(backend, "app_workshop_unsubscribe", serde_json::json!({"workshopId": workshop_id, "name": name})).await
+}
+
+/// `forceModDownload` (`wait` false) and `forceDownloadMods` (`wait` true).
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_download(backend: Backends<'_>, ids: Vec<String>, wait: bool) -> Result<(), String> {
+    workshop_call(backend, "app_workshop_download", serde_json::json!({"ids": ids, "wait": wait})).await
+}
+
+/// `forceResubscribeMods`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_force_resubscribe(backend: Backends<'_>, ids: Vec<String>) -> Result<(), String> {
+    workshop_call(backend, "app_workshop_force_resubscribe", serde_json::json!({"ids": ids})).await
+}
+
+/// `repairOutdatedWorkshopMods`: `[workshop id, remote timestamp in ms]` per mod.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_repair(backend: Backends<'_>, requests: Vec<(String, f64)>) -> Result<(), String> {
+    let requests: Vec<_> = requests
+        .into_iter()
+        .map(|(workshop_id, remote_timestamp_ms)| serde_json::json!({"workshopId": workshop_id, "remoteTimestampMs": remote_timestamp_ms}))
+        .collect();
+    workshop_call(backend, "app_workshop_repair", serde_json::json!({"requests": requests})).await
+}
+
+/// `cancelWorkshopRepairAndResubscribeMods`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_cancel_repair(backend: Backends<'_>, ids: Vec<String>) -> Result<(), String> {
+    workshop_call(backend, "app_workshop_cancel_repair", serde_json::json!({"ids": ids})).await
+}
+
+/// `uploadMod` (no `workshop_id`) and `updateMod`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_publish(backend: Backends<'_>, request: whmm_backend::app::WorkshopPublish) -> Result<(), String> {
+    let args = serde_json::to_value(request).map_err(|error| error.to_string())?;
+    workshop_call(backend, "app_workshop_publish", args).await
+}
+
+/// Resolve a Steam Community collection ID using the shared, bounded HTTP lookup.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_steam_collection_lookup(
+    backend: Backends<'_>,
+    collection_id: String,
+    include_items: bool,
+) -> MemberAnswer {
+    let args = serde_json::json!({"collectionId": collection_id, "includeItems": include_items}).to_string();
+    let result = backend
+        .call("steam_collection_lookup", &args, None)
+        .await
+        .map_err(|error| error.message)?;
+    Ok(member_answer(result))
+}
+
 fn staged_onnx_runtime() -> Option<String> {
     let exe = std::env::current_exe().ok()?;
     let path = exe.parent()?.join("onnxruntime.dll");

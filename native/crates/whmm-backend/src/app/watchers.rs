@@ -798,6 +798,7 @@ impl AppState {
         if is_workshop(&mod_) {
             let payload = json!({ "game": scope.game, "workshopId": text(mod_.get("workshopId")) });
             self.hooks.run(&self.sink, "packAdded", payload).await;
+            self.workshop_pack_added(&scope.game, &text(mod_.get("workshopId")));
         }
     }
 

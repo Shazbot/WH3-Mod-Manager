@@ -104,6 +104,24 @@ export const commands = {
 	appViewerSearchVanillaPackFiles: (path: string, query: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_search_vanilla_pack_files", { path, query }, options),
 	/**  Stream-search raw pack files in input order; the shim routes the result to the main window's legacy channel. */
 	appSearchInsidePacks: (searchTerm: string, packPathsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_search_inside_packs", { searchTerm, packPathsJson }, options),
+	/**  Ask the shared backend to refresh Workshop metadata for the supplied published file ids. */
+	appFetchModData: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("app_fetch_mod_data", { ids }, options),
+	/**  `subscribeToMods` on the Steam sidecar; `subscribedToMods` follows when the downloads started. */
+	appWorkshopSubscribe: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_subscribe", { ids }, options),
+	/**  `unsubscribeToMod`: `name` only names the mod in a refusal. */
+	appWorkshopUnsubscribe: (workshopId: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_unsubscribe", { workshopId, name }, options),
+	/**  `forceModDownload` (`wait` false) and `forceDownloadMods` (`wait` true). */
+	appWorkshopDownload: (ids: string[], wait: boolean, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_download", { ids, wait }, options),
+	/**  `forceResubscribeMods`. */
+	appWorkshopForceResubscribe: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_force_resubscribe", { ids }, options),
+	/**  `repairOutdatedWorkshopMods`: `[workshop id, remote timestamp in ms]` per mod. */
+	appWorkshopRepair: (requests: ([string, number | null])[], options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_repair", { requests }, options),
+	/**  `cancelWorkshopRepairAndResubscribeMods`. */
+	appWorkshopCancelRepair: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_cancel_repair", { ids }, options),
+	/**  `uploadMod` (no `workshop_id`) and `updateMod`. */
+	appWorkshopPublish: (request: WorkshopPublish_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_publish", { request }, options),
+	/**  Resolve a Steam Community collection ID using the shared, bounded HTTP lookup. */
+	appSteamCollectionLookup: (collectionId: string, includeItems: boolean, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_steam_collection_lookup", { collectionId, includeItems }, options),
 	/**  Search the configured pack sources for the requesting window. */
 	appRunDesktopSearch: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_run_desktop_search", { requestJson }, options),
 	/**  Cancel the requesting window's search. */
@@ -761,6 +779,27 @@ export type VisualCheckSummary = {
 	usageKnown: boolean,
 	vmdsUsed: number | null,
 	vmdsUnused: number | null,
+};
+
+/**  The renderer's mod: `workshop_id` is absent for a new Workshop item (`uploadMod`), else the item to update. */
+export type WorkshopPublish = WorkshopPublish_Serialize | WorkshopPublish_Deserialize;
+
+/**  The renderer's mod: `workshop_id` is absent for a new Workshop item (`uploadMod`), else the item to update. */
+export type WorkshopPublish_Deserialize = {
+	path: string,
+	name: string,
+	imgPath: string,
+	tags: string[],
+	workshopId?: string | null,
+};
+
+/**  The renderer's mod: `workshop_id` is absent for a new Workshop item (`uploadMod`), else the item to update. */
+export type WorkshopPublish_Serialize = {
+	path: string,
+	name: string,
+	imgPath: string,
+	tags: string[],
+	workshopId: string | null,
 };
 
 export type WorkshopVisualCheckStartResult = WorkshopVisualCheckStartResult_Serialize | WorkshopVisualCheckStartResult_Deserialize;

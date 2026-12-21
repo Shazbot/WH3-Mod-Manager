@@ -345,6 +345,83 @@ pub async fn app_fetch_mod_data(ctx: CommandContext, args: AppIdsArgs) -> Result
     Ok(())
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppWorkshopDownloadArgs {
+    pub ids: Vec<String>,
+    pub wait: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppWorkshopUnsubscribeArgs {
+    pub workshop_id: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppWorkshopRepairRequest {
+    pub workshop_id: String,
+    pub remote_timestamp_ms: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppWorkshopRepairArgs {
+    pub requests: Vec<AppWorkshopRepairRequest>,
+}
+
+/// `subscribeToMods` on the Steam sidecar (Tauri); sends `subscribedToMods` when done.
+#[specta::specta]
+pub async fn app_workshop_subscribe(ctx: CommandContext, args: AppIdsArgs) -> Result<(), CommandError> {
+    ctx.backend().app().workshop_subscribe(args.ids);
+    Ok(())
+}
+
+/// `unsubscribeToMod`.
+#[specta::specta]
+pub async fn app_workshop_unsubscribe(ctx: CommandContext, args: AppWorkshopUnsubscribeArgs) -> Result<(), CommandError> {
+    ctx.backend().app().workshop_unsubscribe(args.workshop_id, args.name);
+    Ok(())
+}
+
+/// `forceModDownload` and `forceDownloadMods`.
+#[specta::specta]
+pub async fn app_workshop_download(ctx: CommandContext, args: AppWorkshopDownloadArgs) -> Result<(), CommandError> {
+    ctx.backend().app().workshop_download(args.ids, args.wait);
+    Ok(())
+}
+
+/// `forceResubscribeMods`.
+#[specta::specta]
+pub async fn app_workshop_force_resubscribe(ctx: CommandContext, args: AppIdsArgs) -> Result<(), CommandError> {
+    ctx.backend().app().workshop_force_resubscribe(args.ids);
+    Ok(())
+}
+
+/// `repairOutdatedWorkshopMods`.
+#[specta::specta]
+pub async fn app_workshop_repair(ctx: CommandContext, args: AppWorkshopRepairArgs) -> Result<(), CommandError> {
+    let requests = args.requests.into_iter().map(|request| (request.workshop_id, request.remote_timestamp_ms)).collect();
+    ctx.backend().app().workshop_repair(requests);
+    Ok(())
+}
+
+/// `cancelWorkshopRepairAndResubscribeMods`.
+#[specta::specta]
+pub async fn app_workshop_cancel_repair(ctx: CommandContext, args: AppIdsArgs) -> Result<(), CommandError> {
+    ctx.backend().app().workshop_cancel_repair(args.ids);
+    Ok(())
+}
+
+/// `uploadMod` and `updateMod`.
+#[specta::specta]
+pub async fn app_workshop_publish(ctx: CommandContext, args: super::WorkshopPublish) -> Result<(), CommandError> {
+    ctx.backend().app().workshop_publish(args);
+    Ok(())
+}
+
 /// The mime type of a mod thumbnail the asset protocol may serve, or null for any other path.
 #[specta::specta]
 pub async fn app_mod_thumbnail_mime(
@@ -1098,6 +1175,13 @@ pub fn commands() -> Vec<Command> {
         app_set_enabled_mods,
         app_set_mod_load_order_rules,
         app_fetch_mod_data,
+        app_workshop_subscribe,
+        app_workshop_unsubscribe,
+        app_workshop_download,
+        app_workshop_force_resubscribe,
+        app_workshop_repair,
+        app_workshop_cancel_repair,
+        app_workshop_publish,
         app_mod_thumbnail_mime,
         app_set_content_folder,
         app_set_game_folder,

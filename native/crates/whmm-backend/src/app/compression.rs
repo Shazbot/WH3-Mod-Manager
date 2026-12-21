@@ -5,7 +5,7 @@ use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
-use crate::backend::CommandContext;
+use crate::backend::{Backend, CommandContext};
 use crate::error::CommandError;
 use crate::registry::Command;
 use whmm_core::json::Json;
@@ -155,6 +155,39 @@ fn is_vanilla(snapshot: &CompressionHostSnapshot, pack_path: &str) -> bool {
             .iter()
             .any(|name| normalized(&PathBuf::from(folder).join(name).to_string_lossy()) == wanted)
     })
+}
+
+/// `compressPackWithAnalysis` as `updateMod` runs it: in place with a backup, and a pack with nothing eligible passes.
+pub(super) async fn compress_for_upload(backend: &Backend, pack_path: &str, include_rigid_model_v2: bool, game_folder: &str) -> Result<(), String> {
+    let key = pack_path.replace('/', "\\").to_lowercase();
+    if !compression_lock().lock().is_ok_and(|mut active| active.insert(key.clone())) {
+        return Err("This pack is already being compressed.".to_owned());
+    }
+    let result = async {
+        let args = serde_json::json!({
+            "packPath": pack_path,
+            "includeRigidModelV2": include_rigid_model_v2,
+            "allowNoEligible": true,
+            "backup": { "dir": PathBuf::from(game_folder).join("whmm_backups").to_string_lossy() },
+            "outputPath": null,
+            "csvPath": vanilla_csv_path().map_err(|error| error.message)?,
+        })
+        .to_string();
+        let answer = backend.call("pack_compression_compress", &args, None).await.map_err(|error| error.message)?;
+        let outcome: serde_json::Value = serde_json::from_str(&answer).map_err(|error| error.to_string())?;
+        if outcome["success"] != true {
+            return Err(outcome["error"].as_str().unwrap_or("Unknown compression error.").to_owned());
+        }
+        if let Some(path) = outcome["packPath"].as_str() {
+            backend.app().forget_pack(path).await;
+        }
+        Ok(())
+    }
+    .await;
+    if let Ok(mut active) = compression_lock().lock() {
+        active.remove(&key);
+    }
+    result
 }
 
 fn compression_lock() -> &'static Mutex<std::collections::HashSet<String>> {

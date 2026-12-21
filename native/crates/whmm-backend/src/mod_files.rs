@@ -321,6 +321,19 @@ fn is_direct_child(parent: &[u16], child: &[u16]) -> bool {
     child != parent && dirname(child) == parent
 }
 
+/// `isDirectChildOf(contentFolder, path.dirname(modPath))` on texts: the pack's folder sits directly in the content folder.
+pub(crate) fn mod_is_in_content_folder(content_folder: &str, mod_path: &str) -> bool {
+    match (norm(&units(content_folder)), norm(&dirname(&units(mod_path)))) {
+        (Ok(parent), Ok(child)) => is_direct_child(&parent, &child),
+        _ => false,
+    }
+}
+
+/// `path.basename(path.dirname(modPath))`: the Workshop id folder of a pack.
+pub(crate) fn parent_folder_name(mod_path: &str) -> String {
+    to_text(&basename(&dirname(&units(mod_path))))
+}
+
 fn all_ascii_digits(name: &[u16]) -> bool {
     !name.is_empty() && name.iter().all(|&unit| (b'0' as u16..=b'9' as u16).contains(&unit))
 }
@@ -603,7 +616,7 @@ fn remove_data_entry(args: &RemoveDataEntryArgs) -> io::Result<ModFilesResult> {
     Ok(ModFilesResult::Removed)
 }
 
-fn remove_workshop_folder(args: &RemoveWorkshopFolderArgs) -> io::Result<ModFilesResult> {
+pub(crate) fn remove_workshop_folder(args: &RemoveWorkshopFolderArgs) -> io::Result<ModFilesResult> {
     let roots = Roots::new(&args.roots)?;
     let (Some(content), Some(content_raw)) = (&roots.content, &roots.content_raw) else {
         return refused("no content folder is configured");
@@ -654,7 +667,7 @@ fn remove_helper_folder(args: &RemoveFolderArgs) -> io::Result<ModFilesResult> {
 }
 
 /// The `updateMod` reset of `<folder>\whmm_uploads_<digits>`: only that exact name (or a link of that name).
-fn remove_upload_folder(args: &RemoveFolderArgs) -> io::Result<ModFilesResult> {
+pub(crate) fn remove_upload_folder(args: &RemoveFolderArgs) -> io::Result<ModFilesResult> {
     let name = basename(&args.path_units);
     let prefix = units("whmm_uploads_");
     if !name.starts_with(&prefix) || !all_ascii_digits(&name[prefix.len()..]) {

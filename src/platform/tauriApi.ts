@@ -22,6 +22,9 @@ import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "
 import { hasParentSegment, normalizePackFilePath, normalizePackFilePathKey } from "../utility/packFilePathUtils";
 import { getPackedFileMimeType, getPackedFileViewerKind } from "../utility/packFileViewing";
 import { describeDBCloneSaveError } from "../utility/dbCloneSave";
+import { steamCollectionId } from "../utility/steamCollectionId";
+import steamCollectionScript from "../utility/steamCollectionScript";
+import type { SteamCollectionLookupResult } from "../backend/bindings";
 import {
   buildDbCloneIndirectArgs,
   buildDbCloneExecuteArgs,
@@ -97,6 +100,10 @@ export const WINDOW_CHANNEL_MEMBERS = {
   removeMod: "removeMod",
   setPackHeaderData: "setPackHeaderData",
   setModLoadOrderRules: "setModLoadOrderRules",
+  setModData: "setModData",
+  subscribedToMods: "subscribedToMods",
+  workshopUpdateCheck: "workshopUpdateCheck",
+  importSteamCollectionResponse: "importSteamCollectionResponse",
   setDataModLastChangedLocal: "setDataModLastChangedLocal",
   importModsFromUsedMods: "importModsFromUsedMods",
   addToast: "addToast",
@@ -176,6 +183,15 @@ export interface TauriAppCommands extends Pick<
   | "appViewerVanillaFileTree"
   | "appViewerSearchVanillaPackFiles"
   | "appSearchInsidePacks"
+  | "appFetchModData"
+  | "appWorkshopSubscribe"
+  | "appWorkshopUnsubscribe"
+  | "appWorkshopDownload"
+  | "appWorkshopForceResubscribe"
+  | "appWorkshopRepair"
+  | "appWorkshopCancelRepair"
+  | "appWorkshopPublish"
+  | "appSteamCollectionLookup"
   | "appCheckCompatibility"
   | "appRunDesktopSearch"
   | "appCancelDesktopSearch"
@@ -865,7 +881,79 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     exportModNamesToClipboard: send("exportModNamesToClipboard", (commands, mods: Mod[]) =>
       commands.appCopyText(serializeModNames(mods)),
     ),
+    subscribeToMods: send("subscribeToMods", (commands, ids: string[]) => commands.appWorkshopSubscribe(ids)),
+    unsubscribeToMod: send("unsubscribeToMod", (commands, mod: Mod) =>
+      commands.appWorkshopUnsubscribe(String(mod?.workshopId ?? ""), String(mod?.name ?? "")),
+    ),
+    forceModDownload: send("forceModDownload", (commands, mod: Mod) =>
+      commands.appWorkshopDownload([String(mod?.workshopId ?? "")], false),
+    ),
+    forceDownloadMods: send("forceDownloadMods", (commands, modIds: string[]) => commands.appWorkshopDownload(modIds, true)),
+    forceResubscribeMods: send("forceResubscribeMods", (commands, mods: Mod[]) =>
+      commands.appWorkshopForceResubscribe(mods.map((mod) => mod.workshopId)),
+    ),
+    repairOutdatedWorkshopMods: send("repairOutdatedWorkshopMods", (commands, requests: WorkshopModRepairRequest[]) =>
+      commands.appWorkshopRepair(requests.map(({ mod, remoteTimestampMs }) => [mod.workshopId, remoteTimestampMs])),
+    ),
+    cancelWorkshopRepairAndResubscribeMods: send("cancelWorkshopRepairAndResubscribeMods", (commands, mods: Mod[]) =>
+      commands.appWorkshopCancelRepair(mods.map((mod) => mod.workshopId)),
+    ),
+    createSteamCollection: send("createSteamCollection", (commands, mods: Mod[]) =>
+      commands.appCopyText(
+        steamCollectionScript.replace(
+          "var workshopIds = []",
+          "var workshopIds = [" + mods.map((mod) => `"${mod.workshopId}"`).join(",") + "]",
+        ),
+      ),
+    ),
+    uploadMod: send("uploadMod", (commands, mod: Mod) =>
+      commands.appWorkshopPublish({ path: mod.path, name: mod.name, imgPath: mod.imgPath, tags: mod.tags, workshopId: null }),
+    ),
+    updateMod: send("updateMod", (commands, mod: Mod, contentMod: Mod) =>
+      commands.appWorkshopPublish({
+        path: mod.path,
+        name: mod.name,
+        imgPath: mod.imgPath,
+        tags: contentMod.tags,
+        workshopId: contentMod.workshopId,
+      }),
+    ),
     openInSteam: send("openInSteam", (commands, url: string) => commands.appOpenInSteam(url)),
+    getSteamCollectionName: invoke("getSteamCollectionName", async (commands, url: string) => {
+      try {
+        const result = (await commands.appSteamCollectionLookup(steamCollectionId(url), false)) as SteamCollectionLookupResult;
+        return result.title;
+      } catch {
+        return "";
+      }
+    }),
+    importSteamCollection: send(
+      "importSteamCollection",
+      async (
+        commands,
+        url: string,
+        isImmediateImport: boolean,
+        doDisableOtherMods: boolean,
+        isLoadOrdered: boolean,
+        doCreatePreset: boolean,
+        presetName: string,
+        isPresetLoadOrdered: boolean,
+      ) => {
+        const result = (await commands.appSteamCollectionLookup(steamCollectionId(url), true)) as SteamCollectionLookupResult;
+        if (!result.title) return;
+        emitWindowChannel("importSteamCollectionResponse", {
+          name: result.title,
+          modIds: result.modIds,
+          isImmediateImport,
+          doDisableOtherMods,
+          isLoadOrdered,
+          doCreatePreset,
+          presetName,
+          isPresetLoadOrdered,
+        } satisfies ImportSteamCollection);
+      },
+    ),
+    getAllModData: (ids: string[]) => afterListeners("getAllModData", (commands) => commands.appFetchModData(ids)),
     openDiagnosticPath: invoke("openDiagnosticPath", (commands, target: DiagnosticPathTarget, copyPath: boolean) =>
       commands.appOpenDiagnosticPath(target, copyPath),
     ),
