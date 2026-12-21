@@ -20,6 +20,7 @@ mod hooks;
 pub mod lang;
 mod launch;
 mod launch_i18n;
+mod load_order_rules;
 pub mod log;
 mod manual_flow;
 mod map;

@@ -5,7 +5,6 @@ use whmm_core::pack_write::normalize_pack_file_path_key;
 use whmm_flows::model::{SerializedConnection, SerializedNode};
 use whmm_flows::request::RunRequest;
 
-use super::config::sort_by_name_and_load_order;
 use super::feature::inputs::RealOps;
 use super::folders::{node_join, node_resolve};
 use super::{AppApi, games};
@@ -339,7 +338,7 @@ impl AppApi<'_> {
                     == enabled_paths
             })
             .unwrap_or_else(|| {
-                sort_by_name_and_load_order(enabled.clone())
+                state.sort_by_name_and_load_order(enabled.clone())
                     .iter()
                     .filter_map(mod_ref)
                     .map(|pack| pack.path)

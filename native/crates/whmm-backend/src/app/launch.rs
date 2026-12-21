@@ -76,8 +76,16 @@ pub struct LaunchEnv {
     /// How long close-on-play waits before it asks the shell to quit.
     pub close_delay: Duration,
     /// Called with a step name at the points where a test may cancel or change the world (`captured`,
-    /// `before-mod-list`, `before-start`).
+    /// `option-pack-retry`, `before-mod-list`, `before-start`).
     pub checkpoint: Option<Checkpoint>,
+    /// How long the option pack write waits between lock retries (`OPTION_PACK_RETRY_DELAY_MS`).
+    pub option_pack_retry_delay: Duration,
+    /// The limit of the Mixer startpos build (`WORKER_TIMEOUT_MS`).
+    pub mixer_timeout: Duration,
+    /// The LuaSocket DLL to copy (`None`: the packaged copy beside the executable, else `tools/luaSocket`).
+    pub lua_socket_dll: Option<PathBuf>,
+    /// Stops the game when the option pack stays locked (`None`: `taskkill` / `pkill`; T6b1 owns the real one).
+    pub terminate_game: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
 pub type Checkpoint = Arc<dyn Fn(&str) + Send + Sync>;
@@ -96,6 +104,10 @@ impl LaunchEnv {
             check_process_list: true,
             close_delay: Duration::from_secs(5),
             checkpoint: None,
+            option_pack_retry_delay: Duration::from_millis(500),
+            mixer_timeout: Duration::from_secs(180),
+            lua_socket_dll: None,
+            terminate_game: None,
         }
     }
 
@@ -373,10 +385,12 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
         return StartGameResult::failed(STOPPED_MESSAGE);
     };
     launch.env.at("captured");
-    // SEAM T6a2: strip the options the game does not support (`gameToSupportedGameOptions`).
+    // The options the game does not support are switched off for this launch.
+    let mut options = request.options.clone();
+    prep::strip_unsupported_options(&mut options, &captured.game);
 
-    // 3. The mods to load, in load order.
-    let sorted = super::config::sort_by_name_and_load_order(
+    // 3. The mods to load, in load order (the load order rules refine the name sort).
+    let sorted = state.sort_by_name_and_load_order(
         request
             .mods
             .iter()
@@ -385,10 +399,28 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
             .collect(),
     );
     // SEAM T6a4: Workshop staging, compression and the optimizer (stage, then the working-directory lines change).
-    // SEAM T6a2: modding-folder packs, the option pack (LuaSocket, units-as-generals, Mixer) and overwrite packs.
-    // SEAM T6a3: flows, flow replacements (`apply_flow_replacements` is ready) and native-patch preparation.
-    let mods_to_load: Vec<LaunchMod> = sorted.iter().map(LaunchMod::from_json).collect();
-    let extras: Vec<ExtraModListLine> = Vec::new();
+    // Modding-folder packs, the option pack (LuaSocket, units as generals, Mixer) and the data overwrite packs.
+    let prepared = match prep::prepare_packs(launch, &captured, &mut options, sorted).await {
+        Ok(prepared) => prepared,
+        Err(early) => return early,
+    };
+    // SEAM T6a3: flows (they read `prepared.sorted_mods` and `prepared.pack_path_substitutes`), then the packs they
+    // replaced leave the list; no flow has run yet, so nothing is replaced.
+    let replaced_pack_paths: HashSet<String> = HashSet::new();
+    let (loaded, held_back) = apply_flow_replacements(
+        &prepared.mods_to_load,
+        |m| m.get("path").and_then(Json::as_str).unwrap_or_default(),
+        &prepared.overwrite_entries,
+        |entry| entry.source_path.as_str(),
+        &replaced_pack_paths,
+    );
+    let mods_to_load: Vec<LaunchMod> = loaded.iter().map(LaunchMod::from_json).collect();
+    let mut extras: Vec<ExtraModListLine> = prepared.extras;
+    for entry in &held_back {
+        extras.push(ExtraModListLine::Mod {
+            name_units: entry.name.encode_utf16().collect(),
+        });
+    }
 
     // 4. The mod list's working-directory lines and names.
     let linux_bit = if launch.env.platform == LaunchPlatform::Linux {
@@ -802,7 +834,6 @@ fn build_working_directory_lines(input: &WorkingDirectoryInput<'_>) -> Vec<Strin
 
 /// `applyFlowReplacements`: a pack a flow replaced wholesale leaves the mod list, and the overwrite copy held back for
 /// it goes with it. A pack whose replacement was withheld is not in `replaced_pack_paths`, so it stays.
-#[allow(dead_code)] // Used by the flow integration (T6a3); pinned by its own tests now.
 pub(crate) fn apply_flow_replacements<M: Clone, E: Clone>(
     mods: &[M],
     mod_path: impl Fn(&M) -> &str,
@@ -988,6 +1019,9 @@ fn describe(candidate: &Candidate) -> String {
         .collect::<Vec<_>>()
         .join(" ")
 }
+
+#[path = "launch_prep.rs"]
+mod prep;
 
 #[cfg(test)]
 #[path = "launch_tests.rs"]

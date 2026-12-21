@@ -439,6 +439,7 @@ fn build(
     args: &MixerStartposTrimArgs,
     plan: &BuildPlan,
     cancel: CancelCheck,
+    observer: Option<&ProgressObserver>,
 ) -> BuildResult {
     let stop = || {
         if cancel() {
@@ -452,7 +453,7 @@ fn build(
     let dir = plan.cache_file.parent().unwrap_or_else(|| Path::new("."));
     std::fs::create_dir_all(dir).map_err(io_error)?;
     delete_stale_temps(dir);
-    ctx.emit(&MixerStartposProgress {
+    let progress = MixerStartposProgress {
         request_id: ctx.request_id().map(str::to_string),
         phase: "building".into(),
         key_count: plan.keys.len() as u32,
@@ -462,7 +463,11 @@ fn build(
             "Removing {} unused Mixer factions (first time takes ~15 s)",
             plan.keys.len()
         ),
-    });
+    };
+    match observer {
+        Some(observer) => observer(&progress),
+        None => ctx.emit(&progress),
+    }
     let game = PackGame::from_id(&args.game)
         .ok_or_else(|| CommandError::invalid_args(format!("Unknown game {}", args.game)))?;
     let reader = PackReader::open(&plan.mixer_path, game, DEFAULT_MAX_INDEX_BYTES)
@@ -535,9 +540,21 @@ fn built_result(plan: &BuildPlan, built: &Built, logs: Vec<String>) -> MixerStar
 }
 
 /// Runs the plan, then the cache hit, a join of an in-flight build or the build.
+/// Receives the build's progress in place of the `mixer_startpos_progress` event (the launch shows it as a toast).
+pub(crate) type ProgressObserver = Arc<dyn Fn(&MixerStartposProgress) + Send + Sync>;
+
 async fn trim(
     ctx: CommandContext,
     args: MixerStartposTrimArgs,
+) -> Result<MixerStartposTrimResult, CommandError> {
+    trim_observed(ctx, args, None).await
+}
+
+/// [`trim`], with the progress going to `observer` when there is one.
+pub(crate) async fn trim_observed(
+    ctx: CommandContext,
+    args: MixerStartposTrimArgs,
+    observer: Option<ProgressObserver>,
 ) -> Result<MixerStartposTrimResult, CommandError> {
     let backend = ctx.backend().clone();
     let planned = {
@@ -601,7 +618,9 @@ async fn trim(
             let result = {
                 let (ctx, args, plan) = (ctx.clone(), args.clone(), plan.clone());
                 backend
-                    .spawn_cpu(move || build(&ctx, &args, &plan, cancel_check(&ctx)))
+                    .spawn_cpu(move || {
+                        build(&ctx, &args, &plan, cancel_check(&ctx), observer.as_ref())
+                    })
                     .await
             };
             let result = result.and_then(|inner| inner);
@@ -648,7 +667,7 @@ pub(crate) fn build_for_test(
     plan: &BuildPlan,
     cancel: CancelCheck,
 ) -> Result<(), CommandError> {
-    build(ctx, args, plan, cancel).map(|_| ())
+    build(ctx, args, plan, cancel, None).map(|_| ())
 }
 
 #[cfg(test)]

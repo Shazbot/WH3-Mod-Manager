@@ -87,3 +87,30 @@ pub fn schema_file_name(id: &str) -> Option<&'static str> {
         _ => return None,
     })
 }
+
+/// `supportedGameOptionToStartGameOption`: the option each supported-option name switches, in `supportedGameOptions` order.
+pub const SUPPORTED_GAME_OPTIONS: &[(&str, &str)] = &[
+    ("MakeUnitsGenerals", "isMakeUnitsGeneralsEnabled"),
+    ("SkipIntroMovies", "isSkipIntroMoviesEnabled"),
+    ("ScriptLogging", "isScriptLoggingEnabled"),
+    ("AutoStartCustomBattle", "isAutoStartCustomBattleEnabled"),
+    ("AutoStartNewCampaign", "isAutoStartNewCampaignEnabled"),
+    ("RemoveUnusedMixerFactions", "isRemoveUnusedMixerFactionsEnabled"),
+];
+
+/// `gameToSupportedGameOptions`: the supported-option names of a game (`src/supportedGames.ts`).
+pub fn supported_game_options(id: &str) -> &'static [&'static str] {
+    match id {
+        "wh2" | "attila" | "troy" | "pharaoh" | "dynasties" | "thrones" => &["ScriptLogging"],
+        "wh3" => &[
+            "MakeUnitsGenerals",
+            "SkipIntroMovies",
+            "ScriptLogging",
+            "AutoStartCustomBattle",
+            "AutoStartNewCampaign",
+            "RemoveUnusedMixerFactions",
+        ],
+        "threeKingdoms" => &["SkipIntroMovies", "ScriptLogging"],
+        _ => &[],
+    }
+}

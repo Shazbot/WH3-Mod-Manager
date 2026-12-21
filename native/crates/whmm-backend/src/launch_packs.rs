@@ -202,7 +202,7 @@ fn build_pack(game: PackGame, entries: &[(&'static str, Vec<u8>)]) -> Result<Opt
     Ok(Some(out))
 }
 
-fn write_pack(path: &std::path::Path, game: PackGame, args: &WriteOptionPackArgs) -> Result<WriteOptionPackResult, CommandError> {
+pub(crate) fn write_pack(path: &std::path::Path, game: PackGame, args: &WriteOptionPackArgs) -> Result<WriteOptionPackResult, CommandError> {
     let (entries, notice) = build_entries(game, args)?;
     let Some(bytes) = build_pack(game, &entries)? else {
         return Ok(WriteOptionPackResult { written: false, notice });
@@ -284,7 +284,7 @@ const COPY_CHUNK: u64 = 8 * 1024 * 1024;
 
 /// A failure of `syscall` on `path` the way Node words it: the code first (`ENOENT: no such file or directory, open
 /// '<path>'`, `EBUSY: <OS text>`), so callers matching the message text keep working.
-fn io_error(error: io::Error, syscall: &str, path: &Path) -> CommandError {
+pub(crate) fn io_error(error: io::Error, syscall: &str, path: &Path) -> CommandError {
     let code = error_code(&error).unwrap_or_else(|| "IO".to_owned());
     let message = match code.as_str() {
         "ENOENT" => format!("ENOENT: no such file or directory, {syscall} '{}'", path.display()),
@@ -441,6 +441,21 @@ fn copy_pack(fs: &mut impl SafeFs, source: &Path, target: &Path, replacements: V
     Ok(WriteCopyPackResult { file_count: plan.file_count })
 }
 
+/// The blocking half of `launch_write_copy_pack` for the launch's overwrite packs: `source` with the entries of
+/// `replacements` (`name`, whole stored entry, filename hash) replaced, published atomically without a sync.
+pub(crate) fn write_overwrite_copy_pack(
+    source: &Path,
+    target: &Path,
+    replacements: Vec<(String, Vec<u8>, Option<u32>)>,
+    sorted: bool,
+) -> Result<(), CommandError> {
+    let replacements = replacements
+        .into_iter()
+        .map(|(name, bytes, hash)| Replacement { name, bytes, hash })
+        .collect();
+    copy_pack(&mut fs_safe::RealFs, source, target, replacements, sorted, false).map(|_| ())
+}
+
 /// Writes the copy of a pack with some entries replaced and some appended (`writeCopyPack`). The target is published
 /// atomically: on any failure the previous target is untouched and no temp file is left. A failure is a `CommandError`
 /// whose code is the Node errno name (`EBUSY`, `EACCES`/`EPERM`, `ENOENT`...), `INVALID_PACK` for an unreadable source,
@@ -513,7 +528,7 @@ pub struct EncodeOverwriteRowsResult {
     pub bytes_base64: String,
 }
 
-fn encode_overwrite_rows(mut args: EncodeOverwriteRowsArgs) -> Result<EncodeOverwriteRowsResult, CommandError> {
+pub(crate) fn encode_overwrite_rows(mut args: EncodeOverwriteRowsArgs) -> Result<EncodeOverwriteRowsResult, CommandError> {
     for rule in args.rules {
         if rule.operation != "EDIT" && rule.operation != "REMOVE" {
             continue;
@@ -639,7 +654,7 @@ fn check_overwrite_target(
     Ok(error.map(|error| partial(&error.0)))
 }
 
-fn overwrite_preflight(args: OverwritePreflightArgs) -> Result<Option<String>, CommandError> {
+pub(crate) fn overwrite_preflight(args: OverwritePreflightArgs) -> Result<Option<String>, CommandError> {
     let game = PackGame::from_id(&args.game).ok_or_else(|| CommandError::invalid_args("Unknown pack game"))?;
     let reader = match whmm_core::pack::PackReader::open(&args.path, game, DEFAULT_MAX_INDEX_BYTES) {
         Ok(reader) => reader,

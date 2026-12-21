@@ -296,7 +296,7 @@ fn compare_mod_names(first: &str, second: &str) -> std::cmp::Ordering {
     first.encode_utf16().cmp(second.encode_utf16())
 }
 
-fn mod_name(value: &Json) -> String {
+pub(crate) fn mod_name(value: &Json) -> String {
     value.get("name").map(Json::to_js_string).unwrap_or_default()
 }
 
@@ -314,8 +314,15 @@ fn load_order(value: &Json) -> Option<f64> {
 
 /// `sortByNameAndLoadOrder` with no load order rules in force (nothing is loaded when a config is migrated).
 pub(crate) fn sort_by_name_and_load_order(mods: Vec<Json>) -> Vec<Json> {
+    sort_by_name_and_load_order_with(mods, &|sorted| sorted)
+}
+
+/// `sortByNameAndLoadOrder`: the name sort, `refine` (the load order rules, `getModsSortedByNameAndRules`), then the
+/// pinned `loadOrder` mods spliced in. Pins are untouched by the rules.
+pub(crate) fn sort_by_name_and_load_order_with(mods: Vec<Json>, refine: &dyn Fn(Vec<Json>) -> Vec<Json>) -> Vec<Json> {
     let mut sorted = mods;
     sorted.sort_by(|first, second| compare_mod_names(&mod_name(first), &mod_name(second)));
+    let sorted = refine(sorted);
     let mut ordered: Vec<usize> = (0..sorted.len()).filter(|index| load_order(&sorted[*index]).is_some()).collect();
     if ordered.is_empty() {
         return sorted;
