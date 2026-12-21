@@ -268,10 +268,20 @@ The dependency check reported two existing orphan warnings. The Linux backend
 suite with two test threads passed 1,022 tests, ignored one, and failed the same
 43 tests as the recorded T6a4 baseline. Backend Clippy completed with warnings.
 
-The Tauri runs cover the plain renderer launch, Workshop copy and reuse, and
-app-control launch and restart. Additional Tauri trace cases and the real-game
-matrix are still open. The 429 frozen native-patch fixtures remain available
-without an active Rust golden harness.
+The same release executable covered four more cases using fresh fixtures and
+the pinned Electron cases as the reference for argv shape and staging outcomes.
+
+| Case | Tauri result |
+| --- | --- |
+| Named save | Fake argv carried `game_startup_mode`, `campaign_load`, the full `t6 fixture save.save` name as one argument, `;`, and `used_mods.txt;`. |
+| Workshop symlink | The staged pack was a symbolic link to the disposable Workshop pack, and the fake game launched. |
+| Cleanup after exit | The renderer saw running turn true and then false. The staging folder was gone by the end of the trace. |
+| Exit code 37 after staging | The fake game recorded its argv, the renderer showed the exit-code warning, and the staging folder was removed. |
+
+The exit-code run needed a fresh fixture and a short wait after the WebView
+endpoint appeared so the renderer could finish mounting. These cases compare
+launch behavior and final artifacts. Event timing varies with the fake game's
+lifetime. The real-game matrix remains open.
 
 ## Native-patch launch with an inert helper
 
