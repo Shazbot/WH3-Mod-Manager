@@ -70,35 +70,9 @@ describe.skipIf(!enabled)("flow parity: real corpus (read only)", () => {
   });
 
   describe.each(CORPUS_CASES)("$name", (corpusCase) => {
-    it("TS engine reproduces the golden, and the real folders stay untouched", async (context) => {
-      const goldenFile = path.join(CORPUS_GOLDEN_ROOT, `${corpusCase.name}.json`);
-      const inputs = await readCorpusInputs(corpusCase);
-      let golden: CorpusGolden | undefined;
-      if (!isWritingGoldens()) {
-        if (!existsSync(goldenFile))
-          return context.skip(`${corpusCase.name}: no golden yet (run with WHMM_WRITE_FLOW_GOLDENS=1)`);
-        golden = JSON.parse(readFileSync(goldenFile, "utf8")) as CorpusGolden;
-        const changed = findChangedInput(golden.inputs, inputs);
-        if (changed)
-          return context.skip(`${corpusCase.name}: ${changed}; regenerate on purpose with WHMM_WRITE_FLOW_GOLDENS=1`);
-      }
-
-      const listingsBefore = listWatchedFolders(corpusCase);
-      const observation = await runCorpusCase(corpusCase);
-      const listingsAfter = listWatchedFolders(corpusCase);
-      expect(listingsAfter, "a real folder changed during a read-only run").toEqual(listingsBefore);
-
-      if (isWritingGoldens()) {
-        mkdirSync(CORPUS_GOLDEN_ROOT, { recursive: true });
-        const written: CorpusGolden = { description: corpusCase.description, inputs, observation };
-        writeFileSync(goldenFile, `${JSON.stringify(written, null, 2)}\n`);
-        return;
-      }
-      expect(observation).toEqual(golden!.observation);
-    }, 1_800_000);
     it.skipIf(isWritingGoldens())(
       "Rust launch matches the cache-free baseline and leaves real folders untouched",
-      async () => {
+      async (context) => {
         const goldenFile = path.join(CORPUS_GOLDEN_ROOT, `${corpusCase.name}.json`);
         const golden = existsSync(goldenFile)
           ? (JSON.parse(readFileSync(goldenFile, "utf8")) as CorpusGolden)
@@ -106,12 +80,10 @@ describe.skipIf(!enabled)("flow parity: real corpus (read only)", () => {
         const mismatch = golden
           ? findChangedInput(golden.inputs, await readCorpusInputs(corpusCase))
           : "no checked-in golden";
+        if (mismatch) return context.skip(`${corpusCase.name}: ${mismatch}`);
         const before = listWatchedFolders(corpusCase);
-        if (mismatch)
-          process.stderr.write(`${corpusCase.name}: comparing to TypeScript live (${mismatch})
-`);
-        const expected = golden && !mismatch ? golden.observation : await runCorpusCase(corpusCase);
-        const observation = await runCorpusCase(corpusCase, "rust");
+        const expected = golden!.observation;
+        const observation = await runCorpusCase(corpusCase);
         expect(listWatchedFolders(corpusCase), "a real folder changed during a read-only run").toEqual(before);
         expect(observation).toEqual(withoutLaunchCache(expected));
       },

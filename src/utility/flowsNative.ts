@@ -1,15 +1,11 @@
-// Where a manual flow run executes: the Rust flow engine (`flows_execute_graph`, S7) when the addon is loaded, else the
-// deprecated TypeScript executor. A native failure is rethrown and never falls back to TypeScript. Tests replace
-// `flowsNative.commands`.
+// Electron's renderer-independent adapters for the Rust flow engine. There is no TypeScript execution fallback.
 import { randomUUID } from "node:crypto";
 import { app } from "electron";
 import appData from "../appData";
-import { createMainCommands, subscribeBackendEvents } from "../backend/main";
+import { createMainCommands } from "../backend/main";
 import type { Commands } from "../backend/client";
-import type { FlowsExecuteGraphArgs, FlowsLaunchProgress, NativePatchContributionMetadata } from "../backend/bindings";
-import type { NativePatchFlowRuntimeContribution } from "../nativePatches/flowTemplate";
+import type { FlowsExecuteGraphArgs } from "../backend/bindings";
 import { getNativeBinding } from "../native/loader";
-import { discardNativePatchHandle } from "./nativePatchesNative";
 import { resolveOnnxRuntimeLibrary } from "./onnxRuntimePath";
 import type { SerializedConnection, SerializedNode } from "../nodeGraph/types";
 import { getSchemaFilePath } from "../schema";
@@ -21,7 +17,6 @@ export type FlowsCommands = Pick<
   | "flowsExecuteGraph"
   | "flowsCoveredNodeTypes"
   | "flowsInspectOnnxPack"
-  | "flowsRunLaunch"
   | "flowsInvalidateLaunchCache"
 >;
 
@@ -41,7 +36,6 @@ export interface VanillaCaches {
 /** Tests replace `commands` to inject failures into the native path or to prove it ran. */
 export const flowsNative: {
   commands: () => FlowsCommands | undefined;
-  subscribeEvents: typeof subscribeBackendEvents;
   ensureVanillaCaches: (game?: typeof appData.currentGame) => Promise<VanillaCaches>;
   discardCorruptCache: (reason: string) => Promise<void>;
   openSavedFile: (open: SavedFileOpen) => Promise<void>;
@@ -49,7 +43,6 @@ export const flowsNative: {
   onnxRuntimePath: () => string | undefined;
 } = {
   commands: () => (getNativeBinding() ? createMainCommands() : undefined),
-  subscribeEvents: subscribeBackendEvents,
   onnxRuntimePath: () => resolveOnnxRuntimeLibrary(__dirname),
   ensureVanillaCaches: async (requestedGame = appData.currentGame) => {
     if (appData.currentGame !== requestedGame) throw new Error("The game changed before flow caches were prepared.");
@@ -226,16 +219,12 @@ export const toManualGraphResult = (run: NativeRunResult): ManualGraphResult => 
   ...(run.error !== undefined ? { error: run.error } : {}),
 });
 
-/**
- * Runs a manual graph on the Rust engine. Returns `undefined` only when the addon is off or unavailable: the caller then
- * runs the TypeScript executor (the deprecated fallback). With the addon on every graph runs here; a native error
- * (including the refusal of an unknown node type) is thrown, a missing ONNX Runtime library fails the ONNX node.
- */
+/** Runs a manual graph on Rust. An unavailable addon is an error; this adapter has no TypeScript fallback. */
 export const executeManualGraphNatively = async (
   request: ManualGraphRequest,
-): Promise<ManualGraphResult | undefined> => {
+): Promise<ManualGraphResult> => {
   const commands = flowsNative.commands();
-  if (!commands) return undefined;
+  if (!commands) throw new Error("The Rust flow engine is unavailable");
   const game = appData.currentGame;
   const caches: VanillaCaches = graphNeedsVanillaCaches(request) ? await flowsNative.ensureVanillaCaches(game) : {};
   if (appData.currentGame !== game) throw new Error("The game changed while preparing the manual flow request.");
@@ -266,161 +255,6 @@ export async function inspectOnnxPackNatively(request: Parameters<OnnxInspector>
     if (input.defaultBinding?.reason === "Set this input explicitly") input.options?.sort(byLabel);
   }
   return result;
-}
-
-type LaunchMod = { name: string; path: string; loadOrder?: number };
-
-export interface RunLaunchFlowsRequest {
-  mods: ReadonlyArray<LaunchMod>;
-  gamePath: string;
-  dataFolder: string;
-  userDataPath: string;
-  appVersion: string;
-  legacyVanillaNames: string[];
-  userFlowOptions: StartGameOptions["userFlowOptions"];
-  packDataOverwrites: StartGameOptions["packDataOverwrites"];
-  packPathSubstitutes: ReadonlyMap<string, string>;
-  nativePatchContributionsAsHandle?: boolean;
-  onProgress: (progress: FlowsLaunchProgress) => void;
-}
-
-interface NativeLaunchResult {
-  modsWithFlows: string[];
-  perMod: Array<{ mod: string; pathUsed: string; hadErrors: boolean }>;
-  launchError?: string;
-  finalize?: Pick<LaunchFlowsResult, "createdFlowPacks" | "replacedPackPaths" | "notices">;
-  cache?: { action: string; error?: string };
-  vanillaDbCacheCorruptReason?: string;
-}
-
-export interface LaunchFlowsResult {
-  createdFlowPacks: string[];
-  replacedPackPaths: string[];
-  notices: string[];
-  launchError?: string;
-  nativePatchContributions: NativePatchFlowRuntimeContribution[];
-  nativePatchContributionsHandle?: string;
-  nativePatchContributionMetadata?: NativePatchContributionMetadata[];
-}
-
-export async function runLaunchFlows(request: RunLaunchFlowsRequest): Promise<LaunchFlowsResult | undefined> {
-  const commands = flowsNative.commands();
-  if (!commands) return undefined;
-  const game = appData.currentGame;
-  const mods = request.mods.map(({ name, path }) => ({ name, path }));
-  const packRefs = (items: ReadonlyArray<LaunchMod>) => items.map(({ name, path }) => ({ name, path }));
-  const environment: FlowsExecuteGraphArgs = {
-    context: "launch",
-    gamePath: request.gamePath,
-    dataFolder: request.dataFolder,
-    modsFolder: appData.gamesToGameFolderPaths[game]?.contentFolder ?? "",
-    appData: {
-      currentGame: game,
-      enabledMods: packRefs(appData.enabledMods),
-      allMods: packRefs(appData.allMods.filter((mod) => !mod.isDeleted && !!mod.path)),
-      allVanillaPackNames: [...appData.allVanillaPackNames],
-      moddersPrefix: appData.moddersPrefix,
-    },
-    modLoadOrder: modLoadOrderPaths(appData.enabledMods),
-    nativePatchPacks: nativePatchPacks(),
-    onnxRuntimePath: flowsNative.onnxRuntimePath(),
-    utcOffsetMinutes: -new Date().getTimezoneOffset(),
-    runs: [],
-  };
-  const optional = async <T>(description: string, prepare: Promise<T>): Promise<T | undefined> => {
-    try {
-      return await prepare;
-    } catch (error) {
-      console.warn(`Could not prepare ${description} for launch flows:`, error);
-      return undefined;
-    }
-  };
-  const caches = await optional("vanilla caches", flowsNative.ensureVanillaCaches(game));
-  if (appData.currentGame !== game) throw new Error("The game changed while preparing launch flows.");
-  const requestId = randomUUID();
-  const announced = new Set<string>();
-  const onProgress = (progress: FlowsLaunchProgress) => {
-    if (progress.message) {
-      if (announced.has(progress.message)) return;
-      announced.add(progress.message);
-    }
-    request.onProgress(progress);
-  };
-  const unsubscribe = flowsNative.subscribeEvents((name, payload) => {
-    if (name !== "flows_launch_progress") return;
-    const progress = JSON.parse(payload) as FlowsLaunchProgress;
-    if (progress.requestId === requestId) onProgress(progress);
-  });
-  let response;
-  try {
-    response = await commands.flowsRunLaunch(
-      {
-        environment: {
-          ...environment,
-          schemaPath: getSchemaFilePath(game),
-          userDataPath: request.userDataPath,
-          includeDefaultTableVersions: true,
-          includeDeepCloneReferences: true,
-          vanillaDbCachePath: caches?.dbCachePath,
-          vanillaPackIndex: caches?.vanillaPackIndex,
-        },
-        mods,
-        nativePatchContributionsAsHandle: request.nativePatchContributionsAsHandle,
-        launch: {
-          userFlowOptions: request.userFlowOptions ?? {},
-          packPathSubstitutes: Object.fromEntries(request.packPathSubstitutes),
-          cache: {
-            userDataPath: request.userDataPath,
-            appVersion: request.appVersion,
-            schemaPath: getSchemaFilePath(game),
-            legacyVanillaNames: request.legacyVanillaNames,
-            loadOrders: Object.fromEntries(
-              request.mods.flatMap((mod) => (mod.loadOrder == null ? [] : [[mod.path, mod.loadOrder]])),
-            ),
-            packDataOverwrites: request.packDataOverwrites ?? {},
-          },
-        },
-      },
-      requestId,
-    );
-  } finally {
-    unsubscribe();
-  }
-  const contributionsHandle = response.nativePatchContributionsHandle ?? undefined;
-  try {
-    const launch = response.launch as NativeLaunchResult;
-    const message =
-      launch.cache?.action === "hit" && launch.modsWithFlows.length > 0
-        ? "Using cached flow output..."
-        : launch.perMod.length > 0
-          ? "Processing flows..."
-          : undefined;
-    if (message) onProgress({ requestId, modName: null, message, completed: 0, total: launch.modsWithFlows.length });
-    if (launch.cache?.error) console.warn("Failed to save flow execution cache:", launch.cache.error);
-    if (launch.vanillaDbCacheCorruptReason) await flowsNative.discardCorruptCache(launch.vanillaDbCacheCorruptReason);
-
-    const nativePatchContributions = response.nativePatchContributions as Array<
-      Omit<NativePatchFlowRuntimeContribution, "bytes"> & { bytes: number[] }
-    >;
-    return {
-      createdFlowPacks: launch.finalize?.createdFlowPacks ?? [],
-      replacedPackPaths: launch.finalize?.replacedPackPaths ?? [],
-      notices: launch.finalize?.notices ?? [],
-      launchError: launch.launchError,
-      nativePatchContributions: nativePatchContributions.map((item) => ({ ...item, bytes: Buffer.from(item.bytes) })),
-      ...(request.nativePatchContributionsAsHandle && {
-        nativePatchContributionsHandle: contributionsHandle,
-        nativePatchContributionMetadata: response.nativePatchContributionMetadata ?? undefined,
-      }),
-    };
-  } catch (error) {
-    if (contributionsHandle) {
-      await discardNativePatchHandle(contributionsHandle).catch((discardError) => {
-        console.warn("Could not discard terminal native patch contributions:", discardError);
-      });
-    }
-    throw error;
-  }
 }
 
 /** Drops one game's launch cache entry through the addon. False when the addon is off: the caller's TypeScript cache handles it. */

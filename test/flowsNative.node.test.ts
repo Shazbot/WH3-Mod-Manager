@@ -23,8 +23,6 @@ import {
   executeManualGraphNatively,
   flowsNative,
   invalidateLaunchCache,
-  runLaunchFlows,
-  type RunLaunchFlowsRequest,
   toManualGraphResult,
   type FlowsCommands,
   type ManualGraphRequest,
@@ -43,7 +41,6 @@ const graph = (...types: string[]): ManualGraphRequest => ({
 const fakeCommands = (flowsExecuteGraph: FlowsCommands["flowsExecuteGraph"]): FlowsCommands => ({
   flowsExecuteGraph,
   flowsInspectOnnxPack: async () => ({ success: true }),
-  flowsRunLaunch: async () => ({ engine: "rust", launch: {}, nativePatchContributions: [] }),
   flowsInvalidateLaunchCache: async () => true,
   flowsCoveredNodeTypes: async () => ({ nodeTypes: [...RUST_FLOW_NODE_TYPES] }),
 });
@@ -89,15 +86,14 @@ describe("executeManualGraphNatively", () => {
     expect(log).not.toHaveBeenCalled();
   });
 
-  it("always uses TypeScript with WHMM_NATIVE=off", async () => {
+  it("fails when Rust is unavailable instead of using a TypeScript fallback", async () => {
     env.WHMM_NATIVE = "off";
     resetNativeBindingForTests();
     expect(flowsNative.commands()).toBeUndefined();
-    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    await expect(executeManualGraphNatively(graph())).resolves.toBeUndefined();
-    // An unknown node type goes to the TypeScript executor too (which fails only that node).
-    await expect(executeManualGraphNatively(graph("zzz_type"))).resolves.toBeUndefined();
-    expect(log).not.toHaveBeenCalled();
+    await expect(executeManualGraphNatively(graph())).rejects.toThrow("The Rust flow engine is unavailable");
+    await expect(executeManualGraphNatively(graph("zzz_type"))).rejects.toThrow(
+      "The Rust flow engine is unavailable",
+    );
   });
 
   it("returns the slim result in execution order and hands the native command a request id", async () => {
@@ -343,155 +339,18 @@ describe("the executeNodeGraph handler", () => {
     return source.slice(start, end);
   };
 
-  it("calls the shared app host when the addon is loaded and keeps the TypeScript fallback", () => {
+  it("always calls the shared Rust app host without a TypeScript fallback", () => {
     const handler = handlerOf("executeNodeGraph");
-    const adapter = handler.indexOf('await import("./utility/flowsNative")');
     const call = handler.indexOf("createMainCommands().appExecuteManualFlow(");
-    const early = handler.indexOf("return result;");
-    const typescript = handler.indexOf('await import("./nodeGraphExecutor")');
-    expect(adapter).toBeGreaterThan(0);
-    expect(call).toBeGreaterThan(adapter);
-    expect(early).toBeGreaterThan(call);
-    expect(typescript).toBeGreaterThan(early);
-    expect(handler).toContain("if (getNativeBinding())");
-    expect(handler).toContain("await executeNodeGraph({");
-    expect(handler).toContain("executionContext.isManualRun = true;");
+    expect(call).toBeGreaterThan(0);
+    expect(handler).toContain("appExecuteManualFlow");
+    expect(handler).not.toContain('import("./nodeGraphExecutor")');
+    expect(handler).not.toContain("if (getNativeBinding())");
   });
 
 });
 
-describe("runLaunchFlows", () => {
-  const request = (): RunLaunchFlowsRequest => ({
-    mods: [{ name: "original.pack", path: "M:/original.pack", loadOrder: 7 }],
-    gamePath: "G:/game",
-    dataFolder: "G:/game/data",
-    userDataPath: "G:/user",
-    appVersion: "1.2.3",
-    legacyVanillaNames: ["db.pack"],
-    userFlowOptions: {},
-    packDataOverwrites: {},
-    packPathSubstitutes: new Map([["M:/original.pack", "G:/game/whmm_overwrites/original.pack"]]),
-    onProgress: vi.fn(),
-  });
-
-  it("uses the legacy launch path when the addon is disabled", async () => {
-    vi.spyOn(flowsNative, "commands").mockReturnValue(undefined);
-    await expect(runLaunchFlows(request())).resolves.toBeUndefined();
-  });
-
-  it("passes the overwrite copies and returns output names, replacements, notices, and native-patch bytes", async () => {
-    const launchRequest = request();
-    let listener: Parameters<typeof flowsNative.subscribeEvents>[0] | undefined;
-    const unsubscribe = vi.fn();
-    vi.spyOn(flowsNative, "subscribeEvents").mockImplementation((callback) => {
-      listener = callback;
-      return unsubscribe;
-    });
-    vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({
-      dbCachePath: "G:/user/vanilla.bin",
-      vanillaPackIndex: {
-        identity: { game: "wh3", dataFolder: "G:/game/data", manifestSize: 10, manifestMtimeMs: 1.5, packCount: 2 },
-        path: "G:/user/vanilla.wvpi",
-      },
-    });
-    const run: FlowsCommands["flowsRunLaunch"] = vi.fn(async (_args, requestId) => {
-      listener?.("flows_launch_progress", JSON.stringify({ requestId: "another-request", message: "Other" }));
-      listener?.("flows_launch_progress", JSON.stringify({ requestId, message: "Processing flows..." }));
-      return {
-        engine: "rust",
-        launch: {
-          modsWithFlows: ["original.pack"],
-          perMod: [{ mod: "original.pack", pathUsed: "G:/game/whmm_overwrites/original.pack", hadErrors: false }],
-          finalize: {
-            createdFlowPacks: ["G:/game/whmm_flows/out.pack"],
-            replacedPackPaths: ["M:/original.pack"],
-            notices: ["A partial save was refused"],
-          },
-        },
-        nativePatchContributions: [
-          {
-            sourcePackPath: "M:/original.pack",
-            sourceModName: "original.pack",
-            fileName: "patch.json",
-            bytes: [0, 255],
-          },
-        ],
-      };
-    });
-    vi.spyOn(flowsNative, "commands").mockReturnValue({ ...fakeCommands(vi.fn()), flowsRunLaunch: run });
-    await expect(runLaunchFlows(launchRequest)).resolves.toEqual({
-      createdFlowPacks: ["G:/game/whmm_flows/out.pack"],
-      replacedPackPaths: ["M:/original.pack"],
-      notices: ["A partial save was refused"],
-      launchError: undefined,
-      nativePatchContributions: [
-        {
-          sourcePackPath: "M:/original.pack",
-          sourceModName: "original.pack",
-          fileName: "patch.json",
-          bytes: Buffer.from([0, 255]),
-        },
-      ],
-    });
-    expect(run).toHaveBeenCalledWith(
-      expect.objectContaining({
-        mods: [{ name: "original.pack", path: "M:/original.pack" }],
-        environment: expect.objectContaining({
-          context: "launch",
-          vanillaDbCachePath: "G:/user/vanilla.bin",
-          vanillaPackIndex: {
-            identity: { game: "wh3", dataFolder: "G:/game/data", manifestSize: 10, manifestMtimeMs: 1.5, packCount: 2 },
-            path: "G:/user/vanilla.wvpi",
-          },
-          schemaPath: getSchemaFilePath("wh3"),
-          userDataPath: launchRequest.userDataPath,
-          includeDefaultTableVersions: true,
-          includeDeepCloneReferences: true,
-        }),
-        launch: expect.objectContaining({
-          packPathSubstitutes: { "M:/original.pack": "G:/game/whmm_overwrites/original.pack" },
-          cache: expect.objectContaining({ appVersion: "1.2.3", loadOrders: { "M:/original.pack": 7 } }),
-        }),
-      }),
-      expect.any(String),
-    );
-    expect(launchRequest.onProgress).toHaveBeenCalledTimes(1);
-    expect(launchRequest.onProgress).toHaveBeenCalledWith(expect.objectContaining({ message: "Processing flows..." }));
-    expect(unsubscribe).toHaveBeenCalledOnce();
-  });
-
-  it("returns the launch error and no outputs when the Rust launch stops", async () => {
-    vi.spyOn(flowsNative, "subscribeEvents").mockReturnValue(vi.fn());
-    vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({});
-    const run: FlowsCommands["flowsRunLaunch"] = vi.fn(async () => ({
-      engine: "rust",
-      launch: {
-        modsWithFlows: ["original.pack"],
-        perMod: [],
-        launchError: "Native Patch flow failed: broken",
-      },
-      nativePatchContributions: [],
-    }));
-    vi.spyOn(flowsNative, "commands").mockReturnValue({ ...fakeCommands(vi.fn()), flowsRunLaunch: run });
-    await expect(runLaunchFlows(request())).resolves.toEqual({
-      createdFlowPacks: [],
-      replacedPackPaths: [],
-      notices: [],
-      launchError: "Native Patch flow failed: broken",
-      nativePatchContributions: [],
-    });
-  });
-
-  it("lets a failing native launch command reject so startGame reports a launch error", async () => {
-    vi.spyOn(flowsNative, "subscribeEvents").mockReturnValue(vi.fn());
-    vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({});
-    const run: FlowsCommands["flowsRunLaunch"] = vi.fn(async () => {
-      throw new Error("pipe closed");
-    });
-    vi.spyOn(flowsNative, "commands").mockReturnValue({ ...fakeCommands(vi.fn()), flowsRunLaunch: run });
-    await expect(runLaunchFlows(request())).rejects.toThrow("pipe closed");
-  });
-
+describe("invalidateLaunchCache", () => {
   it("invalidates through the addon only when it is on", async () => {
     const invalidate = vi.fn(async () => true);
     vi.spyOn(flowsNative, "commands").mockReturnValue({

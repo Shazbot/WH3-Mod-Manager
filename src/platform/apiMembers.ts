@@ -207,7 +207,6 @@ export const API_MEMBER_KINDS: Record<keyof WhmmApi, ApiMemberKind> = {
   renamePackedFiles: "invoke",
   deletePackedFiles: "invoke",
   renamePackedFilesInPack: "invoke",
-  executeNode: "invoke",
   executeNodeGraph: "invoke",
   saveNodeFlow: "invoke",
   saveDBTableEdits: "invoke",

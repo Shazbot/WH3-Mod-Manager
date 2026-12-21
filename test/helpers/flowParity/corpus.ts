@@ -21,7 +21,6 @@ import {
   type LiveObservation,
   type PrunedGraph,
 } from "./liveData";
-import { runLaunchSection } from "./launchDriver";
 import { createPathNormalizer, describeOutputFiles, snapshotFolder } from "./normalize";
 import type { FlowOutputFile, FlowParityObservation } from "./types";
 import { writableAppData } from "../writableAppData";
@@ -219,10 +218,7 @@ export const listWatchedFolders = (corpusCase: CorpusCase): FolderListing[] => [
 ];
 
 /** Runs one case read only and returns its digest-only observation. `userData` must be a temp folder. */
-export const runCorpusCase = async (
-  corpusCase: CorpusCase,
-  engine: "ts" | "rust" = "ts",
-): Promise<FlowParityObservation> => {
+export const runCorpusCase = async (corpusCase: CorpusCase): Promise<FlowParityObservation> => {
   const root = await mkdtemp(path.join(tmpdir(), "whmm-flowcorpus-"));
   const gamePath = path.join(root, "game");
   await mkdir(gamePath, { recursive: true });
@@ -256,16 +252,8 @@ export const runCorpusCase = async (
       [GAME_ROOT, "<REALGAME>"],
     ]);
     const before = await snapshotFolder(root);
-    const roots = {
-      root,
-      gamePath,
-      dataFolder: DATA_FOLDER,
-      modsFolder: "",
-      modPath: (name: string) => name,
-      dispose: async () => {},
-    };
     let launch;
-    if (engine === "rust") {
+    {
       const response = await defaultRustFlowCommands.flows_run_launch({
         context: "launch",
         gamePath,
@@ -292,8 +280,6 @@ export const runCorpusCase = async (
       });
       if (response.engine !== "rust") throw new RustEngineMarkerError();
       launch = normalizer.normalizeJson(response.launch);
-    } else {
-      launch = await runLaunchSection({}, corpusCase.mods, roots, normalizer);
     }
     const after = await snapshotFolder(root);
     const files = await describeOutputFiles(

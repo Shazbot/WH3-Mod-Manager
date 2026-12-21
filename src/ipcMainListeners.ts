@@ -115,10 +115,6 @@ import {
 } from "./utility/userModDelete";
 import { COPY_CONCURRENCY, modFileActionsNative, statExists } from "./utility/modFileActionsNative";
 import { serializeModNames, serializeSharedModList } from "./sharedModList";
-import {
-  type FlowOutputStamp,
-  isCurrentFlowExecutionCache,
-} from "./launchFlowOutputs";
 import { setOpenModInViewer, windows } from "./mainWindows";
 import {
   appendCollisions,
@@ -230,13 +226,6 @@ import {
 import { collator, comparePackedFileNames } from "./utility/packFileSorting";
 import { flowsNative } from "./utility/flowsNative";
 import { resolveWh3AssetHostExecutablePath } from "./wh3AssetHostSetup";
-import { readNativePatchPackEntry, type NativePatchPack } from "./nativePatches/planner";
-import { parseNativePatchFlowTemplate } from "./nativePatches/flowTemplate";
-import { createFlowExecutionContext } from "./flowExecutionSupport";
-import {
-  listNativePatchFlowTemplatesNatively,
-  nativePatchesNative,
-} from "./utility/nativePatchesNative";
 import {
   cleanupWorkshopModStaging,
   getWorkshopModStagingFolderInfo,
@@ -1733,89 +1722,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (entry) entry.loadOrderRules = rules;
     return rules;
   };
-  interface FlowExecutionCacheEntry {
-    signatureHash: string;
-    createdAt: number;
-    modsWithFlows: Array<{ path: string; name: string }>;
-    /** Each output with its size and mtime; a hit needs every one unchanged. Absent in older entries: a miss. */
-    createdFlowPackFiles?: FlowOutputStamp[];
-    /** Packs a flow wrote a full replacement for, which are left out of the mod list. */
-    replacedPackPaths?: string[];
-    /** Terminal native contributions live in memory and must be rebuilt on each launch. */
-    hasRuntimeNativePatchContributions?: boolean;
-  }
-  interface FlowExecutionCache {
-    version: number;
-    byGame: Partial<Record<SupportedGames, FlowExecutionCacheEntry>>;
-  }
-  const FLOW_EXECUTION_CACHE_FILE = "flow-execution-cache.bin";
-  // 16: older results may come from overwrite packs whose rebuilt tables lost their original header bytes (a table with no
-  // guid and version 0 or none was one byte short, shifting every later file in the pack).
-  // 15: older results may come from overwrite packs rebuilt from partly read tables (they silently dropped the unread
-  // rows); such launches now stop. Flow outputs after a refused partial save are also decided differently.
-  // 13: ONNX key reuse now keeps unshared linked keys by default.
-  // 12: ONNX inference uses installed schema versions and supports predictor-compatible feature/writeback settings.
-  // 11: packed ONNX inference adds model bytes and tensor bindings to launch outputs.
-  // 10: native patch schema outputs can provide Custom Rows Input declarations before patch execution.
-  // 9: terminal native patch nodes register contributions in memory rather than saved pack files.
-  // 8: native patch template selection and contribution generation now affect saved flow outputs.
-  // 7: automatic flow execution uses saved pack content only; also invalidate v6 entries that included staged data.
-  // 5: replacement outputs retain the source pack name; older cached outputs may use the Save
-  // Changes node's configured name instead.
-  const FLOW_EXECUTION_CACHE_VERSION = 16;
-  let flowExecutionCache: FlowExecutionCache | null = null;
-  const loadFlowExecutionCache = async (): Promise<FlowExecutionCache> => {
-    if (flowExecutionCache !== null) return flowExecutionCache;
-    try {
-      const cacheFilePath = nodePath.join(app.getPath("userData"), FLOW_EXECUTION_CACHE_FILE);
-      const compressed = await fs.promises.readFile(cacheFilePath);
-      const json = await zstdDecompress(compressed);
-      const parsed = JSON.parse(json.toString("utf8")) as FlowExecutionCache;
-      if (isCurrentFlowExecutionCache(parsed, FLOW_EXECUTION_CACHE_VERSION)) {
-        flowExecutionCache = parsed;
-      } else {
-        flowExecutionCache = { version: FLOW_EXECUTION_CACHE_VERSION, byGame: {} };
-      }
-      return flowExecutionCache;
-    } catch {
-      flowExecutionCache = { version: FLOW_EXECUTION_CACHE_VERSION, byGame: {} };
-      return flowExecutionCache;
-    }
-  };
-  const saveFlowExecutionCache = async (): Promise<void> => {
-    if (!flowExecutionCache) return;
-    try {
-      const cacheFilePath = nodePath.join(app.getPath("userData"), FLOW_EXECUTION_CACHE_FILE);
-      const json = Buffer.from(JSON.stringify(flowExecutionCache), "utf8");
-      const compressed = await zstdCompress(json, 1);
-      await fs.promises.writeFile(cacheFilePath, compressed);
-    } catch (err) {
-      console.error("Failed to save flow execution cache:", err);
-    }
-  };
-  const sortKeysDeep = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map((entry) => sortKeysDeep(entry));
-    if (value && typeof value === "object") {
-      const sortedEntries = Object.entries(value as Record<string, unknown>).sort(([first], [second]) =>
-        first.localeCompare(second),
-      );
-      const sortedObject: Record<string, unknown> = {};
-      for (const [key, entryValue] of sortedEntries) {
-        sortedObject[key] = sortKeysDeep(entryValue);
-      }
-      return sortedObject;
-    }
-    return value;
-  };
-  const getModStatForFlowSignature = async (mod: Mod): Promise<{ size: number; mtimeMs: number } | null> => {
-    try {
-      const stat = await fs.promises.stat(mod.path);
-      return { size: stat.size, mtimeMs: stat.mtimeMs };
-    } catch (error) {
-      console.error(`Failed to stat enabled mod for flow signature: ${mod.path}`, error);
-      return null;
-    }
-  };
   ipcMain.handle("getPackFilesList", async (event, packPath: string) => {
     try {
       if (packPath.startsWith("memory://"))
@@ -2015,35 +1921,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     },
   );
   ipcMain.handle(
-    "executeNode",
-    async (
-      event,
-      nodeExecutionRequest: {
-        nodeId: string;
-        nodeType: string;
-        textValue: string;
-        inputData: any;
-      },
-    ): Promise<{ success: boolean; data?: any; error?: string }> => {
-      try {
-        console.log(`Executing node ${nodeExecutionRequest.nodeId} (${nodeExecutionRequest.nodeType}) in backend`);
-        // Import node execution functions
-        const { executeNodeAction } = await import("./nodeExecutor");
-        const { UNTRUSTED_INPUT } = await import("./nodeGraph/partialFlowTaint");
-        // A lone node has no edges to vouch for its input, so sinks refuse it. Spread first so a
-        // request from the renderer cannot supply its own provenance.
-        const result = await executeNodeAction({ ...nodeExecutionRequest, inputTaint: UNTRUSTED_INPUT });
-        return result;
-      } catch (error) {
-        console.error("Failed to execute node:", error);
-        return {
-          success: false,
-          error: error instanceof Error ? error.message : "Unknown execution error",
-        };
-      }
-    },
-  );
-  ipcMain.handle(
     "executeNodeGraph",
     async (
       event,
@@ -2085,39 +1962,18 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           connectionCount: graphExecutionRequest.connections.length,
           nodeTypes: graphExecutionRequest.nodes.map((n) => ({ id: n.id, type: n.type })),
         });
-        // The Rust engine runs the graph; only with the addon off does the (deprecated) TypeScript executor below.
-        // A native error is thrown, never retried on TypeScript.
-        if (getNativeBinding()) {
-          const { flowsNative, modLoadOrderPaths } = await import("./utility/flowsNative");
-          const answer = await createMainCommands().appExecuteManualFlow({
-            requestJson: JSON.stringify({ ...graphExecutionRequest, modLoadOrder: modLoadOrderPaths(appData.enabledMods) }),
-            utcOffsetMinutes: -new Date().getTimezoneOffset(),
-            onnxRuntimePath: flowsNative.onnxRuntimePath() ?? null,
-          });
-          const { result, opens } = JSON.parse(answer) as {
-            result: import("./utility/flowsNative").ManualGraphResult;
-            opens: import("./utility/flowsNative").SavedFileOpen[];
-          };
-          for (const open of opens) await flowsNative.openSavedFile(open);
-          return result;
-        }
-        // Import graph execution function
-        const { executeNodeGraph } = await import("./nodeGraphExecutor");
-        const executionContext = createFlowExecutionContext();
-        executionContext.isManualRun = true;
-        executionContext.flowFileName = graphExecutionRequest.flowExecution?.flowFileName;
-        executionContext.flowSourcePackPath = graphExecutionRequest.flowExecution?.flowSourcePackPath;
-        executionContext.flowSourcePackName = graphExecutionRequest.flowExecution?.flowSourcePackName;
-        const result = await executeNodeGraph({
-          ...graphExecutionRequest,
-          executionContext,
+        const { flowsNative, modLoadOrderPaths } = await import("./utility/flowsNative");
+        const answer = await createMainCommands().appExecuteManualFlow({
+          requestJson: JSON.stringify({ ...graphExecutionRequest, modLoadOrder: modLoadOrderPaths(appData.enabledMods) }),
+          utcOffsetMinutes: -new Date().getTimezoneOffset(),
+          onnxRuntimePath: flowsNative.onnxRuntimePath() ?? null,
         });
-        // Convert Map to Array for serialization
-        const serializedExecutionResults = Array.from(result.executionResults.entries());
-        return {
-          ...result,
-          executionResults: serializedExecutionResults,
+        const { result, opens } = JSON.parse(answer) as {
+          result: import("./utility/flowsNative").ManualGraphResult;
+          opens: import("./utility/flowsNative").SavedFileOpen[];
         };
+        for (const open of opens) await flowsNative.openSavedFile(open);
+        return result;
       } catch (error) {
         console.error("Failed to execute node graph:", error);
         return {
@@ -2258,18 +2114,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       delete packHeaderCache[packPath];
       await savePackHeaderCache();
     }
-    // The cache is lazy-loaded. Load it before invalidating so a persisted entry cannot survive a
-    // save merely because this process has not needed the cache yet.
     const { invalidateLaunchCache } = await import("./utility/flowsNative");
-    if (await invalidateLaunchCache(app.getPath("userData"), appData.currentGame)) {
-      flowExecutionCache = null;
-      return;
-    }
-    const flowCache = await loadFlowExecutionCache();
-    if (flowCache.byGame[appData.currentGame]) {
-      delete flowCache.byGame[appData.currentGame];
-      await saveFlowExecutionCache();
-    }
+    await invalidateLaunchCache(app.getPath("userData"), appData.currentGame);
   };
   const invalidateAfterPackWrite = async (packPath: string) => {
     try {
@@ -2703,81 +2549,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       }
     },
   );
-  ipcMain.handle("listNativePatchFlowTemplates", async (_event, packPath: string) => {
-    try {
-      if (getNativeBinding()) return await flowPackRequest({ action: "templates", path: packPath });
-      const native = await listNativePatchFlowTemplatesNatively(packPath, appData.currentGame);
-      if (native) return native.result;
-      const pack = await readPack(packPath, {
-        skipParsingTables: true,
-        skipSorting: true,
-      });
-      const nativePack: NativePatchPack = {
-        path: packPath,
-        pack: { path: pack.path, packedFiles: pack.packedFiles },
-        priority: 0,
-        displayName: pack.name,
-      };
-      const templates: Array<Record<string, unknown>> = [];
-      const errors: Array<{ path: string; error: string }> = [];
-      const entries = pack.packedFiles.filter((entry) => {
-        const name = entry.name.replace(/\\/g, "/").replace(/^\/+/, "");
-        return /^whmm_patch_templates\/.+\.wh3patchtemplate\.json$/i.test(name);
-      });
-      for (const entry of entries) {
-        try {
-          const template = parseNativePatchFlowTemplate(
-            await readNativePatchPackEntry(nativePack, entry, 8 * 1024 * 1024),
-          );
-          const parameterById = new Map(
-            (template.native_patch.parameters as Array<Record<string, any>>).map((parameter) => [
-              parameter.id,
-              parameter,
-            ]),
-          );
-          templates.push({
-            path: entry.name.replace(/\\/g, "/"),
-            id: template.template.id,
-            version: template.template.version,
-            name: template.template.name,
-            fingerprint: template.fingerprint,
-            scalars: template.inputs.scalars.map((input) => {
-              const parameter = parameterById.get(input.parameter)!;
-              return {
-                id: input.id,
-                parameter: input.parameter,
-                type: parameter.type,
-                default: parameter.default,
-                min: parameter.min,
-                max: parameter.max,
-                capacity: parameter.capacity,
-                max_key_bytes: parameter.max_key_bytes,
-              };
-            }),
-            tables: template.inputs.tables.map((input) => ({
-              ...input,
-              columns: parameterById.get(input.parameter)?.columns ?? [],
-            })),
-          });
-        } catch (error) {
-          errors.push({
-            path: entry.name,
-            error: error instanceof Error ? error.message : String(error),
-          });
-        }
-      }
-      templates.sort((first, second) =>
-        String(first.path) < String(second.path) ? -1 : String(first.path) > String(second.path) ? 1 : 0,
-      );
-      return { success: true, templates, errors };
-    } catch (error) {
-      return {
-        success: false,
-        error: error instanceof Error ? error.message : "Failed to read native patch templates",
-      };
-    }
-  });
-
+  ipcMain.handle("listNativePatchFlowTemplates", async (_event, packPath: string) => flowPackRequest({ action: "templates", path: packPath }));
   ipcMain.handle("readFileFromPack", async (event, packPath: string, fileName: string) => {
     try {
       console.log("readFileFromPack:", packPath, fileName);

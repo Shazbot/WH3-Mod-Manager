@@ -693,14 +693,6 @@ const api = {
   ): Promise<{ success: boolean; removedPaths?: string[]; error?: string }> =>
     ipcRenderer.invoke("renamePackedFilesInPack", packPath, entries),
 
-  executeNode: (nodeExecutionRequest: {
-    nodeId: string;
-    nodeType: string;
-    textValue: string;
-    inputData: any;
-  }): Promise<{ success: boolean; data?: any; error?: string }> =>
-    ipcRenderer.invoke("executeNode", nodeExecutionRequest),
-
   executeNodeGraph: (graphExecutionRequest: {
     nodes: Array<{
       id: string;

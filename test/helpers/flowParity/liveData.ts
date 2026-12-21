@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { createFlowExecutionContext } from "../../../src/flowExecutionSupport";
-import { prepareFlow } from "../../../src/launchFlows";
+import { prepareFlow } from "../../../src/nodeGraph/flowPreparation";
 import { resetCounterTracking } from "../../../src/nodeExecutor";
 import { executeNodeGraph } from "../../../src/nodeGraphExecutor";
 import { getFailedReplacementSave } from "../../../src/nodeGraph/failedReplacementSave";

@@ -10,7 +10,7 @@ import appData from "../../src/appData";
 import { executeNodeAction } from "../../src/nodeExecutor";
 import { serializeNodeGraphState } from "../../src/nodeGraph/graphSerialization";
 import { serializeNodeConfigForExecution } from "../../src/nodeGraphExecutor";
-import { prepareNodeConfig } from "../../src/launchFlows";
+import { prepareNodeConfig } from "../../src/nodeGraph/flowPreparation";
 import { writableAppData } from "../helpers/writableAppData";
 
 import { asWritable } from "../helpers/writableAppData";

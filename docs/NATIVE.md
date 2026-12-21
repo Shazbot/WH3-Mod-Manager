@@ -1174,7 +1174,7 @@ The fake protocol tests use synthetic child processes and never initialize Steam
 
 ## S7-1: flows core (`whmm-flows`)
 
-The Rust flow engine, built for parity with the TypeScript flow code (`nodeGraphExecutor.ts`, `launchFlows.ts`, `partialFlowTaint.ts`), which stays frozen as the reference and the `WHMM_NATIVE=off` path. Step 1 of S7-1 is the core without any node: the engine refuses every graph that holds a node type it does not cover yet, so nothing user-visible changes until the nodes land.
+The Rust flow engine was built for parity with the TypeScript flow code (`nodeGraphExecutor.ts`, `nodeExecutor.ts`, `partialFlowTaint.ts`). Application flow execution now uses Rust only; the TypeScript executor remains temporarily as a parity-test reference pending R2.
 
 **Crate `native/crates/whmm-flows`** (depends on `whmm-core`, `serde`, `serde_json` only):
 
@@ -1239,21 +1239,21 @@ _Moved, mechanical:_ `cell_text`, `resolved_key_value`, `CellSer`, `FieldsSer`, 
 - `flows_execute_graph(args, requestId?)` runs `args.runs` in order and returns `{ engine: "rust", runs }`, one slim `FlowRunResult` per run (success, totals, sorted `skippedNodeIds`, `executionOrder`, per-node `success`/`error`/`warnings`/`taint`/`partialSaveRefusal`, and `prepared` when the run carried `prepare`). It rejects with `UNSUPPORTED_NODE_TYPES` (the message ends with the sorted type names), `INVALID_ARGS` or `CANCELLED` (the request id was cancelled between two nodes). The work runs on the backend's rayon pool.
 - `flows_covered_node_types({})` returns `{ nodeTypes }`.
 
-**TypeScript adapter `src/utility/flowsNative.ts`** (the `launchIoNative.ts` pattern): `flowsNative.commands()` is the Rust commands when the addon is loaded (tests replace it); a native error is rethrown and never retried on TypeScript. `executeManualGraphNatively` (the manual `executeNodeGraph` IPC handler) returns the slim result, or `undefined` only when the addon is off or unavailable (the deprecated TypeScript executor then runs); S7-7 removed the per-graph routing. `runLaunchFlows` and `invalidateLaunchCache` are the launch side (S7-6). `executeNode` has no renderer caller and stays TypeScript.
+**TypeScript adapter `src/utility/flowsNative.ts`**: `executeManualGraphNatively` and `runLaunchFlows` call the Rust flow commands. Rust errors are returned to the caller and never retried on TypeScript. The standalone `executeNode` IPC method and the addon-off launch fallback have been retired.
 
 **Tests.** Rust: `executor_tests.rs` (E1 to E17 with stub nodes, D-B3, cancellation), `request.rs` (the refusal of unknown types, the launch-path node failure, shared clock/stream/counters across fresh contexts, the `prepare-flow-options` fixture), `taint.rs`, `json.rs`, `js_coerce.rs` (`Number()` coercion edge cases, replacement patterns), `determinism.rs` (the mulberry32 stream against Node), `flows.rs` (the commands and the shared refusal text). Vitest: `test/flowsNative.node.test.ts` (addon on and off, native errors, the request built from `appData`, the IPC and launch call sites pinned by source text) and `test/flowParity.node.test.ts` (the parity harness, below).
 
 ## S7-7: the app runs flows on Rust
 
-With the addon loaded every flow, manual or launch, runs on the Rust flow engine; `WHMM_NATIVE=off` (or an addon that cannot load) runs the unchanged TypeScript flow code, which is **deprecated**: it stays only as that fallback, is not refactored or fixed any more, and goes with the TypeScript main process. The per-graph routing of S7-1 to S7-6 (a graph with an uncovered node type, or without an ONNX library, ran on TypeScript, with a main-log line) is gone: `RUST_FLOW_NODE_TYPES`, `uncoveredNodeTypes`, `canRunFlowNatively` and the log lines are removed from `src/utility/flowsNative.ts`.
+Every manual or launch flow runs on the Rust flow engine. An unavailable addon returns an error to the caller; it does not select a TypeScript flow executor. The per-graph routing of S7-1 to S7-6 is gone.
 
 **Crate and commands.** `native/crates/whmm-flows` (pure Rust, `#![forbid(unsafe_code)]`; depends on `whmm-core`, `serde`, `serde_json`, `ort`) holds the engine; `whmm-backend/src/flows.rs` holds the six main-only commands: `flows_execute_graph` (manual runs), `flows_run_launch` (the launch flow section with the v17 cache), `flows_invalidate_launch_cache`, `flows_inspect_onnx_pack`, `flows_onnx_probe` (the ONNX coexistence and packaging probe) and `flows_covered_node_types`. The last one is kept for tests: `COVERED_NODE_TYPES` (`whmm-flows/src/lib.rs`) is what the engine runs and what `execute_request` checks a manual graph against, and `test/helpers/flowParity/coveredNodeTypes.ts` (`RUST_FLOW_NODE_TYPES`, used by the parity harness to prune live graphs and by the node-type tests) must equal it (`test/flowsNative.node.test.ts` compares them through the command). The Rust launch host invokes the flow engine directly. The manual-flow adapter is `src/utility/flowsNative.ts`.
 
 **Unknown node types.** `execute_request` refuses a manual graph with a node type outside `COVERED_NODE_TYPES` before anything runs, with `UNSUPPORTED_NODE_TYPES` and `The Rust flow engine does not run these node types: <sorted, de-duplicated list>` (the same text, from one helper, is what `flows_run_launch` would return). `flows_run_launch` has no up-front check: `execute_graph` fails only the unknown node (`Node type '<t>' is not implemented by the Rust flow engine`). The refusal is the guard for a flow saved by a newer app version; there is no fallback to TypeScript (D-UNKNOWN-NODE below).
 
-**ONNX.** `ort =2.0.0-rc.15` with `load-dynamic`: Rust loads the `onnxruntime` library `onnxruntime-node` ships, from the absolute path `flowsNative.onnxRuntimePath()` finds (S7-5). `onnxruntime-node` therefore stays a dependency (the `WHMM_NATIVE=off` fallback uses it too and its DLL is the one Rust loads); it was not removed in S7. A manual run always hands Rust the path (or none); a missing library fails the ONNX node with an error on the node, which reaches the editor and the launch notices through the usual per-node error path.
+**ONNX.** `ort =2.0.0-rc.15` with `load-dynamic`: Rust resolves the `onnxruntime-node` library from the Electron app bundle or repository dependency layout. A missing library fails the ONNX node with an error on the node, which reaches the editor and launch notices through the usual per-node error path.
 
-**Parity harness and goldens.** `test/helpers/flowParity/` (`engine.ts` runs a fixture on the TypeScript engine and on the Rust commands; `launchDriver.ts` drives the launch against temp folders and fakes; `liveData.ts` and `corpus.ts` compare live node data and the real flow corpus; `normalize.ts`, `determinism.ts` (fixed clock, seeded random stream, time zone), `benchmark.ts`) and `test/fixtures/flowParity/<fixture>/{graph.json, golden.json, packs/}` (82 fixtures; the golden is what the TypeScript engine produced). `test/flowParity.node.test.ts` runs every fixture on Rust against its golden and registers every accepted difference with the fixtures that list it. The real corpus (Workshop and `data` packs on the developer's machine, read in place) runs with `WHMM_FLOW_CORPUS=1` and `NODE_OPTIONS=--max-old-space-size=12288`.
+**Parity harness and goldens.** `test/helpers/flowParity/` runs fixtures through Rust and compares them with frozen observations. `test/fixtures/flowParity/<fixture>/{graph.json, golden.json, packs/}` contains the fixtures and accepted results. `test/flowParity.node.test.ts` runs covered fixtures on Rust and registers every accepted difference with the fixtures that list it. The optional real corpus (Workshop and `data` packs, read in place) runs with `WHMM_FLOW_CORPUS=1` and `NODE_OPTIONS=--max-old-space-size=12288`.
 
 **Accepted differences** (`test/helpers/flowParity/acceptedDifferences.ts`):
 
@@ -1279,7 +1279,7 @@ With the addon loaded every flow, manual or launch, runs on the Rust flow engine
 
 ## S8: native patch planning and launch
 
-The Rust launch host uses the planner and helper protocol in `whmm-native-patches`. It selects the helper, relays player notices, and handles launch outcomes and staging cleanup. Template listing uses Rust when the addon is loaded and the TypeScript template reader with `WHMM_NATIVE=off`. See [Native patches](NATIVE_PATCHES.md#helper-protocol-in-rust-s8-2).
+The Rust launch host uses the planner and helper protocol in `whmm-native-patches`. It selects the helper, relays player notices, and handles launch outcomes and staging cleanup. Template listing uses Rust in both shells. See [Native patches](NATIVE_PATCHES.md#helper-protocol-in-rust-s8-2).
 
 - **D-NP-INDEX-ERROR** reports a pack-read failure directly in the launch UI.
 - **D-NP-SOURCE-PATH** assigns terminal contributions the path and priority of the final staged or substituted pack.
@@ -1549,7 +1549,7 @@ The last main-process services that had no Rust side moved to `whmm-backend`. Ev
 
 ## Pre-Tauri follow-ups after S24
 
-- Retire the TypeScript flow executor, v16 cache, and native patch planner and protocol with the addon-off path during Tauri migration. The ONNX Runtime library path still comes from Electron bundle resolution and `onnxruntime-node`.
+- The TypeScript launch executor, v16 cache, native patch planner and addon-off template protocol were retired in T6-R1. Manual TypeScript executor retirement is tracked separately in T6-R2.
 - Retire `sub.js` and the Node sidecar spawn with the addon-off path during the Tauri migration; the Steam call sites still use the child-process API that `forkSteamWorker` emulates. The live Steam smoke test (Windows and Linux) and the real game launch remain open.
 - Keep as TypeScript glue until the Tauri shell exists: `src/utility/updateTempDirs.ts`, the thin Electron adapters (`src/appControl/server.ts`, `launchOutcome.ts`) and the files shared with the renderer and CLI (`endpoint.ts`, `protocol.ts`, `modSelection.ts`, `rendererHandler.ts`, `dbRowCells.ts`). The headless CLI and MCP (`src/automation`) keep their own migration.
 - Preserve headless CLI and MCP cache adapters until their own migration. The versioned cache formats remain compatible with existing files. The S9 results and accepted startup tradeoffs are recorded in [BENCHMARKS.md](../native/BENCHMARKS.md#s9-cache-ownership).

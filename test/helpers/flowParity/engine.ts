@@ -3,9 +3,8 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { createMainCommands } from "../../../src/backend/main";
 import { getNativeBinding } from "../../../src/native/loader";
-import { runLaunchSection } from "./launchDriver";
 import { createFlowExecutionContext } from "../../../src/flowExecutionSupport";
-import { prepareFlow } from "../../../src/launchFlows";
+import { prepareFlow } from "../../../src/nodeGraph/flowPreparation";
 import { executeNodeGraph } from "../../../src/nodeGraphExecutor";
 import { resetCounterTracking } from "../../../src/nodeExecutor";
 import { flowsNative, modLoadOrderPaths, nativePatchPacks } from "../../../src/utility/flowsNative";
@@ -116,9 +115,7 @@ export const runFlowEngine = async (
       const mods = (
         input.environment.enabledMods ?? [...input.environment.modPacks, ...(input.environment.dataModPacks ?? [])]
       ).map((name) => ({ name, path: roots.modPath(name) }));
-      if (engine === "ts") {
-        launch = await runLaunchSection(input.launch, mods, roots, normalizer);
-      } else {
+      if (engine === "rust") {
         const commands = options.rustCommands ?? defaultRustFlowCommands;
         const request: RustRunLaunchRequest = {
           context: "launch",
@@ -163,6 +160,8 @@ export const runFlowEngine = async (
             }),
           ) as typeof launch.cache;
         }
+      } else {
+        throw new Error("Launch flow parity runs require the Rust engine");
       }
     } else if (engine === "ts") {
       runs = [];

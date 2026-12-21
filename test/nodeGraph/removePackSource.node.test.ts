@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { executeNodeAction } from "../../src/nodeExecutor";
 import { serializeNodeConfigForExecution } from "../../src/nodeGraphExecutor";
-import { prepareFlow, prepareNodeConfig } from "../../src/launchFlows";
+import { prepareFlow, prepareNodeConfig } from "../../src/nodeGraph/flowPreparation";
 
 vi.mock("../../src/native/zstd", () => ({
   decompress: vi.fn(async (input: Uint8Array) => input),

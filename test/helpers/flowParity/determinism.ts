@@ -36,7 +36,7 @@ export const PINNED_NONDETERMINISM = [
     what: "flowExecutionId from toISOString: renderer side; the harness fixes flowExecutionId in the graph instead",
   },
   {
-    where: "performance.now() in nodeGraphExecutor/launchFlows",
+    where: "performance.now() in nodeGraphExecutor and Rust flow preparation",
     what: "timing in logs only; never reaches a result, not pinned",
   },
 ] as const;

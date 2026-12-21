@@ -26,14 +26,13 @@ export interface FlowParityRun {
   flowSourcePackName?: string;
   /**
    * The run's `nodes` and `connections` are a raw flow with `{{option}}` placeholders. The TS engine prepares them with
-   * `launchFlows.prepareFlow` (what a launch does) before executing, and the observation carries the prepared graph.
+   * `nodeGraph/flowPreparation.prepareFlow` (the launch preparation contract) before executing, and the observation carries the prepared graph.
    * The Rust request carries the raw graph plus this block, so S7-1's `prepareFlow` port is compared too.
    */
   prepare?: FlowPrepareOptions;
   /**
-   * Start this run with a new `FlowExecutionContext`, as `executeFlowsForPack` does for every mod (today there is one
-   * context per mod, and Rust keeps that: this is not an accepted difference, audit B15). The first run always starts
-   * with a new context.
+   * Start this run with a new Rust flow context, as the launch host does for every mod (audit B15). The first run
+   * always starts with a new context.
    */
   freshContext?: boolean;
 }

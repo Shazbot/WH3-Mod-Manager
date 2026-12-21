@@ -13,7 +13,6 @@ import { buildAllFixtures } from "./helpers/flowParity/cases";
 import { PINNED_NONDETERMINISM } from "./helpers/flowParity/determinism";
 import { defaultRustFlowCommands, RustEngineMarkerError, runFlowEngine } from "./helpers/flowParity/engine";
 import {
-  buildRustObservation,
   findMismatch,
   fixtureFiles,
   hashFixtureFolder,
@@ -23,7 +22,6 @@ import {
   manifestOf,
   readFixtureFromDisk,
   readManifest,
-  writeFixtureFolder,
   type FlowGolden,
 } from "./helpers/flowParity/fixtures";
 import { type FlowParityFixture, type FlowParityObservation, type RustFlowCommands } from "./helpers/flowParity/types";
@@ -149,23 +147,6 @@ const fixtureNames = listFixtureNames();
  */
 const RUST_NOT_YET: ReadonlySet<string> = new Set(fixtureNames.filter((name) => !RUST_COVERED_FIXTURES.includes(name)));
 
-describe.skipIf(!isWritingGoldens())("flow parity: writing goldens (WHMM_WRITE_FLOW_GOLDENS=1)", () => {
-  it("regenerates every fixture file, golden and the manifest", async () => {
-    const fixtures = await buildAllFixtures();
-    const observations = new Map<string, FlowParityObservation>();
-    for (const fixture of fixtures) observations.set(fixture.name, await runFlowEngine("ts", fixture));
-    const files: Record<string, Buffer> = {};
-    for (const fixture of fixtures) {
-      const golden: FlowGolden = { engine: "ts", observation: observations.get(fixture.name)! };
-      const rustObservation = buildRustObservation(fixture, observations);
-      if (rustObservation) golden.rustObservation = rustObservation;
-      Object.assign(files, fixtureFiles(fixture, golden));
-    }
-    writeFixtureFolder(files);
-    expect(Object.keys(files).length).toBeGreaterThan(fixtures.length);
-  }, 300_000);
-});
-
 describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
   it("has fixtures committed (run with WHMM_WRITE_FLOW_GOLDENS=1 to create them)", () => {
     expect(fixtureNames.length).toBeGreaterThan(0);
@@ -190,7 +171,7 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
   }, 60_000);
 
   describe.each(fixtureNames)("%s", (name) => {
-    it("TS engine reproduces the golden", async () => {
+    it.skipIf(readFixtureFromDisk(name).fixture.input.launch)("TS engine reproduces the golden", async () => {
       const { fixture, golden } = readFixtureFromDisk(name);
       expect(golden, `${name}/golden.json is missing`).toBeDefined();
       const observation = await runFlowEngine("ts", fixture);
