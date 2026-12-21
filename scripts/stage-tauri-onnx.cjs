@@ -35,3 +35,5 @@ const stageResource = (sourcePath, relativeTarget) => {
 
 stageResource(path.join(root, "tools", "WH3AssetHost", "WH3AssetHost.exe"), path.join("WH3AssetHost", "WH3AssetHost.exe"));
 stageResource(path.join(root, "scripts", "out", "vanilla-pack-compression-by-extension.csv"), path.join("scripts", "out", "vanilla-pack-compression-by-extension.csv"));
+stageResource(path.join(root, "tools", "nativePatchHelper", "WH3NativePatchHelper.exe"), "WH3NativePatchHelper.exe");
+stageResource(path.join(root, "tools", "luaSocket", "WH3LuaSocketLate.dll"), path.join("luaSocket", "WH3LuaSocketLate.dll"));
