@@ -1,4 +1,4 @@
-// CDP driver for one Electron startGame call against a disposable configured fixture.
+// CDP driver for one Electron or Tauri startGame call against a disposable configured fixture.
 // Usage: node record-start-game.cjs <port> <fixture-game-root> <trace.json> [options.json]
 const fs = require("node:fs");
 const http = require("node:http");
@@ -21,7 +21,7 @@ const stagingAction = options.cancelStaging === true
     ? "skipWorkshopModOptimization"
     : null;
 const launchOptions = options.launchOptions || Object.fromEntries(
-  Object.entries(options).filter(([key]) => !["case", "captureMs", "mods", "provenance", "fakeGameRecordPath", "saveName", "cancelStaging", "skipOptimization", "concurrentLaunches"].includes(key)),
+  Object.entries(options).filter(([key]) => !["shell", "case", "captureMs", "mods", "provenance", "fakeGameRecordPath", "saveName", "cancelStaging", "skipOptimization", "concurrentLaunches"].includes(key)),
 );
 const getJson = (url) => new Promise((resolve, reject) => {
   http.get(url, (response) => {
@@ -102,8 +102,18 @@ async function main() {
       throw new Error(`mod ${mod.name || mod.path} resolves outside the disposable fixture`);
   }
   const pages = await getJson(`http://127.0.0.1:${port}/json`);
-  const page = pages.find((item) => item.type === "page" && /main_window/.test(item.url));
-  if (!page) throw new Error("Electron main_window CDP page not found");
+  const isTauri = options.shell === "tauri";
+  const page = pages.find((item) => {
+    if (item.type !== "page") return false;
+    let url;
+    try { url = new URL(item.url); } catch { return false; }
+    return url.pathname.includes("/main_window") && (isTauri
+      ? url.protocol === "http:" && url.hostname === "tauri.localhost"
+      : url.protocol === "file:" || (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname)));
+  });
+  if (!page) throw new Error(isTauri
+    ? "WHMM Tauri main_window CDP page not found at tauri.localhost"
+    : "Electron main_window CDP page not found at a file or localhost URL");
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
     socket.onopen = resolve;
@@ -133,6 +143,7 @@ async function main() {
     } }));
   });
   const setup = `(() => {
+    if (typeof window.api?.startGame !== "function") throw new Error("WHMM startGame API is unavailable");
     const events = [];
     const record = (name) => (_event, payload) => events.push({ name, payload });
     window.api.handleLog(record("handleLog"));

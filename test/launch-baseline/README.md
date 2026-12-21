@@ -80,6 +80,40 @@ argument, so staging cases can supply disposable fixture mods. Set the recorder
 option `cancelStaging: true` to cancel the first running staging event from
 the same renderer, using that event’s run ID.
 
+## Tauri driver
+
+The same driver can exercise a released Tauri build. Prepare a new disposable
+fixture as above, launch the release exe with its user-data override and a fresh
+WebView2 CDP port, then pass an options file containing `{"shell":"tauri"}`.
+The driver accepts only a `http://tauri.localhost/.../main_window` page and
+checks that the WHMM `window.api.startGame` function is installed before it
+reads configuration or launches. It still verifies that game, data, and
+Workshop content paths resolve to the fixture and records the fake game's
+argv, mod-list bytes, renderer events, and stable artifacts.
+
+In one PowerShell window, start the released app with the isolated paths:
+
+```powershell
+$env:WHMM_USER_DATA = 'K:\projects\whmm-rust-backend\.codex-t6-reference\disposable\userdata'
+$env:WHMM_FAKE_GAME_RECORD = 'K:\projects\whmm-rust-backend\.codex-t6-reference\disposable\fake-game.json'
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--remote-debugging-port=32178'
+Start-Process -FilePath 'K:\path\to\released\wh3mm.exe'
+```
+
+In another window, run the recorder with a disposable options file containing
+`{"shell":"tauri"}` (and optionally the same launch options as Electron):
+
+```powershell
+node test/launch-baseline/record-start-game.cjs 32178 `
+  K:\projects\whmm-rust-backend\.codex-t6-reference\disposable\game `
+  K:\projects\whmm-rust-backend\.codex-t6-reference\disposable\traces\tauri-plain.json `
+  K:\projects\whmm-rust-backend\.codex-t6-reference\tauri-options.json
+```
+
+Use a new port, fixture, user-data folder, fake-game record, and trace for each
+run. The Tauri driver intentionally does not select a page by title or connect
+to non-WHMM origins.
+
 For an app-control launch/outcome trace, use the same-connection named-pipe
 client. It checks that the current-user pipe server PID is the unique Electron
 main process matching the supplied private runtime, remote-debugging port, and
@@ -94,6 +128,23 @@ powershell.exe -NoProfile -File test/launch-baseline/record-control-pipe.ps1 `
   -RuntimeRoot K:\projects\whmm-rust-backend\.codex-t6-reference\electron-dist `
   -Port 32177 `
   -OutputPath K:\projects\whmm-rust-backend\.codex-t6-reference\run-plain-verified\control-pipe-response.json
+```
+
+For a Tauri release, start the exact release executable with the disposable
+`WHMM_USER_DATA`, `WHMM_FAKE_GAME_RECORD`, and stop-file environment; retain
+the PID returned by `Start-Process -PassThru`. Pass that PID and executable
+path with `-TauriProcessId` and `-TauriExe`. The script verifies the exact app
+PID and executable, fixture config and known fake-game hash, and connected pipe
+server PID. It refuses a launch while any game process exists.
+`-RestartFixture` sends a restart request only when exactly one running
+`Warhammer3.exe` resolves to the fixture fake executable.
+
+```powershell
+powershell.exe -NoProfile -File test/launch-baseline/record-control-pipe.ps1 `
+  -FixtureRoot K:\projects\whmm-rust-backend\.codex-t6-reference\acceptance-t6d-resume `
+  -TauriExe K:\projects\whmm-rust-backend\native\target\release\wh3mm.exe `
+  -TauriProcessId 12536 `
+  -OutputPath K:\projects\whmm-rust-backend\.codex-t6-reference\acceptance-t6d-resume\control-pipe-plain.json
 ```
 
 For Linux launch-plan probes, `fake-launcher.sh` is a no-op stand-in for
@@ -179,6 +230,48 @@ exit 37, and unwritable mod lists. The three failure responses returned
 `LAUNCH_FAILED`. Both failures after staging removed the staged files. `addonDisabledStartup` records the reference's failure to
 answer the folder/config handshake with `WHMM_NATIVE=off`. The recorder refused
 to send a launch.
+
+## Tauri release acceptance (2026-12-21)
+
+The isolated release run used `native/target/release/wh3mm.exe` (82,818,112
+bytes, built at 20:40:17 local time) and the disposable fixture
+`.codex-t6-reference/acceptance-t6d-resume`. The fake game executable matched
+`native/target/debug/examples/fake_game.exe` at SHA-256
+`c569cdb2ed0be5d5241202073924227da3861ed31b8209dd7c95fb68ba7eb9c3`.
+`tauri-plain.trace.json` recorded `used_mods.txt;`, the fixture game directory,
+and an empty `used_mods.txt` (0 bytes).
+
+`tauri-staging.trace.json` copied the 291-byte fixture mod to
+`game/whmm_copied_mods/t6-fixture.pack`, wrote a 141-byte `used_mods.txt`,
+completed staging, and launched the fake game. The second run,
+`tauri-staging-relaunch.trace.json`, reported `Using cached t6-fixture.pack`,
+zero changed entries, and launched the fake game with the same 141-byte mod
+list. The staged pack and manifest hashes were unchanged across the two runs.
+The isolated Tauri process was closed gracefully and its CDP listener exited.
+
+The recorder had to run with Windows Node: WSL Node received `ECONNREFUSED`
+for `127.0.0.1:32178` even though Windows PowerShell confirmed the Tauri CDP
+listener. The guarded named-pipe recorder also captured
+`control-pipe-plain-held.json` with `started: true` and `restarted: false`, then
+`control-pipe-restart-confirmed.json` with `started: true` and
+`restarted: true`. For the restart probe, the fake game inherited a fixture
+stop-file path and a 30-second limit. The recorder first verified that exactly
+one running `Warhammer3.exe` resolved to the fixture and matched the known
+fake-game hash, then verified the pipe server PID against the exact Tauri PID.
+The replacement fake game was stopped by writing that fixture stop file; the
+Tauri process was closed gracefully and its listener exited.
+
+The Windows release build and isolated Tauri smoke check passed. The smoke check
+verified renderer mount, a backend event round trip, and the standalone ONNX flow.
+Windows type checking, dependency checks, and 75 targeted Vitest tests passed.
+The dependency check reported two existing orphan warnings. The Linux backend
+suite with two test threads passed 1,022 tests, ignored one, and failed the same
+43 tests as the recorded T6a4 baseline. Backend Clippy completed with warnings.
+
+The Tauri runs cover the plain renderer launch, Workshop copy and reuse, and
+app-control launch and restart. Additional Tauri trace cases and the real-game
+matrix are still open. The 429 frozen native-patch fixtures remain available
+without an active Rust golden harness.
 
 ## Native-patch launch with an inert helper
 

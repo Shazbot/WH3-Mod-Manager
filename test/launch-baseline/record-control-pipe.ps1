@@ -1,7 +1,10 @@
 param(
   [Parameter(Mandatory = $true)][string]$FixtureRoot,
-  [Parameter(Mandatory = $true)][string]$RuntimeRoot,
-  [Parameter(Mandatory = $true)][int]$Port,
+  [string]$RuntimeRoot,
+  [int]$Port,
+  [string]$TauriExe,
+  [int]$TauriProcessId,
+  [switch]$RestartFixture,
   [string]$OutputPath
 )
 $ErrorActionPreference = 'Stop'
@@ -41,17 +44,12 @@ function Test-Contained([string]$Base, [string]$Candidate) {
 $repoRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $referenceRoot = Get-FinalPath (Join-Path $repoRoot '.codex-t6-reference')
 $fixtureFinal = Get-FinalPath $FixtureRoot
-$runtimeFinal = Get-FinalPath $RuntimeRoot
 if (-not (Test-Contained $referenceRoot $fixtureFinal)) {
   throw 'Fixture root resolves outside .codex-t6-reference'
-}
-if (-not (Test-Contained $referenceRoot $runtimeFinal)) {
-  throw 'Electron runtime resolves outside .codex-t6-reference'
 }
 
 $gameRoot = Join-Path $fixtureFinal 'game'
 $userData = Join-Path $fixtureFinal 'userdata'
-$expectedExe = Get-FinalPath (Join-Path $runtimeFinal 'electron.exe')
 $configPath = Join-Path $userData 'config.json'
 $config = Get-Content -LiteralPath $configPath -Raw | ConvertFrom-Json
 if ($config.currentGame -ne 'wh3' -or (Get-FinalPath $config.gameFolderPaths.wh3.gamePath) -ne (Get-FinalPath $gameRoot)) {
@@ -61,17 +59,55 @@ if ((Get-FinalPath $config.gameFolderPaths.wh3.dataFolder) -ne (Get-FinalPath (J
     (Get-FinalPath $config.gameFolderPaths.wh3.contentFolder) -ne (Get-FinalPath (Join-Path $fixtureFinal 'workshop\content'))) {
   throw 'Fixture data/content folders no longer point inside the disposable root'
 }
-if (Get-Process Warhammer3 -ErrorAction SilentlyContinue) { throw 'A game process is already running' }
+$fixtureGameExe = Get-FinalPath (Join-Path $gameRoot 'Warhammer3.exe')
+$knownFakeExe = Get-FinalPath (Join-Path $repoRoot 'native\target\debug\examples\fake_game.exe')
+if ((Get-FileHash -LiteralPath $fixtureGameExe -Algorithm SHA256).Hash -ne
+    (Get-FileHash -LiteralPath $knownFakeExe -Algorithm SHA256).Hash) {
+  throw 'Fixture game executable does not match the known fake_game artifact'
+}
 
-$userDataArg = [regex]::Escape($userData)
-$portArg = [regex]::Escape("$Port")
-$ownedElectron = @(Get-CimInstance Win32_Process -Filter "Name='electron.exe'" | Where-Object {
-  $_.ExecutablePath -and (Get-FinalPath $_.ExecutablePath) -eq $expectedExe -and
-  $_.CommandLine -match "--remote-debugging-port=$portArg(?:\s|$)" -and
-  $_.CommandLine -match "--user-data-dir=`"?$userDataArg(?:`"|\s|$)" -and
-  $_.CommandLine -notmatch '--type='
-})
-if ($ownedElectron.Count -ne 1) { throw 'Could not identify exactly one owned Electron main process for this fixture, runtime and port' }
+if ($TauriProcessId -gt 0) {
+  if (-not $TauriExe) { throw '-TauriExe is required with -TauriProcessId' }
+  $expectedExe = Get-FinalPath $TauriExe
+  if (-not (Test-Contained $repoRoot $expectedExe)) { throw 'Tauri executable must resolve inside this repository' }
+  $appProcess = Get-CimInstance Win32_Process -Filter "ProcessId=$TauriProcessId"
+  if (-not $appProcess -or -not $appProcess.ExecutablePath -or (Get-FinalPath $appProcess.ExecutablePath) -ne $expectedExe) {
+    throw 'The supplied Tauri process ID does not match the exact release executable'
+  }
+  $ownedAppId = [uint32]$TauriProcessId
+} else {
+  if (-not $RuntimeRoot -or $Port -lt 1 -or $Port -gt 65535) { throw 'Electron mode requires -RuntimeRoot and a valid -Port' }
+  $runtimeFinal = Get-FinalPath $RuntimeRoot
+  if (-not (Test-Contained $referenceRoot $runtimeFinal)) {
+    throw 'Electron runtime resolves outside .codex-t6-reference'
+  }
+  $expectedExe = Get-FinalPath (Join-Path $runtimeFinal 'electron.exe')
+}
+$configPath = Join-Path $userData 'config.json'
+if ($TauriProcessId -gt 0) {
+  $ownedAppId = [uint32]$TauriProcessId
+} else {
+  $userDataArg = [regex]::Escape($userData)
+  $portArg = [regex]::Escape("$Port")
+  $ownedElectron = @(Get-CimInstance Win32_Process -Filter "Name='electron.exe'" | Where-Object {
+    $_.ExecutablePath -and (Get-FinalPath $_.ExecutablePath) -eq $expectedExe -and
+    $_.CommandLine -match "--remote-debugging-port=$portArg(?:\s|$)" -and
+    $_.CommandLine -match "--user-data-dir=`"?$userDataArg(?:`"|\s|$)" -and
+    $_.CommandLine -notmatch '--type='
+  })
+  if ($ownedElectron.Count -ne 1) { throw 'Could not identify exactly one owned Electron main process for this fixture, runtime and port' }
+  $ownedAppId = [uint32]$ownedElectron[0].ProcessId
+}
+
+$gameProcesses = @(Get-CimInstance Win32_Process -Filter "Name='Warhammer3.exe'")
+if ($RestartFixture) {
+  if ($gameProcesses.Count -ne 1 -or -not $gameProcesses[0].ExecutablePath -or
+      (Get-FinalPath $gameProcesses[0].ExecutablePath) -ne $fixtureGameExe) {
+    throw 'Fixture restart requires exactly one running game process from this fixture executable'
+  }
+} elseif ($gameProcesses.Count -ne 0) {
+  throw 'A game process is already running; refusing to send a launch'
+}
 
 $resolvedOutput = if ($OutputPath) { [IO.Path]::GetFullPath($OutputPath) } else { Join-Path $fixtureFinal 'control-pipe-response.json' }
 $outputParent = Get-FinalPath (Split-Path -Parent $resolvedOutput)
@@ -95,11 +131,13 @@ try {
   $pipe.Connect(3000)
   [uint32]$serverId = 0
   if (-not [WhmmFixturePipe]::GetNamedPipeServerProcessId($pipe.SafePipeHandle, [ref]$serverId) -or
-      $serverId -ne $ownedElectron[0].ProcessId) {
-    throw 'The connected control pipe is not served by this fixture Electron process'
+      $serverId -ne $ownedAppId) {
+    throw 'The connected control pipe is not served by the verified fixture app process'
   }
   $requestId = "t6-baseline-$([guid]::NewGuid().ToString('N'))"
-  $request = @{ v = 1; id = $requestId; method = 'launch'; params = @{ game = 'wh3'; temporary = $true; only = @(); launchTimeoutSeconds = 20 } } | ConvertTo-Json -Compress -Depth 8
+  $launchParams = @{ game = 'wh3'; temporary = $true; only = @(); launchTimeoutSeconds = 20 }
+  if ($RestartFixture) { $launchParams.restart = $true }
+  $request = @{ v = 1; id = $requestId; method = 'launch'; params = $launchParams } | ConvertTo-Json -Compress -Depth 8
   $writer = [IO.StreamWriter]::new($pipe, [Text.UTF8Encoding]::new($false), 1024, $true)
   $reader = [IO.StreamReader]::new($pipe, [Text.UTF8Encoding]::new($false), $false, 1024, $true)
   $writer.NewLine = [string][char]10
