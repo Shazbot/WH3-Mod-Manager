@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-skip-workshop-optimization"
+description = "Enables the app_skip_workshop_optimization command without any pre-configured scope."
+commands.allow = ["app_skip_workshop_optimization"]
+
+[[permission]]
+identifier = "deny-app-skip-workshop-optimization"
+description = "Denies the app_skip_workshop_optimization command without any pre-configured scope."
+commands.deny = ["app_skip_workshop_optimization"]

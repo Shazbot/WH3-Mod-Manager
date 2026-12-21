@@ -25,3 +25,13 @@ const exeDir = path.join(target, profile);
 
 fs.mkdirSync(exeDir, { recursive: true });
 fs.copyFileSync(source, path.join(exeDir, runtimeName));
+
+const stageResource = (sourcePath, relativeTarget) => {
+  if (!fs.existsSync(sourcePath)) return;
+  const targetPath = path.join(exeDir, "resources", relativeTarget);
+  fs.mkdirSync(path.dirname(targetPath), { recursive: true });
+  fs.copyFileSync(sourcePath, targetPath);
+};
+
+stageResource(path.join(root, "tools", "WH3AssetHost", "WH3AssetHost.exe"), path.join("WH3AssetHost", "WH3AssetHost.exe"));
+stageResource(path.join(root, "scripts", "out", "vanilla-pack-compression-by-extension.csv"), path.join("scripts", "out", "vanilla-pack-compression-by-extension.csv"));

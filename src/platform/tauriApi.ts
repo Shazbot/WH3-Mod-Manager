@@ -37,6 +37,7 @@ import type { CompressionAnalysisProgress, CompressionAnalysisResult, Compressio
 import { orderFlowPackCatalog } from "../nodeGraph/flowPackOperations";
 import { resolveLoadOrderRules } from "../loadOrderRules";
 import { sortByNameAndLoadOrder } from "../modSortingHelpers";
+import { dependencyRelatedMods } from "../workshopModOptimizer/dependencyPacks";
 
 /** Stands in for the `IpcRendererEvent` first argument of Electron callbacks (renderers never read it). */
 export const placeholderIpcEvent = Object.freeze({}) as never;
@@ -184,6 +185,27 @@ export interface TauriAppCommands extends Pick<
   | "appGetDefaultTableVersions"
   | "appGetSchemaDbVersions"
   | "appWriteTextFiles"
+  | "appStartGame"
+  | "appTerminateGame"
+  | "appCancelLaunch"
+  | "appCancelWorkshopStaging"
+  | "appSkipWorkshopOptimization"
+  | "appGetWorkshopStagingInfo"
+  | "appClearWorkshopStaging"
+  | "appSetEnabledMods"
+  | "appWorkshopOptimizerUpdate"
+  | "appWorkshopOptimizerStatus"
+  | "appWorkshopOptimizerCancel"
+  | "appWorkshopOptimizerRunNow"
+  | "appWorkshopOptimizerStop"
+  | "appWorkshopOptimizerCacheInfo"
+  | "appWorkshopOptimizerReport"
+  | "appWorkshopOptimizerReportPath"
+  | "appWorkshopOptimizerClearCache"
+  | "appVisualCheckStart"
+  | "appVisualCheckCancel"
+  | "appVisualCheckState"
+  | "appVisualCheckReportText"
 > {
   appSendApiExists(): Promise<unknown>;
   appOpenPath(path: string, reveal: boolean): Promise<unknown>;
@@ -429,6 +451,12 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       return ipcRendererStub;
     };
   };
+  const subscribeBackendEvent = (member: string, eventName: string, callback: (payload: string) => void) => {
+    const off = deps.subscribeBackendEvents((name, payload) => {
+      if (name === eventName) callback(payload);
+    });
+    return () => { off(); return ipcRendererStub; };
+  };
   /** What the renderer's `ConfigSavePayload` sends Rust: the settings and the mod lists it keeps as `allMods`/`enabledMods`. */
   const settingsJson = (payload: ConfigSavePayload) =>
     JSON.stringify({ currentGame: payload.currentGame, config: payload.config, mods: payload.mods });
@@ -479,6 +507,116 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
 
   const implemented: ImplementedMembers = {
     ...(channelMembers as ImplementedMembers),
+    startGame: (...args: Parameters<WhmmApi["startGame"]>) => {
+      const [mods, _areModsInOrder, options, saveName] = args;
+      const staged = options?.workshopModStagingMode === "copy" || options?.workshopModStagingMode === "symlink";
+      const runId = staged ? (globalThis.crypto?.randomUUID?.() ?? `tauri-${Date.now()}-${Math.random().toString(16).slice(2)}`) : undefined;
+      afterListeners("startGame", (commands) => commands.appStartGame(JSON.stringify({
+        mods,
+        options,
+        saveName,
+        runId,
+        senderId: "tauri-main",
+        externalStagingRun: false,
+        utcOffsetMinutes: -new Date().getTimezoneOffset(),
+      })));
+      return runId;
+    },
+    terminateGame: send("terminateGame", (commands) => commands.appTerminateGame()),
+    getWorkshopModStagingInfo: invoke("getWorkshopModStagingInfo", async (commands) =>
+      await parseMember(() => commands.appGetWorkshopStagingInfo()) as Awaited<ReturnType<WhmmApi["getWorkshopModStagingInfo"]>>,
+    ),
+    clearWorkshopModStaging: invoke("clearWorkshopModStaging", async (commands) => {
+      try { await commands.appClearWorkshopStaging(); return { success: true }; }
+      catch (error) { return { success: false, error: String(error) }; }
+    }),
+    cancelWorkshopModStaging: send("cancelWorkshopModStaging", (commands, runId?: string) =>
+      commands.appCancelWorkshopStaging(JSON.stringify({ runId, senderId: "tauri-main" })),
+    ),
+    skipWorkshopModOptimization: send("skipWorkshopModOptimization", (commands, runId?: string) =>
+      commands.appSkipWorkshopOptimization(JSON.stringify({ runId, senderId: "tauri-main" })),
+    ),
+    getWorkshopOptimizerCacheInfo: invoke("getWorkshopOptimizerCacheInfo", async (commands) =>
+      await parseMember(() => commands.appWorkshopOptimizerCacheInfo()) as Awaited<ReturnType<WhmmApi["getWorkshopOptimizerCacheInfo"]>>,
+    ),
+    updateWorkshopOptimizerBackground: send("updateWorkshopOptimizerBackground", async (commands, enabledMods, settings) => {
+      await commands.appSetEnabledMods(JSON.stringify(enabledMods));
+      return commands.appWorkshopOptimizerUpdate(
+        JSON.stringify(settings.optimizerOptions),
+        settings.compressRigidModels,
+        settings.optimize,
+        settings.workshopModStagingMode,
+      );
+    }),
+    getWorkshopOptimizerBackgroundStatus: invoke("getWorkshopOptimizerBackgroundStatus", async (commands) => {
+      const result = await commands.appWorkshopOptimizerStatus() as { status?: Awaited<ReturnType<WhmmApi["getWorkshopOptimizerBackgroundStatus"]>> };
+      return result.status;
+    }),
+    cancelWorkshopOptimizerBackground: send("cancelWorkshopOptimizerBackground", (commands) => commands.appWorkshopOptimizerCancel()),
+    runWorkshopOptimizerBackgroundNow: send("runWorkshopOptimizerBackgroundNow", (commands) => commands.appWorkshopOptimizerRunNow()),
+    onWorkshopOptimizerBackgroundStatus: (callback) => subscribeBackendEvent("onWorkshopOptimizerBackgroundStatus", "workshop_optimizer_background_status", (payload) => {
+      callback(placeholderIpcEvent, JSON.parse(payload));
+    }),
+    onWorkshopOptimizerLastRun: (callback) => subscribeChannel("onWorkshopOptimizerLastRun", "workshopOptimizerLastRun", (payload) => callback(placeholderIpcEvent, String(payload))),
+    clearWorkshopOptimizerCache: invoke("clearWorkshopOptimizerCache", async (commands, options?: { stopBackground?: boolean }) =>
+      await parseMember(() => commands.appWorkshopOptimizerClearCache(Boolean(options?.stopBackground))) as Awaited<ReturnType<WhmmApi["clearWorkshopOptimizerCache"]>>,
+    ),
+    getWorkshopOptimizerRunReport: invoke("getWorkshopOptimizerRunReport", async (commands) => {
+      const report = await commands.appWorkshopOptimizerReport();
+      return report ? JSON.parse(report) as Awaited<ReturnType<WhmmApi["getWorkshopOptimizerRunReport"]>> : undefined;
+    }),
+    onWorkshopOptimizerRunReport: (callback) => subscribeBackendEvent("onWorkshopOptimizerRunReport", "workshop_optimizer_run_report", (event) => {
+      const payload = JSON.parse(event) as { reportJson?: string };
+      if (payload.reportJson) callback(placeholderIpcEvent, JSON.parse(payload.reportJson));
+    }),
+    startVisualAssetCheck: invoke("startVisualAssetCheck", async (commands, mod, enabledMods) => {
+      const ordered = sortByNameAndLoadOrder((enabledMods ?? []).filter((item) => /\.pack$/i.test(item.path)));
+      const dependencyPaths = dependencyRelatedMods(mod, ordered).map((item) => item.path);
+      const result = await commands.appVisualCheckStart(mod.name, mod.path, JSON.stringify(dependencyPaths));
+      const validCodes = new Set(["BUSY", "NOT_A_PACK", "NO_GAME", "HOST_MISSING"]);
+      return { success: result.success, ...(result.code && validCodes.has(result.code) ? { code: result.code as "BUSY" | "NOT_A_PACK" | "NO_GAME" | "HOST_MISSING" } : {}) };
+    }),
+    cancelVisualAssetCheck: send("cancelVisualAssetCheck", (commands) => commands.appVisualCheckCancel()),
+    getVisualAssetCheckState: invoke("getVisualAssetCheckState", async (commands) =>
+      (await commands.appVisualCheckState()).state as Awaited<ReturnType<WhmmApi["getVisualAssetCheckState"]>>,
+    ),
+    onVisualAssetCheckState: (callback) => subscribeBackendEvent("onVisualAssetCheckState", "visual_asset_check_state", (event) => {
+      const payload = JSON.parse(event) as { state: Awaited<ReturnType<WhmmApi["getVisualAssetCheckState"]>> };
+      callback(placeholderIpcEvent, payload.state);
+    }),
+    onWorkshopModStagingProgress: (callback) => subscribeChannel("onWorkshopModStagingProgress", "workshopModStagingProgress", (payload) => callback(placeholderIpcEvent, payload as Parameters<Parameters<WhmmApi["onWorkshopModStagingProgress"]>[0]>[1])),
+    openWorkshopOptimizerReport: invoke("openWorkshopOptimizerReport", async (commands, modName: string) => {
+      try {
+        const path = await commands.appWorkshopOptimizerReportPath(modName);
+        if (!path) return { success: false, error: "The report file no longer exists." };
+        await commands.appOpenPath(path, false);
+        return { success: true };
+      } catch (error) { return { success: false, error: String(error) }; }
+    }),
+    openVisualAssetCheckReport: invoke("openVisualAssetCheckReport", async (commands) => {
+      try {
+        const state = (await commands.appVisualCheckState()).state as { state: string; report?: { reportPath?: string } };
+        if (state.state !== "done" || !state.report?.reportPath) return { success: false, error: "The report file no longer exists." };
+        await commands.appOpenPath(state.report.reportPath, false);
+        return { success: true };
+      } catch (error) { return { success: false, error: String(error) }; }
+    }),
+    showVisualAssetCheckReportInFolder: invoke("showVisualAssetCheckReportInFolder", async (commands) => {
+      try {
+        const state = (await commands.appVisualCheckState()).state as { state: string; report?: { reportPath?: string } };
+        if (state.state !== "done" || !state.report?.reportPath) return { success: false, error: "The report file no longer exists." };
+        await commands.appOpenPath(state.report.reportPath, true);
+        return { success: true };
+      } catch (error) { return { success: false, error: String(error) }; }
+    }),
+    saveVisualAssetCheckReport: invoke("saveVisualAssetCheckReport", async (commands) => {
+      try {
+        const reportText = await commands.appVisualCheckReportText();
+        if (!reportText) return { success: false, error: "The report file no longer exists." };
+        const result = await commands.appExportCompatReport(reportText, "visual-asset-check.txt");
+        return result;
+      } catch (error) { return { success: false, error: String(error) }; }
+    }),
     viewerIsReady: send("viewerIsReady", (commands) => commands.appViewerReady()),
     requestOpenModInViewer: send("requestOpenModInViewer", (commands, path: string) => commands.appRequestOpenViewer(path)),
     viewerClosedPack: send("viewerClosedPack", (commands, path: string) => commands.appViewerClosePack(path)),

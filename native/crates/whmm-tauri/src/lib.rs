@@ -7,6 +7,7 @@ pub mod sink;
 pub mod user_data;
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
@@ -17,8 +18,11 @@ use sink::TauriEventSink;
 /// The page number the main webview reports to the app control host (it has one main webview).
 pub const MAIN_PAGE_SOURCE: u64 = 1;
 
-/// What `game launch` and `game relaunch` answer until the Tauri build can start the game (T6).
-pub const LAUNCH_UNAVAILABLE: &str = "Launching the game is not available in the Tauri build yet.";
+#[derive(Default)]
+struct ExitState {
+    pending: AtomicBool,
+    allowed: AtomicBool,
+}
 
 /// The running control server: stopped on quit (the Unix socket is removed before the process ends).
 #[derive(Default)]
@@ -136,6 +140,27 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_manual_flow_pack,
             commands::app_execute_manual_flow,
             commands::app_inspect_manual_flow_onnx,
+            commands::app_start_game,
+            commands::app_terminate_game,
+            commands::app_cancel_launch,
+            commands::app_cancel_workshop_staging,
+            commands::app_skip_workshop_optimization,
+            commands::app_get_workshop_staging_info,
+            commands::app_clear_workshop_staging,
+            commands::app_set_enabled_mods,
+            commands::app_workshop_optimizer_update,
+            commands::app_workshop_optimizer_status,
+            commands::app_workshop_optimizer_cancel,
+            commands::app_workshop_optimizer_run_now,
+            commands::app_workshop_optimizer_stop,
+            commands::app_workshop_optimizer_cache_info,
+            commands::app_workshop_optimizer_report,
+            commands::app_workshop_optimizer_report_path,
+            commands::app_workshop_optimizer_clear_cache,
+            commands::app_visual_check_start,
+            commands::app_visual_check_cancel,
+            commands::app_visual_check_state,
+            commands::app_visual_check_report_text,
             commands::app_get_default_table_versions,
             commands::app_get_schema_db_versions,
             commands::app_write_text_files,
@@ -326,9 +351,7 @@ pub fn run() {
 
             // The CLI and MCP control pipe. A second instance never gets here: the single-instance plugin ends it first,
             // so only the first instance serves and keeps answering.
-            backend
-                .app()
-                .set_game_launch_unsupported(LAUNCH_UNAVAILABLE);
+            app.manage(ExitState::default());
             let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
             let serving = backend.clone();
             let task = tauri::async_runtime::spawn(async move {
@@ -408,7 +431,22 @@ pub fn run() {
                     }
                 }
                 // Quit: the control server stops first (it removes the Unix socket); `Exit` waits for it.
-                if let tauri::RunEvent::ExitRequested { .. } = event {
+                if let tauri::RunEvent::ExitRequested { api, .. } = &event {
+                    let Some(exit) = app.try_state::<ExitState>() else { return };
+                    if exit.allowed.swap(false, Ordering::SeqCst) { return; }
+                    api.prevent_exit();
+                    if exit.pending.swap(true, Ordering::SeqCst) { return; }
+                    let handle = app.clone();
+                    let backend = app.try_state::<whmm_backend::Backend>().map(|backend| backend.inner().clone());
+                    tauri::async_runtime::spawn(async move {
+                        if let Some(backend) = backend {
+                            backend.cancel_launch_and_wait(std::time::Duration::from_secs(5)).await;
+                        }
+                        if let Some(exit) = handle.try_state::<ExitState>() {
+                            exit.allowed.store(true, Ordering::SeqCst);
+                        }
+                        handle.exit(0);
+                    });
                     if let Some(backend) = app.try_state::<whmm_backend::Backend>() {
                         backend.app().cancel_esf_requests();
                     }

@@ -98,7 +98,7 @@ pub struct VisualCheckReport {
     host_version: Option<String>,
     summary: VisualCheckSummary,
     findings: Vec<VisualCheckFinding>,
-    report_path: String,
+    pub report_path: String,
     vmd_count: f64,
     ws_model_count: f64,
     rigid_count: f64,

@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use serde::{Deserialize, Serialize};
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use whmm_backend::Backend;
@@ -812,6 +812,209 @@ pub async fn app_execute_manual_flow(backend: Backends<'_>, request_json: String
 pub async fn app_inspect_manual_flow_onnx(backend: Backends<'_>, request_json: String) -> MemberAnswer {
     backend.app().inspect_manual_flow_onnx(&request_json, staged_onnx_runtime()).await
         .map(member_answer).map_err(|error| error.message)
+}
+
+fn parse_request<T: DeserializeOwned>(request_json: &str) -> Result<T, String> {
+    serde_json::from_str(request_json).map_err(|error| error.to_string())
+}
+
+/// Start the shared launch orchestrator. The shim returns its run ID immediately; this command owns the rest of the run.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_start_game(backend: Backends<'_>, request_json: String) -> MemberAnswer {
+    backend.app().start_game(&request_json).await.map(member_answer).map_err(|error| error.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_terminate_game(backend: Backends<'_>) -> Result<(), String> {
+    backend.app().terminate_game().await.map_err(|error| error.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_cancel_workshop_staging(backend: Backends<'_>, request_json: String) -> Result<(), String> {
+    backend.app().cancel_workshop_staging(&request_json);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_skip_workshop_optimization(backend: Backends<'_>, request_json: String) -> Result<(), String> {
+    backend.app().skip_workshop_optimization(&request_json);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_workshop_staging_info(backend: Backends<'_>) -> MemberAnswer {
+    serde_json::to_string(&backend.app().workshop_staging_cleanup_info()).map(member_answer).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_clear_workshop_staging(backend: Backends<'_>) -> Result<(), String> {
+    backend.app().clear_workshop_staging_cleanup();
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_cancel_launch(backend: Backends<'_>) -> Result<(), String> {
+    backend.cancel_launch();
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_set_enabled_mods(backend: Backends<'_>, mods_json: String) -> Result<(), String> {
+    backend.app().set_enabled_mods(&mods_json).map_err(|error| error.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_optimizer_update(
+    backend: Backends<'_>,
+    options_json: String,
+    compress_rigid_models: bool,
+    optimize: bool,
+    workshop_mod_staging_mode: String,
+) -> Result<(), String> {
+    if !optimize || backend.app().current_game_name() != "wh3" || workshop_mod_staging_mode != "copy" {
+        return backend.app().workshop_optimizer_background_disable().await.map_err(|error| error.message);
+    }
+    use whmm_backend::workshop_optimizer::background::scheduler::{ContextArgs, UpdateArgs};
+    use whmm_backend::workshop_optimizer::host_lines::WorkshopOptimizerOptions;
+    use whmm_backend::workshop_optimizer::optimizer::WorkshopOptimizerOpenArgs;
+    let options: WorkshopOptimizerOptions = parse_request(&options_json)?;
+    let open_args = WorkshopOptimizerOpenArgs {
+        handle_id: String::new(), game_folder_units: Vec::new(), cache_root_units: None,
+        data_folder_units: Vec::new(), host_exe_units: Vec::new(), schema_path_units: None,
+        user_data_units: Vec::new(), game: String::new(), vanilla_pack_names: Vec::new(),
+        wvfc_generation: 0, options, compress_rigid_models, low_priority: true, parent_pid: None,
+        load_order: Vec::new(),
+    };
+    backend.app().workshop_optimizer_background_context(ContextArgs { open_args, data_pack_names: Vec::new() }).await
+        .map_err(|error| error.message)?;
+    backend.app().workshop_optimizer_background_update(UpdateArgs { mods: None }).await
+        .map_err(|error| error.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_optimizer_status(backend: Backends<'_>) -> Result<whmm_backend::workshop_optimizer::background::scheduler::StatusResult, String> {
+    backend.app().workshop_optimizer_background_status().await.map_err(|error| error.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_optimizer_cancel(backend: Backends<'_>) -> Result<(), String> {
+    backend.app().workshop_optimizer_background_cancel().await.map_err(|error| error.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_optimizer_run_now(backend: Backends<'_>) -> Result<whmm_backend::workshop_optimizer::background::scheduler::RunResult, String> {
+    backend.app().workshop_optimizer_background_run_now(whmm_backend::workshop_optimizer::background::scheduler::RunArgs { foreground: false }).await
+        .map_err(|error| error.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_optimizer_stop(backend: Backends<'_>) -> Result<(), String> {
+    backend.app().workshop_optimizer_background_stop().await.map_err(|error| error.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_optimizer_cache_info(backend: Backends<'_>) -> MemberAnswer {
+    let Some(game_path) = backend.app().current_game_folder_path() else {
+        return Ok(member_answer(r#"{"success":true,"size":0,"entryCount":0,"hasContents":false}"#.into()));
+    };
+    let args = serde_json::json!({"gameFolderUnits": game_path.encode_utf16().collect::<Vec<_>>(), "cacheRootUnits": null}).to_string();
+    let result = backend.call("workshop_optimizer_cache_info", &args, None).await.map_err(|error| error.message)?;
+    let mut result: serde_json::Value = serde_json::from_str(&result).map_err(|error| error.to_string())?;
+    if let Some(object) = result.as_object_mut() {
+        if let Some(last_run) = backend.app().last_optimizer_run_text() {
+            object.insert("lastRun".into(), serde_json::Value::String(last_run));
+        }
+    }
+    Ok(member_answer(result.to_string()))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_optimizer_report(backend: Backends<'_>) -> Result<Option<String>, String> {
+    let user_data = backend.app().user_data_dir().unwrap_or_default();
+    let args = serde_json::json!({"userDataDir": user_data}).to_string();
+    backend.call("workshop_optimizer_run_report_load", &args, None).await
+        .map_err(|error| error.message).and_then(|json| serde_json::from_str(&json).map_err(|error| error.to_string()))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_optimizer_report_path(backend: Backends<'_>, mod_name: String) -> Result<Option<String>, String> {
+    let Some(game_path) = backend.app().current_game_folder_path() else { return Ok(None) };
+    let name = std::path::Path::new(&mod_name).file_name().and_then(|name| name.to_str()).unwrap_or_default();
+    let path = std::path::Path::new(&game_path).join("whmm_optimized_mods").join("reports").join(format!("{name}.report.txt"));
+    Ok(path.is_file().then(|| path.to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_workshop_optimizer_clear_cache(backend: Backends<'_>, stop_background: bool) -> MemberAnswer {
+    if stop_background {
+        let _ = backend.app().workshop_optimizer_background_stop().await;
+    }
+    let active_background = backend.app().workshop_optimizer_background_status().await
+        .is_ok_and(|status| status.status.state == "running");
+    if backend.app().game_is_running() || backend.app().workshop_staging_is_active() || active_background {
+        return Ok(member_answer(r#"{"success":false,"code":"STAGING_ACTIVE","error":"The optimizer cache is in use."}"#.into()));
+    }
+    let Some(game_path) = backend.app().current_game_folder_path() else {
+        return Ok(member_answer(r#"{"success":true}"#.into()));
+    };
+    let args = serde_json::json!({"gameFolderUnits": game_path.encode_utf16().collect::<Vec<_>>(), "cacheRootUnits": null}).to_string();
+    match backend.call("workshop_optimizer_cache_clear", &args, None).await {
+        Ok(_) => {
+            let _ = backend.app().workshop_optimizer_background_mark_stale().await;
+            Ok(member_answer(r#"{"success":true}"#.into()))
+        }
+        Err(error) => Ok(member_answer(serde_json::json!({"success":false,"error":error.message}).to_string())),
+    }
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_visual_check_start(
+    backend: Backends<'_>,
+    mod_name: String,
+    mod_path: String,
+    dependency_paths_json: String,
+) -> Result<whmm_backend::workshop_optimizer::visual_check::WorkshopVisualCheckStartResult, String> {
+    let dependencies: Vec<String> = parse_request(&dependency_paths_json)?;
+    backend.app().workshop_visual_check_start_for_mod(mod_name, mod_path, dependencies).await.map_err(|error| error.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_visual_check_cancel(backend: Backends<'_>) -> Result<(), String> {
+    backend.app().workshop_visual_check_cancel().await.map_err(|error| error.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_visual_check_state(backend: Backends<'_>) -> Result<whmm_backend::workshop_optimizer::visual_check::WorkshopVisualCheckStateResult, String> {
+    backend.app().workshop_visual_check_state().await.map_err(|error| error.message)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_visual_check_report_text(backend: Backends<'_>) -> Result<Option<String>, String> {
+    use whmm_backend::workshop_optimizer::visual_check::WorkshopVisualCheckState;
+    let state = backend.app().workshop_visual_check_state().await.map_err(|error| error.message)?;
+    let WorkshopVisualCheckState::Done { report } = state.state else { return Ok(None) };
+    std::fs::read_to_string(&report.report_path).map(Some).map_err(|error| error.to_string())
 }
 
 /// Return Rust's cached default DB table versions for the configured current game's vanilla DB pack.

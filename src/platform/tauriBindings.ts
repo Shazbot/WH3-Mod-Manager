@@ -116,6 +116,28 @@ export const commands = {
 	appExecuteManualFlow: (requestJson: string, utcOffsetMinutes: number | null, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_execute_manual_flow", { requestJson, utcOffsetMinutes }, options),
 	/**  Inspect ONNX models and bindings using the desktop runtime. */
 	appInspectManualFlowOnnx: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_inspect_manual_flow_onnx", { requestJson }, options),
+	/**  Start the shared launch orchestrator. The shim returns its run ID immediately; this command owns the rest of the run. */
+	appStartGame: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_start_game", { requestJson }, options),
+	appTerminateGame: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_terminate_game", undefined, options),
+	appCancelLaunch: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_cancel_launch", undefined, options),
+	appCancelWorkshopStaging: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_cancel_workshop_staging", { requestJson }, options),
+	appSkipWorkshopOptimization: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_skip_workshop_optimization", { requestJson }, options),
+	appGetWorkshopStagingInfo: (options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_workshop_staging_info", undefined, options),
+	appClearWorkshopStaging: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_clear_workshop_staging", undefined, options),
+	appSetEnabledMods: (modsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_set_enabled_mods", { modsJson }, options),
+	appWorkshopOptimizerUpdate: (optionsJson: string, compressRigidModels: boolean, optimize: boolean, workshopModStagingMode: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_optimizer_update", { optionsJson, compressRigidModels, optimize, workshopModStagingMode }, options),
+	appWorkshopOptimizerStatus: (options?: InvokeOptions) => __TAURI_INVOKE<StatusResult_Serialize>("app_workshop_optimizer_status", undefined, options),
+	appWorkshopOptimizerCancel: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_optimizer_cancel", undefined, options),
+	appWorkshopOptimizerRunNow: (options?: InvokeOptions) => __TAURI_INVOKE<RunResult>("app_workshop_optimizer_run_now", undefined, options),
+	appWorkshopOptimizerStop: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_optimizer_stop", undefined, options),
+	appWorkshopOptimizerCacheInfo: (options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_workshop_optimizer_cache_info", undefined, options),
+	appWorkshopOptimizerReport: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("app_workshop_optimizer_report", undefined, options),
+	appWorkshopOptimizerReportPath: (modName: string, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("app_workshop_optimizer_report_path", { modName }, options),
+	appWorkshopOptimizerClearCache: (stopBackground: boolean, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_workshop_optimizer_clear_cache", { stopBackground }, options),
+	appVisualCheckStart: (modName: string, modPath: string, dependencyPathsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<WorkshopVisualCheckStartResult_Serialize>("app_visual_check_start", { modName, modPath, dependencyPathsJson }, options),
+	appVisualCheckCancel: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_visual_check_cancel", undefined, options),
+	appVisualCheckState: (options?: InvokeOptions) => __TAURI_INVOKE<WorkshopVisualCheckStateResult_Serialize>("app_visual_check_state", undefined, options),
+	appVisualCheckReportText: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("app_visual_check_report_text", undefined, options),
 	/**  Return Rust's cached default DB table versions for the configured current game's vanilla DB pack. */
 	appGetDefaultTableVersions: (options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_default_table_versions", undefined, options),
 	/**  Return the current game's ordered schema versions using the shared Rust schema service. */
@@ -320,6 +342,28 @@ export type AppInfo_Serialize = {
 	/**  True when the process was started with `WHMM_TAURI_SMOKE` (the shim then reports to `smoke_report`). */
 	smoke: boolean,
 	smokeOnnxPack?: string,
+};
+
+export type BackgroundStatus = BackgroundStatus_Serialize | BackgroundStatus_Deserialize;
+
+export type BackgroundStatus_Deserialize = {
+	state: string,
+	total: number,
+	done: number,
+	upToDate?: boolean | null,
+	currentMod?: string | null,
+	stage?: string | null,
+	fraction?: number | null,
+};
+
+export type BackgroundStatus_Serialize = {
+	state: string,
+	total: number,
+	done: number,
+	upToDate?: boolean,
+	currentMod?: string,
+	stage?: string,
+	fraction?: number | null,
 };
 
 /**  One pending row (`BuildingsNewRow` without its table and group). */
@@ -585,6 +629,10 @@ export type ReadModArg_Serialize = {
 /**  electron-log's levels (the renderer logger maps `log` to `info`). */
 export type RendererLogLevel = "error" | "warn" | "info" | "verbose" | "debug" | "silly";
 
+export type RunResult = {
+	result: string,
+};
+
 /**  What the main window's shim reports once it has mounted, called `app_info` and received the pong. */
 export type SmokeReport = SmokeReport_Serialize | SmokeReport_Deserialize;
 
@@ -616,6 +664,16 @@ export type SmokeReport_Serialize = {
 	t5Verified?: boolean,
 };
 
+export type StatusResult = StatusResult_Serialize | StatusResult_Deserialize;
+
+export type StatusResult_Deserialize = {
+	status: BackgroundStatus_Deserialize,
+};
+
+export type StatusResult_Serialize = {
+	status: BackgroundStatus_Serialize,
+};
+
 /**  Process-wide viewer state shared by the Electron and Tauri shell adapters. */
 export type ViewerSessionSnapshot = ViewerSessionSnapshot_Serialize | ViewerSessionSnapshot_Deserialize;
 
@@ -632,3 +690,103 @@ export type ViewerSessionSnapshot_Serialize = {
 	openPackPaths: string[],
 	activePackPath: string | null,
 };
+
+export type VisualCheckFinding = VisualCheckFinding_Serialize | VisualCheckFinding_Deserialize;
+
+export type VisualCheckFinding_Deserialize = {
+	severity: string,
+	code: string,
+	category: string,
+	message: string,
+	path: string,
+	relatedPaths: string[],
+	relatedCount: number | null,
+	details?: string | null,
+	usedByGame?: boolean | null,
+};
+
+export type VisualCheckFinding_Serialize = {
+	severity: string,
+	code: string,
+	category: string,
+	message: string,
+	path: string,
+	relatedPaths: string[],
+	relatedCount: number | null,
+	details?: string,
+	usedByGame?: boolean,
+};
+
+export type VisualCheckReport = VisualCheckReport_Serialize | VisualCheckReport_Deserialize;
+
+export type VisualCheckReport_Deserialize = {
+	modName: string,
+	modPath: string,
+	generatedAt: number | null,
+	elapsedSeconds: number | null,
+	hostVersion?: string | null,
+	summary: VisualCheckSummary,
+	findings: VisualCheckFinding_Deserialize[],
+	reportPath: string,
+	vmdCount: number | null,
+	wsModelCount: number | null,
+	rigidCount: number | null,
+	materialCount: number | null,
+};
+
+export type VisualCheckReport_Serialize = {
+	modName: string,
+	modPath: string,
+	generatedAt: number | null,
+	elapsedSeconds: number | null,
+	hostVersion?: string,
+	summary: VisualCheckSummary,
+	findings: VisualCheckFinding_Serialize[],
+	reportPath: string,
+	vmdCount: number | null,
+	wsModelCount: number | null,
+	rigidCount: number | null,
+	materialCount: number | null,
+};
+
+export type VisualCheckSummary = {
+	errors: number | null,
+	warnings: number | null,
+	infos: number | null,
+	byCode: { [key in string]: number | null },
+	byCategory: { [key in string]: number | null },
+	findingsUsed: number | null,
+	findingsUnused: number | null,
+	findingsUnknown: number | null,
+	usageKnown: boolean,
+	vmdsUsed: number | null,
+	vmdsUnused: number | null,
+};
+
+export type WorkshopVisualCheckStartResult = WorkshopVisualCheckStartResult_Serialize | WorkshopVisualCheckStartResult_Deserialize;
+
+export type WorkshopVisualCheckStartResult_Deserialize = {
+	success: boolean,
+	code?: string | null,
+};
+
+export type WorkshopVisualCheckStartResult_Serialize = {
+	success: boolean,
+	code?: string,
+};
+
+export type WorkshopVisualCheckState = WorkshopVisualCheckState_Serialize | WorkshopVisualCheckState_Deserialize;
+
+export type WorkshopVisualCheckStateResult = WorkshopVisualCheckStateResult_Serialize | WorkshopVisualCheckStateResult_Deserialize;
+
+export type WorkshopVisualCheckStateResult_Deserialize = {
+	state: WorkshopVisualCheckState_Deserialize,
+};
+
+export type WorkshopVisualCheckStateResult_Serialize = {
+	state: WorkshopVisualCheckState_Serialize,
+};
+
+export type WorkshopVisualCheckState_Deserialize = { state: "idle" } | { state: "running"; mod_name: string; mod_path: string; stage?: string | null; item?: string | null; fraction: number | null } | { state: "done"; report: VisualCheckReport_Deserialize } | { state: "failed"; mod_name: string; mod_path: string; code: string; message: string };
+
+export type WorkshopVisualCheckState_Serialize = { state: "idle" } | { state: "running"; mod_name: string; mod_path: string; stage?: string; item?: string; fraction: number | null } | { state: "done"; report: VisualCheckReport_Serialize } | { state: "failed"; mod_name: string; mod_path: string; code: string; message: string };

@@ -820,6 +820,14 @@ impl AppApi<'_> {
         self.state().current_game()
     }
 
+    /// The current game's installation folder, if configured.
+    pub fn current_game_folder_path(&self) -> Option<String> {
+        self.state().read(|inner| {
+            let game = inner.fields.get("currentGame").and_then(Json::as_str)?;
+            inner.fields.get("gamesToGameFolderPaths")?.get(game)?.get("gamePath")?.as_str().map(str::to_owned)
+        })
+    }
+
     /// Export selected packed-file bytes safely beneath the requested directory, returning the renderer's result JSON.
     pub async fn viewer_export_files_text(
         &self,
@@ -1381,6 +1389,12 @@ impl AppApi<'_> {
         ).await
     }
 
+    pub async fn workshop_optimizer_background_disable(&self) -> Result<(), CommandError> {
+        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_disable(
+            self.backend.standalone_context(), (),
+        ).await
+    }
+
     pub async fn workshop_optimizer_background_mark_stale(&self) -> Result<(), CommandError> {
         crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_mark_stale(
             self.backend.standalone_context(), (),
@@ -1411,6 +1425,32 @@ impl AppApi<'_> {
         crate::workshop_optimizer::visual_check::workshop_visual_check_start(
             self.backend.standalone_context(), args,
         ).await
+    }
+
+    pub async fn workshop_visual_check_start_for_mod(
+        &self,
+        mod_name: String,
+        mod_path: String,
+        dependency_paths: Vec<String>,
+    ) -> Result<crate::workshop_optimizer::visual_check::WorkshopVisualCheckStartResult, CommandError> {
+        let args = crate::workshop_optimizer::visual_check::WorkshopVisualCheckRunArgs {
+            host_exe_units: Vec::new(),
+            data_folder_units: Vec::new(),
+            schema_path_units: None,
+            user_data_units: Vec::new(),
+            vanilla_file_index_path_units: None,
+            reports_dir_units: Vec::new(),
+            temp_dir_units: Vec::new(),
+            host_cache_dir_units: Vec::new(),
+            game: String::new(),
+            vanilla_pack_names: Vec::new(),
+            wvfc_generation: 0,
+            mod_name,
+            mod_path_units: mod_path.encode_utf16().collect(),
+            dependency_pack_paths_units: dependency_paths.iter().map(|path| path.encode_utf16().collect()).collect(),
+            parent_pid: None,
+        };
+        self.workshop_visual_check_start(args).await
     }
 
     pub async fn workshop_visual_check_cancel(&self) -> Result<(), CommandError> {

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-workshop-optimizer-run-now"
+description = "Enables the app_workshop_optimizer_run_now command without any pre-configured scope."
+commands.allow = ["app_workshop_optimizer_run_now"]
+
+[[permission]]
+identifier = "deny-app-workshop-optimizer-run-now"
+description = "Denies the app_workshop_optimizer_run_now command without any pre-configured scope."
+commands.deny = ["app_workshop_optimizer_run_now"]

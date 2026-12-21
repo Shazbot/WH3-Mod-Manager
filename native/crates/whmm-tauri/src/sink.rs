@@ -50,6 +50,10 @@ impl<R: Runtime> EventSink for TauriEventSink<R> {
 
     /// There is no TypeScript `appData` mirror in this shell.
     fn emit_state_delta(&self, _delta_json: String) {}
+
+    fn exit_requested(&self) {
+        self.app.exit(0);
+    }
 }
 
 impl<R: Runtime> TauriEventSink<R> {

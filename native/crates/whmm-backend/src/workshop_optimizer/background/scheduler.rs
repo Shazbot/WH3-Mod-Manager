@@ -579,6 +579,31 @@ pub async fn workshop_optimizer_background_stop(
     Scheduler::wait_for_completion(done).await;
     Ok(())
 }
+
+#[specta::specta]
+pub async fn workshop_optimizer_background_disable(
+    ctx: CommandContext,
+    _args: (),
+) -> Result<(), CommandError> {
+    let scheduler = &ctx.backend().shared.workshop_optimizer_background;
+    let done = scheduler.cancel();
+    scheduler.set_context(None, Vec::new());
+    scheduler.update(None);
+    Scheduler::wait_for_completion(done).await;
+    publish(
+        &ctx,
+        BackgroundStatus {
+            state: "idle".into(),
+            total: 0,
+            done: 0,
+            up_to_date: Some(false),
+            current_mod: None,
+            stage: None,
+            fraction: None,
+        },
+    );
+    Ok(())
+}
 #[specta::specta]
 pub async fn workshop_optimizer_background_mark_stale(
     ctx: CommandContext,
@@ -614,6 +639,7 @@ pub fn commands() -> Vec<Command> {
         workshop_optimizer_background_run_now,
         workshop_optimizer_background_cancel,
         workshop_optimizer_background_stop,
+        workshop_optimizer_background_disable,
         workshop_optimizer_background_mark_stale,
         workshop_optimizer_background_status
     ]

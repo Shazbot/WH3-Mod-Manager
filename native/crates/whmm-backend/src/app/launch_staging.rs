@@ -688,6 +688,16 @@ impl AppApi<'_> {
         json!({ "pending": path.is_some(), "gamePath": path })
     }
 
+    /// True while the launch-owned staging run is still in flight.
+    pub fn workshop_staging_is_active(&self) -> bool {
+        self.backend.shared.app.launch.staging.active().is_some()
+    }
+
+    /// The shell-independent running flag used by cache guards and scheduler decisions.
+    pub fn game_is_running(&self) -> bool {
+        self.state().is_game_running()
+    }
+
     pub fn clear_workshop_staging_cleanup(&self) {
         self.backend.shared.app.launch.staging.set_cleanup_game_path(None);
     }

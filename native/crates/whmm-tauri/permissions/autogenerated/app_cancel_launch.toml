@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-cancel-launch"
+description = "Enables the app_cancel_launch command without any pre-configured scope."
+commands.allow = ["app_cancel_launch"]
+
+[[permission]]
+identifier = "deny-app-cancel-launch"
+description = "Denies the app_cancel_launch command without any pre-configured scope."
+commands.deny = ["app_cancel_launch"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-clear-workshop-staging"
+description = "Enables the app_clear_workshop_staging command without any pre-configured scope."
+commands.allow = ["app_clear_workshop_staging"]
+
+[[permission]]
+identifier = "deny-app-clear-workshop-staging"
+description = "Denies the app_clear_workshop_staging command without any pre-configured scope."
+commands.deny = ["app_clear_workshop_staging"]

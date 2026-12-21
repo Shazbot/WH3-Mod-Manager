@@ -628,6 +628,48 @@ describe("tauri Unit Viewer and Visuals members (T3c)", () => {
 });
 
 describe("tauri window.api shim", () => {
+  it("routes launch and staging controls through the shared Rust launch commands", async () => {
+    const appStartGame = vi.fn(async () => null);
+    const appCancelWorkshopStaging = vi.fn(async () => null);
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      commands: fakeCommands({ appStartGame, appCancelWorkshopStaging }),
+    }) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    const runId = api.startGame([], true, { workshopModStagingMode: "copy" }, "campaign-save");
+    await vi.waitFor(() => expect(appStartGame).toHaveBeenCalledOnce());
+    const request = JSON.parse(appStartGame.mock.calls[0][0] as string);
+    expect(request).toMatchObject({
+      mods: [],
+      saveName: "campaign-save",
+      senderId: "tauri-main",
+      externalStagingRun: false,
+    });
+    expect(request.runId).toEqual(expect.any(String));
+    expect(runId).toBe(request.runId);
+    expect(request.utcOffsetMinutes).toEqual(expect.any(Number));
+    api.cancelWorkshopModStaging("run-1");
+    await vi.waitFor(() => expect(appCancelWorkshopStaging).toHaveBeenCalledWith(
+      JSON.stringify({ runId: "run-1", senderId: "tauri-main" }),
+    ));
+  });
+
+  it("adapts optimizer and visual-check backend events to Electron callback arguments", () => {
+    const eventCallbacks: Array<(name: string, payload: string) => void> = [];
+    const api = createTauriApi({
+      subscribeBackendEvents: (callback) => { eventCallbacks.push(callback); return () => {}; },
+    }) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    const optimizer = vi.fn();
+    const visual = vi.fn();
+    api.onWorkshopOptimizerBackgroundStatus(optimizer);
+    api.onVisualAssetCheckState(visual);
+    for (const eventCallback of eventCallbacks) {
+      eventCallback("workshop_optimizer_background_status", JSON.stringify({ state: "running", total: 2, done: 1 }));
+      eventCallback("visual_asset_check_state", JSON.stringify({ state: { state: "idle" } }));
+    }
+    expect(optimizer).toHaveBeenCalledWith(placeholderIpcEvent, { state: "running", total: 2, done: 1 });
+    expect(visual).toHaveBeenCalledWith(placeholderIpcEvent, { state: "idle" });
+  });
+
   it("lists exactly the members of the Electron preload api", () => {
     expect(Object.keys(API_MEMBER_KINDS).sort()).toEqual(preloadMembers().sort());
   });

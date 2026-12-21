@@ -270,6 +270,15 @@ impl Backend {
     pub fn cancel_launch(&self) {
         self.shared.app.launch.cancel();
     }
+
+    /// Cancels an in-flight launch and waits for its cleanup, bounded by the shell's quit deadline.
+    pub async fn cancel_launch_and_wait(&self, timeout: Duration) {
+        let waiter = self.shared.app_control.wait_for_active_launch();
+        self.cancel_launch();
+        if let Some(mut waiter) = waiter {
+            let _ = tokio::time::timeout(timeout, &mut waiter.rx).await;
+        }
+    }
 }
 
 impl AppApi<'_> {

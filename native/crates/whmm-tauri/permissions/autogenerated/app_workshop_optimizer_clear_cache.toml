@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-workshop-optimizer-clear-cache"
+description = "Enables the app_workshop_optimizer_clear_cache command without any pre-configured scope."
+commands.allow = ["app_workshop_optimizer_clear_cache"]
+
+[[permission]]
+identifier = "deny-app-workshop-optimizer-clear-cache"
+description = "Denies the app_workshop_optimizer_clear_cache command without any pre-configured scope."
+commands.deny = ["app_workshop_optimizer_clear_cache"]

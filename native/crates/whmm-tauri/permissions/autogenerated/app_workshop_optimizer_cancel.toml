@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-workshop-optimizer-cancel"
+description = "Enables the app_workshop_optimizer_cancel command without any pre-configured scope."
+commands.allow = ["app_workshop_optimizer_cancel"]
+
+[[permission]]
+identifier = "deny-app-workshop-optimizer-cancel"
+description = "Denies the app_workshop_optimizer_cancel command without any pre-configured scope."
+commands.deny = ["app_workshop_optimizer_cancel"]

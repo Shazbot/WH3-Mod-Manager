@@ -254,6 +254,17 @@ impl Hub {
         OutcomeWaiter { id, rx, hub: self.clone() }
     }
 
+    /// Registers before the active launch can settle; `None` means there is no launch to wait for.
+    pub fn wait_for_active_launch(self: &Arc<Self>) -> Option<OutcomeWaiter> {
+        let mut inner = lock(&self.inner);
+        inner.launch?;
+        inner.next_id = inner.next_id.wrapping_add(1);
+        let id = inner.next_id;
+        let (tx, rx) = oneshot::channel();
+        lock(&self.waiters).push((id, tx));
+        Some(OutcomeWaiter { id, rx, hub: self.clone() })
+    }
+
     pub fn register_forward(&self, renderer_id: String) -> oneshot::Receiver<Ordered> {
         let (tx, rx) = oneshot::channel();
         lock(&self.forwards).insert(renderer_id, tx);
