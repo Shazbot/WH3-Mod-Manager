@@ -35,6 +35,9 @@ fn failed(message: impl Into<String>, cancellation_acknowledged: bool) -> Launch
     LaunchResult::Failed(HelperFailure { message: message.into(), cancellation_acknowledged, failed_package_ids: None, retryable: None })
 }
 
+/// The message of a launch the caller gave up.
+pub const CANCELED_MESSAGE: &str = "The native patch launch was canceled.";
+
 /// Why the activation or release steps stopped.
 enum Abort {
     /// An error the TS code throws.
@@ -87,6 +90,9 @@ impl Run<'_> {
         let start = self.host.now_ms();
         let mut exit_seen_at: Option<u64> = None;
         while self.host.now_ms().saturating_sub(start) < self.timings.activation_timeout_ms {
+            if self.host.cancelled() {
+                return Err(Abort::Error(CANCELED_MESSAGE.into()));
+            }
             self.read();
             match self.state() {
                 Some("failed") => return Err(Abort::Error(self.failure_message("Native patch helper failed before activation."))),
@@ -122,6 +128,9 @@ impl Run<'_> {
         write_signal(&self.files.release_path, self.run_id).map_err(Abort::Error)?;
         let start = self.host.now_ms();
         while self.host.now_ms().saturating_sub(start) < self.timings.release_window_ms {
+            if self.host.cancelled() {
+                return Err(Abort::Error(CANCELED_MESSAGE.into()));
+            }
             self.read();
             if self.state() == Some("release_ready") && write_decision(&self.files.decision_path, self.run_id, Decision::Release).map_err(Abort::Error)? != Some(Decision::Release) {
                 return Err(Abort::Error("Native patch helper did not accept the release decision.".into()));
@@ -265,6 +274,9 @@ fn first_target_hash(packages: &[Arc<PreparedPackage>]) -> Option<String> {
 pub fn launch_plan(host: &dyn LaunchHost, input: &LaunchPlanInput, on_skipped_package: &mut dyn FnMut(SkippedNotice), on_attempt: &mut dyn FnMut(&Invocation)) -> LaunchOutcome {
     let mut packages: Vec<Arc<PreparedPackage>> = input.plan.packages.clone();
     while !packages.is_empty() {
+        if host.cancelled() {
+            return LaunchOutcome::Failed { message: CANCELED_MESSAGE.into(), cancellation_acknowledged: true, packages: Vec::new() };
+        }
         let plan = NativePatchLaunchPlan {
             protocol: input.plan.protocol,
             run_id: host.new_run_id(),
@@ -300,6 +312,9 @@ pub fn launch_plan(host: &dyn LaunchHost, input: &LaunchPlanInput, on_skipped_pa
         let failed_packages: Vec<NativePatchIdentity> = packages.iter().filter(|item| failed_ids.is_empty() || failed_ids.iter().any(|id| id == &package_id_of(item))).map(|item| item.identity()).collect();
         if !failure.cancellation_acknowledged {
             return LaunchOutcome::Failed { message: failure.message, cancellation_acknowledged: false, packages: failed_packages };
+        }
+        if host.cancelled() {
+            return LaunchOutcome::Failed { message: failure.message, cancellation_acknowledged: true, packages: failed_packages };
         }
         if failure.retryable == Some(false) {
             return LaunchOutcome::Failed { message: failure.message, cancellation_acknowledged: true, packages: failed_packages };

@@ -11,18 +11,18 @@ use whmm_core::pack::{
 use whmm_core::pack_write::{write_pack_sorted, PackType, PackWriteEntry};
 use whmm_core::sha256::sha256_hex;
 
-fn repo(path: &str) -> PathBuf {
+pub(super) fn repo(path: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../..")
         .join(path)
 }
 
-fn schema_wh3() -> Schema {
+pub(super) fn schema_wh3() -> Schema {
     Schema::load_zst(repo("schema/schema_wh3.json.zst")).expect("the bundled wh3 schema")
 }
 
 /// The bundled schema where the facts of the fixture look for it (`<userData>/schema`).
-fn install_schema(fixture: &Fixture) {
+pub(super) fn install_schema(fixture: &Fixture) {
     let dir = fixture.root.join("userdata").join("schema");
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::copy(
@@ -32,7 +32,7 @@ fn install_schema(fixture: &Fixture) {
     .unwrap();
 }
 
-fn write_pack(path: &Path, entries: Vec<(&str, Vec<u8>)>) {
+pub(super) fn write_pack(path: &Path, entries: Vec<(&str, Vec<u8>)>) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     let files = entries
         .into_iter()
@@ -49,7 +49,7 @@ fn write_pack(path: &Path, entries: Vec<(&str, Vec<u8>)>) {
 }
 
 /// With `WHMM_KEEP_PACKS=<dir>` the generated packs are kept there, to run the headless `pack validate` on them.
-fn keep(path: &Path, as_name: &str) {
+pub(super) fn keep(path: &Path, as_name: &str) {
     if let Some(dir) = std::env::var_os("WHMM_KEEP_PACKS") {
         let _ = std::fs::create_dir_all(&dir);
         std::fs::write(Path::new(&dir).join(as_name), std::fs::read(path).unwrap()).unwrap();
@@ -61,7 +61,7 @@ fn user_file(fixture: &Fixture, relative: &str) -> PathBuf {
 }
 
 /// A launch env that retries the locked option pack quickly.
-fn env_of(fixture: &Fixture) -> LaunchEnv {
+pub(super) fn env_of(fixture: &Fixture) -> LaunchEnv {
     LaunchEnv {
         option_pack_retry_delay: Duration::from_millis(10),
         ..fixture.env()
@@ -69,13 +69,13 @@ fn env_of(fixture: &Fixture) -> LaunchEnv {
 }
 
 /// Mod list text and log lines in the golden's shape (`<fixture>`, `<userData>`, forward slashes).
-fn normal(fixture: &Fixture, text: &str) -> String {
+pub(super) fn normal(fixture: &Fixture, text: &str) -> String {
     fixture
         .normalise(text)
         .replace("<fixture>/userdata", "<userData>")
 }
 
-fn golden_text(text: &str) -> String {
+pub(super) fn golden_text(text: &str) -> String {
     text.replace("\\\\", "/").replace('\\', "/")
 }
 
@@ -92,7 +92,7 @@ fn golden_user_file(case: &Value, path: &str) -> (u64, String) {
     )
 }
 
-fn pack_entry(path: &Path, name: &str) -> Option<Vec<u8>> {
+pub(super) fn pack_entry(path: &Path, name: &str) -> Option<Vec<u8>> {
     let reader = PackReader::open(
         &path.to_string_lossy(),
         PackGame::Wh3,
@@ -109,7 +109,7 @@ fn pack_entry(path: &Path, name: &str) -> Option<Vec<u8>> {
         .ok()
 }
 
-fn permissions_version(schema: &Schema) -> DbVersion {
+pub(super) fn permissions_version(schema: &Schema) -> DbVersion {
     schema
         .versions("units_custom_battle_permissions_tables")
         .unwrap()
@@ -120,7 +120,7 @@ fn permissions_version(schema: &Schema) -> DbVersion {
 }
 
 /// A permissions table of the bundled version: `(faction, unit, general)` rows.
-fn permissions_table(version: &DbVersion, rows: &[(&str, &str, bool)]) -> Vec<u8> {
+pub(super) fn permissions_table(version: &DbVersion, rows: &[(&str, &str, bool)]) -> Vec<u8> {
     let rows: Vec<Vec<CellValue>> = rows
         .iter()
         .map(|(faction, unit, general)| {
@@ -150,7 +150,7 @@ fn permissions_table(version: &DbVersion, rows: &[(&str, &str, bool)]) -> Vec<u8
 }
 
 /// `(unit, general_unit)` of every row of a permissions table.
-fn permissions_rows(version: &DbVersion, bytes: &[u8]) -> Vec<(String, bool)> {
+pub(super) fn permissions_rows(version: &DbVersion, bytes: &[u8]) -> Vec<(String, bool)> {
     let table = db::parse_db_table(bytes, version).unwrap();
     let unit = version
         .fields
@@ -175,15 +175,15 @@ fn permissions_rows(version: &DbVersion, bytes: &[u8]) -> Vec<(String, bool)> {
         .collect()
 }
 
-const PERMISSIONS: &str = "db\\units_custom_battle_permissions_tables\\";
+pub(super) const PERMISSIONS: &str = "db\\units_custom_battle_permissions_tables\\";
 
-fn vanilla_packs(fixture: &Fixture, db_pack: Vec<(&str, Vec<u8>)>) {
+pub(super) fn vanilla_packs(fixture: &Fixture, db_pack: Vec<(&str, Vec<u8>)>) {
     write_pack(&fixture.data.join("data.pack"), vec![]);
     write_pack(&fixture.data.join("data_script.pack"), vec![]);
     write_pack(&fixture.data.join("db.pack"), db_pack);
 }
 
-fn mod_at(name: &str, dir: &Path, load_order: Option<u32>) -> Value {
+pub(super) fn mod_at(name: &str, dir: &Path, load_order: Option<u32>) -> Value {
     let mut value = mod_json(name, dir, true, false);
     if let Some(order) = load_order {
         value["loadOrder"] = json!(order);
@@ -926,8 +926,7 @@ mod game {
                 golden["rendererLaunches"]["units-as-generals"]["fakeGame"]["mod_list"]["text"]
                     .as_str()
                     .unwrap()
-            )
-            ,
+            ),
         );
     }
 
@@ -1433,6 +1432,7 @@ mod game {
             mod_json("b.pack", &dir, true, true),
             mod_json("c.pack", &dir, true, true),
         ];
+        super::super::write_missing_packs(&mods);
         fixture.backend.shared.app.txn(|tx| {
             tx.set(
                 "allMods",

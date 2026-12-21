@@ -37,6 +37,11 @@ pub trait LaunchHost {
     fn new_run_id(&self) -> String;
     /// Called with the run folder just before it is removed.
     fn before_cleanup(&self, _run_directory: &Path) {}
+    /// The caller gave up (the application is quitting): the state machine stops waiting, cancels the helper like any
+    /// other failure and does not retry. Checked between polls only; a helper that cannot confirm still reports so.
+    fn cancelled(&self) -> bool {
+        false
+    }
 }
 
 /// Windows `DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW`, as `launch_io::start_process` spawns.

@@ -527,6 +527,8 @@ fn lua_socket_dll_source(env: &LaunchEnv, exe_dir: &str) -> PathBuf {
 /// What the option pack step produced.
 struct OptionPackOutcome {
     extras: Vec<ExtraModListLine>,
+    /// The option pack, when it was written (`startGameTempPackPath`).
+    temp_pack_path: Option<PathBuf>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -782,7 +784,10 @@ async fn option_pack(
     .iter()
     .any(|key| option(options, key));
     if !wanted {
-        return Ok(OptionPackOutcome { extras });
+        return Ok(OptionPackOutcome {
+            extras,
+            temp_pack_path: None,
+        });
     }
     let user_data = launch.user_data();
     let exe_dir = launch.state.facts().map(|f| f.exe_dir).unwrap_or_default();
@@ -877,18 +882,22 @@ async fn option_pack(
         units_as_generals_base64: units_as_generals,
     };
     let process_name = games::process_name(&captured.game).unwrap_or_default();
+    let mut temp_pack_path = None;
     let outcome = match pack_game {
         Some(pack_game) => {
             let pack_path = temp_packs.join(OPTION_PACK_NAME);
+            temp_pack_path = Some(pack_path.clone());
             launch
                 .write_option_pack(&pack_path, args, pack_game, process_name)
                 .await
         }
         None => WriteOutcome::Error,
     };
+    let mut written_pack = None;
     match outcome {
         WriteOutcome::Written => {
             launch.log("done writing temp pack");
+            written_pack = temp_pack_path.take();
             extras.push(ExtraModListLine::Directory {
                 path_units: format!("{linux_bit}{}", temp_packs.to_string_lossy())
                     .encode_utf16()
@@ -905,7 +914,10 @@ async fn option_pack(
             launch.log("gave up trying to write temp pack");
         }
     }
-    Ok(OptionPackOutcome { extras })
+    Ok(OptionPackOutcome {
+        extras,
+        temp_pack_path: written_pack,
+    })
 }
 
 async fn luasocket_failed(launch: &mut Launch<'_>, error: &str) -> StartGameResult {
@@ -1249,7 +1261,6 @@ fn prepare_overwrite_packs(
 /// What the pack preparation hands back to the orchestrator.
 pub(super) struct Prepared {
     /// The enabled mods after the modding-folder packs replaced theirs (what flows read).
-    #[allow(dead_code)] // Read by the flow integration (T6a3).
     pub sorted_mods: Vec<Json>,
     /// The mods that load as themselves: without a data overwrite, or whose overwrite pack was not made.
     pub mods_to_load: Vec<Json>,
@@ -1257,10 +1268,11 @@ pub(super) struct Prepared {
     /// Overwrite packs, held back until flows have decided which packs they replace (`overwriteModEntries`).
     pub overwrite_entries: Vec<OverwritePack>,
     /// Original pack path -> the overwrite copy a flow should read in its place.
-    #[allow(dead_code)] // Read by the flow integration (T6a3).
     pub pack_path_substitutes: HashMap<String, String>,
-    #[allow(dead_code)] // Read by the flow integration (T6a3).
+    #[allow(dead_code)] // Read by the pack preparation only.
     pub vanilla_mods: Vec<Json>,
+    /// The option pack, when it was written (`startGameTempPackPath`, read by the native patch launch).
+    pub temp_pack_path: Option<PathBuf>,
 }
 
 /// Modding-folder packs, the option pack and the overwrite packs, in `startGame` order. `Err` is the finished launch.
@@ -1278,11 +1290,9 @@ pub(super) async fn prepare_packs(
     let sorted = modding_folder_packs(launch, captured, options, sorted).await?;
     let vanilla_mods = vanilla_pack_mods(&captured.game, &captured.data_folder);
     let mut extras: Vec<ExtraModListLine> = Vec::new();
-    extras.extend(
-        option_pack(launch, captured, options, &sorted, &vanilla_mods, linux_bit)
-            .await?
-            .extras,
-    );
+    let option_outcome =
+        option_pack(launch, captured, options, &sorted, &vanilla_mods, linux_bit).await?;
+    extras.extend(option_outcome.extras);
 
     // Data overwrites: mods with overwrites leave the normal list (JS truthiness: an empty array counts).
     let overwrites: HashMap<String, Vec<Json>> = options
@@ -1366,6 +1376,7 @@ pub(super) async fn prepare_packs(
         overwrite_entries,
         pack_path_substitutes,
         vanilla_mods,
+        temp_pack_path: option_outcome.temp_pack_path,
     })
 }
 

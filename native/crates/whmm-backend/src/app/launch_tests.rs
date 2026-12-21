@@ -259,6 +259,17 @@ fn mod_json(name: &str, directory: &Path, enabled: bool, in_data: bool) -> Value
     })
 }
 
+/// Empty packs for the enabled mods that have no file: a WH3 launch indexes every final pack for native patches (and
+/// fails on a missing one, as the TypeScript did).
+fn write_missing_packs(mods: &[Value]) {
+    for m in mods {
+        let path = Path::new(m["path"].as_str().unwrap());
+        if m["isEnabled"] == true && !path.exists() {
+            prep_tests::write_pack(path, vec![]);
+        }
+    }
+}
+
 fn strings(value: &Value) -> Vec<String> {
     value
         .as_array()
@@ -354,6 +365,7 @@ mod game {
             mod_json("off.pack", &fixture.content, false, false),
             mod_json("a.pack", &fixture.data, true, true),
         ];
+        write_missing_packs(&mods);
         let (result, _) = fixture
             .launch(fixture.request(mods, json!({}), None), fixture.env())
             .await;
@@ -975,6 +987,7 @@ mod linux {
         env.platform = LaunchPlatform::Linux;
         env.search_path = Some(bins.dir.clone().into_os_string());
         let mods = vec![mod_json("w.pack", &fixture.content, true, false)];
+        write_missing_packs(&mods);
         let (result, outcome) = fixture
             .launch(fixture.request(mods, json!({}), Some("save one")), env)
             .await;
@@ -1127,5 +1140,7 @@ fn the_request_must_have_a_mods_array() {
     );
 }
 
+#[path = "launch_flow_tests.rs"]
+mod flow_tests;
 #[path = "launch_prep_tests.rs"]
 mod prep_tests;

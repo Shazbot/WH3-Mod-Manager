@@ -4,6 +4,8 @@
 //! The graph, node data, schemas and configs are free-form JSON (`unknown` in the bindings); the typed adapter is
 //! `src/utility/flowsNative.ts`. A graph with a node type the engine does not cover is refused with
 //! `UNSUPPORTED_NODE_TYPES` before anything runs (there is no TypeScript fallback with the addon on).
+use std::sync::Arc;
+
 use serde::{Deserialize, Serialize};
 use specta_typescript::Unknown;
 use whmm_flows::context::{AppData, ModRef, RunKind};
@@ -409,6 +411,21 @@ impl crate::events::BackendEvent for FlowsLaunchProgress {
 /// Runs the flow section of a launch, with the version 17 cache when supplied.
 #[specta::specta]
 pub async fn flows_run_launch(ctx: CommandContext, args: FlowsRunLaunchArgs) -> Result<FlowsRunLaunchResult, CommandError> {
+    let progress_ctx = ctx.clone();
+    run_launch_flows(
+        ctx,
+        args,
+        Arc::new(move |progress: FlowsLaunchProgress| progress_ctx.emit(&progress)),
+    )
+    .await
+}
+
+/// `flows_run_launch` with the progress handed to `on_progress` (called on a worker thread) instead of emitted.
+pub(crate) async fn run_launch_flows(
+    ctx: CommandContext,
+    args: FlowsRunLaunchArgs,
+    on_progress: Arc<dyn Fn(FlowsLaunchProgress) + Send + Sync>,
+) -> Result<FlowsRunLaunchResult, CommandError> {
     let FlowsRunLaunchArgs {
         environment,
         mods,
@@ -441,7 +458,7 @@ pub async fn flows_run_launch(ctx: CommandContext, args: FlowsRunLaunchArgs) -> 
                 &test_failures,
                 &|| task_ctx.is_cancelled(),
                 |message, name, completed, total| {
-                    task_ctx.emit(&FlowsLaunchProgress {
+                    on_progress(FlowsLaunchProgress {
                         request_id: task_ctx.request_id().map(str::to_owned),
                         mod_name: name.map(str::to_owned),
                         message: message.map(str::to_owned),

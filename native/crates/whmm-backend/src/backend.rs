@@ -165,6 +165,11 @@ impl Backend {
         CommandContext { backend: self.clone(), request_id: None, token: CancelToken::new() }
     }
 
+    /// A context whose cancellation is `token` (a launch's quit token).
+    pub(crate) fn context_with_token(&self, token: CancelToken) -> CommandContext {
+        CommandContext { backend: self.clone(), request_id: None, token }
+    }
+
     pub fn version(&self) -> &str {
         &self.shared.version
     }

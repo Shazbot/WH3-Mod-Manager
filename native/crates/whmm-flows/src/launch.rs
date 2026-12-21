@@ -104,12 +104,12 @@ struct FlowOutcome {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FinalOutputs {
-    created_flow_packs: Vec<String>,
-    replaced_pack_paths: Vec<String>,
-    withheld_output_paths: Vec<String>,
-    notices: Vec<String>,
+    pub created_flow_packs: Vec<String>,
+    pub replaced_pack_paths: Vec<String>,
+    pub withheld_output_paths: Vec<String>,
+    pub notices: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    error: Option<String>,
+    pub error: Option<String>,
 }
 
 fn flow_name(name: &str) -> bool {
@@ -117,6 +117,17 @@ fn flow_name(name: &str) -> bool {
         .replace('/', "\\")
         .to_lowercase()
         .starts_with("whmmflows\\")
+}
+
+/// Whether the pack at `path` ships flows (a `whmmflows\\` entry). An unreadable pack has none.
+pub fn pack_has_flows(path: &str, game: PackGame) -> bool {
+    read_pack(path, game).is_ok_and(|reader| {
+        reader
+            .index()
+            .entries
+            .iter()
+            .any(|entry| flow_name(&entry.name))
+    })
 }
 
 fn read_pack(path: &str, game: PackGame) -> Result<PackReader, whmm_core::pack::PackError> {

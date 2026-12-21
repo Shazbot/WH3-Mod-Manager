@@ -514,7 +514,7 @@ impl crate::events::BackendEvent for NativePatchesAttempt {
     const NAME: &'static str = "native_patches_attempt";
 }
 
-fn skipped_event(request_id: Option<&str>, notice: SkippedNotice) -> NativePatchesSkipped {
+pub(crate) fn skipped_event(request_id: Option<&str>, notice: SkippedNotice) -> NativePatchesSkipped {
     let identity = notice.identity;
     let source = identity.source_mod_name.as_deref().filter(|name| !name.is_empty())
         .or_else(|| identity.source_pack_path.as_deref().filter(|path| !path.is_empty()))
@@ -551,18 +551,26 @@ fn prepare_failure_user_message(error: &PlanError) -> String {
 /// `native_patches_skipped` events are emitted in order before this resolves. The contributions handle is consumed.
 #[specta::specta]
 pub async fn native_patches_prepare(ctx: CommandContext, args: NativePatchesPrepareArgs) -> Result<NativePatchesPrepareResult, CommandError> {
+    let task_ctx = ctx.clone();
+    prepare_plan(ctx.backend(), args, Arc::new(move |notice| task_ctx.emit(&skipped_event(task_ctx.request_id(), notice)))).await
+}
+
+/// A skipped-package notice sink (called on a worker thread, in order).
+pub(crate) type SkippedSink = Arc<dyn Fn(SkippedNotice) + Send + Sync>;
+/// A helper start attempt sink.
+pub(crate) type AttemptSink = Arc<dyn Fn(&whmm_native_patches::helper::Invocation) + Send + Sync>;
+
+/// `native_patches_prepare` with the notices handed to `on_skipped` (the launch reports them itself).
+pub(crate) async fn prepare_plan(backend: &crate::backend::Backend, args: NativePatchesPrepareArgs, on_skipped: SkippedSink) -> Result<NativePatchesPrepareResult, CommandError> {
     let contributions = match &args.contributions_handle {
         Some(handle) => crate::native_patch_handles::take_contributions(handle).map_err(CommandError::invalid_args)?,
         None => Vec::new(),
     };
-    let task_ctx = ctx.clone();
-    let result = ctx.backend()
+    let result = backend
         .spawn_cpu(move || {
             let packs: Vec<InspectPackArgs> = args.packs.into_iter().map(Into::into).collect();
             let effective: Vec<InspectPackArgs> = args.effective.into_iter().map(Into::into).collect();
-            plan_core(&args.run_id, &args.target_path, &packs, &effective, contributions, &mut |notice| {
-                task_ctx.emit(&skipped_event(task_ctx.request_id(), notice));
-            }).result
+            plan_core(&args.run_id, &args.target_path, &packs, &effective, contributions, &mut |notice| on_skipped(notice)).result
         })
         .await?;
     Ok(match result {
@@ -629,13 +637,65 @@ pub struct NativePatchesLaunchResult {
 /// The plan handle is dropped when the call ends, whatever the outcome.
 #[specta::specta]
 pub async fn native_patches_launch(ctx: CommandContext, args: NativePatchesLaunchArgs) -> Result<NativePatchesLaunchResult, CommandError> {
+    let (skipped_ctx, attempt_ctx, cancel_ctx) = (ctx.clone(), ctx.clone(), ctx.clone());
+    launch_prepared(
+        Arc::new(CancelHost { inner: whmm_native_patches::helper::SystemHost::new(), cancelled: Arc::new(move || cancel_ctx.is_cancelled()) }),
+        args,
+        Arc::new(move |notice| skipped_ctx.emit(&skipped_event(skipped_ctx.request_id(), notice))),
+        Arc::new(move |invocation| attempt_ctx.emit(&NativePatchesAttempt { request_id: attempt_ctx.request_id().map(str::to_owned), command: invocation.command.clone(), args: invocation.args.clone() })),
+    )
+    .await
+}
+
+/// A host stopped by a cancelled request (the application is quitting): the state machine tells the helper to cancel,
+/// which releases the game it holds, the way every other failed attempt does, and does not retry.
+pub(crate) struct CancelHost<H> {
+    pub(crate) inner: H,
+    pub(crate) cancelled: Arc<dyn Fn() -> bool + Send + Sync>,
+}
+
+impl<H: whmm_native_patches::helper::LaunchHost> whmm_native_patches::helper::LaunchHost for CancelHost<H> {
+    fn now_ms(&self) -> u64 {
+        self.inner.now_ms()
+    }
+    fn sleep_ms(&self, ms: u64) {
+        self.inner.sleep_ms(ms)
+    }
+    fn find_executable(&self, command: &str) -> Option<String> {
+        self.inner.find_executable(command)
+    }
+    fn probe_flatpak(&self, flatpak: &str) -> bool {
+        self.inner.probe_flatpak(flatpak)
+    }
+    fn spawn(&self, request: &whmm_native_patches::helper::SpawnRequest) -> Result<Box<dyn whmm_native_patches::helper::HelperProcess>, String> {
+        self.inner.spawn(request)
+    }
+    fn new_run_id(&self) -> String {
+        self.inner.new_run_id()
+    }
+    fn before_cleanup(&self, run_directory: &std::path::Path) {
+        self.inner.before_cleanup(run_directory)
+    }
+    fn cancelled(&self) -> bool {
+        (self.cancelled)()
+    }
+}
+
+/// `launchNativePatchPlan` on its own thread (it waits up to minutes) with the given host and notice sinks.
+pub(crate) async fn launch_prepared(
+    host: Arc<dyn whmm_native_patches::helper::LaunchHost + Send + Sync>,
+    args: NativePatchesLaunchArgs,
+    on_skipped: SkippedSink,
+    on_attempt: AttemptSink,
+) -> Result<NativePatchesLaunchResult, CommandError> {
     let plan = crate::native_patch_handles::take_plan(&args.plan_handle).map_err(CommandError::invalid_args)?;
-    let task_ctx = ctx.clone();
     let (sender, receiver) = tokio::sync::oneshot::channel();
     std::thread::Builder::new()
         .name("native-patch-launch".into())
         .spawn(move || {
-            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run_launch(&task_ctx, &plan, &args)));
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                launch_with_host(host.as_ref(), &plan, &args, &mut |notice| on_skipped(notice), &mut |invocation| on_attempt(invocation))
+            }));
             let _ = sender.send(result);
         })
         .map_err(|error| CommandError::internal(error.to_string()))?;
@@ -663,12 +723,13 @@ fn launch_result_view(outcome: LaunchOutcome) -> NativePatchesLaunchResult {
     }
 }
 
-/// The launch on the real machine (also used by tests with their own host through `launch_with_host`).
-fn run_launch(ctx: &CommandContext, plan: &NativePatchLaunchPlan, args: &NativePatchesLaunchArgs) -> NativePatchesLaunchResult {
-    launch_with_host(ctx, &whmm_native_patches::helper::SystemHost::new(), plan, args)
-}
-
-pub(crate) fn launch_with_host(ctx: &CommandContext, host: &dyn whmm_native_patches::helper::LaunchHost, plan: &NativePatchLaunchPlan, args: &NativePatchesLaunchArgs) -> NativePatchesLaunchResult {
+pub(crate) fn launch_with_host(
+    host: &dyn whmm_native_patches::helper::LaunchHost,
+    plan: &NativePatchLaunchPlan,
+    args: &NativePatchesLaunchArgs,
+    on_skipped: &mut dyn FnMut(SkippedNotice),
+    on_attempt: &mut dyn FnMut(&whmm_native_patches::helper::Invocation),
+) -> NativePatchesLaunchResult {
     use whmm_native_patches::helper::{launch_plan, LaunchPlanInput, Platform, Timings};
     let game_arguments: Vec<Vec<u16>> = args.game_arguments.iter().map(|item| item.encode_utf16().collect()).collect();
     let platform = Platform::parse(&args.platform);
@@ -691,8 +752,8 @@ pub(crate) fn launch_with_host(ctx: &CommandContext, host: &dyn whmm_native_patc
     let outcome = launch_plan(
         host,
         &input,
-        &mut |notice| ctx.emit(&skipped_event(ctx.request_id(), notice)),
-        &mut |invocation| ctx.emit(&NativePatchesAttempt { request_id: ctx.request_id().map(str::to_owned), command: invocation.command.clone(), args: invocation.args.clone() }),
+        on_skipped,
+        on_attempt,
     );
     launch_result_view(outcome)
 }

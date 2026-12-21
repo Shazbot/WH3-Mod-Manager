@@ -11,7 +11,9 @@
 //! attempt index is the number of earlier `start` records, and the last entry repeats. Modes:
 //! `release` (activate, wait for release, accept the decision, report released), `fail`
 //! (report `failed` before activation with optional `message`, `failedPackageIds`, `retryable`,
-//! `terminationConfirmed`), `exit` (exit with `exitCode` without writing any status).
+//! `terminationConfirmed`), `exit` (exit with `exitCode` without writing any status), `hold` (activate, then keep the
+//! game "held": it answers the release signal with nothing, and only a decision ends it: `cancel` reports `failed` with
+//! `terminationConfirmed` (or false when the attempt says `terminationConfirmed: false`), `release` reports `released`).
 
 use serde_json::{json, Value};
 use std::env;
@@ -215,6 +217,37 @@ fn main() {
             }
             write_status(&status, &run_id, "failed", extra);
             record(&log, json!({ "event": "status", "state": "failed" }));
+        }
+        "hold" => {
+            write_status(&status, &run_id, "prepared", json!({}));
+            write_status(&status, &run_id, "activated", json!({}));
+            record(&log, json!({ "event": "status", "state": "activated" }));
+            record(&log, json!({ "event": "hold" }));
+            if !wait_for(&decision, 30) {
+                record(&log, json!({ "event": "no-decision" }));
+                return;
+            }
+            let decision_value: Value = fs::read(&decision)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+                .unwrap_or(Value::Null);
+            record(
+                &log,
+                json!({ "event": "decision", "decision": decision_value["decision"], "cancelSignal": cancel.exists() }),
+            );
+            if decision_value["decision"] == "release" {
+                write_status(&status, &run_id, "released", json!({}));
+                record(&log, json!({ "event": "status", "state": "released" }));
+            } else {
+                // The held game would be terminated here; this helper never held one.
+                write_status(
+                    &status,
+                    &run_id,
+                    "failed",
+                    json!({ "message": "Inert helper cancelled the held game.", "terminationConfirmed": attempt["terminationConfirmed"].as_bool().unwrap_or(true) }),
+                );
+                record(&log, json!({ "event": "status", "state": "failed" }));
+            }
         }
         _ => {
             write_status(&status, &run_id, "prepared", json!({}));

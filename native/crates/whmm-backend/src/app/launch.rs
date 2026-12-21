@@ -46,6 +46,8 @@ const STOPPED_MESSAGE: &str = "The launch stopped before the game started.";
 const CANCELED_MESSAGE: &str = "The game launch was canceled.";
 /// `WORKSHOP_MOD_STAGING_FOLDER`: where staged Workshop mods go (T6a4 owns the staging itself).
 const WORKSHOP_MOD_STAGING_FOLDER: &str = "whmm_copied_mods";
+/// Where the flows write their packs (`whmm_flows` of the game folder).
+const WHMM_FLOWS_FOLDER: &str = "whmm_flows";
 
 #[cfg(windows)]
 const PROCESS_PLATFORM: &str = "win32";
@@ -86,6 +88,17 @@ pub struct LaunchEnv {
     pub lua_socket_dll: Option<PathBuf>,
     /// Stops the game when the option pack stays locked (`None`: `taskkill` / `pkill`; T6b1 owns the real one).
     pub terminate_game: Option<Arc<dyn Fn() + Send + Sync>>,
+    /// The ONNX Runtime library the flows' ONNX node loads (`flowsNative.onnxRuntimePath()`). The shell supplies it
+    /// (`onnxRuntimePath` in the request JSON of [`AppApi::start_game`]); `None`: a flow with an ONNX node fails.
+    pub onnx_runtime_path: Option<String>,
+    /// `-new Date().getTimezoneOffset()` for the flows' clock (`utcOffsetMinutes` in the request JSON); `None`: UTC.
+    pub utc_offset_minutes: Option<f64>,
+    /// The native patch helper to run in place of the packaged one (tests use the fake helper). `None`: the packaged copy
+    /// (`<exe dir>/resources` or `<exe dir>`), else `tools/nativePatchHelper` of the repository. T6c owns the packaging.
+    pub native_patch_helper: Option<PathBuf>,
+    /// `process.platform` as the helper protocol sees it (`None`: the real one). Tests on Linux use `win32` to run the
+    /// fake helper directly.
+    pub native_patch_platform: Option<String>,
 }
 
 pub type Checkpoint = Arc<dyn Fn(&str) + Send + Sync>;
@@ -108,6 +121,10 @@ impl LaunchEnv {
             mixer_timeout: Duration::from_secs(180),
             lua_socket_dll: None,
             terminate_game: None,
+            onnx_runtime_path: None,
+            utc_offset_minutes: None,
+            native_patch_helper: None,
+            native_patch_platform: None,
         }
     }
 
@@ -129,6 +146,9 @@ pub struct StartGameRequest {
     /// The staging run id the preload generated (used from T6a4).
     #[allow(dead_code)]
     pub run_id: Option<String>,
+    /// The shell's ONNX Runtime library path and time zone offset (see [`LaunchEnv`]).
+    pub onnx_runtime_path: Option<String>,
+    pub utc_offset_minutes: Option<f64>,
 }
 
 impl StartGameRequest {
@@ -149,6 +169,11 @@ impl StartGameRequest {
             options,
             save_name: text_of("saveName"),
             run_id: text_of("runId"),
+            onnx_runtime_path: text_of("onnxRuntimePath"),
+            utc_offset_minutes: match value.get("utcOffsetMinutes") {
+                Some(Json::Num(offset)) => Some(*offset),
+                _ => None,
+            },
         })
     }
 
@@ -222,7 +247,10 @@ impl AppApi<'_> {
     /// `{ mods, options, saveName?, runId? }`; the result is `{ started, message? }`.
     pub async fn start_game(&self, request_json: &str) -> Result<String, CommandError> {
         let request = StartGameRequest::from_json(request_json)?;
-        let result = start_game(self.backend, request, LaunchEnv::production()).await;
+        let mut env = LaunchEnv::production();
+        env.onnx_runtime_path = request.onnx_runtime_path.clone();
+        env.utc_offset_minutes = request.utc_offset_minutes;
+        let result = start_game(self.backend, request, env).await;
         serde_json::to_string(&result).map_err(|error| CommandError::internal(error.to_string()))
     }
 }
@@ -267,30 +295,83 @@ struct Launch<'a> {
     env: &'a LaunchEnv,
     token: CancelToken,
     slot: LaunchSlot,
-    last_error: Option<String>,
+    reporter: Reporter,
+    /// `nativePatchContributionsHandle` / `nativePatchPlanHandle`: native patch data in backend memory, dropped when
+    /// the launch ends whatever its outcome.
+    contributions_handle: Option<String>,
+    plan_handle: Option<String>,
+    /// `nativeHelperMayBeRunning`: the helper may still hold or have started the game, so the launch files and the
+    /// staged mods stay where they are.
+    helper_may_run: bool,
 }
 
-impl Launch<'_> {
+/// What the launch tells the user, cloneable into the worker threads that report while they work.
+#[derive(Clone)]
+struct Reporter {
+    state: Arc<AppState>,
+    last_error: Arc<Mutex<Option<String>>>,
+}
+
+impl Reporter {
     fn log(&self, text: &str) {
         self.state.send_to_main("handleLog", &text);
     }
 
     fn toast(&self, kind: &str, message: &str) {
-        let toast = serde_json::json!({ "type": kind, "messages": [message], "startTime": super::log::now_ms() });
+        self.toasts(kind, std::slice::from_ref(&message.to_owned()));
+    }
+
+    /// One toast with several messages.
+    fn toasts(&self, kind: &str, messages: &[String]) {
+        let toast = serde_json::json!({ "type": kind, "messages": messages, "startTime": super::log::now_ms() });
         self.state.send_to_main("addToast", &toast);
+    }
+
+    /// `reportGameLaunchError(message, error, userMessage)`: the log line says `message`, the toast and the outcome
+    /// `user_message`.
+    fn report_error_with(&self, message: &str, user_message: &str) {
+        *self
+            .last_error
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(user_message.to_owned());
+        log::error!("{message}");
+        self.log(message);
+        self.toast("warning", user_message);
+    }
+
+    fn last_error(&self) -> Option<String> {
+        self.last_error
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+}
+
+impl Launch<'_> {
+    fn log(&self, text: &str) {
+        self.reporter.log(text);
+    }
+
+    fn toast(&self, kind: &str, message: &str) {
+        self.reporter.toast(kind, message);
     }
 
     /// `reportGameLaunchError`: log line, warning toast, and the message the outcome carries.
     fn report_error(&mut self, message: &str) {
-        self.last_error = Some(message.to_owned());
-        log::error!("{message}");
-        self.log(message);
-        self.toast("warning", message);
+        self.reporter.report_error_with(message, message);
+    }
+
+    fn last_error(&self) -> Option<String> {
+        self.reporter.last_error()
     }
 
     /// `cleanStagingAfterFailedLaunch`.
     async fn clean_staging_after_failed_launch(&self) {
-        // SEAM T6a4: remove the staged Workshop mods unless a native-patch helper may still run.
+        // The helper may still hold the game: its files and the staged mods stay.
+        let removable = !self.helper_may_run;
+        if removable {
+            // SEAM T6a4: remove the staged Workshop mods.
+        }
     }
 
     fn finish(mut self, result: StartGameResult) -> StartGameResult {
@@ -303,7 +384,7 @@ impl Launch<'_> {
             let message = result
                 .message
                 .clone()
-                .or_else(|| self.last_error.clone())
+                .or_else(|| self.reporter.last_error())
                 .unwrap_or_else(|| STOPPED_MESSAGE.to_owned());
             self.slot.report(LaunchOutcome {
                 started: false,
@@ -341,9 +422,25 @@ pub(crate) async fn start_game(
         env: &env,
         token,
         slot,
-        last_error: None,
+        reporter: Reporter {
+            state: state.clone(),
+            last_error: Arc::new(Mutex::new(None)),
+        },
+        contributions_handle: None,
+        plan_handle: None,
+        helper_may_run: false,
     };
     let result = run(&mut launch, &request).await;
+    // `discardNativePatchHandle` in the `finally`: a handle the prepare or the launch did not consume.
+    for handle in [
+        launch.contributions_handle.take(),
+        launch.plan_handle.take(),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        crate::native_patch_handles::discard(&handle);
+    }
     let started = result.started;
     let close_on_play = started && request.option("isClosedOnPlay");
     let token = launch.token.clone();
@@ -404,9 +501,21 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
         Ok(prepared) => prepared,
         Err(early) => return early,
     };
-    // SEAM T6a3: flows (they read `prepared.sorted_mods` and `prepared.pack_path_substitutes`), then the packs they
-    // replaced leave the list; no flow has run yet, so nothing is replaced.
-    let replaced_pack_paths: HashSet<String> = HashSet::new();
+    // Flows (they read `prepared.sorted_mods` and `prepared.pack_path_substitutes`), then the packs they replaced leave
+    // the list.
+    let enabled_in_ui: Vec<Json> = request
+        .mods
+        .iter()
+        .filter(|m| m.get("isEnabled").is_some_and(Json::is_truthy))
+        .cloned()
+        .collect();
+    let flows = match flow::run_flows(launch, &captured, &enabled_in_ui, &prepared, &options).await
+    {
+        Ok(flows) => flows,
+        Err(early) => return early,
+    };
+    launch.contributions_handle = flows.contributions_handle.clone();
+    let replaced_pack_paths: HashSet<String> = flows.replaced_pack_paths.iter().cloned().collect();
     let (loaded, held_back) = apply_flow_replacements(
         &prepared.mods_to_load,
         |m| m.get("path").and_then(Json::as_str).unwrap_or_default(),
@@ -420,6 +529,31 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
         extras.push(ExtraModListLine::Mod {
             name_units: entry.name.encode_utf16().collect(),
         });
+    }
+    // The flow packs, in a directory of their own.
+    if !flows.created_flow_packs.is_empty() {
+        let linux_bit = if launch.env.platform == LaunchPlatform::Linux {
+            "Z:"
+        } else {
+            ""
+        };
+        extras.push(ExtraModListLine::Directory {
+            path_units: format!(
+                "{linux_bit}{}",
+                Path::new(&captured.game_path)
+                    .join(WHMM_FLOWS_FOLDER)
+                    .display()
+            )
+            .encode_utf16()
+            .collect(),
+        });
+        for pack in &flows.created_flow_packs {
+            let name = pack.rsplit(['/', '\\']).next().unwrap_or(pack);
+            log::info!("Added flow pack to mod list: {name}");
+            extras.push(ExtraModListLine::Mod {
+                name_units: name.encode_utf16().collect(),
+            });
+        }
     }
 
     // 4. The mod list's working-directory lines and names.
@@ -497,16 +631,22 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
             executable.display()
         ));
         launch.clean_staging_after_failed_launch().await;
-        return StartGameResult::failed(launch.last_error.clone().unwrap_or_default());
+        return StartGameResult::failed(launch.last_error().unwrap_or_default());
     }
 
     // 8. What to run. Linux probes run external programs, so the plan is made on a CPU thread.
+    let plan_request = PlanRequest {
+        executable: executable.to_string_lossy().into_owned(),
+        steam_id: info.steam_id.to_owned(),
+        mod_list_file,
+        save_name: request.save_name.clone().filter(|name| !name.is_empty()),
+    };
     let plan = {
         let request = PlanRequest {
-            executable: executable.to_string_lossy().into_owned(),
-            steam_id: info.steam_id.to_owned(),
-            mod_list_file,
-            save_name: request.save_name.clone().filter(|name| !name.is_empty()),
+            executable: plan_request.executable.clone(),
+            steam_id: plan_request.steam_id.clone(),
+            mod_list_file: plan_request.mod_list_file.clone(),
+            save_name: plan_request.save_name.clone(),
         };
         let env = launch.env.clone();
         match backend
@@ -530,7 +670,6 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
             launch.log(&description);
         }
     }
-    // SEAM T6a3: WH3 only, hand the packs to the native patch helper instead of starting the game here.
 
     // 10. Nothing changed under the launch? Then start the process.
     launch.env.at("before-start");
@@ -541,19 +680,39 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
     if capture(&state).as_ref() != Some(&captured) {
         launch.report_error("The game or its folders changed while preparing the launch.");
         launch.clean_staging_after_failed_launch().await;
-        return StartGameResult::failed(launch.last_error.clone().unwrap_or_default());
+        return StartGameResult::failed(launch.last_error().unwrap_or_default());
     }
-    let started = match plan {
-        LaunchPlan::Error(message) => Err(message),
-        LaunchPlan::Launch(candidates) => {
-            start_candidates(
-                backend,
-                candidates,
-                &captured.game_path,
-                launch.env.early_exit_ms,
-            )
-            .await
+    // WH3 hands the packs to the native patch helper, which starts the game itself when a patch applies.
+    let mut failure_user_message: Option<String> = None;
+    let started = if captured.game == "wh3" {
+        let input = native::NativeInput {
+            captured: &captured,
+            executable: &executable,
+            mod_list_file: &plan_request.mod_list_file,
+            save_name: plan_request.save_name.as_deref(),
+            mods: &loaded,
+            overwrite_entries: &held_back,
+            substitutes: &prepared.pack_path_substitutes,
+            temp_pack: prepared.temp_pack_path.as_deref(),
+            created_flow_packs: &flows.created_flow_packs,
+            request_mods: &request.mods,
+        };
+        match native::launch_wh3(launch, &input).await {
+            native::NativeResult::Started => Ok(()),
+            native::NativeResult::Failed(early) => return early,
+            native::NativeResult::Unpatched => {
+                start_plain(backend, plan, &captured, launch.env.early_exit_ms).await
+            }
+            native::NativeResult::LaunchFailed {
+                message,
+                user_message,
+            } => {
+                failure_user_message = Some(user_message);
+                Err(message)
+            }
         }
+    } else {
+        start_plain(backend, plan, &captured, launch.env.early_exit_ms).await
     };
     if let Err(message) = started {
         let message = if message.is_empty() {
@@ -561,9 +720,10 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
         } else {
             message
         };
-        launch.report_error(&message);
+        let user_message = failure_user_message.unwrap_or_else(|| message.clone());
+        launch.reporter.report_error_with(&message, &user_message);
         launch.clean_staging_after_failed_launch().await;
-        return StartGameResult::failed(message);
+        return StartGameResult::failed(user_message);
     }
 
     // SEAM T6a4: remember the staging cleanup after the game exits; reset the caches the launch made stale.
@@ -665,6 +825,21 @@ async fn write_steam_appid(launch: &Launch<'_>, captured: &Captured, steam_id: &
     log::error!("Failed to create steam_appid.txt: {error}");
     launch.log(&message);
     launch.toast("warning", &message);
+}
+
+/// `launchNormally`.
+async fn start_plain(
+    backend: &Backend,
+    plan: LaunchPlan,
+    captured: &Captured,
+    early_exit_ms: u32,
+) -> Result<(), String> {
+    match plan {
+        LaunchPlan::Error(message) => Err(message),
+        LaunchPlan::Launch(candidates) => {
+            start_candidates(backend, candidates, &captured.game_path, early_exit_ms).await
+        }
+    }
 }
 
 async fn start_candidates(
@@ -1020,6 +1195,10 @@ fn describe(candidate: &Candidate) -> String {
         .join(" ")
 }
 
+#[path = "launch_flows.rs"]
+mod flow;
+#[path = "launch_native.rs"]
+mod native;
 #[path = "launch_prep.rs"]
 mod prep;
 
