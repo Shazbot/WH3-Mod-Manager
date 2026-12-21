@@ -1,4 +1,4 @@
-// The 160 MiB bound on a contribution Save Changes keeps from an earlier output pack, on both engines (a contribution that
+// The 160 MiB bound on a contribution Save Changes keeps from an earlier output pack (a contribution that
 // size is too large for a fixture, so it is built here).
 import { describe, expect, it, vi } from "vitest";
 
@@ -30,7 +30,7 @@ const LIMIT = 160 * 1024 * 1024;
 
 describe("Save Changes: the bound on a contribution kept from an earlier output", () => {
   it.skipIf(!isAddonOn())(
-    "refuses a contribution above 160 MiB with TypeScript's text on both engines and keeps one at the limit",
+    "refuses a contribution above 160 MiB and keeps one at the limit",
     async () => {
       const build = (size: number, name: string) =>
         buildFixture({
@@ -53,17 +53,12 @@ describe("Save Changes: the bound on a contribution kept from an earlier output"
           nodes: ["savechanges", "packedfiles", "tableselectiondropdown"],
         });
       const over = await build(LIMIT + 1, "contribution-over");
-      const tsOver = await runFlowEngine("ts", over);
       const rustOver = await runFlowEngine("rust", over);
       const message = `Failed to save pack file: uncompressed payload ${NAME} exceeds the ${LIMIT}-byte limit`;
-      expect(tsOver.runs[0].nodes.save.error).toBe(message);
       expect(rustOver.runs[0].nodes.save.error).toBe(message);
       const exact = await build(LIMIT, "contribution-exact");
-      const tsExact = await runFlowEngine("ts", exact);
       const rustExact = await runFlowEngine("rust", exact);
-      expect(tsExact.runs[0].nodes.save.success).toBe(true);
       expect(rustExact.runs[0].nodes.save.success).toBe(true);
-      expect(rustExact.files).toEqual(tsExact.files);
     },
     300_000,
   );

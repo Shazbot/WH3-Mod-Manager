@@ -128,7 +128,6 @@
         ],
         "errors": []
       },
-      "terminalContributionSha256": "48f080293428b11b9e279c7bb8e3163d611262c4cfdf3fa3406203caeff760cf",
       "plan": {
         "outcome": "plan",
         "packages": [

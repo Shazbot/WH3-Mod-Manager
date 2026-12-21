@@ -2,8 +2,6 @@ import { createHash } from "node:crypto";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
-import { getFailedReplacementSave } from "../../../src/nodeGraph/failedReplacementSave";
-import { getResultTaint, isPartialSaveRefusal } from "../../../src/nodeGraph/partialFlowTaint";
 import { parseDbTable, parseLocTable, readDbTablePreamble, readPackIndex, readPayload } from "../../../src/packCore";
 import { DBNameToDBVersions } from "../../../src/schema";
 import type { FlowParityRoots } from "./env";
@@ -147,43 +145,4 @@ export const describeOutputFiles = async (
     files.push(file);
   }
   return files;
-};
-
-/** The slim, comparable form of what `executeNodeGraph` returned (accepted difference D-SLIM). */
-export const normalizeTsRunResult = (
-  raw: {
-    success: boolean;
-    error?: string;
-    executionResults: Map<string, any>;
-    totalExecuted: number;
-    successCount: number;
-    failureCount: number;
-    skippedNodeIds?: string[];
-  },
-  normalizer: PathNormalizer,
-): FlowRunResult => {
-  const nodes: Record<string, FlowNodeResult> = {};
-  for (const id of [...raw.executionResults.keys()].sort()) {
-    const result = raw.executionResults.get(id);
-    const node: FlowNodeResult = { success: result.success === true };
-    if (result.error !== undefined) node.error = normalizer.normalizeText(String(result.error));
-    if (result.warnings?.length)
-      node.warnings = result.warnings.map((warning: string) => normalizer.normalizeText(warning));
-    node.taint = normalizer.normalizeJson(getResultTaint(result));
-    if (isPartialSaveRefusal(result)) node.partialSaveRefusal = true;
-    const failedReplacement = getFailedReplacementSave(result);
-    if (failedReplacement) node.failedReplacementSave = normalizer.normalizeJson(failedReplacement);
-    nodes[id] = node;
-  }
-  const run: FlowRunResult = {
-    success: raw.success,
-    totalExecuted: raw.totalExecuted,
-    successCount: raw.successCount,
-    failureCount: raw.failureCount,
-    skippedNodeIds: [...(raw.skippedNodeIds ?? [])].sort(),
-    executionOrder: [...raw.executionResults.keys()],
-    nodes,
-  };
-  if (raw.error !== undefined) run.error = normalizer.normalizeText(raw.error);
-  return run;
 };

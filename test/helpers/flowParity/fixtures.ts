@@ -1,26 +1,22 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
   ANY_VALUE,
-  type FlowEngineName,
   type FlowParityFixture,
   type FlowParityInput,
   type EngineTextSpot,
   type FlowParityObservation,
-  type ObservationEdit,
 } from "./types";
 
 export const FIXTURE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../fixtures/flowParity");
 const MANIFEST_PATH = path.join(FIXTURE_ROOT, "manifest.json");
 
-export const isWritingGoldens = (): boolean => process.env.WHMM_WRITE_FLOW_GOLDENS === "1";
-
 export interface FlowGolden {
-  /** The engine the observation came from: always today's TS engine. */
-  engine: FlowEngineName;
+  /** Historical baseline identifier; never recomputed by this harness. */
+  engine: "ts";
   observation: FlowParityObservation;
   /** What Rust is expected to produce, for fixtures with `rustExpected` (accepted differences that differ). */
   rustObservation?: FlowParityObservation;
@@ -45,18 +41,6 @@ export const manifestOf = (files: Record<string, Buffer>): Record<string, string
       .sort()
       .map((key) => [key, sha256(files[key])]),
   );
-
-/** Replaces the fixture folder with `files` plus the manifest. Only used with `WHMM_WRITE_FLOW_GOLDENS=1`. */
-export const writeFixtureFolder = (files: Record<string, Buffer>): void => {
-  rmSync(FIXTURE_ROOT, { recursive: true, force: true });
-  mkdirSync(FIXTURE_ROOT, { recursive: true });
-  for (const [relative, buffer] of Object.entries(files)) {
-    const target = path.join(FIXTURE_ROOT, ...relative.split("/"));
-    mkdirSync(path.dirname(target), { recursive: true });
-    writeFileSync(target, buffer);
-  }
-  writeFileSync(MANIFEST_PATH, json({ algorithm: "sha256", files: manifestOf(files) }));
-};
 
 const listFilesRecursive = (directory: string, prefix = ""): string[] =>
   readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
@@ -119,42 +103,6 @@ export const listFixtureNames = (): string[] => {
   } catch {
     return [];
   }
-};
-
-const applyEdit = (root: any, edit: ObservationEdit): void => {
-  const keys = edit.path.split("/");
-  let target = root;
-  for (const key of keys.slice(0, edit.op === "deleteWhere" ? keys.length : -1)) {
-    if (target === undefined) throw new Error(`rustExpected edit path ${edit.path} does not exist`);
-    target = target[key];
-  }
-  if (edit.op === "set") {
-    target[keys[keys.length - 1]] = structuredClone(edit.value);
-  } else if (edit.op === "delete") {
-    delete target[keys[keys.length - 1]];
-  } else {
-    const entries = target as Array<Record<string, unknown>>;
-    for (let index = entries.length - 1; index >= 0; index--) {
-      if (Object.entries(edit.where).every(([key, value]) => entries[index][key] === value)) entries.splice(index, 1);
-    }
-  }
-};
-
-/**
- * The observation a Rust run is expected to produce for a fixture with `rustExpected`: the TS observation of the
- * equivalent fixture (or its own), with the edits applied. Computed when the goldens are written.
- */
-export const buildRustObservation = (
-  fixture: FlowParityFixture,
-  observations: ReadonlyMap<string, FlowParityObservation>,
-): FlowParityObservation | undefined => {
-  const expectation = fixture.input.rustExpected;
-  if (!expectation) return undefined;
-  const start = observations.get(expectation.equivalentFixture ?? fixture.name);
-  if (!start) throw new Error(`No observation for ${expectation.equivalentFixture ?? fixture.name}`);
-  const copy = structuredClone(start);
-  for (const edit of expectation.edits ?? []) applyEdit(copy, edit);
-  return copy;
 };
 
 /** Matcher string for an engine text spot: starts with `prefix`, and is non-empty. */

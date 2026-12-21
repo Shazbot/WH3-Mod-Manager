@@ -1,4 +1,4 @@
-// The 512 MB cap of Pack File Operations on both engines: a real pack whose files add up to 512.5 MB (too large to keep as
+// The 512 MB cap of Pack File Operations: a real pack whose files add up to 512.5 MB (too large to keep as
 // a fixture, so it is built here and left in the temp roots the engines use).
 import { describe, expect, it, vi } from "vitest";
 
@@ -31,7 +31,7 @@ const REFUSAL =
 
 describe("Pack File Operations: the 512 MB copy limit", () => {
   it.skipIf(!isAddonOn())(
-    "refuses with TypeScript's text on both engines, and a pack below the limit still copies",
+    "refuses above the limit, and a pack below the limit still copies",
     async () => {
       const fixture = await buildFixture({
         name: "pack-file-operations-limit",
@@ -66,14 +66,10 @@ describe("Pack File Operations: the 512 MB copy limit", () => {
         ],
         nodes: ["packfileoperations", "packedfiles"],
       });
-      const ts = await runFlowEngine("ts", fixture);
       const rust = await runFlowEngine("rust", fixture);
-      for (const observation of [ts, rust]) {
-        expect(observation.runs[0].nodes.cap.success).toBe(false);
-        expect(observation.runs[0].nodes.cap.error).toBe(REFUSAL);
-        expect(observation.runs[0].nodes.ok.success).toBe(true);
-      }
-      expect(rust.runs[0].nodes.cap).toEqual(ts.runs[0].nodes.cap);
+      expect(rust.runs[0].nodes.cap.success).toBe(false);
+      expect(rust.runs[0].nodes.cap.error).toBe(REFUSAL);
+      expect(rust.runs[0].nodes.ok.success).toBe(true);
     },
     180_000,
   );

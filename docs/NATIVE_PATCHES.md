@@ -266,11 +266,12 @@ patch parameters do not expose live in-game controls.
 
 The Rust launch host in `whmm-backend/src/app/launch_native.rs` resolves the packaged helper and falls back to the development copy. Prepare and launch results and skip events carry player-facing notices separately from diagnostics.
 
-`whmm-native-patches/src/helper/` ports `src/nativePatches/launch.ts`: the run folder
-and `plan.json` (`files.rs`), the helper copy in app data and the launcher argv
+`whmm-native-patches/src/helper/` owns the helper lifecycle: the run folder and
+`plan.json` (`files.rs`), the helper copy in app data and the launcher argv
 (`invocation.rs`), the status, signal and decision files (`status.rs`), the helper
 state machine and the retry loop (`launch.rs`), and the clock, process and PATH
-seams (`host.rs`, `LaunchHost`). Three accepted differences from the TypeScript:
+seams (`host.rs`, `LaunchHost`). These differences from the retired TypeScript
+implementation are pinned by Rust tests:
 
 - D-NP-ORPHAN: a failed write of the run files removes the run folder that call
   created (an existing folder is left alone).

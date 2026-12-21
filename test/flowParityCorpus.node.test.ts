@@ -6,7 +6,6 @@ import {
   CORPUS_CASES,
   CORPUS_GOLDEN_ROOT,
   checkVanillaCacheAgainstParse,
-  compareCorpusFlowsLive,
   DATA_FOLDER,
   findChangedInput,
   listWatchedFolders,
@@ -15,7 +14,7 @@ import {
   type CorpusInputs,
 } from "./helpers/flowParity/corpus";
 import { getNativeBinding, getNativeMode } from "../src/native/loader";
-import { findMismatch, isWritingGoldens } from "./helpers/flowParity/fixtures";
+import { findMismatch } from "./helpers/flowParity/fixtures";
 import type { FlowParityObservation } from "./helpers/flowParity/types";
 
 const userData = vi.hoisted(() => {
@@ -35,8 +34,7 @@ vi.mock("../src/backend/shellOpen", () => ({
   showItemInFolderNative: vi.fn(),
 }));
 vi.mock("electron-is-dev", () => ({ default: false }));
-// The live node-data comparison (`compareCorpusFlowsLive`) reads vanilla packs on both engines; the cache route is not
-// compared there, so it sets this flag while it runs.
+// The cache-vs-pack diagnostic uses the real Rust cache and pack readers in isolated user data.
 vi.mock("../src/vanillaDbCache/store", async () => {
   const actual = await vi.importActual<typeof import("../src/vanillaDbCache/store")>("../src/vanillaDbCache/store");
   return {
@@ -70,8 +68,8 @@ describe.skipIf(!enabled)("flow parity: real corpus (read only)", () => {
   });
 
   describe.each(CORPUS_CASES)("$name", (corpusCase) => {
-    it.skipIf(isWritingGoldens())(
-      "Rust launch matches the cache-free baseline and leaves real folders untouched",
+    it(
+      "Rust launch matches the frozen cache-free baseline and leaves real folders untouched",
       async (context) => {
         const goldenFile = path.join(CORPUS_GOLDEN_ROOT, `${corpusCase.name}.json`);
         const golden = existsSync(goldenFile)
@@ -90,61 +88,6 @@ describe.skipIf(!enabled)("flow parity: real corpus (read only)", () => {
       1_800_000,
     );
   });
-});
-
-describe.skipIf(!enabled)("flow parity: real corpus, live node data (read only)", () => {
-  it.each(CORPUS_CASES)(
-    "$name: TS and Rust agree on every covered node of every flow",
-    async (corpusCase) => {
-      const listingsBefore = listWatchedFolders(corpusCase);
-      const flows = await compareCorpusFlowsLive(corpusCase);
-      expect(listWatchedFolders(corpusCase), "a real folder changed during a read-only run").toEqual(listingsBefore);
-      expect(flows.length, "the case has flows").toBeGreaterThan(0);
-      for (const flow of flows) {
-        if (flow.mismatch) process.stderr.write(`${flow.mismatch.detail}\n`);
-        expect(flow.mismatch?.forward, `${flow.mod} ${flow.flow}`).toBeUndefined();
-        expect(flow.mismatch?.reverse, `${flow.mod} ${flow.flow} (reverse)`).toBeUndefined();
-        // What the flows saved: the same files, byte for byte (the packs' sizes and digests) and the same decoded rows.
-        const filesMismatch =
-          findMismatch(flow.files.rust, flow.files.ts) ?? findMismatch(flow.files.ts, flow.files.rust);
-        if (filesMismatch) {
-          process.stderr.write(
-            `FILES ${flow.mod} ${flow.flow} ${filesMismatch}\n RUST ${JSON.stringify(flow.files.rust).slice(0, 1500)}\n TS ${JSON.stringify(flow.files.ts).slice(0, 1500)}\n`,
-          );
-        }
-        expect(flow.files.rust, `${flow.mod} ${flow.flow} (output files)`).toEqual(flow.files.ts);
-      }
-      const fullyCovered = flows.filter((flow) => flow.fullyCovered).map((flow) => `${flow.mod} ${flow.flow}`);
-      process.stderr.write(`FULLY COVERED ${corpusCase.name}: ${JSON.stringify(fullyCovered)}\n`);
-      const saves = flows.flatMap((flow) =>
-        flow.pruned.nodes.filter((node) => node.type === "savechanges").map(() => flow.flow),
-      );
-      process.stderr.write(
-        `SAVES ${corpusCase.name}: ${saves.length} Save Changes node(s) ran in ${new Set(saves).size} flow(s), ${flows.reduce((total, flow) => total + flow.files.rust.length, 0)} output file(s) compared\n`,
-      );
-    },
-    1_800_000,
-  );
-});
-
-describe.skipIf(!enabled)("flow parity: real corpus, live node data with the real vanilla DB cache (read only)", () => {
-  // TS builds the cache in the temp userData and both engines read it; Rust reads the same file TS ensured.
-  it.each(CORPUS_CASES)(
-    "$name: TS and Rust agree with the cache on both engines",
-    async (corpusCase) => {
-      const listingsBefore = listWatchedFolders(corpusCase);
-      const flows = await compareCorpusFlowsLive(corpusCase, { cache: true });
-      expect(listWatchedFolders(corpusCase), "a real folder changed during a read-only run").toEqual(listingsBefore);
-      expect(flows.length, "the case has flows").toBeGreaterThan(0);
-      for (const flow of flows) {
-        if (flow.mismatch) process.stderr.write(`${flow.mismatch.detail}\n`);
-        expect(flow.mismatch?.forward, `${flow.mod} ${flow.flow}`).toBeUndefined();
-        expect(flow.mismatch?.reverse, `${flow.mod} ${flow.flow} (reverse)`).toBeUndefined();
-        expect(flow.files.rust, `${flow.mod} ${flow.flow} (output files)`).toEqual(flow.files.ts);
-      }
-    },
-    1_800_000,
-  );
 });
 
 describe.skipIf(!enabled)("flow parity: vanilla DB cache against a full parse (check d, read only)", () => {

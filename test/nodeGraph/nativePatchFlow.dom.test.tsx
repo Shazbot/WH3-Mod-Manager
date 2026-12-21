@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import appReducer from "../../src/appSlice";
 import initialState from "../../src/initialAppState";
-import { serializeNodeConfigForExecution } from "../../src/nodeGraphExecutor";
+import { serializeReactFlowNodes } from "../../src/nodeGraph/graphSerialization";
 import { FlowOptionsContext, FlowSourcePackContext } from "../../src/nodeGraph/nodes/shared";
 import { NativePatchFlowNode } from "../../src/nodeGraph/nodes/renderers";
 import { patchNodeData, withNodeEditorActions } from "../../src/nodeGraph/editorState";
@@ -187,7 +187,7 @@ describe("Native Patch flow controls", () => {
       return (
         <>
           <NativePatchFlowNode id="patch" data={nodesWithActions[0].data as any} />
-          <output data-testid="serialized-config">{serializeNodeConfigForExecution(nodes[0] as any)}</output>
+          <output data-testid="serialized-config">{JSON.stringify(serializeReactFlowNodes(nodes as any)[0].data)}</output>
         </>
       );
     };

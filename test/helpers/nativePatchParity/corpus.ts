@@ -4,19 +4,10 @@ import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
 
-import {
-  createNativePatchFlowContribution,
-  normalizeNativePatchFlowInputs,
-  parseNativePatchFlowTemplate,
-} from "../../../src/nativePatches/flowTemplate";
-import {
-  buildNativePatchLaunchPlan,
-  readNativePatchPackEntry,
-  type NativePatchPack,
-} from "../../../src/nativePatches/planner";
+import { createMainCommands } from "../../../src/backend/main";
 import { readPack } from "../../../src/packFileSerializer";
-import { sha256Hex } from "./bytes";
-import { listNativePatchFlowTemplates } from "./templatesIpc";
+
+const sha256Hex = (value: Uint8Array | string): string => createHash("sha256").update(value).digest("hex");
 
 /** Opt-in real corpus: set WHMM_NATIVE_PATCH_CORPUS=1. Everything is read in place and read only. */
 export const corpusEnabled = (): boolean => process.env.WHMM_NATIVE_PATCH_CORPUS === "1";
@@ -49,7 +40,7 @@ export interface TreeListing {
   sha256: string;
 }
 
-/** Names, sizes and mtimes of every file below `folder` (recursive), reduced to a count, a byte total and a hash. */
+/** Names, sizes and mtimes of every file below `folder`, reduced to a count, a byte total and a hash. */
 export const listTree = (folder: string): TreeListing => {
   const lines: string[] = [];
   let bytes = 0;
@@ -79,6 +70,107 @@ export const listTree = (folder: string): TreeListing => {
   return { files: lines.length, bytes, sha256: createHash("sha256").update(lines.join("\n")).digest("hex") };
 };
 
+const planSummary = async (enabledPaths: string[]) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-np-corpus-"));
+  try {
+    const target = path.join(temp, "Warhammer3.exe");
+    fs.writeFileSync(target, "fake target exe for the corpus run");
+    const packs = enabledPaths.map((packPath, priority) => ({
+      path: packPath,
+      priority,
+      displayName: path.basename(packPath),
+    }));
+    const result = await createMainCommands().nativePatchesInspectPlan({
+      runId: "corpus-run",
+      targetPath: target,
+      packs,
+      effective: packs,
+      runtimeContributions: [],
+    });
+    const skipped = result.notices.map((notice) => ({
+      packageId: notice.packageId,
+      policy: notice.policy,
+      message: notice.message,
+    }));
+    if (result.error) {
+      return {
+        outcome: "error",
+        error: result.error.message.split(temp).join("<TMP>"),
+        skipped,
+      };
+    }
+    return {
+      outcome: result.plan ? "plan" : "undefined",
+      packages: result.plan?.packages.map((item) => {
+        const manifest = JSON.parse(item.manifestJson) as {
+          package: { id: string; version: string };
+          format_version: number;
+          on_failure?: string;
+        };
+        return {
+          id: manifest.package.id,
+          version: manifest.package.version,
+          formatVersion: manifest.format_version,
+          onFailure: manifest.on_failure,
+          manifestPath: item.manifestPath,
+          sourcePackFile: path.basename(item.sourcePackPath),
+          sourceModName: item.sourceModName,
+          contentHash: item.contentHash,
+          manifestJsonSha256: item.manifestJsonSha256,
+          blocks: item.blocks.map((block) => ({ id: block.id, size: block.size, sha256: block.sha256 })),
+        };
+      }),
+      skipped,
+    };
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
+};
+
+/** Everything the corpus golden records, without copying mod data. */
+export const corpusResults = async () => {
+  const wizardPath = path.join(GAME_DATA_FOLDER, "pj_wizard_regiments.pack");
+  const flowPath = path.join(GAME_DATA_FOLDER, "target_test_flow.pack");
+  const mappingPath = path.join(GAME_DATA_FOLDER, "target_unit_sets_mapping.pack");
+  const commands = createMainCommands();
+  const wizard = await readPack(wizardPath, { skipParsingTables: true, skipSorting: true });
+  const manifests: unknown[] = [];
+  for (const entry of wizard.packedFiles.filter((item) => /^whmm_patches[\\/]/i.test(item.name))) {
+    const decoded = await commands.nativePatchesDecodeEntry({
+      packPath: wizardPath,
+      entry: {
+        name: entry.name,
+        file_size: entry.file_size,
+        start_pos: entry.start_pos,
+        is_compressed: entry.is_compressed === true,
+      },
+      maxDecodedBytes: 8 * 1024 * 1024,
+    });
+    if (!decoded.ok) throw new Error(decoded.error ?? `Could not decode ${entry.name}`);
+    const fd = fs.openSync(wizardPath, "r");
+    const stored = Buffer.alloc(entry.file_size);
+    try {
+      fs.readSync(fd, stored, 0, stored.length, entry.start_pos);
+    } finally {
+      fs.closeSync(fd);
+    }
+    manifests.push({
+      name: entry.name,
+      compressed: entry.is_compressed === true,
+      storedSize: entry.file_size,
+      codec: entry.is_compressed ? detectCodec(stored) : "none",
+      decodedSize: decoded.length,
+      decodedSha256: decoded.sha256,
+    });
+  }
+  const listing = await commands.nativePatchesListFlowTemplates({ packPath: flowPath, game: "wh3" });
+  return {
+    wizard: { manifests, plan: await planSummary([wizardPath]) },
+    flow: { templates: listing.result, plan: await planSummary([flowPath]) },
+    mapping: { plan: await planSummary([mappingPath]) },
+  };
+};
+
 const ZSTD = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
 const LZ4 = Buffer.from([0x04, 0x22, 0x4d, 0x18]);
 const hasMagicNear = (bytes: Buffer, magic: Buffer) => {
@@ -88,7 +180,7 @@ const hasMagicNear = (bytes: Buffer, magic: Buffer) => {
   return false;
 };
 
-/** Which codec the stored bytes of a compressed entry use (the first one `decompressNativePatchPayload` would accept). */
+/** Which codec the stored bytes of a compressed entry use (the first one Rust accepts). */
 export const detectCodec = (stored: Buffer): string => {
   if (hasMagicNear(stored, ZSTD)) return "zstd";
   if (hasMagicNear(stored, LZ4)) return "lz4-frame";
@@ -107,138 +199,4 @@ export const detectCodec = (stored: Buffer): string => {
     }
   }
   return "unknown";
-};
-
-const indexPack = async (packPath: string, priority: number): Promise<NativePatchPack> => {
-  const pack = await readPack(packPath, { skipParsingTables: true, skipSorting: true });
-  return {
-    path: packPath,
-    pack: { path: pack.path, packedFiles: pack.packedFiles },
-    priority,
-    displayName: path.basename(packPath),
-  };
-};
-
-const planSummary = async (
-  enabledPaths: string[],
-  runtime: Parameters<typeof buildNativePatchLaunchPlan>[0]["runtimeContributions"] = [],
-) => {
-  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-np-corpus-"));
-  try {
-    const target = path.join(temp, "Warhammer3.exe");
-    fs.writeFileSync(target, "fake target exe for the corpus run");
-    const packs: NativePatchPack[] = [];
-    for (const [priority, packPath] of enabledPaths.entries()) packs.push(await indexPack(packPath, priority));
-    const skipped: unknown[] = [];
-    try {
-      const plan = await buildNativePatchLaunchPlan({
-        runId: "corpus-run",
-        targetPath: target,
-        enabledPacks: packs,
-        runtimeContributions: runtime,
-        effectiveContentPacks: packs,
-        onSkippedPackage: (notice) =>
-          skipped.push({ packageId: notice.packageId, policy: notice.policy, message: notice.message }),
-      });
-      return {
-        outcome: plan ? "plan" : "undefined",
-        packages: plan?.packages.map((item) => ({
-          id: item.manifest.package.id,
-          version: item.manifest.package.version,
-          formatVersion: item.manifest.format_version,
-          onFailure: item.manifest.on_failure,
-          manifestPath: item.manifestPath,
-          sourcePackFile: path.basename(item.sourcePackPath),
-          sourceModName: item.sourceModName,
-          contentHash: item.contentHash,
-          manifestJsonSha256: sha256Hex(JSON.stringify(item.manifest)),
-          blocks: item.blocks.map((block) => {
-            const bytes = Buffer.from(block.bytesBase64, "base64");
-            return { id: block.id, size: block.size, sha256: sha256Hex(bytes) };
-          }),
-        })),
-        skipped,
-      };
-    } catch (error) {
-      return { outcome: "error", error: (error as Error).message.split(temp).join("<TMP>"), skipped };
-    }
-  } finally {
-    fs.rmSync(temp, { recursive: true, force: true });
-  }
-};
-
-/** Everything the corpus golden records (hashes, sizes, ids and codecs only: no copy of mod data). */
-export const corpusResults = async () => {
-  const wizardPath = path.join(GAME_DATA_FOLDER, "pj_wizard_regiments.pack");
-  const flowPath = path.join(GAME_DATA_FOLDER, "target_test_flow.pack");
-  const mappingPath = path.join(GAME_DATA_FOLDER, "target_unit_sets_mapping.pack");
-
-  // pj_wizard_regiments: two compressed manifests, which codec each uses, then the plan.
-  const wizard = await readPack(wizardPath, { skipParsingTables: true, skipSorting: true });
-  const wizardPack = await indexPack(wizardPath, 0);
-  const manifests: unknown[] = [];
-  for (const entry of wizard.packedFiles.filter((item) => /^whmm_patches[\\/]/i.test(item.name))) {
-    const fd = fs.openSync(wizardPath, "r");
-    const stored = Buffer.alloc(entry.file_size);
-    try {
-      fs.readSync(fd, stored, 0, stored.length, entry.start_pos);
-    } finally {
-      fs.closeSync(fd);
-    }
-    const decoded = await readNativePatchPackEntry(wizardPack, entry, 8 * 1024 * 1024);
-    manifests.push({
-      name: entry.name,
-      compressed: entry.is_compressed === true,
-      storedSize: entry.file_size,
-      codec: entry.is_compressed ? detectCodec(stored) : "none",
-      decodedSize: decoded.length,
-      decodedSha256: sha256Hex(decoded),
-    });
-  }
-
-  // target_test_flow: the template listing and a terminal contribution with the docs example rows.
-  const listing = await listNativePatchFlowTemplates(flowPath);
-  const flowIndexed = await indexPack(flowPath, 0);
-  const templateEntry = flowIndexed.pack.packedFiles.find((entry) => /\.wh3patchtemplate\.json$/i.test(entry.name))!;
-  const template = parseNativePatchFlowTemplate(
-    await readNativePatchPackEntry(flowIndexed, templateEntry, 8 * 1024 * 1024),
-  );
-  const rows = [
-    { flag: "example_flag", unit_set: "example_unit_set_a" },
-    { flag: "example_flag", unit_set: "example_unit_set_b" },
-  ];
-  const contribution = Buffer.from(
-    JSON.stringify(
-      createNativePatchFlowContribution({
-        template,
-        inputs: normalizeNativePatchFlowInputs(template, {}, { mappings: rows }),
-        provenance: {
-          sourcePack: "target_unit_sets_mapping.pack",
-          flowFile: "whmmflows/target_unit_sets.json",
-          nodeId: "node_2",
-        },
-        payloads: [],
-      }),
-    ),
-  );
-
-  return {
-    wizard: { manifests, plan: await planSummary([wizardPath]) },
-    flow: {
-      templates: JSON.parse(JSON.stringify(listing)) as unknown,
-      terminalContributionSha256: sha256Hex(contribution),
-      plan: await planSummary(
-        [flowPath],
-        [
-          {
-            sourcePackPath: flowPath,
-            sourceModName: "target_test_flow",
-            fileName: "whmm_patch_contributions/v1/docs.wh3patchcontrib.json",
-            bytes: contribution,
-          },
-        ],
-      ),
-    },
-    mapping: { plan: await planSummary([mappingPath]) },
-  };
 };

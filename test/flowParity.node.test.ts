@@ -1,13 +1,11 @@
 import { appendFile, readFile } from "node:fs/promises";
 import { zstdCompressSync, zstdDecompressSync } from "node:zlib";
 import { subscribeBackendEvents } from "../src/backend/main";
-import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import { getNativeBinding, getNativeMode } from "../src/native/loader";
 import { RUST_FLOW_NODE_TYPES } from "./helpers/flowParity/coveredNodeTypes";
-import { compareNodeDataLive, normalizeValue, pruneToCovered } from "./helpers/flowParity/liveData";
 import { acceptedDifferences } from "./helpers/flowParity/acceptedDifferences";
 import { buildAllFixtures } from "./helpers/flowParity/cases";
 import { PINNED_NONDETERMINISM } from "./helpers/flowParity/determinism";
@@ -16,15 +14,13 @@ import {
   findMismatch,
   fixtureFiles,
   hashFixtureFolder,
-  isWritingGoldens,
   relaxEngineText,
   listFixtureNames,
   manifestOf,
   readFixtureFromDisk,
   readManifest,
-  type FlowGolden,
 } from "./helpers/flowParity/fixtures";
-import { type FlowParityFixture, type FlowParityObservation, type RustFlowCommands } from "./helpers/flowParity/types";
+import { type FlowParityFixture, type RustFlowCommands } from "./helpers/flowParity/types";
 
 vi.mock("../src/native/zstd", () => ({
   compress: vi.fn(async (input: Uint8Array) => Buffer.from(zstdCompressSync(input))),
@@ -43,8 +39,7 @@ vi.mock("../src/vanillaPackIndex/store", async () => ({
     (await import("./helpers/flowParity/vanillaIndexMock")).getVanillaPackIndexFromFixture(),
 }));
 // The vanilla DB cache builds itself from whatever vanilla pack the first fixture has and needs Electron's `app`, which
-// the test does not have: TypeScript's read of a vanilla pack then threw and the pack was skipped. Both engines read the
-// packs themselves here (the cache route is checked on its own).
+// the test does not have: the cache route is checked on its own.
 vi.mock("../src/vanillaDbCache/store", async () => ({
   ...(await vi.importActual<typeof import("../src/vanillaDbCache/store")>("../src/vanillaDbCache/store")),
   fillVanillaTablesFromCache: async (_pack: unknown, prefixes: string[]) => ({
@@ -140,15 +135,13 @@ const isAddonOn = () => getNativeMode() !== "off" && getNativeBinding() !== unde
 const fixtureNames = listFixtureNames();
 
 /**
- * The skip-list tracks graph fixtures still expected to be refused with `UNSUPPORTED_NODE_TYPES`.
- * Launch fixtures exercise the separate cache-free launch command.
- * A covered fixture must pass with the Rust engine, and a response without `engine: "rust"` fails it (no silent
- * routing to the TS executor).
+ * The skip-list tracks fixtures that contain a graph node type Rust does not support.
+ * A response without `engine: "rust"` fails the fixture so a non-Rust route cannot pass as covered.
  */
 const RUST_NOT_YET: ReadonlySet<string> = new Set(fixtureNames.filter((name) => !RUST_COVERED_FIXTURES.includes(name)));
 
-describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
-  it("has fixtures committed (run with WHMM_WRITE_FLOW_GOLDENS=1 to create them)", () => {
+describe("flow parity fixtures", () => {
+  it("has frozen fixtures committed", () => {
     expect(fixtureNames.length).toBeGreaterThan(0);
   });
 
@@ -171,14 +164,7 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
   }, 60_000);
 
   describe.each(fixtureNames)("%s", (name) => {
-    it.skipIf(readFixtureFromDisk(name).fixture.input.launch)("TS engine reproduces the golden", async () => {
-      const { fixture, golden } = readFixtureFromDisk(name);
-      expect(golden, `${name}/golden.json is missing`).toBeDefined();
-      const observation = await runFlowEngine("ts", fixture);
-      expect(observation).toEqual(golden!.observation);
-    });
-
-    it.skipIf(!isAddonOn())("Rust engine (addon on)", async () => {
+    it.skipIf(!isAddonOn())("Rust matches the frozen golden", async () => {
       const { fixture, golden } = readFixtureFromDisk(name);
       if (RUST_NOT_YET.has(name) && !fixture.input.launch) {
         const error = await runFlowEngine("rust", fixture).then(
@@ -272,197 +258,7 @@ describe.skipIf(isWritingGoldens())("flow parity fixtures", () => {
     ]);
   });
 
-  it.skipIf(!isAddonOn())(
-    "D-NODEDATA-ALIAS: what a later Merge Changes does to earlier results never reaches an output or a downstream node",
-    async () => {
-      const { fixture, golden } = readFixtureFromDisk("merge-alias-downstream");
-      // Every save of the run matches the TypeScript golden byte for byte.
-      expect(findMismatch(await runFlowEngine("rust", fixture), golden!.observation)).toBeUndefined();
-      // The recorded node results differ in nothing but the `data` text of the last entry of a column.
-      const differences: string[] = [];
-      const collect = (left: unknown, right: unknown, at: string) => {
-        if (left === right) return;
-        if (left && right && typeof left === "object" && typeof right === "object") {
-          for (const key of new Set([...Object.keys(left), ...Object.keys(right)]))
-            collect((left as Record<string, unknown>)[key], (right as Record<string, unknown>)[key], `${at}.${key}`);
-          return;
-        }
-        differences.push(at);
-      };
-      for (const comparison of await compareNodeDataLive(fixture)) {
-        collect(comparison.unrelaxed.rust, comparison.unrelaxed.ts, "$");
-        const remaining: string[] = [];
-        const keep = differences.splice(0);
-        collect(comparison.rust, comparison.ts, "$");
-        remaining.push(...differences.splice(0));
-        differences.push(...keep);
-        expect(remaining).toEqual([]);
-      }
-      expect(differences.length, "TypeScript's results do change after the merge").toBeGreaterThan(0);
-      for (const path of differences) expect(path, path).toMatch(/\.columns\.\d+\.data\.\d+\.data$/);
-    },
-    60_000,
-  );
-
-  it("is deterministic: running a fixture twice gives the same observation", async () => {
-    for (const name of ["generate-rows-counters", "numeric-adjustment", "deep-clone", "save-dump-misc"]) {
-      const { fixture } = readFixtureFromDisk(name);
-      expect(await runFlowEngine("ts", fixture), name).toEqual(await runFlowEngine("ts", fixture));
-    }
-  });
 });
-
-describe.skipIf(isWritingGoldens() || !isAddonOn())(
-  "flow parity: live node data (pruned to the covered node types)",
-  () => {
-    const compared = { nodes: 0, types: new Set<string>() };
-
-    it.each(fixtureNames.filter((name) => !readFixtureFromDisk(name).fixture.input.launch))(
-      "%s: TS and Rust agree on every covered node",
-      async (name) => {
-        const { fixture } = readFixtureFromDisk(name);
-        // D-B21: Edit Text File skips a file that is not valid UTF-8 (TypeScript rewrites it lossily) and refuses
-        // overlapping XML matches. The two engines differ by design; the rustObservation of the golden pins Rust's side.
-        if (fixture.input.acceptedDifferences?.includes("D-B21")) return;
-        for (const comparison of await compareNodeDataLive(fixture)) {
-          // D-B3: the TypeScript engine never runs a join that has a disabled input next to a live one, the Rust engine
-          // does (E7). The nodes the TypeScript skipped are not compared; every node it ran still is.
-          const rust = fixture.input.acceptedDifferences?.includes("D-B3")
-            ? {
-                ...comparison.rust,
-                nodes: Object.fromEntries(
-                  Object.entries(comparison.rust.nodes).filter(([id]) => id in comparison.ts.nodes),
-                ),
-                executionOrder: comparison.rust.executionOrder.filter((id) =>
-                  comparison.ts.executionOrder.includes(id),
-                ),
-                totalExecuted: comparison.ts.totalExecuted,
-                successCount: comparison.ts.successCount,
-                skippedNodeIds: comparison.ts.skippedNodeIds,
-              }
-            : comparison.rust;
-          // D-B12: a dump whose path leaves the game folder fails on Rust and writes outside it on TypeScript. That node
-          // and the counts it changes are left out of both sides.
-          const escaped = fixture.input.acceptedDifferences?.includes("D-B12")
-            ? Object.entries(comparison.rust.nodes)
-                .filter(([, node]) => node.error?.includes("is outside the game folder"))
-                .map(([id]) => id)
-            : [];
-          // D-B2: a manual run also reports the optional rule that matched nothing. Those lines are taken out of the
-          // Rust side when the TypeScript side lacks them (the rustObservation of the golden pins the exact list).
-          if (fixture.input.acceptedDifferences?.includes("D-B2")) {
-            for (const [id, node] of Object.entries(rust.nodes)) {
-              const remaining = [...(comparison.ts.nodes[id]?.warnings ?? [])];
-              const kept = (node.warnings ?? []).filter((warning) => {
-                const at = remaining.indexOf(warning);
-                if (at >= 0) {
-                  remaining.splice(at, 1);
-                  return true;
-                }
-                return !/^Rule targeting '.*' matched nothing$/.test(String(warning));
-              });
-              rust.nodes[id] = { ...node, warnings: kept.length > 0 ? kept : undefined };
-            }
-          }
-          const [rustCompared, tsCompared] =
-            escaped.length === 0
-              ? [rust, comparison.ts]
-              : [comparison.rust, comparison.ts].map((side) => ({
-                  ...side,
-                  nodes: Object.fromEntries(Object.entries(side.nodes).filter(([id]) => !escaped.includes(id))),
-                  executionOrder: side.executionOrder.filter((id) => !escaped.includes(id)),
-                  successCount: 0,
-                  failureCount: 0,
-                  totalExecuted: 0,
-                }));
-          expect(rustCompared, name).toEqual(tsCompared);
-          const typeById = new Map(comparison.pruned.nodes.map((graphNode) => [graphNode.id, graphNode.type]));
-          for (const id of Object.keys(comparison.ts.nodes)) {
-            compared.nodes += 1;
-            compared.types.add(typeById.get(id) as string);
-          }
-        }
-      },
-      60_000,
-    );
-
-    it("compared nodes of the covered source types", () => {
-      expect(compared.nodes).toBeGreaterThan(0);
-      for (const type of [
-        "packedfiles",
-        "packfilesdropdown",
-        "removepacksource",
-        "allenabledmods",
-        "tableselection",
-        "tableselectiondropdown",
-        "columnselection",
-        "columnselectiondropdown",
-        "groupbycolumns",
-        "conditionalbranch",
-        "textsurround",
-        "appendtext",
-        "textjoin",
-        "groupedcolumnstotext",
-        "removetables",
-        "filter",
-        "multifilter",
-        "deduplicate",
-        "numericadjustment",
-        "mathmax",
-        "mathceil",
-        "mergechanges",
-        "indextable",
-        "lookup",
-        "flattennested",
-        "extracttable",
-        "aggregatenested",
-        "groupby",
-        "combinesametables",
-      ]) {
-        expect([...compared.types], type).toContain(type);
-      }
-    });
-
-    it("prunes the uncovered nodes and everything downstream, and records them", () => {
-      const node = (id: string, type: string) => ({ id, type, data: { label: id, type } }) as never;
-      const edge = (sourceId: string, targetId: string) =>
-        ({ id: `${sourceId}-${targetId}`, sourceId, targetId }) as never;
-      const pruned = pruneToCovered(
-        {
-          nodes: [
-            node("a", "packedfiles"),
-            node("t", "tableselection"),
-            node("after", "removepacksource"),
-            node("b", "packedfiles"),
-          ],
-          connections: [edge("a", "t"), edge("t", "after"), edge("b", "after")],
-        },
-        new Set(["packedfiles", "removepacksource"]),
-      );
-      expect(pruned.nodes.map((graphNode) => graphNode.id)).toEqual(["a", "b"]);
-      expect(pruned.connections).toEqual([]);
-      expect(pruned.dropped).toEqual(["t", "after"]);
-    });
-
-    it("normalizes the TS values that are not JSON", () => {
-      const value = normalizeValue({
-        map: new Map([["k", 1]]),
-        set: new Set([1]),
-        bytes: Buffer.from("ab"),
-        big: 5n,
-        nan: Number.NaN,
-        gone: undefined,
-      });
-      expect(value).toEqual({
-        map: { $map: [["k", 1]] },
-        set: { $set: [1] },
-        bytes: { $bytes: 2, $sha256: "fb8e20fc2e4c3f248c60c39bd652f3c1347298bb977b8b4d5903b85055620603" },
-        big: { $bigint: "5" },
-        nan: null,
-      });
-    });
-  },
-);
 
 describe("flow parity harness contract", () => {
   const sample = (): FlowParityFixture => ({
@@ -536,20 +332,8 @@ describe("flow parity harness contract", () => {
   });
 });
 
-describe.skipIf(isWritingGoldens())("flow parity coverage", () => {
-  const executorSource = readFileSync(path.resolve(__dirname, "../src/nodeExecutor.ts"), "utf8");
-  const nodeTypesInSwitch = (): string[] => {
-    const start = executorSource.indexOf("const executeNodeActionInScope = async");
-    const end = executorSource.indexOf("default:", start);
-    const body = executorSource.slice(start, end);
-    return [...new Set([...body.matchAll(/case "([a-z]+)":/g)].map((match) => match[1]))].sort();
-  };
-
-  it("finds the 47 node types in the executeNodeActionInScope switch", () => {
-    expect(nodeTypesInSwitch()).toHaveLength(47);
-  });
-
-  it("has a fixture that runs every node type (a result exists for at least one node of each type)", () => {
+describe("flow parity coverage", () => {
+  it("has a frozen Rust observation for every supported node type", () => {
     const executedTypes = new Set<string>();
     for (const name of fixtureNames) {
       const { fixture, golden } = readFixtureFromDisk(name);
@@ -558,7 +342,7 @@ describe.skipIf(isWritingGoldens())("flow parity coverage", () => {
         for (const id of Object.keys(runResult.nodes)) executedTypes.add(typeById.get(id) as string);
       });
     }
-    expect(nodeTypesInSwitch().filter((type) => !executedTypes.has(type))).toEqual([]);
+    expect([...RUST_FLOW_NODE_TYPES].filter((type) => !executedTypes.has(type))).toEqual([]);
   });
 
   it("declares coverage only for node types its graphs contain", () => {

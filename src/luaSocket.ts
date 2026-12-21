@@ -1,7 +1,7 @@
 import * as crypto from "crypto";
 import * as fs from "fs";
 import * as nodePath from "path";
-import { toWinePath } from "./nativePatches/launch";
+import { toWinePath } from "./utility/winePath";
 
 const DLL_NAME = "WH3LuaSocketLate.dll";
 

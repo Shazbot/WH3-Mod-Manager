@@ -1,10 +1,9 @@
-// S19-0/S19-2: contract of the 12 sites that open a file, folder or URL (A-L in s19/audit.md §3). Written against
+// S19-0/S19-2: contract of the file, folder and URL sites retained outside the retired flow executor. Written against
 // Electron's `shell` (S19-0); since S19-2 the sites go through `src/backend/shellOpen.ts`, and only
 // `test/helpers/shellOpenMock.ts` names the opener (the mocked `shell_open` backend command), so the adapters run.
 //   A openFolderInExplorer (showItemInFolder)   B openDirectoryInExplorer (openPath)   C openDiagnosticPath
 //   D openInSteam (IPC)                          E openPack                              F openWorkshopOptimizerReport
 //   G openVisualAssetCheckReport                 H showVisualAssetCheckReportInFolder    I window-open handler (index.ts)
-//   J openSavedFileForManualRun (nodeExecutor)   K flowsNative.openSavedFile             L Dump to TSV (two sites)
 // Not covered: D's internal call after a Workshop update (uploadMod/updateMod -> forked Steam child -> `success`
 // message), which needs the whole upload pipeline (listed mod, upload folder, thumbnail, hard links, a fake child).
 import * as fs from "node:fs";
@@ -25,6 +24,7 @@ const state = vi.hoisted(() => ({
   windowOpenHandler: undefined as undefined | ((details: { url: string }) => { action: string }),
   clipboardWrite: undefined as unknown as (text: string) => Promise<void>,
   visualCheck: { reportPath: "" },
+  visualCheckState: { state: "idle" } as { state: string; report?: { reportPath: string; modPath: string; modName: string } },
   nativeAvailable: false,
   /** Answer of the Rust `app_diagnostic_path` command (its own texts are tested in diagnostics_tests.rs). */
   diagnosticPath: (async () => ({})) as (args: { target: string }) => Promise<{ path?: string; error?: string }>,
@@ -106,14 +106,30 @@ vi.mock("../src/backend/main", async (importOriginal) => {
   const { shellOpenBackendMock } = await import("./helpers/shellOpenMock");
   return {
     ...actual,
-    getMainBackend: () => shellOpenBackendMock(),
-    // Only the diagnostic path lookup is answered by the test; every other command is the real one.
+  getMainBackend: () => ({
+    ...shellOpenBackendMock(),
+    appStateInit: () => "{}",
+    appLogWrite: async () => null,
+  }),
+    // Shell, state-init, diagnostic and visual-check commands are answered by the test; other calls use the backend.
     createMainCommands: () =>
       new Proxy({} as Record<string, unknown>, {
-        get: (_target, property: string) =>
-          property === "appDiagnosticPath"
-            ? (args: { target: string }) => state.diagnosticPath(args)
-            : (actual.createMainCommands() as unknown as Record<string, unknown>)[property],
+        get: (_target, property: string) => {
+          if (property === "appDiagnosticPath") return (args: { target: string }) => state.diagnosticPath(args);
+          if (property === "appStateInit") return async () => "{}";
+          if (property === "appLogWrite") return async () => null;
+          if (property === "workshopVisualCheckState") return async () => ({ state: state.visualCheckState });
+          if (property === "workshopVisualCheckStart")
+            return async () => {
+              state.visualCheckState = {
+                state: "done",
+                report: { reportPath: state.visualCheck.reportPath, modPath: "C:\\mods\\a.pack", modName: "a.pack" },
+              };
+              return { success: true };
+            };
+          if (property === "workshopVisualCheckSetFailure") return async () => null;
+          return (actual.createMainCommands() as unknown as Record<string, unknown>)[property];
+        },
       }) as unknown as ReturnType<typeof actual.createMainCommands>,
   };
 });
@@ -139,17 +155,6 @@ vi.mock("electron-window-state", () => ({
 vi.mock("electron-squirrel-startup", () => ({ default: false }));
 vi.mock("../src/appControl/server", () => ({ startAppControlServer: () => undefined }));
 vi.mock("../src/native/zstd", () => ({ decompress: vi.fn(async (input: Uint8Array) => input) }));
-// G and H: a finished check without running the AssetHost.
-vi.mock("../src/workshopModOptimizer/nativeOptimizer", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("../src/workshopModOptimizer/nativeOptimizer")>();
-  return {
-    ...actual,
-    runNativeVisualAssetCheck: async () => ({
-      status: "done",
-      report: { reportPath: state.visualCheck.reportPath, modPath: "C:\\mods\\a.pack", modName: "a.pack" },
-    }),
-  };
-});
 vi.mock("../src/wh3AssetHostSetup", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/wh3AssetHostSetup")>();
   return { ...actual, resolveWh3AssetHostExecutablePath: () => "C:\\host\\WH3AssetHost.exe" };
@@ -162,6 +167,7 @@ vi.mock("../src/vanillaPackFilesCache", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/vanillaPackFilesCache")>();
   return { ...actual, getVanillaPackFilesCachePath: () => "C:\\cache\\vanilla.bin" };
 });
+vi.mock("../src/vanillaCacheNative", () => ({ vanillaCacheGeneration: { capture: () => 1 } }));
 
 const ROOT = path.join(os.tmpdir(), "s19-0", `shell-${process.pid}`);
 const GAME = path.join(ROOT, "game");
@@ -190,6 +196,7 @@ let log: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   resetOpeners();
   state.sent.length = 0;
+  state.visualCheckState = { state: "idle" };
   state.clipboardWrite = async () => undefined;
   log = vi.spyOn(console, "log").mockImplementation(() => undefined);
   warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -382,7 +389,9 @@ describe("G openVisualAssetCheckReport and H showVisualAssetCheckReportInFolder"
     state.nativeAvailable = true;
     state.visualCheck.reportPath = path.join(ROOT, "check-report.txt");
     fs.writeFileSync(state.visualCheck.reportPath, "r");
-    await loaded.call("startVisualAssetCheck", { name: "a.pack", path: "C:\\mods\\a.pack" });
+    expect(await loaded.call("startVisualAssetCheck", { name: "a.pack", path: "C:\\mods\\a.pack" })).toEqual({
+      success: true,
+    });
     for (let tries = 0; tries < 50; tries++) {
       if ((await loaded.call("getVisualAssetCheckState")).state === "done") return;
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -434,47 +443,6 @@ describe("G openVisualAssetCheckReport and H showVisualAssetCheckReportInFolder"
   });
 });
 
-describe("J openSavedFileForManualRun (Save changes node)", () => {
-  const save = async (outputDirectory: string) => {
-    const [{ default: appData }, { executeNodeAction }] = await Promise.all([
-      import("../src/appData"),
-      import("../src/nodeExecutor"),
-    ]);
-    asWritable(appData).currentGame = "wh3";
-    appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
-    const result = await executeNodeAction({
-      nodeId: "save_changes_1",
-      nodeType: "savechanges",
-      textValue: "",
-      config: { packName: "manual-output", packedFileName: "output.txt", openInWindows: true },
-      inputData: { type: "Text", text: "saved text" },
-    });
-    return { result, expectedPath: path.join(outputDirectory, "whmm_flows", "manual-output.pack") };
-  };
-  const dir = () => fs.mkdtempSync(path.join(ROOT, "j-"));
-
-  it("opens the new pack and logs nothing when the open succeeds", async () => {
-    const { result, expectedPath } = await save(dir());
-    expect(result.success).toBe(true);
-    expect(openers.openPath).toHaveBeenCalledExactlyOnceWith(expectedPath);
-    expect(warn).not.toHaveBeenCalled();
-  });
-
-  it("warns with the opener's error string and still succeeds", async () => {
-    openers.openPath.mockResolvedValue("Failed to open path");
-    const { result, expectedPath } = await save(dir());
-    expect(result.success).toBe(true);
-    expect(warn).toHaveBeenCalledWith(`Failed to open saved file ${expectedPath}: Failed to open path`);
-  });
-
-  it("warns with the rejection's message as an error string and still succeeds", async () => {
-    openers.openPath.mockRejectedValue(failure);
-    const { result, expectedPath } = await save(dir());
-    expect(result.success).toBe(true);
-    expect(warn).toHaveBeenCalledWith(`Failed to open saved file ${expectedPath}: shell exploded`);
-  });
-});
-
 describe("K flowsNative.openSavedFile", () => {
   const open = async (inWindows: boolean) => {
     const { flowsNative } = await import("../src/utility/flowsNative");
@@ -499,104 +467,6 @@ describe("K flowsNative.openSavedFile", () => {
   });
 });
 
-describe("L Dump to TSV opens the file", () => {
-  const field = (name: string, value: string) => ({
-    name,
-    type: "StringU8",
-    fields: [{ type: "String", val: value }],
-    resolvedKeyValue: value,
-    isKey: name === "key",
-  });
-  const dbField = (name: string) => ({
-    name,
-    field_type: "StringU8",
-    is_key: name === "key",
-    default_value: "",
-    is_filename: false,
-    is_reference: [],
-    description: "",
-    ca_order: 0,
-    is_bitwise: 0,
-    enum_values: {},
-  });
-  const table = {
-    name: "db\\x_tables\\data__",
-    schemaFields: [field("key", "a"), field("other", "b")],
-    tableSchema: { version: 1, fields: [dbField("key"), dbField("other")] },
-  };
-  const inputs = {
-    TableSelection: {
-      type: "TableSelection",
-      tables: [{ table, fileName: "db\\x_tables\\data__" }],
-      sourceFiles: [],
-      tableCount: 1,
-    },
-    ChangedColumnSelection: {
-      type: "ChangedColumnSelection",
-      adjustedInputData: {
-        type: "ColumnSelection",
-        columns: [
-          {
-            tableName: "db\\x_tables",
-            fileName: "f",
-            sourcePack: {},
-            sourceTable: table,
-            selectedColumns: [],
-            data: [],
-          },
-        ],
-        sourceTables: [],
-        selectedColumnCount: 0,
-      },
-      originalData: {},
-      appliedFormula: "x",
-    },
-  };
-  const dump = async (kind: keyof typeof inputs) => {
-    const [{ default: appData }, { executeNodeAction }] = await Promise.all([
-      import("../src/appData"),
-      import("../src/nodeExecutor"),
-    ]);
-    const outputDirectory = fs.mkdtempSync(path.join(ROOT, "l-"));
-    asWritable(appData).currentGame = "wh3";
-    appData.gamesToGameFolderPaths.wh3.gamePath = outputDirectory;
-    const result = await executeNodeAction({
-      nodeId: "dump_1",
-      nodeType: "dumptotsv",
-      textValue: "",
-      config: { filename: "dump.tsv", openInWindows: true },
-      inputData: inputs[kind] as never,
-    });
-    return { result, outputPath: path.join(outputDirectory, "dump.tsv") };
-  };
-
-  it.each(["TableSelection", "ChangedColumnSelection"] as const)(
-    "%s: opens the TSV and logs the shell output",
-    async (kind) => {
-      const { result, outputPath } = await dump(kind);
-      expect(result.success).toBe(true);
-      expect(openers.openPath).toHaveBeenCalledExactlyOnceWith(outputPath);
-      expect(log).toHaveBeenCalledWith("shell output:", "");
-      openers.openPath.mockResolvedValue("Failed to open path");
-      const failed = await dump(kind);
-      expect(failed.result.success).toBe(true);
-      expect(log).toHaveBeenCalledWith("shell output:", "Failed to open path");
-    },
-  );
-
-  it.each(["TableSelection", "ChangedColumnSelection"] as const)(
-    "%s still succeeds when openPath rejects (openPathNative never rejects)",
-    async (kind) => {
-      openers.openPath.mockRejectedValue(failure);
-      const { result, outputPath } = await dump(kind);
-      expect(fs.existsSync(outputPath)).toBe(true);
-      expect(result).toMatchObject({ success: true });
-      expect(log).toHaveBeenCalledWith("shell output:", "shell exploded");
-    },
-  );
-});
-
-// Last: importing src/index.ts replaces console.log/warn/error with electron-log forwarders.
 describe("I window-open handler (src/index.ts)", () => {
   it("opens the url in the shell and denies the window; a rejection is caught and logged", async () => {
     const saved = { log: console.log, warn: console.warn, error: console.error };

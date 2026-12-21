@@ -344,7 +344,6 @@ describe("the executeNodeGraph handler", () => {
     const call = handler.indexOf("createMainCommands().appExecuteManualFlow(");
     expect(call).toBeGreaterThan(0);
     expect(handler).toContain("appExecuteManualFlow");
-    expect(handler).not.toContain('import("./nodeGraphExecutor")');
     expect(handler).not.toContain("if (getNativeBinding())");
   });
 

@@ -2,12 +2,10 @@ import type { SerializedConnection, SerializedNode } from "../../../src/nodeGrap
 import type { FlowsExecuteGraphArgs } from "../../../src/backend/bindings";
 
 /**
- * Flow parity harness types. The same input is run by today's TypeScript flow engine (`"ts"`, the golden source)
- * and, from S7-1 on, by the Rust command (`"rust"`). Everything the flow reads outside its graph is spelled out here,
- * so the Rust side is handed exactly the same facts.
+ * Frozen flow inputs and Rust observations. Everything the flow reads outside its graph is spelled out here.
  */
 
-export type FlowEngineName = "ts" | "rust";
+export type FlowEngineName = "rust";
 
 /** `manual`: the editor's Run (`isManualRun`, no nodeConfigs). `launch`: a game launch (`nodeConfigs`, no manual flag). */
 export type FlowRunContext = "manual" | "launch";
@@ -25,9 +23,8 @@ export interface FlowParityRun {
   /** Mod pack name (from `environment.modPacks`) that owns the flow; resolved to its temp path. */
   flowSourcePackName?: string;
   /**
-   * The run's `nodes` and `connections` are a raw flow with `{{option}}` placeholders. The TS engine prepares them with
-   * `nodeGraph/flowPreparation.prepareFlow` (the launch preparation contract) before executing, and the observation carries the prepared graph.
-   * The Rust request carries the raw graph plus this block, so S7-1's `prepareFlow` port is compared too.
+   * The run's `nodes` and `connections` are a raw flow with `{{option}}` placeholders. Rust applies the launch
+   * preparation contract before execution, and the observation carries the prepared graph.
    */
   prepare?: FlowPrepareOptions;
   /**
@@ -150,9 +147,8 @@ export interface FlowParityInput {
    */
   engineText?: EngineTextSpot[];
   /**
-   * Where Rust is expected to differ from today's TS golden (differences of kind `expect-different`). The expected Rust
-   * observation is built when the goldens are written (`WHMM_WRITE_FLOW_GOLDENS=1`) and stored in `golden.json` as
-   * `rustObservation`; a Rust run is compared with that instead of `observation`.
+   * Where Rust intentionally differs from the frozen baseline (differences of kind `expect-different`). The reviewed
+   * expected Rust observation is stored in `golden.json` as `rustObservation`.
    */
   rustExpected?: RustExpectation;
 }
@@ -229,7 +225,6 @@ export interface FlowNodeResult {
   /** The failure was a partial-save refusal. */
   partialSaveRefusal?: boolean;
   /** `noteFailedReplacementSave`: a Save Changes failed after it started writing a replacement pack. */
-  failedReplacementSave?: { outputPath: string; replacedPackPaths: string[] };
 }
 
 /** Request the Rust command receives. The harness writes each fixture schema to a temporary zstd schema file. */

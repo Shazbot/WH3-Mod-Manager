@@ -15,7 +15,7 @@ import { addToast, selectFlowFile, setNodeEditorFavorites } from "../appSlice";
 import { useAppDispatch, useAppSelector, useEventCallback } from "../hooks";
 import { useLocalizations } from "../localizationContext";
 import { DBVersion } from "../packFileTypes";
-import { resolveManualFlowSourcePack } from "../flowExecutionSupport";
+import { resolveManualFlowSourcePack } from "../nodeGraph/flowSourcePack";
 import { applyConnection, rehydrateGraph, removeEdge } from "../nodeGraph/connectionRules";
 import {
   applyNodeDataPatchFromRef,

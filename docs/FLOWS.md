@@ -4,7 +4,9 @@ A **flow** is a node graph that reads DB tables and pack files, transforms them,
 
 This document covers the saved format, the node catalogue, how options work, both execution paths, the launch cache, and the link to native patches.
 
-**Which engine runs a flow.** Every manual or launch run uses the Rust flow engine (`native/crates/whmm-flows`, see [`NATIVE.md`](NATIVE.md)). TypeScript executor files remain temporarily as test references, but they are not an application fallback. Rust refusals and errors return to the editor or launch flow unchanged.
+**Which engine runs a flow.** Manual and launch runs use the Rust flow engine (`native/crates/whmm-flows`, see [`NATIVE.md`](NATIVE.md)). If the native addon is unavailable or Rust refuses a graph, the error returns to the editor or launch flow; there is no TypeScript executor fallback.
+
+**Frozen parity fixtures.** `test/fixtures/flowParity` records the historical baseline. The parity test runs Rust against those committed goldens and does not regenerate them from a TypeScript executor. Updating a golden requires an intentional, reviewed fixture change.
 
 ## Where the code is
 
@@ -17,10 +19,9 @@ This document covers the saved format, the node catalogue, how options work, bot
 | Packed flows                       | `src/nodeGraph/flowPackOperations.ts` (`whmmflows\` naming)                                                                                                                                                                                                                                                                                                                                              |
 | Execution (Rust)                   | `native/crates/whmm-flows/src/`: `executor.rs` (`execute_graph`: scheduling and branch pruning, rules E1 to E17), `nodes/*.rs` (one function per node type, dispatched in `lib.rs` `EngineNodes`), `request.rs` (`execute_request`, the unknown-node-type refusal), `taint.rs` (partial-table safety), `prepare.rs` (`prepareFlow`, node configs). Commands in `native/crates/whmm-backend/src/flows.rs` |
 | Adapter (main process)             | `src/utility/flowsNative.ts`: `executeManualGraphNatively` (manual run), `runLaunchFlows`, `inspectOnnxPackNatively`, `invalidateLaunchCache`; returns `undefined` only when the addon is off                                                                                                                                                                                                            |
-| TypeScript reference code          | `src/nodeGraphExecutor.ts`, `src/nodeExecutor.ts`, and `src/flowExecutionSupport.ts` remain temporarily for parity tests and manual editor support while the R2 retirement is completed. They are not selected by IPC. |
 | Launch-time runs | `whmm-backend/src/app/launch_flows.rs` invokes the `whmm-flows` engine and its v17 cache during `start_game`. |
 | End-user options                   | `src/components/UserFlowOptionsModal.tsx` (opened from `ModRows.tsx`), stored as `userFlowOptions` in the app config                                                                                                                                                                                                                                                                                     |
-| Native patch node                  | `src/nativePatches/flowTemplate.ts`, `src/nodeGraph/nativePatchSchema.ts`; behaviour is specified in `docs/NATIVE_PATCHES.md`                                                                                                                                                                                                                                                                            |
+| Native patch node                  | Rust flow implementation and `src/nodeGraph/nativePatchSchema.ts`; behaviour is specified in `docs/NATIVE_PATCHES.md`                                                                                                                                                                                                                                                                                 |
 
 ## Saved format
 
@@ -52,18 +53,9 @@ Saving from the editor:
 
 A DB or LOC file whose parser reports a `parseError` is read-only in the viewer and keeps the rows it read before the error. Flows may **read** such a file and use its complete rows (lookups, filters, joins, Deep Clone). Nothing **derived** from it may be **saved**.
 
-**Tracking** (`src/nodeGraph/partialFlowTaint.ts`, main process only). Provenance lives beside the node results, never inside the payloads sent to the renderer:
+**Tracking and sinks.** Rust tracks partial-table provenance alongside flow results (`native/crates/whmm-flows/src/taint.rs`). Reads from partially parsed DB or LOC files taint dependent outputs. Save Changes, Dump to TSV and Native Patch validate taint before writing or emitting a terminal contribution; a refused sink does not alter its output pack. The implementation and rule tests live in `native/crates/whmm-flows`.
 
-- Each `executeNodeAction` call runs in an `AsyncLocalStorage` scope. Every use of a partial file is recorded there, cache hits included: `getTableFilesForPackAndTables`, `getRowsForPackedFile` (before its rows cache), the Deduplicate vanilla read and the Deep Clone LOC read. The reverse-lookup schema probe passes `schemaOnly`, because it reads column layouts and never a row.
-- The result gets a record in a `WeakMap` keyed by the `NodeExecutionResult` object: taint for `data`, for each multi-output handle, and for `elseData`. A record can also hold a taint per table entry.
-- `executeNodeGraph` builds each node's input taint from the live edges, with the same edge, handle and branch rules as the input data (`buildInputTaintForTarget`). A result with no record counts as unverified, never clean.
-- **Default:** every output carries (input taint + everything the node read). A node that does nothing special therefore over-blocks. Only these narrow, and only where the remaining entries cannot depend on the partial data: Table Selection and Table Dropdown Input (per entry, see below), Filter (match and else outputs), Multi-Filter (per handle), Combine Same Tables (per group), Remove Tables (rebuilt from the remaining entries), Edit Loc Text, and the pure pass-throughs (Conditional Branch, and Filter, Remove Tables and Edit Loc Text when they have nothing to apply). Everything else, including Deduplicate, Generate Rows, Lookup, Deep Clone, ONNX and Merge Changes, stays conservative.
-- **Effective rows.** `resolveEffectiveTableRows` picks winning rows across the files of one logical table. Rows missing from partial file P can change which rows of a complete file F win, so P taints F when F has key columns and P could win over it: a lower file name, or an equal name that comes earlier in the selection. This is worked out before tables with no rows are dropped. A partial table that vanished and left nothing of its logical table behind is kept as a ghost: an output with no entries left is still derived from it.
-- **Counters.** `globalCounterTracking` spans flows, so each source column keeps a taint that is reset exactly when the counters are.
-
-**Sinks.** Save Changes (table selection, changed columns, text), both Dump to TSV branches and Native Patch call `clearTableSelectionSink` or `clearWholeSink` before they create, merge or write anything, then write through `src/flowGuardedWrites.ts`, which accepts only a clearance. One tainted entry refuses the whole node; other save nodes in the graph continue. A raw-byte copy (`outputFileName` plus a buffer) ignores only the marker of its own file, not taint from elsewhere. A save that finds nothing to write because of partial data is refused instead of reported as "No changes to save". Native Patch refuses in the node, because terminal contributions never reach Save Changes. A refused save does not touch the in-memory output pack cache, so a later clean save to the same pack cannot contain the refused data. The refusal result is recognised in main code with `isPartialSaveRefusal(result)`; the error text names the file and its pack. `test/nodeGraph/partialFlowTaintSinks.node.test.ts` fails if `src/nodeExecutor.ts` writes to disk anywhere else.
-
-**Single-node execution.** The standalone `executeNode` IPC method has been retired. Manual graphs use `executeNodeGraph`; graph runs always supply input taint to the Rust executor.
+**Single-node execution.** The standalone `executeNode` IPC method has been retired. Manual graphs use `executeNodeGraph`, which invokes the Rust executor.
 
 When appending to an existing flow output pack, partial or otherwise undecodable DB entries and LOC entries are copied from their original payload bytes. If a required payload cannot be read, the append fails before the output pack is written.
 
@@ -202,18 +194,18 @@ The steps below describe the launch behavior. TypeScript symbols refer to the fo
    - A **replacement** pack (Move Or Copy Files that copies a whole pack, wired into Save Changes) keeps the original's file name. The original is then dropped from the mod list.
    - Packs named after `node_graph_output_<flowExecutionId>` or the node's `packName` are added alongside the mods.
 
-**Keep `prepareFlow` (main process) and `prepareGraphForExecution` (renderer) in sync.** They apply the same substitutions on the two paths. When they drift, a flow behaves differently at game start than it did in the editor; the code comments call out earlier fixes for exactly that.
+**Keep flow preparation consistent.** The renderer prepares manual graph options with `prepareGraphForExecution`; Rust prepares launch graphs and node configs in `native/crates/whmm-flows/src/prepare.rs`. The frozen parity fixtures cover both paths.
 
 ## Execution semantics (`execute_graph` / `executeNodeGraph`)
 
-The rules are the executor rules E1 to E17 of the S7 audit; `native/crates/whmm-flows/src/executor.rs` implements them and `executor_tests.rs` pins them. The TypeScript executor remains a temporary parity-test reference.
+The rules are the executor rules E1 to E17 of the S7 audit; `native/crates/whmm-flows/src/executor.rs` implements them and Rust tests pin them.
 
 - **Start.** The run starts from nodes with no incoming connections; a graph without any fails with "No starting nodes found in the graph".
 - **Order.** Nodes run **one at a time**, in the order a FIFO work queue reaches them (a node is queued once per satisfied edge); nothing runs in parallel.
 - **When a node runs.** A node is queued once every incoming connection is either from a node that succeeded or pruned by a branch.
 - **Inputs.** The outputs of a node's live incoming connections are collected per input type (the last edge wins where one input takes a single value); then the node's body runs with its config serialized as `textValue` (`serializeNodeConfigForExecution`, or the node configs built by `prepareFlow`).
 - **Failure.** A failed node records its error. Nodes downstream of it never run, the graph result is `success: false`, and other branches carry on.
-- **Disabled nodes** (`isDisabled`) are skipped without producing a result. The edges leaving a disabled node count as pruned, so a node downstream of one runs when another live path feeds it (a join). The TypeScript fallback never runs such a join (accepted difference D-B3).
+- **Disabled nodes** (`isDisabled`) are skipped without producing a result. The edges leaving a disabled node count as pruned, so a node downstream of one runs when another live path feeds it (a join).
 - **Control flow.** A node can return `activeOutputHandles`, as Conditional Branch does. Connections from its other handles are pruned, and a node whose every input was pruned is skipped, together with its whole branch. A node fed by both branches still runs; it is a join.
 - **Native patch schema connections** (the purple Schema output into Custom Rows Input) are declarations, not dependencies. They are read ahead and do not count toward ordering, so rows can feed back into the same Native Patch node without a cycle.
 - **Unknown node types.** See the next section.
@@ -224,14 +216,14 @@ A node result is `{ success, data?, error?, warnings?, activeOutputHandles? }` i
 
 Both engines are checked against each other by the parity harness (`test/helpers/flowParity/`, `test/flowParity.node.test.ts`, fixtures in `test/fixtures/flowParity/`); the accepted differences are registered in `test/helpers/flowParity/acceptedDifferences.ts` and listed in [`NATIVE.md`](NATIVE.md) (S7-7). The user-visible ones:
 
-- **Unknown node types (D-UNKNOWN-NODE).** A flow file can hold a node type this app version does not know (it was saved by a newer version). A **manual** run on Rust refuses the whole graph before anything runs: the editor gets `success: false`, no node results and the error `The Rust flow engine does not run these node types: <t1>, <t2>` (sorted, de-duplicated; command error code `UNSUPPORTED_NODE_TYPES`). The TypeScript fallback fails only that node (`Unsupported node type: <t>`) and runs the rest. At **launch** both engines fail only that node (Rust: `Node type '<t>' is not implemented by the Rust flow engine`; TypeScript: `Unsupported node type: <t>`), the mod's flow is marked failed (`hadErrors`, the cache is not updated) and the launch continues. There is no routing to the other engine: with the addon on a graph always goes to Rust.
+- **Unknown node types (D-UNKNOWN-NODE).** A flow file can hold a node type this app version does not know (it was saved by a newer version). A **manual** run refuses the whole graph before anything runs: the editor gets `success: false`, no node results and the error `The Rust flow engine does not run these node types: <t1>, <t2>` (sorted, de-duplicated; command error code `UNSUPPORTED_NODE_TYPES`). At **launch**, only the unknown node fails (`Node type '<t>' is not implemented by the Rust flow engine`), the mod's flow is marked failed (`hadErrors`, the cache is not updated) and the launch continues.
 - **Clearing `whmm_flows` (D-CLEAR).** A failure to clear it stops the launch (Rust); TypeScript only logs it.
 - **Disabled-node joins (D-B3)**, **non-required warnings in manual runs (D-B2)**, **Dump to TSV paths (D-B12)**, **Edit Text File and Edit XML File edge cases (D-B21)**, **`**`/`Math.pow` last-bit differences (D-POW-ULP)**, **JS-engine error wording (D-ENGINE-TEXT)**. Rust fixes the bugs the audit listed (B2, B3, B12, B21); TypeScript keeps them.
 - **Where files are written.** Output packs and the cache file are written atomically (temp file and rename) on Rust (D-ATOMIC).
 
 ## Launch cache
 
-`<userData>/flow-execution-cache.bin` is zstd-compressed JSON `{ version, byGame }`, one entry per game (see also [`CACHES.md`](CACHES.md)). The Rust engine reads and writes **version 17**, written atomically (`fs_safe`); the TypeScript fallback uses **version 16** (`FLOW_EXECUTION_CACHE_VERSION`). Each reads the other's file as a version mismatch, which is an empty cache: switching engines costs one miss, and the next write replaces the file with the writer's version. A corrupt or unreadable file also reads as empty. An entry is `{ signatureHash, createdAt, modsWithFlows: [{path, name}], createdFlowPackFiles: [{fileName, size, mtimeMs}], replacedPackPaths?, hasRuntimeNativePatchContributions? }`.
+`<userData>/flow-execution-cache.bin` is zstd-compressed JSON `{ version, byGame }`, one entry per game (see also [`CACHES.md`](CACHES.md)). Rust reads and writes version 17 atomically (`fs_safe`). A corrupt or unreadable file reads as empty. An entry is `{ signatureHash, createdAt, modsWithFlows: [{path, name}], createdFlowPackFiles: [{fileName, size, mtimeMs}], replacedPackPaths?, hasRuntimeNativePatchContributions? }`.
 
 **v17 key** (`launch_cache.rs` `key`): the SHA-256 of canonical JSON (object keys sorted by code point, so it does not depend on ICU or insertion order) over:
 
@@ -269,10 +261,9 @@ The template format, limits, merge rules and examples are in [`NATIVE_PATCHES.md
 
 ## Debugging
 
-- In development, set `WHMM_VERBOSE_FLOW_EXECUTION=1` to log every node, every skipped branch, and per-node memory (`flowExecutionDebugLog`).
+- In development, set `WHMM_VERBOSE_FLOW_EXECUTION=1` to log every node and skipped branch.
 - The `startGame` handler logs which flows ran, their timings, created packs, and cache hits and misses to `main.log`.
 - To force a rerun, change an option, touch a mod, or delete `flow-execution-cache.bin`.
-- `WHMM_VERBOSE_FLOW_EXECUTION` is retained only for TypeScript parity tests; application flow runs always use Rust.
 
 ## Adding a node type
 
@@ -282,9 +273,8 @@ The template format, limits, merge rules and examples are in [`NATIVE_PATCHES.md
 4. Teach `connectionRules.ts` which edge types it accepts and produces.
 5. Add any new data fields to `SerializedNode["data"]` **and** to `serializeReactFlowNodes`. Otherwise they are dropped on save.
 6. If the node needs more than `textValue` at run time, add a case to Rust `prepareFlow` in `native/crates/whmm-flows/src/prepare.rs`; the default passes only `textValue`. If it has text fields that should take `{{option}}` values, handle them in both Rust launch preparation and the manual graph preparation path.
-7. Add a `case` in `executeNodeAction` (`nodeExecutor.ts`). If it needs the DB schema, add it to `schemaAwareFlowNodeTypes`.
-   Add the node to the Rust engine too, since that is what runs: a function in `native/crates/whmm-flows/src/nodes/`, its arm in `EngineNodes::execute` (`lib.rs`) and its id in `COVERED_NODE_TYPES` (otherwise a manual run refuses the graph, see "Differences between the engines"), the same id in `test/helpers/flowParity/coveredNodeTypes.ts` (a test compares the two lists), and a parity fixture (`test/fixtures/flowParity/`). If the node reads vanilla tables or pack files, add it to `VANILLA_CACHE_NODE_TYPES` in `flowsNative.ts`; if it picks a schema version, to `SCHEMA_VERSION_NODE_TYPES`.
-8. Taint: do nothing and the node over-blocks, which is safe. Narrow only with `setNarrowedOutput` (`selectEntries` for per-entry results) when each output entry provably depends only on the input entries it keeps. A node that reads tables itself must go through `getTableFilesForPackAndTables` and `getRowsForPackedFile` so partial files are recorded. A node that writes to disk is a sink: call `clearTableSelectionSink` or `clearWholeSink` first, write only through `flowGuardedWrites.ts`, and add it to `test/nodeGraph/partialFlowTaintSinks.node.test.ts`. If `buildInputDataForTarget` gets a new input shape, mirror it in `buildInputTaintForTarget`.
+7. Add the Rust node implementation and dispatcher arm under `native/crates/whmm-flows/src/nodes` and `lib.rs`, and add its id to `COVERED_NODE_TYPES`. If it reads vanilla tables or pack files, update the Rust cache inputs in `flowsNative.ts`; if launch preparation needs a schema version, update the schema request.
+8. Add Rust fixtures/tests and a frozen parity fixture under `test/fixtures/flowParity/`. Taint is handled in Rust `taint.rs`: keep the conservative default, and narrow outputs only when each result provably depends on the retained input entries. Write sinks must validate taint before changing output packs or emitting terminal contributions.
 9. Add targeted tests next to the existing ones in `test/nodeGraph/` (one file per node, e.g. `conditionalBranch.node.test.ts`, `connectionRules.node.test.ts`).
 
 The ONNX node accepts `PackFiles` and emits `TableSelection`. Its root-table dropdown lists the current game's database tables and defaults to `main_units_tables`. It reads that table from the incoming packs using the same effective-row/load-order resolution as Table Dropdown Input, so a separate table-selection node is unnecessary. Older `TableSelection` connections remain supported, preserving upstream row filtering and edits. Changing the root table clears the draft mappings for fresh inference.

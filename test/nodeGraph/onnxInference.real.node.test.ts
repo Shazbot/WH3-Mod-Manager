@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { getNativeBinding, getNativeMode } from "../../src/native/loader";
 import { buildFixture, col, dbEntry, edge, node, saveNode, schemaOf } from "../helpers/flowParity/cases/lib";
 import { runFlowEngine } from "../helpers/flowParity/engine";
-import { findMismatch } from "../helpers/flowParity/fixtures";
 
 import { joinOnnxPackPath, parseOnnxBundleMetadata } from "../../src/nodeGraph/onnxFlow";
 import { runOnnxInference } from "../../src/nodeGraph/onnxInference";
@@ -200,12 +199,10 @@ describe.skipIf(!canReadSamplePack)("real ONNX bundle inference", () => {
         ],
         nodes: ["onnx"],
       });
-      const ts = await runFlowEngine("ts", fixture);
-      expect(ts.runs[0].nodes.predict.success, ts.runs[0].nodes.predict.error).toBe(true);
       const rust = await runFlowEngine("rust", fixture);
+      expect(rust.runs[0].nodes.predict.success, rust.runs[0].nodes.predict.error).toBe(true);
       expect(rust.runs[0].nodes.predict.error).toBeUndefined();
-      expect(findMismatch(rust, ts)).toBeUndefined();
-      expect(ts.files.some((file) => file.path.endsWith("real_out.pack"))).toBe(true);
+      expect(rust.files.some((file) => file.path.endsWith("real_out.pack"))).toBe(true);
     },
     600_000,
   );
