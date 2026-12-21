@@ -1,14 +1,7 @@
 import { createRequire } from "node:module";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-const gameProcess = vi.hoisted(() => ({
-  findGameProcessIds: vi.fn(async () => [1234]),
-  setGameProcessPriority: vi.fn(async () => ({ changed: true }) as { changed: boolean; error?: string }),
-}));
-const optimizer = vi.hoisted(() => vi.fn());
 vi.mock("electron", () => ({ app: { getVersion: () => "0", getPath: () => "" } }));
-vi.mock("../src/utility/gameProcess", () => gameProcess);
-vi.mock("../src/workshopModOptimizer/backgroundRuntime", () => ({ optimizerGameRunningChanged: optimizer }));
 vi.mock("../src/backend/main", () => ({
   createMainCommands: vi.fn(),
   getMainBackend: vi.fn(),
@@ -18,8 +11,7 @@ vi.mock("../src/configs/i18next.config", () => ({ default: { changeLanguage: vi.
 vi.mock("../src/mainLoadOrderRules", () => ({ refreshMainLoadOrderRules: vi.fn() }));
 vi.mock("electron-log/main", () => ({ default: { transports: { file: {} } } }));
 
-import appData from "../src/appData";
-import { createLogTextFormatter, onGameRunningChanged } from "../src/appStateBridge";
+import { createLogTextFormatter } from "../src/appStateBridge";
 
 const require = createRequire(import.meta.url);
 
@@ -69,38 +61,5 @@ describe("log text for the Rust writer", () => {
     expect(createLogTextFormatter(undefined, {})({ data: ["a", 1, { x: 1 }], level: "info" })).toBe(
       "a 1 [object Object]",
     );
-  });
-});
-
-describe("game started and stopped (what the poll's change triggers in TypeScript)", () => {
-  const hooks = { onGameStopped: vi.fn(), getMainWindow: () => ({ webContents: { send: vi.fn() } }) };
-  beforeEach(() => {
-    vi.clearAllMocks();
-    gameProcess.setGameProcessPriority.mockResolvedValue({ changed: true });
-    (appData as { isChangingGameProcessPriority: boolean }).isChangingGameProcessPriority = false;
-  });
-
-  it("tells the optimizer and cleans up staging when the game stops", async () => {
-    await onGameRunningChanged(false, true, hooks);
-    expect(optimizer).toHaveBeenCalledWith(false);
-    expect(hooks.onGameStopped).toHaveBeenCalledTimes(1);
-    await onGameRunningChanged(true, false, hooks);
-    expect(optimizer).toHaveBeenLastCalledWith(true);
-    expect(hooks.onGameStopped).toHaveBeenCalledTimes(1);
-    expect(gameProcess.setGameProcessPriority).not.toHaveBeenCalled();
-  });
-
-  it("raises the priority on start only when the option is on, and reports a refusal once", async () => {
-    (appData as { isChangingGameProcessPriority: boolean }).isChangingGameProcessPriority = true;
-    const send = vi.fn();
-    const withWindow = { ...hooks, getMainWindow: () => ({ webContents: { send } }) };
-    gameProcess.setGameProcessPriority.mockResolvedValue({ changed: false, error: "access denied" });
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
-    await onGameRunningChanged(true, false, withWindow);
-    await onGameRunningChanged(false, true, withWindow);
-    await onGameRunningChanged(true, false, withWindow);
-    expect(gameProcess.setGameProcessPriority).toHaveBeenCalledTimes(2);
-    expect(send.mock.calls.filter(([channel]) => channel === "addToast")).toHaveLength(1);
   });
 });

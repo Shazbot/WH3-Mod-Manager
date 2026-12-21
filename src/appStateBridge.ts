@@ -10,10 +10,6 @@ import { refreshMainLoadOrderRules } from "./mainLoadOrderRules";
 import { applyAppStateDeltaJson, subscribeAppStateMirror } from "./appStateMirror";
 import { wireAppStateEvents } from "./appStateEvents";
 import { getMainBackend } from "./backend/main";
-import { gameToProcessName } from "./supportedGames";
-import { findGameProcessIds, setGameProcessPriority } from "./utility/gameProcess";
-import { windows } from "./mainWindows";
-import { optimizerGameRunningChanged } from "./workshopModOptimizer/backgroundRuntime";
 
 const HEADER_SENTINEL = "\u0001HDR";
 
@@ -72,41 +68,7 @@ const installLogWriter = (write: (level: string, atMs: number, text: string) => 
 
 export interface AppStateHooks {
   isDev: boolean;
-  /** The game process ended: Workshop staging cleanup. */
-  onGameStopped: () => void;
-  /** Where the process-priority refusal toast goes. */
-  getMainWindow?: () => { webContents: { send: (channel: string, ...args: unknown[]) => void } } | undefined;
 }
-
-let hasReportedProcessPriorityRefusal = false;
-
-/** What `index.ts` did around `isGameRuningCheck` once it knew the game had started or stopped. */
-export const onGameRunningChanged = async (
-  isGameRunning: boolean,
-  wasRunning: boolean,
-  hooks: Pick<AppStateHooks, "onGameStopped" | "getMainWindow">,
-) => {
-  optimizerGameRunningChanged(isGameRunning);
-  if (appData.isChangingGameProcessPriority && isGameRunning && !wasRunning) {
-    console.log("Setting process priority to high...");
-    try {
-      const processName = gameToProcessName[appData.currentGame];
-      const processIds = await findGameProcessIds(processName);
-      const priority = await setGameProcessPriority(processName, processIds);
-      if (!priority.changed && priority.error && !hasReportedProcessPriorityRefusal) {
-        hasReportedProcessPriorityRefusal = true;
-        const message = `Could not raise the game's process priority: ${priority.error}`;
-        console.error(message);
-        const mainWindow = hooks.getMainWindow?.();
-        mainWindow?.webContents.send("handleLog", message);
-        mainWindow?.webContents.send("addToast", { type: "warning", messages: [message], startTime: Date.now() });
-      }
-    } catch (error) {
-      console.error("Failed to set game process priority:", error);
-    }
-  }
-  if (wasRunning && !isGameRunning) hooks.onGameStopped();
-};
 
 /** The reactions of unported TypeScript to a state change that need no handler state. */
 const reactToMirrorChanges: Parameters<typeof subscribeAppStateMirror>[0] = (changes) => {
@@ -123,8 +85,8 @@ const reactToMirrorChanges: Parameters<typeof subscribeAppStateMirror>[0] = (cha
 };
 
 /**
- * Starts the Rust app state for this process: first snapshot into the mirror, delta subscription, log writer, game
- * reactions. Returns false (and leaves electron-log's own file transport on) when the addon is unavailable.
+ * Starts the Rust app state for this process: first snapshot into the mirror and the log writer. Returns false
+ * (and leaves electron-log's own file transport on) when the addon is unavailable.
  */
 export const startAppState = (hooks: AppStateHooks): boolean => {
   let backend;
@@ -136,13 +98,6 @@ export const startAppState = (hooks: AppStateHooks): boolean => {
   }
   wireAppStateEvents();
   subscribeAppStateMirror(reactToMirrorChanges);
-  subscribeAppStateMirror((changes, previous) => {
-    if (changes.isWH3Running === undefined || changes.isWH3Running === previous.isWH3Running) return;
-    void onGameRunningChanged(changes.isWH3Running, previous.isWH3Running, {
-      ...hooks,
-      getMainWindow: hooks.getMainWindow ?? (() => windows.mainWindow),
-    });
-  });
   const snapshot = backend.appStateInit(
     JSON.stringify({
       isDev: hooks.isDev,

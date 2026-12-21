@@ -273,6 +273,19 @@ impl Backend {
 }
 
 impl AppApi<'_> {
+    /// Terminates the current game's process without relying on a shell-side process utility.
+    pub async fn terminate_game(&self) -> Result<(), CommandError> {
+        let game = self.state().current_game();
+        let Some(process_name) = games::process_name(&game) else {
+            return Err(CommandError::invalid_args("The current game has no process name"));
+        };
+        let process_name = process_name.to_owned();
+        let platform = if cfg!(windows) { "win32" } else if cfg!(target_os = "macos") { "darwin" } else { "linux" };
+        self.backend
+            .spawn_cpu(move || crate::launch_io::terminate_game_process(&process_name, platform))
+            .await?
+    }
+
     /// `startGame` (see the module comment for what runs and what is still a seam). `request_json` is
     /// `{ mods, options, saveName?, runId? }`; the result is `{ started, message? }`.
     pub async fn start_game(&self, request_json: &str) -> Result<String, CommandError> {

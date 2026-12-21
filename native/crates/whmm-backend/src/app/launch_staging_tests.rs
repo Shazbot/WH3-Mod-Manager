@@ -15,6 +15,28 @@ fn fixture_pack(path: &Path) {
     );
 }
 
+#[tokio::test]
+async fn startup_cleanup_is_owned_by_rust_and_skips_process_probe_for_unknown_games() {
+    let fixture = Fixture::new("startup-cleanup", true);
+    fixture.backend.shared.app.txn(|tx| tx.set("currentGame", "unknown-game".into()));
+    let staging = fixture.game.join("whmm_copied_mods");
+    std::fs::create_dir_all(&staging).unwrap();
+    std::fs::write(staging.join("stale.pack"), b"stale").unwrap();
+
+    fixture
+        .backend
+        .app()
+        .check_workshop_staging_cleanup_on_startup(true, Some(fixture.game.to_string_lossy().as_ref()))
+        .await
+        .unwrap();
+
+    assert!(!staging.exists());
+    assert_eq!(
+        fixture.backend.app().workshop_staging_cleanup_info(),
+        json!({ "pending": false, "gamePath": null })
+    );
+}
+
 /// A Workshop mod `t6-fixture.pack` in `<content>/1`.
 fn workshop_mod(fixture: &Fixture, name: &str) -> Value {
     let directory = fixture.content.join("1");

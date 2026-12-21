@@ -83,8 +83,6 @@ interface OwnedAppData {
   vanillaPacks: Pack[];
   overwrittenDataPackedFiles: Record<string, string[]>;
   outdatedPackFiles: Record<string, string[]>;
-  workshopStagingCleanupPending: boolean;
-  workshopStagingCleanupGamePath?: string;
   vanillaPacksDBFileNames: string[];
   waitForModIds: string[];
   /** Workshop ids waiting for their force resubscribe; re-resolved against the current game when replayed. */
@@ -159,8 +157,6 @@ const appData = {
   startArgs: [],
   isAdmin: false,
   canCreateSymbolicLinks: false,
-  workshopStagingCleanupPending: false,
-  workshopStagingCleanupGamePath: undefined,
   gameUpdates: [],
   isWH3Running: false,
   currentGame: "wh3",

@@ -922,6 +922,29 @@ pub async fn app_skip_workshop_optimization(ctx: CommandContext, args: AppFlowPa
     Ok(())
 }
 
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkshopStagingCleanupArgs {
+    pub enabled: bool,
+    pub game_path: Option<String>,
+}
+
+#[specta::specta]
+pub async fn app_check_workshop_staging_cleanup(
+    ctx: CommandContext,
+    args: WorkshopStagingCleanupArgs,
+) -> Result<(), CommandError> {
+    ctx.backend()
+        .app()
+        .check_workshop_staging_cleanup_on_startup(args.enabled, args.game_path.as_deref())
+        .await
+}
+
+#[specta::specta]
+pub async fn app_terminate_game(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+    ctx.backend().app().terminate_game().await
+}
+
 /// The application is quitting: cancels the game launch in progress (a game that already started is not touched).
 #[specta::specta]
 pub async fn app_cancel_launch(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
@@ -1089,6 +1112,8 @@ pub fn commands() -> Vec<Command> {
         app_start_game,
         app_cancel_workshop_staging,
         app_skip_workshop_optimization,
+        app_check_workshop_staging_cleanup,
+        app_terminate_game,
         app_cancel_launch,
         app_inspect_manual_flow_onnx,
         app_check_compatibility,

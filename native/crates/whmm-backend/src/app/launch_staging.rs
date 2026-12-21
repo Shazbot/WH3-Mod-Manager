@@ -99,6 +99,7 @@ impl StagingRun {
 #[derive(Default)]
 pub(crate) struct StagingHost {
     run: Mutex<Option<Arc<StagingRun>>>,
+    cleanup_lock: tokio::sync::Mutex<()>,
     /// The game folder whose staging folder is removed after the game exits (`workshopStagingCleanupGamePath`).
     cleanup_game_path: Mutex<Option<String>>,
     /// `lastOptimizerRunText`.
@@ -679,6 +680,68 @@ impl AppApi<'_> {
     /// The game folder whose staging folder the game's exit removes (`workshopStagingCleanupGamePath`), if one is owed.
     pub fn workshop_staging_cleanup_game_path(&self) -> Option<String> {
         self.backend.shared.app.launch.staging.cleanup_game_path()
+    }
+
+    /// Cleanup information owned by Rust; shells can mirror it into their existing UI state.
+    pub fn workshop_staging_cleanup_info(&self) -> Value {
+        let path = self.workshop_staging_cleanup_game_path();
+        json!({ "pending": path.is_some(), "gamePath": path })
+    }
+
+    pub fn clear_workshop_staging_cleanup(&self) {
+        self.backend.shared.app.launch.staging.set_cleanup_game_path(None);
+    }
+
+    /// Rehydrates cleanup state at config load and cleans stale staging if the game is stopped.
+    pub async fn check_workshop_staging_cleanup_on_startup(
+        &self,
+        enabled: bool,
+        game_path: Option<&str>,
+    ) -> Result<(), CommandError> {
+        if !enabled || game_path.is_none_or(str::is_empty) {
+            self.clear_workshop_staging_cleanup();
+            return Ok(());
+        }
+        let game_path = game_path.unwrap().to_owned();
+        self.backend.shared.app.launch.staging.set_cleanup_game_path(Some(game_path.clone()));
+        let game = self.state().current_game();
+        let running = if let Some(process_name) = super::games::process_name(&game) {
+            let name = process_name.to_owned();
+            let platform = if cfg!(windows) { "win32" } else if cfg!(target_os = "macos") { "darwin" } else { "linux" };
+            !self.backend.spawn_cpu(move || crate::launch_io::find_game_processes(&name, platform)).await??.is_empty()
+        } else {
+            false
+        };
+        if running {
+            self.log_write_now("info", "Workshop staging cleanup is waiting for the running game to exit.");
+        } else {
+            self.cleanup_workshop_staging_after_game_exit().await?;
+        }
+        Ok(())
+    }
+
+    /// Cleanup after process detection checks both the state flag and the real process list to avoid deleting live staging.
+    pub async fn cleanup_workshop_staging_after_game_exit(&self) -> Result<(), CommandError> {
+        let _cleanup = self.backend.shared.app.launch.staging.cleanup_lock.lock().await;
+        let state = self.state();
+        if state.is_game_running() {
+            return Ok(());
+        }
+        let Some(game_path) = self.workshop_staging_cleanup_game_path() else {
+            return Ok(());
+        };
+        let game = state.current_game();
+        if let Some(process_name) = super::games::process_name(&game) {
+            let name = process_name.to_owned();
+            let platform = if cfg!(windows) { "win32" } else if cfg!(target_os = "macos") { "darwin" } else { "linux" };
+            if !self.backend.spawn_cpu(move || crate::launch_io::find_game_processes(&name, platform)).await??.is_empty() {
+                return Ok(());
+            }
+        }
+        cleanup_staging_folder(self.backend, &game_path).await?;
+        self.clear_workshop_staging_cleanup();
+        self.log_write_now("info", &format!("Cleaned {WORKSHOP_MOD_STAGING_FOLDER} after game exit."));
+        Ok(())
     }
 
     /// `lastOptimizerRunText`: the savings line of the latest launch that optimized mods.

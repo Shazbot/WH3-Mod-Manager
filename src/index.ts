@@ -16,7 +16,6 @@ import i18n from "./configs/i18next.config";
 import { startAppState } from "./appStateBridge";
 import { registerAppChannels } from "./appBridge";
 import {
-  cleanupWorkshopStagingAfterGameExit,
   cancelGameLaunchForQuit,
   closeWatchersForQuit,
   registerIpcMainListeners,
@@ -73,7 +72,7 @@ if (!gotTheLock) {
 
     // Rust owns the app state and the main.log writer (src/appStateBridge.ts); electron-log only captures `console`
     // and the renderers' logs. Without the addon electron-log keeps writing the file itself.
-    const hasRustAppState = startAppState({ isDev, onGameStopped: () => void cleanupWorkshopStagingAfterGameExit() });
+    const hasRustAppState = startAppState({ isDev });
     if (!hasRustAppState && isDev) electronLog.transports.file.maxSize = 500 * 1024 * 1024; // 500 MB
 
     console.log = (...args) => {

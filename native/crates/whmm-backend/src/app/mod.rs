@@ -11,6 +11,7 @@ mod customizable;
 mod diagnostics;
 pub mod feature;
 mod folders;
+mod game_runtime;
 pub mod game;
 mod game_logs;
 pub(crate) mod game_manifests;
@@ -1342,28 +1343,9 @@ impl AppApi<'_> {
             .set_launch_unsupported(Some(message.to_owned()));
     }
 
-    /// The `afterGameExit` hook: the work after a stopped game (Electron: Workshop staging cleanup). Immediate without hooks.
-    /// TypeScript answers `{ "error": message }` when it failed.
+    /// Performs Rust-owned work after a stopped game, including safe Workshop staging cleanup.
     pub(crate) async fn run_after_game_exit_hook(&self) -> Result<(), String> {
-        let state = self.state();
-        let answer = state
-            .hooks
-            .run_result(
-                &state.sink,
-                "afterGameExit",
-                serde_json::json!({}),
-                hooks::HOOK_TIMEOUT,
-            )
-            .await;
-        match answer.and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok()) {
-            Some(serde_json::Value::Object(object)) => {
-                match object.get("error").and_then(|error| error.as_str()) {
-                    Some(message) => Err(message.to_owned()),
-                    None => Ok(()),
-                }
-            }
-            _ => Ok(()),
-        }
+        self.cleanup_workshop_staging_after_game_exit().await.map_err(|error| error.message)
     }
 
     /// `flushAppConfigWrites` (blocking): waits for the pending config write.

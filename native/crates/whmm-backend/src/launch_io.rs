@@ -385,6 +385,54 @@ pub(crate) fn find_game_processes(process_name: &str, platform: &str) -> Result<
     Ok(parse_linux_processes(&stdout, process_name))
 }
 
+/// Real process IDs for post-launch actions. The legacy Windows presence probe intentionally returns -1.
+pub(crate) fn find_game_process_ids(process_name: &str, platform: &str) -> Result<Vec<u32>, CommandError> {
+    if platform != "win32" {
+        return Ok(find_game_processes(process_name, platform)?
+            .into_iter()
+            .filter(|pid| *pid >= 1.0 && *pid <= u32::MAX as f64)
+            .map(|pid| pid as u32)
+            .collect());
+    }
+    let args = [
+        "/nh".to_owned(),
+        "/fo".to_owned(),
+        "csv".to_owned(),
+        "/fi".to_owned(),
+        format!("IMAGENAME eq {process_name}"),
+        "/fi".to_owned(),
+        format!("MEMUSAGE gt {}", MINIMUM_GAME_RSS_KB as u32),
+    ];
+    let output = run_tool("tasklist", &args, DEFAULT_MAX_BUFFER)?;
+    Ok(parse_windows_tasklist_ids(&output, process_name))
+}
+
+fn parse_windows_tasklist_ids(output: &str, process_name: &str) -> Vec<u32> {
+    output
+        .lines()
+        .filter_map(|line| {
+            let mut fields = line.split(',').map(|field| field.trim_matches([' ', '\"']));
+            (fields.next()? == process_name).then(|| fields.next()?.parse::<u32>().ok()).flatten()
+        })
+        .collect()
+}
+
+pub(crate) fn raise_game_priority(pid: u32, platform: &str) -> Result<(), CommandError> {
+    match platform {
+        "win32" => {
+            let command = format!("$p = Get-Process -Id {pid}; $p.PriorityClass = 'High'");
+            run_tool(
+                "powershell.exe",
+                &["-NoProfile".into(), "-NonInteractive".into(), "-Command".into(), command],
+                DEFAULT_MAX_BUFFER,
+            )
+            .map(|_| ())
+        }
+        "linux" | "darwin" => run_tool("renice", &["-n".into(), "-10".into(), "-p".into(), pid.to_string()], DEFAULT_MAX_BUFFER).map(|_| ()),
+        _ => Ok(()),
+    }
+}
+
 pub(crate) fn is_windows_process_running(image_name: &str) -> Option<bool> {
     let args = vec!["/nh".to_owned(), "/fi".to_owned(), format!("IMAGENAME eq {image_name}")];
     run_tool("tasklist", &args, DEFAULT_MAX_BUFFER).ok().map(|stdout| parse_windows_running(&stdout, image_name))
@@ -817,6 +865,18 @@ mod tests {
         assert_eq!(fs::canonicalize(written.trim()).unwrap(), fs::canonicalize(&dir).unwrap());
         std::thread::sleep(Duration::from_millis(3500));
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn tasklist_priority_lookup_returns_real_pids() {
+        assert_eq!(
+            parse_windows_tasklist_ids(
+                r#""Warhammer3.exe","1234","Console","1","22,000 K"
+"Other.exe","44","Console","1","20,000 K""#,
+                "Warhammer3.exe"
+            ),
+            vec![1234]
+        );
     }
 
     #[test]

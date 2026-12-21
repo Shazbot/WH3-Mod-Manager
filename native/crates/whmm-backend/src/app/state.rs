@@ -720,6 +720,14 @@ impl AppState {
         })
     }
 
+    pub(crate) fn game_priority_enabled(&self) -> bool {
+        self.read(|inner| matches!(inner.fields.get("isChangingGameProcessPriority"), Some(Json::Bool(true))))
+    }
+
+    pub(crate) fn is_game_running(&self) -> bool {
+        self.read(|inner| matches!(inner.fields.get("isWH3Running"), Some(Json::Bool(true))))
+    }
+
     /// Records whether the game runs. A change is mirrored and sent to the main window; returns whether it changed.
     pub(crate) fn set_game_running(&self, running: bool) -> bool {
         self.txn(|tx| {

@@ -493,6 +493,11 @@ export type AppFlowPackArgs = {
 	requestJson: string,
 };
 
+export type WorkshopStagingCleanupArgs = {
+	enabled: boolean,
+	gamePath: string | null,
+};
+
 export type AppFolderArgs = {
 	game: string | null,
 	path: string,
@@ -6918,6 +6923,7 @@ export interface Commands {
   appCancelWorkshopStaging(args: AppFlowPackArgs, requestId?: string): Promise<null>;
   appChangesSince(args: AppSinceArgs, requestId?: string): Promise<string>;
   appCheckCompatibility(args: AppCompatibilityArgs, requestId?: string): Promise<null>;
+  appCheckWorkshopStagingCleanup(args: WorkshopStagingCleanupArgs, requestId?: string): Promise<null>;
   appCloseWatchers(args: AppNoArgs, requestId?: string): Promise<null>;
   appCompareFiles(args: AppCompareFilesArgs, requestId?: string): Promise<FilesComparison>;
   appCompressPack(args: CompressPackArgs, requestId?: string): Promise<string>;
@@ -7001,6 +7007,7 @@ export interface Commands {
   appSetSkillsViewOptions(args: AppJsonArgs, requestId?: string): Promise<null>;
   appSkipWorkshopOptimization(args: AppFlowPackArgs, requestId?: string): Promise<null>;
   appStartGame(args: AppFlowPackArgs, requestId?: string): Promise<string>;
+  appTerminateGame(args: AppNoArgs, requestId?: string): Promise<null>;
   appSteamAppsFolder(args: AppGameArgs, requestId?: string): Promise<string | null>;
   appSyncFeaturesForModders(args: AppEnabledArgs, requestId?: string): Promise<null>;
   appSyncModdersPrefix(args: AppPrefixArgs, requestId?: string): Promise<null>;
@@ -7272,6 +7279,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_changes_since", JSON.stringify(args), requestId)) as string,
   appCheckCompatibility: async (args, requestId) =>
     JSON.parse(await transport("app_check_compatibility", JSON.stringify(args), requestId)) as null,
+  appCheckWorkshopStagingCleanup: async (args, requestId) =>
+    JSON.parse(await transport("app_check_workshop_staging_cleanup", JSON.stringify(args), requestId)) as null,
   appCloseWatchers: async (args, requestId) =>
     JSON.parse(await transport("app_close_watchers", JSON.stringify(args), requestId)) as null,
   appCompareFiles: async (args, requestId) =>
@@ -7438,6 +7447,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_skip_workshop_optimization", JSON.stringify(args), requestId)) as null,
   appStartGame: async (args, requestId) =>
     JSON.parse(await transport("app_start_game", JSON.stringify(args), requestId)) as string,
+  appTerminateGame: async (args, requestId) =>
+    JSON.parse(await transport("app_terminate_game", JSON.stringify(args), requestId)) as null,
   appSteamAppsFolder: async (args, requestId) =>
     JSON.parse(await transport("app_steam_apps_folder", JSON.stringify(args), requestId)) as string | null,
   appSyncFeaturesForModders: async (args, requestId) =>

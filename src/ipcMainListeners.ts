@@ -268,7 +268,7 @@ import {
   resetWorkshopOptimizerSessions,
 } from "./workshopModOptimizer/runtime";
 import { type OptimizerRunReport } from "./workshopModOptimizer/runReport";
-import { findGameProcessIds, terminateGameProcess } from "./utility/gameProcess";
+import { findGameProcessIds } from "./utility/gameProcess";
 import steamCollectionScript from "./utility/steamCollectionScript";
 import {
   type CompressionAnalysisProgress,
@@ -375,29 +375,6 @@ export const cancelGameLaunchForQuit = async (timeoutMs = 5000): Promise<void> =
 /** On quit: closes Rust watchers, the game log list watcher and the open tail. Never rejects. */
 export const closeWatchersForQuit = async (): Promise<void> => {
   await Promise.allSettled([(async () => createMainCommands().appCloseWatchers({}))(), stopGameLogWatchers()]);
-};
-
-/** Removes a previous launch's manager-owned staging folder after the game has stopped. */
-export const cleanupWorkshopStagingAfterGameExit = async (): Promise<void> => {
-  if (appData.isWH3Running || !appData.workshopStagingCleanupPending || !appData.workshopStagingCleanupGamePath) {
-    return;
-  }
-  if (workshopCleanupInFlight) return workshopCleanupInFlight;
-
-  const gamePath = appData.workshopStagingCleanupGamePath;
-  workshopCleanupInFlight = cleanupWorkshopModStaging(gamePath)
-    .then(() => {
-      appData.workshopStagingCleanupPending = false;
-      appData.workshopStagingCleanupGamePath = undefined;
-      console.log(`Cleaned ${WORKSHOP_MOD_STAGING_FOLDER} after game exit.`);
-    })
-    .catch((error) => {
-      reportWorkshopCleanupFailure(error);
-    })
-    .finally(() => {
-      workshopCleanupInFlight = undefined;
-    });
-  return workshopCleanupInFlight;
 };
 
 setVanillaDbCacheBuildProgressReporter((progress) => {
@@ -523,31 +500,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     // Cache the miss too; a packaged resource cannot appear while this process is running.
     vanillaCompressionCsvLoaded = true;
     return "";
-  };
-  const checkWorkshopStagingCleanupOnStartup = async (
-    config: Pick<ConfigForRenderer, "currentGame" | "cleanUpWorkshopModStagingAfterGameExit" | "appFolderPaths">,
-  ) => {
-    const gamePath = config.appFolderPaths.gamePath;
-    if (!config.cleanUpWorkshopModStagingAfterGameExit || !gamePath) {
-      appData.workshopStagingCleanupPending = false;
-      appData.workshopStagingCleanupGamePath = undefined;
-      return;
-    }
-
-    try {
-      const processIds = await findGameProcessIds(gameToProcessName[config.currentGame]);
-      appData.workshopStagingCleanupGamePath = gamePath;
-      if (processIds.length > 0) {
-        appData.workshopStagingCleanupPending = true;
-        log("Workshop staging cleanup is waiting for the running game to exit.");
-        return;
-      }
-
-      appData.workshopStagingCleanupPending = true;
-      await cleanupWorkshopStagingAfterGameExit();
-    } catch (error) {
-      reportWorkshopCleanupFailure(error);
-    }
   };
   const packPathKey = (packPath: string) =>
     packPath.startsWith("memory://") ? packPath.toLowerCase() : nodePath.resolve(packPath).toLowerCase();
@@ -1374,16 +1326,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
   });
   setAppHookHandlers({
-    // The headless `game stop` waits for this: the Workshop staging cleanup after the game exited. A failure goes back to
-    // Rust as `{ error }` and becomes the request's INTERNAL answer.
-    afterGameExit: async () => {
-      try {
-        await cleanupWorkshopStagingAfterGameExit();
-        return undefined;
-      } catch (error) {
-        return { error: error instanceof Error ? error.message : String(error) };
-      }
-    },
     closeHandles: async () => {
       // Readers hold an open handle and only check the pack and schema when they open, so drop them here: coming back to
       // this game later should revalidate rather than serve what was true before.
@@ -1410,11 +1352,14 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     },
     configRead: async ({ currentGame, cleanUpWorkshopModStagingAfterGameExit, appFolderPaths }: ConfigReadPayload) => {
       initializeAllSchemaForGame(currentGame as SupportedGames);
-      await checkWorkshopStagingCleanupOnStartup({
-        currentGame: currentGame as SupportedGames,
-        cleanUpWorkshopModStagingAfterGameExit,
-        appFolderPaths,
-      });
+      try {
+        await createMainCommands().appCheckWorkshopStagingCleanup({
+          enabled: cleanUpWorkshopModStagingAfterGameExit,
+          gamePath: appFolderPaths.gamePath || null,
+        });
+      } catch (error) {
+        reportWorkshopCleanupFailure(error);
+      }
     },
     scanTail: (payload: ScanTailPayload) => runScanTail(payload),
     // What the folder watchers (Rust) do in caches that are still TypeScript's. Each one is awaited by Rust, in order.
@@ -3404,10 +3349,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
 
     try {
       const removed = await cleanupWorkshopModStaging(gamePath);
-      if (appData.workshopStagingCleanupGamePath === gamePath) {
-        appData.workshopStagingCleanupPending = false;
-        appData.workshopStagingCleanupGamePath = undefined;
-      }
       return { success: true, removed };
     } catch (error) {
       if (await isCurrentGameRunning()) {
@@ -5866,13 +5807,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       createTechTreesWindow();
     }
   });
-  const terminateCurrentGame = () => {
-    terminateGameProcess(gameToProcessName[appData.currentGame]).catch((error) =>
-      console.error("terminate game error:", error),
-    );
-  };
   ipcMain.on("terminateGame", () => {
-    terminateCurrentGame();
+    void createMainCommands()
+      .appTerminateGame({})
+      .catch((error) => console.error("terminate game error:", error));
   });
   const dbTableToString = (dbTable: DBTable) => {
     // Honours dbFolder so a spare copy is read from where it actually lives, not from db\.
@@ -7335,13 +7273,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         const result = JSON.parse(await launch) as {
           started: boolean;
           message?: string;
-          stagingCleanup?: { pending: boolean; gamePath?: string };
           lastOptimizerRunText?: string;
         };
-        if (result.stagingCleanup) {
-          appData.workshopStagingCleanupPending = result.stagingCleanup.pending;
-          appData.workshopStagingCleanupGamePath = result.stagingCleanup.gamePath;
-        }
         if (result.lastOptimizerRunText !== undefined) lastOptimizerRunText = result.lastOptimizerRunText;
         if (!result.started) return;
         // The caches the launch made stale.
