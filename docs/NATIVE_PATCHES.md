@@ -290,6 +290,12 @@ steps refuse to run without a fake helper. The scaled test clock stands still wh
 a fake helper starts (the harness flake fix: a loaded machine can take longer to
 start a Node child than a scaled release window lasts).
 
+`test/nativePatchParityRust.node.test.ts` runs each of the 428 frozen
+input/golden pairs through the Rust binding and checks `manifest.json` hashes in
+the same suite. It creates temporary pack fixtures and uses a scripted inert helper;
+it never starts the game or Steam. Keep the frozen fixture files unchanged when
+adding parity behavior.
+
 In the WH3 launch path, Rust passes the final pack order and the original source paths of staged and overwrite packs to the planner. Terminal flow contributions stay in memory until the planner consumes them. Rust uses the final pack path and priority for each contribution. A failed pack index produces a pack-read error in the launch UI.
 
 The editor lists templates through Rust in both shells; there is no TypeScript template-listing fallback.

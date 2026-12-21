@@ -329,6 +329,26 @@ fn plan_core(
     CoreOutcome { result, effective_calls: calls, packs_read: context.packs_read() }
 }
 
+/// Internal bridge for the inert helper-protocol diagnostic. Prepared payload bytes stay in Rust and are never added
+/// to the public planner diagnostic response.
+pub(super) fn plan_for_protocol(args: NativePatchesInspectPlanArgs) -> Result<Option<NativePatchLaunchPlan>, String> {
+    let runtime_contributions: Vec<RuntimeContribution> = args
+        .runtime_contributions
+        .iter()
+        .map(|item| RuntimeContribution {
+            source_pack_path: item.source_pack_path.clone(),
+            source_mod_name: item.source_mod_name.clone(),
+            file_name: item.file_name.clone(),
+            bytes: base64_decode_lenient(&item.bytes_base64),
+        })
+        .collect();
+    let outcome = plan_core(&args.run_id, &args.target_path, &args.packs, &args.effective, runtime_contributions, &mut |_| {});
+    outcome.result.map_err(|error| match error {
+        PlanError::Package(error) => error.message,
+        PlanError::Plain(message) | PlanError::Pack(message) => message,
+    })
+}
+
 fn notice_view(notice: SkippedNotice) -> InspectNotice {
     InspectNotice {
         package_id: notice.identity.package_id,

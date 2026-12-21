@@ -31,6 +31,7 @@ use std::sync::Arc;
 use crate::backend::CommandContext;
 use crate::collect_commands;
 use crate::error::CommandError;
+use crate::native_patches::{plan_for_protocol, NativePatchesInspectPlanArgs};
 use crate::registry::Command;
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -171,6 +172,15 @@ pub struct NativePatchesProtocolRunArgs {
     #[serde(default)]
     #[specta(optional)]
     pub test_spawn_throws: Option<bool>,
+    /// Frozen parity fixtures can ask Rust to plan and feed the result directly to this inert protocol diagnostic.
+    /// This test-only field is omitted from generated app bindings and never returns prepared block bytes.
+    #[serde(default)]
+    #[specta(skip)]
+    pub test_planner_args_json: Option<String>,
+    /// Optional `[package, block]` pair for the frozen fixture that deliberately corrupts one prepared block.
+    #[serde(default)]
+    #[specta(skip)]
+    pub test_corrupt_block: Option<Vec<usize>>,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -484,6 +494,26 @@ fn required<'a>(value: &'a Option<String>, name: &str) -> Result<&'a str, Comman
     value.as_deref().ok_or_else(|| CommandError::invalid_args(format!("{name} is required for this step")))
 }
 
+fn protocol_plan(args: &NativePatchesProtocolRunArgs) -> Result<NativePatchLaunchPlan, CommandError> {
+    if let Some(json) = &args.test_planner_args_json {
+        let planner: NativePatchesInspectPlanArgs = serde_json::from_str(json).map_err(|error| CommandError::invalid_args(error.to_string()))?;
+        let mut plan = plan_for_protocol(planner)
+            .map_err(CommandError::invalid_args)?
+            .ok_or_else(|| CommandError::invalid_args("frozen planner fixture produced no protocol plan"))?;
+        if let Some(indices) = &args.test_corrupt_block {
+            if indices.len() != 2 {
+                return Err(CommandError::invalid_args("testCorruptBlock requires package and block indices"));
+            }
+            let package = plan.packages.get_mut(indices[0]).ok_or_else(|| CommandError::invalid_args("testCorruptBlock indices are out of range"))?;
+            let block = Arc::make_mut(package).blocks.get_mut(indices[1])
+                .ok_or_else(|| CommandError::invalid_args("testCorruptBlock indices are out of range"))?;
+            block.bytes.push(1);
+        }
+        return Ok(plan);
+    }
+    build_plan(args.plan.as_ref().ok_or_else(|| CommandError::invalid_args("plan is required for this step"))?).map_err(CommandError::invalid_args)
+}
+
 fn invocation_json(invocation: &whmm_native_patches::helper::Invocation) -> Json {
     obj([
         ("command", text(&invocation.command)),
@@ -499,7 +529,7 @@ fn run_step(args: &NativePatchesProtocolRunArgs) -> Result<Json, CommandError> {
     let game_arguments = args.game_argument_units.clone().unwrap_or_default();
     match args.step.as_str() {
         "writeFiles" => {
-            let plan = build_plan(args.plan.as_ref().ok_or_else(|| CommandError::invalid_args("plan is required for this step"))?).map_err(CommandError::invalid_args)?;
+            let plan = protocol_plan(args)?;
             let app_data = PathBuf::from(required(&args.app_data_path, "appDataPath")?);
             let working = required(&args.game_working_directory, "gameWorkingDirectory")?;
             Ok(match write_launch_files(&WriteFilesInput { plan: &plan, app_data_path: &app_data, platform: &platform, game_arguments: &game_arguments, game_working_directory: working }) {
@@ -530,7 +560,7 @@ fn run_step(args: &NativePatchesProtocolRunArgs) -> Result<Json, CommandError> {
             ]))
         }
         "launchHelper" => {
-            let plan = build_plan(args.plan.as_ref().ok_or_else(|| CommandError::invalid_args("plan is required for this step"))?).map_err(CommandError::invalid_args)?;
+            let plan = protocol_plan(args)?;
             let app_data = PathBuf::from(required(&args.app_data_path, "appDataPath")?);
             let working = required(&args.game_working_directory, "gameWorkingDirectory")?;
             let files = write_launch_files(&WriteFilesInput { plan: &plan, app_data_path: &app_data, platform: &Platform::Win32, game_arguments: &[], game_working_directory: working }).map_err(CommandError::invalid_args)?;
@@ -554,7 +584,7 @@ fn run_step(args: &NativePatchesProtocolRunArgs) -> Result<Json, CommandError> {
             ]))
         }
         "launchPlan" => {
-            let plan = build_plan(args.plan.as_ref().ok_or_else(|| CommandError::invalid_args("plan is required for this step"))?).map_err(CommandError::invalid_args)?;
+            let plan = protocol_plan(args)?;
             let app_data = PathBuf::from(required(&args.app_data_path, "appDataPath")?);
             let working = required(&args.game_working_directory, "gameWorkingDirectory")?;
             let source = PathBuf::from(required(&args.helper_resource_path, "helperResourcePath")?);

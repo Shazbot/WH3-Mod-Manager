@@ -298,6 +298,10 @@ removed the helper run files. In the unconfirmed-termination simulation the app
 showed a warning and kept the staged pack and helper run files, as in the
 Electron baseline. The helper only wrote protocol files in these runs.
 
+The Rust native-patch diagnostic suite passed all 428 frozen decoder, planner,
+template and inert-helper fixture cases, plus the manifest integrity check.
+The golden inputs and expected observations were kept unchanged.
+
 The exit-code run needed a fresh fixture and a short wait after the WebView
 endpoint appeared so the renderer could finish mounting. These cases compare
 launch behavior and final artifacts. Event timing varies with the fake game's
