@@ -1,0 +1,21 @@
+{
+  "description": "Synthetic launch flow that edits a same-pack UI XML file and saves a generated output pack.",
+  "baselineCommit": "4248e2e1",
+  "packType": "mod",
+  "files": [
+    {
+      "path": "whmmflows/launch_xml.json",
+      "text": "{\"version\":\"1.0\",\"timestamp\":0,\"nodes\":[{\"id\":\"all\",\"type\":\"allenabledmods\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"label\":\"all\",\"type\":\"allenabledmods\"}},{\"id\":\"x_shared\",\"type\":\"editxmlfile\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"label\":\"x_shared\",\"type\":\"editxmlfile\",\"targetMode\":\"path\",\"ignoreHierarchy\":true,\"locatorSteps\":[{\"id\":\"s_item\",\"elementName\":\"item\",\"attributes\":[{\"id\":\"a0\",\"name\":\"id\",\"value\":\"t\"}]}],\"action\":\"setAttributes\",\"attributeEdits\":[{\"id\":\"e_n\",\"name\":\"n\",\"newValue\":\"v\"}],\"replacementXml\":\"\",\"filePath\":\"UI/Layout/shared.xml\"}},{\"id\":\"save_shared\",\"type\":\"savechanges\",\"position\":{\"x\":0,\"y\":0},\"data\":{\"label\":\"save_shared\",\"type\":\"savechanges\",\"packName\":\"xml_targets_shared\",\"flowExecutionId\":\"parity\",\"openInWindows\":false}}],\"connections\":[{\"id\":\"all:->x_shared:\",\"sourceId\":\"all\",\"targetId\":\"x_shared\"},{\"id\":\"x_shared:->save_shared:\",\"sourceId\":\"x_shared\",\"targetId\":\"save_shared\"}],\"options\":[],\"metadata\":{\"nodeCount\":3,\"connectionCount\":2}}"
+    },
+    {
+      "path": "UI/Layout/shared.xml",
+      "text": "<root><components><item id=\"t\" /></components></root>\n"
+    }
+  ],
+  "verified": {
+    "engine": "rust",
+    "flowStatus": "ok",
+    "outputPath": "whmm_flows/xml_targets_shared.pack",
+    "generatedPackSha256": "bd2f7c8ab14be291a1f7063088d941b2797161a8a7cb6e6c3443955fde71b31c"
+  }
+}

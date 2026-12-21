@@ -1,0 +1,9 @@
+{
+  "packType": "mod",
+  "files": [
+    {
+      "path": "variantmeshes/fixture.variantmeshdefinition",
+      "text": "<VARIANT_MESH />\n"
+    }
+  ]
+}
