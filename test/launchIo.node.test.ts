@@ -224,14 +224,6 @@ describe("mod-list file goldens", () => {
     expect(CASES[3].text).not.toContain('"Z:/synthetic/user data');
   });
 
-  it("is what the startGame handler uses for the mod list and its extra lines", () => {
-    const handler = fs.readFileSync(path.join(process.cwd(), "src", "ipcMainListeners.ts"), "utf8");
-    expect(handler).toContain("const modList: LaunchModList = {");
-    expect(handler).toContain("writeModListFile(gamePath, modList, appData.currentGame, log)");
-    expect(handler).not.toContain("writeFileSync(usedModsPath");
-    expect(handler).not.toContain('my_mods.txt";\n');
-    expect(handler.match(/extraModListLines\.push\(/g)?.length).toBe(5);
-  });
 });
 
 describe("launching a harmless program with the real spawn", () => {

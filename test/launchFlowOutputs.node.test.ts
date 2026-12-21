@@ -518,41 +518,6 @@ describe("launch handler wiring (source assertions: the real startGame handler m
   const handler = readFileSync(path.join(process.cwd(), "src", "ipcMainListeners.ts"), "utf8");
   const lines = (pattern: RegExp) => [...handler.matchAll(pattern)].length;
 
-  it("routes Rust launch output, notices, and errors into the existing launch logic", () => {
-    const start = handler.indexOf("nativeFlows = await runLaunchFlows({");
-    const fallback = handler.indexOf("const flowExecutionSignatureHash = await buildFlowExecutionSignature", start);
-    const block = handler.slice(start, fallback);
-    expect(start).toBeGreaterThan(0);
-    expect(block).toContain("packPathSubstitutes,");
-    expect(block).toContain("createdFlowPacks = nativeFlows.createdFlowPacks;");
-    expect(block).toContain("replacedPackPaths.add(replacedPath)");
-    expect(block).toContain("nativePatchContributionsAsHandle: nativePatchLaunch");
-    expect(block).toContain("nativePatchContributionsHandle = nativeFlows.nativePatchContributionsHandle;");
-    expect(block).toContain("messages: nativeFlows.notices");
-    expect(block).toMatch(
-      /reportGameLaunchError\(nativeFlows\.launchError\);\s*await cleanStagingAfterFailedLaunch\(\);\s*return;/,
-    );
-    expect(block).toContain('nativeFlows.launchError.startsWith("Native Patch flow failed: ")');
-    expect(block).toContain("} else {");
-    expect(fallback).toBeLessThan(handler.indexOf("applyFlowReplacements(enabledModsToLoad", start));
-  });
-
-  it("uses Rust patch prepare and launch with the addon and keeps the TS planner on the fallback branch", () => {
-    const start = handler.indexOf("if (nativePatchLaunch) {");
-    const fallback = handler.indexOf("const indexedPacks = new Map<string, NativePatchPack>();", start);
-    const native = handler.slice(start, fallback);
-    expect(start).toBeGreaterThan(0);
-    expect(native).toContain("await prepareNativePatches(");
-    expect(native).toContain("sourcePaths: sourcePathsByPack.get(pathIdentity(packPath))");
-    expect(native).toContain("addSourcePaths(packPath, enabledModsToLoad[index].path)");
-    expect(native).toContain("contributionsHandle: nativePatchContributionsHandle");
-    expect(native).toContain('prepared.error?.kind === "pack"');
-    expect(native).toContain("await launchNativePatches(");
-    expect(native).not.toContain("readPackHeaderCached");
-    expect(handler.slice(fallback)).toMatch(/readPackHeaderCached\(packPath\)[\s\S]*?buildNativePatchLaunchPlan\(/);
-    expect(handler).toContain("await discardNativePatchHandle(handle)");
-  });
-
   it("invalidates the launch cache through the addon first and keeps the TypeScript cache as the addon-off path", () => {
     const start = handler.indexOf("const invalidateCachedPackData");
     const block = handler.slice(start, handler.indexOf("const invalidateAfterPackWrite", start));
@@ -562,102 +527,9 @@ describe("launch handler wiring (source assertions: the real startGame handler m
     expect(block).toContain("await saveFlowExecutionCache();");
   });
 
-  it("keeps the TypeScript launch flow section unchanged as the addon-off branch", () => {
-    const start = handler.indexOf("const flowExecutionSignatureHash = await buildFlowExecutionSignature");
-    const block = handler.slice(start, handler.indexOf("applyFlowReplacements(enabledModsToLoad", start));
-    for (const text of [
-      "Clearing files in whmm_flows directory",
-      'messages: ["Processing flows..."]',
-      "resetCounterTracking()",
-      "executeFlowsForPack(",
-      "finalizeFlowLaunchOutputs(createdFlowPacks, allFlowOutcomes, flowRefusalNotices)",
-      "`Native Patch flow failed: ${nativePatchFlowError}`",
-      "storeFlowCacheEntry(",
-    ]) {
-      expect(block).toContain(text);
-    }
-  });
-
-  it("decides cache reuse and storage with the stamp functions, not by file existence alone", () => {
-    expect(handler).toContain("checkCachedFlowOutputs(whmmFlowsPath, cachedEntry.createdFlowPackFiles)");
-    expect(handler).toContain("storeFlowCacheEntry(");
-    expect(handler).not.toContain("createdFlowPackFileNames");
-    expect(handler).not.toContain("missingCachedFlowPacks");
-    const hit = handler.slice(
-      handler.indexOf("checkCachedFlowOutputs(whmmFlowsPath"),
-      handler.indexOf("Flow execution cache hit: reusing"),
-    );
-    expect(hit).not.toContain("existsSync");
-  });
-
   it("uses version 16 in the fallback and the tested cache check", () => {
     expect(handler).toContain("const FLOW_EXECUTION_CACHE_VERSION = 16;");
     expect(handler).toContain("isCurrentFlowExecutionCache(parsed, FLOW_EXECUTION_CACHE_VERSION)");
   });
 
-  it("decides flow outputs with the extracted functions and shows one warning toast", () => {
-    expect(handler).toContain("finalizeFlowLaunchOutputs(createdFlowPacks, allFlowOutcomes, flowRefusalNotices)");
-    expect(handler).toContain("createdFlowPacks = flowOutputs.createdFlowPacks;");
-    expect(handler).toContain(
-      "for (const replacedPath of flowOutputs.replacedPackPaths) replacedPackPaths.add(replacedPath);",
-    );
-    expect(handler).toContain("applyFlowReplacements(");
-    expect(lines(/messages: flowOutputs\.notices/g)).toBe(1);
-    // The handler no longer applies the per-pack replaced list itself.
-    expect(handler).not.toContain("flowReplacedPackPaths");
-    // A launch that continues must not become a launch error.
-    const toastBlock = handler.slice(
-      handler.indexOf("flowOutputs.notices.length > 0"),
-      handler.indexOf("flowOutputs.notices.length > 0") + 500,
-    );
-    expect(toastBlock).not.toContain("reportGameLaunchError");
-    expect(toastBlock).not.toContain("lastLaunchErrorMessage");
-  });
-
-  it("stops a launch whose withheld file could not be moved before the cache, the mod list or anything else", () => {
-    const start = handler.indexOf("finalizeFlowLaunchOutputs(createdFlowPacks");
-    const block = handler.slice(start, start + 900);
-    expect(block).toContain("if (flowOutputs.error) {");
-    expect(block).toContain("reportGameLaunchError(flowOutputs.error);");
-    expect(block.match(/cleanStagingAfterFailedLaunch\(\)/g)).toHaveLength(1);
-    expect(block.slice(block.indexOf("if (flowOutputs.error)"))).toMatch(
-      /cleanStagingAfterFailedLaunch\(\);\s*return;\s*\}/,
-    );
-    const errorAt = handler.indexOf("reportGameLaunchError(flowOutputs.error)");
-    expect(errorAt).toBeLessThan(handler.indexOf("const flowCache = await loadFlowExecutionCache()", start));
-    expect(errorAt).toBeLessThan(handler.indexOf("applyFlowReplacements(", start));
-    expect(errorAt).toBeLessThan(handler.indexOf("messages: flowOutputs.notices", start));
-    expect(handler.match(/reportGameLaunchError\(flowOutputs\.error\)/g)).toHaveLength(1);
-  });
-
-  it("native patch preparation reads the same filtered pack lists", () => {
-    expect(handler).toContain(".filter((entry) => !replacedPackPaths.has(entry.sourcePath))");
-    expect(handler).toContain("...createdFlowPacks,");
-  });
-
-  it("reports an overwrite refusal before any overwrite side effect, then cleans up once and returns", () => {
-    const start = handler.indexOf("await prepareLaunchOverwritePacks(");
-    expect(start).toBeGreaterThan(0);
-    const block = handler.slice(start - 400, start + 2400);
-    expect(block).toContain("reportGameLaunchError(overwriteResult.message);");
-    expect(block.match(/cleanStagingAfterFailedLaunch\(\)/g)).toHaveLength(1);
-    expect(block).toContain("return;");
-    // Neither the folder nor a pack is created by the handler itself any more.
-    expect(handler).not.toMatch(/ensureDir\(overwritesDirPath\)/);
-    expect(handler).not.toContain("await createOverwritePack(");
-    expect(block.indexOf("reportGameLaunchError")).toBeLessThan(block.indexOf("extraModListLines.push("));
-  });
-
-  it("loads every enabled mod: nothing skips the sources of an enabled merged pack, and no .json sidecar is read", () => {
-    expect(handler).not.toMatch(/mergedModsData|MergedModsData|InsideMergedMods|WithoutMergedInMods/);
-    // The launch list is the sorted enabled mods, split only by data overwrites.
-    expect(handler).toMatch(
-      /const enabledModsWithOverwrites = sortedMods\.filter\(\s*\(iterMod\) => startGameOptions\.packDataOverwrites\[iterMod\.path\],?\s*\);\s*let enabledModsToLoad = sortedMods\.filter\(\s*\(iterMod\) => !startGameOptions\.packDataOverwrites\[iterMod\.path\],?\s*\);/,
-    );
-    for (const file of ["modFunctions.ts", "ipcMainListeners.ts", "packFileSerializer.ts"]) {
-      const source = readFileSync(path.join(process.cwd(), "src", file), "utf8");
-      expect(source).not.toMatch(/readJSON\([^)]*\.json/);
-      expect(source).not.toMatch(/"reMerge"|"mergeMods"|createdMergedPack/);
-    }
-  });
 });

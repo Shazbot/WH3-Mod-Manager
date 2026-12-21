@@ -350,15 +350,6 @@ describe("writeSteamAppIdFile", () => {
     vi.restoreAllMocks();
   });
 
-  it("is what the startGame handler uses, with a warning toast", () => {
-    const handler = fs.readFileSync(path.join(process.cwd(), "src", "ipcMainListeners.ts"), "utf8");
-    const call = handler.indexOf("writeSteamAppIdFile(steamAppIdPath");
-    expect(call).toBeGreaterThan(0);
-    const block = handler.slice(call, call + 400);
-    expect(block).toContain('"addToast"');
-    expect(block).toContain('type: "warning"');
-    expect(handler).not.toContain("fs.writeFileSync(steamAppIdPath");
-  });
 });
 
 describe("checkGameNotRunning", () => {
@@ -404,19 +395,4 @@ describe("checkGameNotRunning", () => {
     expect(await guard()).toBeUndefined(); // the relaunch's startGame is let through
   });
 
-  it("runs first in the startGame handler, before staging or any write, and reports through launchOutcome", () => {
-    const handler = fs.readFileSync(path.join(process.cwd(), "src", "ipcMainListeners.ts"), "utf8");
-    const start = handler.indexOf('"startGame",');
-    const begin = handler.indexOf("beginGameLaunch()", start);
-    const guard = handler.indexOf("checkGameNotRunning({", start);
-    const staging = handler.indexOf("activeWorkshopStagingRun = workshopStagingRun", start);
-    expect(begin).toBeGreaterThan(start);
-    expect(guard).toBeGreaterThan(begin);
-    expect(guard).toBeLessThan(handler.indexOf("activeWorkshopStagingRun", begin));
-    expect(guard).toBeLessThan(staging);
-    const block = handler.slice(guard, guard + 900);
-    expect(block).toContain("reportLaunchOutcome({ started: false, message: alreadyRunningMessage })");
-    expect(block).toContain('"addToast"');
-    expect(block).toContain("return;");
-  });
 });

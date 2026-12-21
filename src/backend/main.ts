@@ -1,5 +1,5 @@
 // Electron main process only. Not reachable from any renderer bundle (.dependency-cruiser.renderer.cjs).
-import { BrowserWindow, ipcMain } from "electron";
+import { app, BrowserWindow, ipcMain } from "electron";
 import { createBackendCommands, describeBackend, type Commands } from "./client";
 import { createNativeBackend, logToConsole } from "./native";
 import type { NativeBackendHandle } from "../native/loader";
@@ -97,6 +97,11 @@ const sendToWindows = (channel: string, payloadJson: string, target: string) => 
 export const forwardBackendEvent = (name: string, payloadJson: string, target?: string | null) => {
   if (target) {
     sendToWindows(name, payloadJson, target);
+    return;
+  }
+  // Close-on-play: the Rust launch asks the app to quit (`EventSink::exit_requested`).
+  if (name === "app_exit_requested") {
+    app.exit();
     return;
   }
   for (const listener of [...eventListeners]) {

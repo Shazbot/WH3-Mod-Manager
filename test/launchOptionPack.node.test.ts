@@ -325,21 +325,3 @@ describe("writing the real option pack over a held file", () => {
     expect(isFileLockError(error)).toBe(false);
   });
 });
-
-describe("startGame handler wiring", () => {
-  it("calls the extracted function, keeps no retry loop of its own, and adds the pack only when written", async () => {
-    const source = await readFile(path.join(__dirname, "..", "src", "ipcMainListeners.ts"), "utf8");
-    const start = source.indexOf('log("writing start game pack")');
-    const end = source.indexOf("const enabledModsWithOverwrites = sortedMods.filter(", start);
-    expect(start).toBeGreaterThan(0);
-    expect(end).toBeGreaterThan(start);
-    const block = source.slice(start, end);
-    expect(block).toContain("writeLaunchOptionPack(");
-    expect(block).not.toMatch(/\bfor \(/);
-    expect(block).not.toContain("setTimeout");
-    expect(block).not.toContain("terminateCurrentGame()");
-    expect(block).not.toContain("failedWriting");
-    expect(block).toMatch(/optionPackOutcome === "written"[\s\S]*startGameTempPackPath = tempPackPath/);
-    expect(block).toMatch(/optionPackOutcome === "written"[\s\S]*extraModListLines\.push\([\s\S]*name: tempPackName/);
-  });
-});

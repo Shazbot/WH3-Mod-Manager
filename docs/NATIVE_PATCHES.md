@@ -264,12 +264,7 @@ patch parameters do not expose live in-game controls.
 
 ### Helper protocol in Rust (S8-2)
 
-For addon-on launches, Electron supplies the packaged and development helper
-paths. Rust checks the packaged candidate first, then uses the development path
-when the packaged candidate is absent. Prepare and launch results and skip
-events carry the existing player-facing notice text separately from diagnostics.
-Electron displays the notices. The addon-off path resolves the resource and
-formats the messages in TypeScript.
+The Rust launch host in `whmm-backend/src/app/launch_native.rs` resolves the packaged helper and falls back to the development copy. Prepare and launch results and skip events carry player-facing notices separately from diagnostics.
 
 `whmm-native-patches/src/helper/` ports `src/nativePatches/launch.ts`: the run folder
 and `plan.json` (`files.rs`), the helper copy in app data and the launcher argv
@@ -294,19 +289,9 @@ steps refuse to run without a fake helper. The scaled test clock stands still wh
 a fake helper starts (the harness flake fix: a loaded machine can take longer to
 start a Node child than a scaled release window lasts).
 
-The WH3 `startGame` handler prepares and launches native patch plans through
-`src/utility/nativePatchesNative.ts` when the addon is loaded. With the opt-in flag on `flows_run_launch`, the flow
-command keeps terminal contribution bytes in memory and returns metadata and a
-handle. `native_patches_prepare` consumes that handle and returns a plan handle
-when there are patches to apply. `native_patches_launch` consumes the plan handle
-before starting the helper. Main can call `native_patches_discard` to release
-either handle if a launch stops between commands.
-Main supplies the final load order and the original source paths of staged and
-overwrite packs. Rust uses the final pack's path and priority for its terminal
-contributions. A failed pack index produces a pack-read error in the launch UI.
-The editor's template-listing IPC reads and decodes templates through Rust. With
-`WHMM_NATIVE=off`, launch and template listing use the TypeScript implementations
-under `src/nativePatches/` and in `src/ipcMainListeners.ts`.
+In the WH3 launch path, Rust passes the final pack order and the original source paths of staged and overwrite packs to the planner. Terminal flow contributions stay in memory until the planner consumes them. Rust uses the final pack path and priority for each contribution. A failed pack index produces a pack-read error in the launch UI.
+
+The editor lists templates through Rust. With `WHMM_NATIVE=off`, the editor uses the TypeScript template reader.
 
 ## Limits and validation
 

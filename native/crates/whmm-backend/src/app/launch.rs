@@ -10,10 +10,8 @@
 //! Linux: steam, flatpak, snap and protontricks candidates, probed off the async threads), `steam_appid.txt` and
 //! starting the process with the early-exit rule.
 //!
-//! Marked seams, nothing happens there yet (each is one `// SEAM` comment): option pack, LuaSocket, units-as-generals
-//! and Mixer, option/overwrite/modding-folder packs (T6a2); flows, flow replacements and native patches (T6a3);
-//! Workshop staging, the optimizer and the cleanup after a failed launch (T6a4). Electron still runs the TypeScript
-//! handler; nothing in either shell calls [`AppApi::start_game`] yet.
+//! The orchestrator includes pack preparation, launch flows, native patches, workshop staging and optimizer cleanup.
+//! Electron calls [`AppApi::start_game`]; Tauri wiring remains a T6c task.
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -88,9 +86,6 @@ pub struct LaunchEnv {
     pub lua_socket_dll: Option<PathBuf>,
     /// Stops the game when the option pack stays locked (`None`: `taskkill` / `pkill`; T6b1 owns the real one).
     pub terminate_game: Option<Arc<dyn Fn() + Send + Sync>>,
-    /// The ONNX Runtime library the flows' ONNX node loads (`flowsNative.onnxRuntimePath()`). The shell supplies it
-    /// (`onnxRuntimePath` in the request JSON of [`AppApi::start_game`]); `None`: a flow with an ONNX node fails.
-    pub onnx_runtime_path: Option<String>,
     /// `-new Date().getTimezoneOffset()` for the flows' clock (`utcOffsetMinutes` in the request JSON); `None`: UTC.
     pub utc_offset_minutes: Option<f64>,
     /// The native patch helper to run in place of the packaged one (tests use the fake helper). `None`: the packaged copy
@@ -99,6 +94,10 @@ pub struct LaunchEnv {
     /// `process.platform` as the helper protocol sees it (`None`: the real one). Tests on Linux use `win32` to run the
     /// fake helper directly.
     pub native_patch_platform: Option<String>,
+    /// The WH3AssetHost executable the optimizer runs (`None`: `WH3_ASSET_HOST_PATH`, the packaged copy, the development copies).
+    pub asset_host: Option<PathBuf>,
+    /// The vanilla compression table (`None`: the packaged copy or the repository's `scripts/out`).
+    pub compression_csv: Option<PathBuf>,
 }
 
 pub type Checkpoint = Arc<dyn Fn(&str) + Send + Sync>;
@@ -121,10 +120,11 @@ impl LaunchEnv {
             mixer_timeout: Duration::from_secs(180),
             lua_socket_dll: None,
             terminate_game: None,
-            onnx_runtime_path: None,
             utc_offset_minutes: None,
             native_patch_helper: None,
             native_patch_platform: None,
+            asset_host: None,
+            compression_csv: None,
         }
     }
 
@@ -143,11 +143,16 @@ pub struct StartGameRequest {
     pub options: Json,
     /// A save to load (`game_startup_mode campaign_load <save> ;`).
     pub save_name: Option<String>,
-    /// The staging run id the preload generated (used from T6a4).
-    #[allow(dead_code)]
+    /// The staging run id the preload generated.
     pub run_id: Option<String>,
-    /// The shell's ONNX Runtime library path and time zone offset (see [`LaunchEnv`]).
-    pub onnx_runtime_path: Option<String>,
+    /// The window that started the launch; only it may cancel or skip the staging.
+    pub sender_id: Option<String>,
+    /// A staging run the shell owns (the foreground optimizer run) is active: a launch that stages is refused.
+    pub external_staging_run: bool,
+    /// Explicit resource paths of the shell (WH3AssetHost and the vanilla compression table).
+    pub asset_host_path: Option<String>,
+    pub compression_csv_path: Option<String>,
+    /// The shell's time zone offset for flow execution.
     pub utc_offset_minutes: Option<f64>,
 }
 
@@ -169,7 +174,10 @@ impl StartGameRequest {
             options,
             save_name: text_of("saveName"),
             run_id: text_of("runId"),
-            onnx_runtime_path: text_of("onnxRuntimePath"),
+            sender_id: text_of("senderId"),
+            external_staging_run: value.get("externalStagingRun").is_some_and(Json::is_truthy),
+            asset_host_path: text_of("assetHostPath"),
+            compression_csv_path: text_of("compressionCsvPath"),
             utc_offset_minutes: match value.get("utcOffsetMinutes") {
                 Some(Json::Num(offset)) => Some(*offset),
                 _ => None,
@@ -189,6 +197,22 @@ pub struct StartGameResult {
     pub started: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// What this launch changed about the staging cleanup the game's exit owes (`workshopStagingCleanupPending` and
+    /// `workshopStagingCleanupGamePath`); the shells that keep that state themselves apply it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub staging_cleanup: Option<StagingCleanup>,
+    /// The savings line of this launch's optimizer run (`lastOptimizerRunText`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_optimizer_run_text: Option<String>,
+}
+
+/// `{ pending, gamePath? }`: the staging folder of `gamePath` is removed after the game exits, or no removal is owed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StagingCleanup {
+    pub pending: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub game_path: Option<String>,
 }
 
 impl StartGameResult {
@@ -196,6 +220,8 @@ impl StartGameResult {
         Self {
             started: true,
             message: None,
+            staging_cleanup: None,
+            last_optimizer_run_text: None,
         }
     }
 
@@ -203,6 +229,8 @@ impl StartGameResult {
         Self {
             started: false,
             message: Some(message.into()),
+            staging_cleanup: None,
+            last_optimizer_run_text: None,
         }
     }
 }
@@ -211,6 +239,8 @@ impl StartGameResult {
 #[derive(Default)]
 pub(crate) struct LaunchHost {
     active: Mutex<Option<CancelToken>>,
+    /// The Workshop staging run, the cleanup the game's exit owes and the optimizer's last savings line.
+    pub(crate) staging: staging::StagingHost,
 }
 
 impl LaunchHost {
@@ -248,7 +278,8 @@ impl AppApi<'_> {
     pub async fn start_game(&self, request_json: &str) -> Result<String, CommandError> {
         let request = StartGameRequest::from_json(request_json)?;
         let mut env = LaunchEnv::production();
-        env.onnx_runtime_path = request.onnx_runtime_path.clone();
+        env.asset_host = request.asset_host_path.as_ref().map(PathBuf::from);
+        env.compression_csv = request.compression_csv_path.as_ref().map(PathBuf::from);
         env.utc_offset_minutes = request.utc_offset_minutes;
         let result = start_game(self.backend, request, env).await;
         serde_json::to_string(&result).map_err(|error| CommandError::internal(error.to_string()))
@@ -303,6 +334,8 @@ struct Launch<'a> {
     /// `nativeHelperMayBeRunning`: the helper may still hold or have started the game, so the launch files and the
     /// staged mods stay where they are.
     helper_may_run: bool,
+    /// Workshop staging of this launch.
+    staging: staging::LaunchStaging,
 }
 
 /// What the launch tells the user, cloneable into the worker threads that report while they work.
@@ -365,15 +398,6 @@ impl Launch<'_> {
         self.reporter.last_error()
     }
 
-    /// `cleanStagingAfterFailedLaunch`.
-    async fn clean_staging_after_failed_launch(&self) {
-        // The helper may still hold the game: its files and the staged mods stay.
-        let removable = !self.helper_may_run;
-        if removable {
-            // SEAM T6a4: remove the staged Workshop mods.
-        }
-    }
-
     fn finish(mut self, result: StartGameResult) -> StartGameResult {
         if result.started {
             self.slot.report(LaunchOutcome {
@@ -411,6 +435,11 @@ pub(crate) async fn start_game(
         state.send_to_main("handleLog", &LAUNCH_IN_PROGRESS_MESSAGE);
         let toast = serde_json::json!({ "type": "warning", "messages": [LAUNCH_IN_PROGRESS_MESSAGE], "startTime": super::log::now_ms() });
         state.send_to_main("addToast", &toast);
+        // A launch that stages tells its progress card too (`alreadyRunning`), as the second staging run did.
+        if staging::requested_mode(&request.options) != "disabled" {
+            let run_id = staging::run_id_for(request.run_id.as_deref());
+            staging::send_already_running(state, &run_id);
+        }
         // Not this launch's outcome to report: the running one owns it.
         return StartGameResult::failed(LAUNCH_IN_PROGRESS_MESSAGE);
     };
@@ -429,8 +458,15 @@ pub(crate) async fn start_game(
         contributions_handle: None,
         plan_handle: None,
         helper_may_run: false,
+        staging: staging::LaunchStaging::default(),
     };
-    let result = run(&mut launch, &request).await;
+    let mut result = run(&mut launch, &request).await;
+    staging::finish(&mut launch, &result).await;
+    result.staging_cleanup = launch.staging.cleanup_change.clone().map(|change| StagingCleanup {
+        pending: change.is_some(),
+        game_path: change,
+    });
+    result.last_optimizer_run_text = launch.staging.optimizer_run_text();
     // `discardNativePatchHandle` in the `finally`: a handle the prepare or the launch did not consume.
     for handle in [
         launch.contributions_handle.take(),
@@ -474,6 +510,17 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
         return StartGameResult::failed(CANCELED_MESSAGE);
     }
 
+    // 1b. A launch that stages gets its run record (and is refused while another staging run is active).
+    if let Err(early) = staging::begin_run(
+        launch,
+        &request.options,
+        request.run_id.as_deref(),
+        request.sender_id.as_deref(),
+        request.external_staging_run,
+    ) {
+        return early;
+    }
+
     // 2. The game and its folders, once. A missing game folder or data folder ends the launch without a toast.
     let Some(captured) = capture(&state) else {
         return StartGameResult::failed(STOPPED_MESSAGE);
@@ -495,7 +542,10 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
             .cloned()
             .collect(),
     );
-    // SEAM T6a4: Workshop staging, compression and the optimizer (stage, then the working-directory lines change).
+    // Workshop staging, compression and the optimizer (the working-directory lines change with what was staged).
+    if let Err(early) = staging::stage_mods(launch, &captured, &options, &sorted).await {
+        return early;
+    }
     // Modding-folder packs, the option pack (LuaSocket, units as generals, Mixer) and the data overwrite packs.
     let prepared = match prep::prepare_packs(launch, &captured, &mut options, sorted).await {
         Ok(prepared) => prepared,
@@ -562,17 +612,14 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
     } else {
         ""
     };
-    let destination = Path::new(&captured.game_path)
-        .join(WORKSHOP_MOD_STAGING_FOLDER)
-        .to_string_lossy()
-        .into_owned();
+    let destination = launch.staging_destination(&captured.game_path);
     let working_directory_lines = build_working_directory_lines(&WorkingDirectoryInput {
         data_folder: &captured.data_folder,
         destination_path: &destination,
-        staged_mod_names: &[],
-        real_data_pack_names: &[],
+        staged_mod_names: &launch.staging.staged_mod_names,
+        real_data_pack_names: &launch.staging.real_data_pack_names,
         path_prefix: linux_bit,
-        staged_directories: &[],
+        staged_directories: &launch.staging.staged_directories,
         mods: &mods_to_load,
     });
 
@@ -685,6 +732,7 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
     // WH3 hands the packs to the native patch helper, which starts the game itself when a patch applies.
     let mut failure_user_message: Option<String> = None;
     let started = if captured.game == "wh3" {
+        let staged_view = launch.staging.view();
         let input = native::NativeInput {
             captured: &captured,
             executable: &executable,
@@ -696,6 +744,7 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
             temp_pack: prepared.temp_pack_path.as_deref(),
             created_flow_packs: &flows.created_flow_packs,
             request_mods: &request.mods,
+            staging: &staged_view,
         };
         match native::launch_wh3(launch, &input).await {
             native::NativeResult::Started => Ok(()),
@@ -726,7 +775,9 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
         return StartGameResult::failed(user_message);
     }
 
-    // SEAM T6a4: remember the staging cleanup after the game exits; reset the caches the launch made stale.
+    // The staged mods are removed after the game exits, when the option is on. (The shell resets what the launch made
+    // stale: the pack and compatibility data it holds.)
+    staging::note_launch_started(launch, &captured.game_path);
     StartGameResult::started()
 }
 
@@ -1201,6 +1252,8 @@ mod flow;
 mod native;
 #[path = "launch_prep.rs"]
 mod prep;
+#[path = "launch_staging.rs"]
+mod staging;
 
 #[cfg(test)]
 #[path = "launch_tests.rs"]

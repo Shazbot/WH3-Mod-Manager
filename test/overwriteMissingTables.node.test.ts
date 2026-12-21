@@ -115,20 +115,3 @@ describe("prepareLaunchOverwritePacks with missing target tables", () => {
     expect((result as { packs: unknown[] }).packs).toHaveLength(1);
   });
 });
-
-describe("the startGame handler", () => {
-  const handler = readFileSync(path.join(process.cwd(), "src", "ipcMainListeners.ts"), "utf8");
-  const start = handler.indexOf("await prepareLaunchOverwritePacks(");
-  const block = handler.slice(start, start + 2200);
-
-  it("shows the overwrite warnings as toasts", () => {
-    expect(block).toContain("for (const warning of overwriteResult.warnings)");
-    expect(block).toMatch(/addToast[\s\S]*type: "warning"[\s\S]*messages: \[warning\]/);
-  });
-
-  it("loads the original of a mod that got no overwrite pack", () => {
-    expect(block).toContain("overwrittenPaths");
-    expect(block).toMatch(/enabledModsToLoad = sortedMods\.filter\(/);
-    expect(block.indexOf("enabledModsToLoad =")).toBeLessThan(block.indexOf("extraModListLines.push("));
-  });
-});

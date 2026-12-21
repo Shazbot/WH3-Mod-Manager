@@ -1194,6 +1194,14 @@ impl EventSink for JsSink {
             ThreadsafeFunctionCallMode::NonBlocking,
         );
     }
+
+    fn exit_requested(&self) {
+        // Main-only event (`src/backend/main.ts`): `app.exit()`.
+        self.on_event.call(
+            FnArgs::from(("app_exit_requested".to_string(), "{}".to_string(), None)),
+            ThreadsafeFunctionCallMode::NonBlocking,
+        );
+    }
 }
 
 impl LogSink for JsSink {

@@ -6556,6 +6556,8 @@ export const COMMAND_NAMES = [
   "app_build_mod",
   "app_cancel_compression_analysis",
   "app_cancel_desktop_search",
+  "app_cancel_launch",
+  "app_cancel_workshop_staging",
   "app_changes_since",
   "app_check_compatibility",
   "app_close_watchers",
@@ -6640,6 +6642,8 @@ export const COMMAND_NAMES = [
   "app_set_game_folder",
   "app_set_mod_load_order_rules",
   "app_set_skills_view_options",
+  "app_skip_workshop_optimization",
+  "app_start_game",
   "app_steam_apps_folder",
   "app_sync_features_for_modders",
   "app_sync_modders_prefix",
@@ -6910,6 +6914,8 @@ export interface Commands {
   appBuildMod(args: AppPathArgs, requestId?: string): Promise<string | null>;
   appCancelCompressionAnalysis(args: CancelCompressionArgs, requestId?: string): Promise<null>;
   appCancelDesktopSearch(args: AppDesktopSearchCancelArgs, requestId?: string): Promise<null>;
+  appCancelLaunch(args: AppNoArgs, requestId?: string): Promise<null>;
+  appCancelWorkshopStaging(args: AppFlowPackArgs, requestId?: string): Promise<null>;
   appChangesSince(args: AppSinceArgs, requestId?: string): Promise<string>;
   appCheckCompatibility(args: AppCompatibilityArgs, requestId?: string): Promise<null>;
   appCloseWatchers(args: AppNoArgs, requestId?: string): Promise<null>;
@@ -6993,6 +6999,8 @@ export interface Commands {
   appSetGameFolder(args: AppFolderArgs, requestId?: string): Promise<null>;
   appSetModLoadOrderRules(args: AppJsonArgs, requestId?: string): Promise<null>;
   appSetSkillsViewOptions(args: AppJsonArgs, requestId?: string): Promise<null>;
+  appSkipWorkshopOptimization(args: AppFlowPackArgs, requestId?: string): Promise<null>;
+  appStartGame(args: AppFlowPackArgs, requestId?: string): Promise<string>;
   appSteamAppsFolder(args: AppGameArgs, requestId?: string): Promise<string | null>;
   appSyncFeaturesForModders(args: AppEnabledArgs, requestId?: string): Promise<null>;
   appSyncModdersPrefix(args: AppPrefixArgs, requestId?: string): Promise<null>;
@@ -7256,6 +7264,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_cancel_compression_analysis", JSON.stringify(args), requestId)) as null,
   appCancelDesktopSearch: async (args, requestId) =>
     JSON.parse(await transport("app_cancel_desktop_search", JSON.stringify(args), requestId)) as null,
+  appCancelLaunch: async (args, requestId) =>
+    JSON.parse(await transport("app_cancel_launch", JSON.stringify(args), requestId)) as null,
+  appCancelWorkshopStaging: async (args, requestId) =>
+    JSON.parse(await transport("app_cancel_workshop_staging", JSON.stringify(args), requestId)) as null,
   appChangesSince: async (args, requestId) =>
     JSON.parse(await transport("app_changes_since", JSON.stringify(args), requestId)) as string,
   appCheckCompatibility: async (args, requestId) =>
@@ -7422,6 +7434,10 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_set_mod_load_order_rules", JSON.stringify(args), requestId)) as null,
   appSetSkillsViewOptions: async (args, requestId) =>
     JSON.parse(await transport("app_set_skills_view_options", JSON.stringify(args), requestId)) as null,
+  appSkipWorkshopOptimization: async (args, requestId) =>
+    JSON.parse(await transport("app_skip_workshop_optimization", JSON.stringify(args), requestId)) as null,
+  appStartGame: async (args, requestId) =>
+    JSON.parse(await transport("app_start_game", JSON.stringify(args), requestId)) as string,
   appSteamAppsFolder: async (args, requestId) =>
     JSON.parse(await transport("app_steam_apps_folder", JSON.stringify(args), requestId)) as string | null,
   appSyncFeaturesForModders: async (args, requestId) =>

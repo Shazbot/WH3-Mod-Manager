@@ -231,29 +231,6 @@ describe.skipIf(isWritingGoldens())("native patch parity fixtures", () => {
     );
   });
 
-  it("pins the startGame indexing code the TS harness replicates (ipcMainListeners.ts)", () => {
-    const source = readFileSync(repo("src", "ipcMainListeners.ts"), "utf8");
-    const block = (from: string, to: string) => {
-      const start = source.indexOf(from);
-      return source.slice(start, source.indexOf(to, start)).replace(/\s+/g, " ").trim();
-    };
-    // indexNativePatchPack (memo by lower-cased path, missing-pack text, readPack options, header and range checks)
-    expect(sha256(block("const indexNativePatchPack = async", "const enabledPacks: NativePatchPack[] = [];"))).toBe(
-      "4261e58059affa80a5ac9f0b597485dfa47b4aaa2e6d9cbc1b5365f2a808ada1",
-    );
-    // the effective content packs: vanilla first with negative priorities, then every enabled pack
-    expect(sha256(block("effectiveContentPacks: async () => {", "if (!nativePlan) {"))).toBe(
-      "715700b839fd0fa9d17762b33a3213d4e3adb9703c7d46133b84b9c500a2d937",
-    );
-  });
-
-  it("pins reportNativePatchSkip, whose text the helper messages fixture replicates", () => {
-    const source = readFileSync(repo("src", "ipcMainListeners.ts"), "utf8");
-    const start = source.indexOf("const reportNativePatchSkip = (notice");
-    const block = source.slice(start, source.indexOf("let workshopStagingResult", start)).replace(/\s+/g, " ").trim();
-    expect(sha256(block)).toBe("7c2865ff173f06b28652bfa6395280853bb4702f3367363312c110e8a55c364c");
-  });
-
   it("pins the listNativePatchFlowTemplates handler the templates harness replicates", () => {
     const source = readFileSync(repo("src", "ipcMainListeners.ts"), "utf8");
     const start = source.indexOf('ipcMain.handle("listNativePatchFlowTemplates"');

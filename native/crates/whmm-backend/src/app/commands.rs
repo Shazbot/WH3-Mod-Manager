@@ -901,6 +901,34 @@ pub async fn app_manual_flow_pack(ctx: CommandContext, args: AppFlowPackArgs) ->
     ctx.backend().app().manual_flow_pack(&args.request_json).await
 }
 
+/// `startGame`: `{ mods, options, saveName?, runId?, senderId?, ... }` in, `{ started, message?, ... }` out. Resolves when the
+/// launch has ended (the game started or the launch failed); never rejects for a launch problem.
+#[specta::specta]
+pub async fn app_start_game(ctx: CommandContext, args: AppFlowPackArgs) -> Result<String, CommandError> {
+    ctx.backend().app().start_game(&args.request_json).await
+}
+
+/// `cancelWorkshopModStaging`: `{ runId?, senderId?, senderDestroyed? }`.
+#[specta::specta]
+pub async fn app_cancel_workshop_staging(ctx: CommandContext, args: AppFlowPackArgs) -> Result<(), CommandError> {
+    ctx.backend().app().cancel_workshop_staging(&args.request_json);
+    Ok(())
+}
+
+/// `skipWorkshopModOptimization`: `{ runId?, senderId? }`.
+#[specta::specta]
+pub async fn app_skip_workshop_optimization(ctx: CommandContext, args: AppFlowPackArgs) -> Result<(), CommandError> {
+    ctx.backend().app().skip_workshop_optimization(&args.request_json);
+    Ok(())
+}
+
+/// The application is quitting: cancels the game launch in progress (a game that already started is not touched).
+#[specta::specta]
+pub async fn app_cancel_launch(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+    ctx.backend().cancel_launch();
+    Ok(())
+}
+
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AppFlowInspectionArgs {
@@ -1058,6 +1086,10 @@ pub fn commands() -> Vec<Command> {
         app_write_text_files,
         app_execute_manual_flow,
         app_manual_flow_pack,
+        app_start_game,
+        app_cancel_workshop_staging,
+        app_skip_workshop_optimization,
+        app_cancel_launch,
         app_inspect_manual_flow_onnx,
         app_check_compatibility,
         app_run_desktop_search,

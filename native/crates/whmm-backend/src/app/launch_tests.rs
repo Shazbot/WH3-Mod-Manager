@@ -11,11 +11,18 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 #[derive(Default)]
 struct TestSink {
     main: Mutex<Vec<(String, String)>>,
+    /// The events that are not window channels (`workshop_optimizer_run_report`...).
+    backend: Mutex<Vec<(String, String)>>,
     exits: AtomicUsize,
 }
 
 impl EventSink for TestSink {
-    fn emit(&self, _name: &str, _payload_json: String) {}
+    fn emit(&self, name: &str, payload_json: String) {
+        self.backend
+            .lock()
+            .unwrap()
+            .push((name.to_owned(), payload_json));
+    }
 
     fn emit_window(&self, target: WindowTarget, channel: &str, payload_json: String) {
         if target == WindowTarget::Main {
@@ -153,6 +160,18 @@ impl Fixture {
             .unwrap()
             .iter()
             .filter(|(name, _)| name == channel)
+            .map(|(_, json)| serde_json::from_str(json).unwrap())
+            .collect()
+    }
+
+    /// The payloads of the backend event `name` (not window channels), in order.
+    fn backend_events(&self, name: &str) -> Vec<Value> {
+        self.sink
+            .backend
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(event, _)| event == name)
             .map(|(_, json)| serde_json::from_str(json).unwrap())
             .collect()
     }
@@ -1144,3 +1163,5 @@ fn the_request_must_have_a_mods_array() {
 mod flow_tests;
 #[path = "launch_prep_tests.rs"]
 mod prep_tests;
+#[path = "launch_staging_tests.rs"]
+mod staging_tests;

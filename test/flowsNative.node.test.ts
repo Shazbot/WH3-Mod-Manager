@@ -358,15 +358,6 @@ describe("the executeNodeGraph handler", () => {
     expect(handler).toContain("executionContext.isManualRun = true;");
   });
 
-  it("leaves executeNode and the TypeScript flow implementation on their existing paths", () => {
-    expect(handlerOf("executeNode")).not.toContain("flowsNative");
-    for (const file of ["launchFlows.ts", "launchFlowOutputs.ts", "nodeGraphExecutor.ts", "nodeExecutor.ts"]) {
-      expect(readFileSync(path.resolve(__dirname, `../src/${file}`), "utf8")).not.toContain("flowsNative");
-    }
-    const start = source.indexOf("executeFlowsForPack(");
-    expect(start).toBeGreaterThan(0);
-    expect(source.indexOf("await runLaunchFlows({")).toBeLessThan(start);
-  });
 });
 
 describe("runLaunchFlows", () => {
@@ -386,30 +377,6 @@ describe("runLaunchFlows", () => {
   it("uses the legacy launch path when the addon is disabled", async () => {
     vi.spyOn(flowsNative, "commands").mockReturnValue(undefined);
     await expect(runLaunchFlows(request())).resolves.toBeUndefined();
-  });
-
-  it("rethrows a native refusal to the launch handler, which reports it as the launch error", async () => {
-    const failure = new BackendCommandError(
-      "UNSUPPORTED_NODE_TYPES",
-      "The Rust flow engine does not run these node types: aaa_type, zzz_type",
-    );
-    const unsubscribe = vi.fn();
-    vi.spyOn(flowsNative, "subscribeEvents").mockReturnValue(unsubscribe);
-    vi.spyOn(flowsNative, "ensureVanillaCaches").mockResolvedValue({});
-    vi.spyOn(flowsNative, "commands").mockReturnValue({
-      ...fakeCommands(vi.fn() as never),
-      flowsRunLaunch: async () => {
-        throw failure;
-      },
-    });
-    await expect(runLaunchFlows(request())).rejects.toBe(failure);
-    expect(unsubscribe).toHaveBeenCalled();
-    const source = readFileSync(path.resolve(__dirname, "../src/ipcMainListeners.ts"), "utf8");
-    const start = source.indexOf("await runLaunchFlows({");
-    const handlerCatch = source.slice(start, start + 2500);
-    expect(handlerCatch).toContain(
-      "reportGameLaunchError(error instanceof Error ? error.message : String(error), error)",
-    );
   });
 
   it("passes the overwrite copies and returns output names, replacements, notices, and native-patch bytes", async () => {

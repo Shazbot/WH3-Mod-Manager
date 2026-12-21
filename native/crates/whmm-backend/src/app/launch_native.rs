@@ -39,6 +39,8 @@ pub(super) struct NativeInput<'a> {
     pub created_flow_packs: &'a [String],
     /// Every mod of the request (`mods` of `startGame`), for the display names.
     pub request_mods: &'a [Json],
+    /// What Workshop staging left (the staged mods' folder and names).
+    pub staging: &'a super::staging::StagedView,
 }
 
 pub(super) enum NativeResult {
@@ -116,8 +118,27 @@ pub(super) async fn launch_wh3(launch: &mut Launch<'_>, input: &NativeInput<'_>)
         .map(|m| {
             let name = m.get("name").map(Json::to_js_string).unwrap_or_default();
             let path = m.get("path").map(Json::to_js_string).unwrap_or_default();
-            // SEAM T6a4: a staged Workshop mod loads from the staging folder, a data pack from the data folder.
-            if m.get("isInModding").is_some_and(Json::is_truthy) {
+            // A staged Workshop mod loads from the staging folder, a data pack from the data folder.
+            let staging = input.staging;
+            let lower = name.to_lowercase();
+            if let (true, Some(destination)) = (
+                staging.staged_mod_names.contains(&lower),
+                staging.destination_path.as_deref(),
+            ) {
+                return join(destination, &name);
+            }
+            let is_workshop = super::LaunchMod::from_json(m).is_workshop;
+            let in_staged_directory = staging.staged_directories.contains(
+                &crate::file_identity::node_resolve(
+                    &m.get("modDirectory")
+                        .map(Json::to_js_string)
+                        .unwrap_or_default(),
+                )
+                .to_lowercase(),
+            );
+            let shadows_data_pack = (is_workshop || in_staged_directory)
+                && staging.real_data_pack_names.contains(&lower);
+            if shadows_data_pack || m.get("isInModding").is_some_and(Json::is_truthy) {
                 join(&captured.data_folder, &name)
             } else {
                 path

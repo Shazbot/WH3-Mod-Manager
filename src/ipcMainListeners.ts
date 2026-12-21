@@ -14,7 +14,7 @@ import type { PackFileRenameEntry } from "./utility/packFileRenamePlan";
 import { resolveExportOutputPath } from "./utility/exportPaths";
 import { buildRpfmTsvContent, getRpfmTsvExportPath } from "./utility/rpfmTsv";
 import { buildImportedPackedFile } from "./utility/packImportStaging";
-import { createSharedAsyncLoader, forEachWithConcurrency } from "./utility/packHeaderStartup";
+import { createSharedAsyncLoader } from "./utility/packHeaderStartup";
 import { packMetadataNative } from "./utility/packMetadataNative";
 import { encodeDdsAsPng } from "./esfMap/dds";
 import { createInFlightTableRequests } from "./components/viewer/inFlightTableRequests";
@@ -68,8 +68,6 @@ import * as fsExtra from "fs-extra";
 import { createHash, randomInt, randomUUID } from "node:crypto";
 import fetch from "node-fetch";
 import * as nodePath from "path";
-import { getTrimmedMixerStartpos } from "./mixerStartpos";
-import { ensureLuaSocketDll, luaSocketDllResourcePath, luaSocketLoaderScript } from "./luaSocket";
 import { version } from "react";
 import {
   setAppHookHandlers,
@@ -100,7 +98,7 @@ import {
   normalizeModSourceOrder,
   WORKSHOP_MOD_SOURCE_ID,
 } from "./modSources";
-import { getModSortName, sortByNameAndLoadOrder } from "./modSortingHelpers";
+import { sortByNameAndLoadOrder } from "./modSortingHelpers";
 import {
   findListedPack,
   findListedWorkshopMod,
@@ -116,23 +114,10 @@ import {
   type DeleteRoots,
 } from "./utility/userModDelete";
 import { COPY_CONCURRENCY, modFileActionsNative, statExists } from "./utility/modFileActionsNative";
-import {
-  createModdingFolderPacks,
-  replaceEnabledModsWithGeneratedPacks,
-  WHMM_MODDING_FOLDER,
-  type ModdingFolderPackResult,
-} from "./moddingFolderPacks";
 import { serializeModNames, serializeSharedModList } from "./sharedModList";
-import { readPackHeader } from "./packFileHandler";
-import { executeFlowsForPack } from "./launchFlows";
 import {
-  applyFlowReplacements,
-  checkCachedFlowOutputs,
-  finalizeFlowLaunchOutputs,
-  storeFlowCacheEntry,
   type FlowOutputStamp,
   isCurrentFlowExecutionCache,
-  type FlowOutcome,
 } from "./launchFlowOutputs";
 import { setOpenModInViewer, windows } from "./mainWindows";
 import {
@@ -140,13 +125,11 @@ import {
   appendPacksData,
   getDefaultTableVersions as getDefaultTableVersionsTs,
   packReads,
-  readModsByPath,
   readPackRegistered,
 } from "./packsDataLoader";
 import {
   fakeUpdateModPack,
   chunkSchemaIntoRows,
-  prepareLaunchOverwritePacks,
   getDBVersion,
   getPackViewData,
   preparePackedFileForViewer,
@@ -156,7 +139,6 @@ import {
   resolveKeyValue,
   serializePackFileDataToBuffer,
   typeToBuffer,
-  writeStartGamePack,
   writePack,
 } from "./packFileSerializer";
 import {
@@ -212,7 +194,6 @@ import {
   type FeatureCapture,
 } from "./backend/featureInputs";
 import { DEGRADED_RETRY_MS, degradedStateOf, needsDegradedRebuild, type DegradedState } from "./utility/degradedHandle";
-import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
 import { ensureNativeVanillaPackFilesCache } from "./vanillaCacheNative";
 import { openNativePackReaderAsync, type CorePackEntry } from "./packCore";
 import {
@@ -227,18 +208,12 @@ import {
   gameToPackWithDBTablesName,
   gameToProcessName,
   gameToSteamId,
-  gameToSupportedGameOptions,
   gameToVanillaPacksData,
   vanillaPackNames,
-  supportedGameOptions,
-  supportedGameOptionToStartGameOption,
-  supportsCompression,
   SupportedGames,
   supportedGames,
   SupportedLanguage,
 } from "./supportedGames";
-import { writeLaunchOptionPack } from "./launchOptionPack";
-import { tryOpenFile } from "./utility/fileHelpers";
 import {
   decodePackedTextBuffer,
   getPackedFileMimeType,
@@ -253,45 +228,20 @@ import {
   parseLoadOrderRulesFile,
 } from "./utility/loadOrderRulesFile";
 import { collator, comparePackedFileNames } from "./utility/packFileSorting";
-import {
-  buildGameLaunchArguments,
-  launchGame,
-  resolveGameLaunchPlan,
-  writeSteamAppIdFile,
-  writeSteamAppIdText,
-  checkGameNotRunning,
-  type LaunchModList,
-  stageLaunchModdingPacks,
-  writeModListFile,
-} from "./utility/gameLaunch";
-import { beginGameLaunch } from "./appControl/launchOutcome";
-import type { InspectIdentity, NativePatchesAttempt, NativePatchesSkipped } from "./backend/bindings";
-import { buildNativePatchLaunchPlan, readNativePatchPackEntry, type NativePatchPack } from "./nativePatches/planner";
-import type { NativePatchFlowRuntimeContribution } from "./nativePatches/flowTemplate";
+import { flowsNative } from "./utility/flowsNative";
+import { resolveWh3AssetHostExecutablePath } from "./wh3AssetHostSetup";
+import { readNativePatchPackEntry, type NativePatchPack } from "./nativePatches/planner";
 import { parseNativePatchFlowTemplate } from "./nativePatches/flowTemplate";
 import { createFlowExecutionContext } from "./flowExecutionSupport";
-import { launchNativePatchPlan, nativePatchHelperResourceCandidates } from "./nativePatches/launch";
 import {
-  discardNativePatchHandle,
-  launchNativePatches,
   listNativePatchFlowTemplatesNatively,
   nativePatchesNative,
-  prepareNativePatches,
 } from "./utility/nativePatchesNative";
-import type { NativePatchSkippedPackage } from "./nativePatches/manifest";
-import { NativePatchPackageError } from "./nativePatches/failurePolicy";
-import { nativePatchUserMessage } from "./nativePatches/messages";
 import {
   cleanupWorkshopModStaging,
   getWorkshopModStagingFolderInfo,
-  buildWorkshopStagingWorkingDirectoryLines,
-  effectiveWorkshopModStagingMode,
-  stageWorkshopMods,
-  type WorkshopStagingOptimizerOutcome,
-  WorkshopModStagingError,
   WORKSHOP_MOD_STAGING_FOLDER,
   type WorkshopStagingProgress,
-  type WorkshopStagingResult,
 } from "./utility/workshopModStaging";
 import { makeWorkshopStagingProgressEvent } from "./utility/workshopStagingProgressEvent";
 import { normalizeWorkshopOptimizerOptions } from "./workshopModOptimizer/options";
@@ -312,13 +262,11 @@ import {
   updateOptimizerBackground,
 } from "./workshopModOptimizer/backgroundRuntime";
 import {
-  createWorkshopModOptimizer,
   getWorkshopOptimizerCache,
   isWorkshopOptimizerNativeAvailable,
   removeLegacyOptimizerCacheOnce,
   resetWorkshopOptimizerSessions,
 } from "./workshopModOptimizer/runtime";
-import { formatSavedBytes, totalOptimizations } from "./workshopModOptimizer/summary";
 import { type OptimizerRunReport } from "./workshopModOptimizer/runReport";
 import { findGameProcessIds, terminateGameProcess } from "./utility/gameProcess";
 import steamCollectionScript from "./utility/steamCollectionScript";
@@ -330,7 +278,7 @@ import {
   type CompressPackResponse,
 } from "./compressionAnalysis";
 import { createCompressionAnalysisEventListener } from "./backend/compressionAnalysis";
-import { getNativeBinding, getNativeUnavailableReason, requireNativeBinding } from "./native/loader";
+import { getNativeBinding, requireNativeBinding } from "./native/loader";
 import hash from "object-hash";
 import { Md10K } from "react-icons/md";
 import { join } from "path";
@@ -384,16 +332,6 @@ const resolveSkillGenerationTemplate = (
     .replaceAll("${c}", variables.column);
 let workshopCleanupInFlight: Promise<void> | undefined;
 
-const formatWorkshopStagingBytes = (bytes: number) => {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = Math.max(0, bytes);
-  let unitIndex = 0;
-  while (value >= 1024 && unitIndex < units.length - 1) {
-    value /= 1024;
-    unitIndex += 1;
-  }
-  return `${value.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${units[unitIndex]}`;
-};
 
 const reportWorkshopCleanupWarning = (message: string, error?: unknown) => {
   if (error === undefined) console.warn(message);
@@ -412,12 +350,34 @@ const reportWorkshopCleanupFailure = (error: unknown) => {
   reportWorkshopCleanupWarning(message, error);
 };
 
-/** Removes a previous launch's manager-owned staging folder after the game has stopped. */
-/** On quit: closes the mod folder and saves watchers (Rust), the game log list watcher and the open tail. Never rejects. */
+/** The `app_start_game` calls that have not returned (a launch ends when its command does). */
+const gameLaunchesInFlight = new Set<Promise<unknown>>();
+
+/**
+ * On quit: the Rust launch is told to stop (the native patch helper is cancelled and acknowledged, staging is
+ * cancelled), then main waits for it, at most `timeoutMs`. A game that already started is not touched. Never rejects.
+ */
+export const cancelGameLaunchForQuit = async (timeoutMs = 5000): Promise<void> => {
+  if (gameLaunchesInFlight.size === 0) return;
+  await Promise.race([
+    (async () => {
+      try {
+        await createMainCommands().appCancelLaunch({});
+      } catch (error) {
+        console.warn("Could not cancel the game launch on quit:", error);
+      }
+      await Promise.allSettled([...gameLaunchesInFlight]);
+    })(),
+    new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+  ]);
+};
+
+/** On quit: closes Rust watchers, the game log list watcher and the open tail. Never rejects. */
 export const closeWatchersForQuit = async (): Promise<void> => {
   await Promise.allSettled([(async () => createMainCommands().appCloseWatchers({}))(), stopGameLogWatchers()]);
 };
 
+/** Removes a previous launch's manager-owned staging folder after the game has stopped. */
 export const cleanupWorkshopStagingAfterGameExit = async (): Promise<void> => {
   if (appData.isWH3Running || !appData.workshopStagingCleanupPending || !appData.workshopStagingCleanupGamePath) {
     return;
@@ -483,12 +443,6 @@ interface ActiveWorkshopStagingRun {
 /** Set while a user-started "Optimize now" run reports through the launch progress card. */
 let foregroundOptimizerStatus: ((status: import("./backend/bindings").BackgroundStatus) => void) | undefined;
 let activeWorkshopStagingRun: ActiveWorkshopStagingRun | undefined;
-type CustomFolderStaging = {
-  mods: Array<{ path: string }>;
-  stagedDirectories: Set<string>;
-  folderReasons: Map<string, string>;
-};
-const comparableDirectory = (directory: string) => nodePath.resolve(directory).toLowerCase();
 const workshopStagingProgressChannel = "workshopModStagingProgress";
 /** The savings line of the latest launch that optimized mods, kept for the options drawer. */
 let lastOptimizerRunText: string | undefined;
@@ -1795,64 +1749,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       console.error("Failed to save pack header cache:", err);
     }
   };
-  const readPackHeaderCached = async (path: string): Promise<PackHeaderData> => {
-    const nativeCommands = packMetadataNative.commands();
-    if (nativeCommands) {
-      const result = await nativeCommands.packHeadersScan({
-        game: appData.currentGame,
-        userDataPath: packMetadataNative.userDataPath(),
-        paths: [path],
-      });
-      const header = result.headers.find((item) => item.path === path);
-      if (!header) throw new Error(`Native pack header scan returned no entry for ${path}`);
-      return toPackHeaderData(header);
-    }
-    const cache = await loadPackHeaderCache();
-    let stat: { size: number; mtimeMs: number } | null = null;
-    try {
-      stat = await fs.promises.stat(path);
-    } catch {
-      // file may not exist — readPackHeader will throw properly
-    }
-    if (stat) {
-      const entry = cache[path];
-      if (
-        entry &&
-        entry.size === stat.size &&
-        entry.lastChangedLocal === stat.mtimeMs &&
-        typeof entry.hasStartpos === "boolean" &&
-        typeof entry.hasLoadOrderRules === "boolean" &&
-        typeof entry.hasNativePatches === "boolean" &&
-        typeof entry.hasFlows === "boolean"
-      ) {
-        return {
-          path,
-          isMovie: entry.isMovie,
-          hasStartpos: entry.hasStartpos,
-          hasLoadOrderRules: entry.hasLoadOrderRules,
-          hasNativePatches: entry.hasNativePatches,
-          hasFlows: entry.hasFlows,
-          loadOrderRulesFileName: entry.loadOrderRulesFileName,
-          dependencyPacks: entry.dependencyPacks,
-        };
-      }
-    }
-    const data = await readPackHeader(path, supportsCompression[appData.currentGame]);
-    if (stat) {
-      cache[path] = {
-        size: stat.size,
-        lastChangedLocal: stat.mtimeMs,
-        isMovie: data.isMovie,
-        hasStartpos: data.hasStartpos,
-        hasLoadOrderRules: data.hasLoadOrderRules ?? false,
-        hasNativePatches: data.hasNativePatches ?? false,
-        hasFlows: data.hasFlows ?? false,
-        loadOrderRulesFileName: data.loadOrderRulesFileName,
-        dependencyPacks: data.dependencyPacks,
-      };
-    }
-    return data;
-  };
 
   /**
    * The rules a pack ships inside itself.
@@ -1974,54 +1870,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       console.error(`Failed to stat enabled mod for flow signature: ${mod.path}`, error);
       return null;
     }
-  };
-  const buildFlowExecutionSignature = async (
-    sortedEnabledMods: Mod[],
-    startGameOptions: StartGameOptions,
-    dataFolderPath: string,
-  ): Promise<string | null> => {
-    const enabledModsSignatureData: Array<{
-      path: string;
-      name: string;
-      loadOrder: number | null;
-      size: number;
-      mtimeMs: number;
-    }> = [];
-    const modStats = await Promise.all(sortedEnabledMods.map((mod) => getModStatForFlowSignature(mod)));
-    for (const [index, mod] of sortedEnabledMods.entries()) {
-      const stat = modStats[index];
-      if (!stat) return null;
-      enabledModsSignatureData.push({
-        path: mod.path,
-        name: mod.name,
-        loadOrder: mod.loadOrder ?? null,
-        size: stat.size,
-        mtimeMs: stat.mtimeMs,
-      });
-    }
-    enabledModsSignatureData.sort((first, second) => first.path.localeCompare(second.path));
-    const vanillaPacksSignatureData: Array<{ path: string; size: number; mtimeMs: number }> = [];
-    for (const vanillaPackData of gameToVanillaPacksData[appData.currentGame]) {
-      const vanillaPackPath = nodePath.join(dataFolderPath, vanillaPackData.name);
-      try {
-        const stat = await fs.promises.stat(vanillaPackPath);
-        vanillaPacksSignatureData.push({ path: vanillaPackPath, size: stat.size, mtimeMs: stat.mtimeMs });
-      } catch (error) {
-        console.error(`Failed to stat vanilla pack for flow signature: ${vanillaPackPath}`, error);
-        return null;
-      }
-    }
-    vanillaPacksSignatureData.sort((first, second) => first.path.localeCompare(second.path));
-    const signaturePayload = {
-      cacheVersion: FLOW_EXECUTION_CACHE_VERSION,
-      game: appData.currentGame,
-      gamePath: appData.gamesToGameFolderPaths[appData.currentGame].gamePath || "",
-      enabledMods: enabledModsSignatureData,
-      vanillaPacks: vanillaPacksSignatureData,
-      userFlowOptions: sortKeysDeep(startGameOptions.userFlowOptions ?? {}),
-      packDataOverwrites: sortKeysDeep(startGameOptions.packDataOverwrites ?? {}),
-    };
-    return hash(signaturePayload);
   };
   ipcMain.handle("getPackFilesList", async (event, packPath: string) => {
     try {
@@ -7296,57 +7144,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       await appendPacksData(newPack, mod);
     }
   };
-  const getDBsForGameStartOptions = async (mods: Mod[], startGameOptions: StartGameOptions) => {
-    const tablesToRead: string[] = [];
-    if (startGameOptions.isMakeUnitsGeneralsEnabled) {
-      tablesToRead.push("db\\units_custom_battle_permissions_tables\\");
-    }
-    if (tablesToRead.length == 0) return;
-    mainWindow?.webContents.send("addToast", {
-      type: "info",
-      messages: ["loc:processingMods"],
-      startTime: Date.now(),
-    } as Toast);
-    await readTablesFromMods(mods, tablesToRead);
-  };
-  const createGeneratedModdingPackMod = async (result: ModdingFolderPackResult): Promise<Mod> => {
-    const sourceMod = result.sourceMod;
-    let size = sourceMod?.size || 0;
-    let lastChangedLocal = sourceMod?.lastChangedLocal;
-    try {
-      const stats = await fs.promises.stat(result.packPath);
-      size = stats.size;
-      lastChangedLocal = stats.mtimeMs;
-    } catch (error) {
-      console.error(`Failed to stat generated modding pack ${result.packPath}:`, error);
-    }
-
-    return {
-      humanName: sourceMod?.humanName || "",
-      name: result.packName,
-      path: result.packPath,
-      imgPath: sourceMod?.imgPath || "",
-      workshopId: "",
-      isEnabled: true,
-      modDirectory: nodePath.dirname(result.packPath),
-      isInData: false,
-      isInModding: false,
-      lastChanged: sourceMod?.lastChanged,
-      lastChangedLocal,
-      loadOrder: sourceMod?.loadOrder,
-      author: sourceMod?.author || "",
-      isDeleted: false,
-      isMovie: sourceMod?.isMovie || false,
-      hasStartpos: sourceMod?.hasStartpos,
-      dependencyPacks: sourceMod?.dependencyPacks,
-      reqModIdToName: sourceMod?.reqModIdToName,
-      size,
-      isSymbolicLink: false,
-      tags: sourceMod?.tags || ["mod"],
-      sourceId: WHMM_MODDING_FOLDER,
-      sourceKind: "custom",
-    };
-  };
   ipcMain.handle(
     "executeDBDuplication",
     async (
@@ -7440,42 +7237,10 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.handle("getDefaultTableVersions", async (event) => {
     return await getDefaultTableVersionsForGame(appData.currentGame);
   });
-  const getRealDataPackNames = async (dataFolder: string): Promise<Set<string>> => {
-    const names = new Set(appData.allMods.filter((mod) => mod.isInData).map((mod) => mod.name.toLowerCase()));
-    const collectPackNames = async (folderPath: string) => {
-      try {
-        const entries = await fs.promises.readdir(folderPath, { withFileTypes: true });
-        entries
-          .filter((entry) => (entry.isFile() || entry.isSymbolicLink()) && entry.name.toLowerCase().endsWith(".pack"))
-          .forEach((entry) => names.add(entry.name.toLowerCase()));
-      } catch {
-        // The configured Data folder is normally present, but a missing optional modding folder is valid.
-      }
-    };
-    await collectPackNames(dataFolder);
-    await collectPackNames(nodePath.join(dataFolder, "modding"));
-    return names;
-  };
   const isOptimizerCacheBusy = (status?: import("./backend/bindings").BackgroundStatus) =>
     !!activeWorkshopStagingRun ||
     appData.isWH3Running ||
     (status ?? getOptimizerBackground()?.getStatus())?.state === "running";
-  const reportOptimizerSummary = (outcomes: WorkshopStagingOptimizerOutcome[]) => {
-    const totals = totalOptimizations(
-      outcomes
-        .filter((outcome) => outcome.status === "optimized" || outcome.status === "restored")
-        .map((outcome) => outcome.summary),
-    );
-    if (!totals) return;
-    const text = i18n.t("optimizerSummaryLine", {
-      count: totals.mods,
-      size: formatSavedBytes(totals.savedBytes),
-      draws: Math.round(totals.drawCalls),
-    });
-    console.log(`Optimizer: ${text}`);
-    lastOptimizerRunText = text;
-    mainWindow?.webContents.send("workshopOptimizerLastRun", text);
-  };
   initOptimizerBackground({
     sendStatus: (status) => {
       mainWindow?.webContents.send("workshopOptimizerBackgroundStatus", status);
@@ -7487,57 +7252,32 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     },
   });
   void removeLegacyOptimizerCacheOnce();
+  /**
+   * `startGame`: the launch itself is Rust (`app_start_game`, `native/crates/whmm-backend/src/app/launch.rs`). This is the
+   * Electron side of it: the run record that other handlers look at while the staging runs, the takeover of a foreground
+   * optimizer run, the resources only this shell knows, and what main-process state a started game makes stale.
+   */
   ipcMain.on(
     "startGame",
     async (
       event,
       mods: Mod[],
-      areModsPresorted: boolean,
+      _areModsPresorted: boolean,
       startGameOptions: StartGameOptions,
       saveName?: string,
       requestedRunId?: string,
     ) => {
-      const reportLaunchOutcome = beginGameLaunch();
-      const optimizerBackground = getOptimizerBackground();
-      let backgroundStagingActive = false;
-      let backgroundLaunchActive = false;
-      let lastLaunchErrorMessage: string | undefined;
-      // Before anything is written or staged: a second launch must not rewrite the mod list under a running game.
-      const alreadyRunningMessage = await checkGameNotRunning({
-        isPolledRunning: () => appData.isWH3Running,
-        findProcessIds: () => findGameProcessIds(gameToProcessName[appData.currentGame]),
-      });
-      if (alreadyRunningMessage) {
-        mainWindow?.webContents.send("handleLog", alreadyRunningMessage);
-        mainWindow?.webContents.send("addToast", {
-          type: "warning",
-          messages: [alreadyRunningMessage],
-          startTime: Date.now(),
-        } as Toast);
-        reportLaunchOutcome({ started: false, message: alreadyRunningMessage });
-        return;
-      }
-      const workshopStagingNativeAvailable = !!getNativeBinding();
-      const stagingRequestedBySettings =
-        startGameOptions?.workshopModStagingMode === "copy" || startGameOptions?.workshopModStagingMode === "symlink";
-      const requestedWorkshopStaging =
-        effectiveWorkshopModStagingMode(startGameOptions?.workshopModStagingMode, workshopStagingNativeAvailable) !==
-        "disabled";
-      if (stagingRequestedBySettings && !workshopStagingNativeAvailable) {
-        const message = `Workshop mod staging requires the WHMM native addon (${getNativeUnavailableReason() ?? "unavailable"}); mods will be loaded directly from their Workshop folders.`;
-        console.warn(message);
-        mainWindow?.webContents.send("handleLog", message);
-      }
+      const stagingMode = startGameOptions?.workshopModStagingMode;
+      const requestedWorkshopStaging = stagingMode === "copy" || stagingMode === "symlink";
       const runId = requestedWorkshopStaging
         ? typeof requestedRunId === "string" && requestedRunId.trim().length > 0 && requestedRunId.length <= 128
           ? requestedRunId
           : randomUUID()
         : undefined;
-
       const takeoverEligible =
         requestedWorkshopStaging &&
         appData.currentGame === "wh3" &&
-        startGameOptions?.workshopModStagingMode === "copy" &&
+        stagingMode === "copy" &&
         startGameOptions?.optimizeWorkshopModsOnStart === true;
       if (takeoverEligible && activeWorkshopStagingRun?.source === "optimizer") {
         // The launch optimizer takes over the native join slot. Let its open command preempt the pass; aborting the
@@ -7547,1197 +7287,64 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         activeWorkshopStagingRun = undefined;
         foregroundOptimizerStatus = undefined;
       }
-      if (requestedWorkshopStaging && activeWorkshopStagingRun) {
-        sendWorkshopStagingProgress(event.sender, {
-          runId: runId || randomUUID(),
-          status: "failed",
-          stage: "preparing",
-          completedMods: 0,
-          totalMods: 0,
-          detail: "Another Workshop mod staging launch is already in progress.",
-          error: "alreadyRunning",
-        });
-        reportLaunchOutcome({ started: false, message: "Another Workshop mod staging launch is already in progress." });
-        return;
-      }
-
-      const workshopStagingRun: ActiveWorkshopStagingRun | undefined = runId
-        ? {
-            runId,
-            senderId: event.sender.id,
-            controller: new AbortController(),
-            skipOptimizationController: new AbortController(),
-            canceled: false,
-            lastProgress: { phase: "planning", current: 0, total: 0 },
-            source: "launch",
-          }
-        : undefined;
-      if (workshopStagingRun) {
-        activeWorkshopStagingRun = workshopStagingRun;
-        sendWorkshopStagingProgress(event.sender, {
-          runId: workshopStagingRun.runId,
-          status: "running",
-          stage: "preparing",
-          completedMods: 0,
-          totalMods: 0,
-          detail: "Preparing Workshop mods…",
-        });
-      }
-
-      let stagingCompleted = false;
-      let stagingFailureMessage: string | undefined;
-      const reportGameLaunchError = (message: string, error?: unknown, userMessage = message) => {
-        lastLaunchErrorMessage = userMessage;
-        console.error(message, error);
-        mainWindow?.webContents.send("handleLog", message);
-        mainWindow?.webContents.send("addToast", {
-          type: "warning",
-          messages: [userMessage],
-          startTime: Date.now(),
-        } as Toast);
-      };
-      const reportNativePatchSkip = (notice: NativePatchSkippedPackage) => {
-        const message = `Native patch '${notice.packageId}' from '${notice.sourceModName || notice.sourcePackPath || "unknown mod"}' was skipped: ${notice.message}`;
-        if (notice.policy === "warn")
-          reportGameLaunchError(message, undefined, nativePatchUserMessage([notice], "skipped"));
-        else console.log(message);
-      };
-      let workshopStagingResult: WorkshopStagingResult | undefined;
-      let stagedGamePath: string | undefined;
-      let nativePatchContributionsHandle: string | undefined;
-      let nativePatchPlanHandle: string | undefined;
-      let isPreparingNativePatches = false;
-      let nativePatchPreparationUserMessage: string | undefined;
-      let nativeHelperMayBeRunning = false;
-      const cleanStagingAfterFailedLaunch = async () => {
-        if (nativeHelperMayBeRunning || !workshopStagingResult || !stagedGamePath) return;
-        try {
-          await cleanupWorkshopModStaging(stagedGamePath);
-          appData.workshopStagingCleanupPending = false;
-          appData.workshopStagingCleanupGamePath = undefined;
-          log(`Cleaned ${WORKSHOP_MOD_STAGING_FOLDER} after the game failed to launch.`);
-        } catch (error) {
-          reportWorkshopCleanupFailure(error);
-        }
-      };
-      const reportStagingProgress = (
-        progress: WorkshopStagingProgress,
-        status: WorkshopModStagingProgressStatus = "running",
-        overrides: Partial<WorkshopModStagingProgressEvent> = {},
-      ) => {
-        if (!workshopStagingRun) return;
-        workshopStagingRun.lastProgress = progress;
-        sendWorkshopStagingProgress(
-          event.sender,
-          makeWorkshopStagingProgressEvent(workshopStagingRun.runId, progress, status, overrides),
-        );
-      };
-      const throwIfWorkshopStagingCanceled = () => {
-        if (workshopStagingRun?.canceled) {
-          throw new WorkshopModStagingError("CANCELED", "Workshop mod staging was canceled.");
-        }
-      };
-      try {
-        // getSkillsData(mods.filter((mod) => mod.isEnabled));
-        // return;
-        for (const supportedGameOption of supportedGameOptions) {
-          if (!gameToSupportedGameOptions[appData.currentGame].includes(supportedGameOption)) {
-            const startGameOption = supportedGameOptionToStartGameOption[supportedGameOption];
-            console.log(`setting startGameOption ${startGameOption} to false`);
-            startGameOptions[startGameOption] = false;
-          }
-        }
-        const gamePath = appData.gamesToGameFolderPaths[appData.currentGame].gamePath;
-        const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
-        if (!gamePath) return;
-        if (!dataFolder) return;
-        const appDataPath = app.getPath("userData");
-        let sortedMods = sortByNameAndLoadOrder(mods.filter((mod) => mod.isEnabled));
-        const workshopModStagingMode = effectiveWorkshopModStagingMode(
-          startGameOptions.workshopModStagingMode,
-          workshopStagingNativeAvailable,
-        );
-        const cleanUpWorkshopModStagingAfterGameExit = !!startGameOptions.cleanUpWorkshopModStagingAfterGameExit;
-        // Optimizing staged mods is part of copy-mode staging for Warhammer III and implies compression.
-        const optimizeWorkshopMods =
-          appData.currentGame === "wh3" &&
-          workshopModStagingMode === "copy" &&
-          startGameOptions.optimizeWorkshopModsOnStart === true;
-        if (optimizeWorkshopMods) await removeLegacyOptimizerCacheOnce();
-        const optimizerCache = getWorkshopOptimizerCache(gamePath);
-        const workshopOptimizer = optimizeWorkshopMods
-          ? createWorkshopModOptimizer({
-              cache: optimizerCache,
-              dataFolder,
-              loadOrder: sortedMods.map((mod) => ({
-                name: mod.name,
-                path: mod.path,
-                workshopId: mod.workshopId,
-                reqModIdToName: mod.reqModIdToName,
-                dependencyPacks: mod.dependencyPacks,
-              })),
-              optimizerOptions: startGameOptions.workshopOptimizerOptions,
-              compressRigidModels: startGameOptions.isRigidModelV2CompressionEnabled,
-            })
+      // A staging run of the shell (the foreground optimizer) that the launch cannot take over refuses the launch in Rust.
+      const externalStagingRun = requestedWorkshopStaging && !!activeWorkshopStagingRun;
+      // The record the other handlers see while Rust stages: cancel and skip go to Rust, this only marks the run.
+      const mirror: ActiveWorkshopStagingRun | undefined =
+        runId && !activeWorkshopStagingRun
+          ? {
+              runId,
+              senderId: event.sender.id,
+              controller: new AbortController(),
+              skipOptimizationController: new AbortController(),
+              canceled: false,
+              lastProgress: { phase: "planning", current: 0, total: 0 },
+              source: "launch",
+            }
           : undefined;
-        if (optimizeWorkshopMods && !workshopOptimizer) {
-          const message = i18n.t("automaticWorkshopStagingOptimizeUnavailable");
-          mainWindow?.webContents.send("addToast", {
-            type: "warning",
-            messages: [message],
-            startTime: Date.now(),
-          } as Toast);
-        }
-        const compressWorkshopMods =
-          appData.currentGame === "wh3" &&
-          workshopModStagingMode === "copy" &&
-          (startGameOptions.compressWorkshopModsOnStart === true || optimizeWorkshopMods);
-        let realDataPackNames = new Set<string>();
-        let stagedWorkshopModNames = new Set<string>();
-        // Custom mod folders the optimizer stages as a whole (their working-directory line is dropped).
-        let stagedCustomFolders: CustomFolderStaging | undefined;
-        if (workshopModStagingMode !== "disabled") {
-          throwIfWorkshopStagingCanceled();
-          await optimizerBackground?.setStagingActive(true);
-          backgroundStagingActive = !!optimizerBackground;
-          if (workshopOptimizer) {
-            await optimizerBackground?.setLaunchActive(true);
-            backgroundLaunchActive = !!optimizerBackground;
-          }
-          realDataPackNames = await getRealDataPackNames(dataFolder);
-          stagedGamePath = gamePath;
-          if (workshopOptimizer) {
-            const selection = await createMainCommands().workshopOptimizerSelectCustomFolders({
-              mods: sortedMods.map((mod) => ({
-                name: mod.name,
-                path: mod.path,
-                modDirectory: mod.modDirectory,
-                sourceKind: getModSourceKind(mod),
-                isInModding: mod.isInModding,
-                isInData: mod.isInData,
-                humanName: mod.humanName,
-                workshopId: mod.workshopId ?? null,
-                reqModIdToName: mod.reqModIdToName ?? null,
-                dependencyPacks: mod.dependencyPacks ?? null,
-              })),
-              dataPackNames: [...realDataPackNames],
-            });
-            stagedCustomFolders = {
-              mods: selection.mods,
-              stagedDirectories: new Set(selection.stagedDirectories),
-              folderReasons: new Map(selection.folderReasons),
-            };
-            for (const [directory, reason] of stagedCustomFolders.folderReasons) {
-              console.log(
-                `Optimizer: custom folder ${directory} is staged this launch (${reason}); its line is dropped.`,
-              );
-            }
-          }
-          const stagedCustomPaths = new Set(stagedCustomFolders?.mods.map((mod) => mod.path) ?? []);
-          let optimizerOpened = false;
-          try {
-            const optimizerHandle =
-              workshopOptimizer && (await workshopOptimizer.openForStaging())
-                ? workshopOptimizer.backendHandleId
-                : undefined;
-            optimizerOpened = !!optimizerHandle;
-            workshopStagingResult = await stageWorkshopMods({
-              gameFolder: gamePath,
-              dataFolder,
-              mode: workshopModStagingMode,
-              workshopMods: sortedMods.filter((mod) => isWorkshopMod(mod) || stagedCustomPaths.has(mod.path)),
-              realDataPackNames,
-              canCreateSymbolicLinks: appData.canCreateSymbolicLinks,
-              recreateDestination: cleanUpWorkshopModStagingAfterGameExit,
-              compressMods: compressWorkshopMods,
-              includeRigidModelV2:
-                startGameOptions.isRigidModelV2CompressionEnabled ?? appData.isRigidModelV2CompressionEnabled,
-              optimizerHandle,
-              csvPath: getVanillaCompressionCsvPath(),
-              skipOptimization: workshopStagingRun?.skipOptimizationController.signal.aborted === true,
-              skipOptimizationSignal: workshopStagingRun?.skipOptimizationController.signal,
-              signal: workshopStagingRun?.controller.signal,
-              onProgress: (progress) => reportStagingProgress(progress),
-            });
-          } finally {
-            await workshopOptimizer
-              ?.close()
-              .catch((error) => console.warn("Could not close the workshop optimizer session:", error));
-          }
-          for (const warning of workshopOptimizer?.warnings ?? []) {
-            workshopStagingResult.compressionWarnings.push(warning);
-          }
-          for (const outcome of workshopStagingResult.optimizerResults) {
-            if (outcome.status !== "failed") continue;
-            const message = i18n.t("automaticWorkshopStagingOptimizeFailed", {
-              mod: outcome.name,
-              error: outcome.message ?? "",
-            });
-            mainWindow?.webContents.send("handleLog", message);
-            mainWindow?.webContents.send("addToast", {
-              type: "warning",
-              messages: [message],
-              startTime: Date.now(),
-            } as Toast);
-          }
-          optimizerCache.unpinAll();
-          if (workshopOptimizer) {
-            await optimizerCache.evict().catch((error) => console.warn("Optimizer cache eviction failed:", error));
-          }
-          if (workshopOptimizer) {
-            await createMainCommands().workshopOptimizerLaunchReport({
-              game: appData.currentGame,
-              userDataDir: app.getPath("userData"),
-              mods: sortedMods.map((mod) => ({
-                name: mod.name,
-                humanName: mod.humanName ?? null,
-                path: mod.path,
-                modDirectory: mod.modDirectory,
-                sourceKind: getModSourceKind(mod),
-                isInModding: mod.isInModding,
-                isInData: mod.isInData,
-                workshopId: mod.workshopId ?? null,
-                reqModIdToName: mod.reqModIdToName ?? null,
-                dependencyPacks: mod.dependencyPacks ?? null,
-              })),
-              dataPackNames: [...realDataPackNames],
-              stagedDirectories: [...(stagedCustomFolders?.stagedDirectories ?? new Set<string>())],
-              records: sortedMods
-                .map((mod) => workshopOptimizer.getRecord(mod.path))
-                .filter((record) => record !== undefined),
-              outcomes: workshopStagingResult.optimizerResults.map((outcome) => ({
-                name: outcome.name,
-                status: outcome.status,
-                message: outcome.message ?? null,
-                summary: outcome.summary ?? null,
-                placement: outcome.placement ?? null,
-                placementReason: outcome.placementReason ?? null,
-              })),
-              userSkipped: workshopStagingRun?.skipOptimizationController.signal.aborted === true,
-            });
-            reportOptimizerSummary(workshopStagingResult.optimizerResults);
-          } else if (startGameOptions.optimizeWorkshopModsOnStart === true) {
-            console.log(
-              `Optimizer: not run (${
-                appData.currentGame !== "wh3"
-                  ? "only available for Warhammer III"
-                  : workshopModStagingMode !== "copy"
-                    ? `${workshopModStagingMode === "symlink" ? "symlink" : "staging off"} mode, copy mode is required`
-                    : "the optimizer is unavailable"
-              }).`,
-            );
-          }
-          stagingCompleted = true;
-          reportStagingProgress(
-            {
-              phase: "completed",
-              current: workshopStagingResult.entries.length,
-              total: workshopStagingResult.entries.length,
-              message: "Workshop mods ready",
-            },
-            "complete",
-            { stage: "complete", percent: 100, detail: "Workshop mods ready" },
-          );
-          if (optimizerOpened) await optimizerBackground?.stagingCompleted(true);
-          stagedWorkshopModNames = new Set(workshopStagingResult.stagedModNames.map((name) => name.toLowerCase()));
-          log(
-            `Prepared ${stagedWorkshopModNames.size} Workshop mod(s) in ${workshopStagingResult.destinationPath}; ` +
-              `${workshopStagingResult.changedEntries.length} changed entr${
-                workshopStagingResult.changedEntries.length === 1 ? "y" : "ies"
-              }.`,
-          );
-          for (const warning of workshopStagingResult.compressionWarnings) {
-            const localizedWarning = i18n.t("automaticWorkshopStagingWarning", { warning });
-            console.warn(localizedWarning);
-            mainWindow?.webContents.send("handleLog", localizedWarning);
-            mainWindow?.webContents.send("addToast", {
-              type: "warning",
-              messages: [localizedWarning],
-              startTime: Date.now(),
-            } as Toast);
-          }
-          if (backgroundLaunchActive) {
-            await optimizerBackground?.setLaunchActive(false);
-            backgroundLaunchActive = false;
-          }
-          if (backgroundStagingActive) {
-            await optimizerBackground?.setStagingActive(false);
-            backgroundStagingActive = false;
-          }
-          if (activeWorkshopStagingRun === workshopStagingRun) activeWorkshopStagingRun = undefined;
-        }
-        // Without the native addon the modding folders are not packed; the launch goes on without them.
-        const moddingFolderPacks = getNativeBinding()
-          ? await createModdingFolderPacks(
-              nodePath.join(dataFolder, "modding"),
-              nodePath.join(gamePath, WHMM_MODDING_FOLDER),
-              sortedMods,
-              appData.currentGame,
-              getSchemaFilePath(appData.currentGame),
-            )
-          : (console.warn(
-              `[modding] Skipped Data/modding folder packs: the WHMM native addon is unavailable (${getNativeUnavailableReason() ?? "unknown reason"}).`,
-            ),
-            []);
-        if (moddingFolderPacks.length > 0) {
-          const generatedModdingPacks = await Promise.all(
-            moddingFolderPacks.map((result) => createGeneratedModdingPackMod(result)),
-          );
-          for (const result of moddingFolderPacks) {
-            if (!result.sourceMod || result.sourceMod.path === result.packPath) continue;
-
-            const sourcePath = result.sourceMod.path;
-            const generatedPath = result.packPath;
-            const packDataOverwrites = startGameOptions.packDataOverwrites;
-            if (packDataOverwrites[sourcePath] && !packDataOverwrites[generatedPath]) {
-              packDataOverwrites[generatedPath] = packDataOverwrites[sourcePath];
-            }
-            delete packDataOverwrites[sourcePath];
-
-            const userFlowOptions = startGameOptions.userFlowOptions;
-            if (userFlowOptions[sourcePath] && !userFlowOptions[generatedPath]) {
-              userFlowOptions[generatedPath] = userFlowOptions[sourcePath];
-            }
-            delete userFlowOptions[sourcePath];
-          }
-          sortedMods = replaceEnabledModsWithGeneratedPacks(sortedMods, generatedModdingPacks);
-          console.log(
-            `Generated ${generatedModdingPacks.length} pack(s) from Data/modding in ${nodePath.join(
-              gamePath,
-              WHMM_MODDING_FOLDER,
-            )}`,
-          );
-        }
-        const linuxBit = process.platform === "linux" ? "Z:" : "";
-        const vanillaPacks = [];
-        for (const vanillaPackData of gameToVanillaPacksData[appData.currentGame]) {
-          const baseVanillaPackName = vanillaPackData.name;
-          const dataMod: Mod = {
-            humanName: "",
-            name: baseVanillaPackName,
-            path: nodePath.join(dataFolder as string, baseVanillaPackName),
-            imgPath: "",
-            workshopId: "",
-            isEnabled: true,
-            modDirectory: `${dataFolder}`,
-            isInData: true,
-            lastChanged: undefined,
-            loadOrder: undefined,
-            author: "",
-            isDeleted: false,
-            isMovie: false,
-            size: 0,
-            isSymbolicLink: false,
-            tags: ["mod"],
-          };
-          vanillaPacks.push(dataMod);
-        }
-        const extraModListLines: LaunchModList["extras"] = [];
-        let startGameTempPackPath: string | undefined;
-        if (
-          startGameOptions.isMakeUnitsGeneralsEnabled ||
-          startGameOptions.isScriptLoggingEnabled ||
-          startGameOptions.isSkipIntroMoviesEnabled ||
-          startGameOptions.isAutoStartCustomBattleEnabled ||
-          startGameOptions.isAutoStartNewCampaignEnabled ||
-          startGameOptions.isRemoveUnusedMixerFactionsEnabled ||
-          startGameOptions.isLuaSocketEnabled
-        ) {
-          let luaSocketLoader: string | undefined;
-          if (startGameOptions.isLuaSocketEnabled) {
-            try {
-              const dllPath = ensureLuaSocketDll(appDataPath, luaSocketDllResourcePath());
-              luaSocketLoader = luaSocketLoaderScript(dllPath);
-            } catch (e) {
-              const message = `LuaSocket could not be prepared: ${e instanceof Error ? e.message : String(e)}`;
-              reportGameLaunchError(message, e);
-              throw new Error(message);
-            }
-          }
-          log("making temp dir");
-          await fs.mkdirSync(nodePath.join(appDataPath, "tempPacks"), { recursive: true });
-          log("getting start game dbs");
-          await getDBsForGameStartOptions(sortedMods.concat(vanillaPacks), startGameOptions);
-          const packsWithTables = appData.packsData.filter(
-            (pack) => pack.readTables === "all" || pack.readTables.length > 0,
-          );
-          console.log(
-            `before start: ${appData.packsData.length} packs loaded, ${packsWithTables.length} with parsed tables`,
-          );
-          const tempPackName = "!!!!out.pack";
-          const tempPackPath = nodePath.join(appDataPath, "tempPacks", tempPackName);
-          const mixerStartposPath = startGameOptions.isRemoveUnusedMixerFactionsEnabled
-            ? await getTrimmedMixerStartpos({
-                sortedMods,
-                vanillaMods: vanillaPacks,
-                userDataPath: appDataPath,
-                notify: (message, type = "info") =>
-                  mainWindow?.webContents.send("addToast", {
-                    type,
-                    messages: [message],
-                    startTime: Date.now(),
-                  } as Toast),
-              })
-            : undefined;
-          log("writing start game pack");
-          const enabledModsForPack = sortedMods.concat(vanillaPacks);
-          const optionPackOutcome = await writeLaunchOptionPack({
-            checkLock: () => tryOpenFile(tempPackPath),
-            write: () =>
-              writeStartGamePack(
-                appData.packsData,
-                tempPackPath,
-                enabledModsForPack,
-                startGameOptions,
-                mixerStartposPath,
-                luaSocketLoader,
-                (message) =>
-                  mainWindow?.webContents.send("addToast", {
-                    type: "warning",
-                    messages: [message],
-                    startTime: Date.now(),
-                  } as Toast),
-              ),
-            terminateGame: terminateCurrentGame,
-            notifyRetry: (message) =>
-              mainWindow?.webContents.send("addToast", {
-                type: "info",
-                messages: [message],
-                startTime: Date.now(),
-              } as Toast),
-            reportError: (message, error) => reportGameLaunchError(message, error),
-          });
-          if (optionPackOutcome === "written") {
-            log("done writing temp pack");
-            startGameTempPackPath = tempPackPath;
-            extraModListLines.push(
-              { kind: "directory", path: linuxBit + nodePath.join(appDataPath, "tempPacks") },
-              { kind: "mod", name: tempPackName },
-            );
-          } else if (optionPackOutcome === "nothing-to-write") {
-            log("nothing to write in temp pack, leaving it out of the mod list");
-          } else {
-            log("gave up trying to write temp pack");
-          }
-        }
-        const enabledModsWithOverwrites = sortedMods.filter(
-          (iterMod) => startGameOptions.packDataOverwrites[iterMod.path],
-        );
-        let enabledModsToLoad = sortedMods.filter((iterMod) => !startGameOptions.packDataOverwrites[iterMod.path]);
-        console.log("enabledModsWithOverwrites:", enabledModsWithOverwrites);
-        const overwriteModEntries: Array<{ sourcePath: string; name: string }> = [];
-        /** Mods with overwrites whose targeted tables were all gone: no overwrite pack, the original loads. */
-        const modsWithoutOverwritePack = new Set<string>();
-        let overwritesDirPath: string | undefined;
-        /** Original pack path -> the overwrite copy a flow should read in its place. */
-        const packPathSubstitutes = new Map<string, string>();
-        /** Packs a flow wrote a whole replacement for; the original must not be loaded alongside it. */
-        const replacedPackPaths = new Set<string>();
-        if (enabledModsWithOverwrites.length > 0) {
-          overwritesDirPath = nodePath.join(
-            appData.gamesToGameFolderPaths[appData.currentGame].gamePath as string,
-            "/whmm_overwrites/",
-          );
-          // Reads every targeted table first; creates the folder and packs only if none is partly read or undecodable.
-          const overwriteResult = await prepareLaunchOverwritePacks(
-            enabledModsWithOverwrites,
-            startGameOptions.packDataOverwrites,
-            overwritesDirPath,
-          );
-          if ("message" in overwriteResult) {
-            reportGameLaunchError(overwriteResult.message);
-            await cleanStagingAfterFailedLaunch();
-            return;
-          }
-          for (const warning of overwriteResult.warnings) {
-            console.warn(warning);
-            mainWindow?.webContents.send("addToast", {
-              type: "warning",
-              messages: [warning],
-              startTime: Date.now(),
-            } as Toast);
-          }
-          // A mod whose targeted tables are all gone got no overwrite pack: it loads as the original mod.
-          const overwrittenPaths = new Set(overwriteResult.packs.map((pack) => pack.sourcePath));
-          for (const iterMod of enabledModsWithOverwrites) {
-            if (!overwrittenPaths.has(iterMod.path)) modsWithoutOverwritePack.add(iterMod.path);
-          }
-          enabledModsToLoad = sortedMods.filter(
-            (iterMod) =>
-              !startGameOptions.packDataOverwrites[iterMod.path] || modsWithoutOverwritePack.has(iterMod.path),
-          );
-          extraModListLines.push({ kind: "directory", path: linuxBit + overwritesDirPath });
-          for (const pack of overwriteResult.packs) {
-            // Held back rather than appended, because a flow may still replace this pack outright -
-            // and that decision is only known once flows have run, further down.
-            overwriteModEntries.push({ sourcePath: pack.sourcePath, name: pack.name });
-            // Flows must read this copy, not the original, or they would work from data the user
-            // has already edited away.
-            packPathSubstitutes.set(pack.sourcePath, pack.targetPath);
-          }
-        }
-        console.log("userFlowOptions:", startGameOptions.userFlowOptions);
-        const whmmFlowsPath = nodePath.join(gamePath as string, "whmm_flows");
-        let createdFlowPacks: string[] = [];
-        const runtimeNativePatchContributions: NativePatchFlowRuntimeContribution[] = [];
-        const { runLaunchFlows } = await import("./utility/flowsNative");
-        const nativePatchLaunch = appData.currentGame === "wh3" && !!nativePatchesNative.commands();
-        let nativeFlows;
-        try {
-          nativeFlows = await runLaunchFlows({
-            mods: sortedMods,
-            gamePath,
-            dataFolder,
-            userDataPath: app.getPath("userData"),
-            appVersion: app.getVersion(),
-            legacyVanillaNames: gameToVanillaPacksData[appData.currentGame].map((pack) => pack.name),
-            userFlowOptions: startGameOptions.userFlowOptions,
-            packDataOverwrites: startGameOptions.packDataOverwrites,
-            packPathSubstitutes,
-            nativePatchContributionsAsHandle: nativePatchLaunch,
-            onProgress: ({ message, modName, completed, total }) => {
-              if (message) {
-                mainWindow?.webContents.send("addToast", {
-                  type: "info",
-                  messages: [message],
-                  startTime: Date.now(),
-                } as Toast);
-              }
-              if (modName) console.log(`Executing flows for pack: ${modName} (${completed + 1}/${total})`);
-            },
-          });
-        } catch (error) {
-          reportGameLaunchError(error instanceof Error ? error.message : String(error), error);
-          await cleanStagingAfterFailedLaunch();
-          return;
-        }
-        if (nativeFlows) {
-          nativePatchContributionsHandle = nativeFlows.nativePatchContributionsHandle;
-          if (nativeFlows.launchError) {
-            if (nativeFlows.launchError.startsWith("Native Patch flow failed: ")) {
-              isPreparingNativePatches = true;
-              throw new Error(nativeFlows.launchError);
-            }
-            reportGameLaunchError(nativeFlows.launchError);
-            await cleanStagingAfterFailedLaunch();
-            return;
-          }
-          createdFlowPacks = nativeFlows.createdFlowPacks;
-          for (const replacedPath of nativeFlows.replacedPackPaths) replacedPackPaths.add(replacedPath);
-          runtimeNativePatchContributions.push(...nativeFlows.nativePatchContributions);
-          if (nativeFlows.notices.length > 0) {
-            console.warn("Flow launch notices:", nativeFlows.notices);
-            mainWindow?.webContents.send("addToast", {
-              type: "warning",
-              messages: nativeFlows.notices,
-              startTime: Date.now(),
-            } as Toast);
-          }
-        } else {
-          const flowExecutionSignatureHash = await buildFlowExecutionSignature(
-            sortedMods,
-            startGameOptions,
-            dataFolder,
-          );
-          let shouldExecuteFlows = true;
-          let enabledModsWithFlows: Mod[] = [];
-          let flowExecutionHadErrors = false;
-          if (flowExecutionSignatureHash) {
-            const flowCache = await loadFlowExecutionCache();
-            const cachedEntry = flowCache.byGame[appData.currentGame];
-            if (
-              cachedEntry &&
-              cachedEntry.signatureHash === flowExecutionSignatureHash &&
-              !cachedEntry.hasRuntimeNativePatchContributions
-            ) {
-              if (cachedEntry.modsWithFlows.length === 0) {
-                shouldExecuteFlows = false;
-                console.log("Flow execution cache hit: no flow mods found in previous launch.");
-              } else {
-                if (!fsExtra.existsSync(whmmFlowsPath)) {
-                  fsExtra.mkdirSync(whmmFlowsPath, { recursive: true });
-                }
-                const cachedOutputs = checkCachedFlowOutputs(whmmFlowsPath, cachedEntry.createdFlowPackFiles);
-                if (cachedOutputs.reusable) {
-                  shouldExecuteFlows = false;
-                  createdFlowPacks = cachedOutputs.packPaths;
-                  enabledModsWithFlows = sortedMods.filter((mod) =>
-                    cachedEntry.modsWithFlows.some((cachedMod) => cachedMod.path === mod.path),
-                  );
-                  for (const replacedPath of cachedEntry.replacedPackPaths ?? []) {
-                    replacedPackPaths.add(replacedPath);
-                  }
-                  mainWindow?.webContents.send("addToast", {
-                    type: "info",
-                    messages: ["Using cached flow output..."],
-                    startTime: Date.now(),
-                  } as Toast);
-                  console.log(
-                    `Flow execution cache hit: reusing ${createdFlowPacks.length} cached flow pack(s).`,
-                    createdFlowPacks,
-                  );
-                } else {
-                  console.log(
-                    `Flow execution cache miss: cached flow pack(s) ${cachedOutputs.reason}:`,
-                    cachedOutputs.fileNames,
-                  );
-                }
-              }
-            } else {
-              console.log(
-                "Flow execution cache miss: signature changed, runtime contributions need rebuilding, or no prior entry.",
-              );
-            }
-          } else {
-            console.log("Flow execution cache unavailable: failed to build signature, executing flows normally.");
-          }
-          if (shouldExecuteFlows) {
-            // Only packs that ship flows need reading; the cached header scan says which ones do.
-            // This covers every pack userFlowOptions can name, since those are enabled mods too.
-            const packPathsToRead = sortedMods
-              .map((mod) => mod.path)
-              .filter((packPath) => {
-                const pack = appData.packsData.find((packData) => packData.path == packPath);
-                return !pack || pack.packedFiles.length == 0;
-              });
-            await forEachWithConcurrency(packPathsToRead, 4, async (packPath) => {
-              let mayHaveFlows = true;
-              try {
-                mayHaveFlows = (await readPackHeaderCached(packPath)).hasFlows !== false;
-              } catch {
-                // fall back to a full read
-              }
-              if (mayHaveFlows) await readModsByPath([packPath], { readFlows: true, skipParsingTables: true });
-            });
-            void savePackHeaderCache();
-            // Execute flows for enabled mods
-            enabledModsWithFlows = sortedMods.filter((iterMod) => {
-              const pack = appData.packsData.find((packData) => packData.path == iterMod.path);
-              return !!pack?.packedFiles.some((file) => isPackedFlowName(file.name));
-            });
-            if (enabledModsWithFlows.length > 0) {
-              console.log(`Found ${enabledModsWithFlows.length} mods with flows to execute`);
-              // Clear whmm_flows directory
-              try {
-                if (fsExtra.existsSync(whmmFlowsPath)) {
-                  console.log(`Clearing files in whmm_flows directory: ${whmmFlowsPath}`);
-                  const entries = fsExtra.readdirSync(whmmFlowsPath);
-                  for (const entry of entries) {
-                    fsExtra.removeSync(nodePath.join(whmmFlowsPath, entry));
-                  }
-                  console.log("Successfully cleared whmm_flows contents");
-                }
-              } catch (error) {
-                console.log(`Error clearing whmm_flows: ${error instanceof Error ? error.message : "Unknown error"}`);
-              }
-              // Create whmm_flows directory
-              if (!fsExtra.existsSync(whmmFlowsPath)) {
-                fsExtra.mkdirSync(whmmFlowsPath, { recursive: true });
-              }
-              // Get the overwrite directory path if it exists
-              const mergedDirPath = nodePath.join(
-                appData.gamesToGameFolderPaths[appData.currentGame].gamePath as string,
-                "/whmm_overwrites/",
-              );
-              mainWindow?.webContents.send("addToast", {
-                type: "info",
-                messages: ["Processing flows..."],
-                startTime: Date.now(),
-              } as Toast);
-              // Reset counter tracking once at the start of game launch
-              // This ensures counters are maintained across all flows in all packs
-              const { resetCounterTracking } = await import("./nodeExecutor");
-              resetCounterTracking();
-              console.log("Reset counter tracking for game launch - counters will be maintained across all flows");
-              const allFlowOutcomes: FlowOutcome[] = [];
-              const flowRefusalNotices: string[] = [];
-              for (const pack of enabledModsWithFlows) {
-                // Check if this pack has overwrites - if so, use the overwritten pack
-                const hasOverwrites = enabledModsWithOverwrites.some(
-                  (overwritePack) => overwritePack.path === pack.path && !modsWithoutOverwritePack.has(pack.path),
-                );
-                const packPathToUse = hasOverwrites ? nodePath.join(mergedDirPath, pack.name) : pack.path;
-                const sourcePackForFlowExecution = hasOverwrites
-                  ? undefined
-                  : appData.packsData.find((packData) => packData.path === pack.path);
-                console.log(
-                  `Executing flows for pack: ${pack.name} (using ${hasOverwrites ? "overwritten" : "original"} pack)`,
-                );
-                const {
-                  createdPackPaths,
-                  hadErrors,
-                  nativePatchFlowError,
-                  nativePatchContributions,
-                  flowOutcomes,
-                  notices: refusalNotices,
-                } = await executeFlowsForPack(
-                  packPathToUse,
-                  "", // No target path needed
-                  startGameOptions.userFlowOptions,
-                  pack.name,
-                  sourcePackForFlowExecution,
-                  packPathSubstitutes,
-                );
-                createdFlowPacks.push(...createdPackPaths);
-                runtimeNativePatchContributions.push(...nativePatchContributions);
-                allFlowOutcomes.push(...flowOutcomes);
-                flowRefusalNotices.push(...refusalNotices);
-                flowExecutionHadErrors = flowExecutionHadErrors || hadErrors;
-                if (nativePatchFlowError) {
-                  isPreparingNativePatches = true;
-                  throw new Error(`Native Patch flow failed: ${nativePatchFlowError}`);
-                }
-              }
-              // Which outputs may load and which originals are dropped is decided across ALL flows and mods:
-              // a failed flow (e.g. a save refused for partial data) withholds the replacements it may have made incomplete.
-              const flowOutputs = finalizeFlowLaunchOutputs(createdFlowPacks, allFlowOutcomes, flowRefusalNotices);
-              if (flowOutputs.error) {
-                // A withheld output could not be moved out of whmm_flows and flow packs load, so the game
-                // could pick the incomplete file up: stop before the cache, the mod list or anything else.
-                reportGameLaunchError(flowOutputs.error);
-                await cleanStagingAfterFailedLaunch();
-                return;
-              }
-              createdFlowPacks = flowOutputs.createdFlowPacks;
-              for (const replacedPath of flowOutputs.replacedPackPaths) replacedPackPaths.add(replacedPath);
-              if (flowOutputs.notices.length > 0) {
-                console.warn("Flow launch notices:", flowOutputs.notices);
-                // A warning only: the launch goes on, so this is not a launch error.
-                mainWindow?.webContents.send("addToast", {
-                  type: "warning",
-                  messages: flowOutputs.notices,
-                  startTime: Date.now(),
-                } as Toast);
-              }
-              console.log(`Created ${createdFlowPacks.length} pack(s) from flows:`, createdFlowPacks);
-            }
-            if (flowExecutionSignatureHash) {
-              const flowCache = await loadFlowExecutionCache();
-              if (enabledModsWithFlows.length === 0) {
-                flowCache.byGame[appData.currentGame] = {
-                  signatureHash: flowExecutionSignatureHash,
-                  createdAt: Date.now(),
-                  modsWithFlows: [],
-                  createdFlowPackFiles: [],
-                };
-                await saveFlowExecutionCache();
-              } else if (!flowExecutionHadErrors) {
-                // Stamped after every flow write and move; if that fails the old entry goes too.
-                const stored = storeFlowCacheEntry(
-                  flowCache.byGame,
-                  appData.currentGame,
-                  {
-                    signatureHash: flowExecutionSignatureHash,
-                    createdAt: Date.now(),
-                    modsWithFlows: enabledModsWithFlows.map((mod) => ({
-                      path: mod.path,
-                      name: mod.name,
-                    })),
-                    replacedPackPaths: [...replacedPackPaths],
-                    hasRuntimeNativePatchContributions: runtimeNativePatchContributions.length > 0,
-                  },
-                  whmmFlowsPath,
-                  createdFlowPacks,
-                );
-                if (!stored) console.log("Flow execution cache entry removed: a flow output could not be stamped.");
-                await saveFlowExecutionCache();
-              } else {
-                console.log("Skipping flow execution cache update because at least one flow failed.");
-              }
-            }
-          }
-        }
-        // A flow that copied a pack wholesale wrote a replacement for it, so the original is dropped
-        // from the mod list - loading both would put the files the flow removed back in.
-        if (replacedPackPaths.size > 0) console.log("Packs replaced by flow output:", [...replacedPackPaths]);
-        const afterReplacements = applyFlowReplacements(enabledModsToLoad, overwriteModEntries, replacedPackPaths);
-        enabledModsToLoad = afterReplacements.mods;
-        for (const overwriteEntry of afterReplacements.overwriteEntries) {
-          extraModListLines.push({ kind: "mod", name: overwriteEntry.name });
-        }
-        // Add flow packs to the mod list
-        if (createdFlowPacks.length > 0) {
-          extraModListLines.push({ kind: "directory", path: linuxBit + whmmFlowsPath });
-          for (const flowPackPath of createdFlowPacks) {
-            const packFileName = nodePath.basename(flowPackPath);
-            extraModListLines.push({ kind: "mod", name: packFileName });
-            console.log(`Added flow pack to mod list: ${packFileName}`);
-          }
-        }
-        const workingDirectoryLines = buildWorkshopStagingWorkingDirectoryLines({
-          dataFolder: dataFolder as string,
-          destinationPath:
-            workshopStagingResult?.destinationPath || nodePath.join(gamePath, WORKSHOP_MOD_STAGING_FOLDER),
-          stagedModNames: stagedWorkshopModNames,
-          realDataPackNames,
-          pathPrefix: linuxBit,
-          stagedDirectories: stagedCustomFolders?.stagedDirectories,
-          mods: enabledModsToLoad.map((mod) => ({
-            name: mod.name,
-            modDirectory: mod.modDirectory,
-            isInModding: mod.isInModding,
-            isWorkshop: isWorkshopMod(mod),
-          })),
-        });
-        const modList: LaunchModList = {
-          workingDirectoryLines,
-          modNames: enabledModsToLoad.map((mod) => mod.name),
-          extras: extraModListLines,
-        };
-        try {
-          const blockedMod = await stageLaunchModdingPacks(dataFolder, enabledModsToLoad);
-          if (blockedMod) {
-            mainWindow?.webContents.send("addToast", {
-              type: "warning",
-              messages: [`Mod ${blockedMod.name} in modding is older than the one in data!`],
-              startTime: Date.now(),
-            } as Toast);
-            throw new Error(`Mod ${blockedMod.path} is older than the one in data, user needs to resolve this!`);
-          }
-        } catch (e) {
-          console.error(e);
-          await cleanStagingAfterFailedLaunch();
-          return;
-        }
-        const fileNameWithModList = await writeModListFile(gamePath, modList, appData.currentGame, log);
-        const gameExecutablePath = nodePath.join(gamePath, gameToProcessName[appData.currentGame]);
-        if (!fs.existsSync(gameExecutablePath)) {
-          reportGameLaunchError(`Game executable not found: ${gameExecutablePath}`);
-          await cleanStagingAfterFailedLaunch();
-          return;
-        }
-
-        const launchPlan = resolveGameLaunchPlan({
-          gameExecutablePath,
-          steamId: gameToSteamId[appData.currentGame],
-          modListFileName: fileNameWithModList,
+      if (mirror) activeWorkshopStagingRun = mirror;
+      const senderId = String(event.sender.id);
+      const onSenderDestroyed = () => {
+        void createMainCommands()
+          .appCancelWorkshopStaging({ requestJson: JSON.stringify({ runId, senderId, senderDestroyed: true }) })
+          .catch(() => undefined);
+      };
+      if (mirror) event.sender.once("destroyed", onSenderDestroyed);
+      let assetHostPath: string | undefined;
+      try {
+        assetHostPath = resolveWh3AssetHostExecutablePath();
+      } catch {
+        // Rust looks in the usual places and reports the optimizer as unavailable when it finds nothing.
+      }
+      const compressionCsvPath = getVanillaCompressionCsvPath();
+      const launch = createMainCommands().appStartGame({
+        requestJson: JSON.stringify({
+          mods,
+          options: startGameOptions,
           saveName,
-        });
-        const launchNormally = async () =>
-          launchPlan.kind === "error"
-            ? { started: false as const, message: launchPlan.message }
-            : launchGame(launchPlan.candidates, gamePath);
-        // Create steam_appid.txt for Attila
-        if (appData.currentGame === "attila" || appData.currentGame === "rome2" || appData.currentGame == "shogun2") {
-          const steamAppIdPath = nodePath.join(
-            appData.gamesToGameFolderPaths[appData.currentGame].gamePath as string,
-            "steam_appid.txt",
-          );
-          const steamId = gameToSteamId[appData.currentGame];
-          await writeSteamAppIdFile(steamAppIdPath, steamId, writeSteamAppIdText, (message) => {
-            mainWindow?.webContents.send("handleLog", message);
-            mainWindow?.webContents.send("addToast", {
-              type: "warning",
-              messages: [message],
-              startTime: Date.now(),
-            } as Toast);
-          });
+          runId,
+          senderId,
+          externalStagingRun,
+          utcOffsetMinutes: -new Date().getTimezoneOffset(),
+          assetHostPath,
+          compressionCsvPath: compressionCsvPath || undefined,
+        }),
+      });
+      gameLaunchesInFlight.add(launch);
+      try {
+        const result = JSON.parse(await launch) as {
+          started: boolean;
+          message?: string;
+          stagingCleanup?: { pending: boolean; gamePath?: string };
+          lastOptimizerRunText?: string;
+        };
+        if (result.stagingCleanup) {
+          appData.workshopStagingCleanupPending = result.stagingCleanup.pending;
+          appData.workshopStagingCleanupGamePath = result.stagingCleanup.gamePath;
         }
-        mainWindow?.webContents.send("handleLog", "starting game:");
-        for (const candidate of launchPlan.kind === "launch" ? launchPlan.candidates : []) {
-          const description = [candidate.command, ...candidate.args].map((arg) => JSON.stringify(arg)).join(" ");
-          console.log("Game launch candidate:", description);
-          mainWindow?.webContents.send("handleLog", description);
-        }
-
-        let launchFailureMessage: string | undefined;
-        let launchFailureUserMessage: string | undefined;
-        let launched = false;
-        if (appData.currentGame === "wh3") {
-          isPreparingNativePatches = true;
-          const modPackPaths = enabledModsToLoad.map((mod) => {
-            if (stagedWorkshopModNames.has(mod.name.toLowerCase()) && workshopStagingResult) {
-              return nodePath.join(workshopStagingResult.destinationPath, mod.name);
-            }
-            if (
-              (isWorkshopMod(mod) ||
-                stagedCustomFolders?.stagedDirectories.has(comparableDirectory(mod.modDirectory))) &&
-              [...realDataPackNames].some((name) => name.toLowerCase() === mod.name.toLowerCase())
-            ) {
-              return nodePath.join(dataFolder, mod.name);
-            }
-            return mod.isInModding ? nodePath.join(dataFolder, mod.name) : mod.path;
-          });
-          const overwritePackPaths = overwriteModEntries
-            .filter((entry) => !replacedPackPaths.has(entry.sourcePath))
-            .map((entry) => (overwritesDirPath ? nodePath.join(overwritesDirPath, entry.name) : undefined))
-            .filter((path): path is string => Boolean(path));
-          const enabledPackPaths = [
-            ...modPackPaths,
-            ...(startGameTempPackPath ? [startGameTempPackPath] : []),
-            ...overwritePackPaths,
-            ...createdFlowPacks,
-          ].filter((packPath) => nodePath.extname(packPath).toLowerCase() === ".pack");
-          const pathIdentity = (packPath: string) => {
-            const resolved = nodePath.resolve(packPath);
-            return process.platform === "win32" ? resolved.toLowerCase() : resolved;
-          };
-          const modNamesByPath = new Map(
-            modPackPaths.map((packPath, index) => [pathIdentity(packPath), getModSortName(enabledModsToLoad[index])]),
-          );
-          const modNamesByFileName = new Map(mods.map((mod) => [mod.name.toLowerCase(), getModSortName(mod)]));
-          if (nativePatchLaunch) {
-            const sourcePathsByPack = new Map<string, string[]>();
-            const addSourcePaths = (packPath: string, ...paths: string[]) => {
-              const key = pathIdentity(packPath);
-              sourcePathsByPack.set(key, [...(sourcePathsByPack.get(key) ?? []), ...paths]);
-            };
-            for (const [index, packPath] of modPackPaths.entries()) {
-              addSourcePaths(packPath, enabledModsToLoad[index].path);
-            }
-            for (const entry of afterReplacements.overwriteEntries) {
-              if (!overwritesDirPath) continue;
-              const substitute = packPathSubstitutes.get(entry.sourcePath);
-              addSourcePaths(
-                nodePath.join(overwritesDirPath, entry.name),
-                entry.sourcePath,
-                ...(substitute ? [substitute] : []),
-              );
-            }
-            const packs = enabledPackPaths.map((packPath, priority) => ({
-              path: packPath,
-              priority,
-              displayName:
-                modNamesByPath.get(pathIdentity(packPath)) ??
-                modNamesByFileName.get(nodePath.basename(packPath).toLowerCase()),
-              sourcePaths: sourcePathsByPack.get(pathIdentity(packPath)),
-            }));
-            const vanillaPaths = getVanillaPackPathsInLoadOrder().filter(
-              (packPath) => nodePath.extname(packPath).toLowerCase() === ".pack",
-            );
-            const patchIdentity = (identity: InspectIdentity) => ({
-              packageId: identity.packageId,
-              packageName: identity.packageName ?? undefined,
-              sourcePackPath: identity.sourcePackPath ?? undefined,
-              sourceModName: identity.sourceModName ?? undefined,
-            });
-            const events = {
-              onSkipped: (notice: NativePatchesSkipped) => {
-                if (notice.userMessage) {
-                  reportGameLaunchError(notice.logMessage, undefined, notice.userMessage);
-                } else {
-                  console.log(notice.logMessage);
-                }
-              },
-              onAttempt: ({ command, args }: NativePatchesAttempt) => {
-                const description = [command, ...args].map((arg) => JSON.stringify(arg)).join(" ");
-                console.log("Native patch helper launch:", description);
-                mainWindow?.webContents.send("handleLog", "Preparing native patch startup activation.");
-              },
-            };
-            const prepared = await prepareNativePatches(
-              {
-                runId: randomUUID(),
-                targetPath: gameExecutablePath,
-                packs,
-                effective: [
-                  ...vanillaPaths.map((packPath, priority) => ({
-                    path: packPath,
-                    priority: priority - vanillaPaths.length,
-                  })),
-                  ...packs.map((pack) => ({ ...pack, priority: vanillaPaths.length + pack.priority })),
-                ],
-                contributionsHandle: nativePatchContributionsHandle,
-              },
-              events,
-            );
-            nativePatchContributionsHandle = undefined;
-            if (prepared.error?.kind === "pack") {
-              reportGameLaunchError(prepared.error.message, undefined, prepared.userMessage ?? undefined);
-              await cleanStagingAfterFailedLaunch();
-              return;
-            }
-            if (prepared.error) {
-              nativePatchPreparationUserMessage = prepared.userMessage ?? undefined;
-              throw new NativePatchPackageError(
-                prepared.error.message,
-                prepared.error.packageIds,
-                prepared.error.packages.map(patchIdentity),
-              );
-            }
-            nativePatchPlanHandle = prepared.planHandle ?? undefined;
-            let nativeLaunchResult;
-            if (nativePatchPlanHandle) {
-              for (const preparedPackage of prepared.packages) {
-                const message = `Native patch ${preparedPackage.id}@${preparedPackage.version}: ${preparedPackage.sourcePackPath} (${preparedPackage.manifestPath})`;
-                log(message);
-                mainWindow?.webContents.send("handleLog", message);
-              }
-              const args = {
-                planHandle: nativePatchPlanHandle,
-                appDataPath,
-                platform: process.platform,
-                steamId: gameToSteamId.wh3,
-                gameArguments: buildGameLaunchArguments(fileNameWithModList, saveName),
-                gameWorkingDirectory: gamePath,
-                ...nativePatchHelperResourceCandidates(),
-              };
-              nativeHelperMayBeRunning = true;
-              nativeLaunchResult = await launchNativePatches(args, events);
-              nativePatchPlanHandle = undefined;
-            }
-            if (!nativeLaunchResult || nativeLaunchResult.kind === "unpatched") {
-              nativeHelperMayBeRunning = false;
-              isPreparingNativePatches = false;
-              const launchResult = await launchNormally();
-              launched = launchResult.started;
-              if (!launchResult.started) launchFailureMessage = launchResult.message;
-            } else if (nativeLaunchResult.kind === "started") {
-              launched = true;
-            } else {
-              const acknowledged = nativeLaunchResult.cancellationAcknowledged === true;
-              nativeHelperMayBeRunning = !acknowledged;
-              const message = nativeLaunchResult.message ?? "Native patch helper launch failed.";
-              launchFailureMessage = acknowledged
-                ? message
-                : `${message} Startup state is unknown; launch files and staged mods were retained. Check the game process before trying again.`;
-              launchFailureUserMessage = nativeLaunchResult.userMessage ?? undefined;
-            }
-          } else {
-            const indexedPacks = new Map<string, NativePatchPack>();
-            const indexNativePatchPack = async (packPath: string, priority: number): Promise<NativePatchPack> => {
-              const key = pathIdentity(packPath);
-              const existing = indexedPacks.get(key);
-              if (existing) {
-                existing.priority = Math.max(existing.priority, priority);
-                return existing;
-              }
-              if (!fs.existsSync(packPath) || !fs.statSync(packPath).isFile()) {
-                throw new Error(`Final WH3 pack is missing: ${packPath}`);
-              }
-              const packIndex = await readPack(packPath, {
-                skipParsingTables: true,
-                skipSorting: true,
-              });
-              const stats = fs.statSync(packPath);
-              if (!packIndex.packHeader || packIndex.packHeader.pack_file_count !== packIndex.packedFiles.length) {
-                throw new Error(`Could not read the complete pack index for ${packPath}`);
-              }
-              for (const entry of packIndex.packedFiles) {
-                if (
-                  !Number.isSafeInteger(entry.file_size) ||
-                  entry.file_size < 0 ||
-                  !Number.isSafeInteger(entry.start_pos) ||
-                  entry.start_pos < 0 ||
-                  entry.start_pos + entry.file_size > stats.size
-                ) {
-                  throw new Error(`Invalid packed-file index range for ${entry.name} in ${packPath}`);
-                }
-              }
-              const displayName =
-                modNamesByPath.get(key) ?? modNamesByFileName.get(nodePath.basename(packPath).toLowerCase());
-              const indexed = { path: packPath, pack: packIndex, priority, displayName };
-              indexedPacks.set(key, indexed);
-              return indexed;
-            };
-            const enabledPacks: NativePatchPack[] = [];
-            // Only packs that may carry native patch manifests or flow contributions need a full index;
-            // the cached header scan tells us cheaply. Runtime flow contributions keep their source
-            // pack's priority, so those source packs are indexed too.
-            const runtimeContributionPackKeys = new Set(
-              runtimeNativePatchContributions.map((contribution) => pathIdentity(contribution.sourcePackPath)),
-            );
-            for (const [priority, packPath] of enabledPackPaths.entries()) {
-              if (!runtimeContributionPackKeys.has(pathIdentity(packPath))) {
-                if (!fs.existsSync(packPath) || !fs.statSync(packPath).isFile()) {
-                  throw new Error(`Final WH3 pack is missing: ${packPath}`);
-                }
-                let mayHaveNativePatches = true;
-                try {
-                  mayHaveNativePatches = (await readPackHeaderCached(packPath)).hasNativePatches !== false;
-                } catch {
-                  // fall back to a full index
-                }
-                if (!mayHaveNativePatches) continue;
-              }
-              const indexed = await indexNativePatchPack(packPath, priority);
-              if (!enabledPacks.includes(indexed)) enabledPacks.push(indexed);
-            }
-            void savePackHeaderCache();
-            const nativePlan = await buildNativePatchLaunchPlan({
-              runId: randomUUID(),
-              targetPath: gameExecutablePath,
-              enabledPacks,
-              runtimeContributions: runtimeNativePatchContributions,
-              onSkippedPackage: reportNativePatchSkip,
-              effectiveContentPacks: async () => {
-                const vanillaPaths = getVanillaPackPathsInLoadOrder().filter(
-                  (packPath) => nodePath.extname(packPath).toLowerCase() === ".pack",
-                );
-                const contentPacks: NativePatchPack[] = [];
-                for (const [priority, packPath] of vanillaPaths.entries()) {
-                  contentPacks.push(await indexNativePatchPack(packPath, priority - vanillaPaths.length));
-                }
-                for (const [priority, packPath] of enabledPackPaths.entries()) {
-                  contentPacks.push(await indexNativePatchPack(packPath, vanillaPaths.length + priority));
-                }
-                return contentPacks;
-              },
-            });
-            if (!nativePlan) {
-              isPreparingNativePatches = false;
-              const launchResult = await launchNormally();
-              launched = launchResult.started;
-              if (!launchResult.started) launchFailureMessage = launchResult.message;
-            } else {
-              for (const prepared of nativePlan.packages) {
-                const message = `Native patch ${prepared.manifest.package.id}@${prepared.manifest.package.version}: ${prepared.sourcePackPath} (${prepared.manifestPath})`;
-                log(message);
-                mainWindow?.webContents.send("handleLog", message);
-              }
-              nativeHelperMayBeRunning = true;
-              const nativeLaunchResult = await launchNativePatchPlan({
-                plan: nativePlan,
-                appDataPath,
-                platform: process.platform,
-                steamId: gameToSteamId.wh3,
-                gameArguments: buildGameLaunchArguments(fileNameWithModList, saveName),
-                gameWorkingDirectory: gamePath,
-                onSkippedPackage: reportNativePatchSkip,
-                onAttempt: (invocation) => {
-                  const description = [invocation.command, ...invocation.args]
-                    .map((arg) => JSON.stringify(arg))
-                    .join(" ");
-                  console.log("Native patch helper launch:", description);
-                  mainWindow?.webContents.send("handleLog", "Preparing native patch startup activation.");
-                },
-              });
-              if (nativeLaunchResult.kind === "unpatched") {
-                nativeHelperMayBeRunning = false;
-                isPreparingNativePatches = false;
-                const launchResult = await launchNormally();
-                launched = launchResult.started;
-                if (!launchResult.started) launchFailureMessage = launchResult.message;
-              } else if (nativeLaunchResult.kind === "started") {
-                launched = true;
-              } else {
-                nativeHelperMayBeRunning = !nativeLaunchResult.cancellationAcknowledged;
-                launchFailureMessage = nativeLaunchResult.cancellationAcknowledged
-                  ? nativeLaunchResult.message
-                  : `${nativeLaunchResult.message} Startup state is unknown; launch files and staged mods were retained. Check the game process before trying again.`;
-                launchFailureUserMessage = nativePatchUserMessage(
-                  nativeLaunchResult.packages,
-                  nativeLaunchResult.cancellationAcknowledged ? "stopped" : "unknown",
-                );
-              }
-            }
-          }
-        } else {
-          const launchResult = await launchNormally();
-          launched = launchResult.started;
-          if (!launchResult.started) launchFailureMessage = launchResult.message;
-        }
-        if (!launched) {
-          reportGameLaunchError(launchFailureMessage || "Game launch failed.", undefined, launchFailureUserMessage);
-          await cleanStagingAfterFailedLaunch();
-          return;
-        }
-        reportLaunchOutcome({ started: true });
-        isPreparingNativePatches = false;
-        if (cleanUpWorkshopModStagingAfterGameExit && workshopStagingResult) {
-          appData.workshopStagingCleanupPending = true;
-          appData.workshopStagingCleanupGamePath = gamePath;
-        }
+        if (result.lastOptimizerRunText !== undefined) lastOptimizerRunText = result.lastOptimizerRunText;
+        if (!result.started) return;
+        // The caches the launch made stale.
         appData.compatData = {
           packTableCollisions: [],
           packFileCollisions: [],
@@ -8750,103 +7357,16 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         appData.packsData = [];
         appData.queuedSkillsData = undefined;
         releasePackFileCachesAfterLaunch();
-        if (startGameOptions.isClosedOnPlay) {
-          await new Promise((resolve) => {
-            setTimeout(resolve, 5000);
-          });
-          app.exit();
-        }
-      } catch (e) {
-        const wasCanceled =
-          !stagingCompleted &&
-          (workshopStagingRun?.canceled || workshopStagingRun?.controller.signal.aborted || event.sender.isDestroyed());
-        if (wasCanceled || (e instanceof WorkshopModStagingError && e.code === "CANCELED")) {
-          if (e instanceof WorkshopModStagingError && e.code === "CANCELED" && workshopStagingRun) {
-            workshopStagingRun.canceled = true;
-          }
-          stagingFailureMessage = "Workshop mod staging canceled.";
-          return;
-        }
-
-        await cleanStagingAfterFailedLaunch();
-        if (e instanceof WorkshopModStagingError) {
-          const message =
-            e.code === "INSUFFICIENT_SPACE"
-              ? i18n.t("automaticWorkshopStagingInsufficientSpace", {
-                  required: formatWorkshopStagingBytes(e.requiredBytes ?? 0),
-                  available: formatWorkshopStagingBytes(e.availableBytes ?? 0),
-                  destination: e.destinationPath || WORKSHOP_MOD_STAGING_FOLDER,
-                })
-              : e.code === "SYMLINK_UNAVAILABLE"
-                ? i18n.t("automaticWorkshopStagingSymlinkUnavailable")
-                : i18n.t("automaticWorkshopStagingFailed", { error: e.message });
-          stagingFailureMessage = message;
-          reportGameLaunchError(message, e);
-        } else {
-          stagingFailureMessage = e instanceof Error ? e.message : String(e);
-          if (isPreparingNativePatches) {
-            reportGameLaunchError(
-              stagingFailureMessage,
-              e,
-              e instanceof Error && e.message.startsWith("Native Patch flow failed:")
-                ? e.message
-                : (nativePatchPreparationUserMessage ??
-                    nativePatchUserMessage(e instanceof NativePatchPackageError ? e.packages : [], "stopped")),
-            );
-          } else console.log(e);
-        }
+      } catch (error) {
+        const message = `The game launch failed: ${error instanceof Error ? error.message : String(error)}`;
+        console.error(message);
+        mainWindow?.webContents.send("handleLog", message);
+        mainWindow?.webContents.send("addToast", { type: "warning", messages: [message], startTime: Date.now() } as Toast);
       } finally {
-        if (backgroundLaunchActive) {
-          await optimizerBackground
-            ?.setLaunchActive(false)
-            .catch((error) => console.warn("Could not release optimizer launch state:", error));
-        }
-        if (backgroundStagingActive) {
-          await optimizerBackground
-            ?.setStagingActive(false)
-            .catch((error) => console.warn("Could not release optimizer staging state:", error));
-        }
-        for (const handle of [nativePatchContributionsHandle, nativePatchPlanHandle]) {
-          if (!handle) continue;
-          try {
-            await discardNativePatchHandle(handle);
-          } catch (error) {
-            console.warn("Could not discard native patch handle:", error);
-          }
-        }
-        // No-op after a successful launch; otherwise covers every early return and failure.
-        reportLaunchOutcome({
-          started: false,
-          message: lastLaunchErrorMessage || stagingFailureMessage || "The launch stopped before the game started.",
-        });
-        if (workshopStagingRun && !stagingCompleted) {
-          const canceled =
-            workshopStagingRun.canceled || workshopStagingRun.controller.signal.aborted || event.sender.isDestroyed();
-          if (canceled) {
-            reportStagingProgress(
-              {
-                ...workshopStagingRun.lastProgress,
-                phase: "canceled",
-                message: "Workshop mod staging canceled.",
-              },
-              "cancelled",
-              { stage: "canceled", detail: "Workshop mod staging canceled." },
-            );
-          } else {
-            reportStagingProgress(
-              {
-                ...workshopStagingRun.lastProgress,
-                message: stagingFailureMessage || "Workshop mod staging failed.",
-              },
-              "failed",
-              {
-                stage: "failed",
-                detail: stagingFailureMessage || "Workshop mod staging failed.",
-                error: stagingFailureMessage,
-              },
-            );
-          }
-          if (activeWorkshopStagingRun === workshopStagingRun) activeWorkshopStagingRun = undefined;
+        gameLaunchesInFlight.delete(launch);
+        if (mirror) {
+          event.sender.removeListener("destroyed", onSenderDestroyed);
+          if (activeWorkshopStagingRun === mirror) activeWorkshopStagingRun = undefined;
         }
       }
     },
@@ -8855,6 +7375,15 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     const run = activeWorkshopStagingRun;
     if (!run || run.senderId !== event.sender.id || run.canceled) return;
     if (typeof requestedRunId === "string" && requestedRunId.length > 0 && requestedRunId !== run.runId) return;
+    // The launch's run lives in Rust; the foreground optimizer's run has its own controller.
+    if (run.source === "launch") {
+      void createMainCommands()
+        .appSkipWorkshopOptimization({
+          requestJson: JSON.stringify({ runId: run.runId, senderId: String(event.sender.id) }),
+        })
+        .catch(() => undefined);
+      return;
+    }
     run.skipOptimizationController.abort();
   });
   const getCurrentGamePath = () => appData.gamesToGameFolderPaths[appData.currentGame]?.gamePath;
@@ -9045,6 +7574,15 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     if (typeof requestedRunId === "string" && requestedRunId.length > 0 && requestedRunId !== run.runId) return;
     if (run.canceled) return;
 
+    if (run.source === "launch") {
+      // The launch's run lives in Rust, which cancels it and sends the "canceling" event.
+      void createMainCommands()
+        .appCancelWorkshopStaging({
+          requestJson: JSON.stringify({ runId: run.runId, senderId: String(event.sender.id) }),
+        })
+        .catch(() => undefined);
+      return;
+    }
     run.canceled = true;
     run.controller.abort();
     sendWorkshopStagingProgress(event.sender, {

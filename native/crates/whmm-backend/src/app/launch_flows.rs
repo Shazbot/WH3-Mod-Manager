@@ -247,7 +247,9 @@ pub(super) async fn run_flows(
             runs: Vec::new(),
             vanilla_db_cache_path: db_cache.clone(),
             vanilla_pack_index: vanilla_index,
-            onnx_runtime_path: launch.env.onnx_runtime_path.clone(),
+            onnx_runtime_path: state.facts().and_then(|facts| {
+                super::super::launch_resources::staged_onnx_runtime(&facts.exe_dir)
+            }),
             utc_offset_minutes: launch.env.utc_offset_minutes,
             include_node_data: None,
             node_data_ids: None,

@@ -162,12 +162,19 @@ impl Backend {
 
     /// A context for work the shell starts itself (no request id): cancel it through the returned token's owner.
     pub(crate) fn standalone_context(&self) -> CommandContext {
-        CommandContext { backend: self.clone(), request_id: None, token: CancelToken::new() }
+        CommandContext { backend: self.clone(), request_id: None, token: CancelToken::new(), tap: None }
     }
 
     /// A context whose cancellation is `token` (a launch's quit token).
     pub(crate) fn context_with_token(&self, token: CancelToken) -> CommandContext {
-        CommandContext { backend: self.clone(), request_id: None, token }
+        CommandContext { backend: self.clone(), request_id: None, token, tap: None }
+    }
+
+    /// A context for a command a launch runs in-process: cancelled with `token`, carrying `request_id`, and every event
+    /// it emits is also handed to `tap` (event name, payload JSON), so the launch sees the progress it would otherwise
+    /// only get from the sink.
+    pub(crate) fn tapped_context(&self, token: CancelToken, request_id: &str, tap: EventTap) -> CommandContext {
+        CommandContext { backend: self.clone(), request_id: Some(request_id.to_owned()), token, tap: Some(tap) }
     }
 
     pub fn version(&self) -> &str {
@@ -277,6 +284,7 @@ impl Backend {
                 backend: self.clone(),
                 request_id: request_id.map(str::to_string),
                 token,
+                tap: None,
             },
             guard,
         ))
@@ -423,7 +431,11 @@ pub struct CommandContext {
     backend: Backend,
     request_id: Option<String>,
     token: CancelToken,
+    tap: Option<EventTap>,
 }
+
+/// Sees every event a command context emits (name, payload JSON).
+pub(crate) type EventTap = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
 impl CommandContext {
     #[cfg(test)]
@@ -434,12 +446,12 @@ impl CommandContext {
     #[cfg(test)]
     pub(crate) fn for_test_with_sink(sink: Arc<dyn crate::events::EventSink>) -> Self {
         let backend = Backend::new("test", sink);
-        Self { backend, request_id: Some("test-request".into()), token: CancelToken::new() }
+        Self { backend, request_id: Some("test-request".into()), token: CancelToken::new(), tap: None }
     }
 
     #[cfg(test)]
     pub(crate) fn for_test_on_backend(backend: Backend, request_id: impl Into<String>) -> Self {
-        Self { backend, request_id: Some(request_id.into()), token: CancelToken::new() }
+        Self { backend, request_id: Some(request_id.into()), token: CancelToken::new(), tap: None }
     }
 
     #[cfg(test)]
@@ -456,6 +468,7 @@ impl CommandContext {
             backend: self.backend.clone(),
             request_id: self.request_id.clone(),
             token,
+            tap: self.tap.clone(),
         }
     }
     pub fn request_id(&self) -> Option<&str> {
@@ -464,7 +477,12 @@ impl CommandContext {
     /// Sends a typed event to the sink.
     pub fn emit<E: BackendEvent>(&self, payload: &E) {
         match serde_json::to_string(payload) {
-            Ok(json) => self.backend.shared.sink.emit(E::NAME, json),
+            Ok(json) => {
+                if let Some(tap) = &self.tap {
+                    tap(E::NAME, &json);
+                }
+                self.backend.shared.sink.emit(E::NAME, json);
+            }
             Err(error) => log::error!("event {} failed to serialise: {error}", E::NAME),
         }
         if let Some((target, channel, json)) = payload.window_mirror() {

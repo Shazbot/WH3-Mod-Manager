@@ -17,6 +17,7 @@ import { startAppState } from "./appStateBridge";
 import { registerAppChannels } from "./appBridge";
 import {
   cleanupWorkshopStagingAfterGameExit,
+  cancelGameLaunchForQuit,
   closeWatchersForQuit,
   registerIpcMainListeners,
 } from "./ipcMainListeners";
@@ -646,8 +647,10 @@ exec ${quoteForShell(process.execPath)}
       ]),
       new Promise((resolve) => setTimeout(resolve, 1000)),
     ]);
+    // A launch in progress is cancelled (the native patch helper is told) and given a few seconds to end.
+    const launchCancelled = cancelGameLaunchForQuit(5000);
     setTimeout(() => {
-      void Promise.allSettled([flushAppConfigWrites(), watchersClosed]).finally(() => app.quit());
+      void Promise.allSettled([flushAppConfigWrites(), watchersClosed, launchCancelled]).finally(() => app.quit());
     }, 250);
   });
 

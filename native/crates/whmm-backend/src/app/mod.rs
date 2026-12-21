@@ -20,6 +20,7 @@ mod hooks;
 pub mod lang;
 mod launch;
 mod launch_i18n;
+pub(crate) mod launch_resources;
 mod load_order_rules;
 pub mod log;
 mod manual_flow;
@@ -60,6 +61,7 @@ pub use game_logs::{
     GameLogDone, GameLogListResult, GameLogOpenResult, GameLogSearchArgs, GameLogSearchMatch,
     GameLogSearchResult,
 };
+pub use launch_resources::staged_onnx_runtime;
 pub use readmods::ReadModArg;
 pub use state::{AppStateDelta, PlatformFacts, mirrored_field_names};
 
