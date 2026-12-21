@@ -278,6 +278,14 @@ the pinned Electron cases as the reference for argv shape and staging outcomes.
 | Cleanup after exit | The renderer saw running turn true and then false. The staging folder was gone by the end of the trace. |
 | Exit code 37 after staging | The fake game recorded its argv, the renderer showed the exit-code warning, and the staging folder was removed. |
 
+The synthetic XML flow after a data overwrite produced
+`whmm_flows/xml_targets_shared.pack` and `whmm_overwrites/flow-overwrite.pack`.
+The repeat showed `Using cached flow output...` and preserved both output
+hashes. Full-payload validation passed for both packs. The XML flow pack was
+byte-identical to the Electron baseline. The overwrite pack had a different
+whole-file hash and entry order. The pack diff reported all three logical
+entries identical and no pack metadata changes.
+
 The exit-code run needed a fresh fixture and a short wait after the WebView
 endpoint appeared so the renderer could finish mounting. These cases compare
 launch behavior and final artifacts. Event timing varies with the fake game's
