@@ -18,6 +18,8 @@ pub mod games;
 mod global_search;
 mod hooks;
 pub mod lang;
+mod launch;
+mod launch_i18n;
 pub mod log;
 mod manual_flow;
 mod map;

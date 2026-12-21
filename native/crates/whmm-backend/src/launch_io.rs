@@ -74,7 +74,7 @@ fn encode_utf8(units: &[u16]) -> Vec<u8> {
 
 /// `used_mods.txt` (utf16le for Shogun 2, utf8 otherwise); if that fails, `my_mods.txt` as utf8 for every game, Shogun 2
 /// included (as the Node code always did). A failure of the fallback is the error.
-fn write_mod_list(game_path: &Path, units: &[u16], game: &str) -> Result<WriteModListResult, io::Error> {
+pub(crate) fn write_mod_list(game_path: &Path, units: &[u16], game: &str) -> Result<WriteModListResult, io::Error> {
     let primary = if game == "shogun2" { encode_utf16le(units) } else { encode_utf8(units) };
     match fs::write(game_path.join("used_mods.txt"), primary) {
         Ok(()) => Ok(WriteModListResult { file_name: "used_mods.txt".to_owned(), used_fallback: false }),
@@ -113,7 +113,7 @@ pub struct WriteStructuredModListArgs {
     pub extras: Vec<ExtraModListLine>,
 }
 
-fn build_structured_mod_list(
+pub(crate) fn build_structured_mod_list(
     working_directory_lines: Vec<Vec<u16>>,
     mod_names: Vec<Vec<u16>>,
     extras: Vec<ExtraModListLine>,
@@ -201,7 +201,7 @@ fn set_copy_times(target: &Path, accessed: std::time::SystemTime, modified: std:
     file.set_times(fs::FileTimes::new().set_accessed(accessed).set_modified(modified))
 }
 
-fn stage_modding_packs(args: StageModdingPacksArgs) -> Result<StageModdingPacksResult, CommandError> {
+pub(crate) fn stage_modding_packs(args: StageModdingPacksArgs) -> Result<StageModdingPacksResult, CommandError> {
     for (index, copy) in args.copies.into_iter().enumerate() {
         let source = path_from_units(&copy.source_units).ok_or_else(invalid_path)?;
         let target = path_from_units(&copy.target_units).ok_or_else(invalid_path)?;
@@ -551,7 +551,7 @@ fn signal_name(signal: i32) -> String {
 /// `early_exit_ms` is a start, any other early exit is an error (`spawn_failed: false`), and a child still running
 /// after `early_exit_ms` is a start. Only a failure to spawn is `spawn_failed: true`. The started child is left alone
 /// (a thread only reaps it when it ends, so no zombie stays on Linux).
-fn start_process(command: &str, args: &[String], cwd: &Path, early_exit_ms: u32) -> StartProcessResult {
+pub(crate) fn start_process(command: &str, args: &[String], cwd: &Path, early_exit_ms: u32) -> StartProcessResult {
     let mut process = Process::new(command);
     process.args(args).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     #[cfg(windows)]

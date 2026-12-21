@@ -78,6 +78,32 @@ impl Drop for OutcomeWaiter {
     }
 }
 
+/// The one launch the Rust orchestrator (`app/launch.rs`) is running. Reports `{started:false}` when dropped before an
+/// outcome was reported, like the `finally` of the TypeScript handler.
+pub struct LaunchSlot {
+    id: u32,
+    hub: Arc<Hub>,
+    reported: bool,
+    fallback_message: String,
+}
+
+impl LaunchSlot {
+    /// Settles the launch (the first report wins).
+    pub fn report(&mut self, outcome: LaunchOutcome) {
+        if !self.reported {
+            self.reported = true;
+            self.hub.launch_outcome(self.id, outcome);
+        }
+    }
+}
+
+impl Drop for LaunchSlot {
+    fn drop(&mut self) {
+        let message = std::mem::take(&mut self.fallback_message);
+        self.report(LaunchOutcome { started: false, message: Some(message) });
+    }
+}
+
 pub struct ServingGuard(Arc<Hub>);
 
 impl Drop for ServingGuard {
@@ -165,6 +191,27 @@ impl Hub {
 
     pub fn try_serve(self: &Arc<Self>) -> Option<ServingGuard> {
         (!self.serving.swap(true, Ordering::SeqCst)).then(|| ServingGuard(self.clone()))
+    }
+
+    /// Starts a launch of the Rust orchestrator: `None` while another launch (the renderer's, or one of this
+    /// orchestrator) has not reported yet. A game request being handled (`busy`) does not count: the control server
+    /// holds that section while it waits for exactly this launch.
+    pub fn try_begin_launch(self: &Arc<Self>) -> Option<LaunchSlot> {
+        let id = {
+            let mut inner = lock(&self.inner);
+            if inner.launch.is_some() {
+                return None;
+            }
+            inner.next_id = inner.next_id.wrapping_add(1);
+            inner.launch = Some(inner.next_id);
+            inner.next_id
+        };
+        Some(LaunchSlot {
+            id,
+            hub: self.clone(),
+            reported: false,
+            fallback_message: "The launch stopped before the game started.".to_owned(),
+        })
     }
 
     pub fn launch_begin(&self, launch_id: u32) {

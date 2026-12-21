@@ -185,6 +185,8 @@ pub(crate) struct AppState {
     started: OnceLock<Instant>,
     pub(crate) config_io: super::config_store::ConfigIo,
     pub(crate) hooks: super::hooks::Hooks,
+    /// The game launch in progress (T6a1), cancelled on quit.
+    pub(crate) launch: super::launch::LaunchHost,
     /// The control server's snapshot, refreshed from here on every relevant change.
     control: OnceLock<Arc<crate::app_control::hub::Hub>>,
     /// The live mod folder watchers.
@@ -317,6 +319,7 @@ impl AppState {
             started: OnceLock::new(),
             config_io: Default::default(),
             hooks: Default::default(),
+            launch: Default::default(),
             control: OnceLock::new(),
             watchers: super::watchers::WatcherOwner::new(),
             saves: super::saves::SavesOwner::new(),

@@ -17,6 +17,10 @@ pub trait EventSink: Send + Sync {
     fn emit_state_delta(&self, delta_json: String) {
         self.emit(APP_STATE_DELTA_EVENT, delta_json);
     }
+
+    /// The backend asks the shell to quit the app (close-on-play, `app/launch.rs`, five seconds after a successful
+    /// launch). Electron answers with `app.exit()`, Tauri with `AppHandle::exit(0)`; sinks without an app ignore it.
+    fn exit_requested(&self) {}
 }
 
 /// Name of the main-only event that carries an `AppState` delta (`src/appStateMirror.ts`).

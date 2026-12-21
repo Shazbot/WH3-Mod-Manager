@@ -1,0 +1,994 @@
+//! The game launch (`startGame` of `src/ipcMainListeners.ts`, T6a1: the launch core). Shell-agnostic: it reads the
+//! game and folders from [`AppState`], sends `handleLog` / `addToast` to the main window through the state's event
+//! queue, reports its outcome to the control hub (`app_control/hub.rs`) and asks the shell to quit through
+//! [`crate::events::EventSink::exit_requested`] for close-on-play.
+//!
+//! What this slice covers: the single-flight guard shared with the hub, cancellation on quit
+//! ([`crate::backend::Backend::cancel_launch`]), the running-game refusal, the game and folders captured once and
+//! compared again before the process starts, enabled-mod sorting, the working-directory lines, the modding-folder pack
+//! copy, the mod list (`used_mods.txt`, falling back to `my_mods.txt`), the launch plan (Windows: the executable;
+//! Linux: steam, flatpak, snap and protontricks candidates, probed off the async threads), `steam_appid.txt` and
+//! starting the process with the early-exit rule.
+//!
+//! Marked seams, nothing happens there yet (each is one `// SEAM` comment): option pack, LuaSocket, units-as-generals
+//! and Mixer, option/overwrite/modding-folder packs (T6a2); flows, flow replacements and native patches (T6a3);
+//! Workshop staging, the optimizer and the cleanup after a failed launch (T6a4). Electron still runs the TypeScript
+//! handler; nothing in either shell calls [`AppApi::start_game`] yet.
+use std::collections::HashSet;
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+use whmm_core::json::Json;
+
+use super::games;
+use super::state::AppState;
+use super::AppApi;
+use crate::app_control::hub::{LaunchOutcome, LaunchSlot};
+use crate::backend::{Backend, CancelToken};
+use crate::error::CommandError;
+use crate::launch_io::{
+    self, ExtraModListLine, ModdingPackCopy, StageModdingPacksArgs, StageModdingPacksResult,
+    StartProcessResult,
+};
+
+/// `GAME_ALREADY_RUNNING_MESSAGE` (`src/utility/gameLaunch.ts`).
+pub const GAME_ALREADY_RUNNING_MESSAGE: &str =
+    "The game is already running. Close it before launching again (the headless launch with restart stops it first).";
+/// A second launch while one is in progress.
+pub const LAUNCH_IN_PROGRESS_MESSAGE: &str = "A game launch is already in progress.";
+/// `NO_LINUX_LAUNCHER_MESSAGE`.
+pub const NO_LINUX_LAUNCHER_MESSAGE: &str =
+    "Unable to launch the game: no usable native, Flatpak, Snap, or Protontricks Steam launcher was found.";
+const STOPPED_MESSAGE: &str = "The launch stopped before the game started.";
+const CANCELED_MESSAGE: &str = "The game launch was canceled.";
+/// `WORKSHOP_MOD_STAGING_FOLDER`: where staged Workshop mods go (T6a4 owns the staging itself).
+const WORKSHOP_MOD_STAGING_FOLDER: &str = "whmm_copied_mods";
+
+#[cfg(windows)]
+const PROCESS_PLATFORM: &str = "win32";
+#[cfg(not(windows))]
+const PROCESS_PLATFORM: &str = "linux";
+
+/// How the game is started: `Direct` runs the executable (Windows, and any non-Linux system), `Linux` goes through a
+/// Steam front end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LaunchPlatform {
+    Direct,
+    Linux,
+}
+
+/// What a launch needs from the machine, injectable so tests can run it on a disposable game folder.
+#[derive(Clone)]
+pub struct LaunchEnv {
+    pub platform: LaunchPlatform,
+    /// The `PATH` the Linux launchers are searched on (`None`: the process environment).
+    pub search_path: Option<OsString>,
+    /// `earlyExitMs` of `launchGame`.
+    pub early_exit_ms: u32,
+    /// The limit of the flatpak/snap availability probes.
+    pub probe_timeout: Duration,
+    /// Ask the OS process list as well as the polled flag whether the game runs (tests turn it off: the list is
+    /// machine-wide and parallel tests start look-alike processes).
+    pub check_process_list: bool,
+    /// How long close-on-play waits before it asks the shell to quit.
+    pub close_delay: Duration,
+    /// Called with a step name at the points where a test may cancel or change the world (`captured`,
+    /// `before-mod-list`, `before-start`).
+    pub checkpoint: Option<Checkpoint>,
+}
+
+pub type Checkpoint = Arc<dyn Fn(&str) + Send + Sync>;
+
+impl LaunchEnv {
+    pub fn production() -> Self {
+        Self {
+            platform: if cfg!(target_os = "linux") {
+                LaunchPlatform::Linux
+            } else {
+                LaunchPlatform::Direct
+            },
+            search_path: None,
+            early_exit_ms: 1500,
+            probe_timeout: Duration::from_secs(3),
+            check_process_list: true,
+            close_delay: Duration::from_secs(5),
+            checkpoint: None,
+        }
+    }
+
+    fn at(&self, step: &str) {
+        if let Some(checkpoint) = &self.checkpoint {
+            checkpoint(step);
+        }
+    }
+}
+
+/// The renderer's arguments of `startGame`.
+pub struct StartGameRequest {
+    /// The renderer's `Mod[]` (every mod; the enabled ones launch).
+    pub mods: Vec<Json>,
+    /// `StartGameOptions`.
+    pub options: Json,
+    /// A save to load (`game_startup_mode campaign_load <save> ;`).
+    pub save_name: Option<String>,
+    /// The staging run id the preload generated (used from T6a4).
+    #[allow(dead_code)]
+    pub run_id: Option<String>,
+}
+
+impl StartGameRequest {
+    /// `{ "mods": [...], "options": {...}, "saveName"?: string, "runId"?: string }`.
+    pub fn from_json(text: &str) -> Result<Self, CommandError> {
+        let value = Json::parse(text).map_err(|error| {
+            CommandError::invalid_args(format!("The launch request is not valid JSON: {error}"))
+        })?;
+        let mods = value
+            .get("mods")
+            .and_then(Json::as_arr)
+            .cloned()
+            .ok_or_else(|| CommandError::invalid_args("The launch request has no mods array"))?;
+        let options = value.get("options").cloned().unwrap_or(Json::Null);
+        let text_of = |key: &str| value.get(key).and_then(Json::as_str).map(str::to_owned);
+        Ok(Self {
+            mods,
+            options,
+            save_name: text_of("saveName"),
+            run_id: text_of("runId"),
+        })
+    }
+
+    fn option(&self, key: &str) -> bool {
+        self.options.get(key).is_some_and(Json::is_truthy)
+    }
+}
+
+/// What `startGame` ended with (the same facts the control hub gets).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StartGameResult {
+    pub started: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+}
+
+impl StartGameResult {
+    fn started() -> Self {
+        Self {
+            started: true,
+            message: None,
+        }
+    }
+
+    fn failed(message: impl Into<String>) -> Self {
+        Self {
+            started: false,
+            message: Some(message.into()),
+        }
+    }
+}
+
+/// The launch in progress, so a quit can cancel it.
+#[derive(Default)]
+pub(crate) struct LaunchHost {
+    active: Mutex<Option<CancelToken>>,
+}
+
+impl LaunchHost {
+    fn set(&self, token: Option<CancelToken>) {
+        *self
+            .active
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = token;
+    }
+
+    /// Cancels the launch in progress (and the close-on-play wait of the last one).
+    pub(crate) fn cancel(&self) {
+        let token = self
+            .active
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone();
+        if let Some(token) = token {
+            token.cancel();
+        }
+    }
+}
+
+impl Backend {
+    /// Cancels the game launch in progress, if any: the application is quitting. A game that already started is not
+    /// touched. Called by both shells from their quit handlers (wired in T6a4 / T6c).
+    pub fn cancel_launch(&self) {
+        self.shared.app.launch.cancel();
+    }
+}
+
+impl AppApi<'_> {
+    /// `startGame` (see the module comment for what runs and what is still a seam). `request_json` is
+    /// `{ mods, options, saveName?, runId? }`; the result is `{ started, message? }`.
+    pub async fn start_game(&self, request_json: &str) -> Result<String, CommandError> {
+        let request = StartGameRequest::from_json(request_json)?;
+        let result = start_game(self.backend, request, LaunchEnv::production()).await;
+        serde_json::to_string(&result).map_err(|error| CommandError::internal(error.to_string()))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The orchestrator
+
+/// The game and its folders as they were when the launch began.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Captured {
+    game: String,
+    game_path: String,
+    data_folder: String,
+}
+
+fn capture(state: &AppState) -> Option<Captured> {
+    let game = state.current_game();
+    let (game_path, data_folder) = state.read(|inner| {
+        let paths = inner
+            .fields
+            .get("gamesToGameFolderPaths")
+            .and_then(|all| all.get(&game));
+        let text = |key: &str| {
+            paths
+                .and_then(|paths| paths.get(key))
+                .and_then(Json::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        };
+        (text("gamePath"), text("dataFolder"))
+    });
+    (!game_path.is_empty() && !data_folder.is_empty()).then_some(Captured {
+        game,
+        game_path,
+        data_folder,
+    })
+}
+
+struct Launch<'a> {
+    backend: &'a Backend,
+    state: &'a Arc<AppState>,
+    env: &'a LaunchEnv,
+    token: CancelToken,
+    slot: LaunchSlot,
+    last_error: Option<String>,
+}
+
+impl Launch<'_> {
+    fn log(&self, text: &str) {
+        self.state.send_to_main("handleLog", &text);
+    }
+
+    fn toast(&self, kind: &str, message: &str) {
+        let toast = serde_json::json!({ "type": kind, "messages": [message], "startTime": super::log::now_ms() });
+        self.state.send_to_main("addToast", &toast);
+    }
+
+    /// `reportGameLaunchError`: log line, warning toast, and the message the outcome carries.
+    fn report_error(&mut self, message: &str) {
+        self.last_error = Some(message.to_owned());
+        log::error!("{message}");
+        self.log(message);
+        self.toast("warning", message);
+    }
+
+    /// `cleanStagingAfterFailedLaunch`.
+    async fn clean_staging_after_failed_launch(&self) {
+        // SEAM T6a4: remove the staged Workshop mods unless a native-patch helper may still run.
+    }
+
+    fn finish(mut self, result: StartGameResult) -> StartGameResult {
+        if result.started {
+            self.slot.report(LaunchOutcome {
+                started: true,
+                message: None,
+            });
+        } else {
+            let message = result
+                .message
+                .clone()
+                .or_else(|| self.last_error.clone())
+                .unwrap_or_else(|| STOPPED_MESSAGE.to_owned());
+            self.slot.report(LaunchOutcome {
+                started: false,
+                message: Some(message),
+            });
+        }
+        self.backend.shared.app.launch.set(None);
+        result
+    }
+
+    fn canceled(&self) -> bool {
+        self.token.is_cancelled()
+    }
+}
+
+/// Runs one launch. Never fails: every problem is a result, a toast and an outcome.
+pub(crate) async fn start_game(
+    backend: &Backend,
+    request: StartGameRequest,
+    env: LaunchEnv,
+) -> StartGameResult {
+    let state = &backend.shared.app;
+    let Some(slot) = backend.shared.app_control.try_begin_launch() else {
+        state.send_to_main("handleLog", &LAUNCH_IN_PROGRESS_MESSAGE);
+        let toast = serde_json::json!({ "type": "warning", "messages": [LAUNCH_IN_PROGRESS_MESSAGE], "startTime": super::log::now_ms() });
+        state.send_to_main("addToast", &toast);
+        // Not this launch's outcome to report: the running one owns it.
+        return StartGameResult::failed(LAUNCH_IN_PROGRESS_MESSAGE);
+    };
+    let token = CancelToken::new();
+    state.launch.set(Some(token.clone()));
+    let mut launch = Launch {
+        backend,
+        state,
+        env: &env,
+        token,
+        slot,
+        last_error: None,
+    };
+    let result = run(&mut launch, &request).await;
+    let started = result.started;
+    let close_on_play = started && request.option("isClosedOnPlay");
+    let token = launch.token.clone();
+    let result = launch.finish(result);
+    if close_on_play {
+        // The outcome is out; the wait for quitting runs on its own, and a quit cancels it.
+        let state = state.clone();
+        let (delay, host_token) = (env.close_delay, token.clone());
+        state.launch.set(Some(token));
+        tokio::spawn(async move {
+            tokio::select! {
+                () = tokio::time::sleep(delay) => state.sink.exit_requested(),
+                () = host_token.cancelled() => {}
+            }
+        });
+    }
+    result
+}
+
+async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameResult {
+    let backend = launch.backend;
+    let state = launch.state.clone();
+
+    // 1. The running-game refusal, before anything is written: the polled flag, then the process list.
+    if let Some(message) = already_running(launch).await {
+        launch.log(&message);
+        launch.toast("warning", &message);
+        return StartGameResult::failed(message);
+    }
+    if launch.canceled() {
+        return StartGameResult::failed(CANCELED_MESSAGE);
+    }
+
+    // 2. The game and its folders, once. A missing game folder or data folder ends the launch without a toast.
+    let Some(captured) = capture(&state) else {
+        return StartGameResult::failed(STOPPED_MESSAGE);
+    };
+    let Some(info) = games::game(&captured.game) else {
+        return StartGameResult::failed(STOPPED_MESSAGE);
+    };
+    launch.env.at("captured");
+    // SEAM T6a2: strip the options the game does not support (`gameToSupportedGameOptions`).
+
+    // 3. The mods to load, in load order.
+    let sorted = super::config::sort_by_name_and_load_order(
+        request
+            .mods
+            .iter()
+            .filter(|m| m.get("isEnabled").is_some_and(Json::is_truthy))
+            .cloned()
+            .collect(),
+    );
+    // SEAM T6a4: Workshop staging, compression and the optimizer (stage, then the working-directory lines change).
+    // SEAM T6a2: modding-folder packs, the option pack (LuaSocket, units-as-generals, Mixer) and overwrite packs.
+    // SEAM T6a3: flows, flow replacements (`apply_flow_replacements` is ready) and native-patch preparation.
+    let mods_to_load: Vec<LaunchMod> = sorted.iter().map(LaunchMod::from_json).collect();
+    let extras: Vec<ExtraModListLine> = Vec::new();
+
+    // 4. The mod list's working-directory lines and names.
+    let linux_bit = if launch.env.platform == LaunchPlatform::Linux {
+        "Z:"
+    } else {
+        ""
+    };
+    let destination = Path::new(&captured.game_path)
+        .join(WORKSHOP_MOD_STAGING_FOLDER)
+        .to_string_lossy()
+        .into_owned();
+    let working_directory_lines = build_working_directory_lines(&WorkingDirectoryInput {
+        data_folder: &captured.data_folder,
+        destination_path: &destination,
+        staged_mod_names: &[],
+        real_data_pack_names: &[],
+        path_prefix: linux_bit,
+        staged_directories: &[],
+        mods: &mods_to_load,
+    });
+
+    // 5. Modding-folder packs are copied into the data folder; a newer copy there stops the launch.
+    if let Some(early) = stage_modding_packs(launch, &captured, &mods_to_load).await {
+        return early;
+    }
+
+    // 6. The mod list file.
+    launch.env.at("before-mod-list");
+    if launch.canceled() {
+        return StartGameResult::failed(CANCELED_MESSAGE);
+    }
+    launch.log("writing used_mods.txt");
+    let list = {
+        let (game, game_path) = (captured.game.clone(), PathBuf::from(&captured.game_path));
+        let working: Vec<Vec<u16>> = working_directory_lines
+            .iter()
+            .map(|line| line.encode_utf16().collect())
+            .collect();
+        let names: Vec<Vec<u16>> = mods_to_load
+            .iter()
+            .map(|m| m.name.encode_utf16().collect())
+            .collect();
+        backend
+            .spawn_cpu(move || {
+                let text = launch_io::build_structured_mod_list(working, names, extras);
+                launch_io::write_mod_list(&game_path, &text, &game)
+            })
+            .await
+    };
+    let mod_list_file = match list {
+        Ok(Ok(written)) => {
+            if written.used_fallback {
+                launch.log("failed writing to used_mods.txt, trying to use my_mods.txt");
+            }
+            written.file_name
+        }
+        Ok(Err(error)) => {
+            // A failure of the fallback too: logged only, the outcome stays generic (as the TypeScript catch did).
+            log::error!("Could not write the mod list: {error}");
+            launch.clean_staging_after_failed_launch().await;
+            return StartGameResult::failed(STOPPED_MESSAGE);
+        }
+        Err(error) => {
+            log::error!("Could not write the mod list: {}", error.message);
+            return StartGameResult::failed(STOPPED_MESSAGE);
+        }
+    };
+
+    // 7. The executable.
+    let executable = Path::new(&captured.game_path).join(info.process);
+    if !executable.exists() {
+        launch.report_error(&format!(
+            "Game executable not found: {}",
+            executable.display()
+        ));
+        launch.clean_staging_after_failed_launch().await;
+        return StartGameResult::failed(launch.last_error.clone().unwrap_or_default());
+    }
+
+    // 8. What to run. Linux probes run external programs, so the plan is made on a CPU thread.
+    let plan = {
+        let request = PlanRequest {
+            executable: executable.to_string_lossy().into_owned(),
+            steam_id: info.steam_id.to_owned(),
+            mod_list_file,
+            save_name: request.save_name.clone().filter(|name| !name.is_empty()),
+        };
+        let env = launch.env.clone();
+        match backend
+            .spawn_cpu(move || resolve_launch_plan(&request, &env))
+            .await
+        {
+            Ok(plan) => plan,
+            Err(error) => LaunchPlan::Error(error.message),
+        }
+    };
+
+    // 9. steam_appid.txt (a failure is a warning; the launch goes on).
+    if matches!(captured.game.as_str(), "attila" | "rome2" | "shogun2") {
+        write_steam_appid(launch, &captured, info.steam_id).await;
+    }
+    launch.log("starting game:");
+    if let LaunchPlan::Launch(candidates) = &plan {
+        for candidate in candidates {
+            let description = describe(candidate);
+            log::info!("Game launch candidate: {description}");
+            launch.log(&description);
+        }
+    }
+    // SEAM T6a3: WH3 only, hand the packs to the native patch helper instead of starting the game here.
+
+    // 10. Nothing changed under the launch? Then start the process.
+    launch.env.at("before-start");
+    if launch.canceled() {
+        launch.clean_staging_after_failed_launch().await;
+        return StartGameResult::failed(CANCELED_MESSAGE);
+    }
+    if capture(&state).as_ref() != Some(&captured) {
+        launch.report_error("The game or its folders changed while preparing the launch.");
+        launch.clean_staging_after_failed_launch().await;
+        return StartGameResult::failed(launch.last_error.clone().unwrap_or_default());
+    }
+    let started = match plan {
+        LaunchPlan::Error(message) => Err(message),
+        LaunchPlan::Launch(candidates) => {
+            start_candidates(
+                backend,
+                candidates,
+                &captured.game_path,
+                launch.env.early_exit_ms,
+            )
+            .await
+        }
+    };
+    if let Err(message) = started {
+        let message = if message.is_empty() {
+            "Game launch failed.".to_owned()
+        } else {
+            message
+        };
+        launch.report_error(&message);
+        launch.clean_staging_after_failed_launch().await;
+        return StartGameResult::failed(message);
+    }
+
+    // SEAM T6a4: remember the staging cleanup after the game exits; reset the caches the launch made stale.
+    StartGameResult::started()
+}
+
+/// `checkGameNotRunning`: the polled flag, then the process list (whose failure only logs).
+async fn already_running(launch: &Launch<'_>) -> Option<String> {
+    let polled = launch.state.read(|inner| {
+        inner
+            .fields
+            .get("isWH3Running")
+            .is_some_and(Json::is_truthy)
+    });
+    if polled {
+        return Some(GAME_ALREADY_RUNNING_MESSAGE.to_owned());
+    }
+    if !launch.env.check_process_list {
+        return None;
+    }
+    let game = launch.state.current_game();
+    let name = games::process_name(&game)?;
+    match launch
+        .backend
+        .spawn_cpu(move || launch_io::find_game_processes(name, PROCESS_PLATFORM))
+        .await
+    {
+        Ok(Ok(pids)) if !pids.is_empty() => Some(GAME_ALREADY_RUNNING_MESSAGE.to_owned()),
+        Ok(Ok(_)) => None,
+        Ok(Err(error)) | Err(error) => {
+            log::error!("Could not check for a running game: {}", error.message);
+            None
+        }
+    }
+}
+
+/// `stageLaunchModdingPacks`: enabled modding-folder packs go into the data folder. `Some` ends the launch.
+async fn stage_modding_packs(
+    launch: &mut Launch<'_>,
+    captured: &Captured,
+    mods: &[LaunchMod],
+) -> Option<StartGameResult> {
+    let sources: Vec<&LaunchMod> = mods.iter().filter(|m| m.is_in_modding).collect();
+    if sources.is_empty() {
+        return None;
+    }
+    let copies: Vec<ModdingPackCopy> = sources
+        .iter()
+        .map(|m| ModdingPackCopy {
+            source_units: m.path.encode_utf16().collect(),
+            target_units: Path::new(&captured.data_folder)
+                .join(&m.name)
+                .to_string_lossy()
+                .encode_utf16()
+                .collect(),
+        })
+        .collect();
+    let outcome = launch
+        .backend
+        .spawn_cpu(move || launch_io::stage_modding_packs(StageModdingPacksArgs { copies }))
+        .await;
+    match outcome {
+        Ok(Ok(StageModdingPacksResult::Staged)) => None,
+        Ok(Ok(StageModdingPacksResult::TargetNewer { copy_index })) => {
+            let blocked = sources
+                .get(copy_index as usize)
+                .map_or_else(String::new, |m| m.name.clone());
+            let message = format!("Mod {blocked} in modding is older than the one in data!");
+            launch.toast("warning", &message);
+            log::error!("Mod {blocked} is older than the one in data, user needs to resolve this!");
+            launch.clean_staging_after_failed_launch().await;
+            Some(StartGameResult::failed(STOPPED_MESSAGE))
+        }
+        Ok(Err(error)) | Err(error) => {
+            log::error!("Could not copy the modding packs: {}", error.message);
+            launch.clean_staging_after_failed_launch().await;
+            Some(StartGameResult::failed(STOPPED_MESSAGE))
+        }
+    }
+}
+
+async fn write_steam_appid(launch: &Launch<'_>, captured: &Captured, steam_id: &str) {
+    let path = Path::new(&captured.game_path).join("steam_appid.txt");
+    let text = steam_id.to_owned();
+    let target = path.clone();
+    let written = launch
+        .backend
+        .spawn_cpu(move || std::fs::write(target, text))
+        .await;
+    let error = match written {
+        Ok(Ok(())) => return,
+        Ok(Err(error)) => error.to_string(),
+        Err(error) => error.message,
+    };
+    let message = format!(
+        "Could not write steam_appid.txt ({}): {error}",
+        path.display()
+    );
+    log::error!("Failed to create steam_appid.txt: {error}");
+    launch.log(&message);
+    launch.toast("warning", &message);
+}
+
+async fn start_candidates(
+    backend: &Backend,
+    candidates: Vec<Candidate>,
+    cwd: &str,
+    early_exit_ms: u32,
+) -> Result<(), String> {
+    let mut failures: Vec<String> = Vec::new();
+    for candidate in candidates {
+        let (command, args, cwd) = (
+            candidate.command.clone(),
+            candidate.args.clone(),
+            PathBuf::from(cwd),
+        );
+        let result = backend
+            .spawn_cpu(move || launch_io::start_process(&command, &args, &cwd, early_exit_ms))
+            .await;
+        match result {
+            Ok(StartProcessResult::Started) => return Ok(()),
+            Ok(StartProcessResult::Failed {
+                error,
+                spawn_failed,
+            }) => {
+                let error = if error.is_empty() {
+                    "failed to start".to_owned()
+                } else {
+                    error
+                };
+                failures.push(format!("{}: {error}", candidate.launcher));
+                if !spawn_failed {
+                    break;
+                }
+            }
+            Err(error) => {
+                failures.push(format!("{}: {}", candidate.launcher, error.message));
+                break;
+            }
+        }
+    }
+    Err(format!(
+        "Unable to launch the game. {}",
+        failures.join("; ")
+    ))
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Mods and the mod list
+
+struct LaunchMod {
+    name: String,
+    path: String,
+    mod_directory: String,
+    is_in_modding: bool,
+    is_workshop: bool,
+}
+
+impl LaunchMod {
+    fn from_json(value: &Json) -> Self {
+        let text = |key: &str| value.get(key).map(Json::to_js_string).unwrap_or_default();
+        let source_kind = match value.get("sourceKind") {
+            Some(kind) if kind.is_truthy() => kind.to_js_string(),
+            _ => if value.get("isInData").is_some_and(Json::is_truthy) {
+                "data"
+            } else {
+                "workshop"
+            }
+            .to_owned(),
+        };
+        Self {
+            name: text("name"),
+            path: text("path"),
+            mod_directory: text("modDirectory"),
+            is_in_modding: value.get("isInModding").is_some_and(Json::is_truthy),
+            is_workshop: source_kind == "workshop",
+        }
+    }
+}
+
+struct WorkingDirectoryInput<'a> {
+    data_folder: &'a str,
+    destination_path: &'a str,
+    staged_mod_names: &'a [String],
+    real_data_pack_names: &'a [String],
+    path_prefix: &'a str,
+    /// Already resolved and lower-cased.
+    staged_directories: &'a [String],
+    mods: &'a [LaunchMod],
+}
+
+/// A path as Node's `path.resolve`/`path.relative` compare it: separators unified, `.` and `..` folded, case folded on
+/// Windows.
+fn normalize_path(path: &str) -> String {
+    let unified = path.replace('\\', "/");
+    let absolute = unified.starts_with('/');
+    let mut parts: Vec<&str> = Vec::new();
+    for part in unified.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                if parts.last().is_some_and(|last| *last != "..") {
+                    parts.pop();
+                } else if !absolute {
+                    parts.push("..");
+                }
+            }
+            other => parts.push(other),
+        }
+    }
+    let joined = format!("{}{}", if absolute { "/" } else { "" }, parts.join("/"));
+    if cfg!(windows) {
+        joined.to_lowercase()
+    } else {
+        joined
+    }
+}
+
+/// `buildWorkshopStagingWorkingDirectoryLines`: the `add_working_directory` lines of the mod list, in first-use order.
+fn build_working_directory_lines(input: &WorkingDirectoryInput<'_>) -> Vec<String> {
+    let staged_folders: HashSet<&str> = input
+        .staged_directories
+        .iter()
+        .map(String::as_str)
+        .collect();
+    let staged_names: HashSet<String> = input
+        .staged_mod_names
+        .iter()
+        .map(|name| name.to_lowercase())
+        .collect();
+    let data_names: HashSet<String> = input
+        .real_data_pack_names
+        .iter()
+        .map(|name| name.to_lowercase())
+        .collect();
+    let mut directories: Vec<String> = Vec::new();
+    let mut add = |directory: String| {
+        if !directories.contains(&directory) {
+            directories.push(directory);
+        }
+    };
+    if !staged_names.is_empty() {
+        add(format!("{}{}", input.path_prefix, input.destination_path));
+    }
+    let data_folder = normalize_path(input.data_folder);
+    for m in input.mods {
+        let name = m.name.to_lowercase();
+        if m.is_in_modding {
+            continue;
+        }
+        if m.is_workshop && (staged_names.contains(&name) || data_names.contains(&name)) {
+            continue;
+        }
+        let resolved = normalize_path(&m.mod_directory).to_lowercase();
+        if !staged_folders.is_empty() && staged_folders.contains(resolved.as_str()) {
+            continue;
+        }
+        if normalize_path(&m.mod_directory) == data_folder {
+            continue;
+        }
+        add(format!("{}{}", input.path_prefix, m.mod_directory));
+    }
+    directories
+        .into_iter()
+        .map(|directory| format!("add_working_directory \"{directory}\";"))
+        .collect()
+}
+
+/// `applyFlowReplacements`: a pack a flow replaced wholesale leaves the mod list, and the overwrite copy held back for
+/// it goes with it. A pack whose replacement was withheld is not in `replaced_pack_paths`, so it stays.
+#[allow(dead_code)] // Used by the flow integration (T6a3); pinned by its own tests now.
+pub(crate) fn apply_flow_replacements<M: Clone, E: Clone>(
+    mods: &[M],
+    mod_path: impl Fn(&M) -> &str,
+    overwrite_entries: &[E],
+    entry_source_path: impl Fn(&E) -> &str,
+    replaced_pack_paths: &HashSet<String>,
+) -> (Vec<M>, Vec<E>) {
+    (
+        mods.iter()
+            .filter(|m| !replaced_pack_paths.contains(mod_path(m)))
+            .cloned()
+            .collect(),
+        overwrite_entries
+            .iter()
+            .filter(|entry| !replaced_pack_paths.contains(entry_source_path(entry)))
+            .cloned()
+            .collect(),
+    )
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The launch plan
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Candidate {
+    pub launcher: &'static str,
+    pub command: String,
+    pub args: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum LaunchPlan {
+    Launch(Vec<Candidate>),
+    Error(String),
+}
+
+pub(crate) struct PlanRequest {
+    pub executable: String,
+    pub steam_id: String,
+    /// `used_mods.txt` or `my_mods.txt`.
+    pub mod_list_file: String,
+    pub save_name: Option<String>,
+}
+
+/// `buildGameLaunchArguments`: separate argv values (the semicolons are game arguments).
+fn game_arguments(mod_list_file: &str, save_name: Option<&str>) -> Vec<String> {
+    let mut args = Vec::new();
+    if let Some(save) = save_name {
+        args.extend(["game_startup_mode", "campaign_load"].map(str::to_owned));
+        args.push(save.to_owned());
+        args.push(";".to_owned());
+    }
+    args.push(format!("{mod_list_file};"));
+    args
+}
+
+/// `findExecutableOnPath`: the first `PATH` entry with a regular file of that name that this user can execute
+/// (symbolic links are followed; a directory of that name does not count).
+fn find_executable_on_path(command: &str, search_path: &OsString) -> Option<PathBuf> {
+    std::env::split_paths(search_path)
+        .filter(|directory| !directory.as_os_str().is_empty())
+        .map(|directory| directory.join(command))
+        .find(|candidate| {
+            std::fs::metadata(candidate).is_ok_and(|meta| meta.is_file())
+                && is_executable(candidate)
+        })
+}
+
+#[cfg(unix)]
+fn is_executable(path: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    std::ffi::CString::new(path.as_os_str().as_bytes())
+        // SAFETY: a valid NUL-terminated path; `access` only reads it.
+        .is_ok_and(|path| unsafe { libc::access(path.as_ptr(), libc::X_OK) } == 0)
+}
+
+#[cfg(not(unix))]
+fn is_executable(_path: &Path) -> bool {
+    true
+}
+
+/// `isLinuxLauncherAvailable`: steam and protontricks always; flatpak and snap only when Steam is installed beneath
+/// them (`flatpak info com.valvesoftware.Steam`, `snap list steam`), within `timeout`.
+fn launcher_available(launcher: &str, executable: &Path, timeout: Duration) -> bool {
+    let args: &[&str] = match launcher {
+        "flatpak" => &["info", "com.valvesoftware.Steam"],
+        "snap" => &["list", "steam"],
+        _ => return true,
+    };
+    let Ok(mut child) = std::process::Command::new(executable)
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    let deadline = Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return status.success(),
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(10)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return false;
+            }
+        }
+    }
+}
+
+/// `resolveGameLaunchPlan`.
+pub(crate) fn resolve_launch_plan(request: &PlanRequest, env: &LaunchEnv) -> LaunchPlan {
+    let game_args = game_arguments(&request.mod_list_file, request.save_name.as_deref());
+    if env.platform != LaunchPlatform::Linux {
+        return LaunchPlan::Launch(vec![Candidate {
+            launcher: "direct",
+            command: request.executable.clone(),
+            args: game_args,
+        }]);
+    }
+    let search_path = env
+        .search_path
+        .clone()
+        .or_else(|| std::env::var_os("PATH"))
+        .unwrap_or_default();
+    let find = |command: &str, launcher: &'static str| {
+        find_executable_on_path(command, &search_path)
+            .filter(|path| launcher_available(launcher, path, env.probe_timeout))
+    };
+    let with_game_args = |prefix: &[&str]| -> Vec<String> {
+        prefix
+            .iter()
+            .map(|part| (*part).to_owned())
+            .chain(game_args.iter().cloned())
+            .collect()
+    };
+    let id = request.steam_id.as_str();
+    let mut candidates = Vec::new();
+    if let Some(path) = find("steam", "steam") {
+        candidates.push(Candidate {
+            launcher: "steam",
+            command: path.to_string_lossy().into_owned(),
+            args: with_game_args(&["-applaunch", id]),
+        });
+    }
+    // Flatpak Steam does not necessarily expose a `steam` executable to native applications.
+    if let Some(path) = find("flatpak", "flatpak") {
+        candidates.push(Candidate {
+            launcher: "flatpak",
+            command: path.to_string_lossy().into_owned(),
+            args: with_game_args(&["run", "com.valvesoftware.Steam", "-applaunch", id]),
+        });
+    }
+    if let Some(path) = find("snap", "snap") {
+        candidates.push(Candidate {
+            launcher: "snap",
+            command: path.to_string_lossy().into_owned(),
+            args: with_game_args(&["run", "steam", "-applaunch", id]),
+        });
+    }
+    // Protontricks remains a fallback for systems where no Steam CLI is on PATH.
+    if let Some(path) = find("protontricks-launch", "protontricks-launch") {
+        candidates.push(Candidate {
+            launcher: "protontricks-launch",
+            command: path.to_string_lossy().into_owned(),
+            args: with_game_args(&["--cwd-app", "--appid", id, &request.executable]),
+        });
+    }
+    if candidates.is_empty() {
+        LaunchPlan::Error(NO_LINUX_LAUNCHER_MESSAGE.to_owned())
+    } else {
+        LaunchPlan::Launch(candidates)
+    }
+}
+
+/// `[command, ...args].map(JSON.stringify).join(" ")`.
+fn describe(candidate: &Candidate) -> String {
+    std::iter::once(&candidate.command)
+        .chain(candidate.args.iter())
+        .map(|part| serde_json::to_string(part).unwrap_or_default())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+#[cfg(test)]
+#[path = "launch_tests.rs"]
+mod tests;
