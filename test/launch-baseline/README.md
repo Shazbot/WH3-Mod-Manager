@@ -286,6 +286,11 @@ byte-identical to the Electron baseline. The overwrite pack had a different
 whole-file hash and entry order. The pack diff reported all three logical
 entries identical and no pack metadata changes.
 
+The synthetic Mixer fixture removed two unused factions, launched the fake game,
+and reused the cached startpos on the repeat. Full-payload validation passed
+for the generated option pack. The extracted 3,520-byte startpos matched both
+the cached ESF and the pinned Electron golden byte for byte.
+
 The exit-code run needed a fresh fixture and a short wait after the WebView
 endpoint appeared so the renderer could finish mounting. These cases compare
 launch behavior and final artifacts. Event timing varies with the fake game's
