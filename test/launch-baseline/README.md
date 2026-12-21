@@ -291,6 +291,13 @@ and reused the cached startpos on the repeat. Full-payload validation passed
 for the generated option pack. The extracted 3,520-byte startpos matched both
 the cached ESF and the pinned Electron golden byte for byte.
 
+Two Tauri native-patch traces used private copies of the release executable and
+the verified inert helper. In the successful simulation the helper reported
+`activated`, received the release signal and reported `released`. The app
+removed the helper run files. In the unconfirmed-termination simulation the app
+showed a warning and kept the staged pack and helper run files, as in the
+Electron baseline. The helper only wrote protocol files in these runs.
+
 The exit-code run needed a fresh fixture and a short wait after the WebView
 endpoint appeared so the renderer could finish mounting. These cases compare
 launch behavior and final artifacts. Event timing varies with the fake game's
