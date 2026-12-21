@@ -787,6 +787,6 @@ export type WorkshopVisualCheckStateResult_Serialize = {
 	state: WorkshopVisualCheckState_Serialize,
 };
 
-export type WorkshopVisualCheckState_Deserialize = { state: "idle" } | { state: "running"; mod_name: string; mod_path: string; stage?: string | null; item?: string | null; fraction: number | null } | { state: "done"; report: VisualCheckReport_Deserialize } | { state: "failed"; mod_name: string; mod_path: string; code: string; message: string };
+export type WorkshopVisualCheckState_Deserialize = { state: "idle" } | { state: "running"; modName: string; modPath: string; stage?: string | null; item?: string | null; fraction: number | null } | { state: "done"; report: VisualCheckReport_Deserialize } | { state: "failed"; modName: string; modPath: string; code: string; message: string };
 
-export type WorkshopVisualCheckState_Serialize = { state: "idle" } | { state: "running"; mod_name: string; mod_path: string; stage?: string; item?: string; fraction: number | null } | { state: "done"; report: VisualCheckReport_Serialize } | { state: "failed"; mod_name: string; mod_path: string; code: string; message: string };
+export type WorkshopVisualCheckState_Serialize = { state: "idle" } | { state: "running"; modName: string; modPath: string; stage?: string; item?: string; fraction: number | null } | { state: "done"; report: VisualCheckReport_Serialize } | { state: "failed"; modName: string; modPath: string; code: string; message: string };

@@ -118,7 +118,9 @@ pub enum WorkshopVisualCheckResult {
 pub enum WorkshopVisualCheckState {
     Idle,
     Running {
+        #[serde(rename = "modName")]
         mod_name: String,
+        #[serde(rename = "modPath")]
         mod_path: String,
         #[serde(skip_serializing_if = "Option::is_none")]
         stage: Option<String>,
@@ -128,7 +130,9 @@ pub enum WorkshopVisualCheckState {
     },
     Done { report: Box<VisualCheckReport> },
     Failed {
+        #[serde(rename = "modName")]
         mod_name: String,
+        #[serde(rename = "modPath")]
         mod_path: String,
         code: String,
         message: String,
@@ -774,6 +778,22 @@ pub(crate) fn commands() -> Vec<Command> {
 mod tests {
     use super::super::optimizer::scripted_fake::{ScriptedHostRunner, ScriptedHostStep};
     use super::*;
+
+    #[test]
+    fn visual_check_state_keeps_renderer_field_names() {
+        let state = WorkshopVisualCheckState::Running {
+            mod_name: "test.pack".into(),
+            mod_path: "mods/test.pack".into(),
+            stage: None,
+            item: None,
+            fraction: 0.0,
+        };
+        let payload = serde_json::to_value(state).unwrap();
+        assert_eq!(payload["modName"], "test.pack");
+        assert_eq!(payload["modPath"], "mods/test.pack");
+        assert!(payload.get("mod_name").is_none());
+        assert!(payload.get("mod_path").is_none());
+    }
 
     #[tokio::test]
     async fn cancel_idle_visual_check_keeps_state_idle() {

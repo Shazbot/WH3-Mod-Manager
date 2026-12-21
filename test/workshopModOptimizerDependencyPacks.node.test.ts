@@ -45,4 +45,11 @@ describe("dependencyRelatedMods", () => {
     const result = dependencyRelatedMods(source, [mod("z.PACK"), mod("m.pack", { dependencyPacks: ["a.PACK"] })]);
     expect(result.map((item) => item.name)).toEqual(["z.PACK", "m.pack"]);
   });
+  it("deduplicates equivalent Windows paths without merging remote and local roots", () => {
+    const source = mod("a.pack", { dependencyPacks: ["b.pack"] });
+    const first = mod("b.pack", { path: "//server/share/b.pack" });
+    const duplicate = mod("b.pack", { path: "//SERVER/share//B.PACK" });
+    const local = mod("b.pack", { path: "/server/share/b.pack" });
+    expect(dependencyRelatedMods(source, [first, duplicate, local])).toEqual([first, local]);
+  });
 });

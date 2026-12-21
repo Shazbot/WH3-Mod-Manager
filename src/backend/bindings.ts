@@ -493,11 +493,6 @@ export type AppFlowPackArgs = {
 	requestJson: string,
 };
 
-export type WorkshopStagingCleanupArgs = {
-	enabled: boolean,
-	gamePath: string | null,
-};
-
 export type AppFolderArgs = {
 	game: string | null,
 	path: string,
@@ -6381,6 +6376,11 @@ export type WorkshopOptimizerSnapshot = {
 	records: OptimizerModRecord[],
 };
 
+export type WorkshopStagingCleanupArgs = {
+	enabled: boolean,
+	gamePath: string | null,
+};
+
 /**  Byte progress from a streamed Workshop staging copy. The request id scopes both event delivery and cancellation. */
 export type WorkshopStagingCopyProgress = {
 	requestId: string | null,
@@ -6402,6 +6402,13 @@ export type WorkshopSubscriptionSeconds = {
 	workshopId: string,
 	/**  Finite seconds; TypeScript multiplies by 1000 to preserve JS overflow behavior. */
 	subscribedSeconds: number | null,
+};
+
+export type WorkshopVisualCheckFailureArgs = {
+	modName: string,
+	modPath: string,
+	code: string,
+	message: string,
 };
 
 export type WorkshopVisualCheckProgress = {
@@ -6431,10 +6438,20 @@ export type WorkshopVisualCheckRunArgs = {
 	parentPid: number | null,
 };
 
-export type WorkshopVisualCheckState = { state: "idle" } | { state: "running"; modName: string; modPath: string; stage?: string | null; item?: string | null; fraction: number } | { state: "done"; report: VisualCheckReport } | { state: "failed"; modName: string; modPath: string; code: string; message: string };
-export type WorkshopVisualCheckStartResult = { success: boolean; code?: string | null };
-export type WorkshopVisualCheckStateResult = { state: WorkshopVisualCheckState };
-export type WorkshopVisualCheckFailureArgs = { modName: string; modPath: string; code: string; message: string };
+export type WorkshopVisualCheckStartResult = {
+	success: boolean,
+	code?: string | null,
+};
+
+export type WorkshopVisualCheckState = { state: "idle" } | { state: "running"; modName: string; modPath: string; stage?: string | null; item?: string | null; fraction: number | null } | { state: "done"; report: VisualCheckReport } | { state: "failed"; modName: string; modPath: string; code: string; message: string };
+
+export type WorkshopVisualCheckStateEvent = {
+	state: WorkshopVisualCheckState,
+};
+
+export type WorkshopVisualCheckStateResult = {
+	state: WorkshopVisualCheckState,
+};
 
 export type WriteCopyPackArgs = {
 	sourcePathUnits: number[],
@@ -6555,6 +6572,7 @@ export const COMMAND_NAMES = [
   "app_cancel_workshop_staging",
   "app_changes_since",
   "app_check_compatibility",
+  "app_check_workshop_staging_cleanup",
   "app_close_watchers",
   "app_compare_files",
   "app_compress_pack",
@@ -6643,6 +6661,7 @@ export const COMMAND_NAMES = [
   "app_sync_features_for_modders",
   "app_sync_modders_prefix",
   "app_sync_tree_display_modes",
+  "app_terminate_game",
   "app_test_boot",
   "app_update_custom_mod_sources",
   "app_validate_custom_mod_folders",
@@ -6854,6 +6873,7 @@ export const COMMAND_NAMES = [
   "watch_start",
   "workshop_optimizer_background_cancel",
   "workshop_optimizer_background_context",
+  "workshop_optimizer_background_disable",
   "workshop_optimizer_background_game_running",
   "workshop_optimizer_background_launch_active",
   "workshop_optimizer_background_mark_stale",
@@ -6886,8 +6906,8 @@ export const COMMAND_NAMES = [
   "workshop_staging_stage",
   "workshop_visual_check_cancel",
   "workshop_visual_check_run",
-  "workshop_visual_check_start",
   "workshop_visual_check_set_failure",
+  "workshop_visual_check_start",
   "workshop_visual_check_state",
 ] as const;
 
@@ -7000,11 +7020,11 @@ export interface Commands {
   appSetSkillsViewOptions(args: AppJsonArgs, requestId?: string): Promise<null>;
   appSkipWorkshopOptimization(args: AppFlowPackArgs, requestId?: string): Promise<null>;
   appStartGame(args: AppFlowPackArgs, requestId?: string): Promise<string>;
-  appTerminateGame(args: AppNoArgs, requestId?: string): Promise<null>;
   appSteamAppsFolder(args: AppGameArgs, requestId?: string): Promise<string | null>;
   appSyncFeaturesForModders(args: AppEnabledArgs, requestId?: string): Promise<null>;
   appSyncModdersPrefix(args: AppPrefixArgs, requestId?: string): Promise<null>;
   appSyncTreeDisplayModes(args: AppTreeModesArgs, requestId?: string): Promise<null>;
+  appTerminateGame(args: AppNoArgs, requestId?: string): Promise<null>;
   appTestBoot(args: AppTestBootArgs, requestId?: string): Promise<string>;
   appUpdateCustomModSources(args: AppJsonArgs, requestId?: string): Promise<string>;
   appValidateCustomModFolders(args: AppValidateFoldersArgs, requestId?: string): Promise<string | null>;
@@ -7211,6 +7231,7 @@ export interface Commands {
   watchStart(args: WatchStartArgs, requestId?: string): Promise<WatchStartResult>;
   workshopOptimizerBackgroundCancel(args: null, requestId?: string): Promise<null>;
   workshopOptimizerBackgroundContext(args: ContextArgs, requestId?: string): Promise<null>;
+  workshopOptimizerBackgroundDisable(args: null, requestId?: string): Promise<null>;
   workshopOptimizerBackgroundGameRunning(args: FlagArgs, requestId?: string): Promise<null>;
   workshopOptimizerBackgroundLaunchActive(args: FlagArgs, requestId?: string): Promise<null>;
   workshopOptimizerBackgroundMarkStale(args: null, requestId?: string): Promise<null>;
@@ -7241,11 +7262,11 @@ export interface Commands {
   workshopStagingCleanupRoot(args: PathArgs, requestId?: string): Promise<boolean>;
   workshopStagingFolderInfo(args: PathArgs, requestId?: string): Promise<FolderInfo>;
   workshopStagingStage(args: StageArgs, requestId?: string): Promise<StageReply>;
-  workshopVisualCheckRun(args: WorkshopVisualCheckRunArgs, requestId?: string): Promise<WorkshopVisualCheckResult>;
-  workshopVisualCheckStart(args: WorkshopVisualCheckRunArgs, requestId?: string): Promise<WorkshopVisualCheckStartResult>;
   workshopVisualCheckCancel(args: null, requestId?: string): Promise<null>;
-  workshopVisualCheckState(args: null, requestId?: string): Promise<WorkshopVisualCheckStateResult>;
+  workshopVisualCheckRun(args: WorkshopVisualCheckRunArgs, requestId?: string): Promise<WorkshopVisualCheckResult>;
   workshopVisualCheckSetFailure(args: WorkshopVisualCheckFailureArgs, requestId?: string): Promise<null>;
+  workshopVisualCheckStart(args: WorkshopVisualCheckRunArgs, requestId?: string): Promise<WorkshopVisualCheckStartResult>;
+  workshopVisualCheckState(args: null, requestId?: string): Promise<WorkshopVisualCheckStateResult>;
 }
 
 export const createCommands = (transport: CommandTransport): Commands => ({
@@ -7443,8 +7464,6 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_skip_workshop_optimization", JSON.stringify(args), requestId)) as null,
   appStartGame: async (args, requestId) =>
     JSON.parse(await transport("app_start_game", JSON.stringify(args), requestId)) as string,
-  appTerminateGame: async (args, requestId) =>
-    JSON.parse(await transport("app_terminate_game", JSON.stringify(args), requestId)) as null,
   appSteamAppsFolder: async (args, requestId) =>
     JSON.parse(await transport("app_steam_apps_folder", JSON.stringify(args), requestId)) as string | null,
   appSyncFeaturesForModders: async (args, requestId) =>
@@ -7453,6 +7472,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_sync_modders_prefix", JSON.stringify(args), requestId)) as null,
   appSyncTreeDisplayModes: async (args, requestId) =>
     JSON.parse(await transport("app_sync_tree_display_modes", JSON.stringify(args), requestId)) as null,
+  appTerminateGame: async (args, requestId) =>
+    JSON.parse(await transport("app_terminate_game", JSON.stringify(args), requestId)) as null,
   appTestBoot: async (args, requestId) =>
     JSON.parse(await transport("app_test_boot", JSON.stringify(args), requestId)) as string,
   appUpdateCustomModSources: async (args, requestId) =>
@@ -7865,6 +7886,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("workshop_optimizer_background_cancel", JSON.stringify(args), requestId)) as null,
   workshopOptimizerBackgroundContext: async (args, requestId) =>
     JSON.parse(await transport("workshop_optimizer_background_context", JSON.stringify(args), requestId)) as null,
+  workshopOptimizerBackgroundDisable: async (args, requestId) =>
+    JSON.parse(await transport("workshop_optimizer_background_disable", JSON.stringify(args), requestId)) as null,
   workshopOptimizerBackgroundGameRunning: async (args, requestId) =>
     JSON.parse(await transport("workshop_optimizer_background_game_running", JSON.stringify(args), requestId)) as null,
   workshopOptimizerBackgroundLaunchActive: async (args, requestId) =>
@@ -7925,16 +7948,16 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("workshop_staging_folder_info", JSON.stringify(args), requestId)) as FolderInfo,
   workshopStagingStage: async (args, requestId) =>
     JSON.parse(await transport("workshop_staging_stage", JSON.stringify(args), requestId)) as StageReply,
-  workshopVisualCheckRun: async (args, requestId) =>
-    JSON.parse(await transport("workshop_visual_check_run", JSON.stringify(args), requestId)) as WorkshopVisualCheckResult,
-  workshopVisualCheckStart: async (args, requestId) =>
-    JSON.parse(await transport("workshop_visual_check_start", JSON.stringify(args), requestId)) as WorkshopVisualCheckStartResult,
   workshopVisualCheckCancel: async (args, requestId) =>
     JSON.parse(await transport("workshop_visual_check_cancel", JSON.stringify(args), requestId)) as null,
-  workshopVisualCheckState: async (args, requestId) =>
-    JSON.parse(await transport("workshop_visual_check_state", JSON.stringify(args), requestId)) as WorkshopVisualCheckStateResult,
+  workshopVisualCheckRun: async (args, requestId) =>
+    JSON.parse(await transport("workshop_visual_check_run", JSON.stringify(args), requestId)) as WorkshopVisualCheckResult,
   workshopVisualCheckSetFailure: async (args, requestId) =>
     JSON.parse(await transport("workshop_visual_check_set_failure", JSON.stringify(args), requestId)) as null,
+  workshopVisualCheckStart: async (args, requestId) =>
+    JSON.parse(await transport("workshop_visual_check_start", JSON.stringify(args), requestId)) as WorkshopVisualCheckStartResult,
+  workshopVisualCheckState: async (args, requestId) =>
+    JSON.parse(await transport("workshop_visual_check_state", JSON.stringify(args), requestId)) as WorkshopVisualCheckStateResult,
 });
 
 export interface BufferCommands {
@@ -8003,6 +8026,7 @@ export const EVENT_NAMES = [
   "vanilla_db_cache_build_progress",
   "vanilla_pack_files_cache_progress",
   "vanilla_pack_index_build_progress",
+  "visual_asset_check_state",
   "watch_error",
   "watch_events",
   "watch_ready",
@@ -8013,7 +8037,6 @@ export const EVENT_NAMES = [
   "workshop_staging_copy_progress",
   "workshop_staging_progress",
   "workshop_visual_check_progress",
-  "visual_asset_check_state",
 ] as const;
 
 export interface BackendEvents {
@@ -8041,6 +8064,7 @@ export interface BackendEvents {
   vanilla_db_cache_build_progress: VanillaDbCacheBuildProgress;
   vanilla_pack_files_cache_progress: VanillaPackFilesCacheProgress;
   vanilla_pack_index_build_progress: VanillaPackIndexBuildProgress;
+  visual_asset_check_state: WorkshopVisualCheckStateEvent;
   watch_error: WatchError;
   watch_events: WatchEvents;
   watch_ready: WatchReady;
@@ -8051,5 +8075,4 @@ export interface BackendEvents {
   workshop_staging_copy_progress: WorkshopStagingCopyProgress;
   workshop_staging_progress: WorkshopStagingProgressEvent;
   workshop_visual_check_progress: WorkshopVisualCheckProgress;
-  visual_asset_check_state: WorkshopVisualCheckStateResult;
 }

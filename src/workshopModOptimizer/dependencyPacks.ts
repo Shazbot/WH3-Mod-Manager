@@ -1,4 +1,4 @@
-import * as nodePath from "node:path";
+import { normalizePackFilePathKey } from "../utility/packFilePathUtils";
 
 /** What the dependency rules read of a mod; `Mod` satisfies it. */
 export interface DependencyAwareMod {
@@ -11,7 +11,10 @@ export interface DependencyAwareMod {
   dependencyPacks?: string[];
 }
 
-const comparablePath = (path: string) => nodePath.win32.normalize(path).toLowerCase();
+const comparablePath = (path: string) => {
+  const root = path.match(/^[\\/]+/)?.[0].length ?? 0;
+  return "\\".repeat(Math.min(root, 2)) + normalizePackFilePathKey(path);
+};
 
 /**
  * The mods that have a declared dependency edge with `source`, in either direction (the source requires
