@@ -62,7 +62,6 @@ let hooks: Hooks | undefined;
 let currentPayload: BackgroundModsPayload | undefined;
 let latestPayload: BackgroundModsPayload | undefined;
 let lastStatus: BackgroundStatus | undefined;
-let sessionReplyQueue: Promise<void> = Promise.resolve();
 let contextQueue: Promise<void> = Promise.resolve();
 let contextRevision = 0;
 let hostResolutionWarningSent = false;
@@ -153,44 +152,6 @@ const parseEvent = <T>(json: string): T | undefined => {
   }
 };
 
-const cancelAfterSessionFailure = async () => {
-  try {
-    await commands().workshopOptimizerBackgroundCancel(null);
-  } catch {
-    /* The addon may already have stopped the pass. */
-  }
-};
-
-const handleSessionInput = (requestId: string) => {
-  let input: {
-    wvfcGeneration: number | null;
-    game: string;
-    userDataUnits: number[];
-  };
-  try {
-    input = {
-      wvfcGeneration: vanillaCacheGeneration.capture(),
-      game: appData.currentGame,
-      userDataUnits: toUtf16Units(app.getPath("userData")),
-    };
-  } catch (error) {
-    console.warn("Could not provide live optimizer session inputs:", error);
-    void cancelAfterSessionFailure();
-    return;
-  }
-  sessionReplyQueue = sessionReplyQueue.then(async () => {
-    try {
-      await commands().workshopOptimizerBackgroundSessionInput({
-        requestId,
-        input,
-      });
-    } catch (error) {
-      console.warn("Could not provide live optimizer session inputs:", error);
-      await cancelAfterSessionFailure();
-    }
-  });
-};
-
 const installEventListener = () => {
   if (unsubscribe) return;
   unsubscribe = subscribeBackendEvents((name, json) => {
@@ -200,13 +161,6 @@ const installEventListener = () => {
         lastStatus = event;
         hooks?.sendStatus(event);
       }
-      return;
-    }
-    if (name === "workshop_optimizer_background_session_input_requested") {
-      const event = parseEvent<{ requestId: string }>(json);
-      if (event && typeof event.requestId === "string")
-        handleSessionInput(event.requestId);
-      else void cancelAfterSessionFailure();
       return;
     }
     if (name === "workshop_optimizer_log") {

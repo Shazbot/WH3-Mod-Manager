@@ -1,13 +1,13 @@
-//! Visual asset check orchestration (S20-1b). The IPC state machine and its 100 ms throttle remain in TypeScript.
+//! Visual asset check orchestration and runtime state (T6b2). Electron keeps only renderer IPC and report dialogs.
 use std::fs;
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 use whmm_core::json::{Json, JsonObject};
 
 use crate::asset_host_run::HostEvent;
-use crate::backend::CommandContext;
+use crate::backend::{CancelToken, CommandContext};
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::events::BackendEvent;
@@ -111,6 +111,85 @@ pub enum WorkshopVisualCheckResult {
     Done { report: Box<VisualCheckReport> },
     Failed { code: String, message: String },
     Canceled,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum WorkshopVisualCheckState {
+    Idle,
+    Running {
+        mod_name: String,
+        mod_path: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        stage: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        item: Option<String>,
+        fraction: f64,
+    },
+    Done { report: Box<VisualCheckReport> },
+    Failed {
+        mod_name: String,
+        mod_path: String,
+        code: String,
+        message: String,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkshopVisualCheckStartResult {
+    pub success: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkshopVisualCheckStateResult {
+    pub state: WorkshopVisualCheckState,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkshopVisualCheckFailureArgs {
+    pub mod_name: String,
+    pub mod_path: String,
+    pub code: String,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkshopVisualCheckStateEvent {
+    state: WorkshopVisualCheckState,
+}
+impl BackendEvent for WorkshopVisualCheckStateEvent {
+    const NAME: &'static str = "visual_asset_check_state";
+}
+
+#[derive(Default)]
+struct VisualCheckRuntime {
+    state: WorkshopVisualCheckState,
+    token: Option<CancelToken>,
+    last_progress_event: Option<std::time::Instant>,
+}
+impl Default for WorkshopVisualCheckState {
+    fn default() -> Self { Self::Idle }
+}
+
+static RUNTIME: OnceLock<Mutex<VisualCheckRuntime>> = OnceLock::new();
+fn runtime() -> &'static Mutex<VisualCheckRuntime> {
+    RUNTIME.get_or_init(|| Mutex::new(VisualCheckRuntime::default()))
+}
+
+fn publish_state(ctx: &CommandContext, state: WorkshopVisualCheckState) {
+    if let Ok(mut runtime) = runtime().lock() {
+        runtime.state = state.clone();
+        if !matches!(state, WorkshopVisualCheckState::Running { .. }) {
+            runtime.token = None;
+        }
+    }
+    ctx.emit(&WorkshopVisualCheckStateEvent { state });
 }
 
 fn path(units: &[u16]) -> Result<PathBuf, CommandError> {
@@ -226,7 +305,134 @@ pub async fn workshop_visual_check_run(
     ctx: CommandContext,
     args: WorkshopVisualCheckRunArgs,
 ) -> Result<WorkshopVisualCheckResult, CommandError> {
+    let args = resolve_app_context(&ctx, args);
     run_visual_check(&ctx, &args, &ProcessHostRunner, None, current_time_ms).await
+}
+
+#[specta::specta]
+pub async fn workshop_visual_check_start(
+    ctx: CommandContext,
+    args: WorkshopVisualCheckRunArgs,
+) -> Result<WorkshopVisualCheckStartResult, CommandError> {
+    let token = CancelToken::new();
+    {
+        let mut state = runtime().lock().map_err(|_| CommandError::internal("visual-check state is unavailable"))?;
+        if matches!(state.state, WorkshopVisualCheckState::Running { .. }) {
+            return Ok(WorkshopVisualCheckStartResult { success: false, code: Some("BUSY".into()) });
+        }
+        state.state = WorkshopVisualCheckState::Running {
+            mod_name: args.mod_name.clone(),
+            mod_path: path(&args.mod_path_units)?.to_string_lossy().into_owned(),
+            stage: None,
+            item: None,
+            fraction: 0.0,
+        };
+        state.token = Some(token.clone());
+        state.last_progress_event = None;
+    }
+    let task_ctx = ctx.with_cancel_token(token);
+    publish_state(&ctx, WorkshopVisualCheckState::Running {
+        mod_name: args.mod_name.clone(),
+        mod_path: path(&args.mod_path_units)?.to_string_lossy().into_owned(),
+        stage: None,
+        item: None,
+        fraction: 0.0,
+    });
+    tokio::spawn(async move {
+        let mod_name = args.mod_name.clone();
+        let mod_path = path(&args.mod_path_units).map(|path| path.to_string_lossy().into_owned()).unwrap_or_default();
+        let result = workshop_visual_check_run(task_ctx.clone(), args).await;
+        let state = match result {
+            Ok(WorkshopVisualCheckResult::Done { report }) => WorkshopVisualCheckState::Done { report },
+            Ok(WorkshopVisualCheckResult::Failed { code, message }) => WorkshopVisualCheckState::Failed { mod_name, mod_path, code, message },
+            Ok(WorkshopVisualCheckResult::Canceled) => WorkshopVisualCheckState::Idle,
+            Err(error) if error.code == crate::error::CANCELLED => WorkshopVisualCheckState::Idle,
+            Err(error) => WorkshopVisualCheckState::Failed { mod_name, mod_path, code: "HOST_FAILED".into(), message: error.message },
+        };
+        publish_state(&task_ctx, state);
+    });
+    Ok(WorkshopVisualCheckStartResult { success: true, code: None })
+}
+
+#[specta::specta]
+pub async fn workshop_visual_check_cancel(
+    ctx: CommandContext,
+    _args: (),
+) -> Result<(), CommandError> {
+    let token = runtime().lock().ok().and_then(|state| state.token.clone());
+    if let Some(token) = token {
+        token.cancel();
+    } else {
+        publish_state(&ctx, WorkshopVisualCheckState::Idle);
+    }
+    Ok(())
+}
+
+#[specta::specta]
+pub async fn workshop_visual_check_state(
+    _ctx: CommandContext,
+    _args: (),
+) -> Result<WorkshopVisualCheckStateResult, CommandError> {
+    let state = runtime().lock().map_err(|_| CommandError::internal("visual-check state is unavailable"))?.state.clone();
+    Ok(WorkshopVisualCheckStateResult { state })
+}
+
+#[specta::specta]
+pub async fn workshop_visual_check_set_failure(
+    ctx: CommandContext,
+    args: WorkshopVisualCheckFailureArgs,
+) -> Result<(), CommandError> {
+    publish_state(&ctx, WorkshopVisualCheckState::Failed {
+        mod_name: args.mod_name,
+        mod_path: args.mod_path,
+        code: args.code,
+        message: args.message,
+    });
+    Ok(())
+}
+
+/// Resource and game identity values belong to AppState. Keep the mod selection in the request, but do not let an
+/// Electron adapter supply stale paths or cache generations for a visual-check session.
+fn resolve_app_context(ctx: &CommandContext, mut args: WorkshopVisualCheckRunArgs) -> WorkshopVisualCheckRunArgs {
+    let backend = ctx.backend();
+    let app = &backend.shared.app;
+    let game = app.current_game();
+    let fields = app.fields_snapshot();
+    let facts = app.facts();
+    let user_data = facts.as_ref().map(|facts| facts.user_data_dir.as_str()).unwrap_or_default();
+    let exe_dir = facts.as_ref().map(|facts| facts.exe_dir.as_str()).unwrap_or_default();
+    if let Some(game_paths) = fields.get("gamesToGameFolderPaths").and_then(|games| games.get(&game)) {
+        if let Some(path) = game_paths.get("dataFolder").and_then(whmm_core::json::Json::as_str) {
+            args.data_folder_units = path.encode_utf16().collect();
+        }
+    }
+    args.game = game.clone();
+    args.user_data_units = user_data.encode_utf16().collect();
+    if let Some(host) = crate::app::launch_resources::asset_host(None, exe_dir) {
+        args.host_exe_units = host.to_string_lossy().encode_utf16().collect();
+    }
+    if let Some(facts) = facts.as_ref() {
+        if let Some(schema_file) = crate::app::games::schema_file_name(&game) {
+            let schema_path = std::path::Path::new(&facts.schema_dir).join(schema_file);
+            args.schema_path_units = Some(schema_path.to_string_lossy().encode_utf16().collect());
+        }
+    }
+    if let Some(names) = fields.get("allVanillaPackNames").and_then(whmm_core::json::Json::as_arr) {
+        args.vanilla_pack_names = names.iter().filter_map(whmm_core::json::Json::as_str).map(str::to_owned).collect();
+    }
+    let cache_path = std::path::Path::new(user_data).join("vanilla-pack-files-cache.bin");
+    args.vanilla_file_index_path_units = Some(cache_path.to_string_lossy().encode_utf16().collect());
+    args.wvfc_generation = std::fs::metadata(cache_path)
+        .and_then(|metadata| metadata.modified())
+        .ok()
+        .and_then(|modified| modified.duration_since(std::time::UNIX_EPOCH).ok())
+        .map_or(0, |duration| duration.as_nanos().min(u128::from(u64::MAX)) as u64);
+    args.parent_pid = Some(std::process::id());
+    let checks = std::path::Path::new(user_data).join("visual-asset-checks");
+    args.reports_dir_units = checks.join("reports").to_string_lossy().encode_utf16().collect();
+    args.temp_dir_units = checks.join("tmp").to_string_lossy().encode_utf16().collect();
+    args.host_cache_dir_units = checks.join("host-cache").to_string_lossy().encode_utf16().collect();
+    args
 }
 
 fn current_time_ms() -> f64 {
@@ -394,6 +600,9 @@ async fn run_visual_check(
     let tracker = HostProgressTracker::new(Some(super::host_lines::CHECK_STAGE_SECONDS));
     let progress_callback = Box::new({
         let mut tracker = tracker;
+        let progress_context = progress_context.clone();
+        let progress_mod_name = args.mod_name.clone();
+        let progress_mod_path = path(&args.mod_path_units).map(|path| path.to_string_lossy().into_owned()).unwrap_or_default();
         move |progress: &super::host_lines::HostProgressLine| {
             let fraction = tracker.update(&progress.stage, progress.current, progress.total);
             if let Some(request_id) = progress_context.request_id() {
@@ -403,6 +612,26 @@ async fn run_visual_check(
                     item: progress.item.clone(),
                     fraction,
                 });
+            }
+            let mut emit_state = false;
+            if let Ok(mut runtime) = runtime().lock() {
+                if matches!(runtime.state, WorkshopVisualCheckState::Running { .. }) {
+                    runtime.state = WorkshopVisualCheckState::Running {
+                        mod_name: progress_mod_name.clone(),
+                        mod_path: progress_mod_path.clone(),
+                        stage: Some(progress.stage.clone()),
+                        item: progress.item.clone(),
+                        fraction,
+                    };
+                    let now = std::time::Instant::now();
+                    emit_state = runtime.last_progress_event.is_none_or(|last| now.duration_since(last) >= std::time::Duration::from_millis(100));
+                    if emit_state { runtime.last_progress_event = Some(now); }
+                }
+            }
+            if emit_state {
+                if let Ok(runtime) = runtime().lock() {
+                    progress_context.emit(&WorkshopVisualCheckStateEvent { state: runtime.state.clone() });
+                }
             }
         }
     });
@@ -532,13 +761,27 @@ async fn run_visual_check(
 }
 
 pub(crate) fn commands() -> Vec<Command> {
-    collect_commands![workshop_visual_check_run]
+    collect_commands![
+        workshop_visual_check_run,
+        workshop_visual_check_start,
+        workshop_visual_check_cancel,
+        workshop_visual_check_state,
+        workshop_visual_check_set_failure
+    ]
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::optimizer::scripted_fake::{ScriptedHostRunner, ScriptedHostStep};
     use super::*;
+
+    #[tokio::test]
+    async fn cancel_idle_visual_check_keeps_state_idle() {
+        let ctx = CommandContext::for_test();
+        workshop_visual_check_cancel(ctx.clone(), ()).await.unwrap();
+        let state = workshop_visual_check_state(ctx, ()).await.unwrap();
+        assert!(matches!(state.state, WorkshopVisualCheckState::Idle));
+    }
     use crate::vanilla_pack_files_store::{
         VanillaPackFilesCacheEnsureResult, VanillaPackFilesCacheSkipped,
     };

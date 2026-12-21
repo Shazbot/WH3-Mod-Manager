@@ -53,7 +53,7 @@ pub(crate) const WORKSHOP_OPTIMIZER_HOST_OPTIONS: [(&str, bool); 14] = [
 /// `WorkshopOptimizerOptions` (the saved optimizer options, `options.ts`).
 #[derive(Clone, Debug, PartialEq, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct WorkshopOptimizerOptions {
+pub struct WorkshopOptimizerOptions {
     pub merge_compatible_meshes: bool,
     pub share_atlases_across_vmds: bool,
     pub optimize_geometry: bool,

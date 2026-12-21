@@ -4076,21 +4076,6 @@ export type SelectionResult = {
 	folderReasons: ([string, string])[],
 };
 
-export type SessionInput = {
-	wvfcGeneration: number | null,
-	game: string,
-	userDataUnits: number[],
-};
-
-export type SessionInputArgs = {
-	requestId: string,
-	input: SessionInput,
-};
-
-export type SessionInputRequested = {
-	requestId: string,
-};
-
 export type SetRow = {
 	key: string,
 	nodeCount: number,
@@ -6446,6 +6431,11 @@ export type WorkshopVisualCheckRunArgs = {
 	parentPid: number | null,
 };
 
+export type WorkshopVisualCheckState = { state: "idle" } | { state: "running"; modName: string; modPath: string; stage?: string | null; item?: string | null; fraction: number } | { state: "done"; report: VisualCheckReport } | { state: "failed"; modName: string; modPath: string; code: string; message: string };
+export type WorkshopVisualCheckStartResult = { success: boolean; code?: string | null };
+export type WorkshopVisualCheckStateResult = { state: WorkshopVisualCheckState };
+export type WorkshopVisualCheckFailureArgs = { modName: string; modPath: string; code: string; message: string };
+
 export type WriteCopyPackArgs = {
 	sourcePathUnits: number[],
 	targetPathUnits: number[],
@@ -6868,7 +6858,6 @@ export const COMMAND_NAMES = [
   "workshop_optimizer_background_launch_active",
   "workshop_optimizer_background_mark_stale",
   "workshop_optimizer_background_run_now",
-  "workshop_optimizer_background_session_input",
   "workshop_optimizer_background_staging_active",
   "workshop_optimizer_background_staging_completed",
   "workshop_optimizer_background_status",
@@ -6895,7 +6884,11 @@ export const COMMAND_NAMES = [
   "workshop_staging_cleanup_root",
   "workshop_staging_folder_info",
   "workshop_staging_stage",
+  "workshop_visual_check_cancel",
   "workshop_visual_check_run",
+  "workshop_visual_check_start",
+  "workshop_visual_check_set_failure",
+  "workshop_visual_check_state",
 ] as const;
 
 /** The commands that take and return buffers: call them through `commandWithBuffers` only. */
@@ -7222,7 +7215,6 @@ export interface Commands {
   workshopOptimizerBackgroundLaunchActive(args: FlagArgs, requestId?: string): Promise<null>;
   workshopOptimizerBackgroundMarkStale(args: null, requestId?: string): Promise<null>;
   workshopOptimizerBackgroundRunNow(args: RunArgs, requestId?: string): Promise<RunResult>;
-  workshopOptimizerBackgroundSessionInput(args: SessionInputArgs, requestId?: string): Promise<boolean>;
   workshopOptimizerBackgroundStagingActive(args: FlagArgs, requestId?: string): Promise<null>;
   workshopOptimizerBackgroundStagingCompleted(args: StagingCompletedArgs, requestId?: string): Promise<null>;
   workshopOptimizerBackgroundStatus(args: null, requestId?: string): Promise<StatusResult>;
@@ -7250,6 +7242,10 @@ export interface Commands {
   workshopStagingFolderInfo(args: PathArgs, requestId?: string): Promise<FolderInfo>;
   workshopStagingStage(args: StageArgs, requestId?: string): Promise<StageReply>;
   workshopVisualCheckRun(args: WorkshopVisualCheckRunArgs, requestId?: string): Promise<WorkshopVisualCheckResult>;
+  workshopVisualCheckStart(args: WorkshopVisualCheckRunArgs, requestId?: string): Promise<WorkshopVisualCheckStartResult>;
+  workshopVisualCheckCancel(args: null, requestId?: string): Promise<null>;
+  workshopVisualCheckState(args: null, requestId?: string): Promise<WorkshopVisualCheckStateResult>;
+  workshopVisualCheckSetFailure(args: WorkshopVisualCheckFailureArgs, requestId?: string): Promise<null>;
 }
 
 export const createCommands = (transport: CommandTransport): Commands => ({
@@ -7877,8 +7873,6 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("workshop_optimizer_background_mark_stale", JSON.stringify(args), requestId)) as null,
   workshopOptimizerBackgroundRunNow: async (args, requestId) =>
     JSON.parse(await transport("workshop_optimizer_background_run_now", JSON.stringify(args), requestId)) as RunResult,
-  workshopOptimizerBackgroundSessionInput: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_background_session_input", JSON.stringify(args), requestId)) as boolean,
   workshopOptimizerBackgroundStagingActive: async (args, requestId) =>
     JSON.parse(await transport("workshop_optimizer_background_staging_active", JSON.stringify(args), requestId)) as null,
   workshopOptimizerBackgroundStagingCompleted: async (args, requestId) =>
@@ -7933,6 +7927,14 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("workshop_staging_stage", JSON.stringify(args), requestId)) as StageReply,
   workshopVisualCheckRun: async (args, requestId) =>
     JSON.parse(await transport("workshop_visual_check_run", JSON.stringify(args), requestId)) as WorkshopVisualCheckResult,
+  workshopVisualCheckStart: async (args, requestId) =>
+    JSON.parse(await transport("workshop_visual_check_start", JSON.stringify(args), requestId)) as WorkshopVisualCheckStartResult,
+  workshopVisualCheckCancel: async (args, requestId) =>
+    JSON.parse(await transport("workshop_visual_check_cancel", JSON.stringify(args), requestId)) as null,
+  workshopVisualCheckState: async (args, requestId) =>
+    JSON.parse(await transport("workshop_visual_check_state", JSON.stringify(args), requestId)) as WorkshopVisualCheckStateResult,
+  workshopVisualCheckSetFailure: async (args, requestId) =>
+    JSON.parse(await transport("workshop_visual_check_set_failure", JSON.stringify(args), requestId)) as null,
 });
 
 export interface BufferCommands {
@@ -8004,7 +8006,6 @@ export const EVENT_NAMES = [
   "watch_error",
   "watch_events",
   "watch_ready",
-  "workshop_optimizer_background_session_input_requested",
   "workshop_optimizer_background_status",
   "workshop_optimizer_log",
   "workshop_optimizer_progress",
@@ -8012,6 +8013,7 @@ export const EVENT_NAMES = [
   "workshop_staging_copy_progress",
   "workshop_staging_progress",
   "workshop_visual_check_progress",
+  "visual_asset_check_state",
 ] as const;
 
 export interface BackendEvents {
@@ -8042,7 +8044,6 @@ export interface BackendEvents {
   watch_error: WatchError;
   watch_events: WatchEvents;
   watch_ready: WatchReady;
-  workshop_optimizer_background_session_input_requested: SessionInputRequested;
   workshop_optimizer_background_status: BackgroundStatus;
   workshop_optimizer_log: OptimizerLog;
   workshop_optimizer_progress: WorkshopOptimizerProgress;
@@ -8050,4 +8051,5 @@ export interface BackendEvents {
   workshop_staging_copy_progress: WorkshopStagingCopyProgress;
   workshop_staging_progress: WorkshopStagingProgressEvent;
   workshop_visual_check_progress: WorkshopVisualCheckProgress;
+  visual_asset_check_state: WorkshopVisualCheckStateResult;
 }

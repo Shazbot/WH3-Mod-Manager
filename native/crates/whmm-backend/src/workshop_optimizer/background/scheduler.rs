@@ -28,7 +28,6 @@ impl BackendEvent for BackgroundStatus {
 #[derive(Default)]
 pub struct Scheduler {
     inner: Mutex<State>,
-    pub(super) session_input: super::session_input::SessionInputExchange,
 }
 #[derive(Default)]
 struct State {
@@ -309,10 +308,78 @@ pub async fn workshop_optimizer_background_context(
     ctx: CommandContext,
     args: ContextArgs,
 ) -> Result<(), CommandError> {
+    let app = &ctx.backend().shared.app;
+    let fields = app.fields_snapshot();
+    let game = app.current_game();
+    let facts = app.facts();
+    let user_data = facts.as_ref().map(|facts| facts.user_data_dir.as_str()).unwrap_or_default();
+    let exe_dir = facts.as_ref().map(|facts| facts.exe_dir.as_str()).unwrap_or_default();
+    let folders = fields
+        .get("gamesToGameFolderPaths")
+        .and_then(|all| all.get(&game));
+    let game_folder = folders
+        .and_then(|folders| folders.get("gamePath"))
+        .and_then(whmm_core::json::Json::as_str)
+        .unwrap_or_default();
+    let data_folder = folders
+        .and_then(|folders| folders.get("dataFolder"))
+        .and_then(whmm_core::json::Json::as_str)
+        .unwrap_or_default();
+    let vanilla_names = fields
+        .get("allVanillaPackNames")
+        .and_then(whmm_core::json::Json::as_arr)
+        .into_iter()
+        .flatten()
+        .filter_map(whmm_core::json::Json::as_str)
+        .map(str::to_owned)
+        .collect();
+    let data_pack_names = fields
+        .get("allMods")
+        .and_then(whmm_core::json::Json::as_arr)
+        .into_iter()
+        .flatten()
+        .filter(|mod_| matches!(mod_.get("isInData"), Some(whmm_core::json::Json::Bool(true))))
+        .filter_map(|mod_| mod_.get("name").and_then(whmm_core::json::Json::as_str))
+        .map(|name| name.to_lowercase())
+        .collect();
+    let enabled_mods = fields
+        .get("enabledMods")
+        .map(whmm_core::json::Json::to_json_string)
+        .and_then(|json| serde_json::from_str::<Vec<super::selection::SelectionMod>>(&json).ok())
+        .unwrap_or_default();
+
+    let mut open_args = args.open_args;
+    open_args.game_folder_units = game_folder.encode_utf16().collect();
+    open_args.data_folder_units = data_folder.encode_utf16().collect();
+    open_args.user_data_units = user_data.encode_utf16().collect();
+    open_args.game = game.clone();
+    open_args.vanilla_pack_names = vanilla_names;
+    open_args.parent_pid = Some(std::process::id());
+    open_args.low_priority = true;
+    open_args.wvfc_generation = super::session_input::SessionInput::from_backend(ctx.backend())?.wvfc_generation;
+    open_args.load_order = enabled_mods
+        .into_iter()
+        .map(|mod_| crate::workshop_optimizer::optimizer::OptimizerLoadOrderItem {
+            name: mod_.name,
+            path_units: mod_.path.encode_utf16().collect(),
+            workshop_id: mod_.workshop_id,
+            req_mod_id_to_name: mod_.req_mod_id_to_name,
+            dependency_packs: mod_.dependency_packs,
+        })
+        .collect();
+    if let Some(host) = crate::app::launch_resources::asset_host(None, exe_dir) {
+        open_args.host_exe_units = host.to_string_lossy().encode_utf16().collect();
+    }
+    if let Some(schema_dir) = facts.as_ref().map(|facts| &facts.schema_dir) {
+        if let Some(schema_file) = crate::app::games::schema_file_name(&game) {
+            let schema_path = std::path::Path::new(schema_dir).join(schema_file);
+            open_args.schema_path_units = Some(schema_path.to_string_lossy().encode_utf16().collect());
+        }
+    }
     ctx.backend()
         .shared
         .workshop_optimizer_background
-        .set_context(Some(args.open_args), args.data_pack_names);
+        .set_context(Some(open_args), data_pack_names);
     if ctx
         .backend()
         .shared
@@ -334,10 +401,18 @@ pub async fn workshop_optimizer_background_context(
 #[specta::specta]
 pub async fn workshop_optimizer_background_update(
     ctx: CommandContext,
-    args: UpdateArgs,
+    _args: UpdateArgs,
 ) -> Result<(), CommandError> {
     let s = &ctx.backend().shared.workshop_optimizer_background;
-    s.update(args.mods);
+    let state_mods = ctx
+        .backend()
+        .shared
+        .app
+        .fields_snapshot()
+        .get("enabledMods")
+        .map(whmm_core::json::Json::to_json_string)
+        .and_then(|json| serde_json::from_str::<Vec<super::selection::SelectionMod>>(&json).ok());
+    s.update(state_mods);
     publish(
         &ctx,
         BackgroundStatus {

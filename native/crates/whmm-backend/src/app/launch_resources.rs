@@ -60,7 +60,7 @@ fn repository_root() -> PathBuf {
 /// `resolveWh3AssetHostExecutablePath`: the explicit path, `WH3_ASSET_HOST_PATH`, the bundled
 /// `resources/WH3AssetHost/WH3AssetHost.exe`, then the development copies (`tools/WH3AssetHost` of the repository and the
 /// asset editor's build output beside it).
-pub(super) fn asset_host(explicit: Option<&Path>, exe_dir: &str) -> Option<PathBuf> {
+pub(crate) fn asset_host(explicit: Option<&Path>, exe_dir: &str) -> Option<PathBuf> {
     const HOST: &str = "WH3AssetHost.exe";
     let mut candidates: Vec<PathBuf> = Vec::new();
     candidates.extend(explicit.map(Path::to_path_buf));

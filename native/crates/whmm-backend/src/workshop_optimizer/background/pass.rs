@@ -109,7 +109,7 @@ pub async fn run(ctx: &CommandContext, foreground: bool) -> Result<bool, Command
         cache_root_units: open.cache_root_units.clone(),
     };
     let candidates = stat_candidates(ctx, &mods)?;
-    let live = scheduler.session_input.request(ctx).await?;
+    let live = super::session_input::SessionInput::from_backend(ctx.backend())?;
     open.wvfc_generation = live.wvfc_generation;
     open.game = live.game;
     open.user_data_units = live.user_data_units;
@@ -534,47 +534,14 @@ fn jobs_empty(total: u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        backend::Shared,
-        events::EventSink,
-        workshop_optimizer::{
-            background::selection::SelectionMod, optimizer::WorkshopOptimizerOpenArgs,
-        },
+    use crate::workshop_optimizer::{
+        background::selection::SelectionMod,
+        optimizer::WorkshopOptimizerOpenArgs,
     };
     struct TempTree(std::path::PathBuf);
     impl Drop for TempTree {
         fn drop(&mut self) {
             let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
-    use std::sync::{Arc, Mutex};
-    struct SessionInputSink(Mutex<Option<std::sync::Weak<Shared>>>);
-    impl EventSink for SessionInputSink {
-        fn emit(&self, name: &str, payload_json: String) {
-            if name != "workshop_optimizer_background_session_input_requested" {
-                return;
-            }
-            let Some(shared) = self
-                .0
-                .lock()
-                .unwrap()
-                .as_ref()
-                .and_then(std::sync::Weak::upgrade)
-            else {
-                return;
-            };
-            let backend = crate::Backend { shared };
-            let request: serde_json::Value = serde_json::from_str(&payload_json).unwrap();
-            let args = serde_json::json!({"requestId":request["requestId"],"input":{"wvfcGeneration":1,"game":"wh3","userDataUnits":[]}});
-            tokio::spawn(async move {
-                let _ = backend
-                    .call(
-                        "workshop_optimizer_background_session_input",
-                        &args.to_string(),
-                        None,
-                    )
-                    .await;
-            });
         }
     }
     #[tokio::test]
@@ -594,9 +561,7 @@ mod tests {
         }
         let pack = workshop.join("plain.pack");
         std::fs::write(&pack, b"not an optimizer input").unwrap();
-        let sink = Arc::new(SessionInputSink(Mutex::new(None)));
-        let ctx = CommandContext::for_test_with_sink(sink.clone());
-        *sink.0.lock().unwrap() = Some(std::sync::Arc::downgrade(&ctx.backend().shared));
+        let ctx = CommandContext::for_test();
         let units =
             |path: &std::path::Path| path.to_string_lossy().encode_utf16().collect::<Vec<_>>();
         let scheduler = &ctx.backend().shared.workshop_optimizer_background;

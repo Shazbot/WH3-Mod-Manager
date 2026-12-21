@@ -2,8 +2,8 @@ pub(crate) mod housekeeping;
 pub(crate) mod log_format;
 pub(crate) mod pass;
 pub(crate) mod report;
-pub(crate) mod scheduler;
-pub(crate) mod selection;
+pub mod scheduler;
+pub mod selection;
 pub(crate) mod session_input;
 pub(crate) mod store;
 
@@ -13,6 +13,5 @@ pub(crate) fn commands() -> Vec<Command> {
     commands.extend(selection::commands());
     commands.extend(report::commands());
     commands.extend(store::commands());
-    commands.extend(session_input::commands());
     commands
 }

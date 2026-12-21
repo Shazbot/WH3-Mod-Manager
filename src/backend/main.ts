@@ -51,10 +51,10 @@ export const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "steam_download_wait_update",
   "workshop_optimizer_progress",
   "workshop_optimizer_background_status",
-  "workshop_optimizer_background_session_input_requested",
   "workshop_optimizer_log",
   "workshop_optimizer_run_report",
   "workshop_visual_check_progress",
+  "visual_asset_check_state",
   "mixer_startpos_progress",
   // The versioned AppState delta for the appData mirror (src/appStateMirror.ts).
   "app_state_delta",

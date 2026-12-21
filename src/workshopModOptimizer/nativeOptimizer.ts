@@ -423,3 +423,31 @@ export const runNativeVisualAssetCheck = async (
   }
   finally { unsubscribe(); }
 };
+
+/** Starts the Rust-owned visual-check state machine; completion and progress arrive on backend events. */
+export const startNativeVisualAssetCheck = async (
+  mod: { name: string; path: string },
+  options: {
+    dataFolder: string; hostExecutablePath?: string; dependencyPackPaths?: string[];
+    reportsDirectory: string; tempDirectory: string; hostCacheDirectory: string;
+    commands?: Commands; nativeAvailable?: boolean; vanillaFileIndexPath?: string; userDataPath?: string;
+    game?: string; vanillaPackNames?: string[]; wvfcGeneration?: number | null;
+  },
+) => {
+  let hostExe: string;
+  try { hostExe = options.hostExecutablePath ?? resolveWh3AssetHostExecutablePath(); }
+  catch { hostExe = ""; }
+  if (!(options.nativeAvailable ?? isNativeAvailable())) return { success: false, code: "HOST_MISSING" };
+  if (!hostExe) return { success: false, code: "HOST_MISSING" };
+  const vanillaFileIndexPath = options.vanillaFileIndexPath ?? getVanillaPackFilesCachePath();
+  if (!vanillaFileIndexPath) return { success: false, code: "INDEX_FAILED" };
+  const schema = nodePath.join(__dirname, "../schema/schema_wh3.json.zst");
+  return request((commands, id) => commands.workshopVisualCheckStart({
+    hostExeUnits: units(hostExe), dataFolderUnits: units(options.dataFolder), schemaPathUnits: fs.existsSync(schema) ? units(schema) : null,
+    userDataUnits: units(options.userDataPath ?? app.getPath("userData")), vanillaFileIndexPathUnits: units(vanillaFileIndexPath),
+    reportsDirUnits: units(options.reportsDirectory), tempDirUnits: units(options.tempDirectory), hostCacheDirUnits: units(options.hostCacheDirectory),
+    game: options.game ?? appData.currentGame, vanillaPackNames: options.vanillaPackNames ?? [...appData.allVanillaPackNames],
+    wvfcGeneration: options.wvfcGeneration ?? vanillaCacheGeneration.capture(),
+    modName: mod.name, modPathUnits: units(mod.path), dependencyPackPathsUnits: (options.dependencyPackPaths ?? []).map(units), parentPid: process.pid,
+  }, id), undefined, `workshop-visual-check-${randomUUID()}`, undefined, options.commands);
+};

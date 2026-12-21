@@ -33,9 +33,6 @@ const state = vi.hoisted(() => ({
     workshopOptimizerBackgroundRunNow: vi.fn(async (_args: unknown) => ({
       result: "ran",
     })),
-    workshopOptimizerBackgroundSessionInput: vi.fn(
-      async (_args: unknown) => true,
-    ),
     workshopOptimizerBackgroundCancel: vi.fn(async (_args: unknown) => null),
   },
 }));
@@ -99,7 +96,7 @@ beforeEach(() => {
 });
 
 describe("Rust optimizer Electron adapter", () => {
-  it("uses live session inputs and forwards status, report, and warning events", async () => {
+  it("forwards status, report, and warning events", async () => {
     const {
       getOptimizerBackground,
       initOptimizerBackground,
@@ -124,23 +121,6 @@ describe("Rust optimizer Electron adapter", () => {
     expect(
       state.commands.workshopOptimizerBackgroundRunNow,
     ).toHaveBeenCalledWith({ foreground: true });
-
-    state.generation = 19;
-    emit("workshop_optimizer_background_session_input_requested", {
-      requestId: "session-19",
-    });
-    await vi.waitFor(() => {
-      expect(
-        state.commands.workshopOptimizerBackgroundSessionInput,
-      ).toHaveBeenCalledWith({
-        requestId: "session-19",
-        input: {
-          wvfcGeneration: 19,
-          game: "wh3",
-          userDataUnits: units(state.userData),
-        },
-      });
-    });
 
     const status = {
       state: "running",

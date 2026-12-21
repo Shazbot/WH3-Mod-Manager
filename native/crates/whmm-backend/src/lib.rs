@@ -71,7 +71,7 @@ mod vanilla_pack_files_store;
 mod visuals;
 pub(crate) mod visuals_session;
 mod watch;
-mod workshop_optimizer;
+pub mod workshop_optimizer;
 mod workshop_staging;
 
 pub use backend::{Backend, CancelToken, CommandContext};

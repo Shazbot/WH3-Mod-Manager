@@ -3,13 +3,13 @@
 //! `test/helpers/legacyOptimizer/`, and the S20-0 goldens in `test/fixtures/workshopOptimizer/` are the contract.
 #![allow(dead_code)]
 
-pub(crate) mod background;
+pub mod background;
 pub(crate) mod cache;
-pub(crate) mod host_lines;
+pub mod host_lines;
 pub(crate) mod inspect;
 pub(crate) mod key;
-pub(crate) mod optimizer;
-pub(crate) mod visual_check;
+pub mod optimizer;
+pub mod visual_check;
 
 #[cfg(test)]
 mod tests;

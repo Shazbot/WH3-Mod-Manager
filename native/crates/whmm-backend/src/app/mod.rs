@@ -1304,6 +1304,138 @@ impl AppApi<'_> {
         self.state().facts().map(|facts| facts.user_data_dir)
     }
 
+    // ---- Workshop optimizer and visual check runtime (T6b2) ----------------------------------------------------------
+
+    pub async fn workshop_optimizer_background_context(
+        &self,
+        args: crate::workshop_optimizer::background::scheduler::ContextArgs,
+    ) -> Result<(), CommandError> {
+        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_context(
+            self.backend.standalone_context(), args,
+        ).await
+    }
+
+    pub async fn workshop_optimizer_background_update(
+        &self,
+        args: crate::workshop_optimizer::background::scheduler::UpdateArgs,
+    ) -> Result<(), CommandError> {
+        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_update(
+            self.backend.standalone_context(), args,
+        ).await
+    }
+
+    pub async fn workshop_optimizer_background_game_running(
+        &self,
+        args: crate::workshop_optimizer::background::scheduler::FlagArgs,
+    ) -> Result<(), CommandError> {
+        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_game_running(
+            self.backend.standalone_context(), args,
+        ).await
+    }
+
+    pub async fn workshop_optimizer_background_launch_active(
+        &self,
+        args: crate::workshop_optimizer::background::scheduler::FlagArgs,
+    ) -> Result<(), CommandError> {
+        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_launch_active(
+            self.backend.standalone_context(), args,
+        ).await
+    }
+
+    pub async fn workshop_optimizer_background_staging_active(
+        &self,
+        args: crate::workshop_optimizer::background::scheduler::FlagArgs,
+    ) -> Result<(), CommandError> {
+        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_staging_active(
+            self.backend.standalone_context(), args,
+        ).await
+    }
+
+    pub async fn workshop_optimizer_background_staging_completed(
+        &self,
+        args: crate::workshop_optimizer::background::scheduler::StagingCompletedArgs,
+    ) -> Result<(), CommandError> {
+        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_staging_completed(
+            self.backend.standalone_context(), args,
+        ).await
+    }
+
+    pub async fn workshop_optimizer_background_run_now(
+        &self,
+        args: crate::workshop_optimizer::background::scheduler::RunArgs,
+    ) -> Result<crate::workshop_optimizer::background::scheduler::RunResult, CommandError> {
+        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_run_now(
+            self.backend.standalone_context(), args,
+        ).await
+    }
+
+    pub async fn workshop_optimizer_background_cancel(&self) -> Result<(), CommandError> {
+        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_cancel(
+            self.backend.standalone_context(), (),
+        ).await
+    }
+
+    pub async fn workshop_optimizer_background_stop(&self) -> Result<(), CommandError> {
+        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_stop(
+            self.backend.standalone_context(), (),
+        ).await
+    }
+
+    pub async fn workshop_optimizer_background_mark_stale(&self) -> Result<(), CommandError> {
+        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_mark_stale(
+            self.backend.standalone_context(), (),
+        ).await
+    }
+
+    pub async fn workshop_optimizer_background_status(
+        &self,
+    ) -> Result<crate::workshop_optimizer::background::scheduler::StatusResult, CommandError> {
+        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_status(
+            self.backend.standalone_context(), (),
+        ).await
+    }
+
+    pub async fn workshop_visual_check_run(
+        &self,
+        args: crate::workshop_optimizer::visual_check::WorkshopVisualCheckRunArgs,
+    ) -> Result<crate::workshop_optimizer::visual_check::WorkshopVisualCheckResult, CommandError> {
+        crate::workshop_optimizer::visual_check::workshop_visual_check_run(
+            self.backend.standalone_context(), args,
+        ).await
+    }
+
+    pub async fn workshop_visual_check_start(
+        &self,
+        args: crate::workshop_optimizer::visual_check::WorkshopVisualCheckRunArgs,
+    ) -> Result<crate::workshop_optimizer::visual_check::WorkshopVisualCheckStartResult, CommandError> {
+        crate::workshop_optimizer::visual_check::workshop_visual_check_start(
+            self.backend.standalone_context(), args,
+        ).await
+    }
+
+    pub async fn workshop_visual_check_cancel(&self) -> Result<(), CommandError> {
+        crate::workshop_optimizer::visual_check::workshop_visual_check_cancel(
+            self.backend.standalone_context(), (),
+        ).await
+    }
+
+    pub async fn workshop_visual_check_state(
+        &self,
+    ) -> Result<crate::workshop_optimizer::visual_check::WorkshopVisualCheckStateResult, CommandError> {
+        crate::workshop_optimizer::visual_check::workshop_visual_check_state(
+            self.backend.standalone_context(), (),
+        ).await
+    }
+
+    pub async fn workshop_visual_check_set_failure(
+        &self,
+        args: crate::workshop_optimizer::visual_check::WorkshopVisualCheckFailureArgs,
+    ) -> Result<(), CommandError> {
+        crate::workshop_optimizer::visual_check::workshop_visual_check_set_failure(
+            self.backend.standalone_context(), args,
+        ).await
+    }
+
     /// Serves the control pipe or socket until `shutdown` resolves (Tauri; Electron runs the `app_control_serve` command).
     /// `packaged` is the shell's `app.isPackaged`. Resolves with whether the endpoint was bound.
     pub async fn app_control_serve(

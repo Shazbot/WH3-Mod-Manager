@@ -720,6 +720,10 @@ impl AppState {
         })
     }
 
+    pub(crate) fn fields_snapshot(&self) -> JsonObject {
+        self.lock().fields.clone()
+    }
+
     pub(crate) fn game_priority_enabled(&self) -> bool {
         self.read(|inner| matches!(inner.fields.get("isChangingGameProcessPriority"), Some(Json::Bool(true))))
     }

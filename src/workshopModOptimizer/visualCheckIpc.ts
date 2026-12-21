@@ -3,6 +3,7 @@ import * as nodePath from "node:path";
 import { createHash } from "node:crypto";
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { openPathNative, showItemInFolderNative } from "../backend/shellOpen";
+import { createMainCommands, subscribeBackendEvents } from "../backend/main";
 
 import appData from "../appData";
 import { getVanillaPackFilesCachePath } from "../vanillaPackFilesCache";
@@ -10,7 +11,7 @@ import { resolveWh3AssetHostExecutablePath } from "../wh3AssetHostSetup";
 import { dependencyRelatedMods } from "./dependencyPacks";
 import { sortByNameAndLoadOrder } from "../modSortingHelpers";
 import { getNativeUnavailableReason, isWorkshopOptimizerNativeAvailable } from "./runtime";
-import { runNativeVisualAssetCheck } from "./nativeOptimizer";
+import { startNativeVisualAssetCheck } from "./nativeOptimizer";
 import type { VisualAssetCheckState, VisualCheckEnabledMod, VisualCheckFailureCode, VisualCheckMod, VisualCheckReport } from "./visualCheckTypes";
 
 export type { VisualAssetCheckState, VisualCheckEnabledMod, VisualCheckFailureCode, VisualCheckFinding, VisualCheckMod, VisualCheckReport } from "./visualCheckTypes";
@@ -42,20 +43,46 @@ const dependencyPacksOf = (mod: VisualCheckMod, enabledMods: VisualCheckEnabledM
 };
 
 let current: VisualAssetCheckState = { state: "idle" };
-let controller: AbortController | undefined;
 
 export const registerVisualAssetCheckIpc = (mainWindow: BrowserWindow) => {
   const publish = (next: VisualAssetCheckState) => {
     current = next;
     if (!mainWindow.isDestroyed()) mainWindow.webContents.send("visualAssetCheckState", next);
+    if (next.state === "failed") {
+      void createMainCommands().workshopVisualCheckSetFailure({
+        modName: next.modName,
+        modPath: next.modPath,
+        code: next.code,
+        message: next.message,
+      }).catch(() => undefined);
+    }
   };
 
-  ipcMain.handle("getVisualAssetCheckState", () => current);
+  const unsubscribe = subscribeBackendEvents((name, payload) => {
+    if (name !== "visual_asset_check_state") return;
+    try {
+      const event = JSON.parse(payload) as { state: VisualAssetCheckState };
+      current = event.state;
+      if (!mainWindow.isDestroyed()) mainWindow.webContents.send("visualAssetCheckState", current);
+    } catch { /* ignore malformed backend state */ }
+  });
+
+  ipcMain.handle("getVisualAssetCheckState", async () => {
+    try {
+      const state = (await createMainCommands().workshopVisualCheckState(null)).state as VisualAssetCheckState;
+      if (!(current.state === "failed" && state.state === "idle")) current = state;
+    }
+    catch { /* keep the last local failure if the backend is unavailable */ }
+    return current;
+  });
 
   ipcMain.handle(
     "startVisualAssetCheck",
     async (_event, requested: VisualCheckMod, enabledMods?: VisualCheckEnabledMod[]) => {
-      if (controller) return { success: false, code: "BUSY" as const };
+      try {
+        const state = (await createMainCommands().workshopVisualCheckState(null)).state as VisualAssetCheckState;
+        if (state.state === "running") return { success: false, code: "BUSY" as const };
+      } catch { /* start reports the backend error below */ }
       if (!requested || typeof requested.name !== "string" || !isPackPath(requested.path)) {
         return { success: false, code: "NOT_A_PACK" as const };
       }
@@ -93,56 +120,38 @@ export const registerVisualAssetCheckIpc = (mainWindow: BrowserWindow) => {
       }
       const directories = getVisualCheckDirectories(app.getPath("userData"));
 
-      const run = new AbortController();
-      controller = run;
-      publish({ state: "running", modName: mod.name, modPath: mod.path, fraction: 0 });
-      let lastPublished = 0;
-      // Runs in the background of this handler: the renderer follows it through the pushed state.
-      void runNativeVisualAssetCheck(mod, {
-        dataFolder,
-        hostExecutablePath,
-        reportsDirectory: directories.reports,
-        tempDirectory: directories.temp,
-        hostCacheDirectory: directories.hostCache,
-        signal: run.signal,
-        dependencyPackPaths: dependencyPacksOf(mod, enabledMods),
-        onProgress: (progress) => {
-          const now = Date.now();
-          if (now - lastPublished < 100) return;
-          lastPublished = now;
-          publish({
-            state: "running",
-            modName: mod.name,
-            modPath: mod.path,
-            stage: progress.stage,
-            item: progress.item,
-            fraction: progress.fraction,
-          });
-        },
-      })
-        .then((outcome) => {
-          if (outcome.status === "done") publish({ state: "done", report: outcome.report as VisualCheckReport });
-          else if (outcome.status === "failed") {
-            publish({
-              state: "failed",
-              modName: mod.name,
-              modPath: mod.path,
-              code: outcome.code as VisualCheckFailureCode,
-              message: outcome.message,
-            });
-          } else publish({ state: "idle" });
-        })
-        .finally(() => {
-          if (controller === run) controller = undefined;
+      let result: Awaited<ReturnType<typeof startNativeVisualAssetCheck>>;
+      try {
+        result = await startNativeVisualAssetCheck(mod, {
+          dataFolder,
+          hostExecutablePath,
+          reportsDirectory: directories.reports,
+          tempDirectory: directories.temp,
+          hostCacheDirectory: directories.hostCache,
+          dependencyPackPaths: dependencyPacksOf(mod, enabledMods),
         });
-      return { success: true };
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        publish({ state: "failed", modName: mod.name, modPath: mod.path, code: "HOST_FAILED", message });
+        return { success: false, code: "HOST_FAILED" as const };
+      }
+      if (result.success) {
+        current = { state: "running", modName: mod.name, modPath: mod.path, fraction: 0 };
+        return { success: true };
+      }
+      if (result.code === "BUSY") return { success: false, code: "BUSY" as const };
+      const message = result.code === "INDEX_FAILED"
+        ? "The vanilla pack index could not be prepared."
+        : "The native backend or WH3AssetHost.exe is not available.";
+      const code: VisualCheckFailureCode = result.code === "INDEX_FAILED" ? "INDEX_FAILED" : "HOST_MISSING";
+      publish({ state: "failed", modName: mod.name, modPath: mod.path, code, message });
+      return { success: false, code };
     },
   );
 
   // Cancels a running check; for a finished one it just returns the dialog to idle.
   ipcMain.on("cancelVisualAssetCheck", () => {
-    if (controller) controller.abort();
-    else publish({ state: "idle" });
+    void createMainCommands().workshopVisualCheckCancel(null).catch(() => publish({ state: "idle" }));
   });
 
   const reportPathOf = (): string | undefined => {
@@ -188,4 +197,6 @@ export const registerVisualAssetCheckIpc = (mainWindow: BrowserWindow) => {
       if (requestingWindow && !requestingWindow.isDestroyed()) requestingWindow.focus();
     }
   });
+
+  return () => unsubscribe();
 };
