@@ -7,13 +7,16 @@ import { afterAll, describe, expect, it } from "vitest";
 import { packagedAppExecutable } from "../src/automation/appControl";
 
 const require = createRequire(import.meta.url);
-const { manifest, checkManifest, appVersion, checkReleaseExe, preflight } = require("../scripts/package-tauri.cjs") as {
-  manifest: () => string[];
-  checkManifest: (expected: string[], entries: { name: string; size: number }[]) => string[];
-  appVersion: (root?: string) => string;
-  checkReleaseExe: (bytes: Buffer) => void;
-  preflight: () => void;
-};
+const { manifest, checkManifest, appVersion, checkReleaseExe, checkSignature, preflight, WEBVIEW2 } =
+  require("../scripts/package-tauri.cjs") as {
+    manifest: () => string[];
+    checkManifest: (expected: string[], entries: { name: string; size: number }[]) => string[];
+    appVersion: (root?: string) => string;
+    checkReleaseExe: (bytes: Buffer) => void;
+    checkSignature: (file: string, publisher?: string) => string;
+    preflight: () => void;
+    WEBVIEW2: { file: string };
+  };
 const { launcherConfigureArguments } = require("../scripts/package-cli.cjs") as {
   launcherConfigureArguments: (options: object) => string[];
 };
@@ -89,6 +92,23 @@ describe("Tauri package manifest", () => {
     // Every file the development staging copies is part of the release.
     for (const file of runtimeFiles("win32", "x64")) expect(manifest()).toContain(file.target);
   });
+
+  it("ships the WebView2 bootstrapper where the app looks for it", async () => {
+    const source = await fs.readFile("native/crates/whmm-tauri/src/webview2.rs", "utf8");
+    expect(source).toContain(`pub const BOOTSTRAPPER: &str = "${WEBVIEW2.file}";`);
+    expect(manifest()).toContain(WEBVIEW2.file);
+  });
+
+  it.runIf(process.platform === "win32")(
+    "takes only files signed by the publisher",
+    () => {
+      const signed = path.join(process.env.SystemRoot ?? "C:\\Windows", "explorer.exe");
+      expect(checkSignature(signed, "Microsoft Windows")).toMatch(/\d+\./);
+      expect(() => checkSignature(signed)).toThrow("no valid signature of Microsoft Corporation");
+      expect(() => checkSignature(path.resolve("package.json"))).toThrow("no valid signature");
+    },
+    30_000,
+  );
 
   it("ships exactly the schema files the backend reads", async () => {
     const source = await fs.readFile("native/crates/whmm-backend/src/app/games.rs", "utf8");

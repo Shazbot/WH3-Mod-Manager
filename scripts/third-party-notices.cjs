@@ -58,6 +58,14 @@ const REVIEWED = {
     note: "onnxruntime.dll comes from the onnxruntime-node npm package, which has no licence file.",
     text: MIT_TEXT("Microsoft Corporation"),
   },
+  "other:Microsoft Edge WebView2 Bootstrapper": {
+    note: "resources/MicrosoftEdgeWebview2Setup.exe, installs the Microsoft Edge WebView2 Runtime the app needs.",
+    text:
+      "Copyright (c) Microsoft Corporation. Distributed unmodified. The Microsoft Edge WebView2 Runtime is licensed\n" +
+      "under Microsoft's terms: https://developer.microsoft.com/microsoft-edge/api/eula/webview2\n" +
+      "The Runtime includes Microsoft Defender SmartScreen, which collects information and sends it to Microsoft, see\n" +
+      "https://aka.ms/privacy",
+  },
   "crate:alloc-stdlib": sameTextAs("crate:alloc-no-stdlib"),
   "crate:clipboard-win": sameTextAs("crate:error-code"),
   "crate:full_moon": sameTextAs("crate:cssparser"),
@@ -230,6 +238,17 @@ function onnxRuntimeComponent() {
   return { kind: "other", name: "ONNX Runtime", version: pkg.version, licence: "MIT", texts: [] };
 }
 
+/** Shipped unmodified in `resources`; its licence asks for the SmartScreen notice (section 9). */
+function webview2Component() {
+  return {
+    kind: "other",
+    name: "Microsoft Edge WebView2 Bootstrapper",
+    version: "Evergreen",
+    licence: "Microsoft Software License Terms",
+    texts: [],
+  };
+}
+
 /** The notices file. Fails, naming them, for components without a licence text that are not reviewed. */
 function render(components, reviewed = REVIEWED) {
   const unique = new Map();
@@ -286,6 +305,7 @@ function thirdPartyNotices(inputs) {
     ...crateComponents(cargoMetadata()),
     ...npmComponents([...inputs, ...styles]),
     onnxRuntimeComponent(),
+    webview2Component(),
   ];
   const unusual = components
     .filter((component) => !isAllowed(component.licence))

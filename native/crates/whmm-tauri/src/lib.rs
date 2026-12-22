@@ -8,6 +8,8 @@ pub mod platform;
 pub mod sink;
 mod update;
 pub mod user_data;
+#[cfg(any(windows, test))]
+mod webview2;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -385,21 +387,28 @@ async fn asset_response(
     response.unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
 }
 
+/// The windows whose size, position and maximized state are kept (there is one of each).
+fn remembers_window_state(label: &str) -> bool {
+    [MAIN_WINDOW, commands::VIEWER_WINDOW, commands::SKILLS_WINDOW, commands::TECH_TREES_WINDOW].contains(&label)
+}
+
 /// Starts the app. Exits the process itself when the machine cannot run it (no WebView2).
 pub fn run() {
-    if !platform::webview2_installed() {
-        platform::fatal_message(
-            "WH3 Mod Manager",
-            "The Microsoft Edge WebView2 Runtime is not installed, and WH3 Mod Manager cannot start without it.\n\n\
-             Install it from https://developer.microsoft.com/microsoft-edge/webview2/ and start the app again.",
-        );
-        std::process::exit(1);
+    // Set for the one restart after a WebView2 installation; programs started from here must not inherit it.
+    #[cfg(windows)]
+    let webview2_retried = std::env::var_os(webview2::RETRIED_ENV).is_some();
+    #[cfg(windows)]
+    {
+        // SAFETY: nothing else runs yet that could read the environment.
+        unsafe { std::env::remove_var(webview2::RETRIED_ENV) };
+        let system = webview2::windows::Windows { before_restart: &|| () };
+        if let webview2::Outcome::Exit(code) = webview2::ensure_runtime(&system, webview2_retried) {
+            std::process::exit(code);
+        }
     }
     let builder = specta_builder();
     let mut window_state = tauri_plugin_window_state::Builder::default()
-        .with_filter(|label| {
-            [MAIN_WINDOW, commands::SKILLS_WINDOW, commands::TECH_TREES_WINDOW].contains(&label)
-        })
+        .with_filter(remembers_window_state)
         .with_state_flags(
             tauri_plugin_window_state::StateFlags::all()
                 - tauri_plugin_window_state::StateFlags::DECORATIONS,
@@ -570,7 +579,23 @@ pub fn run() {
             if let Some(icon) = app.default_window_icon() {
                 window = window.icon(icon.clone())?;
             }
-            window.build()?;
+            if let Err(error) = window.build() {
+                // Tauri panics on a failed setup, which shows nothing in a release build.
+                #[cfg(windows)]
+                if webview2::is_webview_error(&error) {
+                    let handle = app.handle().clone();
+                    // The new process would otherwise be taken for a second instance.
+                    let release = move || tauri_plugin_single_instance::destroy(&handle);
+                    let system = webview2::windows::Windows { before_restart: &release };
+                    if let webview2::Outcome::Exit(code) =
+                        webview2::window_failed(&system, &error.to_string(), webview2_retried)
+                    {
+                        std::process::exit(code);
+                    }
+                }
+                platform::fatal_message("WH3 Mod Manager", &format!("The application failed to start:\n\n{error}"));
+                std::process::exit(1);
+            }
             smoke.start_watchdog(app.handle().clone());
             Ok(())
         })
@@ -667,6 +692,19 @@ mod tests {
             assert_eq!(allowed_origin(path, origin), None, "{origin:?}");
         }
         assert_eq!(allowed_origin("/icon/1/a.png", Some("https://example.com")), Some("*"));
+    }
+
+    /// Every window of the app; the viewer was once left out.
+    #[test]
+    fn every_window_keeps_its_state() {
+        for label in [MAIN_WINDOW, commands::VIEWER_WINDOW, commands::SKILLS_WINDOW, commands::TECH_TREES_WINDOW] {
+            assert!(remembers_window_state(label), "{label}");
+        }
+        let capability = include_str!("../capabilities/main.json");
+        let windows: serde_json::Value = serde_json::from_str(capability).unwrap();
+        for label in windows["windows"].as_array().unwrap() {
+            assert!(remembers_window_state(label.as_str().unwrap()), "{label}");
+        }
     }
 
     #[test]

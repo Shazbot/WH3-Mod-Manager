@@ -24,6 +24,16 @@ const NODE = {
 };
 const nodeArchiveName = `node-v${NODE.version}-win-x64`;
 
+/**
+ * Microsoft's Evergreen WebView2 Bootstrapper (x86), which the app runs when the runtime is missing. Microsoft allows
+ * packaging it with an app. The link is permanent and the file behind it changes, so it is checked by signature.
+ */
+const WEBVIEW2 = {
+  url: "https://go.microsoft.com/fwlink/p/?LinkId=2124703",
+  file: "resources/MicrosoftEdgeWebview2Setup.exe",
+  publisher: "Microsoft Corporation",
+};
+
 const RELEASE_MARKER = "whmm-build-kind=release";
 const DEVELOPMENT_MARKER = "whmm-build-kind=development";
 const TEST_ENDPOINT_VARIABLE = "WHMM_UPDATE_TEST_RELEASE_URL";
@@ -36,6 +46,7 @@ const BUILT_FILES = [
   "LICENSE",
   "licenses/Node.js-LICENSE.txt",
   "licenses/THIRD-PARTY-NOTICES.txt",
+  WEBVIEW2.file,
   "resources/headless/cli/main.js",
   "resources/headless/mcp/server.js",
   "resources/headless/schema/schema_wh3.json.zst",
@@ -158,6 +169,59 @@ async function nodeArchive() {
   return archive;
 }
 
+/** Refuses a file without a valid Authenticode signature of `publisher`; returns its file version. */
+function checkSignature(file, publisher = WEBVIEW2.publisher) {
+  const script = [
+    "$f=$env:WHMM_SIGNATURE_OF",
+    "$s=Get-AuthenticodeSignature -LiteralPath $f",
+    "$n=if ($s.SignerCertificate) { $s.SignerCertificate.GetNameInfo('SimpleName', $false) }",
+    '"$($s.Status)|$n|$((Get-Item -LiteralPath $f).VersionInfo.FileVersion)"',
+  ].join("; ");
+  const env = { ...process.env, WHMM_SIGNATURE_OF: file };
+  // A PSModulePath of PowerShell 7 would keep Windows PowerShell from loading Get-AuthenticodeSignature.
+  for (const name of Object.keys(env)) if (name.toLowerCase() === "psmodulepath") delete env[name];
+  const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
+    encoding: "utf8",
+    windowsHide: true,
+    env,
+  });
+  if (result.status !== 0) fail(`could not check the signature of ${file}: ${result.stderr}`);
+  const [status, signer, version] = result.stdout.trim().split("|");
+  if (status !== "Valid" || signer !== publisher) {
+    fail(`${file} has no valid signature of ${publisher}: status ${status}, signer "${signer}"`);
+  }
+  return version;
+}
+
+/** The bootstrapper from the build cache, downloaded if it is not there or not Microsoft's; checked on every use. */
+async function webview2Bootstrapper() {
+  const cache = path.join(process.env.LOCALAPPDATA || os.tmpdir(), "whmm-build-cache", "webview2");
+  const cached = path.join(cache, path.basename(WEBVIEW2.file));
+  if (fs.existsSync(cached)) {
+    try {
+      checkSignature(cached);
+      return cached;
+    } catch (error) {
+      console.warn(`[package:tauri] discarding the cached bootstrapper: ${error.message}`);
+      fs.rmSync(cached);
+    }
+  }
+  console.log(`[package:tauri] downloading ${WEBVIEW2.url}`);
+  const response = await fetch(WEBVIEW2.url);
+  if (!response.ok) fail(`download of ${WEBVIEW2.url} failed with HTTP ${response.status}`);
+  fs.mkdirSync(cache, { recursive: true });
+  // Ends in ".exe": the signature check goes by the extension.
+  const temporary = path.join(cache, `${process.pid}.tmp.exe`);
+  fs.writeFileSync(temporary, Buffer.from(await response.arrayBuffer()));
+  try {
+    checkSignature(temporary);
+    fs.renameSync(temporary, cached);
+  } finally {
+    fs.rmSync(temporary, { force: true });
+  }
+  return cached;
+}
+
 const copy = (source, target) => {
   fs.mkdirSync(path.dirname(target), { recursive: true });
   fs.copyFileSync(source, target);
@@ -193,7 +257,10 @@ function checkStage(stage, version) {
 
   const { assertPeArchitecture } = require("./package-cli.cjs");
   for (const name of manifest()) {
-    if (/\.(exe|dll|node)$/i.test(name)) assertPeArchitecture(path.join(stage, name), 0x8664, name);
+    // The bootstrapper is Microsoft's 32-bit program, which installs the runtime of the machine's architecture.
+    if (/\.(exe|dll|node)$/i.test(name)) {
+      assertPeArchitecture(path.join(stage, name), name === WEBVIEW2.file ? 0x014c : 0x8664, name);
+    }
   }
 
   checkReleaseExe(fs.readFileSync(path.join(stage, "wh3mm.exe")));
@@ -257,6 +324,7 @@ async function main() {
   const version = appVersion();
   preflight();
   const archive = await nodeArchive();
+  const bootstrapper = await webview2Bootstrapper();
 
   runScript("typecheck-full.cjs");
   runScript("verify-wh3-asset-host.cjs");
@@ -293,6 +361,9 @@ async function main() {
       copy(path.join(root, file.source), path.join(stage, file.target));
     }
     for (const name of SCHEMA_FILES) copy(path.join(root, "schema", name), path.join(stage, "schema", name));
+    const staged = path.join(stage, WEBVIEW2.file);
+    copy(bootstrapper, staged);
+    console.log(`[package:tauri] WebView2 bootstrapper ${checkSignature(staged)}, SHA-256 ${sha256(staged)}`);
     copy(path.join(root, "LICENSE"), path.join(stage, "LICENSE"));
     const unpacked = path.join(work, "node");
     fs.mkdirSync(unpacked);
@@ -331,7 +402,17 @@ async function main() {
   }
 }
 
-module.exports = { manifest, checkManifest, appVersion, checkReleaseExe, preflight, verifyZip, NODE };
+module.exports = {
+  manifest,
+  checkManifest,
+  appVersion,
+  checkReleaseExe,
+  checkSignature,
+  preflight,
+  verifyZip,
+  NODE,
+  WEBVIEW2,
+};
 
 if (require.main === module) {
   main().catch((error) => {
