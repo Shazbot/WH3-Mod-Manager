@@ -3,42 +3,25 @@
 //! a tree save reads nothing from it and a changes save finds no set.
 use std::collections::{HashMap, HashSet};
 
-use serde::Deserialize;
 use whmm_core::json::Json;
 use whmm_features::skills::extract::SubtypeAndSet;
 
 use super::generated_tables::*;
 use crate::backend::CommandContext;
-use crate::collect_commands;
-use crate::error::CommandError;
-use crate::registry::Command;
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct SkillsSaveArgs {
-    /// The skills model to read; absent when the shell has none.
-    #[serde(default)]
-    #[specta(optional)]
-    pub signature: Option<String>,
-    /// `JSON.stringify` of the renderer's payload (`SaveSkillsPackPayload` / `SaveSkillsChangesPayload`): the key order
-    /// and the difference between absent and `null` matter.
-    pub data_json: String,
-    /// The clock, for the default table name (`Date.now()`).
-    pub now_ms: f64,
-}
 
 /// What a save reads of the model.
-struct ModelReads {
+pub(crate) struct ModelReads {
     /// `subtypeSets` of the payload's subtype (`None`: no model, or a subtype that is not a string).
-    sets: Option<Vec<String>>,
+    pub(crate) sets: Option<Vec<String>>,
     /// The campaign of the set at `subtypeIndex`, `""` when unknown.
-    campaign_key: String,
-    original_set: Option<SubtypeAndSet>,
-    used_node_keys: Vec<String>,
-    used_skill_keys: Vec<String>,
+    pub(crate) campaign_key: String,
+    pub(crate) original_set: Option<SubtypeAndSet>,
+    pub(crate) used_node_keys: Vec<String>,
+    pub(crate) used_skill_keys: Vec<String>,
 }
 
-fn read_model(ctx: &CommandContext, signature: Option<&str>, data: &Json) -> (ModelReads, bool) {
+/// The reads of the model `signature` names; also whether the backend had lost it (the save then goes on without).
+pub(crate) fn read_model(ctx: &CommandContext, signature: Option<&str>, data: &Json) -> (ModelReads, bool) {
     let mut out = ModelReads {
         sets: None,
         campaign_key: String::new(),
@@ -421,40 +404,37 @@ fn save_changes(ctx: &CommandContext, save: &SaveContext, data: &Json, model: Mo
 
 type Save = fn(&CommandContext, &SaveContext, &Json, ModelReads, f64) -> Result<SaveResult, String>;
 
-async fn run(ctx: CommandContext, args: SkillsSaveArgs, label: &'static str, save: Save) -> Result<SaveResult, CommandError> {
+/// `saveSkillsPack` / `saveSkillsChanges` against the model `signature` names (none: from nothing). `data_json` is
+/// `JSON.stringify` of the renderer's payload: the key order and the difference between absent and `null` matter;
+/// `now_ms` is the clock of the default table name. Also answers whether the backend had lost the model.
+pub(crate) async fn run(
+    ctx: CommandContext,
+    kind: SaveKind,
+    signature: Option<String>,
+    data_json: String,
+    now_ms: f64,
+) -> (SaveResult, bool) {
+    let (label, save): (&'static str, Save) = match kind {
+        SaveKind::Pack => ("skills pack", save_tree),
+        SaveKind::Changes => ("changes pack", save_changes),
+    };
     let backend = ctx.backend().clone();
-    backend
+    let done = backend
         .spawn_cpu(move || {
             let mut model_gone = false;
             let result = (|| {
                 let context = save_context(&ctx)?;
-                let data = Json::parse(&args.data_json).map_err(|error| error.to_string())?;
-                let (model, gone) = read_model(&ctx, args.signature.as_deref(), &data);
+                let data = Json::parse(&data_json).map_err(|error| error.to_string())?;
+                let (model, gone) = read_model(&ctx, signature.as_deref(), &data);
                 model_gone = gone;
-                save(&ctx, &context, &data, model, args.now_ms)
+                save(&ctx, &context, &data, model, now_ms)
             })();
-            let mut result = result.unwrap_or_else(|error: String| {
+            let result = result.unwrap_or_else(|error: String| {
                 log::error!("Failed to save {label}: {error}");
                 SaveResult::failed(error)
             });
-            result.model_gone = model_gone;
-            result
+            (result, model_gone)
         })
-        .await
-}
-
-/// A whole skill tree as a new node set.
-#[specta::specta]
-pub async fn skills_save_pack(ctx: CommandContext, args: SkillsSaveArgs) -> Result<SaveResult, CommandError> {
-    run(ctx, args, "skills pack", save_tree).await
-}
-
-/// The edits of an existing node set.
-#[specta::specta]
-pub async fn skills_save_changes(ctx: CommandContext, args: SkillsSaveArgs) -> Result<SaveResult, CommandError> {
-    run(ctx, args, "changes pack", save_changes).await
-}
-
-pub fn commands() -> Vec<Command> {
-    collect_commands![skills_save_pack, skills_save_changes]
+        .await;
+    done.unwrap_or_else(|error| (SaveResult::failed(error.message), false))
 }

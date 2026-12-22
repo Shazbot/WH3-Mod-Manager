@@ -6,7 +6,7 @@
 //! unconfirmed) only once the index is confirmed with a new number or 30 s have passed. A rebuild goes through the queue:
 //! callers with the same key share ONE build (and its failure), a different key waits for the one in flight, and the check is
 //! made again inside it against the request the caller captured. A failed rebuild keeps the old handle and moves its
-//! `tried_at` and `cooldown_until` on. The Skills and Technology handles stay TypeScript until T8 (`featureInputs.ts`).
+//! `tried_at` and `cooldown_until` on. The Skills and Technology handles (T8b) are on it too (`skills.rs`, `tech.rs`).
 use std::future::Future;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -128,6 +128,23 @@ impl<H: FeatureHandle> HandleHost<H> {
         if pending.as_ref().is_some_and(|request| request.epoch != epoch) {
             *pending = None;
         }
+    }
+
+    /// Drops the handle but lets a build under way publish its own (a save or a language change invalidates what is
+    /// there; unlike a game switch it does not fail the build behind it).
+    pub(crate) fn drop_current(&self) {
+        lock(&self.slot).current = None;
+    }
+
+    /// Whether no build holds the turn now.
+    #[cfg(test)]
+    pub(crate) fn try_turn(&self) -> bool {
+        self.turn.try_lock().is_ok()
+    }
+
+    /// The build turn: while it is held no build runs, so the model in the backend is not replaced.
+    pub(crate) async fn hold_turn(&self) -> tokio::sync::MutexGuard<'_, ()> {
+        self.turn.lock().await
     }
 
     /// Drops the handle only if it is still the one stored under `serial`.

@@ -16,10 +16,13 @@ pub(crate) mod commands;
 pub(crate) mod confirm;
 pub(crate) mod env;
 pub(crate) mod handles;
+pub(crate) mod icon_reads;
 pub(crate) mod icons;
 pub(crate) mod inputs;
 pub(crate) mod shared;
+pub(crate) mod skills;
 pub(crate) mod tables;
+pub(crate) mod tech;
 pub(crate) mod unit_viewer;
 pub(crate) mod visuals;
 
@@ -40,11 +43,14 @@ mod asset_tests;
 mod feature_tests;
 #[cfg(test)]
 mod uv_tests;
+#[cfg(test)]
+mod skills_tests;
 
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock, Weak};
 
+pub use super::generated_tables::{SaveKind, SaveResult};
 use super::AppApi;
 use crate::backend::CancelToken;
 use crate::error::CommandError;
@@ -53,6 +59,7 @@ pub use capture::{Feature, FeatureCapture, FeatureCaptureArgs, IndexRequest, Mod
 pub use commands::{
     AppAncillariesCatalogArgs, AppAncillariesDetailArgs, AppBuildingsCaiArgs,
     AppBuildingsCatalogArgs, AppBuildingsRegionArgs,
+    AppSkillsCreateTreeArgs, AppSkillsForSubtypeArgs, AppSubtypeArgs, AppTechArgs, AppTechTreeArgs,
 };
 use confirm::Confirmed;
 pub use confirm::IndexResolution;
@@ -89,10 +96,24 @@ pub(crate) struct FeatureHost {
     pub(crate) buildings: handles::HandleHost<buildings::BuildingsHandle>,
     /// Ancillaries model handle (T3d).
     pub(crate) ancillaries: handles::HandleHost<ancillaries::AncillariesHandle>,
+    /// The Skills model handle and what stands beside it (T8b); a game switch drops the handle.
+    pub(crate) skills: handles::HandleHost<skills::SkillsHandle>,
+    pub(crate) skills_state: skills::SkillsState,
+    /// The Technology model handle (T8b).
+    pub(crate) tech: handles::HandleHost<tech::TechHandle>,
     /// The Visuals sessions whose skipped packs were already logged (the first search builds the file list).
     diagnosed: Mutex<HashSet<String>>,
     /// The sessions of the backend a game switch resets (set once by `Backend`).
     sessions: OnceLock<Weak<crate::backend::Shared>>,
+}
+
+/// What the shell says about the skills window (`app_skills_window`).
+#[derive(Debug, Clone, Copy, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum SkillsWindowEvent {
+    Ready,
+    Closed,
+    Launched,
 }
 
 /// Removes a registered in-flight ensure when the work ends, however it ends.
@@ -137,6 +158,8 @@ impl FeatureHost {
         self.unit_viewer.clear();
         self.buildings.clear();
         self.ancillaries.clear();
+        self.skills.clear();
+        self.tech.clear();
         let tokens: Vec<CancelToken> = self
             .inflight
             .lock()
@@ -557,6 +580,154 @@ impl AppApi<'_> {
         }
         .detail(mods, key, pending)
         .await
+    }
+
+    // ---- Skills and Technology (T8b) --------------------------------------------------------------------------
+
+    fn skills<'b>(&'b self, env: &'b env::RealEnv) -> skills::Skills<'b> {
+        skills::Skills { state: self.state(), env }
+    }
+
+    /// The mods a member uses when the shell sends none: the app state's, sorted.
+    fn mods_or_enabled(&self, mods: Option<Vec<ModArg>>) -> Vec<ModArg> {
+        mods.unwrap_or_else(|| skills::enabled_mods(self.state()))
+    }
+
+    /// `requestSkillsData` (the mods arrive sorted).
+    pub async fn skills_request_data(&self, mods: Vec<ModArg>) -> Result<(), CommandError> {
+        let env = self.uv_env();
+        self.skills(&env).request_data(&mods).await
+    }
+
+    /// `requestOpenSkillsWindow` with a usable model; `false`: the caller requests the data.
+    pub async fn skills_show_cached(&self, mods: Vec<ModArg>) -> Result<bool, CommandError> {
+        let env = self.uv_env();
+        self.skills(&env).show_cached(&mods).await
+    }
+
+    /// `getSkillsForSubtype`.
+    pub async fn skills_for_subtype(
+        &self,
+        subtype: &str,
+        subtype_index: u32,
+        request_id: Option<&str>,
+        enabled_mods: Option<Vec<ModArg>>,
+    ) -> Result<(), CommandError> {
+        let env = self.uv_env();
+        let mods = self.mods_or_enabled(enabled_mods);
+        self.skills(&env).select(subtype, subtype_index, request_id, &mods).await
+    }
+
+    /// `prefetchSkillsForSubtype`: the tree's JSON text, `None` when it was replaced, dropped or failed.
+    pub async fn skills_prefetch(&self, subtype: &str, subtype_index: u32) -> Option<String> {
+        let env = self.uv_env();
+        self.skills(&env).prefetch(subtype, subtype_index).await
+    }
+
+    /// `setSkillsSelection`.
+    pub fn skills_set_selection(&self, subtype: &str, subtype_index: u32) {
+        self.skills(&self.uv_env()).set_selection(subtype, subtype_index);
+    }
+
+    /// `createNewSkillTree`.
+    pub async fn skills_create_tree(
+        &self,
+        subtype: &str,
+        enabled_mods: Option<Vec<ModArg>>,
+    ) -> Result<(), CommandError> {
+        let env = self.uv_env();
+        let mods = self.mods_or_enabled(enabled_mods);
+        self.skills(&env).create_tree(subtype, &mods).await
+    }
+
+    /// `getSkillsEditorData`, as JSON text.
+    pub async fn skills_editor_data_text(&self) -> Result<Option<String>, CommandError> {
+        let env = self.uv_env();
+        self.skills(&env).editor_data().await
+    }
+
+    /// The skills window is ready or was closed; or a launch left nothing to show.
+    pub fn skills_window(&self, event: SkillsWindowEvent) {
+        let env = self.uv_env();
+        let skills = self.skills(&env);
+        match event {
+            SkillsWindowEvent::Ready => skills.window_ready(),
+            SkillsWindowEvent::Closed => skills.window_closed(),
+            SkillsWindowEvent::Launched => skills.discard_queued(),
+        }
+    }
+
+    /// `saveSkillsPack` / `saveSkillsChanges`: against the model of the handle, from nothing without one.
+    pub async fn save_skills(&self, kind: SaveKind, data_json: String, now_ms: f64) -> SaveResult {
+        let env = self.uv_env();
+        let ctx = self.backend.standalone_context();
+        self.skills(&env)
+            .save(|signature| crate::app::skills_save::run(ctx, kind, signature, data_json, now_ms))
+            .await
+    }
+
+    pub async fn tech_node_sets_text(&self, mods: Option<Vec<ModArg>>) -> Result<String, CommandError> {
+        let env = self.uv_env();
+        tech::Tech { state: self.state(), env: &env }.node_sets(&self.mods_or_enabled(mods)).await
+    }
+
+    pub async fn tech_tree_text(
+        &self,
+        set_key: &str,
+        mods: Option<Vec<ModArg>>,
+    ) -> Result<Option<String>, CommandError> {
+        let env = self.uv_env();
+        tech::Tech { state: self.state(), env: &env }.tree(&self.mods_or_enabled(mods), set_key).await
+    }
+
+    /// `getTechnologyModelKey`.
+    pub async fn tech_model_key(&self, mods: Option<Vec<ModArg>>) -> Result<Option<String>, CommandError> {
+        let env = self.uv_env();
+        tech::Tech { state: self.state(), env: &env }.model_key(&self.mods_or_enabled(mods)).await
+    }
+
+    pub async fn tech_catalog_text(&self, mods: Option<Vec<ModArg>>) -> Result<Option<String>, CommandError> {
+        let env = self.uv_env();
+        tech::Tech { state: self.state(), env: &env }.catalog(&self.mods_or_enabled(mods)).await
+    }
+
+    /// `saveTechnologyPack` / `saveTechnologyChanges`; a successful save drops the handle.
+    pub async fn save_technology(
+        &self,
+        kind: SaveKind,
+        data_json: String,
+        now_ms: f64,
+        mods: Option<Vec<ModArg>>,
+    ) -> SaveResult {
+        // before anything is built for a game without a data folder
+        let has_folder = self.state().read(|inner| {
+            capture::folder_of(inner, &capture::game_of(inner)).is_some()
+        });
+        if !has_folder {
+            return SaveResult::failed("Data folder not found");
+        }
+        let env = self.uv_env();
+        let tech = tech::Tech { state: self.state(), env: &env };
+        let mods = self.mods_or_enabled(mods);
+        let saved = tech
+            .save(&mods, |signature| {
+                let ctx = self.backend.standalone_context();
+                crate::app::tech_save::run(ctx, kind, signature, data_json.clone(), now_ms)
+            })
+            .await;
+        match saved {
+            Ok(Some(result)) => {
+                if result.success {
+                    tech.invalidate();
+                }
+                result
+            }
+            Ok(None) => SaveResult::failed("Technology data could not be loaded"),
+            Err(error) => {
+                log::error!("Failed to save the technology pack: {}", error.message);
+                SaveResult::failed(error.message)
+            }
+        }
     }
 
     /// `openInAssetEditor`.

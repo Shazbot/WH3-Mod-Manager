@@ -58,6 +58,7 @@ export const syncRustAppState = async (userDataDir: string) => {
       currentLanguage: appData.currentLanguage ?? null,
       isUsingEnglishLocalizations: !!appData.isUsingEnglishLocalizations,
       gamesToGameFolderPaths: appData.gamesToGameFolderPaths,
+      skillTreesDisplayMode: appData.skillTreesDisplayMode,
       allVanillaPackNames: [...appData.allVanillaPackNames],
       moddersPrefix: appData.moddersPrefix,
     }),

@@ -1,12 +1,9 @@
-// What the Electron side still guarantees about the inputs of the feature builds, driven through the real handlers.
+// What the Electron side still guarantees around the features whose inputs Rust owns, driven through the real handlers.
 //
-// Rust owns the inputs now (`native/crates/whmm-backend/src/app/feature`, tested in `feature_tests.rs`: one state read per
-// capture, the order of prepare, `cacheOnly` doing no index work, a game switch at every await changing none of a build's
-// arguments, confirmation stamps, the cache generation). What is left here is the adapter contract
-// (`src/backend/featureInputs.ts`, `src/vanillaPackIndex/main.ts`): the capture is taken ONCE in the tick of the call,
-// before anything is queued or awaited; prepare gets that capture back and nothing else; a good handle does no index work
-// and a degraded one only the cheap confirmed check; global search resolves the index only for vanilla file targets and
-// keeps game A's request. The fake addon models Rust's atomic read: its capture is the world at the moment of the call.
+// The captures, the builds and the Skills/Technology handles are Rust's (`native/crates/whmm-backend/src/app/feature`,
+// tested in `feature_tests.rs`, `uv_tests.rs` and `skills_tests.rs`). What is left here is the adapter contract: each
+// member goes to its command with the mods in `sortByNameAndLoadOrder` order and answers in the shape the renderer
+// expects; global search resolves the index only for vanilla file targets and keeps game A's request.
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -202,7 +199,6 @@ afterEach(async () => {
 
 // --- The fake addon: Rust's side of the contract ---------------------------------------------------------------------
 
-type Feature = "skills" | "tech";
 /** What the app state holds. The fake's capture reads it at the moment of the call, like Rust's one state read. */
 interface World {
   game: string;
@@ -215,42 +211,20 @@ interface World {
 
 interface Fake {
   world: World;
-  /** Every call the adapters make, in order: `capture:<feature>`, `prepare:<cacheOnly>`, `confirmed`, `resolve`, ... */
+  /** The calls the adapters make: `captureRequest`, `confirmed`, `resolve`, `db`, `loc`. */
   log: string[];
-  captures: Array<{ feature: string; mods: Array<{ path: string }>; capture: Record<string, unknown> }>;
-  prepares: Array<{ capture: Record<string, unknown>; cacheOnly: boolean }>;
-  builds: Array<{ name: string; arg: Record<string, unknown> }>;
   searches: Array<Record<string, unknown>>;
   resolves: Array<Record<string, unknown>>;
   dbEnsures: string[];
   locEnsures: Array<{ game: string; packPaths: string[] }>;
   /** What `appConfirmedIndexNumber` answers. */
   confirmation: number | undefined;
-  /** Whether builds report `degraded`. */
-  degraded: boolean;
   /** Runs right after the capture was taken (the same tick in which the app could switch games). */
   afterCapture?: () => void;
-  /** Runs at the start of a prepare / a cache ensure, so a test can switch the game while it is awaited. */
+  /** Runs at the start of a cache ensure, so a test can switch the game while it is awaited. */
   atAwait?: (what: string) => void;
-  /** Lets a test hold a full build. */
-  holdFullBuild?: () => Promise<void>;
-  fullBuilds: number;
-  trees: number;
   memberAnswer?: (name: string, args: Record<string, unknown>) => unknown;
 }
-
-const queryOf: Record<Feature, string> = {
-  skills: "skills_tree",
-  tech: "tech_node_sets",
-};
-const cacheFolder: Record<Feature, string> = {
-  skills: "skills",
-  tech: "technology",
-};
-const nativeFeature: Record<Feature, string> = {
-  skills: "skills",
-  tech: "tech",
-};
 
 const requestOf = (world: World) => ({
   game: world.game,
@@ -268,29 +242,7 @@ const identityOf = (request: { game: string; dataFolder: string }) => ({
   packCount: 2,
 });
 
-/** What `prepare` returns: everything from the capture it was given (so a wrong capture shows in the build arguments). */
-const inputsOf = (fake: Fake, capture: Record<string, any>, cacheOnly: boolean) => ({
-  game: capture.game,
-  language: capture.language,
-  schemaPath: capture.schemaPath,
-  dbPackPath: path.join(capture.dataFolder, "db.pack"),
-  vanillaTablePackPaths: cacheOnly ? [] : [path.join(capture.dataFolder, "db.pack")],
-  ...(cacheOnly ? {} : { vanillaDbCachePath: path.join(capture.userDataPath, `db-${capture.game}.bin`) }),
-  vanillaLocCachePath: path.join(capture.userDataPath, `loc-${capture.language}.bin`),
-  vanillaPackIndex: cacheOnly
-    ? null
-    : {
-        identity: identityOf(capture.request),
-        path: fake.confirmation === undefined ? null : path.join(capture.userDataPath, "index.bin"),
-      },
-  vanillaPackPaths: cacheOnly
-    ? []
-    : capture.request.packNames.map((name: string) => path.join(capture.dataFolder, name)),
-  cachePath: capture.coreCachePath,
-  appVersion: capture.appVersion,
-});
-
-const installFake = (options: Partial<Pick<Fake, "confirmation" | "degraded">> = {}): Fake => {
+const installFake = (options: Partial<Pick<Fake, "confirmation">> = {}): Fake => {
   const fake: Fake = {
     world: {
       game: "wh3",
@@ -301,32 +253,16 @@ const installFake = (options: Partial<Pick<Fake, "confirmation" | "degraded">> =
       generation: 1,
     },
     log: [],
-    captures: [],
-    prepares: [],
-    builds: [],
     searches: [],
     resolves: [],
     dbEnsures: [],
     locEnsures: [],
     confirmation: options.confirmation,
-    degraded: options.degraded ?? false,
-    fullBuilds: 0,
-    trees: 0,
   };
   const command = async (name: string, argsJson: string) => {
     const args = JSON.parse(argsJson) as Record<string, any>;
     const memberAnswer = fake.memberAnswer?.(name, args);
     if (memberAnswer !== undefined) return JSON.stringify(memberAnswer);
-    if (name === "app_feature_prepare") {
-      fake.log.push(`prepare:${args.cacheOnly}`);
-      fake.prepares.push({ capture: args.capture, cacheOnly: args.cacheOnly });
-      fake.atAwait?.("prepare");
-      await new Promise((resolve) => setImmediate(resolve));
-      return JSON.stringify({
-        inputs: inputsOf(fake, args.capture, args.cacheOnly),
-        confirmation: args.cacheOnly ? null : (fake.confirmation ?? null),
-      });
-    }
     if (name === "app_vanilla_index_resolve") {
       fake.log.push("resolve");
       fake.resolves.push(args.request);
@@ -354,30 +290,6 @@ const installFake = (options: Partial<Pick<Fake, "confirmation" | "degraded">> =
       await new Promise((resolve) => setImmediate(resolve));
       return JSON.stringify({ status: "opened", path: path.join(state.userData, "loc.bin") });
     }
-    const built = Object.values(nativeFeature).find((native) => name === `${native}_build`);
-    if (built) {
-      fake.builds.push({ name, arg: args });
-      const done = (ready: boolean) =>
-        JSON.stringify({
-          ready,
-          signature: `${built}-${fake.fullBuilds}`,
-          degraded: fake.degraded,
-          defaultSubtype: "default",
-          defaultIndex: 0,
-          iconLoadPlan: [],
-          iconGeneration: 1,
-          diplomacyIcons: [],
-        });
-      await fake.holdFullBuild?.();
-      fake.fullBuilds++;
-      return done(true);
-    }
-    const queried = (Object.keys(queryOf) as Feature[]).find((key) => queryOf[key] === name);
-    if (queried) {
-      if (name === "skills_tree") fake.trees++;
-      return name === "tech_node_sets" ? "[]" : "{}";
-    }
-    if (name === "skills_query") return JSON.stringify({ setKey: "set" });
     if (name === "global_search") {
       fake.searches.push(args);
       return JSON.stringify({
@@ -404,29 +316,6 @@ const installFake = (options: Partial<Pick<Fake, "confirmation" | "degraded">> =
       command,
       cancel: () => undefined,
       commandNames: () => [],
-      appCaptureFeature: (argsJson: string) => {
-        const args = JSON.parse(argsJson) as { feature: Feature; mods: Array<{ path: string }> };
-        fake.log.push(`capture:${args.feature}`);
-        const world = fake.world;
-        const capture = {
-          feature: args.feature,
-          game: world.game,
-          dataFolder: world.dataFolder,
-          language: world.language,
-          currentLanguage: world.language,
-          isUsingEnglishLocalizations: world.english,
-          sortedMods: args.mods,
-          coreCachePath: path.join(state.userData, cacheFolder[args.feature], `core-cache-${world.game}.bin`),
-          schemaPath: path.join(state.userData, `schema-${world.game}.json.zst`),
-          userDataPath: state.userData,
-          appVersion: "0.0.0",
-          request: requestOf(world),
-        };
-        fake.captures.push({ feature: args.feature, mods: args.mods, capture });
-        const text = JSON.stringify(capture);
-        fake.afterCapture?.();
-        return text;
-      },
       appCaptureIndexRequest: () => {
         fake.log.push("captureRequest");
         const text = JSON.stringify(requestOf(fake.world));
@@ -469,23 +358,8 @@ const switchToB = (fake: Fake, dir: string, appData: typeof import("../../src/ap
 const modOf = (dir: string, name: string, loadOrder: number) =>
   ({ name, path: path.join(dir, name), loadOrder, isEnabled: true, lastChangedLocal: loadOrder }) as Mod;
 
-interface Case {
-  feature: Feature;
-}
-const cases: Case[] = [{ feature: "skills" }, { feature: "tech" }];
-/** Starts one call of a feature for `mods`. The promise settles when its backend work has finished. */
-const startFeature = (fake: Fake, c: Case, mods: Mod[], appData: typeof import("../../src/appData").default) => {
-  asWritable(appData).enabledMods = mods;
-  if (c.feature === "skills") {
-    const target = fake.trees + 1;
-    state.listeners.get("requestSkillsData")!(state.event, mods);
-    return vi.waitFor(() => expect(fake.trees).toBeGreaterThanOrEqual(target), { timeout: 30_000 });
-  }
-  return Promise.resolve(state.handlers.get("getTechnologyNodeSets")!(state.event));
-};
-
 const withScenario = async <T>(
-  options: Partial<Pick<Fake, "confirmation" | "degraded">>,
+  options: Partial<Pick<Fake, "confirmation">>,
   body: (fake: Fake, dir: string, appData: typeof import("../../src/appData").default) => Promise<T>,
 ): Promise<T> => {
   vi.resetModules();
@@ -503,127 +377,80 @@ const withScenario = async <T>(
   }
 };
 
-describe.skipIf(!getNativeBinding())("feature inputs through Electron IPC: the adapter contract", () => {
-  it.each(cases)(
-    "$feature: the capture is taken once in the tick of the call and prepare gets exactly that capture",
-    { timeout: 120_000 },
-    async (c) => {
-      await withScenario({ confirmation: 1 }, async (fake, dir, appData) => {
-        // The app switches games right after the capture: in the same tick, before anything is awaited or queued.
-        let switched = false;
-        fake.afterCapture = () => {
-          if (switched) return;
-          switched = true;
-          switchToB(fake, dir, appData);
-        };
-        await startFeature(fake, c, [modOf(dir, "original.pack", 1)], appData);
-        expect(switched).toBe(true);
-        expect(fake.log.filter((entry) => entry.startsWith("capture:"))).toEqual([`capture:${c.feature}`]);
-        // Every prepare of the call (the quick stage and the full one) was given the SAME capture, game A's.
-        expect(fake.prepares.length).toBe(1);
-        for (const prepare of fake.prepares) {
-          expect(prepare.capture).toEqual(fake.captures[0].capture);
-          expect(prepare.capture.game).toBe("wh3");
-        }
-        expect(fake.prepares.map((prepare) => prepare.cacheOnly)).toEqual([false]);
-        // The build arguments come from that prepare: game A's, with the mods of the call in the order the adapter sorted.
-        expect(fake.builds.length).toBeGreaterThan(0);
-        expect(JSON.stringify(fake.builds)).not.toMatch(GAME_B_MARKERS);
-        for (const build of fake.builds) {
-          expect(build.arg).toMatchObject({ game: "wh3", cachePath: fake.captures[0].capture.coreCachePath });
-          if (!build.arg.cacheOnly) {
-            expect(build.arg.vanillaPackIndex).toMatchObject({ identity: { game: "wh3" } });
-            expect(build.arg.vanillaDbCachePath).toBeTruthy();
-          }
-        }
-        expect(fake.captures[0].mods.map((mod) => path.basename(mod.path))).toEqual(["original.pack"]);
-      });
-    },
-  );
+describe.skipIf(!getNativeBinding())("Skills and Technology through Electron IPC", () => {
+  /** Records the member commands and answers them with `answers` (`null` for the rest). */
+  const members = (fake: Fake, answers: Record<string, unknown> = {}) => {
+    const calls: Array<[string, Record<string, any>]> = [];
+    fake.memberAnswer = (name, args) => {
+      if (!/^app_(skills|tech|save)_/.test(name)) return undefined;
+      calls.push([name, args]);
+      const answer = answers[name];
+      if (answer instanceof Error) throw answer;
+      return answer === undefined ? null : answer;
+    };
+    return calls;
+  };
+  const names = (mods: Array<{ name: string }>) => mods.map((mod) => mod.name);
 
-  it.each(cases)(
-    "$feature: a call that waits in the queue keeps the capture it took when it was made",
-    { timeout: 120_000 },
-    async (c) => {
-      await withScenario({ confirmation: 1 }, async (fake, dir, appData) => {
-        let enteredFirst!: () => void;
-        const entered = new Promise<void>((resolve) => (enteredFirst = resolve));
-        let releaseFirst!: () => void;
-        const gate = new Promise<void>((resolve) => (releaseFirst = resolve));
-        fake.holdFullBuild = async () => {
-          fake.holdFullBuild = undefined;
-          enteredFirst();
-          await gate;
-        };
-        const first = startFeature(fake, c, [modOf(dir, "first.pack", 1)], appData);
-        await entered;
-        const second = startFeature(fake, c, [modOf(dir, "second.pack", 2)], appData);
-        // The second call took its capture when it was made (game A); the game changes while it waits.
-        switchToB(fake, dir, appData);
-        await new Promise<void>((resolve) => setTimeout(resolve, 50));
-        releaseFirst();
-        await Promise.all([first, second]);
-        expect(fake.captures.map((entry) => entry.capture.game)).toEqual(["wh3", "wh3"]);
-        expect(fake.captures.map((entry) => path.basename(entry.mods[0].path))).toEqual(["first.pack", "second.pack"]);
-        const full = fake.builds.filter((build) => !build.arg.cacheOnly);
-        expect(full).toHaveLength(2);
-        expect(JSON.stringify(fake.builds)).not.toMatch(GAME_B_MARKERS);
-        expect(full.map((build) => build.arg.game)).toEqual(["wh3", "wh3"]);
-        // Each prepare got its own call's capture (the mods differ), not a fresh one.
-        const prepared = fake.prepares.map(
-          (prepare) => (prepare.capture.sortedMods as Array<{ path: string }>)[0].path,
-        );
-        expect(new Set(prepared.map((p) => path.basename(p)))).toEqual(new Set(["first.pack", "second.pack"]));
-      });
-    },
-  );
-
-  it.each(cases)("$feature: an in-memory hit on a good handle does no index work", { timeout: 120_000 }, async (c) => {
-    await withScenario({ confirmation: 1 }, async (fake, dir, appData) => {
-      const mods = [modOf(dir, "original.pack", 1)];
-      await startFeature(fake, c, mods, appData);
-      expect(fake.prepares.map((prepare) => prepare.cacheOnly)).toEqual([false]);
-      const before = [...fake.log];
-      await startFeature(fake, c, mods, appData);
-      await startFeature(fake, c, mods, appData);
-      const added = fake.log.slice(before.length);
-      expect(added.filter((entry) => entry.startsWith("prepare") || entry === "resolve")).toEqual([]);
-      expect(added.filter((entry) => entry.startsWith("confirmed"))).toEqual([]);
-      expect(fake.builds.filter((build) => !build.arg.cacheOnly)).toHaveLength(1);
+  it("passes each Skills member to its command with the mods sorted", async () => {
+    await withScenario({}, async (fake, dir, appData) => {
+      const calls = members(fake, { app_skills_prefetch: { tree: 1 } });
+      const mods = [modOf(dir, "b.pack", 2), modOf(dir, "a.pack", 1)];
+      asWritable(appData).enabledMods = mods;
+      state.listeners.get("requestSkillsData")!(state.event, mods);
+      state.listeners.get("getSkillsForSubtype")!(state.event, "sub", 1, "request");
+      state.listeners.get("setSkillsSelection")!(state.event, "sub", 2);
+      state.listeners.get("createNewSkillTree")!(state.event, "new");
+      state.listeners.get("skillsAreReady")!(state.event);
+      await expect(state.handlers.get("prefetchSkillsForSubtype")!(state.event, "sub", 3)).resolves.toBe('{"tree":1}');
+      await expect(state.handlers.get("getSkillsEditorData")!(state.event)).resolves.toBeUndefined();
+      expect(calls.map(([name]) => name)).toEqual([
+        "app_skills_request_data",
+        "app_skills_for_subtype",
+        "app_skills_set_selection",
+        "app_skills_create_tree",
+        "app_skills_window",
+        "app_skills_prefetch",
+        "app_skills_editor_data",
+      ]);
+      const args = Object.fromEntries(calls);
+      expect(names(args.app_skills_request_data.mods)).toEqual(["a.pack", "b.pack"]);
+      expect(args.app_skills_for_subtype).toMatchObject({ subtype: "sub", subtypeIndex: 1, requestId: "request" });
+      expect(names(args.app_skills_for_subtype.enabledMods)).toEqual(["a.pack", "b.pack"]);
+      expect(args.app_skills_set_selection).toEqual({ subtype: "sub", subtypeIndex: 2 });
+      expect(args.app_skills_create_tree.subtype).toBe("new");
+      expect(args.app_skills_window).toEqual({ event: "ready" });
     });
   });
 
-  it.each(cases)(
-    "$feature: an in-memory hit on a degraded handle only makes the cheap confirmed check, and rebuilds once a new number confirms it",
-    { timeout: 120_000 },
-    async (c) => {
-      await withScenario({ confirmation: undefined, degraded: true }, async (fake, dir, appData) => {
-        const mods = [modOf(dir, "original.pack", 1)];
-        await startFeature(fake, c, mods, appData);
-        const prepared = fake.prepares.length;
-        const fullBuilds = () => fake.builds.filter((build) => !build.arg.cacheOnly).length;
-        expect(fullBuilds()).toBe(1);
-        // Not confirmed now: nothing to rebuild for, so the call reuses the handle after the check (Rust's, in stats only).
-        const before = fake.log.length;
-        await startFeature(fake, c, mods, appData);
-        const added = fake.log.slice(before);
-        expect(added.filter((entry) => entry.startsWith("confirmed")).length, JSON.stringify(fake.log)).toBeGreaterThan(
-          0,
-        );
-        expect(added.filter((entry) => entry.startsWith("confirmed")).length).toBeLessThanOrEqual(2);
-        expect(added.filter((entry) => entry.startsWith("prepare") || entry === "resolve")).toEqual([]);
-        expect(fake.prepares.length).toBe(prepared);
-        expect(fullBuilds()).toBe(1);
-        // The index is confirmed now with a number the handle's build did not have: the next call builds again, once.
-        fake.confirmation = 5;
-        fake.degraded = false;
-        await startFeature(fake, c, mods, appData);
-        expect(fullBuilds()).toBe(2);
-        await startFeature(fake, c, mods, appData);
-        expect(fullBuilds()).toBe(2);
+  it("answers the Technology members and the saves in the renderer's shapes", async () => {
+    await withScenario({}, async (fake, dir, appData) => {
+      const calls = members(fake, {
+        app_tech_node_sets: [],
+        app_tech_model_key: "signature:1",
+        app_save_technology_pack: { success: true, packName: "out.pack" },
+        app_save_skills_pack: new Error("broken"),
       });
-    },
-  );
+      asWritable(appData).enabledMods = [modOf(dir, "b.pack", 2), modOf(dir, "a.pack", 1)];
+      await expect(state.handlers.get("getTechnologyNodeSets")!(state.event)).resolves.toBe("[]");
+      // the backend's text goes through as it is
+      await expect(state.handlers.get("getTechnologyTree")!(state.event, "set")).resolves.toBe("null");
+      await expect(state.handlers.get("getTechnologyModelKey")!(state.event)).resolves.toBe("signature:1");
+      await expect(state.handlers.get("getTechnologyCatalog")!(state.event)).resolves.toBe("null");
+      await expect(state.handlers.get("saveTechnologyPack")!(state.event, { packName: "x" })).resolves.toEqual({
+        success: true,
+        packName: "out.pack",
+      });
+      await expect(state.handlers.get("saveSkillsPack")!(state.event, { packName: "x" })).resolves.toMatchObject({
+        success: false,
+        error: expect.stringContaining("broken"),
+      });
+      const args = Object.fromEntries(calls);
+      expect(names(args.app_tech_tree.mods)).toEqual(["a.pack", "b.pack"]);
+      expect(args.app_save_technology_pack.dataJson).toBe('{"packName":"x"}');
+      expect(args.app_save_skills_pack).toMatchObject({ dataJson: '{"packName":"x"}', nowMs: expect.any(Number) });
+    });
+  });
 });
 
 describe.skipIf(!getNativeBinding())("global search keeps game A's inputs through Electron IPC", () => {
@@ -695,150 +522,6 @@ describe.skipIf(!getNativeBinding())("global search keeps game A's inputs throug
   });
 });
 
-describe.skipIf(!getNativeBinding())("Skills saves through Electron IPC", () => {
-  it("runs one pack save against one model when a rebuild becomes eligible", { timeout: 60_000 }, async () => {
-    let buildCount = 0;
-    let currentModel = 0;
-    const treeCalls: string[] = [];
-    const saves: Array<{ signature?: string; model: number }> = [];
-    let releaseSave!: () => void;
-    const held = new Promise<void>((resolve) => (releaseSave = resolve));
-    let enteredSave!: () => void;
-    const started = new Promise<void>((resolve) => (enteredSave = resolve));
-    const fake = installFake({ confirmation: undefined });
-    // Wrap the fake's command with the Skills specifics (builds that are degraded at first, a gated save).
-    const base = (await import("../../src/backend/native")).createNativeBackend(
-      () => undefined,
-      () => undefined,
-    );
-    const command = base.command;
-    vi.doMock("../../src/backend/native", () => ({
-      createNativeBackend: () => ({
-        ...base,
-        command: async (name: string, args: string, requestId: string | null) => {
-          if (name === "skills_build") {
-            currentModel = ++buildCount;
-            return JSON.stringify({
-              signature: "shared-signature",
-              degraded: buildCount === 1,
-              defaultSubtype: "default",
-              defaultIndex: 0,
-              iconLoadPlan: [],
-            });
-          }
-          if (name === "skills_tree") {
-            treeCalls.push(args);
-            return "{}";
-          }
-          if (name === "skills_query") return JSON.stringify({ setKey: "set" });
-          if (name === "skills_save_pack") {
-            saves.push({ signature: JSON.parse(args).signature, model: currentModel });
-            enteredSave();
-            await held;
-            return JSON.stringify({ success: true });
-          }
-          return command(name, args, requestId);
-        },
-      }),
-      logToConsole: () => undefined,
-    }));
-    const fx = await makeFixture();
-    fake.world.dataFolder = fx.dir;
-    try {
-      const request = () => state.listeners.get("requestSkillsData")!(state.event, []);
-      request();
-      await vi.waitFor(() => expect(treeCalls).toHaveLength(1));
-      expect(buildCount).toBe(1);
-
-      const save = Promise.resolve(
-        state.handlers.get("saveSkillsPack")!(state.event, {
-          subtype: "save-subtype",
-          subtypeIndex: 0,
-          nodes: [],
-          edges: [],
-          packName: "synthetic",
-          packDirectory: fx.dir,
-        }),
-      );
-      await Promise.race([
-        started,
-        save.then((result) => {
-          throw new Error(JSON.stringify(result));
-        }),
-      ]);
-      // The save is held: the model is now eligible for a rebuild, which queues behind it.
-      fake.confirmation = 1;
-      request();
-      await new Promise<void>((resolve) => setImmediate(resolve));
-      expect(buildCount).toBe(1);
-      releaseSave();
-      const result = await save;
-      await vi.waitFor(() => expect(buildCount).toBe(2));
-      expect(result).toEqual({ success: true });
-      expect(saves).toEqual([{ signature: "shared-signature", model: 1 }]);
-    } finally {
-      releaseSave();
-      await cleanup(fx.dir);
-      vi.doUnmock("../../src/backend/native");
-    }
-  });
-
-  it.each([false, true])(
-    "drops the handle only when the backend lost the save's model (%s)",
-    { timeout: 60_000 },
-    async (modelGone) => {
-      const fake = installFake({ confirmation: undefined });
-      const base = (await import("../../src/backend/native")).createNativeBackend(
-        () => undefined,
-        () => undefined,
-      );
-      const command = base.command;
-      vi.doMock("../../src/backend/native", () => ({
-        createNativeBackend: () => ({
-          ...base,
-          command: async (name: string, args: string, requestId: string | null) => {
-            if (name === "skills_build") {
-              return JSON.stringify({
-                signature: "model",
-                degraded: false,
-                defaultSubtype: "default",
-                defaultIndex: 0,
-                iconLoadPlan: [],
-              });
-            }
-            if (name === "skills_tree") return "{}";
-            if (name === "skills_query") return JSON.stringify({ setKey: "set" });
-            if (name === "skills_save_pack")
-              return JSON.stringify({ success: true, ...(modelGone ? { modelGone } : {}) });
-            return command(name, args, requestId);
-          },
-        }),
-        logToConsole: () => undefined,
-      }));
-      const fx = await makeFixture();
-      fake.world.dataFolder = fx.dir;
-      try {
-        const { default: appData } = await import("../../src/appData");
-        state.listeners.get("requestSkillsData")!(state.event, []);
-        await vi.waitFor(() => expect(appData.skillsData).toBeDefined());
-        const result = await state.handlers.get("saveSkillsPack")!(state.event, { packName: "synthetic" });
-        expect(result).toEqual({ success: true });
-        expect(appData.skillsData === undefined).toBe(modelGone);
-      } finally {
-        await cleanup(fx.dir);
-        vi.doUnmock("../../src/backend/native");
-      }
-    },
-  );
-});
-
-describe.skipIf(!!getNativeBinding())("without the addon", () => {
-  it("a feature capture fails with the native-addon error instead of capturing in TypeScript", async () => {
-    const { captureFeatureInputs } = await import("../../src/backend/featureInputs");
-    expect(() => captureFeatureInputs([], "skills")).toThrow(/native/i);
-  });
-});
-
 describe.skipIf(!getNativeBinding())("T3d feature replies through Electron IPC", () => {
   it("uses one command for the map and Buildings members and preserves their IPC reply forms", async () => {
     await withScenario({}, async (fake, dir) => {
@@ -871,28 +554,6 @@ describe.skipIf(!getNativeBinding())("T3d feature replies through Electron IPC",
         ["app_get_buildings_cai_rows", { mods: sentMods, chainKey: "chain" }],
         ["app_get_esf_map", { mods: sentMods, campaign: "wh3_main_combi" }],
       ]);
-    });
-  });
-
-  it("adds the Electron-only Skills tooltips to a native ancillary detail", async () => {
-    await withScenario({ confirmation: 1 }, async (fake) => {
-      const detail = { effects: [{ effectKey: "effect" }] };
-      const rowIssues = [{ rowId: "row" }];
-      const tooltips = { byEffect: { effect: [] }, abilityData: {} };
-      const answer = vi.fn((name: string) => {
-        if (name === "app_get_ancillaries_detail") return { success: true, detail, rowIssues };
-        if (name === "ancillary_ability_tooltips") return tooltips;
-      });
-      fake.memberAnswer = answer;
-      await expect(state.handlers.get("getAncillariesDetail")!(state.event, [], "item")).resolves.toEqual({
-        success: true,
-        detail: { ...detail, abilityTooltips: tooltips },
-        rowIssues,
-      });
-      expect(answer).toHaveBeenCalledWith(
-        "ancillary_ability_tooltips",
-        expect.objectContaining({ effectKeys: ["effect"] }),
-      );
     });
   });
 

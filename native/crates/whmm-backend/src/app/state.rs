@@ -464,6 +464,10 @@ impl AppState {
             for key in changes.keys() {
                 guard.field_versions.insert(key.clone(), version);
             }
+            // The technology data is built with the language and the English option.
+            if ["currentLanguage", "isUsingEnglishLocalizations"].iter().any(|key| changes.contains_key(key)) {
+                self.feature.tech.drop_current();
+            }
             if CONTROL_FIELDS.iter().any(|key| changes.contains_key(key)) {
                 self.refresh_control(&guard);
             }

@@ -18,7 +18,6 @@ import { createSharedAsyncLoader } from "./utility/packHeaderStartup";
 import { packMetadataNative } from "./utility/packMetadataNative";
 import { encodeDdsAsPng } from "./esfMap/dds";
 import { createInFlightTableRequests } from "./components/viewer/inFlightTableRequests";
-import { createSerializedBuilds } from "./utility/serializedBuilds";
 import type { PackRowsForSave } from "./utility/packRowsForSave";
 import type { PackHeaderData as NativePackHeaderData, PackStageOperation, StagedPackState } from "./backend/bindings";
 import {
@@ -43,7 +42,6 @@ import { inspectStandaloneOnnxBytes } from "./nodeGraph/onnxInference";
 import type { BuildingsEditState } from "./buildingsData/edits";
 import type { BuildingsRegionQuery } from "./buildingsData/types";
 import type { AncillariesEditState } from "./ancillariesData/edits";
-import type { AncillariesDetailResponse, AncillaryAbilityTooltips } from "./ancillariesData/types";
 import { campaignEditsToJson } from "./esfMap/campaignEdits";
 import type { CampaignSaveEdits } from "./esfMap/campaignSaveTypes";
 import { getVanillaLocalisationPackPaths as getVanillaLocalisationPackPathsFor } from "./vanillaLocCache/packs";
@@ -75,7 +73,6 @@ import {
 } from "./appStateEvents";
 import { saveConfigToRust } from "./appBridge";
 import { syncAppStateMirror } from "./appStateSync";
-import { subscribeAppStateMirror } from "./appStateMirror";
 import appData, { GameFolderPaths } from "./appData";
 import type { SerializedNode, SerializedConnection } from "./nodeGraph/types";
 import i18n from "./configs/i18next.config";
@@ -150,32 +147,14 @@ import {
   initializeAllSchemaForGame,
 } from "./schema";
 import { schemaNative } from "./utility/schemaNative";
-import { loadIconsFromPacks } from "./skillsData/cache";
-import {
-  backendErrorCode,
-  buildSkillsBuildArgs,
-  buildSkillsHandleKey,
-  groupIconLoadsByPack,
-  isSkillsModelGone,
-} from "./backend/skills";
-import { buildTechBuildArgs, isTechModelGone } from "./backend/tech";
-import type { IconLoad, SkillsQueryArgs } from "./backend/bindings";
-import { iconAssetUrl, registerAssetProtocol, registerIconAssets, type AssetBytes } from "./assetProtocol";
+import { registerAssetProtocol } from "./assetProtocol";
 import { forkSteamWorker as fork, terminateSteamWorker } from "./steamWorker";
 import { waitForModDownloads } from "./steamDownloadWait";
 import {
   captureMainVanillaPackIndexRequest,
-  getConfirmedMainVanillaPackIndexNumber,
   resolveMainVanillaPackIndex,
   selectMainVanillaPackPathsToSearch,
 } from "./vanillaPackIndex/main";
-import {
-  captureFeatureInputs,
-  ensureFeatureHandle,
-  prepareFeatureInputs,
-  type FeatureCapture,
-} from "./backend/featureInputs";
-import { DEGRADED_RETRY_MS, degradedStateOf, needsDegradedRebuild, type DegradedState } from "./utility/degradedHandle";
 import { ensureNativeVanillaPackFilesCache } from "./vanillaCacheNative";
 import { openNativePackReaderAsync, type CorePackEntry } from "./packCore";
 import {
@@ -254,10 +233,8 @@ import {
 } from "./compressionAnalysis";
 import { createCompressionAnalysisEventListener } from "./backend/compressionAnalysis";
 import { getNativeBinding, requireNativeBinding } from "./native/loader";
-import hash from "object-hash";
 import { Md10K } from "react-icons/md";
 import { join } from "path";
-import { createLatestWinsQueue } from "./utility/latestWinsQueue";
 import { lookupSteamCollection } from "./utility/steamCollectionLookup";
 
 declare const VIEWER_WEBPACK_ENTRY: string;
@@ -266,15 +243,6 @@ declare const SKILLS_WEBPACK_ENTRY: string;
 declare const SKILLS_PRELOAD_WEBPACK_ENTRY: string;
 declare const TECH_TREES_WEBPACK_ENTRY: string;
 declare const TECH_TREES_PRELOAD_WEBPACK_ENTRY: string;
-const buildSkillsDataSignature = (mods: Mod[], currentGame: SupportedGames) =>
-  JSON.stringify({
-    currentGame,
-    mods: sortByNameAndLoadOrder(mods).map((mod) => ({
-      path: mod.path,
-      loadOrder: mod.loadOrder ?? null,
-      lastChangedLocal: mod.lastChangedLocal ?? null,
-    })),
-  });
 let workshopCleanupInFlight: Promise<void> | undefined;
 
 const reportWorkshopCleanupWarning = (message: string, error?: unknown) => {
@@ -413,11 +381,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     mainWindow?.webContents.send("handleLog", msg);
     console.log(msg);
   };
-  // Hover prefetches build whole trees on the main thread, so only the newest waits behind the one running.
-  const prefetchSkillsQueue = createLatestWinsQueue(
-    async ({ subtype, subtypeIndex }: { subtype: string; subtypeIndex: number }) =>
-      requestSkillsTreeJson(subtype, subtypeIndex),
-  );
   let vanillaCompressionCsvPath: string | undefined;
   let vanillaCompressionCsvLoaded = false;
   const getVanillaCompressionCsvPath = (): string => {
@@ -647,245 +610,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
     return copiedFile;
   };
-  /** Reads icon bytes out of the packs the backend named and registers them for the asset protocol. */
-  const readIconLoadsFromPacks = async (loads: IconLoad[], game: SupportedGames = appData.currentGame) => {
-    if (loads.length === 0) return undefined;
-    const loaded: Record<string, AssetBytes> = {};
-    for (const { packPath, paths } of groupIconLoadsByPack(loads)) {
-      const [pack] = await getIconPacks([packPath], game);
-      if (!pack) continue;
-      // Pack entries are named lower case with `\`; a table row can spell the path with capitals or `/`, which the
-      // pack lookup (exact) misses, so the normalised name is tried first and the path as given after.
-      const byKey = new Map(paths.map((iconPath) => [iconPath.replaceAll("/", "\\").toLowerCase(), iconPath]));
-      const found = await loadIconsFromPacks([pack], [...byKey.keys()], game);
-      for (const [key, iconPath] of byKey) if (found[key]) loaded[iconPath] = found[key];
-      const stillMissing = paths.filter((iconPath) => !loaded[iconPath]);
-      if (stillMissing.length > 0) Object.assign(loaded, await loadIconsFromPacks([pack], stillMissing, game));
-    }
-    return await registerIconAssets(loaded);
-  };
-  /** Icons a query found for the first time are read before its result reaches a window. */
-  const absorbPendingSkillsIcons = async (handle: NonNullable<typeof appData.skillsData>) => {
-    const { pendingIcons } = await createMainCommands().skillsQuery({
-      signature: handle.signature,
-      kind: "pendingIcons",
-    });
-    const generation = await readIconLoadsFromPacks(pendingIcons ?? [], handle.game).catch((error) => {
-      console.warn("Could not load pending skills icons:", error);
-      return undefined;
-    });
-    if (generation) handle.iconGeneration = generation;
-  };
-  /** A query and the icon read after it run together, so one query never reads the icons another one found. */
-  let skillsModelChain: Promise<unknown> = Promise.resolve();
-  const dropGoneSkillsHandle = (handle: NonNullable<typeof appData.skillsData>) => {
-    if (appData.skillsData === handle) {
-      appData.skillsData = undefined;
-      appData.lastSkillsDataSignature = undefined;
-    }
-  };
-  const runSkillsModelCall = <T>(call: (handle: NonNullable<typeof appData.skillsData>) => Promise<T>) => {
-    const run = skillsModelChain.then(async (): Promise<T | undefined> => {
-      const handle = appData.skillsData;
-      if (!handle) return undefined;
-      try {
-        return await call(handle);
-      } catch (error) {
-        if (isSkillsModelGone(error)) {
-          dropGoneSkillsHandle(handle);
-          return undefined;
-        }
-        if (backendErrorCode(error) === "INVALID_ARGS") return undefined;
-        throw error;
-      }
-    });
-    skillsModelChain = run.catch(() => undefined);
-    return run;
-  };
-  const querySkills = (handle: NonNullable<typeof appData.skillsData>, query: Omit<SkillsQueryArgs, "signature">) =>
-    createMainCommands().skillsQuery({ signature: handle.signature, ...query });
-  /** One tree as the JSON text the renderer parses (main never parses it). */
-  const requestSkillsTreeJson = (subtype: string, subtypeIndex: number, requestId?: string) =>
-    runSkillsModelCall(async (handle) => {
-      const json = await getMainBackend().command(
-        "skills_tree",
-        JSON.stringify({
-          signature: handle.signature,
-          subtype,
-          subtypeIndex,
-          iconGeneration: handle.iconGeneration,
-          ...(requestId ? { requestId } : {}),
-        }),
-        null,
-      );
-      await absorbPendingSkillsIcons(handle);
-      return json;
-    });
-  const getCachedSkillsSelection = async () => {
-    return runSkillsModelCall(async (handle) => {
-      const currentSubtype = appData.lastSkillsSelection?.currentSubtype;
-      const currentSubtypeIndex = appData.lastSkillsSelection?.currentSubtypeIndex ?? 0;
-      if (currentSubtype) {
-        const info = await querySkills(handle, {
-          kind: "setInfo",
-          subtype: currentSubtype,
-          subtypeIndex: currentSubtypeIndex,
-        }).catch(() => undefined);
-        if (info?.setKey) return { currentSubtype, currentSubtypeIndex };
-      }
-      return handle.defaultSubtype ? { currentSubtype: handle.defaultSubtype, currentSubtypeIndex: 0 } : undefined;
-    });
-  };
-  /**
-   * One skills build at a time: the model in the backend is replaced by a build for other mods.
-   */
-  const skillsDataBuilds = createSerializedBuilds();
-  const getSkillsDataHandleKey = (mods: Mod[]) =>
-    buildSkillsHandleKey(buildSkillsDataSignature(mods, appData.currentGame), appData.currentLanguage ?? "en");
-  /** The skills handle for `handleKey` if there is one (a degraded one included). */
-  const skillsHandleFor = (handleKey: string) =>
-    appData.skillsData && appData.lastSkillsDataSignature === handleKey ? appData.skillsData : undefined;
-  /** Whether the skills handle for `handleKey` can be used as it is: there is one and it needs no rebuild. */
-  const hasUsableSkillsHandle = (handleKey: string, capture?: FeatureCapture) => {
-    const handle = skillsHandleFor(handleKey);
-    const confirmedNow = () =>
-      capture &&
-      (appData.currentGame !== capture.game ||
-        appData.gamesToGameFolderPaths[capture.game]?.dataFolder !== capture.dataFolder)
-        ? undefined
-        : getConfirmedMainVanillaPackIndexNumber(capture?.request);
-    return !!handle && !needsDegradedRebuild(handle.degraded, performance.now(), confirmedNow);
-  };
-  /**
-   * The key and the capture are made in this tick, before the build is queued (the capture also for a call that finds a
-   * handle: a build that waits behind another one may find it replaced, and still uses its own game, language and mods).
-   */
-  const getSkillsData = async (mods: Mod[]) => {
-    const handleKey = getSkillsDataHandleKey(mods);
-    const capture = captureFeatureInputs(mods, "skills");
-    return skillsDataBuilds.run(handleKey, () => buildSkillsData(mods, handleKey, capture));
-  };
-  /** Runs `step` after every model call in flight, and before the ones behind it (they use the handle it leaves). */
-  const runSkillsExclusive = <T>(step: () => Promise<T>) => {
-    const run = skillsModelChain.then(step);
-    skillsModelChain = run.then(
-      () => undefined,
-      () => undefined,
-    );
-    return run;
-  };
-  /** What a handle that is used as it is gets: the user's selection again, else the default tree. */
-  const continueWithCachedSkillsSelection = async () => {
-    console.log("getSkillsData: using in-memory cached skills data");
-    const cachedSelection = await getCachedSkillsSelection();
-    if (cachedSelection) {
-      await getSkillsForSubtype(cachedSelection.currentSubtype, cachedSelection.currentSubtypeIndex);
-    }
-  };
-  /** One build of the model for the capture: the model, its icons and the handle (not stored yet). */
-  const buildSkillsHandle = async (capture: FeatureCapture) => {
-    const { inputs, confirmation } = await prepareFeatureInputs(capture, false);
-    const result = await createMainCommands().skillsBuild(buildSkillsBuildArgs(inputs));
-    const handle: NonNullable<typeof appData.skillsData> = {
-      game: capture.game,
-      signature: result.signature,
-      iconGeneration: 0,
-      defaultSubtype: result.defaultSubtype ?? undefined,
-      defaultIndex: result.defaultIndex,
-      degraded: degradedStateOf(result, confirmation, performance.now()),
-    };
-    handle.iconGeneration =
-      (await readIconLoadsFromPacks(result.iconLoadPlan, capture.game).catch((error) => {
-        console.warn("Could not load skills build icons:", error);
-        return undefined;
-      })) ?? 0;
-    return handle;
-  };
-  const buildSkillsData = async (mods: Mod[], handleKey: string, capture: FeatureCapture | undefined) => {
-    console.log(
-      "getSkillsData:",
-      mods.map((mod) => mod.name),
-    );
-    if (hasUsableSkillsHandle(handleKey, capture)) {
-      await continueWithCachedSkillsSelection();
-      return;
-    }
-    if (!capture) return;
-    const old = skillsHandleFor(handleKey);
-    if (old) {
-      // A model built without the vanilla pack index is built again: with the other model calls held back for the swap
-      // (so none pairs the new icons with the old handle), and the old handle kept if the rebuild fails.
-      try {
-        await runSkillsExclusive(async () => {
-          const handle = await buildSkillsHandle(capture);
-          appData.skillsData = handle;
-          appData.lastSkillsDataSignature = handleKey;
-        });
-      } catch (error) {
-        console.log(
-          "Rebuilding the skills model that was built without the vanilla pack index failed; keeping it:",
-          error,
-        );
-        const triedAt = performance.now();
-        old.degraded = { ...old.degraded, triedAt, cooldownUntil: triedAt + DEGRADED_RETRY_MS };
-      }
-      await continueWithCachedSkillsSelection();
-      return;
-    }
-    const handle = await runSkillsExclusive(async () => {
-      const built = await buildSkillsHandle(capture);
-      appData.skillsData = built;
-      appData.lastSkillsDataSignature = handleKey;
-      return built;
-    });
-    if (!handle.defaultSubtype) return;
-    const defaultTree = await requestSkillsTreeJson(handle.defaultSubtype, handle.defaultIndex);
-    if (!defaultTree) return;
-    appData.queuedSkillsData = defaultTree;
-    pushSkillsDataToMainWindow();
-    if (windows.skillsWindow) {
-      sendQueuedDataToSkills();
-    }
-  };
-  const getSkillsForSubtype = async (subtype: string, subtypeIndex: number, requestId?: string) => {
-    console.log("getSkillsForSubtype:", subtype);
-    appData.lastSkillsSelection = {
-      currentSubtype: subtype,
-      currentSubtypeIndex: subtypeIndex,
-    };
-    if (!appData.skillsData) {
-      await getSkillsData(appData.enabledMods);
-      if (appData.skillsData) await getSkillsForSubtype(subtype, subtypeIndex, requestId);
-      return;
-    }
-    const skillsForSubtype = await requestSkillsTreeJson(subtype, subtypeIndex, requestId);
-    if (!skillsForSubtype) return;
-    appData.queuedSkillsData = skillsForSubtype;
-    if (appData.skillTreesDisplayMode === "tab") {
-      pushSkillsDataToMainWindow();
-    }
-    if (windows.skillsWindow) {
-      sendQueuedDataToSkills();
-    }
-  };
-  /**
-   * Everything the skill tree editor's pickers offer: every skill, every character effect, and the
-   * whole icon record, as the JSON text the renderer parses.
-   *
-   * Asked for when the editor opens rather than sent with the tree: it is several megabytes against a few
-   * dozen icons for the tree itself, for a modders-only feature most sessions never open.
-   */
-  ipcMain.handle("getSkillsEditorData", async (): Promise<string | undefined> => {
-    return runSkillsModelCall(async (handle) => {
-      const json = await getMainBackend().command(
-        "skills_editor_data",
-        JSON.stringify({ signature: handle.signature, iconGeneration: handle.iconGeneration }),
-        null,
-      );
-      await absorbPendingSkillsIcons(handle);
-      return json;
-    });
-  });
   /**
    * The Unit Viewer and Visuals members (T3c) are Rust's: each one command that answers the member's final JSON text. The
    * large answers are forwarded as text (the preload parses them), the small ones are parsed here; a call that cannot run
@@ -948,113 +672,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     ),
   );
 
-  const getTechnologyDataCacheKey = () =>
-    hash({
-      game: appData.currentGame,
-      language: appData.currentLanguage || "",
-      useEnglishLocalizations: appData.isUsingEnglishLocalizations,
-      dataFolder: appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder || "",
-      enabledMods: sortByNameAndLoadOrder(appData.enabledMods).map((mod) => ({
-        path: mod.path,
-        loadOrder: mod.loadOrder,
-        lastChangedLocal: mod.lastChangedLocal,
-      })),
-    });
-  /**
-   * The technology model lives in the Rust backend; this is its handle (the signature every tech command passes back
-   * and the icon asset generation the URLs carry), kept under the key of the mods, game, language and English option it
-   * was built for. Saves, language and mod changes drop it; the backend answers a rebuild with the same signature from
-   * memory.
-   */
-  type TechnologyHandle = {
-    key: string;
-    game: SupportedGames;
-    signature: string;
-    iconGeneration: number;
-    degraded: DegradedState;
-  };
-  class TechnologyHandleChangedError extends Error {}
-  let technologyHandle: TechnologyHandle | undefined;
-  const invalidateTechnologyData = () => {
-    technologyHandle = undefined;
-  };
-  /** One technology build at a time: the model in the backend is replaced by a build for other mods. */
-  const technologyDataBuilds = createSerializedBuilds();
-  let nextTechnologySaveId = 0;
-  const buildTechnologyHandle = async (cacheKey: string, capture: FeatureCapture): Promise<TechnologyHandle> => {
-    const { inputs, confirmation } = await prepareFeatureInputs(capture, false);
-    const result = await createMainCommands().techBuild(
-      buildTechBuildArgs({ ...inputs, useEnglishLocalizations: capture.isUsingEnglishLocalizations }),
-    );
-    const iconGeneration =
-      (await readIconLoadsFromPacks(result.iconLoadPlan, capture.game).catch((error) => {
-        console.warn("Could not load technology build icons:", error);
-        return undefined;
-      })) ?? 0;
-    return {
-      key: cacheKey,
-      game: capture.game,
-      signature: result.signature,
-      iconGeneration,
-      degraded: degradedStateOf(result, confirmation, performance.now()),
-    };
-  };
-  const ensureTechnologyHandle = async (): Promise<TechnologyHandle | undefined> => {
-    // The key and the capture are made in this tick, before anything is awaited or queued.
-    const cacheKey = getTechnologyDataCacheKey();
-    return ensureFeatureHandle<TechnologyHandle>({
-      key: cacheKey,
-      current: () => technologyHandle,
-      queue: technologyDataBuilds,
-      capture: () => captureFeatureInputs(appData.enabledMods, "tech"),
-      build: (capture) => buildTechnologyHandle(cacheKey, capture),
-      store: (built) => {
-        technologyHandle = built;
-      },
-    });
-  };
-  /** Runs a call against the current model; a model the backend lost is rebuilt once and the call repeated. */
-  const runTechnologyCall = async <T>(call: (handle: TechnologyHandle) => Promise<T>): Promise<T | undefined> => {
-    const handle = await ensureTechnologyHandle();
-    if (!handle) return undefined;
-    try {
-      return await call(handle);
-    } catch (error) {
-      if (!isTechModelGone(error) && !(error instanceof TechnologyHandleChangedError)) throw error;
-      if (technologyHandle === handle) technologyHandle = undefined;
-      const rebuilt = await ensureTechnologyHandle();
-      return rebuilt ? await call(rebuilt) : undefined;
-    }
-  };
-  /**
-   * `saveTechnologyPack` / `saveTechnologyChanges` in the backend (`app/tech_save.rs`). One save reads one model: it
-   * shares the technology build queue, so a build cannot replace the model while it runs. A handle that changed, or a
-   * model the backend lost (rejected before anything is written), takes the one retry of `runTechnologyCall`.
-   */
-  const saveTechnology = async (command: "techSavePack" | "techSaveChanges", data: unknown) => {
-    try {
-      // before anything is built for a game without a data folder
-      if (!appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder) {
-        return { success: false, error: "Data folder not found" };
-      }
-      const args = { dataJson: JSON.stringify(data), nowMs: Date.now() };
-      const result = await runTechnologyCall((handle) =>
-        technologyDataBuilds.run(`save:${++nextTechnologySaveId}`, async () => {
-          if (technologyHandle !== handle)
-            throw new TechnologyHandleChangedError("Technology model changed before save read");
-          return createMainCommands()[command]({ signature: handle.signature, ...args });
-        }),
-      );
-      if (!result) return { success: false, error: "Technology data could not be loaded" };
-      if (result.success) invalidateTechnologyData();
-      const { modelGone: _, ...answer } = result;
-      return answer;
-    } catch (error: any) {
-      console.error("Failed to save the technology pack:", error);
-      return { success: false, error: error?.message || String(error) };
-    }
-  };
-
   const featureResponse = async <T>(command: string, args: unknown): Promise<T> =>
     JSON.parse(await memberText(command, args)) as T;
 
@@ -1068,65 +685,6 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.handle("getEsfMap", (_event, enabledMods: Mod[], campaign?: string) =>
     forwardFeatureResponse("app_get_esf_map", { mods: toSortedModArgs(enabledMods), campaign }),
   );
-
-  /** Icon packs use the shared path cache only for its current game; cross-game reads stay request-local. */
-  const getIconPacks = async (iconPackPaths: string[], game: SupportedGames = appData.currentGame) => {
-    const loaded =
-      appData.currentGame === game ? new Map(appData.packsData.map((pack) => [pack.path, pack])) : new Map();
-    const packs: Pack[] = [];
-    for (const packPath of iconPackPaths) {
-      let pack = loaded.get(packPath);
-      if (!pack) {
-        // `appData.packsData` is keyed by path alone and may hold a pack parsed under another game's header rules.
-        // Read this icon source with the build's captured game; append only if that game is still current afterward.
-        try {
-          pack = await readPackRegistered(packPath, {
-            skipParsingTables: true,
-            skipVanillaIndexCache: true,
-            game,
-          });
-        } catch (error) {
-          console.error("icon packs: skipping unreadable pack", packPath, error);
-          continue;
-        }
-        if (appData.currentGame === game) await appendPacksData(pack, undefined, false);
-      }
-      packs.push(pack);
-    }
-    return packs;
-  };
-
-  /**
-   * Builds the same ability cards the skill tree uses, but for the effects on one ancillary.
-   *
-   * Skill data is normally loaded lazily by the skill-tree tab/window. Ancillaries can be opened
-   * first, so make sure the shared skills core exists before asking it for the effect mappings. The
-   * result is kept narrow: only this ancillary's effect keys and the icon URLs those cards need
-   * cross the IPC boundary.
-   */
-  const getAncillaryAbilityTooltips = async (
-    effectKeys: string[],
-    enabledMods: Mod[],
-  ): Promise<AncillaryAbilityTooltips | undefined> => {
-    if (effectKeys.length === 0) return undefined;
-
-    const skillsSignature = getSkillsDataHandleKey(enabledMods);
-    if (!hasUsableSkillsHandle(skillsSignature)) {
-      await getSkillsData(enabledMods);
-    }
-    if (!appData.skillsData || appData.lastSkillsDataSignature !== skillsSignature) return undefined;
-
-    // An ancillary shows the abilities its effects grant, not the ones they only modify; the backend applies that.
-    return runSkillsModelCall(async (handle) => {
-      const tooltips = await createMainCommands().ancillaryAbilityTooltips({
-        signature: handle.signature,
-        effectKeys,
-        iconGeneration: handle.iconGeneration,
-      });
-      await absorbPendingSkillsIcons(handle);
-      return tooltips as AncillaryAbilityTooltips;
-    });
-  };
 
   ipcMain.handle("getBuildingsCatalog", (_event, enabledMods: Mod[], pendingEdits?: BuildingsEditState) =>
     forwardFeatureResponse("app_get_buildings_catalog", {
@@ -1165,34 +723,17 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.handle(
     "getAncillariesDetail",
     (_event, enabledMods: Mod[], key: string, pendingEdits?: AncillariesEditState) =>
-      parseMember(async () => {
-        const response = await featureResponse<AncillariesDetailResponse>("app_get_ancillaries_detail", {
+      parseMember(() =>
+        featureResponse("app_get_ancillaries_detail", {
           mods: toSortedModArgs(enabledMods),
           key,
           pendingRows: toAncillariesPendingRows(pendingEdits),
-        });
-        if (!response.success || !response.detail) return response;
-        try {
-          const abilityTooltips = await getAncillaryAbilityTooltips(
-            response.detail.effects.map((effect) => effect.effectKey),
-            enabledMods,
-          );
-          return abilityTooltips ? { ...response, detail: { ...response.detail, abilityTooltips } } : response;
-        } catch (error) {
-          console.log("getAncillaryAbilityTooltips failed:", error);
-          return response;
-        }
-      }),
+        }),
+      ),
   );
 
   // Rust (native app::game) asks for these when it switches the game or reads the config: what the unported groups
   // still do around a game change (their sessions and handles, the schema, the optimizer, the mod scan).
-  subscribeAppStateMirror((changes) => {
-    // The technology data is built with the language and the English option.
-    if (changes.currentLanguage !== undefined || changes.isUsingEnglishLocalizations !== undefined) {
-      invalidateTechnologyData();
-    }
-  });
   setAppHookHandlers({
     closeHandles: async () => {
       // Readers hold an open handle and only check the pack and schema when they open, so drop them here: coming back to
@@ -3364,96 +2905,74 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
         ` for ${gameToGameName[appData.currentGame]}`,
     );
   });
-  ipcMain.on("getSkillsForSubtype", async (event, subtype: string, subtypeIndex: number, requestId?: string) => {
-    // A click should not wait behind stale hover builds. The renderer asks again for any it dropped.
-    prefetchSkillsQueue.dropQueued();
-    getSkillsForSubtype(subtype, subtypeIndex, requestId).catch((error) =>
-      console.log("getSkillsForSubtype failed:", error),
-    );
+  /**
+   * The Skills and Technology members are Rust's (`app/feature/skills.rs`, `tech.rs`): it holds the models' handles and
+   * sends `setSkillsData` itself. Large answers are forwarded as JSON text, which the preload parses.
+   */
+  const sortedEnabledMods = () => toSortedModArgs(appData.enabledMods);
+  const textOrNothing = async (command: string, args: unknown) => {
+    const text = await memberText(command, args);
+    return text === "null" ? undefined : text;
+  };
+  const logFailure = (member: string) => (error: unknown) => console.log(`${member} failed:`, error);
+  ipcMain.on("getSkillsForSubtype", (_event, subtype: string, subtypeIndex: number, requestId?: string) => {
+    createMainCommands()
+      .appSkillsForSubtype({ subtype, subtypeIndex, requestId, enabledMods: sortedEnabledMods() })
+      .catch(logFailure("getSkillsForSubtype"));
   });
-  ipcMain.handle("prefetchSkillsForSubtype", (event, subtype: string, subtypeIndex: number) =>
-    prefetchSkillsQueue.request({ subtype, subtypeIndex }),
+  ipcMain.handle("prefetchSkillsForSubtype", (_event, subtype: string, subtypeIndex: number) =>
+    textOrNothing("app_skills_prefetch", { subtype, subtypeIndex }).catch(() => undefined),
   );
   // A tree served from the renderer's prefetch cache still has to be remembered for the next rebuild.
-  ipcMain.on("setSkillsSelection", (event, subtype: string, subtypeIndex: number) => {
-    appData.lastSkillsSelection = {
-      currentSubtype: subtype,
-      currentSubtypeIndex: subtypeIndex,
-    };
+  ipcMain.on("setSkillsSelection", (_event, subtype: string, subtypeIndex: number) => {
+    createMainCommands().appSkillsSetSelection({ subtype, subtypeIndex }).catch(logFailure("setSkillsSelection"));
   });
-  ipcMain.on("createNewSkillTree", async (event, subtype: string) => {
-    try {
-      const staged = await runSkillsModelCall((handle) =>
-        createMainCommands().skillsStageSet({ signature: handle.signature, subtype }),
-      );
-      if (!staged) return;
-      await getSkillsForSubtype(subtype, staged.subtypeIndex);
-    } catch (error) {
-      console.log("createNewSkillTree failed:", error);
-    }
+  ipcMain.on("createNewSkillTree", (_event, subtype: string) => {
+    createMainCommands()
+      .appSkillsCreateTree({ subtype, enabledMods: sortedEnabledMods() })
+      .catch(logFailure("createNewSkillTree"));
   });
-  /**
-   * `saveSkillsPack` / `saveSkillsChanges` in the backend (`app/skills_save.rs`). One save reads one model, between
-   * other skills model calls. Without a handle it saves from nothing; a model the backend lost does the same and the
-   * handle is dropped.
-   */
-  const saveSkills = async (command: "skillsSavePack" | "skillsSaveChanges", data: unknown) => {
+  /** Everything the skill tree editor's pickers offer, asked for when the editor opens (several megabytes). */
+  ipcMain.handle("getSkillsEditorData", () => textOrNothing("app_skills_editor_data", {}));
+  const saveMember = async <T>(label: string, save: () => Promise<T>) => {
     try {
-      const args = { dataJson: JSON.stringify(data), nowMs: Date.now() };
-      const save = (signature?: string) => createMainCommands()[command]({ ...args, signature });
-      const result =
-        (await runSkillsModelCall(async (handle) => {
-          const saved = await save(handle.signature);
-          if (saved.modelGone) dropGoneSkillsHandle(handle);
-          return saved;
-        })) ?? (await save());
-      const { modelGone: _, ...answer } = result;
-      return answer;
+      return await save();
     } catch (error: any) {
-      console.error("Failed to save the skills pack:", error);
+      console.error(`Failed to save the ${label}:`, error);
       return { success: false, error: error?.message || String(error) };
     }
   };
-  ipcMain.handle("saveSkillsPack", (_event, data: SaveSkillsPackPayload) => saveSkills("skillsSavePack", data));
-  ipcMain.handle("saveSkillsChanges", (_event, data: SaveSkillsChangesPayload) =>
-    saveSkills("skillsSaveChanges", data),
+  const saveArgs = (data: unknown) => ({ dataJson: JSON.stringify(data), nowMs: Date.now() });
+  ipcMain.handle("saveSkillsPack", (_event, data: SaveSkillsPackPayload) =>
+    saveMember("skills pack", () => createMainCommands().appSaveSkillsPack(saveArgs(data))),
   );
-  /** The three technology reads answer the backend's JSON text, which the preload parses (main never parses it). */
-  ipcMain.handle("getTechnologyNodeSets", async (): Promise<string> => {
-    return (
-      (await runTechnologyCall((handle) =>
-        getMainBackend().command("tech_node_sets", JSON.stringify({ signature: handle.signature }), null),
-      )) ?? "[]"
-    );
-  });
-  ipcMain.handle("getTechnologyTree", async (event, setKey: string): Promise<string | undefined> => {
-    return runTechnologyCall((handle) =>
-      getMainBackend().command(
-        "tech_tree",
-        JSON.stringify({ signature: handle.signature, setKey, iconGeneration: handle.iconGeneration }),
-        null,
-      ),
-    );
-  });
+  ipcMain.handle("saveSkillsChanges", (_event, data: SaveSkillsChangesPayload) =>
+    saveMember("skills pack", () => createMainCommands().appSaveSkillsChanges(saveArgs(data))),
+  );
+  ipcMain.handle("getTechnologyNodeSets", () => memberText("app_tech_node_sets", { mods: sortedEnabledMods() }));
+  // Without a data folder there is no model to ask: the tree, the key and the catalog answer nothing.
+  const hasDataFolder = () => !!appData.gamesToGameFolderPaths[appData.currentGame]?.dataFolder;
+  ipcMain.handle("getTechnologyTree", async (_event, setKey: string) =>
+    hasDataFolder() ? memberText("app_tech_tree", { setKey, mods: sortedEnabledMods() }) : undefined,
+  );
   /** Identifies the model the tree and catalog requests are answered from; the renderer keys its catalog cache by it. */
-  ipcMain.handle("getTechnologyModelKey", async (): Promise<string | undefined> => {
-    return runTechnologyCall(async (handle) => `${handle.signature}:${handle.iconGeneration}`);
-  });
+  ipcMain.handle(
+    "getTechnologyModelKey",
+    async () => (await createMainCommands().appTechModelKey({ mods: sortedEnabledMods() })) ?? undefined,
+  );
   /** The set-independent lists (technologies, technology icons, effects); the renderer fetches them once per model. */
-  ipcMain.handle("getTechnologyCatalog", async (): Promise<string | undefined> => {
-    return runTechnologyCall((handle) =>
-      getMainBackend().command(
-        "tech_catalog",
-        JSON.stringify({ signature: handle.signature, iconGeneration: handle.iconGeneration }),
-        null,
-      ),
-    );
-  });
+  ipcMain.handle("getTechnologyCatalog", async () =>
+    hasDataFolder() ? memberText("app_tech_catalog", { mods: sortedEnabledMods() }) : undefined,
+  );
   ipcMain.handle("saveTechnologyPack", (_event, data: SaveTechnologyPackPayload) =>
-    saveTechnology("techSavePack", data),
+    saveMember("technology pack", () =>
+      createMainCommands().appSaveTechnologyPack({ ...saveArgs(data), mods: sortedEnabledMods() }),
+    ),
   );
   ipcMain.handle("saveTechnologyChanges", (_event, data: SaveTechnologyChangesPayload) =>
-    saveTechnology("techSaveChanges", data),
+    saveMember("technology pack", () =>
+      createMainCommands().appSaveTechnologyChanges({ ...saveArgs(data), mods: sortedEnabledMods() }),
+    ),
   );
   const getLiveViewerWindow = () => {
     if (!windows.viewerWindow) return undefined;
@@ -3564,7 +3083,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     });
     windows.skillsWindow.on("closed", () => {
       windows.skillsWindow = undefined;
-      appData.areSkillsReady = false;
+      createMainCommands().appSkillsWindow({ event: "closed" }).catch(logFailure("skillsWindow"));
     });
   };
   const createTechTreesWindow = () => {
@@ -3677,25 +3196,27 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       return;
     }
 
-    const skillsDataSignature = getSkillsDataHandleKey(enabledMods);
-    if (hasUsableSkillsHandle(skillsDataSignature)) {
-      const cachedSelection = await getCachedSkillsSelection();
-      if (cachedSelection) {
-        await getSkillsForSubtype(cachedSelection.currentSubtype, cachedSelection.currentSubtypeIndex).catch((error) =>
-          console.log("getSkillsForSubtype failed:", error),
-        );
-      }
-      createSkillsWindow();
-      return;
+    const sortedMods = toSortedModArgs(enabledMods);
+    // With a usable model the selection is queued before the window is made; without one the window opens at once and
+    // the data follows.
+    const isCached = await createMainCommands()
+      .appSkillsShowCached({ mods: sortedMods })
+      .catch((error) => {
+        console.log("getSkillsForSubtype failed:", error);
+        return true;
+      });
+    if (!isCached) {
+      createMainCommands().appSkillsRequestData({ mods: sortedMods }).catch(logFailure("getSkillsData"));
     }
-
-    getSkillsData(enabledMods).catch((error) => console.log("getSkillsData failed:", error));
     createSkillsWindow();
   });
-  ipcMain.on("requestSkillsData", (event, mods: Mod[]) => {
+  ipcMain.on("requestSkillsData", (_event, mods: Mod[]) => {
     console.log("ON requestSkillsData");
-    void createMainCommands().appSetEnabledMods({ json: JSON.stringify(mods.filter((mod) => mod.isEnabled)) });
-    getSkillsData(mods.filter((mod) => mod.isEnabled)).catch((error) => console.log("getSkillsData failed:", error));
+    const enabledMods = mods.filter((mod) => mod.isEnabled);
+    void createMainCommands().appSetEnabledMods({ json: JSON.stringify(enabledMods) });
+    createMainCommands()
+      .appSkillsRequestData({ mods: toSortedModArgs(enabledMods) })
+      .catch(logFailure("getSkillsData"));
   });
   ipcMain.on("requestOpenTechTreesWindow", () => {
     console.log("ON requestOpenTechTreesWindow");
@@ -4170,30 +3691,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       replayOpenPacksToViewer();
     }
   });
-  const sendQueuedDataToSkills = async () => {
-    if (!appData.queuedSkillsData) {
-      console.log("sendQueuedDataToSkills called but queuedSkillsData not ready");
-      return;
-    }
-    if (!appData.areSkillsReady) {
-      await new Promise((resolve) => setTimeout(resolve, 500));
-      sendQueuedDataToSkills();
-      return;
-    }
-    console.log("SENDING QUEUED DATA TO SKILLS");
-    // windows.skillsWindow?.webContents.send("setCurrentGameNaive", appData.currentGame);
-    windows.skillsWindow?.webContents.send("setSkillsData", appData.queuedSkillsData);
-    windows.skillsWindow?.webContents.send("setIsFeaturesForModdersEnabled", appData.isFeaturesForModdersEnabled);
-    windows.skillsWindow?.focus();
-    appData.queuedSkillsData = undefined;
-  };
-  const pushSkillsDataToMainWindow = () => {
-    if (!appData.queuedSkillsData) return;
-    windows.mainWindow?.webContents.send("setSkillsData", appData.queuedSkillsData);
-  };
   ipcMain.on("skillsAreReady", () => {
     console.log("SKILLS ARE NOW READY");
-    appData.areSkillsReady = true;
     if (isDev) {
       setTimeout(() => {
         windows.skillsWindow?.webContents.openDevTools({ mode: "right" });
@@ -4213,10 +3712,8 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       isShowingHiddenModifiersInsideSkills: appData.isShowingHiddenModifiersInsideSkills,
       isCheckingSkillRequirements: appData.isCheckingSkillRequirements,
     } as SkillsViewOptions);
-    // console.log("QUEUED DATA IS ", queuedViewerData);
-    if (appData.queuedSkillsData) {
-      sendQueuedDataToSkills();
-    }
+    // Rust sends the queued tree (if any) now that the window listens.
+    createMainCommands().appSkillsWindow({ event: "ready" }).catch(logFailure("skillsWindow"));
   });
   ipcMain.on("techTreesAreReady", () => {
     console.log("TECH TREES ARE NOW READY");
@@ -5187,7 +4684,7 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
           missingFileRefs: {},
         };
         appData.packsData = [];
-        appData.queuedSkillsData = undefined;
+        createMainCommands().appSkillsWindow({ event: "launched" }).catch(logFailure("skillsWindow"));
         releasePackFileCachesAfterLaunch();
       } catch (error) {
         const message = `The game launch failed: ${error instanceof Error ? error.message : String(error)}`;

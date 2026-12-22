@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-skills-editor-data"
+description = "Enables the app_skills_editor_data command without any pre-configured scope."
+commands.allow = ["app_skills_editor_data"]
+
+[[permission]]
+identifier = "deny-app-skills-editor-data"
+description = "Denies the app_skills_editor_data command without any pre-configured scope."
+commands.deny = ["app_skills_editor_data"]

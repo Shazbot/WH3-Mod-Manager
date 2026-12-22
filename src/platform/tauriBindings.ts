@@ -239,6 +239,38 @@ export const commands = {
 	appGetAncillariesDetail: (args: AppAncillariesDetailArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_ancillaries_detail", { args }, options),
 	/**  `getEsfMap`. */
 	appGetEsfMap: (mods: ModArg_Deserialize[], campaign: string | null, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_esf_map", { mods, campaign }, options),
+	/**  `requestSkillsData`. */
+	appSkillsRequestData: (mods: ModArg_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<null>("app_skills_request_data", { mods }, options),
+	/**  The cached part of `requestOpenSkillsWindow`. */
+	appSkillsShowCached: (mods: ModArg_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<boolean>("app_skills_show_cached", { mods }, options),
+	/**  `getSkillsForSubtype`. */
+	appSkillsForSubtype: (args: AppSkillsForSubtypeArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_skills_for_subtype", { args }, options),
+	/**  `prefetchSkillsForSubtype`. */
+	appSkillsPrefetch: (args: AppSubtypeArgs, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_skills_prefetch", { args }, options),
+	/**  `setSkillsSelection`. */
+	appSkillsSetSelection: (args: AppSubtypeArgs, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_skills_set_selection", { args }, options),
+	/**  `createNewSkillTree`. */
+	appSkillsCreateTree: (args: AppSkillsCreateTreeArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_skills_create_tree", { args }, options),
+	/**  `getSkillsEditorData`. */
+	appSkillsEditorData: (options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_skills_editor_data", undefined, options),
+	/**  The skills window is ready or was closed. */
+	appSkillsWindow: (event: SkillsWindowEvent, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_skills_window", { event }, options),
+	/**  `saveSkillsPack`. */
+	appSaveSkillsPack: (dataJson: string, nowMs: number | null, options?: InvokeOptions) => __TAURI_INVOKE<SaveResult_Serialize>("app_save_skills_pack", { dataJson, nowMs }, options),
+	/**  `saveSkillsChanges`. */
+	appSaveSkillsChanges: (dataJson: string, nowMs: number | null, options?: InvokeOptions) => __TAURI_INVOKE<SaveResult_Serialize>("app_save_skills_changes", { dataJson, nowMs }, options),
+	/**  `getTechnologyNodeSets`. */
+	appTechNodeSets: (args: AppTechArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_tech_node_sets", { args }, options),
+	/**  `getTechnologyTree`. */
+	appTechTree: (args: AppTechTreeArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_tech_tree", { args }, options),
+	/**  `getTechnologyModelKey`. */
+	appTechModelKey: (args: AppTechArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<string | null>("app_tech_model_key", { args }, options),
+	/**  `getTechnologyCatalog`. */
+	appTechCatalog: (args: AppTechArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_tech_catalog", { args }, options),
+	/**  `saveTechnologyPack`. */
+	appSaveTechnologyPack: (dataJson: string, nowMs: number | null, mods: ModArg_Deserialize[] | null, options?: InvokeOptions) => __TAURI_INVOKE<SaveResult_Serialize>("app_save_technology_pack", { dataJson, nowMs, mods }, options),
+	/**  `saveTechnologyChanges`. */
+	appSaveTechnologyChanges: (dataJson: string, nowMs: number | null, mods: ModArg_Deserialize[] | null, options?: InvokeOptions) => __TAURI_INVOKE<SaveResult_Serialize>("app_save_technology_changes", { dataJson, nowMs, mods }, options),
 	/**  Pick the destination for a region ownership JSON file, then write it through the shared backend. */
 	appExportRegionOwnership: (json: string, suggestedName: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_export_region_ownership", { json, suggestedName }, options),
 	/**  Import a named save directly, or let the user pick JSON, a save or an ESF file. */
@@ -360,6 +392,63 @@ export type AppInfo_Serialize = {
 	/**  True when the process was started with `WHMM_TAURI_SMOKE` (the shim then reports to `smoke_report`). */
 	smoke: boolean,
 	smokeOnnxPack?: string,
+};
+
+export type AppSkillsCreateTreeArgs = AppSkillsCreateTreeArgs_Serialize | AppSkillsCreateTreeArgs_Deserialize;
+
+export type AppSkillsCreateTreeArgs_Deserialize = {
+	subtype: string,
+	enabledMods?: ModArg_Deserialize[] | null,
+};
+
+export type AppSkillsCreateTreeArgs_Serialize = {
+	subtype: string,
+	enabledMods?: ModArg_Serialize[] | null,
+};
+
+export type AppSkillsForSubtypeArgs = AppSkillsForSubtypeArgs_Serialize | AppSkillsForSubtypeArgs_Deserialize;
+
+export type AppSkillsForSubtypeArgs_Deserialize = {
+	subtype: string,
+	subtypeIndex: number,
+	requestId?: string | null,
+	/**  The sorted enabled mods a model is built for when there is none; absent: the app state's. */
+	enabledMods?: ModArg_Deserialize[] | null,
+};
+
+export type AppSkillsForSubtypeArgs_Serialize = {
+	subtype: string,
+	subtypeIndex: number,
+	requestId?: string | null,
+	/**  The sorted enabled mods a model is built for when there is none; absent: the app state's. */
+	enabledMods?: ModArg_Serialize[] | null,
+};
+
+export type AppSubtypeArgs = {
+	subtype: string,
+	subtypeIndex: number,
+};
+
+export type AppTechArgs = AppTechArgs_Serialize | AppTechArgs_Deserialize;
+
+export type AppTechArgs_Deserialize = {
+	mods?: ModArg_Deserialize[] | null,
+};
+
+export type AppTechArgs_Serialize = {
+	mods?: ModArg_Serialize[] | null,
+};
+
+export type AppTechTreeArgs = AppTechTreeArgs_Serialize | AppTechTreeArgs_Deserialize;
+
+export type AppTechTreeArgs_Deserialize = {
+	setKey: string,
+	mods?: ModArg_Deserialize[] | null,
+};
+
+export type AppTechTreeArgs_Serialize = {
+	setKey: string,
+	mods?: ModArg_Serialize[] | null,
 };
 
 export type BackgroundStatus = BackgroundStatus_Serialize | BackgroundStatus_Deserialize;
@@ -650,6 +739,30 @@ export type RendererLogLevel = "error" | "warn" | "info" | "verbose" | "debug" |
 export type RunResult = {
 	result: string,
 };
+
+/**  What a save answers (`{success, error?, packPath?, packName?, warning?}` for the renderer). */
+export type SaveResult = SaveResult_Serialize | SaveResult_Deserialize;
+
+/**  What a save answers (`{success, error?, packPath?, packName?, warning?}` for the renderer). */
+export type SaveResult_Deserialize = {
+	success: boolean,
+	error?: string | null,
+	packPath?: string | null,
+	packName?: string | null,
+	warning?: string | null,
+};
+
+/**  What a save answers (`{success, error?, packPath?, packName?, warning?}` for the renderer). */
+export type SaveResult_Serialize = {
+	success: boolean,
+	error?: string,
+	packPath?: string,
+	packName?: string,
+	warning?: string,
+};
+
+/**  What the shell says about the skills window (`app_skills_window`). */
+export type SkillsWindowEvent = "ready" | "closed" | "launched";
 
 /**  What the main window's shim reports once it has mounted, called `app_info` and received the pong. */
 export type SmokeReport = SmokeReport_Serialize | SmokeReport_Deserialize;

@@ -823,6 +823,42 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn a_save_reads_what_the_model_can_answer() {
+        use crate::app::skills_save::read_model;
+        use whmm_core::json::Json;
+        let w = world("save-reads");
+        let b = backend();
+        let data = |text: &str| Json::parse(text).unwrap();
+        let whole = data(r#"{"subtype":"sub1","subtypeIndex":0}"#);
+        // no model in the shell: nothing is read and nothing is lost
+        let (none, lost) = read_model(&b.standalone_context(), None, &whole);
+        assert!(!lost && none.sets.is_none() && none.used_skill_keys.is_empty() && none.original_set.is_none());
+        // a signature the backend does not have (never built, or built for other mods)
+        let (missing, lost) = read_model(&b.standalone_context(), Some("x"), &whole);
+        assert!(lost && missing.sets.is_none() && missing.used_node_keys.is_empty());
+
+        let built = call(&b, "skills_build", build_args_json(&w.args)).await.unwrap();
+        let signature = built["signature"].as_str().unwrap();
+        let read = |text: &str| read_model(&b.standalone_context(), Some(signature), &data(text));
+        assert!(read_model(&b.standalone_context(), Some("other"), &whole).1);
+        let (all, lost) = read(r#"{"subtype":"sub1","subtypeIndex":0}"#);
+        assert!(!lost);
+        assert_eq!(all.sets.as_deref(), Some(&["set1".to_string()][..]));
+        assert_eq!(all.campaign_key, "camp");
+        assert!(all.original_set.is_some());
+        assert_eq!(all.used_skill_keys, ["s1"]);
+        // a subtype that is not a string: only the used keys
+        let (odd, lost) = read(r#"{"subtype":5,"subtypeIndex":0}"#);
+        assert!(!lost && odd.sets.is_none() && odd.original_set.is_none() && odd.campaign_key.is_empty());
+        assert_eq!(odd.used_skill_keys, ["s1"]);
+        // an index that is not a set index: no campaign
+        for index in [r#""0""#, "1.5", "-1", "7"] {
+            let (other, _) = read(&format!(r#"{{"subtype":"sub1","subtypeIndex":{index}}}"#));
+            assert!(other.campaign_key.is_empty() && other.sets.is_some(), "{index}");
+        }
+    }
+
+    #[tokio::test]
     async fn build_tree_editor_ancillary_query_and_stage() {
         let w = world("full");
         let b = backend();

@@ -1,8 +1,4 @@
-// Main process only (see `renderer-no-main-backend` in .dependency-cruiser.renderer.cjs). Pure helpers for the
-// technology handlers: the `tech_build` arguments and the vanilla table prefixes. Kept free of Electron so they can be
-// unit tested. Icon grouping and backend error codes are shared with skills (`./skills`).
-import type { TechBuildArgs } from "./bindings";
-import { backendErrorCode, buildSkillsBuildArgs, type SkillsBuildInputs } from "./skills";
+// The tables the technology build reads; the Rust list is pinned to this one (`test/appFeatureTables.node.test.ts`).
 
 /** The ten tables the technology build reads. */
 export const TECH_TABLE_NAMES: readonly string[] = [
@@ -17,23 +13,3 @@ export const TECH_TABLE_NAMES: readonly string[] = [
   "effects_tables",
   "technology_effects_junction_tables",
 ];
-
-export interface TechBuildInputs extends SkillsBuildInputs {
-  /** Part of the signature; `vanillaLocCachePath` already is the one this option selects. */
-  useEnglishLocalizations: boolean;
-}
-
-/**
- * `sortedMods` is in `sortByNameAndLoadOrder` order; the backend takes the mods in the order the TypeScript tech build
- * used them, the reverse (rows and icons: the first sorted mod wins; texts: the last sorted mod wins).
- */
-export const buildTechBuildArgs = (inputs: TechBuildInputs): TechBuildArgs => ({
-  ...buildSkillsBuildArgs({ ...inputs, sortedMods: inputs.sortedMods.toReversed() }),
-  useEnglishLocalizations: inputs.useEnglishLocalizations,
-});
-
-/** The technology model in the backend is missing or built for other mods: the handle is dropped and rebuilt. */
-export const isTechModelGone = (error: unknown) => {
-  const code = backendErrorCode(error);
-  return code === "TECH_MODEL_MISSING" || code === "TECH_MODEL_STALE";
-};

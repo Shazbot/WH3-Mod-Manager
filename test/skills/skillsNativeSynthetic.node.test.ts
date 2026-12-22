@@ -100,6 +100,7 @@ interface Loaded {
   call: (channel: string, ...args: unknown[]) => Promise<any>;
   send: (channel: string, ...args: unknown[]) => void;
   appData: any;
+  trees: string[];
 }
 
 const loadFresh = async (userData: string, dataFolder: string): Promise<Loaded> => {
@@ -120,16 +121,29 @@ const loadFresh = async (userData: string, dataFolder: string): Promise<Loaded> 
     modSourceOrder: ["data", "workshop"],
   } as never;
   asWritable(appData).allVanillaPackNames = new Set(["db.pack", "local_en.pack"]);
-  const webContents = { send: () => undefined, isDestroyed: () => false };
+  // Rust sends the trees itself: the JSON texts of `setSkillsData`, in order (tab mode, so every tree reaches this window).
+  const trees: string[] = [];
+  const webContents = {
+    send: (channel: string, payload: unknown) => {
+      if (channel === "setSkillsData") trees.push(payload as string);
+    },
+    isDestroyed: () => false,
+  };
   const quiet = (explicit: Record<string, unknown>) =>
     new Proxy(explicit, {
       get: (target, property) => (property in target ? target[property as string] : () => undefined),
     });
+  asWritable(appData).skillTreesDisplayMode = "tab" as never;
   await syncRustAppState(userData);
-  registerIpcMainListeners(quiet({ isDestroyed: () => false, webContents: quiet(webContents) }) as never, false);
+  const mainWindow = quiet({ isDestroyed: () => false, webContents: quiet(webContents) });
+  registerIpcMainListeners(mainWindow as never, false);
+  const { windows } = await import("../../src/mainWindows");
+  // the window Rust's `setSkillsData` is forwarded to
+  windows.mainWindow = mainWindow as never;
   const event = { sender: webContents, reply: () => undefined };
   return {
     appData,
+    trees,
     call: async (channel, ...args) => {
       const handler = state.handlers.get(channel);
       if (!handler) throw new Error(`no handler for ${channel}`);
@@ -149,6 +163,13 @@ const waitFor = async (condition: () => boolean, label: string) => {
     if (Date.now() - start > 120_000) throw new Error(`timed out waiting for ${label}`);
     await new Promise((resolve) => setTimeout(resolve, 10));
   }
+};
+
+/** `requestSkillsData`, until its tree arrived. */
+const requestTrees = async (loaded: Loaded, mods: Mod[]) => {
+  const before = loaded.trees.length;
+  loaded.send("requestSkillsData", mods);
+  await waitFor(() => loaded.trees.length > before, "skills data");
 };
 
 const toMod = (entry: { path: string; humanName: string; name: string; loadOrder: number }): Mod => {
@@ -208,8 +229,7 @@ const olderVersionTable = () => {
 /** Every tree (subtype x set), the editor data and a staged new set, in one user data folder. */
 const answers = async (loaded: Loaded, mods: Mod[]) => {
   loaded.appData.enabledMods = mods;
-  loaded.send("requestSkillsData", mods);
-  await waitFor(() => !!loaded.appData.skillsData && !!loaded.appData.queuedSkillsData, "skills data");
+  await requestTrees(loaded, mods);
   const first = asObject(await loaded.call("prefetchSkillsForSubtype", "wh_main_emp_karl_franz", 0));
   const trees: Record<string, unknown> = {};
   for (const [subtype, sets] of Object.entries(first.subtypesToSet as Record<string, string[]>)) {
@@ -222,8 +242,8 @@ const answers = async (loaded: Loaded, mods: Mod[]) => {
   const stagedIndex = (first.subtypesToSet.st1 as string[]).length;
   loaded.send("createNewSkillTree", "st1");
   await waitFor(() => {
-    const queued = loaded.appData.queuedSkillsData ? asObject(loaded.appData.queuedSkillsData) : undefined;
-    return queued?.currentSubtype === "st1" && queued?.currentSubtypeIndex === stagedIndex;
+    const sent = loaded.trees.length > 0 ? asObject(loaded.trees[loaded.trees.length - 1]) : undefined;
+    return sent?.currentSubtype === "st1" && sent?.currentSubtypeIndex === stagedIndex;
   }, "staged tree");
   const staged = asObject(await loaded.call("prefetchSkillsForSubtype", "st1", stagedIndex));
   return normalise({ trees, editor, staged });
@@ -241,8 +261,7 @@ describe.skipIf(!available)("skills data on a synthetic world", () => {
     fs.mkdirSync(userData, { recursive: true });
     const loaded = await loadFresh(userData, world.dataFolder);
     loaded.appData.enabledMods = [];
-    loaded.send("requestSkillsData", []);
-    await waitFor(() => !!loaded.appData.skillsData && !!loaded.appData.queuedSkillsData, "skills data");
+    await requestTrees(loaded, []);
 
     try {
       const common = { subtype: "st1", subtypeIndex: 0, edges: [], generationTimestamp: "123" };
@@ -287,9 +306,8 @@ describe.skipIf(!available)("skills data on a synthetic world", () => {
     fs.mkdirSync(out, { recursive: true });
     const loaded = await loadFresh(userData, world.dataFolder);
     loaded.appData.enabledMods = [a, b, c];
-    loaded.send("requestSkillsData", loaded.appData.enabledMods);
-    await waitFor(() => !!loaded.appData.skillsData && !!loaded.appData.queuedSkillsData, "skills data");
-    const handle = loaded.appData.skillsData;
+    await requestTrees(loaded, loaded.appData.enabledMods);
+    const { getMainBackend } = await import("../../src/backend/main");
     const clock = vi.spyOn(Date, "now").mockReturnValue(1700000000000);
     const portable = (value: unknown) =>
       JSON.parse(JSON.stringify(value).split(JSON.stringify(ROOT).slice(1, -1)).join("<root>").replace(/\\\\/g, "/"));
@@ -299,14 +317,16 @@ describe.skipIf(!available)("skills data on a synthetic world", () => {
       for (const { name, channel, data, prefix, model } of skillsSaveCases) {
         asWritable(loaded.appData).moddersPrefix = prefix ?? "";
         await syncRustAppState(userData);
-        loaded.appData.skillsData =
-          model === "none" ? undefined : model === "stale" ? { ...handle, signature: "stale" } : handle;
+        // "stale": the backend lost the handle's model. "none": the shell has no handle (a model call dropped it).
+        if (model) getMainBackend().releaseMemory?.();
+        if (model === "none") await loaded.call("getSkillsEditorData");
         const answer = await loaded.call(channel, { packName: name, packDirectory: out, ...data });
         results[name] = portable({
           answer,
-          handleDropped: model === "stale" ? loaded.appData.skillsData === undefined : undefined,
+          handleDropped: model === "stale" ? (await loaded.call("getSkillsEditorData")) === undefined : undefined,
           pack: answer.success ? readSavedPack(answer.packPath) : undefined,
         });
+        if (model) await requestTrees(loaded, loaded.appData.enabledMods);
       }
       // no data folder: the first thing a save answers
       loaded.appData.gamesToGameFolderPaths.wh3 = { ...loaded.appData.gamesToGameFolderPaths.wh3, dataFolder: "" };
@@ -371,19 +391,12 @@ describe.skipIf(!available)("skills data on a synthetic world", () => {
       env.WHMM_NATIVE = "off";
       resetNativeBindingForTests();
       const loaded = await loadFresh(userData, world.dataFolder);
-      // a build fails with the clear addon error (the event handler logs it) and leaves no handle
+      // a build fails with the clear addon error (the event handler logs it) and sends nothing
       loaded.appData.enabledMods = [toMod(world.mods[0])];
       loaded.send("requestSkillsData", loaded.appData.enabledMods);
       await new Promise((resolve) => setTimeout(resolve, 500));
-      expect(loaded.appData.skillsData).toBeUndefined();
-      // a query on a handle (made up here) rejects with it
-      loaded.appData.skillsData = {
-        game: "wh3",
-        signature: "x",
-        iconGeneration: 0,
-        defaultIndex: 0,
-        degraded: { degraded: false, triedAt: 0 },
-      };
+      expect(loaded.trees).toEqual([]);
+      // a query rejects with it
       await expect(loaded.call("getSkillsEditorData")).rejects.toThrow(
         /The Rust backend needs the WHMM native addon.*WHMM_NATIVE=off/,
       );

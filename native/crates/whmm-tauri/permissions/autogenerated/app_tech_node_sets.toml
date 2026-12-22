@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-tech-node-sets"
+description = "Enables the app_tech_node_sets command without any pre-configured scope."
+commands.allow = ["app_tech_node_sets"]
+
+[[permission]]
+identifier = "deny-app-tech-node-sets"
+description = "Denies the app_tech_node_sets command without any pre-configured scope."
+commands.deny = ["app_tech_node_sets"]

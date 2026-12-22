@@ -191,6 +191,7 @@ interface Loaded {
   call: (channel: string, ...args: unknown[]) => Promise<any>;
   send: (channel: string, ...args: unknown[]) => void;
   sent: { channel: string; bytes: number }[];
+  trees: string[];
   appData: any;
   /** Drops this run's models and readers: a backend of an earlier module graph stays reachable for the whole process. */
   release: () => Promise<void>;
@@ -218,6 +219,8 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[]): Promi
   } as never;
   asWritable(appData).allVanillaPackNames = new Set(allVanillaPackNames);
   const sent: { channel: string; bytes: number }[] = [];
+  // the JSON texts of `setSkillsData`, which Rust sends itself
+  const trees: string[] = [];
   const webContents = {
     send: (channel: string, ...args: unknown[]) => {
       let bytes = 0;
@@ -227,6 +230,7 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[]): Promi
         // Not serialisable (a Buffer or a class instance): the size is simply unknown.
       }
       sent.push({ channel, bytes });
+      if (channel === "setSkillsData") trees.push(args[0] as string);
     },
     isDestroyed: () => false,
   };
@@ -235,11 +239,16 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[]): Promi
       get: (target, property) => (property in target ? target[property as string] : () => undefined),
     });
   const mainWindow = quiet({ isDestroyed: () => false, webContents: quiet(webContents) });
+  asWritable(appData).skillTreesDisplayMode = "tab" as never;
   registerIpcMainListeners(mainWindow as never, false);
+  const { windows } = await import("../../src/mainWindows");
+  // the window Rust's `setSkillsData` is forwarded to
+  windows.mainWindow = mainWindow as never;
   const event = { sender: webContents, reply: () => undefined };
   return {
     appData,
     sent,
+    trees,
     release: async () => {
       const { getMainBackend } = await import("../../src/backend/main");
       getMainBackend().releaseMemory?.();
@@ -331,19 +340,11 @@ const fail = (channel: string, response: any) => {
 const drivers: Record<Feature, Driver> = {
   async skills(loaded, mods) {
     // The Skills window asks the main process to build the data, then for one tree.
-    const before = loaded.appData.lastSkillsDataSignature;
+    const before = loaded.trees.length;
     loaded.send("requestSkillsData", mods);
-    // A repeat call in the same process only re-sends the selected tree, so the signature does not change.
-    if (before === undefined) {
-      await waitFor(() => !!loaded.appData.skillsData && !!loaded.appData.lastSkillsDataSignature, "skills data");
-    } else {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-    // Since S3b-1 the model lives in the Rust backend and the answers are JSON text; the TypeScript build kept the
-    // whole model in `appData.skillsData` and answered objects. Both shapes are read here.
-    const data = loaded.appData.skillsData;
-    const firstSubtype = data.defaultSubtype ?? Object.keys(data.subtypesToSet)[0];
-    const treeAnswer = await loaded.call("prefetchSkillsForSubtype", firstSubtype, data.defaultIndex ?? 0);
+    await waitFor(() => loaded.trees.length > before, "skills data");
+    const sent = JSON.parse(loaded.trees[loaded.trees.length - 1]);
+    const treeAnswer = await loaded.call("prefetchSkillsForSubtype", sent.currentSubtype, sent.currentSubtypeIndex);
     const tree = typeof treeAnswer === "string" ? JSON.parse(treeAnswer) : treeAnswer;
     const treeBytes = typeof treeAnswer === "string" ? treeAnswer.length : jsonSize(treeAnswer);
     return {

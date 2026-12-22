@@ -7,6 +7,7 @@ use crate::app::state::AppState;
 use crate::error::CommandError;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use whmm_core::json::Json;
 use whmm_features::ancillaries::pending::AncillariesPendingRows;
 
 #[derive(Debug, Clone)]
@@ -159,6 +160,34 @@ impl Ancillaries<'_> {
         };
         super::shared::catalog_text(self.state, &captured, schemas.as_str().unwrap_or("{}"), &text)
     }
+    /// The detail with `abilityTooltips` added from the skills model, when its effects grant abilities. A failure there
+    /// answers the detail without them.
+    async fn with_ability_tooltips(&self, mods: &[ModArg], text: String) -> String {
+        let Ok(mut answer) = Json::parse(&text) else { return text };
+        let Json::Obj(response) = &mut answer else { return text };
+        let Some(Json::Obj(detail)) = response.get("detail").cloned() else { return text };
+        let Some(Json::Arr(effects)) = detail.get("effects") else { return text };
+        let effect_keys: Vec<String> =
+            effects.iter().filter_map(|effect| effect.get("effectKey")?.as_str().map(str::to_owned)).collect();
+        let skills = super::skills::Skills { state: self.state, env: self.env };
+        match skills.ancillary_tooltips(mods, &effect_keys).await {
+            Ok(Some(tooltips)) => match Json::parse(&tooltips) {
+                Ok(tooltips) if tooltips != Json::Null => {
+                    let mut detail = detail;
+                    detail.insert("abilityTooltips", tooltips);
+                    response.insert("detail", Json::Obj(detail));
+                    answer.to_json_string()
+                }
+                _ => text,
+            },
+            Ok(None) => text,
+            Err(error) => {
+                log::warn!("getAncillaryAbilityTooltips failed: {error}");
+                text
+            }
+        }
+    }
+
     pub(crate) async fn detail(&self, mods: Vec<ModArg>, key: &str, pending: Option<AncillariesPendingRows>) -> String {
         let captured = match self.capture(&mods) {
             Ok(c) => c,
@@ -191,7 +220,10 @@ impl Ancillaries<'_> {
             other => other,
         };
         match result {
-            Ok(text) => super::env::with_fields(r#"{"success":true"#, &without_null_detail(text)),
+            Ok(text) => {
+                let text = super::env::with_fields(r#"{"success":true"#, &without_null_detail(text));
+                self.with_ability_tooltips(&mods, text).await
+            }
             Err(e) => super::env::failure_text(&e.message),
         }
     }

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-tech-catalog"
+description = "Enables the app_tech_catalog command without any pre-configured scope."
+commands.allow = ["app_tech_catalog"]
+
+[[permission]]
+identifier = "deny-app-tech-catalog"
+description = "Denies the app_tech_catalog command without any pre-configured scope."
+commands.deny = ["app_tech_catalog"]

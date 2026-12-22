@@ -1,7 +1,6 @@
 import { Pack, PackCollisions, PackedFile } from "./packFileTypes";
 import { SupportedGames, supportedGames, SupportedLanguage } from "./supportedGames";
 import { emptyGameConfig } from "./config/emptyGameConfig";
-import type { DegradedState } from "./utility/degradedHandle";
 
 /**
  * The fields Rust owns (`native/crates/whmm-backend/src/app`). They are written ONLY by `applyAppStateDelta`
@@ -58,20 +57,6 @@ export interface MirroredAppData {
 type AppData = OwnedAppData & Readonly<MirroredAppData>;
 
 interface OwnedAppData {
-  /**
-   * The skills model lives in the Rust backend; this is its handle: the signature every skills command passes back,
-   * the icon asset generation the tree URLs carry and the tree the first build selects.
-   */
-  skillsData?: {
-    game: SupportedGames;
-    signature: string;
-    iconGeneration: number;
-    defaultSubtype?: string;
-    defaultIndex: number;
-    /** Whether the model was built while the vanilla pack index was unconfirmed (see `utility/degradedHandle.ts`). */
-    degraded: DegradedState;
-  };
-
   // gamePaths: Record<string, string>;
   // contentFolders: Record<string, string>;
   // dataFolders: Record<string, string>;
@@ -88,19 +73,11 @@ interface OwnedAppData {
   /** Workshop ids waiting for their force resubscribe; re-resolved against the current game when replayed. */
   modsToResubscribeTo: { workshopId: string; game: string }[];
   isViewerReady: boolean;
-  areSkillsReady: boolean;
   queuedViewerData: { packPath: string; data: PackViewData | string }[];
   /** Packs the viewer currently has tabs for, oldest first; replayed when the viewer reloads. */
   openViewerPackPaths: string[];
   /** Which of those is in front, for the native window title. */
   activeViewerPackPath?: string;
-  /** The JSON text of the tree to send to the skills views next (the renderer side parses it). */
-  queuedSkillsData: string | undefined;
-  lastSkillsSelection?: {
-    currentSubtype: string;
-    currentSubtypeIndex: number;
-  };
-  lastSkillsDataSignature?: string;
 }
 
 export type GameFolderPaths = {
@@ -169,13 +146,9 @@ const appData = {
   isUsingEnglishLocalizations: false,
   modsToResubscribeTo: [],
   isViewerReady: false,
-  areSkillsReady: false,
   queuedViewerData: [],
   openViewerPackPaths: [],
   activeViewerPackPath: undefined,
-  queuedSkillsData: undefined,
-  lastSkillsSelection: undefined,
-  lastSkillsDataSignature: undefined,
   isChangingGameProcessPriority: false,
   isAppControlEnabled: true,
 } as Omit<AppData, "gameToConfig">;

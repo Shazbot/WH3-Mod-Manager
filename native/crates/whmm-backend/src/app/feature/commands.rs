@@ -16,6 +16,8 @@ use crate::app::feature::assets::AssetReply;
 use crate::app::games;
 use crate::app::state::AppState;
 use crate::backend::CommandContext;
+use super::SkillsWindowEvent;
+use crate::app::generated_tables::{SaveKind, SaveResult};
 use crate::{collect_buffer_commands, collect_commands};
 use crate::error::CommandError;
 use crate::registry::Command;
@@ -370,6 +372,174 @@ pub struct AppOpenInAssetEditorArgs {
     pub preferred_pack_path: Option<String>,
 }
 
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSubtypeArgs {
+    pub subtype: String,
+    pub subtype_index: u32,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSkillsForSubtypeArgs {
+    pub subtype: String,
+    pub subtype_index: u32,
+    #[serde(default)]
+    #[specta(optional)]
+    pub request_id: Option<String>,
+    /// The sorted enabled mods a model is built for when there is none; absent: the app state's.
+    #[serde(default)]
+    #[specta(optional)]
+    pub enabled_mods: Option<Vec<ModArg>>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSkillsCreateTreeArgs {
+    pub subtype: String,
+    #[serde(default)]
+    #[specta(optional)]
+    pub enabled_mods: Option<Vec<ModArg>>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+pub struct AppSkillsWindowArgs {
+    pub event: SkillsWindowEvent,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSaveSkillsArgs {
+    /// `JSON.stringify` of the renderer's payload.
+    pub data_json: String,
+    /// `Date.now()`.
+    pub now_ms: f64,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSaveTechnologyArgs {
+    /// `JSON.stringify` of the renderer's payload.
+    pub data_json: String,
+    /// `Date.now()`.
+    pub now_ms: f64,
+    /// The sorted enabled mods; absent: the app state's.
+    #[serde(default)]
+    #[specta(optional)]
+    pub mods: Option<Vec<ModArg>>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize, specta::Type)]
+pub struct AppTechArgs {
+    #[serde(default)]
+    #[specta(optional)]
+    pub mods: Option<Vec<ModArg>>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppTechTreeArgs {
+    pub set_key: String,
+    #[serde(default)]
+    #[specta(optional)]
+    pub mods: Option<Vec<ModArg>>,
+}
+
+fn json_or_null(text: Option<String>) -> JsonText {
+    JsonText(text.unwrap_or_else(|| "null".to_owned()))
+}
+
+#[specta::specta]
+pub async fn app_skills_request_data(ctx: CommandContext, args: AppModsArgs) -> Result<(), CommandError> {
+    ctx.backend().app().skills_request_data(args.mods).await
+}
+
+#[specta::specta]
+pub async fn app_skills_show_cached(ctx: CommandContext, args: AppModsArgs) -> Result<bool, CommandError> {
+    ctx.backend().app().skills_show_cached(args.mods).await
+}
+
+#[specta::specta]
+pub async fn app_skills_for_subtype(ctx: CommandContext, args: AppSkillsForSubtypeArgs) -> Result<(), CommandError> {
+    ctx.backend()
+        .app()
+        .skills_for_subtype(&args.subtype, args.subtype_index, args.request_id.as_deref(), args.enabled_mods)
+        .await
+}
+
+#[specta::specta]
+pub async fn app_skills_prefetch(ctx: CommandContext, args: AppSubtypeArgs) -> Result<JsonText, CommandError> {
+    Ok(json_or_null(ctx.backend().app().skills_prefetch(&args.subtype, args.subtype_index).await))
+}
+
+#[specta::specta]
+pub async fn app_skills_set_selection(ctx: CommandContext, args: AppSubtypeArgs) -> Result<(), CommandError> {
+    ctx.backend().app().skills_set_selection(&args.subtype, args.subtype_index);
+    Ok(())
+}
+
+#[specta::specta]
+pub async fn app_skills_create_tree(ctx: CommandContext, args: AppSkillsCreateTreeArgs) -> Result<(), CommandError> {
+    ctx.backend().app().skills_create_tree(&args.subtype, args.enabled_mods).await
+}
+
+#[specta::specta]
+pub async fn app_skills_editor_data(ctx: CommandContext, _args: AppNoArgs) -> Result<JsonText, CommandError> {
+    Ok(json_or_null(ctx.backend().app().skills_editor_data_text().await?))
+}
+
+#[specta::specta]
+pub async fn app_skills_window(ctx: CommandContext, args: AppSkillsWindowArgs) -> Result<(), CommandError> {
+    ctx.backend().app().skills_window(args.event);
+    Ok(())
+}
+
+#[specta::specta]
+pub async fn app_save_skills_pack(ctx: CommandContext, args: AppSaveSkillsArgs) -> Result<SaveResult, CommandError> {
+    Ok(ctx.backend().app().save_skills(SaveKind::Pack, args.data_json, args.now_ms).await)
+}
+
+#[specta::specta]
+pub async fn app_save_skills_changes(ctx: CommandContext, args: AppSaveSkillsArgs) -> Result<SaveResult, CommandError> {
+    Ok(ctx.backend().app().save_skills(SaveKind::Changes, args.data_json, args.now_ms).await)
+}
+
+#[specta::specta]
+pub async fn app_tech_node_sets(ctx: CommandContext, args: AppTechArgs) -> Result<JsonText, CommandError> {
+    Ok(JsonText(ctx.backend().app().tech_node_sets_text(args.mods).await?))
+}
+
+#[specta::specta]
+pub async fn app_tech_tree(ctx: CommandContext, args: AppTechTreeArgs) -> Result<JsonText, CommandError> {
+    Ok(json_or_null(ctx.backend().app().tech_tree_text(&args.set_key, args.mods).await?))
+}
+
+#[specta::specta]
+pub async fn app_tech_model_key(ctx: CommandContext, args: AppTechArgs) -> Result<Option<String>, CommandError> {
+    ctx.backend().app().tech_model_key(args.mods).await
+}
+
+#[specta::specta]
+pub async fn app_tech_catalog(ctx: CommandContext, args: AppTechArgs) -> Result<JsonText, CommandError> {
+    Ok(json_or_null(ctx.backend().app().tech_catalog_text(args.mods).await?))
+}
+
+#[specta::specta]
+pub async fn app_save_technology_pack(
+    ctx: CommandContext,
+    args: AppSaveTechnologyArgs,
+) -> Result<SaveResult, CommandError> {
+    Ok(ctx.backend().app().save_technology(SaveKind::Pack, args.data_json, args.now_ms, args.mods).await)
+}
+
+#[specta::specta]
+pub async fn app_save_technology_changes(
+    ctx: CommandContext,
+    args: AppSaveTechnologyArgs,
+) -> Result<SaveResult, CommandError> {
+    Ok(ctx.backend().app().save_technology(SaveKind::Changes, args.data_json, args.now_ms, args.mods).await)
+}
+
 /// `getVisualsUnitsData`.
 #[specta::specta]
 pub async fn app_get_visuals_units_data(ctx: CommandContext, args: AppModsArgs) -> Result<JsonText, CommandError> {
@@ -595,6 +765,22 @@ pub(crate) fn commands() -> Vec<Command> {
         app_get_buildings_cai_rows,
         app_get_ancillaries_catalog,
         app_get_ancillaries_detail,
+        app_skills_request_data,
+        app_skills_show_cached,
+        app_skills_for_subtype,
+        app_skills_prefetch,
+        app_skills_set_selection,
+        app_skills_create_tree,
+        app_skills_editor_data,
+        app_skills_window,
+        app_save_skills_pack,
+        app_save_skills_changes,
+        app_tech_node_sets,
+        app_tech_tree,
+        app_tech_model_key,
+        app_tech_catalog,
+        app_save_technology_pack,
+        app_save_technology_changes,
         app_get_esf_map,
         app_map_dialog_game_path,
         app_write_region_ownership,

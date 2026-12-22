@@ -87,6 +87,8 @@ const sendToWindows = (channel: string, payloadJson: string, target: string) => 
   };
   const payload: unknown = JSON.parse(payloadJson);
   for (const window of targets[target] ?? []) liveWindow(window)?.webContents.send(channel, payload);
+  // A tree sent to the skills window brings it to the front.
+  if (target === "skills" && channel === "setSkillsData") liveWindow(windows.skillsWindow)?.focus();
 };
 
 /**

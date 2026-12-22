@@ -617,6 +617,22 @@ export type AppSaveNameArgs = {
 	saveName: string,
 };
 
+export type AppSaveSkillsArgs = {
+	/**  `JSON.stringify` of the renderer's payload. */
+	dataJson: string,
+	/**  `Date.now()`. */
+	nowMs: number | null,
+};
+
+export type AppSaveTechnologyArgs = {
+	/**  `JSON.stringify` of the renderer's payload. */
+	dataJson: string,
+	/**  `Date.now()`. */
+	nowMs: number | null,
+	/**  The sorted enabled mods; absent: the app state's. */
+	mods?: ModArg[] | null,
+};
+
 export type AppSearchVisualsArgs = {
 	sessionId: string,
 	query?: string | null,
@@ -633,6 +649,37 @@ export type AppSessionPathArgs = {
 
 export type AppSinceArgs = {
 	since: number | null,
+};
+
+export type AppSkillsCreateTreeArgs = {
+	subtype: string,
+	enabledMods?: ModArg[] | null,
+};
+
+export type AppSkillsForSubtypeArgs = {
+	subtype: string,
+	subtypeIndex: number,
+	requestId?: string | null,
+	/**  The sorted enabled mods a model is built for when there is none; absent: the app state's. */
+	enabledMods?: ModArg[] | null,
+};
+
+export type AppSkillsWindowArgs = {
+	event: SkillsWindowEvent,
+};
+
+export type AppSubtypeArgs = {
+	subtype: string,
+	subtypeIndex: number,
+};
+
+export type AppTechArgs = {
+	mods?: ModArg[] | null,
+};
+
+export type AppTechTreeArgs = {
+	setKey: string,
+	mods?: ModArg[] | null,
 };
 
 export type AppTestBootArgs = {
@@ -3999,11 +4046,6 @@ export type SaveResult = {
 	packPath?: string | null,
 	packName?: string | null,
 	warning?: string | null,
-	/**
-	 *  Skills only: the backend no longer had the model of the signature, so the save read nothing from it and the
-	 *  shell drops its handle.
-	 */
-	modelGone?: boolean,
 };
 
 export type SchemaDbVersionsArgs = {
@@ -4229,18 +4271,6 @@ export type SkillsQueryResult = {
 	pendingIcons?: IconLoad[] | null,
 };
 
-export type SkillsSaveArgs = {
-	/**  The skills model to read; absent when the shell has none. */
-	signature?: string | null,
-	/**
-	 *  `JSON.stringify` of the renderer's payload (`SaveSkillsPackPayload` / `SaveSkillsChangesPayload`): the key order
-	 *  and the difference between absent and `null` matter.
-	 */
-	dataJson: string,
-	/**  The clock, for the default table name (`Date.now()`). */
-	nowMs: number | null,
-};
-
 export type SkillsStageSetArgs = {
 	signature: string,
 	subtype: string,
@@ -4285,6 +4315,9 @@ export type SkillsTreeArgs = {
 	iconGeneration: number,
 	requestId?: string | null,
 };
+
+/**  What the shell says about the skills window (`app_skills_window`). */
+export type SkillsWindowEvent = "ready" | "closed" | "launched";
 
 export type SkipReason = "tooLarge" | "unreadable";
 
@@ -4710,17 +4743,6 @@ export type TechQueryResult = {
 	locs?: { [key in string]: string } | null,
 	/**  `rawLocs`: key to the text as the loc chain holds it. */
 	rawLocs?: { [key in string]: string } | null,
-};
-
-export type TechSaveArgs = {
-	signature: string,
-	/**
-	 *  `JSON.stringify` of the renderer's payload (`SaveTechnologyPackPayload` / `SaveTechnologyChangesPayload`): the
-	 *  key order and the difference between absent and `null` matter.
-	 */
-	dataJson: string,
-	/**  The clock, for `${timestamp}` (`Date.now()`). */
-	nowMs: number | null,
 };
 
 export type TechSignatureArgs = {
@@ -6710,6 +6732,10 @@ export const COMMAND_NAMES = [
   "app_request_language_change",
   "app_request_saves",
   "app_run_desktop_search",
+  "app_save_skills_changes",
+  "app_save_skills_pack",
+  "app_save_technology_changes",
+  "app_save_technology_pack",
   "app_saves_folder",
   "app_scan_mods",
   "app_search_visuals_files",
@@ -6720,12 +6746,24 @@ export const COMMAND_NAMES = [
   "app_set_game_folder",
   "app_set_mod_load_order_rules",
   "app_set_skills_view_options",
+  "app_skills_create_tree",
+  "app_skills_editor_data",
+  "app_skills_for_subtype",
+  "app_skills_prefetch",
+  "app_skills_request_data",
+  "app_skills_set_selection",
+  "app_skills_show_cached",
+  "app_skills_window",
   "app_skip_workshop_optimization",
   "app_start_game",
   "app_steam_apps_folder",
   "app_sync_features_for_modders",
   "app_sync_modders_prefix",
   "app_sync_tree_display_modes",
+  "app_tech_catalog",
+  "app_tech_model_key",
+  "app_tech_node_sets",
+  "app_tech_tree",
   "app_terminate_game",
   "app_test_boot",
   "app_update_custom_mod_sources",
@@ -6871,8 +6909,6 @@ export const COMMAND_NAMES = [
   "skills_build",
   "skills_editor_data",
   "skills_query",
-  "skills_save_changes",
-  "skills_save_pack",
   "skills_stage_set",
   "skills_tree",
   "steam_collection_lookup",
@@ -6893,8 +6929,6 @@ export const COMMAND_NAMES = [
   "tech_catalog",
   "tech_node_sets",
   "tech_query",
-  "tech_save_changes",
-  "tech_save_pack",
   "tech_tree",
   "unit_painter_faction_mask_bindings",
   "unit_viewer_asset",
@@ -7084,6 +7118,10 @@ export interface Commands {
   appRequestLanguageChange(args: AppLanguageArgs, requestId?: string): Promise<null>;
   appRequestSaves(args: AppNoArgs, requestId?: string): Promise<null>;
   appRunDesktopSearch(args: AppDesktopSearchArgs, requestId?: string): Promise<string>;
+  appSaveSkillsChanges(args: AppSaveSkillsArgs, requestId?: string): Promise<SaveResult>;
+  appSaveSkillsPack(args: AppSaveSkillsArgs, requestId?: string): Promise<SaveResult>;
+  appSaveTechnologyChanges(args: AppSaveTechnologyArgs, requestId?: string): Promise<SaveResult>;
+  appSaveTechnologyPack(args: AppSaveTechnologyArgs, requestId?: string): Promise<SaveResult>;
   appSavesFolder(args: AppNoArgs, requestId?: string): Promise<string>;
   appScanMods(args: AppNoArgs, requestId?: string): Promise<null>;
   appSearchVisualsFiles(args: AppSearchVisualsArgs, requestId?: string): Promise<JsonText>;
@@ -7094,12 +7132,24 @@ export interface Commands {
   appSetGameFolder(args: AppFolderArgs, requestId?: string): Promise<null>;
   appSetModLoadOrderRules(args: AppJsonArgs, requestId?: string): Promise<null>;
   appSetSkillsViewOptions(args: AppJsonArgs, requestId?: string): Promise<null>;
+  appSkillsCreateTree(args: AppSkillsCreateTreeArgs, requestId?: string): Promise<null>;
+  appSkillsEditorData(args: AppNoArgs, requestId?: string): Promise<JsonText>;
+  appSkillsForSubtype(args: AppSkillsForSubtypeArgs, requestId?: string): Promise<null>;
+  appSkillsPrefetch(args: AppSubtypeArgs, requestId?: string): Promise<JsonText>;
+  appSkillsRequestData(args: AppModsArgs, requestId?: string): Promise<null>;
+  appSkillsSetSelection(args: AppSubtypeArgs, requestId?: string): Promise<null>;
+  appSkillsShowCached(args: AppModsArgs, requestId?: string): Promise<boolean>;
+  appSkillsWindow(args: AppSkillsWindowArgs, requestId?: string): Promise<null>;
   appSkipWorkshopOptimization(args: AppFlowPackArgs, requestId?: string): Promise<null>;
   appStartGame(args: AppFlowPackArgs, requestId?: string): Promise<string>;
   appSteamAppsFolder(args: AppGameArgs, requestId?: string): Promise<string | null>;
   appSyncFeaturesForModders(args: AppEnabledArgs, requestId?: string): Promise<null>;
   appSyncModdersPrefix(args: AppPrefixArgs, requestId?: string): Promise<null>;
   appSyncTreeDisplayModes(args: AppTreeModesArgs, requestId?: string): Promise<null>;
+  appTechCatalog(args: AppTechArgs, requestId?: string): Promise<JsonText>;
+  appTechModelKey(args: AppTechArgs, requestId?: string): Promise<string | null>;
+  appTechNodeSets(args: AppTechArgs, requestId?: string): Promise<JsonText>;
+  appTechTree(args: AppTechTreeArgs, requestId?: string): Promise<JsonText>;
   appTerminateGame(args: AppNoArgs, requestId?: string): Promise<null>;
   appTestBoot(args: AppTestBootArgs, requestId?: string): Promise<string>;
   appUpdateCustomModSources(args: AppJsonArgs, requestId?: string): Promise<string>;
@@ -7242,8 +7292,6 @@ export interface Commands {
   skillsBuild(args: SkillsBuildArgs, requestId?: string): Promise<SkillsBuildResult>;
   skillsEditorData(args: SkillsEditorDataArgs, requestId?: string): Promise<SkillsEditorData>;
   skillsQuery(args: SkillsQueryArgs, requestId?: string): Promise<SkillsQueryResult>;
-  skillsSaveChanges(args: SkillsSaveArgs, requestId?: string): Promise<SaveResult>;
-  skillsSavePack(args: SkillsSaveArgs, requestId?: string): Promise<SaveResult>;
   skillsStageSet(args: SkillsStageSetArgs, requestId?: string): Promise<SkillsStageSetResult>;
   skillsTree(args: SkillsTreeArgs, requestId?: string): Promise<SkillsTree>;
   steamCollectionLookup(args: SteamCollectionLookupArgs, requestId?: string): Promise<SteamCollectionLookupResult>;
@@ -7264,8 +7312,6 @@ export interface Commands {
   techCatalog(args: TechCatalogArgs, requestId?: string): Promise<TechCatalog>;
   techNodeSets(args: TechSignatureArgs, requestId?: string): Promise<SetRow[]>;
   techQuery(args: TechQueryArgs, requestId?: string): Promise<TechQueryResult>;
-  techSaveChanges(args: TechSaveArgs, requestId?: string): Promise<SaveResult>;
-  techSavePack(args: TechSaveArgs, requestId?: string): Promise<SaveResult>;
   techTree(args: TechTreeArgs, requestId?: string): Promise<TechTree | null>;
   unitPainterFactionMaskBindings(args: UnitPainterFactionMaskBindingsArgs, requestId?: string): Promise<UnitPainterFactionMaskBindingsResult>;
   unitViewerAssetsResolve(args: UnitViewerAssetsResolveArgs, requestId?: string): Promise<UnitViewerAssetsResolveResult>;
@@ -7527,6 +7573,14 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_request_saves", JSON.stringify(args), requestId)) as null,
   appRunDesktopSearch: async (args, requestId) =>
     JSON.parse(await transport("app_run_desktop_search", JSON.stringify(args), requestId)) as string,
+  appSaveSkillsChanges: async (args, requestId) =>
+    JSON.parse(await transport("app_save_skills_changes", JSON.stringify(args), requestId)) as SaveResult,
+  appSaveSkillsPack: async (args, requestId) =>
+    JSON.parse(await transport("app_save_skills_pack", JSON.stringify(args), requestId)) as SaveResult,
+  appSaveTechnologyChanges: async (args, requestId) =>
+    JSON.parse(await transport("app_save_technology_changes", JSON.stringify(args), requestId)) as SaveResult,
+  appSaveTechnologyPack: async (args, requestId) =>
+    JSON.parse(await transport("app_save_technology_pack", JSON.stringify(args), requestId)) as SaveResult,
   appSavesFolder: async (args, requestId) =>
     JSON.parse(await transport("app_saves_folder", JSON.stringify(args), requestId)) as string,
   appScanMods: async (args, requestId) =>
@@ -7547,6 +7601,22 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_set_mod_load_order_rules", JSON.stringify(args), requestId)) as null,
   appSetSkillsViewOptions: async (args, requestId) =>
     JSON.parse(await transport("app_set_skills_view_options", JSON.stringify(args), requestId)) as null,
+  appSkillsCreateTree: async (args, requestId) =>
+    JSON.parse(await transport("app_skills_create_tree", JSON.stringify(args), requestId)) as null,
+  appSkillsEditorData: async (args, requestId) =>
+    JSON.parse(await transport("app_skills_editor_data", JSON.stringify(args), requestId)) as JsonText,
+  appSkillsForSubtype: async (args, requestId) =>
+    JSON.parse(await transport("app_skills_for_subtype", JSON.stringify(args), requestId)) as null,
+  appSkillsPrefetch: async (args, requestId) =>
+    JSON.parse(await transport("app_skills_prefetch", JSON.stringify(args), requestId)) as JsonText,
+  appSkillsRequestData: async (args, requestId) =>
+    JSON.parse(await transport("app_skills_request_data", JSON.stringify(args), requestId)) as null,
+  appSkillsSetSelection: async (args, requestId) =>
+    JSON.parse(await transport("app_skills_set_selection", JSON.stringify(args), requestId)) as null,
+  appSkillsShowCached: async (args, requestId) =>
+    JSON.parse(await transport("app_skills_show_cached", JSON.stringify(args), requestId)) as boolean,
+  appSkillsWindow: async (args, requestId) =>
+    JSON.parse(await transport("app_skills_window", JSON.stringify(args), requestId)) as null,
   appSkipWorkshopOptimization: async (args, requestId) =>
     JSON.parse(await transport("app_skip_workshop_optimization", JSON.stringify(args), requestId)) as null,
   appStartGame: async (args, requestId) =>
@@ -7559,6 +7629,14 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_sync_modders_prefix", JSON.stringify(args), requestId)) as null,
   appSyncTreeDisplayModes: async (args, requestId) =>
     JSON.parse(await transport("app_sync_tree_display_modes", JSON.stringify(args), requestId)) as null,
+  appTechCatalog: async (args, requestId) =>
+    JSON.parse(await transport("app_tech_catalog", JSON.stringify(args), requestId)) as JsonText,
+  appTechModelKey: async (args, requestId) =>
+    JSON.parse(await transport("app_tech_model_key", JSON.stringify(args), requestId)) as string | null,
+  appTechNodeSets: async (args, requestId) =>
+    JSON.parse(await transport("app_tech_node_sets", JSON.stringify(args), requestId)) as JsonText,
+  appTechTree: async (args, requestId) =>
+    JSON.parse(await transport("app_tech_tree", JSON.stringify(args), requestId)) as JsonText,
   appTerminateGame: async (args, requestId) =>
     JSON.parse(await transport("app_terminate_game", JSON.stringify(args), requestId)) as null,
   appTestBoot: async (args, requestId) =>
@@ -7843,10 +7921,6 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("skills_editor_data", JSON.stringify(args), requestId)) as SkillsEditorData,
   skillsQuery: async (args, requestId) =>
     JSON.parse(await transport("skills_query", JSON.stringify(args), requestId)) as SkillsQueryResult,
-  skillsSaveChanges: async (args, requestId) =>
-    JSON.parse(await transport("skills_save_changes", JSON.stringify(args), requestId)) as SaveResult,
-  skillsSavePack: async (args, requestId) =>
-    JSON.parse(await transport("skills_save_pack", JSON.stringify(args), requestId)) as SaveResult,
   skillsStageSet: async (args, requestId) =>
     JSON.parse(await transport("skills_stage_set", JSON.stringify(args), requestId)) as SkillsStageSetResult,
   skillsTree: async (args, requestId) =>
@@ -7887,10 +7961,6 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("tech_node_sets", JSON.stringify(args), requestId)) as SetRow[],
   techQuery: async (args, requestId) =>
     JSON.parse(await transport("tech_query", JSON.stringify(args), requestId)) as TechQueryResult,
-  techSaveChanges: async (args, requestId) =>
-    JSON.parse(await transport("tech_save_changes", JSON.stringify(args), requestId)) as SaveResult,
-  techSavePack: async (args, requestId) =>
-    JSON.parse(await transport("tech_save_pack", JSON.stringify(args), requestId)) as SaveResult,
   techTree: async (args, requestId) =>
     JSON.parse(await transport("tech_tree", JSON.stringify(args), requestId)) as TechTree | null,
   unitPainterFactionMaskBindings: async (args, requestId) =>

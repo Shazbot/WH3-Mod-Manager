@@ -1898,6 +1898,130 @@ pub async fn app_get_ancillaries_detail(
     ))
 }
 
+// ---- Skills and Technology (T8b) -------------------------------------------------------------------------------
+
+/// `requestSkillsData`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_skills_request_data(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> Result<(), String> {
+    backend.app().skills_request_data(mods).await.map_err(|error| error.message)
+}
+
+/// The cached part of `requestOpenSkillsWindow`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_skills_show_cached(backend: Backends<'_>, mods: Vec<whmm_backend::app::feature::ModArg>) -> Result<bool, String> {
+    backend.app().skills_show_cached(mods).await.map_err(|error| error.message)
+}
+
+/// `getSkillsForSubtype`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_skills_for_subtype(backend: Backends<'_>, args: whmm_backend::app::feature::AppSkillsForSubtypeArgs) -> Result<(), String> {
+    backend
+        .app()
+        .skills_for_subtype(&args.subtype, args.subtype_index, args.request_id.as_deref(), args.enabled_mods)
+        .await
+        .map_err(|error| error.message)
+}
+
+/// `prefetchSkillsForSubtype`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_skills_prefetch(backend: Backends<'_>, args: whmm_backend::app::feature::AppSubtypeArgs) -> MemberAnswer {
+    let text = backend.app().skills_prefetch(&args.subtype, args.subtype_index).await;
+    Ok(member_answer(text.unwrap_or_else(|| "null".to_owned())))
+}
+
+/// `setSkillsSelection`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_skills_set_selection(backend: Backends<'_>, args: whmm_backend::app::feature::AppSubtypeArgs) -> Result<(), String> {
+    backend.app().skills_set_selection(&args.subtype, args.subtype_index);
+    Ok(())
+}
+
+/// `createNewSkillTree`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_skills_create_tree(backend: Backends<'_>, args: whmm_backend::app::feature::AppSkillsCreateTreeArgs) -> Result<(), String> {
+    backend.app().skills_create_tree(&args.subtype, args.enabled_mods).await.map_err(|error| error.message)
+}
+
+/// `getSkillsEditorData`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_skills_editor_data(backend: Backends<'_>) -> MemberAnswer {
+    let text = backend.app().skills_editor_data_text().await.map_err(|error| error.message)?;
+    Ok(member_answer(text.unwrap_or_else(|| "null".to_owned())))
+}
+
+/// The skills window is ready or was closed.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_skills_window(backend: Backends<'_>, event: whmm_backend::app::feature::SkillsWindowEvent) -> Result<(), String> {
+    backend.app().skills_window(event);
+    Ok(())
+}
+
+/// `saveSkillsPack`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_save_skills_pack(backend: Backends<'_>, data_json: String, now_ms: f64) -> Result<whmm_backend::app::feature::SaveResult, String> {
+    Ok(backend.app().save_skills(whmm_backend::app::feature::SaveKind::Pack, data_json, now_ms).await)
+}
+
+/// `saveSkillsChanges`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_save_skills_changes(backend: Backends<'_>, data_json: String, now_ms: f64) -> Result<whmm_backend::app::feature::SaveResult, String> {
+    Ok(backend.app().save_skills(whmm_backend::app::feature::SaveKind::Changes, data_json, now_ms).await)
+}
+
+/// `getTechnologyNodeSets`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_tech_node_sets(backend: Backends<'_>, args: whmm_backend::app::feature::AppTechArgs) -> MemberAnswer {
+    Ok(member_answer(backend.app().tech_node_sets_text(args.mods).await.map_err(|error| error.message)?))
+}
+
+/// `getTechnologyTree`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_tech_tree(backend: Backends<'_>, args: whmm_backend::app::feature::AppTechTreeArgs) -> MemberAnswer {
+    let text = backend.app().tech_tree_text(&args.set_key, args.mods).await.map_err(|error| error.message)?;
+    Ok(member_answer(text.unwrap_or_else(|| "null".to_owned())))
+}
+
+/// `getTechnologyModelKey`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_tech_model_key(backend: Backends<'_>, args: whmm_backend::app::feature::AppTechArgs) -> Result<Option<String>, String> {
+    backend.app().tech_model_key(args.mods).await.map_err(|error| error.message)
+}
+
+/// `getTechnologyCatalog`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_tech_catalog(backend: Backends<'_>, args: whmm_backend::app::feature::AppTechArgs) -> MemberAnswer {
+    let text = backend.app().tech_catalog_text(args.mods).await.map_err(|error| error.message)?;
+    Ok(member_answer(text.unwrap_or_else(|| "null".to_owned())))
+}
+
+/// `saveTechnologyPack`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_save_technology_pack(backend: Backends<'_>, data_json: String, now_ms: f64, mods: Option<Vec<whmm_backend::app::feature::ModArg>>) -> Result<whmm_backend::app::feature::SaveResult, String> {
+    Ok(backend.app().save_technology(whmm_backend::app::feature::SaveKind::Pack, data_json, now_ms, mods).await)
+}
+
+/// `saveTechnologyChanges`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_save_technology_changes(backend: Backends<'_>, data_json: String, now_ms: f64, mods: Option<Vec<whmm_backend::app::feature::ModArg>>) -> Result<whmm_backend::app::feature::SaveResult, String> {
+    Ok(backend.app().save_technology(whmm_backend::app::feature::SaveKind::Changes, data_json, now_ms, mods).await)
+}
+
 /// `getEsfMap`.
 #[tauri::command]
 #[specta::specta]

@@ -140,6 +140,7 @@ const makeMod = (modPath: string, loadOrder: number): Mod => {
 interface Loaded {
   call: (channel: string, ...args: unknown[]) => Promise<any>;
   send: (channel: string, ...args: unknown[]) => void;
+  trees: string[];
   appData: any;
 }
 
@@ -162,15 +163,28 @@ const loadFresh = async (userData: string, allVanillaPackNames: string[]): Promi
     modSourceOrder: ["data", "workshop"],
   } as never;
   asWritable(appData).allVanillaPackNames = new Set(allVanillaPackNames);
-  const webContents = { send: () => undefined, isDestroyed: () => false };
+  // Rust sends the trees itself: the JSON texts of `setSkillsData`, in order (tab mode, so every tree reaches this window).
+  const trees: string[] = [];
+  const webContents = {
+    send: (channel: string, payload: unknown) => {
+      if (channel === "setSkillsData") trees.push(payload as string);
+    },
+    isDestroyed: () => false,
+  };
   const quiet = (explicit: Record<string, unknown>) =>
     new Proxy(explicit, {
       get: (target, property) => (property in target ? target[property as string] : () => undefined),
     });
-  registerIpcMainListeners(quiet({ isDestroyed: () => false, webContents: quiet(webContents) }) as never, false);
+  asWritable(appData).skillTreesDisplayMode = "tab" as never;
+  const mainWindow = quiet({ isDestroyed: () => false, webContents: quiet(webContents) });
+  registerIpcMainListeners(mainWindow as never, false);
+  const { windows } = await import("../../src/mainWindows");
+  // the window Rust's `setSkillsData` is forwarded to
+  windows.mainWindow = mainWindow as never;
   const event = { sender: webContents, reply: () => undefined };
   return {
     appData,
+    trees,
     call: async (channel, ...args) => {
       const handler = state.handlers.get(channel);
       if (!handler) throw new Error(`no handler for ${channel}`);
@@ -227,12 +241,10 @@ const asText = (answer: unknown): string => (typeof answer === "string" ? answer
 
 const drive = async (loaded: Loaded, mods: Mod[], withAncillaries: boolean): Promise<Dump> => {
   loaded.appData.enabledMods = mods;
+  const before = loaded.trees.length;
   loaded.send("requestSkillsData", mods);
-  await waitFor(
-    () => !!loaded.appData.skillsData && !!loaded.appData.lastSkillsDataSignature && !!loaded.appData.queuedSkillsData,
-    "skills data",
-  );
-  const first = loaded.appData.skillsData.defaultSubtype ?? "wh_main_emp_karl_franz";
+  await waitFor(() => loaded.trees.length > before, "skills data");
+  const first: string = JSON.parse(loaded.trees[loaded.trees.length - 1]).currentSubtype;
   const firstTree = JSON.parse(asText(await loaded.call("prefetchSkillsForSubtype", first, 0)));
   const trees: Record<string, string> = {};
   for (const [subtype, sets] of Object.entries(firstTree.subtypesToSet as Record<string, string[]>)) {

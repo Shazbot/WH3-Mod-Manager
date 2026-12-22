@@ -21,7 +21,6 @@ import { readPackFiles, readSavedPack } from "../helpers/savedPack";
 import { techSaveCases } from "../helpers/techSaveCases";
 
 const state = vi.hoisted(() => ({
-  loseModel: false,
   userData: "",
   handlers: new Map<string, (...args: unknown[]) => unknown>(),
   listeners: new Map<string, (...args: unknown[]) => unknown>(),
@@ -268,7 +267,7 @@ const advanceUniqueIndex = (packPath: string) => {
 };
 
 /** `saveTechnologyChanges` and `saveTechnologyPack` against the loaded model, in a fresh pack folder. */
-const saves = async (loaded: Loaded, mods: Mod[], outDir: string, countBuilds: () => number) => {
+const saves = async (loaded: Loaded, mods: Mod[], outDir: string) => {
   loaded.appData.enabledMods = mods;
   fs.mkdirSync(outDir, { recursive: true });
   env.WHMM_TEST_TECH_UNIQUE_INDEX = "1000";
@@ -282,24 +281,18 @@ const saves = async (loaded: Loaded, mods: Mod[], outDir: string, countBuilds: (
   };
   const save = async (channel: string, input: { packDirectory: string; packName: string; [key: string]: unknown }) => {
     await loaded.call("getTechnologyModelKey");
-    const builds = countBuilds();
     const missing = path.join(outDir, "missing");
     await expect(loaded.call(channel, { ...input, packDirectory: missing })).resolves.toEqual({
       success: false,
       error: expect.stringMatching(/Pack save failed/),
     });
     expect(fs.existsSync(missing)).toBe(false);
-    await loaded.call("getTechnologyModelKey");
-    expect(countBuilds()).toBe(builds);
-
     const result = await loaded.call(channel, input);
     expect(result).toMatchObject({
       success: true,
       packName: input.packName + ".pack",
       packPath: path.join(outDir, input.packName + ".pack"),
     });
-    await loaded.call("getTechnologyModelKey");
-    expect(countBuilds()).toBe(builds + 1);
     return result;
   };
   const effects = [
@@ -466,13 +459,10 @@ const saves = async (loaded: Loaded, mods: Mod[], outDir: string, countBuilds: (
   );
   // a model the backend lost is rejected before anything is written; it is rebuilt once and the save repeated
   await loaded.call("getTechnologyModelKey");
-  const builds = countBuilds();
-  state.loseModel = true;
+  (await import("../../src/backend/main")).getMainBackend().releaseMemory?.();
   await expect(
     loaded.call("saveTechnologyPack", { ...wholeTree, setKey: "set_a", packName: "lost_model" }),
   ).resolves.toMatchObject({ success: true, packName: "lost_model.pack" });
-  expect(state.loseModel).toBe(false);
-  expect(countBuilds()).toBe(builds + 1);
   return normalise(results);
 };
 
@@ -556,28 +546,9 @@ describe.skipIf(!available)("technology data on a synthetic world", () => {
     // saves, then a read on the same process: the save dropped the model, the rebuilt one answers the same
     for (const name of ["userdata-saves", "userdata-saves2"]) fs.mkdirSync(path.join(ROOT, name), { recursive: true });
     const savesLoaded = await loadFresh(path.join(ROOT, "userdata-saves"), world.dataFolder);
-    const main = await import("../../src/backend/main");
-    const createCommands = main.createMainCommands;
-    let builds = 0;
-    const spy = vi.spyOn(main, "createMainCommands").mockImplementation(() => {
-      const commands = createCommands();
-      return {
-        ...commands,
-        techBuild: (...args) => {
-          builds++;
-          return commands.techBuild(...args);
-        },
-        techSavePack: (args) => {
-          const signature = state.loseModel ? "gone" : args.signature;
-          state.loseModel = false;
-          return commands.techSavePack({ ...args, signature });
-        },
-      };
-    });
     try {
-      results.saves = await saves(savesLoaded, [a, b], path.join(ROOT, "out"), () => builds);
+      results.saves = await saves(savesLoaded, [a, b], path.join(ROOT, "out"));
     } finally {
-      spy.mockRestore();
       delete env.WHMM_TEST_TECH_UNIQUE_INDEX;
     }
     const readBefore = await reads(await loadFresh(path.join(ROOT, "userdata-saves2"), world.dataFolder), [a, b]);

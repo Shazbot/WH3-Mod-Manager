@@ -3,7 +3,6 @@
 //! `TECH_MODEL_MISSING` / `TECH_MODEL_STALE` before anything is written, so the shell can rebuild and ask again.
 use std::collections::{HashMap, HashSet};
 
-use serde::Deserialize;
 use whmm_core::collation;
 use whmm_core::json::{Json, JsonObject};
 use whmm_features::tech::assemble;
@@ -11,22 +10,9 @@ use whmm_features::tech::query;
 
 use super::generated_tables::*;
 use crate::backend::CommandContext;
-use crate::collect_commands;
 use crate::error::CommandError;
-use crate::registry::Command;
 
 const DEFAULT_BUILDING_LEVEL: &str = "wh_main_chs_port_ruin";
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct TechSaveArgs {
-    pub signature: String,
-    /// `JSON.stringify` of the renderer's payload (`SaveTechnologyPackPayload` / `SaveTechnologyChangesPayload`): the
-    /// key order and the difference between absent and `null` matter.
-    pub data_json: String,
-    /// The clock, for `${timestamp}` (`Date.now()`).
-    pub now_ms: f64,
-}
 
 /// What a save reads of the model: rows by key, lookups and the used unique indexes.
 struct View {
@@ -1081,7 +1067,20 @@ fn save_changes(ctx: &CommandContext, save: &SaveContext, data: &Json, view: Vie
 
 type Save = fn(&CommandContext, &SaveContext, &Json, View, f64) -> Result<SaveResult, String>;
 
-async fn run(ctx: CommandContext, args: TechSaveArgs, label: &'static str, save: Save) -> Result<SaveResult, CommandError> {
+/// `saveTechnologyPack` / `saveTechnologyChanges` against the model `signature` names; a model that is gone is an error,
+/// raised before anything is written. `data_json` is `JSON.stringify` of the renderer's payload: the key order and the
+/// difference between absent and `null` matter; `now_ms` is the clock of `${timestamp}`.
+pub(crate) async fn run(
+    ctx: CommandContext,
+    kind: SaveKind,
+    signature: String,
+    data_json: String,
+    now_ms: f64,
+) -> Result<SaveResult, CommandError> {
+    let (label, save): (&'static str, Save) = match kind {
+        SaveKind::Pack => ("technology tree", save_tree),
+        SaveKind::Changes => ("technology changes", save_changes),
+    };
     let backend = ctx.backend().clone();
     backend
         .spawn_cpu(move || {
@@ -1093,30 +1092,14 @@ async fn run(ctx: CommandContext, args: TechSaveArgs, label: &'static str, save:
                 Ok(context) => context,
                 Err(error) => return Ok(failed(error)),
             };
-            // a model that is gone rejects the command
-            let view = read_view(&ctx, &args.signature)?;
+            // a model that is gone rejects the save
+            let view = read_view(&ctx, &signature)?;
             Ok(view
                 .and_then(|view| {
-                    let data = Json::parse(&args.data_json).map_err(|error| error.to_string())?;
-                    save(&ctx, &context, &data, view, args.now_ms)
+                    let data = Json::parse(&data_json).map_err(|error| error.to_string())?;
+                    save(&ctx, &context, &data, view, now_ms)
                 })
                 .unwrap_or_else(failed))
         })
         .await?
-}
-
-/// A whole technology node set, optionally cloned with its technologies.
-#[specta::specta]
-pub async fn tech_save_pack(ctx: CommandContext, args: TechSaveArgs) -> Result<SaveResult, CommandError> {
-    run(ctx, args, "technology tree", save_tree).await
-}
-
-/// The edits of a technology node set.
-#[specta::specta]
-pub async fn tech_save_changes(ctx: CommandContext, args: TechSaveArgs) -> Result<SaveResult, CommandError> {
-    run(ctx, args, "technology changes", save_changes).await
-}
-
-pub fn commands() -> Vec<Command> {
-    collect_commands![tech_save_pack, tech_save_changes]
 }

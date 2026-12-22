@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-skills-show-cached"
+description = "Enables the app_skills_show_cached command without any pre-configured scope."
+commands.allow = ["app_skills_show_cached"]
+
+[[permission]]
+identifier = "deny-app-skills-show-cached"
+description = "Denies the app_skills_show_cached command without any pre-configured scope."
+commands.deny = ["app_skills_show_cached"]

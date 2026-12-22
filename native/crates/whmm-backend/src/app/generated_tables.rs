@@ -31,11 +31,6 @@ pub struct SaveResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub warning: Option<String>,
-    /// Skills only: the backend no longer had the model of the signature, so the save read nothing from it and the
-    /// shell drops its handle.
-    #[serde(skip_serializing_if = "std::ops::Not::not")]
-    #[specta(optional)]
-    pub model_gone: bool,
 }
 
 impl SaveResult {
@@ -363,6 +358,13 @@ impl GeneratedTables {
 pub(crate) enum LocHeader {
     Version1,
     RowCountTwice,
+}
+
+/// Which of the two saves of a feature.
+#[derive(Debug, Clone, Copy)]
+pub enum SaveKind {
+    Pack,
+    Changes,
 }
 
 /// `packName` with `.pack`, and its path in `packDirectory`, else in the data folder.
