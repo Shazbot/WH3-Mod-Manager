@@ -305,7 +305,7 @@ describe("runHostNative", () => {
     expect(fake.listeners.size).toBe(0);
   });
 
-  it("is selected by runHost unless a spawn override or WHMM_ASSET_HOST_RUNNER=node says otherwise", async () => {
+  it("is selected by runHost unless a spawn override says otherwise", async () => {
     const spy = vi.spyOn(assetHostNative, "commands");
     try {
       const scenario: Scenario = { stdout: "", code: 0 };
@@ -316,19 +316,6 @@ describe("runHostNative", () => {
       });
       expect(viaOverride).toEqual({ kind: "ok" });
       expect(spy).not.toHaveBeenCalled();
-      const previous = process.env.WHMM_ASSET_HOST_RUNNER;
-      process.env.WHMM_ASSET_HOST_RUNNER = "node";
-      try {
-        const missing = await runHost({
-          executablePath: "C:\\nowhere\\WH3AssetHost.exe",
-          args: ["--version"],
-        });
-        expect(missing.kind).toBe("failed");
-        expect(spy).not.toHaveBeenCalled();
-      } finally {
-        if (previous === undefined) delete process.env.WHMM_ASSET_HOST_RUNNER;
-        else process.env.WHMM_ASSET_HOST_RUNNER = previous;
-      }
     } finally {
       spy.mockRestore();
     }

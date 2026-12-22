@@ -37,7 +37,7 @@ vi.mock("../src/backend/main", () => ({
   createMainCommands: () => backend,
 }));
 
-import { registerAssetProtocol, registerIconAssets, registerModelPreviewFile } from "../src/assetProtocol";
+import { registerAssetProtocol, registerIconAssets } from "../src/assetProtocol";
 
 const fetchUrl = (url: string) => state.handler!({ url });
 const reply = (answer: object, ...buffers: Uint8Array[]) => ({ json: JSON.stringify(answer), buffers });
@@ -140,14 +140,6 @@ describe("the whmm protocol handler", () => {
     expect(response.headers.get("cache-control")).toBe(IMMUTABLE);
     expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([1, 2]);
     expect(JSON.parse(backend.commandWithBuffers.mock.calls[0][1])).toEqual({ url });
-  });
-
-  // Last: the Node asset host, once it registered a preview, serves this host itself for the rest of the process.
-  it("serves the Node asset host's previews itself and never asks Rust for them", async () => {
-    registerModelPreviewFile("node-preview", "/no/such/dir/model.glb");
-    expect((await fetchUrl("whmm://model-preview/node-preview/model.glb")).status).toBe(404);
-    expect((await fetchUrl("whmm://model-preview/")).status).toBe(404);
-    expect(backend.commandWithBuffers).not.toHaveBeenCalled();
   });
 });
 

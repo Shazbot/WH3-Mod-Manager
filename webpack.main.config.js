@@ -52,13 +52,9 @@ module.exports = {
     level: isVerbose ? "verbose" : "warn",
   },
   stats: isVerbose ? "verbose" : "errors-warnings",
-  /**
-   * These are the main-process entry points for the application. The asset-host IPC module is a
-   * side-effect entry that registers its narrowly scoped handlers before the window can request a
-   * preview; index.ts remains the normal application bootstrap.
-   */
+  // The main-process entry point.
   entry: {
-    index: ["./src/wh3AssetHostIpc.ts", "./src/index.ts"],
+    index: "./src/index.ts",
   },
   // Put your normal webpack config below here
   module: {

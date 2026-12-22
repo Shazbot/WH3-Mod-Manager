@@ -11,33 +11,12 @@
  * pressure - which JS strings in a Redux store can never do.
  */
 import { net, protocol } from "electron";
-import * as fs from "fs";
-import * as nodePath from "path";
 import { pathToFileURL } from "url";
-import { ASSET_SCHEME, MODEL_PREVIEW_HOST, type AssetBytes } from "./assetUrls";
+import { ASSET_SCHEME, type AssetBytes } from "./assetUrls";
 import type { AppAssetServeResult, AppIconGeneration, AppIconsRegisterArgs } from "./backend/bindings";
 import { getMainBackend } from "./backend/main";
 
 export { ASSET_SCHEME, iconAssetUrl, modelPreviewAssetUrl, unitAssetUrl, type AssetBytes } from "./assetUrls";
-
-/**
- * Isolated output directories produced by WH3AssetHost. A generated GLB may reference sidecar
- * textures/buffers, so the protocol exposes files beneath this one registered directory rather than
- * only the primary GLB. The handler still never accepts an arbitrary filesystem root from a URL.
- */
-const modelPreviewRoots = new Map<string, string>();
-/** Set by the Node asset host path (`WHMM_ASSET_HOST_RUNNER=node`): its previews are served here, not by Rust. */
-let nodeModelPreviews = false;
-
-export type ModelPreviewServeTiming = {
-  requestCount: number;
-  bytesRead: number;
-  fileReadMs: number;
-  firstRequestStartMs?: number;
-  lastResponseReadyMs?: number;
-};
-
-const modelPreviewServeTimings = new Map<string, ModelPreviewServeTiming>();
 
 /**
  * Registers icon bytes a feature has already read out of its packs for the `whmm://icon` host, which Rust serves.
@@ -60,32 +39,6 @@ export const registerIconAssets = async (icons: Record<string, AssetBytes>): Pro
   return (JSON.parse(reply.json) as AppIconGeneration).generation;
 };
 
-/** Only directories created for host exports are registered; arbitrary filesystem roots are never URL-addressable. */
-export const registerModelPreviewFile = (previewId: string, primaryFilePath: string) => {
-  nodeModelPreviews = true;
-  modelPreviewRoots.set(previewId, nodePath.dirname(primaryFilePath));
-  modelPreviewServeTimings.set(previewId, {
-    requestCount: 0,
-    bytesRead: 0,
-    fileReadMs: 0,
-  });
-};
-
-export const getModelPreviewServeTiming = (previewId: string): ModelPreviewServeTiming | undefined => {
-  const timing = modelPreviewServeTimings.get(previewId);
-  return timing ? { ...timing } : undefined;
-};
-
-export const revokeModelPreviewFile = (previewId: string) => {
-  modelPreviewRoots.delete(previewId);
-  modelPreviewServeTimings.delete(previewId);
-};
-
-export const clearModelPreviewFiles = () => {
-  modelPreviewRoots.clear();
-  modelPreviewServeTimings.clear();
-};
-
 /**
  * Must run before the app is ready, which is why it is not folded into the handler below.
  *
@@ -103,82 +56,6 @@ export const registerAssetSchemeAsPrivileged = () => {
 };
 
 const notFound = () => new Response(undefined, { status: 404 });
-
-/** The URL identifies the bytes, so what it addresses can never change under it. */
-const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, immutable";
-
-const MODEL_PREVIEW_MIME_TYPES: Record<string, string> = {
-  ".glb": "model/gltf-binary",
-  ".gltf": "model/gltf+json",
-  ".bin": "application/octet-stream",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".webp": "image/webp",
-  ".ktx2": "image/ktx2",
-  ".dds": "image/vnd-ms.dds",
-};
-
-const respondWith = (asset: AssetBytes, cacheControl = IMMUTABLE_CACHE_CONTROL) => {
-  // A view over the buffer rather than a copy of it: the bytes are already in memory, and copying
-  // them per request would undo the point of not encoding them in the first place. A buffer read out
-  // of a pack can be a view into a pooled allocation, so the offset and length have to come along;
-  // the assertion rules out the SharedArrayBuffer case, which a pack read cannot produce and which
-  // `Response` will not take.
-  const body = new Uint8Array(asset.buffer.buffer as ArrayBuffer, asset.buffer.byteOffset, asset.buffer.byteLength);
-  return new Response(body, {
-    status: 200,
-    headers: {
-      "content-type": asset.mimeType,
-      // Icon URLs carry a generation and unit asset URLs a session id, both of which change when the
-      // underlying packs do; a thumbnail has no such buster and passes a shorter lifetime instead.
-      "cache-control": cacheControl,
-    },
-  });
-};
-
-const resolvePreviewFile = (root: string, relativeSegments: string[]): string | undefined => {
-  if (
-    relativeSegments.length === 0 ||
-    relativeSegments.some((segment) => !segment || segment === "." || segment === "..")
-  ) {
-    return undefined;
-  }
-
-  const candidate = nodePath.resolve(root, ...relativeSegments);
-  const relative = nodePath.relative(root, candidate);
-  if (!relative || relative.startsWith("..") || nodePath.isAbsolute(relative)) return undefined;
-  return candidate;
-};
-
-/**
- * GLB payloads stay on disk rather than being copied through Electron IPC. Relative files requested
- * by GLTFLoader are allowed only beneath the random preview directory registered after a successful
- * host export, so `..` or absolute-path URL tricks cannot escape into the filesystem.
- */
-const serveModelPreview = async (previewId: string, relativeSegments: string[]) => {
-  const root = modelPreviewRoots.get(previewId);
-  if (!root) return notFound();
-  const filePath = resolvePreviewFile(root, relativeSegments);
-  if (!filePath) return notFound();
-  const mimeType = MODEL_PREVIEW_MIME_TYPES[nodePath.extname(filePath).toLowerCase()] || "application/octet-stream";
-  const requestStart = performance.now();
-  try {
-    const buffer = await fs.promises.readFile(filePath);
-    const responseReady = performance.now();
-    const timing = modelPreviewServeTimings.get(previewId);
-    if (timing) {
-      timing.requestCount += 1;
-      timing.bytesRead += buffer.byteLength;
-      timing.fileReadMs += responseReady - requestStart;
-      timing.firstRequestStartMs ??= requestStart;
-      timing.lastResponseReadyMs = responseReady;
-    }
-    return respondWith({ buffer, mimeType });
-  } catch {
-    return notFound();
-  }
-};
 
 /**
  * Answers a request Rust resolved (`app_asset_serve`): the bytes come back as the command's attachment, or, for a big
@@ -224,14 +101,6 @@ const serveFromRust = async (url: string): Promise<Response> => {
 export const registerAssetProtocol = () => {
   protocol.handle(ASSET_SCHEME, async (request) => {
     try {
-      const url = new URL(request.url);
-      if (url.host === MODEL_PREVIEW_HOST && nodeModelPreviews) {
-        // segments: [previewId, ...relative preview file path]; leading empty segment from the leading slash.
-        const [, previewId, ...relativeSegments] = url.pathname
-          .split("/")
-          .map((segment) => decodeURIComponent(segment));
-        return previewId ? await serveModelPreview(previewId, relativeSegments) : notFound();
-      }
       return await serveFromRust(request.url);
     } catch (error) {
       console.error("Failed to serve asset:", request.url, error);

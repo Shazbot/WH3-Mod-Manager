@@ -7,20 +7,15 @@ import { windows } from "./mainWindows";
 import { decodeAssetHostValue, encodeAssetHostValue } from "./assetHostJsValue";
 import { showOpenDialog } from "./openDialog";
 
-const nativeHandlers = new Map<string, (event: Electron.IpcMainInvokeEvent, ...args: any[]) => unknown>();
 const registerHandler = (channel: string, handler: (event: Electron.IpcMainInvokeEvent, ...args: any[]) => unknown) => {
-  nativeHandlers.set(channel, handler);
   ipcMain.removeHandler(channel);
   ipcMain.handle(channel, handler);
 };
 
-/** Used by the startup barrier while this lazily imported adapter is being initialized. */
-export const invokeNativeWh3AssetHostIpc = (channel: string, event: Electron.IpcMainInvokeEvent, ...args: any[]) => {
-  const handler = nativeHandlers.get(channel);
-  if (!handler) throw new Error(`Native WH3AssetHost handler is not ready: ${channel}`);
-  return handler(event, ...args);
-};
-
+/**
+ * The WH3AssetHost and Unit Painter channels. Registered at startup; the backend is created by the first call, so without
+ * the native addon each call answers with its "needs the WHMM native addon" error.
+ */
 export const registerNativeWh3AssetHostIpc = () => {
   const commands = createMainCommands();
   const buffers = createBufferCommands(async (name, argsJson, inputBuffers, requestId) => {
@@ -31,8 +26,7 @@ export const registerNativeWh3AssetHostIpc = () => {
   // Call order is taken synchronously at the top of each handler; Rust admits the calls in that order.
   const nextOrdinal = () => getMainBackend().appAssetHostOrdinal();
   const closeManager = async (method: "assetHostManagerStop" | "assetHostManagerAppExit") => {
-    const id = nextOrdinal();
-    try { await commands[method]({ ordinal: id }); } catch { /* shutdown may race backend disposal */ }
+    try { await commands[method]({ ordinal: nextOrdinal() }); } catch { /* no backend, or shutdown races its disposal */ }
   };
   const unsubscribe = subscribeBackendEvents((name, payloadJson) => {
     let payload: any;
@@ -69,6 +63,7 @@ export const registerNativeWh3AssetHostIpc = () => {
   registerHandler("respondWh3AssetHostDecision", async (_event, requestId: unknown, action: unknown) => {
     if (typeof requestId !== "string" || !requestId) return { success: false, error: "A decision request id is required." };
     if (action !== "continueWithoutSkeleton" && action !== "cancelExport") return { success: false, error: "Unsupported asset-host decision." };
+    getMainBackend();
     try {
       return await commands.assetHostDecisionRespond({ requestId, action });
     } catch {
@@ -83,7 +78,15 @@ export const registerNativeWh3AssetHostIpc = () => {
       return { success: false, error: error instanceof Error ? error.message : "Failed to start WH3AssetHost." };
     }
   });
-  registerHandler("stopWh3AssetHost", async () => { await closeManager("assetHostManagerStop"); return { success: true }; });
+  registerHandler("stopWh3AssetHost", async () => {
+    try {
+      getMainBackend();
+    } catch (error) {
+      return { success: false, error: error instanceof Error ? error.message : String(error) };
+    }
+    await closeManager("assetHostManagerStop");
+    return { success: true };
+  });
 
   // The renderer's values go to Rust as they came: it checks them, reads the game and folders and builds the pack list.
   const encode = <T extends Record<string, unknown>>(values: T, attachments?: Uint8Array[]) =>

@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => {
   const exitListeners: Array<(...args: any[]) => void> = [];
   return {
     commandResults, commands, handlers, listeners, sent, mainWindow, appListeners, exitListeners, backend,
+    getBackendError: undefined as string | undefined,
     bufferCalls,
     get openDialogResult() { return openDialogResult; }, set openDialogResult(value) { openDialogResult = value; },
     get saveDialogResult() { return saveDialogResult; }, set saveDialogResult(value) { saveDialogResult = value; },
@@ -50,7 +51,10 @@ vi.mock("electron", () => ({
 }));
 vi.mock("../src/backend/main", () => ({
   createMainCommands: () => mocks.commands,
-  getMainBackend: () => mocks.backend,
+  getMainBackend: () => {
+    if (mocks.getBackendError) throw new Error(mocks.getBackendError);
+    return mocks.backend;
+  },
   subscribeBackendEvents: (listener: (name: string, payload: string) => void) => {
     mocks.listeners.add(listener);
     mocks.eventListener = listener;
@@ -131,6 +135,8 @@ describe("native WH3AssetHost IPC adapter", () => {
       await mocks.handlers.get("stopWh3AssetHost")!({});
       expect(mocks.commands.assetHostManagerStop).toHaveBeenLastCalledWith({ ordinal: first + 7 });
 
+      mocks.appListeners.get("before-quit")?.();
+      expect(mocks.commands.assetHostManagerAppExit).toHaveBeenLastCalledWith({ ordinal: first + 8 });
       mocks.eventListener?.("asset_host_pid", JSON.stringify({ pid: 4321 }));
       mocks.exitListeners.at(-1)?.();
       expect(kill).toHaveBeenCalledWith(4321);
@@ -201,6 +207,37 @@ describe("native WH3AssetHost IPC adapter", () => {
     expect(result.project.layers[0].decal).toBeUndefined();
     expect(Object.hasOwn(result.project, "usedColorHistory")).toBe(true);
     expect(result.project.usedColorHistory).toBeUndefined();
+  });
+
+  it("answers a dismissed open dialog as canceled, without opening a project", async () => {
+    registerNativeWh3AssetHostIpc();
+    mocks.openDialogResult = { canceled: true, filePaths: [] };
+    await expect(mocks.handlers.get("openUnitPainterProject")!({}, "")).resolves.toEqual({ success: false, canceled: true });
+    expect(mocks.bufferCalls).toEqual([]);
+  });
+
+  it("answers every channel with the addon error when the backend is unavailable", async () => {
+    const message = "The Rust backend needs the WHMM native addon, which is unavailable";
+    const unavailable = () => {
+      throw new Error(message);
+    };
+    const { appAssetHostOrdinal } = mocks.backend;
+    mocks.backend.appAssetHostOrdinal = unavailable;
+    mocks.getBackendError = message;
+    try {
+      registerNativeWh3AssetHostIpc();
+      await expect(mocks.handlers.get("startWh3AssetHost")!({})).resolves.toEqual({ success: false, error: message });
+      await expect(mocks.handlers.get("stopWh3AssetHost")!({})).resolves.toEqual({ success: false, error: message });
+      await expect(mocks.handlers.get("respondWh3AssetHostDecision")!({}, "d1", "cancelExport")).rejects.toThrow(message);
+      for (const channel of ["exportVisualsModel", "exportVisualsModelAnimations", "exportVisualsModelBatch", "getVisualsModelAnimationCatalog", "reportVisualsModelPreviewTiming", "releaseVisualsModelPreview"]) {
+        await expect(async () => mocks.handlers.get(channel)!({}, "asset.mesh", [], [])).rejects.toThrow(message);
+      }
+      await expect(mocks.handlers.get("exportUnitPainterTextures")!({}, "asset.mesh", [], [], [], {}, undefined)).resolves.toEqual({ success: false, error: message });
+      expect(() => mocks.appListeners.get("before-quit")!()).not.toThrow();
+    } finally {
+      mocks.backend.appAssetHostOrdinal = appAssetHostOrdinal;
+      mocks.getBackendError = undefined;
+    }
   });
 
   it("reports save-dialog failures separately from user cancellation", async () => {

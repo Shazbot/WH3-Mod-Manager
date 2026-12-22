@@ -38,7 +38,7 @@ import type {
   CompressPackRequest,
   CompressPackResponse,
 } from "./compressionAnalysis";
-import type { Wh3AssetHostDecisionAction, Wh3AssetHostDecisionRequest } from "./wh3AssetHostClient";
+import type { Wh3AssetHostDecisionAction, Wh3AssetHostDecisionRequest } from "./wh3AssetHostDecision";
 
 /** Backend results reach the renderer as JSON text (the main process never parses them); `undefined` stays so. */
 const parseBackendJson = <T>(value: unknown): T | undefined =>

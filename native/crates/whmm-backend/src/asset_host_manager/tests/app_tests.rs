@@ -25,13 +25,21 @@ struct App {
 }
 
 fn app(tag: &str) -> App {
-    let app = app_without_renderer(tag, vec![]);
+    app_with_script(tag, HashMap::new())
+}
+
+fn app_with_script(tag: &str, script: HashMap<String, Vec<Value>>) -> App {
+    let app = build_app(tag, script);
     app.backend.shared.app.send_api_exists().unwrap();
     app
 }
 
 /// The main window has not said hello yet.
 fn app_without_renderer(tag: &str, export_replies: Vec<Value>) -> App {
+    build_app(tag, HashMap::from([("exportModel".to_string(), export_replies)]))
+}
+
+fn build_app(tag: &str, script: HashMap<String, Vec<Value>>) -> App {
     let dir = temp_dir(tag);
     let recorder = Arc::new(Recorder::default());
     let sink: Arc<dyn EventSink> = recorder.clone();
@@ -56,7 +64,7 @@ fn app_without_renderer(tag: &str, export_replies: Vec<Value>) -> App {
         tx.set("currentGame", "wh3".into());
         tx.inner.all_vanilla_pack_names = vec!["data.pack".into()];
     });
-    let world = World::with_script(HashMap::from([("exportModel".to_string(), export_replies)]), None);
+    let world = World::with_script(script, None);
     *backend.shared.asset_host_manager.inner.launcher.lock().unwrap() = Arc::new(FakeLauncher { world: world.clone() });
     App { backend, recorder, world, user: dir.to_string_lossy().into_owned(), data }
 }
@@ -271,4 +279,106 @@ async fn a_failed_save_dialog_rejects_while_other_failures_answer() {
     let error = api.asset_host_painter_export(request(""), Vec::new()).await.unwrap_err();
     assert_eq!((error.code.as_str(), error.message.as_str()), ("DialogError", "dialog unavailable"));
     assert!(dialog.await.unwrap().starts_with(&app.data), "the dialog opens in the captured game's data folder");
+}
+
+/// The adapter used to number the calls; the manager's counter does now.
+#[tokio::test]
+async fn ordinals_start_at_one_for_every_backend() {
+    for tag in ["asset-host-ordinal-a", "asset-host-ordinal-b"] {
+        let app = app(tag);
+        let api = app.backend.app();
+        assert_eq!((api.asset_host_ordinal(), api.asset_host_ordinal()), (1, 2), "{tag}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_state_read_uses_up_its_ordinal() {
+    use crate::app::asset_host::{AssetHostCatalogRequest, AssetHostPainterRequest};
+
+    let sink: Arc<dyn EventSink> = Arc::new(Recorder::default());
+    // Never initialised: the state read of an operation fails.
+    let backend = Backend::new("test", sink);
+    backend.shared.app.txn(|tx| tx.set("currentGame", "wh3".into()));
+    let api = backend.app();
+    if !cfg!(windows) {
+        return;
+    }
+    let catalog = AssetHostCatalogRequest {
+        ordinal: api.asset_host_ordinal(),
+        asset_path: js(json!("unit.variantmeshdefinition")),
+        mods: js(json!([])),
+    };
+    assert!(api.asset_host_animation_catalog(catalog).await.is_err());
+    let painter = AssetHostPainterRequest {
+        ordinal: api.asset_host_ordinal(),
+        asset_path: js(json!("unit.variantmeshdefinition")),
+        mods: js(json!([])),
+        variant_selections: js(json!([])),
+        textures: js(json!([])),
+        project_state: js(json!({})),
+        target_pack_path: js(json!("")),
+    };
+    assert!(api.asset_host_painter_export(painter, Vec::new()).await.is_err());
+    let stop = backend.shared.asset_host_manager.stop(api.asset_host_ordinal());
+    assert!(tokio::time::timeout(Duration::from_secs(1), stop).await.expect("no lost ordinal").success);
+}
+
+/// `Wh3AssetHostPackInitializer`: the host is initialised again only for a changed or a failed pack state.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_host_is_initialised_again_only_for_a_new_or_failed_pack_state() {
+    let script = HashMap::from([("initialize".to_string(), vec![json!({}), json!({ "error": "swap failed" }), json!({})])]);
+    let app = app_with_script("asset-host-packs", script);
+    let api = app.backend.app();
+    if !cfg!(windows) {
+        return;
+    }
+    let catalog = |mods: Value| {
+        api.asset_host_animation_catalog(crate::app::asset_host::AssetHostCatalogRequest {
+            ordinal: api.asset_host_ordinal(),
+            asset_path: js(json!("unit.variantmeshdefinition")),
+            mods: js(mods),
+        })
+    };
+    assert!(api.asset_host_start(api.asset_host_ordinal()).await.unwrap().success);
+    let initialized = || app.world.host_calls.lock().unwrap().iter().filter(|call| call["command"] == "initialize").cloned().collect::<Vec<_>>();
+    let plain = json!([{ "name": "a.pack", "path": "C:\\mods\\a.pack" }, { "name": "z.pack", "path": "C:\\mods\\z.pack" }]);
+    assert_eq!(catalog(plain.clone()).await.unwrap().0["success"], true);
+    assert_eq!(catalog(plain).await.unwrap().0["success"], true);
+    assert_eq!(initialized().len(), 1, "an unchanged pack state is not sent again");
+
+    // A pinned load order moves z.pack below a.pack. The host refuses this state once.
+    let pinned = json!([{ "name": "a.pack", "path": "C:\\mods\\a.pack" }, { "name": "z.pack", "path": "C:\\mods\\z.pack", "loadOrder": 0 }]);
+    assert_eq!(catalog(pinned.clone()).await.unwrap().0["success"], false);
+    assert_eq!(catalog(pinned).await.unwrap().0["success"], true);
+    let calls = initialized();
+    assert_eq!(calls.len(), 3, "a failed state is sent again");
+    assert_eq!(
+        calls[2]["args"][0]["packPaths"],
+        json!([node_join(&[&app.data, "data.pack"]), "C:\\mods\\z.pack", "C:\\mods\\a.pack"])
+    );
+}
+
+/// `ensureWh3AssetHostVanillaCache`: a current cache is not rewritten, and a failed ensure is not reported as done.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_cache_warmup_keeps_a_current_cache_and_reports_a_failed_ensure() {
+    use crate::app::asset_host::warm_vanilla_cache;
+
+    let app = app("asset-host-warm");
+    let cache = node_join(&[&app.user, "vanilla-pack-files-cache.bin"]);
+    let written = || std::fs::metadata(&cache).unwrap().modified().unwrap();
+    warm_vanilla_cache(&app.backend).await.unwrap();
+    let first = written();
+    tokio::time::sleep(Duration::from_millis(30)).await;
+    warm_vanilla_cache(&app.backend).await.unwrap();
+    assert_eq!(written(), first, "a current cache is left alone");
+
+    app.backend.shared.app.txn(|tx| {
+        let mut folders = whmm_core::json::JsonObject::new();
+        folders.insert("dataFolder", app.data.as_str().into());
+        let mut games = whmm_core::json::JsonObject::new();
+        games.insert("nogame", Json::Obj(folders));
+        tx.set("gamesToGameFolderPaths", Json::Obj(games));
+        tx.set("currentGame", "nogame".into());
+    });
+    assert_eq!(warm_vanilla_cache(&app.backend).await.unwrap_err(), "unsupported game nogame");
 }

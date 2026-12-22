@@ -564,3 +564,35 @@ fn case_only_duplicate_painter_export_reopens_through_the_rust_reader_with_dedup
         .collect::<Vec<_>>();
     assert_eq!(slots, vec![("body/x".to_string(), 4), ("head/hair".to_string(), 2)]);
 }
+
+#[test]
+fn old_formats_and_malformed_manifest_metadata_are_rejected() {
+    let manifest = |version: u32, colors: Value, textures: Value| {
+        let mut manifest = serde_json::json!({
+            "formatVersion": version,
+            "sourceVariantMeshDefinition": "variantmeshes\\variantmeshdefinitions\\unit.variantmeshdefinition",
+            "variantSelections": [],
+            "activeLayerId": "layer-1",
+            "selectedColor": "#abcdef",
+            "layers": [{ "id": "layer-1", "name": "Paint 1", "visible": true, "opacity": 1, "textures": textures }]
+        });
+        manifest["usedColorHistory"] = colors;
+        parse_manifest(&manifest.to_string()).map(|_| ()).err()
+    };
+    let none = serde_json::json!([]);
+    assert_eq!(manifest(3, none.clone(), none.clone()), None, "the base manifest is valid");
+    for version in [1, 2] {
+        let error = manifest(version, none.clone(), none.clone()).unwrap();
+        assert!(error.contains("Expected version 3"), "{error}");
+    }
+    let repeated_tile = serde_json::json!([{
+        "sourceVirtualPath": "variantmeshes\\unit\\body_base_colour.dds",
+        "width": 4096, "height": 4096, "tileSize": 64, "tileKeys": [0, 0],
+        "filePath": "whmm_unit_painter\\layers\\01_layer-1\\textures\\001.tiles.zst",
+        "encoding": "zstd"
+    }]);
+    let error = manifest(3, none.clone(), repeated_tile).unwrap();
+    assert!(error.to_lowercase().contains("tile"), "{error}");
+    let error = manifest(3, serde_json::json!(["#123456", "not-a-color"]), none).unwrap();
+    assert!(error.contains("used-colour"), "{error}");
+}

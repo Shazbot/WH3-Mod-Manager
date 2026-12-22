@@ -1,5 +1,5 @@
 {
-  "format": "wh3AssetHostIpcScenarios/1; see test/helpers/wh3AssetHostIpcScenarioDriver.ts for the row format",
+  "format": "wh3AssetHostIpcScenarios/1; see native/crates/whmm-backend/src/asset_host_manager/tests/scenarios.rs for the row format",
   "rows": [
     {
       "name": "RespondValidation",

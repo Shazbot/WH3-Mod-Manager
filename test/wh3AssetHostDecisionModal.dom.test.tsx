@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import Wh3AssetHostDecisionModal from "../src/components/Wh3AssetHostDecisionModal";
 import LocalizationContext from "../src/localizationContext";
 import enTranslation from "../locales/en/translation.json";
-import type { Wh3AssetHostDecisionRequest } from "../src/wh3AssetHostClient";
+import type { Wh3AssetHostDecisionRequest } from "../src/wh3AssetHostDecision";
 
 const originalApi = window.api;
 

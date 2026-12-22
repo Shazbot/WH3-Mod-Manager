@@ -519,11 +519,10 @@ export class HostRunCollector {
   }
 }
 
-/** The backend runs the host (S14) unless a test seam or `WHMM_ASSET_HOST_RUNNER=node` asks for Node's. */
+/** The backend runs the host (S14) unless a test seam asks for Node's. */
 const shouldUseNativeRunner = (options: RunHostOptions) =>
   !options.spawnProcess &&
   !options.setPriority &&
-  process.env.WHMM_ASSET_HOST_RUNNER !== "node" &&
   !!getNativeBinding();
 
 /**

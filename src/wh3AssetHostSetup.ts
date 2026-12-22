@@ -1,36 +1,10 @@
 import { app } from "electron";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
-import appData from "./appData";
-import type { Wh3AssetHostMod } from "./wh3AssetHostPacks";
 
 const HOST_EXECUTABLE_NAME = "WH3AssetHost.exe";
 const HOST_REPOSITORY_RELATIVE_PATH = nodePath.join("tools", "WH3AssetHost", HOST_EXECUTABLE_NAME);
 const HOST_PROJECT_RELATIVE_PATH = nodePath.join("Tools", "WH3AssetHost");
-
-export const sanitizeEnabledMods = (value: unknown): Wh3AssetHostMod[] => {
-  if (!Array.isArray(value)) return [];
-  return value.flatMap((entry) => {
-    if (!entry || typeof entry !== "object") return [];
-    const candidate = entry as Partial<Wh3AssetHostMod>;
-    if (typeof candidate.name !== "string" || typeof candidate.path !== "string") return [];
-    const loadOrder = candidate.loadOrder;
-    if (loadOrder != null && (!Number.isInteger(loadOrder) || loadOrder < 0)) return [];
-    return [{ name: candidate.name, path: candidate.path, loadOrder }];
-  });
-};
-
-export const normalizeVisualsModelAssetPath = (assetPath: string) => {
-  if (process.platform !== "win32") {
-    return { success: false as const, error: "The WH3 model preview host currently requires Windows." };
-  }
-  if (appData.currentGame !== "wh3") {
-    return { success: false as const, error: "3D model previews currently support Total War: WARHAMMER III only." };
-  }
-  const normalizedAssetPath = assetPath?.trim();
-  if (!normalizedAssetPath) return { success: false as const, error: "No model asset path was provided." };
-  return { success: true as const, assetPath: normalizedAssetPath };
-};
 
 const getDevelopmentHostCandidates = (): string[] => {
   const assetEditorRoot = nodePath.resolve(app.getAppPath(), "..", "assedFork");

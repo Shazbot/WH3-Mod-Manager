@@ -1,12 +1,12 @@
-import { readPack } from "./packFileSerializer";
-import appData from "./appData";
-import { ensureNativeVanillaPackFilesCache } from "./vanillaCacheNative";
+import { readPack } from "../../src/packFileSerializer";
+import appData from "../../src/appData";
+import { ensureNativeVanillaPackFilesCache } from "../../src/vanillaCacheNative";
 import {
   hasCurrentVanillaPackIndex,
   saveVanillaPackFilesCache,
   shouldUseVanillaPackFilesCacheWriter,
-} from "./vanillaPackFilesCache";
-import { getVanillaPackPathsInLoadOrder } from "./utility/vanillaPackPaths";
+} from "../../src/vanillaPackFilesCache";
+import { getVanillaPackPathsInLoadOrder } from "../../src/utility/vanillaPackPaths";
 
 export interface Wh3AssetHostVanillaCacheWarmResult {
   totalPacks: number;

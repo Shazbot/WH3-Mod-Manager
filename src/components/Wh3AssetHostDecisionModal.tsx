@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Modal } from "../flowbite/components/Modal/index";
 import { useLocalizations } from "../localizationContext";
-import type { Wh3AssetHostDecisionAction, Wh3AssetHostDecisionRequest } from "../wh3AssetHostClient";
+import type { Wh3AssetHostDecisionAction, Wh3AssetHostDecisionRequest } from "../wh3AssetHostDecision";
 import { runGuarded } from "../utility/runGuarded";
 
 const Wh3AssetHostDecisionModal = () => {

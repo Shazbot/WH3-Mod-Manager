@@ -30,7 +30,6 @@ module.exports = {
           "^src/(index|preload|rendererMain|rendererViewer|rendererSkills|rendererTechTrees|sub)\\.tsx?$",
           "^src/cli/main\\.ts$",
           "^src/mcp/server\\.ts$",
-          "^src/wh3AssetHostIpc\\.ts$",
         ],
       },
       to: {},

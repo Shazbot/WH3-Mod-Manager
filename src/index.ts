@@ -29,6 +29,7 @@ import { closeDownloadWaitsForQuit } from "./steamDownloadWait";
 import { buildWindowsUpdateBootstrapScript, buildWindowsUpdateScript } from "./utility/updateScripts";
 import { buildUpdateTempDirPath, removeStaleUpdateTempDirs } from "./utility/updateTempDirs";
 import { startAppControlServer } from "./appControl/server";
+import { registerNativeWh3AssetHostIpc } from "./wh3AssetHostIpcNative";
 
 //-------------- HOT RELOAD DOESN'T RELOAD INDEX.TS
 
@@ -53,6 +54,8 @@ if (!gotTheLock) {
   app.commandLine.appendSwitch("js-flags", "--max-old-space-size=4096");
   // Has to happen before the app is ready, so it cannot live beside the handler registered later.
   registerAssetSchemeAsPrivileged();
+  // Before the window exists, so it can never request a preview from a channel without a handler.
+  registerNativeWh3AssetHostIpc();
 
   if (process.argv.find((arg) => arg == "-nogpu")) {
     console.log("DISABLED HARDWARE ACCELERATION");

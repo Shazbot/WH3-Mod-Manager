@@ -491,7 +491,7 @@ const runScenario = async () => {
     case "wvfc-empty":
     case "wvfc-full":
     case "wvfc-data-packs": {
-      const { ensureWh3AssetHostVanillaCache } = await import("../../src/wh3AssetHostVanillaCache");
+      const { ensureWh3AssetHostVanillaCache } = await import("../helpers/warmVanillaPackFilesCache");
       const packFilesCache = await import("../../src/vanillaPackFilesCache");
       if (scenario === "wvfc-data-packs") {
         const appData = (await import("../../src/appData")).default;

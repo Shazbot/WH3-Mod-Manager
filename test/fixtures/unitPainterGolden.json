@@ -1,5 +1,5 @@
 {
-  "format": "unitPainterGolden/1: pack SHA-256, [{name,size,sha256}] in pack order, the result's files, project.json text and the reopened project; inputs in test/helpers/unitPainterGoldenFixture.ts",
+  "format": "unitPainterGolden/1: pack SHA-256, [{name,size,sha256}] in pack order, the result's files, project.json text and the reopened project; recorded from the removed TypeScript builder; inputs in native/crates/whmm-backend/src/asset_host_manager/painter/golden_tests.rs",
   "cases": {
     "withoutFactionScope": {
       "packBytes": 12432,

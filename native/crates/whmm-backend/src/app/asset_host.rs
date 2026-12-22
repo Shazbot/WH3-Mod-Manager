@@ -244,8 +244,17 @@ impl AppApi<'_> {
         self.backend.shared.asset_host_manager.clone()
     }
 
-    fn snapshot(&self, mods: &JsValue) -> Result<AssetHostSnapshot, CommandError> {
-        let (captured, sorted) = self.state().asset_host_capture(sanitize_enabled_mods(mods))?;
+    /// The state read of a call that takes a queue slot. A failed read ends the call, so it uses up its ordinal.
+    async fn capture(&self, ordinal: u32, mods: &JsValue) -> Result<(Captured, Vec<Json>), CommandError> {
+        let captured = self.state().asset_host_capture(sanitize_enabled_mods(mods));
+        if captured.is_err() {
+            self.manager().skip_ordinal(ordinal).await;
+        }
+        captured
+    }
+
+    async fn snapshot(&self, ordinal: u32, mods: &JsValue) -> Result<AssetHostSnapshot, CommandError> {
+        let (captured, sorted) = self.capture(ordinal, mods).await?;
         Ok(build_snapshot(&captured, &sorted))
     }
 
@@ -287,7 +296,7 @@ impl AppApi<'_> {
             Ok(path) => path,
             Err(error) => return Ok(AssetHostExportResult::failed(error)),
         };
-        let snapshot = self.snapshot(&args.mods)?;
+        let snapshot = self.snapshot(args.ordinal, &args.mods).await?;
         self.manager()
             .export_model(AssetHostExportModelArgs {
                 ordinal: args.ordinal,
@@ -308,7 +317,7 @@ impl AppApi<'_> {
             Ok(path) => path,
             Err(error) => return Ok(AssetHostExportResult::failed(error)),
         };
-        let snapshot = self.snapshot(&args.mods)?;
+        let snapshot = self.snapshot(args.ordinal, &args.mods).await?;
         self.manager()
             .export_animations(AssetHostExportAnimationsArgs {
                 ordinal: args.ordinal,
@@ -325,7 +334,7 @@ impl AppApi<'_> {
             Ok(path) => path,
             Err(error) => return Ok(AssetHostBatchResult::failed(error)),
         };
-        let snapshot = self.snapshot(&args.mods)?;
+        let snapshot = self.snapshot(args.ordinal, &args.mods).await?;
         self.manager()
             .export_batch(AssetHostExportBatchArgs {
                 ordinal: args.ordinal,
@@ -346,7 +355,7 @@ impl AppApi<'_> {
             Ok(path) => path,
             Err(error) => return Ok(AssetHostCatalogResult(json!({ "success": false, "error": error }))),
         };
-        let snapshot = self.snapshot(&args.mods)?;
+        let snapshot = self.snapshot(args.ordinal, &args.mods).await?;
         self.manager()
             .animation_catalog(AssetHostAnimationCatalogArgs { ordinal: args.ordinal, asset_path, snapshot })
             .await
@@ -359,7 +368,7 @@ impl AppApi<'_> {
         args: AssetHostPainterRequest,
         buffers: Vec<Vec<u8>>,
     ) -> Result<PainterResult, CommandError> {
-        let (captured, sorted) = self.state().asset_host_capture(sanitize_enabled_mods(&args.mods))?;
+        let (captured, sorted) = self.capture(args.ordinal, &args.mods).await?;
         let snapshot = build_snapshot(&captured, &sorted);
         let selections = sanitize_variant_selections(&args.variant_selections);
         let mut order: Vec<String> = selections.iter().map(|selection| selection.slot_path.clone()).collect();
