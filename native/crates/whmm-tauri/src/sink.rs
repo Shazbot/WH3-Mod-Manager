@@ -35,6 +35,11 @@ impl<R: Runtime> TauriEventSink<R> {
 
 impl<R: Runtime> EventSink for TauriEventSink<R> {
     fn emit(&self, name: &str, payload_json: String) {
+        // Asset host events are for the shell; what a page gets of them arrives on its own window channel.
+        if name.starts_with("asset_host_") {
+            crate::asset_host::handle_event(&self.app, name, &payload_json);
+            return;
+        }
         let Some(message) = BackendEventMessage::new(name, payload_json) else {
             log::warn!("backend event {name} dropped: payload is not valid JSON");
             return;

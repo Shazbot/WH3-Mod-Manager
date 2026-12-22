@@ -12,6 +12,7 @@
     "allow-app-renderer-main-mounted",
     "allow-renderer-log",
     "allow-app-open-path",
+    "allow-app-open-external-url",
     "allow-app-copy-text",
     "allow-app-select-directory",
     "allow-app-select-import-files",

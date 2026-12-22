@@ -2,15 +2,15 @@
  * Tauri entry shim. Every Tauri renderer entry (`entries/*.ts`) imports this module FIRST, so `window.api` exists
  * before the renderer code runs (ES imports execute in order). It installs:
  * - `window.api` (`tauriApi.ts`): the Electron preload type, with every unported member a placeholder;
- * - `window.require("electron")` for `visuals/modelPreviewApi.ts` (invokes reject like the placeholders);
  * - the smoke hook (`WHMM_TAURI_SMOKE`), driven by the main window's `rendererMainMounted` call.
  * It never runs in the Electron build.
  */
+import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { runTreeSmoke, type TreeWindowMessage } from "./tauriTreeSmoke";
 import { listenInThisWindow as listen } from "./tauriListen";
 import { commands } from "./tauriBindings";
-import { createElectronRequire, createTauriApi } from "./tauriApi";
+import { createTauriApi } from "./tauriApi";
 import { runSmoke } from "./tauriSmoke";
 
 type BackendMessage = { name: string; payload: unknown };
@@ -193,6 +193,34 @@ const verifyT5 = async (onnxPack: string, platform: string) => {
   });
   if (!search.success || search.counts.text !== 1)
     throw new Error(search.error ?? "Global Search could not find the saved flow");
+  await verifyPainter(api, onnxPack.replace(/\.pack$/i, "-painter.pack"));
+};
+
+/** A project-only painter save and reopen: binary IPC both ways and the ordered calls, without an asset host. */
+const verifyPainter = async (api: NonNullable<Window["api"]>, packPath: string) => {
+  const rgbaBytes = new Uint8Array(64 * 64 * 4).fill(7);
+  const texture = {
+    sourceVirtualPath: "variantmeshes\\smoke\\smoke.dds",
+    width: 64,
+    height: 64,
+    tiles: [{ key: 0, rgbaBytes }],
+  };
+  const layer = { id: "l", name: "Smoke", visible: true, opacity: 1, textures: [texture] };
+  const asset = "variantmeshes\\variantmeshdefinitions\\smoke.variantmeshdefinition";
+  const saved = await api.exportUnitPainterTextures(
+    asset,
+    [],
+    [],
+    [],
+    { activeLayerId: "l", layers: [layer] },
+    packPath,
+  );
+  if (!saved.success) throw new Error(saved.error ?? "Painter project save failed");
+  const opened = await api.openUnitPainterProject(packPath);
+  const bytes: unknown = opened.project?.layers[0]?.textures[0]?.tiles[0]?.rgbaBytes;
+  if (!(bytes instanceof Uint8Array) || bytes.length !== rgbaBytes.length || bytes.some((value) => value !== 7))
+    throw new Error(opened.error ?? "Painter project did not reopen with its pixels");
+  await api.releaseVisualsModelPreview("smoke");
 };
 
 let smokeStarted = false;
@@ -262,7 +290,17 @@ window.api = createTauriApi(
         off?.();
       };
     },
-    commands,
+    commands: {
+      ...commands,
+      // Binary bodies: not expressible in the generated bindings.
+      appAssetHostPainterExport: (frame, ordinal) =>
+        invoke("app_asset_host_painter_export", frame, { headers: { "x-whmm-ordinal": String(ordinal) } }),
+      // The fallback IPC (`postMessage`) answers binary results as number arrays.
+      appAssetHostPainterOpen: async (packPath) => {
+        const data = await invoke<ArrayBuffer | number[]>("app_asset_host_painter_open", { packPath });
+        return data instanceof ArrayBuffer ? data : new Uint8Array(data).buffer;
+      },
+    },
     onError: (message) => errors.push(message),
   },
   {
@@ -273,7 +311,31 @@ window.api = createTauriApi(
   },
 );
 if (treeWindow) reportTreeWindow();
-(window as unknown as { require: unknown }).require = createElectronRequire(onUnavailable);
+// `object-hash`'s prebuilt bundle reads a global `require` while it loads (and never gets further with it here).
+(window as unknown as { require: unknown }).require = (moduleName: string) => {
+  throw new Error(`Cannot find module '${moduleName}' in the Tauri build`);
+};
+
+// External links go through a command. A native new-window request, even a denied one, leaves WebView2's next request
+// of Tauri's IPC protocol unanswered, and Tauri then keeps to its `postMessage` IPC, which cannot carry large bodies.
+const openExternal = (url: string) => {
+  if (/^https?:/i.test(url)) commands.appOpenExternalUrl(url).catch((error) => logRendererError(String(error)));
+};
+window.open = (url) => {
+  if (url) openExternal(new URL(url, window.location.href).href);
+  return null;
+};
+const openClickedLink = (event: MouseEvent) => {
+  // A middle click, or Ctrl/Shift with a click, asks for a new window on any link.
+  const newWindow = event.type === "auxclick" ? event.button === 1 : event.ctrlKey || event.shiftKey;
+  if (event.defaultPrevented || (event.type === "auxclick" && !newWindow)) return;
+  const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+  if (!link || (link.target !== "_blank" && !newWindow)) return;
+  event.preventDefault();
+  openExternal(link.href);
+};
+document.addEventListener("click", openClickedLink);
+document.addEventListener("auxclick", openClickedLink);
 
 // Every window is undecorated on Windows: the top bar draws its buttons.
 if (navigator.userAgent.includes("Windows")) {

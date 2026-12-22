@@ -251,23 +251,10 @@ export interface UnitPainterProjectOpenResult {
   packPath?: string;
   project?: UnitPainterOpenedProject;
 }
-type RendererIpc = {
-  invoke: (channel: string, ...args: unknown[]) => Promise<unknown>;
-};
-
-/**
- * The app currently runs the main renderer with nodeIntegration enabled and contextIsolation disabled.
- * Resolve Electron at runtime through the renderer's Node require instead of statically importing it:
- * a static `import "electron"` makes Webpack try to bundle Electron itself and its Node-only `fs`
- * dependency into the renderer bundle.
- */
-const getRendererIpc = (): RendererIpc => {
-  const rendererWindow = window as typeof window & {
-    require?: (moduleName: string) => { ipcRenderer?: RendererIpc };
-  };
-  const ipcRenderer = rendererWindow.require?.("electron")?.ipcRenderer;
-  if (!ipcRenderer) throw new Error("Electron ipcRenderer is not available in this renderer.");
-  return ipcRenderer;
+/** The preload `api` (`window.api`), which Electron's preload and the Tauri shim both provide. */
+const api = () => {
+  if (!window.api) throw new Error("The app API is not available in this renderer.");
+  return window.api;
 };
 
 /** Renderer-facing surface for the model preview integration. Model bytes stay on disk. */
@@ -278,8 +265,7 @@ export const exportVisualsModel = async (
   variantSelections: readonly VariantMeshSelection[] = [],
   options: { ddsTextures?: boolean } = {},
 ): Promise<VisualsModelPreviewExportResult> =>
-  (await getRendererIpc().invoke(
-    "exportVisualsModel",
+  (await api().exportVisualsModel(
     assetPath,
     enabledMods.map(({ name, path, loadOrder }) => ({ name, path, loadOrder })),
     [...animationSelections],
@@ -294,8 +280,7 @@ export const exportVisualsModelAnimations = async (
   animationSelections: readonly VisualsModelPreviewAnimationReference[],
   variantSelections: readonly VariantMeshSelection[] = [],
 ): Promise<VisualsModelPreviewAnimationsExportResult> =>
-  (await getRendererIpc().invoke(
-    "exportVisualsModelAnimations",
+  (await api().exportVisualsModelAnimations(
     assetPath,
     enabledMods.map(({ name, path, loadOrder }) => ({ name, path, loadOrder })),
     [...animationSelections],
@@ -309,8 +294,7 @@ export const exportVisualsModelBatch = async (
   items: readonly VisualsModelPreviewBatchItem[] = [],
   options: { ddsTextures?: boolean } = {},
 ): Promise<VisualsModelPreviewBatchExportResult> =>
-  (await getRendererIpc().invoke(
-    "exportVisualsModelBatch",
+  (await api().exportVisualsModelBatch(
     assetPath,
     enabledMods.map(({ name, path, loadOrder }) => ({ name, path, loadOrder })),
     [...animationSelections],
@@ -322,27 +306,22 @@ export const getVisualsModelAnimationCatalog = async (
   assetPath: string,
   enabledMods: readonly VisualsModelPreviewMod[],
 ): Promise<VisualsModelPreviewAnimationCatalogResult> =>
-  (await getRendererIpc().invoke(
-    "getVisualsModelAnimationCatalog",
+  (await api().getVisualsModelAnimationCatalog(
     assetPath,
     enabledMods.map(({ name, path, loadOrder }) => ({ name, path, loadOrder })),
   )) as VisualsModelPreviewAnimationCatalogResult;
 
 export const releaseVisualsModelPreview = async (previewId: string): Promise<{ success: boolean }> =>
-  (await getRendererIpc().invoke("releaseVisualsModelPreview", previewId)) as { success: boolean };
+  (await api().releaseVisualsModelPreview(previewId)) as { success: boolean };
 
 export const getUnitPainterFactionMaskBindings = async (
   sessionId: string,
   assetPath: string,
 ): Promise<UnitPainterFactionMaskResult> =>
-  (await getRendererIpc().invoke(
-    "getUnitPainterFactionMaskBindings",
-    sessionId,
-    assetPath,
-  )) as UnitPainterFactionMaskResult;
+  (await api().getUnitPainterFactionMaskBindings(sessionId, assetPath)) as UnitPainterFactionMaskResult;
 
 export const reportVisualsModelPreviewTiming = async (report: VisualsModelPreviewTimingReport): Promise<void> => {
-  await getRendererIpc().invoke("reportVisualsModelPreviewTiming", report);
+  await api().reportVisualsModelPreviewTiming(report);
 };
 
 export const exportUnitPainterTextures = async (
@@ -353,8 +332,7 @@ export const exportUnitPainterTextures = async (
   projectState: UnitPainterProjectStateTransfer,
   targetPackPath?: string,
 ): Promise<UnitPainterTextureExportResult> =>
-  (await getRendererIpc().invoke(
-    "exportUnitPainterTextures",
+  (await api().exportUnitPainterTextures(
     assetPath,
     enabledMods.map(({ name, path, loadOrder }) => ({ name, path, loadOrder })),
     [...variantSelections],
@@ -430,4 +408,4 @@ export const exportUnitPainterTextures = async (
   )) as UnitPainterTextureExportResult;
 
 export const openUnitPainterProject = async (packPath?: string): Promise<UnitPainterProjectOpenResult> =>
-  (await getRendererIpc().invoke("openUnitPainterProject", packPath)) as UnitPainterProjectOpenResult;
+  (await api().openUnitPainterProject(packPath)) as UnitPainterProjectOpenResult;

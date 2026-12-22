@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 
 import { API_MEMBER_KINDS } from "../src/platform/apiMembers";
 import {
-  createElectronRequire,
   createTauriApi,
   placeholderIpcEvent,
   unavailableMessage,
@@ -853,16 +852,6 @@ describe("tauri window.api shim", () => {
   it("exposes a placeholder for the IpcRendererEvent first argument", () => {
     expect(placeholderIpcEvent).toBeDefined();
     expect(Object.isFrozen(placeholderIpcEvent)).toBe(true);
-  });
-
-  it("routes window.require('electron') invokes through the same rejection", async () => {
-    const seen: string[] = [];
-    const req = createElectronRequire((name) => seen.push(name));
-    await expect(req("electron").ipcRenderer.invoke("exportVisualsModel")).rejects.toThrow(
-      "exportVisualsModel is not available in the Tauri build yet",
-    );
-    expect(seen).toEqual(["exportVisualsModel"]);
-    expect(() => req("fs")).toThrow();
   });
 });
 

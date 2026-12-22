@@ -57,11 +57,12 @@ pub(crate) struct Request {
     directory: Option<PathBuf>,
     file_name: Option<String>,
     filter: Option<(&'static str, &'static [&'static str])>,
+    title: Option<&'static str>,
 }
 
 impl Request {
     fn open(kind: Kind, filter: Option<(&'static str, &'static [&'static str])>) -> Self {
-        Self { kind, directory: None, file_name: None, filter }
+        Self { kind, directory: None, file_name: None, filter, title: None }
     }
 }
 
@@ -117,7 +118,7 @@ fn seam_answer(request: &Request) -> Option<Vec<PathBuf>> {
 
 /// Shows one dialog parented on `window`; empty means cancelled. Gives `window` focus back (a modal dialog on Windows can
 /// hand focus to another window of the app).
-async fn show(app: &AppHandle, window: &WebviewWindow, request: Request) -> Vec<PathBuf> {
+async fn show<R: tauri::Runtime>(app: &AppHandle<R>, window: &WebviewWindow<R>, request: Request) -> Vec<PathBuf> {
     use tauri_plugin_dialog::DialogExt;
     let paths = if let Some(answer) = seam_answer(&request) {
         answer
@@ -126,6 +127,9 @@ async fn show(app: &AppHandle, window: &WebviewWindow, request: Request) -> Vec<
         let mut dialog = app.dialog().file().set_parent(window);
         if let Some(directory) = &request.directory {
             dialog = dialog.set_directory(directory);
+        }
+        if let Some(title) = request.title {
+            dialog = dialog.set_title(title);
         }
         if let Some(name) = &request.file_name {
             dialog = dialog.set_file_name(name);
@@ -190,8 +194,33 @@ async fn save_dialog(
     filter: (&'static str, &'static [&'static str]),
 ) -> Option<PathBuf> {
     let (directory, file_name) = split_default_path(&directory, name);
-    let request = Request { kind: Kind::Save, directory: Some(directory), file_name: Some(file_name), filter: Some(filter) };
+    let request = Request { directory: Some(directory), file_name: Some(file_name), ..Request::open(Kind::Save, Some(filter)) };
     show(app, window, request).await.into_iter().next()
+}
+
+const PAINTER_FILTER: (&str, &[&str]) = ("Total War pack", &["pack"]);
+
+/// The pack `openUnitPainterProject` asks for when the page gave no path (`None`: cancelled).
+pub(crate) async fn painter_open_dialog(app: &AppHandle, window: &WebviewWindow, last: &LastDialogDirectory) -> Option<PathBuf> {
+    let mut request = Request::open(Kind::File, Some(PAINTER_FILTER));
+    request.title = Some("Open painted WH3 mod");
+    request.directory = last.get().or_else(|| app.path().document_dir().ok());
+    let picked = show(app, window, request).await.into_iter().next();
+    if let Some(directory) = picked.as_deref().and_then(|first| remembered_directory(Kind::File, first)) {
+        last.set(directory);
+    }
+    picked
+}
+
+/// Where the painter export saves, parented on the main window (`None`: cancelled, or the window is gone).
+pub(crate) async fn painter_save_dialog<R: tauri::Runtime>(app: &AppHandle<R>, default_path: &str) -> Option<PathBuf> {
+    let window = app.get_webview_window(crate::MAIN_WINDOW)?;
+    let mut request = Request::open(Kind::Save, Some(PAINTER_FILTER));
+    request.title = Some("Save painted WH3 mod");
+    let path = Path::new(default_path);
+    request.directory = path.parent().filter(|parent| !parent.as_os_str().is_empty()).map(Path::to_path_buf);
+    request.file_name = path.file_name().map(|name| name.to_string_lossy().into_owned());
+    show(app, &window, request).await.into_iter().next()
 }
 
 fn text(path: &Path) -> String {

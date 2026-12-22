@@ -1,6 +1,8 @@
 //! WHMM Tauri shell (T0 scaffold): opens the unchanged React main window through the `window.api` shim.
 //! No orchestration is ported yet; see docs/NATIVE.md "Tauri shell (T0)".
 pub mod commands;
+mod asset_frame;
+mod asset_host;
 pub mod dialogs;
 pub mod platform;
 pub mod sink;
@@ -97,6 +99,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_renderer_main_mounted,
             commands::renderer_log,
             commands::app_open_path,
+            commands::app_open_external_url,
             dialogs::app_copy_text,
             dialogs::app_select_directory,
             dialogs::app_select_import_files,
@@ -240,6 +243,10 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             dialogs::app_export_region_ownership,
             dialogs::app_import_region_ownership,
             dialogs::app_export_campaign_save,
+            asset_host::app_asset_host_ordinal,
+            asset_host::app_asset_host_request,
+            asset_host::app_asset_host_painter_export,
+            asset_host::app_asset_host_painter_open,
             commands::smoke_ping,
             commands::smoke_report,
             commands::smoke_window_report,
@@ -248,19 +255,36 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
         .error_handling(ErrorHandlingMode::Throw)
 }
 
+/// The origins the app's own pages load from: the bundled frontend (Windows, then elsewhere) and `tauri dev`.
+const PAGE_ORIGINS: [&str; 3] = ["http://tauri.localhost", "tauri://localhost", "http://localhost:3100"];
+
+/// `Access-Control-Allow-Origin` of an asset answer. Exported models are only for the app's own pages; the other asset
+/// hosts answer any origin.
+fn allowed_origin<'a>(path: &str, origin: Option<&'a str>) -> Option<&'a str> {
+    if path.starts_with("/model-preview/") {
+        origin.filter(|origin| PAGE_ORIGINS.contains(origin))
+    } else {
+        Some("*")
+    }
+}
+
 /// The answer to one request of the `whmm` protocol: the resolver's reply with the headers the page needs. The page is
 /// `http://tauri.localhost`, so a fetch of `http://whmm.localhost/...` is cross-origin and every answer (the 404 and the
-/// 500 too) carries `Access-Control-Allow-Origin: *`; `<img>` and canvas `drawImage` need nothing more.
+/// 500 too) carries `Access-Control-Allow-Origin` ([`allowed_origin`]); `<img>` and canvas `drawImage` need nothing more.
 async fn asset_response(
     backend: whmm_backend::Backend,
     path: String,
     query: Option<String>,
+    origin: Option<String>,
 ) -> tauri::http::Response<Vec<u8>> {
     use whmm_backend::app::feature::assets::AssetReply;
+    let allow = allowed_origin(&path, origin.as_deref());
     let builder = |status: u16| {
-        tauri::http::Response::builder()
-            .status(status)
-            .header("Access-Control-Allow-Origin", "*")
+        let builder = tauri::http::Response::builder().status(status).header("Vary", "Origin");
+        match allow {
+            Some(origin) => builder.header("Access-Control-Allow-Origin", origin),
+            None => builder,
+        }
     };
     let reply =
         whmm_backend::app::asset_url::serve_path(&backend.app(), &path, query.as_deref()).await;
@@ -333,8 +357,9 @@ pub fn run() {
                 .clone();
             let path = request.uri().path().to_owned();
             let query = request.uri().query().map(str::to_owned);
+            let origin = request.headers().get("Origin").and_then(|value| value.to_str().ok()).map(str::to_owned);
             tauri::async_runtime::spawn(async move {
-                responder.respond(asset_response(backend, path, query).await)
+                responder.respond(asset_response(backend, path, query, origin).await)
             });
         })
         .invoke_handler(builder.invoke_handler())
@@ -404,13 +429,15 @@ pub fn run() {
                     asset_url_base: "http://whmm.localhost".to_owned(),
                     resources_dir: String::new(),
                     app_path: String::new(),
-                    is_packaged: false,
+                    // A built app uses only the host staged in its resources; `tauri dev` also searches the repository.
+                    is_packaged: !tauri::is_dev(),
                 })
                 .map_err(|e| e.message)?;
             // `log` records (Rust code, plugins) go to the app log file, as electron-log's file transport did.
             whmm_backend::log_bridge::install(backend.app().log_sink(), log::LevelFilter::Info);
             app.manage(backend.clone());
             app.manage(user_data::UserDataDir(user_data));
+            app.manage(asset_host::HostProcess::default());
 
             // The CLI and MCP control pipe. A second instance never gets here: the single-instance plugin ends it first,
             // so only the first instance serves and keeps answering.
@@ -506,6 +533,7 @@ pub fn run() {
                     let backend = app.try_state::<whmm_backend::Backend>().map(|backend| backend.inner().clone());
                     tauri::async_runtime::spawn(async move {
                         if let Some(backend) = backend {
+                            asset_host::stop_for_exit(&backend).await;
                             backend.cancel_launch_and_wait(std::time::Duration::from_secs(5)).await;
                         }
                         if let Some(exit) = handle.try_state::<ExitState>() {
@@ -522,6 +550,9 @@ pub fn run() {
                 }
                 // Whatever the game log host still follows stops before the process ends.
                 if let tauri::RunEvent::Exit = event {
+                    if let Some(host) = app.try_state::<asset_host::HostProcess>() {
+                        host.kill();
+                    }
                     if let Some(server) = app.try_state::<ControlServer>() {
                         if let Some(task) = server.stop() {
                             let _ = tauri::async_runtime::block_on(async {
@@ -550,6 +581,40 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn model_previews_answer_only_the_app_pages() {
+        let path = "/model-preview/abc/model.glb";
+        for origin in PAGE_ORIGINS {
+            assert_eq!(allowed_origin(path, Some(origin)), Some(origin));
+        }
+        for origin in [None, Some("null"), Some("https://example.com"), Some("http://tauri.localhost.evil")] {
+            assert_eq!(allowed_origin(path, origin), None, "{origin:?}");
+        }
+        assert_eq!(allowed_origin("/icon/1/a.png", Some("https://example.com")), Some("*"));
+    }
+
+    /// The asset host commands are for the main window only.
+    #[test]
+    fn asset_host_commands_are_allowed_to_the_main_window_only() {
+        let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let read = |name: &str| std::fs::read_to_string(manifest.join(name)).unwrap();
+        let (build_rs, host, shared) =
+            (read("build.rs"), read("capabilities/asset-host.json"), read("capabilities/main.json"));
+        let host: serde_json::Value = serde_json::from_str(&host).unwrap();
+        assert_eq!(host["windows"], serde_json::json!(["main"]));
+        for name in [
+            "app_asset_host_ordinal",
+            "app_asset_host_request",
+            "app_asset_host_painter_export",
+            "app_asset_host_painter_open",
+        ] {
+            assert!(build_rs.contains(&format!("\"{name}\"")), "build.rs misses {name}");
+            let permission = format!("allow-{}", name.replace('_', "-"));
+            assert!(host["permissions"].as_array().unwrap().contains(&permission.as_str().into()), "{permission}");
+            assert!(!shared.contains(&permission), "{permission} is main-only");
+        }
+    }
 
     fn bindings_path() -> std::path::PathBuf {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -691,6 +756,7 @@ mod tests {
                 "smoke_window_report",
                 "smoke_use_game_folder",
                 "app_open_path",
+                "app_open_external_url",
                 "app_copy_text",
                 "app_select_directory",
                 "app_select_import_files",

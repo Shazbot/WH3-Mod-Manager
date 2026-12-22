@@ -16,6 +16,7 @@ import type { BuildingsRegionQuery } from "../buildingsData/types";
 import type { BuildingsEditState } from "../buildingsData/edits";
 import type { AncillariesEditState } from "../ancillariesData/edits";
 import { campaignEditsToJson } from "../esfMap/campaignEdits";
+import { createTauriAssetHostMembers, type TauriAssetHostCommands } from "./tauriAssetHost";
 import type { CampaignSaveEdits } from "../esfMap/campaignSaveTypes";
 import type { commands as generatedCommands } from "./tauriBindings";
 import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "../gameLogIpc";
@@ -284,6 +285,10 @@ export interface TauriAppCommands extends Pick<
   appGameLogSearch(request: { query?: string | null; isRegex?: boolean | null; caseSensitive?: boolean | null }): Promise<unknown>;
   appControlReady(): Promise<unknown>;
   appControlResponse(responseJson: string): Promise<unknown>;
+  appAssetHostOrdinal: TauriAssetHostCommands["appAssetHostOrdinal"];
+  appAssetHostRequest: TauriAssetHostCommands["appAssetHostRequest"];
+  appAssetHostPainterExport: TauriAssetHostCommands["appAssetHostPainterExport"];
+  appAssetHostPainterOpen: TauriAssetHostCommands["appAssetHostPainterOpen"];
 }
 
 /** A stand-in for the `ipcRenderer` that Electron's `on` members return. */
@@ -558,7 +563,36 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
   };
   const ready = (name: string) => () => afterListeners(name, (commands) => commands.appTreeWindowReady());
 
+  type AssetHostMember = keyof ReturnType<typeof createTauriAssetHostMembers>;
+  const assetHost = <K extends AssetHostMember>(name: K) =>
+    invoke(name, (commands, ...args: unknown[]) => {
+      const members = createTauriAssetHostMembers({ commands, listenersReady: deps.listenersReady });
+      return (members[name] as (...values: unknown[]) => Promise<unknown>)(...args);
+    }) as unknown as WhmmApi[K];
+
   const implemented: ImplementedMembers = {
+    startWh3AssetHost: assetHost("startWh3AssetHost"),
+    stopWh3AssetHost: assetHost("stopWh3AssetHost"),
+    respondWh3AssetHostDecision: assetHost("respondWh3AssetHostDecision"),
+    exportVisualsModel: assetHost("exportVisualsModel"),
+    exportVisualsModelAnimations: assetHost("exportVisualsModelAnimations"),
+    exportVisualsModelBatch: assetHost("exportVisualsModelBatch"),
+    getVisualsModelAnimationCatalog: assetHost("getVisualsModelAnimationCatalog"),
+    reportVisualsModelPreviewTiming: assetHost("reportVisualsModelPreviewTiming"),
+    releaseVisualsModelPreview: assetHost("releaseVisualsModelPreview"),
+    getUnitPainterFactionMaskBindings: assetHost("getUnitPainterFactionMaskBindings"),
+    exportUnitPainterTextures: assetHost("exportUnitPainterTextures"),
+    openUnitPainterProject: assetHost("openUnitPainterProject"),
+    onWh3AssetHostDecisionRequest: (callback: (event: never, request: never) => void) =>
+      subscribeChannel("onWh3AssetHostDecisionRequest", "wh3AssetHostDecisionRequest", (request) =>
+        callback(placeholderIpcEvent, request as never),
+      ),
+    onWh3AssetHostDecisionCancelled: (callback: (event: never, value: never) => void) =>
+      subscribeChannel("onWh3AssetHostDecisionCancelled", "wh3AssetHostDecisionCancelled", (value) =>
+        callback(placeholderIpcEvent, value as never),
+      ),
+    onWh3AssetHostReset: (callback: () => void) =>
+      subscribeChannel("onWh3AssetHostReset", "wh3AssetHostReset", () => callback()),
     ...(channelMembers as ImplementedMembers),
     skillsAreReady: ready("skillsAreReady"),
     techTreesAreReady: ready("techTreesAreReady"),
@@ -1562,24 +1596,4 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
   };
   Object.assign(api, implemented);
   return api as unknown as WhmmApi;
-}
-
-/**
- * `window.require("electron")` for `visuals/modelPreviewApi.ts`, which calls `ipcRenderer.invoke` on 9 channels
- * directly. Under Tauri those reject with the same message as an unported `window.api` invoke.
- */
-export function createElectronRequire(
-  onUnavailable?: TauriApiDeps["onUnavailable"],
-): (moduleName: string) => { ipcRenderer: { invoke: (channel: string) => Promise<never> } } {
-  return (moduleName: string) => {
-    if (moduleName !== "electron") throw new Error(`Cannot find module '${moduleName}' in the Tauri build`);
-    return {
-      ipcRenderer: {
-        invoke: (channel: string) => {
-          onUnavailable?.(channel, "invoke");
-          return Promise.reject(new Error(unavailableMessage(channel)));
-        },
-      },
-    };
-  };
 }

@@ -121,6 +121,16 @@ pub async fn app_open_path(
     open_shell_target(&backend, if reveal { "reveal" } else { "path" }, &path).await
 }
 
+/// An external link of the page (`window.open`, `target="_blank"`), opened in the system browser. Web links only.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_open_external_url(backend: State<'_, Backend>, url: String) -> Result<(), String> {
+    if !url.starts_with("https://") && !url.starts_with("http://") {
+        return Err("Only web links can be opened".to_owned());
+    }
+    open_shell_target(&backend, "url", &url).await
+}
+
 /// `sendApiExists`: the main renderer's listeners exist; sends the start-up facts and starts the game poll. Async so
 /// it runs on the tokio runtime (the poll task is spawned there, a sync command would run on the main thread).
 #[tauri::command]

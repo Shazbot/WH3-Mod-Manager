@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "asset-host",
+  "description": "WH3AssetHost and Unit Painter commands: the main window only.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-app-asset-host-ordinal",
+    "allow-app-asset-host-request",
+    "allow-app-asset-host-painter-export",
+    "allow-app-asset-host-painter-open"
+  ]
+}

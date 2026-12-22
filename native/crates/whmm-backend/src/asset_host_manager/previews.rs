@@ -8,6 +8,8 @@
 //! log line) and passes `[previewId, ...segments]`.
 use std::path::{Path, PathBuf};
 
+use whmm_features::asset_url::{asset_url_with, base, MODEL_PREVIEW_HOST};
+
 #[cfg(test)]
 pub(crate) const IMMUTABLE_CACHE_CONTROL: &str = "public, max-age=31536000, immutable";
 
@@ -153,13 +155,14 @@ pub(crate) fn encode_uri_component(text: &str) -> String {
     out
 }
 
-/// `modelPreviewAssetUrl(previewId, fileName)`.
+/// `modelPreviewAssetUrl(previewId, fileName)`, in the shell's base (`whmm://` in Electron).
 pub(crate) fn model_preview_url(preview_id: &str, file_name: &str) -> String {
-    format!(
-        "whmm://model-preview/{}/{}",
-        encode_uri_component(preview_id),
-        encode_uri_component(file_name)
-    )
+    model_preview_url_with(base(), preview_id, file_name)
+}
+
+fn model_preview_url_with(base: &str, preview_id: &str, file_name: &str) -> String {
+    let path = format!("{}/{}", encode_uri_component(preview_id), encode_uri_component(file_name));
+    asset_url_with(base, MODEL_PREVIEW_HOST, &path)
 }
 
 impl Inner {
@@ -400,10 +403,14 @@ mod tests {
     #[test]
     fn urls_encode_like_encode_uri_component() {
         assert_eq!(
-            model_preview_url("1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", "model.glb"),
+            model_preview_url_with("", "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", "model.glb"),
             "whmm://model-preview/1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed/model.glb"
         );
         assert_eq!(encode_uri_component("a b/é!~*'()-_."), "a%20b%2F%C3%A9!~*'()-_.");
+        assert_eq!(
+            model_preview_url_with("http://whmm.localhost", "id", "a b.glb"),
+            "http://whmm.localhost/model-preview/id/a%20b.glb"
+        );
     }
 
     #[test]

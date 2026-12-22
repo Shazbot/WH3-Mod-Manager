@@ -4,7 +4,7 @@ import { createMainCommands, getMainBackend, subscribeBackendEvents } from "./ba
 import { createBufferCommands } from "./backend/bindings";
 import { toBackendCommandError } from "./backend/client";
 import { windows } from "./mainWindows";
-import { decodeAssetHostValue, encodeAssetHostValue } from "./assetHostJsValue";
+import { decodeAssetHostValue, encodeAssetHostValue, fillPainterOpenKeys } from "./assetHostJsValue";
 import { showOpenDialog } from "./openDialog";
 
 const registerHandler = (channel: string, handler: (event: Electron.IpcMainInvokeEvent, ...args: any[]) => unknown) => {
@@ -142,20 +142,7 @@ export const registerNativeWh3AssetHostIpc = () => {
     }
     try {
       const { result, buffers: outputBuffers } = await buffers.assetHostPainterOpen({ packPath: nodePath.resolve(packPath) }, []);
-      const decoded = decodeAssetHostValue(result, outputBuffers) as any;
-      if (decoded && typeof decoded === "object" && !Array.isArray(decoded)) {
-        const project = decoded.project;
-        if (project && typeof project === "object") {
-          for (const key of ["usedColorHistory", "selectedColor", "factionScope"]) if (!Object.hasOwn(project, key)) project[key] = undefined;
-          if (Array.isArray(project.layers)) {
-            for (const layer of project.layers) {
-              if (!layer || typeof layer !== "object") continue;
-              for (const key of ["kind", "decal"]) if (!Object.hasOwn(layer, key)) layer[key] = undefined;
-            }
-          }
-        }
-      }
-      return decoded;
+      return fillPainterOpenKeys(decodeAssetHostValue(result, outputBuffers));
     } catch (error) {
       return { success: false, error: toBackendCommandError(error).message || "Failed to open the unit painter project." };
     }

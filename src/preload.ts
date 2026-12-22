@@ -887,6 +887,29 @@ const api = {
     return () => ipcRenderer.removeListener("wh3AssetHostReset", listener);
   },
 
+  // The renderer side is `visuals/modelPreviewApi.ts`, which shapes and types these.
+  exportVisualsModel: (assetPath: string, mods: unknown[], animationPaths: unknown[], variantSelections: unknown[], ddsTextures: boolean) =>
+    ipcRenderer.invoke("exportVisualsModel", assetPath, mods, animationPaths, variantSelections, ddsTextures),
+  exportVisualsModelAnimations: (assetPath: string, mods: unknown[], animationSelections: unknown[], variantSelections: unknown[]) =>
+    ipcRenderer.invoke("exportVisualsModelAnimations", assetPath, mods, animationSelections, variantSelections),
+  exportVisualsModelBatch: (assetPath: string, mods: unknown[], animationPaths: unknown[], items: unknown[], ddsTextures: boolean) =>
+    ipcRenderer.invoke("exportVisualsModelBatch", assetPath, mods, animationPaths, items, ddsTextures),
+  getVisualsModelAnimationCatalog: (assetPath: string, mods: unknown[]) =>
+    ipcRenderer.invoke("getVisualsModelAnimationCatalog", assetPath, mods),
+  reportVisualsModelPreviewTiming: (report: unknown) => ipcRenderer.invoke("reportVisualsModelPreviewTiming", report),
+  releaseVisualsModelPreview: (previewId: string) => ipcRenderer.invoke("releaseVisualsModelPreview", previewId),
+  getUnitPainterFactionMaskBindings: (sessionId: string, assetPath: string) =>
+    ipcRenderer.invoke("getUnitPainterFactionMaskBindings", sessionId, assetPath),
+  exportUnitPainterTextures: (
+    assetPath: string,
+    mods: unknown[],
+    variantSelections: unknown[],
+    textures: unknown[],
+    projectState: unknown,
+    targetPackPath?: string,
+  ) => ipcRenderer.invoke("exportUnitPainterTextures", assetPath, mods, variantSelections, textures, projectState, targetPackPath),
+  openUnitPainterProject: (packPath?: string) => ipcRenderer.invoke("openUnitPainterProject", packPath),
+
   prewarmUnitViewerAssets: (sessionId: string, assetPaths: string[]): Promise<UnitViewerAssetsPrewarmResponse> =>
     ipcRenderer.invoke("prewarmUnitViewerAssets", sessionId, assetPaths),
 
