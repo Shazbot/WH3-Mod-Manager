@@ -1845,3 +1845,14 @@ One implementation for both shells, `whmm-backend/src/app/update/` (`release.rs`
 - **Guards.** A missing or empty input, a non-x64 binary, differing versions (both `package.json` files, the Cargo workspace, the exe version resources), an addon the bundled Node.js cannot load, or a `wh3mm.exe` that is a debug or `devUrl` build or has the updater's test endpoint stops the build (`BUILD_KIND` in `whmm-tauri/src/lib.rs`). The finished zip is read back: exactly the manifest, stored or deflated, every file byte for byte.
 - **Third-party notices** (`scripts/third-party-notices.cjs`): the Rust crates linked into `wh3mm.exe`, the addon and `whmm-steam.exe` (from `cargo metadata`, offline), the npm packages in the renderer (`dist-tauri/renderer-inputs.json`), headless bundles and style sheets, and ONNX Runtime. A component without a licence text stops the build unless it has an entry in `REVIEWED` there.
 - **Version** 3.0.0 is the first Tauri release.
+
+## Electron leftovers (T10c)
+
+The update from Electron only adds and overwrites, so the Electron files stay in the install folder. The Tauri app removes exactly those (`whmm-backend/src/app/leftovers/`).
+
+- **List.** `leftovers/electron_files.txt`, embedded in the exe: CRC-32, size and path of every file of the published Windows releases that the Tauri package does not have, and the folders they had without files. `node scripts/update-electron-files.cjs` rewrites it from the releases of `Shazbot/WH3-Mod-Manager`, reading only the zip directories (HTTP range requests, no login); versions 3 and later are left out. Now 167 releases, 2,576 entries, 938 paths, 172 KB. `test/packageTauri.node.test.ts` fails when a file of the package manifest is listed, so **adding a file to the package may need the list rewritten**.
+- **When.** Three seconds after the main window is up, on its own thread, only in a release build (not the smoke run), for an exe named `wh3mm.exe` that is not under a cargo target folder, and only while `resources\app\package.json` names `wh3mm`. No update can start while it runs.
+- **What.** A file goes only if path (without case, as Windows), size and CRC-32 match a listed one; it is checked and deleted through one handle that keeps others from writing. A read-only file goes too. Kept: changed files, links, anything behind a junction, unlisted files. If the root holds an `.exe` that neither app shipped, the root files and `locales` are left alone. Then the listed folders that are empty are removed, deepest first.
+- **Retry.** `resources\app\package.json` is removed last and stays while any file could not be removed, so a later start continues after a locked file or an interrupted run.
+- **Log.** One line per removed, kept and failed file and a summary with counts, bytes and time, in the app log. No message in the UI.
+- **User data.** Nothing in `%APPDATA%\wh3mm` is touched, including what Electron's browser kept there.

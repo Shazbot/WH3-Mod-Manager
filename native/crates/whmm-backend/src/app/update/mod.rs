@@ -132,6 +132,20 @@ impl Drop for Claim {
     }
 }
 
+/// Keeps updates out while the guard lives; `None` while one is in progress.
+#[cfg(windows)]
+pub(crate) fn hold(slot: &Arc<UpdateSlot>) -> Option<impl Drop + use<>> {
+    let mut state = slot.lock();
+    if !matches!(*state, Slot::Idle) {
+        return None;
+    }
+    *state = Slot::Busy;
+    Some(Claim {
+        slot: slot.clone(),
+        keep: false,
+    })
+}
+
 fn refused(message: impl Into<String>) -> Result<AppUpdatePrepared, CommandError> {
     Ok(AppUpdatePrepared {
         refused: Some(message.into()),

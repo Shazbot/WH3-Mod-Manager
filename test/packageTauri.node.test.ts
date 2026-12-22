@@ -101,6 +101,43 @@ describe("Tauri package manifest", () => {
   });
 });
 
+describe("Electron leftovers list", () => {
+  const folder = "native/crates/whmm-backend/src/app/leftovers";
+  const paths = async () =>
+    (await fs.readFile(`${folder}/electron_files.txt`, "utf8"))
+      .split(/\r?\n/)
+      .filter((line) => line && !line.startsWith("#"))
+      .map((line) => {
+        expect(line).toMatch(/^([0-9a-f]{8}\t\d+\t[^\t\\:]+[^/]|-\t-\t[^\t\\:]+\/)$/);
+        return line.split("\t")[2];
+      });
+
+  // The app removes what is listed, so a file the package ships must never be in the list.
+  it("names no file of the package", async () => {
+    const shipped = new Set(manifest().map((name) => name.toLowerCase()));
+    const listed = await paths();
+    expect(listed.filter((name) => shipped.has(name.toLowerCase()))).toEqual([]);
+  });
+
+  it("names only files of the Electron app", async () => {
+    const listed = await paths();
+    expect(listed).toContain("resources/app/package.json");
+    const elsewhere = listed.filter(
+      // The other lines ending in "/" are empty folders, which only go while they are empty.
+      (name) => name.includes("/") && !name.endsWith("/") && !/^(locales|resources\/(app|headless))\//.test(name),
+    );
+    expect(elsewhere).toEqual([]);
+    expect(listed.filter((name) => /\.(pack|log|exe)$|config/i.test(name) && !name.includes("/"))).toEqual([]);
+  });
+
+  it("knows every program at the root of the package", async () => {
+    const source = await fs.readFile(`${folder}/clean.rs`, "utf8");
+    const known = /const SHIPPED_EXES: \[&str; \d+\] = \[([^\]]*)\]/.exec(source)?.[1].match(/[\w.-]+\.exe/g);
+    const root = manifest().filter((name) => !name.includes("/") && name.endsWith(".exe"));
+    expect(known?.sort()).toEqual(root.sort());
+  });
+});
+
 describe("Tauri package guards", () => {
   const versions = async (root: string, app: string, addon: string, cargo: string) => {
     await fs.mkdir(path.join(root, "native", "whmm-node-pkg"), { recursive: true });

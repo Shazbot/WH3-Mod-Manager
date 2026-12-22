@@ -75,6 +75,11 @@ const BUILD_KIND: &str = if cfg!(debug_assertions) || tauri::is_dev() || cfg!(fe
     "whmm-build-kind=release"
 };
 
+/// Not a debug, `devUrl` or test-endpoint build.
+pub(crate) fn is_release_build() -> bool {
+    BUILD_KIND == "whmm-build-kind=release"
+}
+
 /// The folder with the bundled `schema_<game>.json.zst` files: `WHMM_SCHEMA_DIR`, else `<exe>/schema`, else the nearest
 /// `schema/` above the executable that has them (a dev run from `native/target`). Packaging the folder is T10.
 pub(crate) fn schema_dir() -> String {

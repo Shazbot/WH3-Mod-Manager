@@ -142,8 +142,19 @@ pub async fn app_send_api_exists(backend: State<'_, Backend>) -> Result<(), Stri
 /// `rendererMainMounted` (diagnostic only).
 #[tauri::command]
 #[specta::specta]
-pub fn app_renderer_main_mounted(backend: State<'_, Backend>) {
+pub fn app_renderer_main_mounted(backend: State<'_, Backend>, smoke: State<'_, std::sync::Arc<SmokeState>>) {
     backend.app().renderer_main_mounted();
+    // Once, after the first start-up work. Never in a development build or the smoke run.
+    static STARTED: std::sync::Once = std::sync::Once::new();
+    if crate::is_release_build() && !smoke.enabled() {
+        let backend = backend.inner().clone();
+        STARTED.call_once(move || {
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(3));
+                backend.app().remove_electron_leftovers();
+            });
+        });
+    }
 }
 
 // ---- Config and game (T1b): thin wrappers over `whmm_backend::app` ----------------------------------------------------
