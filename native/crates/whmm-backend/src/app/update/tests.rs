@@ -218,6 +218,15 @@ fn only_a_zip_named_for_the_system_counts() {
 }
 
 #[test]
+fn the_progress_bar_of_the_helper_gets_visual_styles_before_the_window() {
+    // Without them a marquee bar stays empty.
+    let script = include_str!("helper.ps1");
+    let styles = script.find("[System.Windows.Forms.Application]::EnableVisualStyles()");
+    let window = script.find("New-Object System.Windows.Forms.Form");
+    assert!(styles.is_some() && styles < window);
+}
+
+#[test]
 fn downloads_go_only_to_github_over_https() {
     let endpoint = Endpoint {
         release_url: String::new(),

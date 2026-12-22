@@ -184,6 +184,8 @@ try {
 if ($showWindow) {
   try {
     Add-Type -AssemblyName System.Windows.Forms
+    # Without visual styles a marquee progress bar stays empty.
+    [System.Windows.Forms.Application]::EnableVisualStyles()
     $updateForm = New-Object System.Windows.Forms.Form
     $updateForm.Text = 'WH3 Mod Manager Updater'
     $updateForm.Width = 440
