@@ -52,6 +52,7 @@ const decodeRows = (name: string, buffer: Buffer) => {
   let fields: string[];
   let types: string[];
   if (name.endsWith(".loc")) {
+    version = buffer.readInt32LE(6);
     offset = 10;
     fields = ["key", "text", "tooltip"];
     types = ["StringU16", "StringU16", "Boolean"];

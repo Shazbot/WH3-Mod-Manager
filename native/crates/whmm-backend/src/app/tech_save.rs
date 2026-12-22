@@ -745,7 +745,7 @@ fn save_tree(ctx: &CommandContext, save: &SaveContext, data: &Json, view: View, 
         locs.insert(format!("technology_ui_groups_optional_display_desctiption_{group}"), Json::from(""));
     }
     let locs: Vec<(String, Json)> = locs.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
-    tables.add_loc(&file, LocHeader::RowCountTwice, &locs)?;
+    tables.add_loc(&file, &locs)?;
     if tables.files.is_empty() {
         return Ok(SaveResult::failed("No technology data to save"));
     }
@@ -1057,7 +1057,7 @@ fn save_changes(ctx: &CommandContext, save: &SaveContext, data: &Json, view: Vie
             }
         }
     }
-    tables.add_loc(&file, LocHeader::Version1, &locs)?;
+    tables.add_loc(&file, &locs)?;
     if tables.files.is_empty() {
         return Ok(SaveResult::failed("No technology changes detected"));
     }

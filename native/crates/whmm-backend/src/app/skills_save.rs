@@ -301,7 +301,7 @@ fn save_tree(ctx: &CommandContext, save: &SaveContext, data: &Json, model: Model
             let value = |key: &str| node.get(key).cloned().unwrap_or(Json::Null);
             skill_loc(&mut rows, &text(skill_key(node)), value("label"), value("description"));
         }
-        tables.add_loc(tn, LocHeader::RowCountTwice, &rows)?;
+        tables.add_loc(tn, &rows)?;
     }
     let (path, pack_name) = pack_target(data, &save.data_folder)?;
     write(ctx, &save.game, &path, tables)?;
@@ -392,7 +392,7 @@ fn save_changes(ctx: &CommandContext, save: &SaveContext, data: &Json, model: Mo
         for node in &custom {
             skill_loc(&mut rows, &text(node.get("newSkillKey")), or(node.get("label"), ""), or(node.get("description"), ""));
         }
-        tables.add_loc(tn, LocHeader::RowCountTwice, &rows)?;
+        tables.add_loc(tn, &rows)?;
     }
     if tables.files.is_empty() {
         return Ok(SaveResult::failed("No changes detected"));

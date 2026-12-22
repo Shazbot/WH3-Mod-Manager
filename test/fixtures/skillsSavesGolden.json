@@ -8,7 +8,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "48ac6e421a74896da57a3380bb729a9c",
+   "packSha": "55719c99c9dcfcf5f9b7e629008eb229",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/my_pre_skill_set_st1_111",
@@ -88,7 +88,8 @@
     },
     {
      "name": "text/db/my_pre_skill_set_st1_111.loc",
-     "sha": "04e94aa2d3760084bacce3841258567f",
+     "sha": "ceb230a3512ba51e7949898e10ec3b31",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_my_pre_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_my_pre_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -112,7 +113,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "758199f093718b8bbf58af11b33610c0",
+   "packSha": "e2f61bdc695f438f2ef040d98d5c3619",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
@@ -192,7 +193,8 @@
     },
     {
      "name": "text/db/custom_skill_set_st1_111.loc",
-     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "sha": "9ef93e7ce2cc461bb9161c46110a8d1e",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -216,7 +218,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "c78797c86ee01773fc0cd85bf646b77f",
+   "packSha": "4be85eba32f617283b25656825c23e31",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
@@ -298,7 +300,8 @@
     },
     {
      "name": "text/db/custom_skill_set_st1_111.loc",
-     "sha": "6208622b07326520ae4026b951ea4716",
+     "sha": "b4ec0a5de24cc7b0ff5709888bf918b6",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -324,7 +327,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "59cb7449b1545c881b0bd08561010bf0",
+   "packSha": "6049ae3ea156fb6b716a3f3d102264fa",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/pre-pre-skill_set_st1-skill_set_st1-111-----${other}",
@@ -404,7 +407,8 @@
     },
     {
      "name": "text/db/pre-pre-skill_set_st1-skill_set_st1-111-----${other}.loc",
-     "sha": "bc10a9e3db5a64fc9146e6614840427b",
+     "sha": "95287bfb90d3ea1c3e3be642ac65995e",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_s_pre-pre-skill_set_st1-skill_set_st1-111-1-1-2-2-${other}_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -428,7 +432,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "758199f093718b8bbf58af11b33610c0",
+   "packSha": "e2f61bdc695f438f2ef040d98d5c3619",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
@@ -508,7 +512,8 @@
     },
     {
      "name": "text/db/custom_skill_set_st1_111.loc",
-     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "sha": "9ef93e7ce2cc461bb9161c46110a8d1e",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -532,7 +537,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "0b868d8d6603ee1b6cac0bb475ced5d2",
+   "packSha": "8e8fb360b2930c352279c941a1b5a14e",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_no_such_subtype_111",
@@ -590,7 +595,8 @@
     },
     {
      "name": "text/db/custom_skill_set_no_such_subtype_111.loc",
-     "sha": "d55e8c312fa2049adc9d0f1054fcd48d",
+     "sha": "95e30e4325b4403902d3aca77fb6156a",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_s1_2|text=Label a|tooltip=0",
       "key=character_skills_localised_description_s1_2|text=Description a|tooltip=0",
@@ -614,7 +620,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "8fe4c7a4b84f09663567ed0dd4ede447",
+   "packSha": "7c953722f95c242c9b869cac425b3b92",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
@@ -686,7 +692,8 @@
     },
     {
      "name": "text/db/custom_skill_set_st1_111.loc",
-     "sha": "9ac3f5287fccc9c216fc997dae6686cc",
+     "sha": "6bdf67ced27eb7c11e43374b5877229d",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_key_LUiLidZKPuI|text=Label a|tooltip=0",
       "key=character_skills_localised_description_key_LUiLidZKPuI|text=Description a|tooltip=0",
@@ -708,7 +715,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "758199f093718b8bbf58af11b33610c0",
+   "packSha": "e2f61bdc695f438f2ef040d98d5c3619",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
@@ -788,7 +795,8 @@
     },
     {
      "name": "text/db/custom_skill_set_st1_111.loc",
-     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "sha": "9ef93e7ce2cc461bb9161c46110a8d1e",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -812,7 +820,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "fe8bf3abfae7b44a2d5a06bd17524afe",
+   "packSha": "16cbec7d9304d8c136fb8fb49f4e27b4",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_wh_main_emp_karl_franz_111",
@@ -892,7 +900,8 @@
     },
     {
      "name": "text/db/custom_skill_set_wh_main_emp_karl_franz_111.loc",
-     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "sha": "9ef93e7ce2cc461bb9161c46110a8d1e",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -916,7 +925,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "a1bbcb4131c5a2cb3c8b1d4d1ef089dd",
+   "packSha": "2def9ec6b84b83ff4bd3795fba6b11b9",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
@@ -996,7 +1005,8 @@
     },
     {
      "name": "text/db/custom_skill_set_st1_111.loc",
-     "sha": "43adec1ee7af9cca9ddef6db9291ccbb",
+     "sha": "a73896466372074a35778f0b242d86de",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_custom_skill_1_2|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_custom_skill_1_2|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -1020,7 +1030,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "a1bbcb4131c5a2cb3c8b1d4d1ef089dd",
+   "packSha": "2def9ec6b84b83ff4bd3795fba6b11b9",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
@@ -1100,7 +1110,8 @@
     },
     {
      "name": "text/db/custom_skill_set_st1_111.loc",
-     "sha": "43adec1ee7af9cca9ddef6db9291ccbb",
+     "sha": "a73896466372074a35778f0b242d86de",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_custom_skill_1_2|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_custom_skill_1_2|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -1158,7 +1169,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "2ba2d7bc8cee7c688aa01b2b65097186",
+   "packSha": "7cd4adc6628f0fcd79162ac2ab309e22",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
@@ -1217,7 +1228,8 @@
     },
     {
      "name": "text/db/custom_skill_set_st1_111.loc",
-     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "sha": "9ef93e7ce2cc461bb9161c46110a8d1e",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -1241,7 +1253,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "758199f093718b8bbf58af11b33610c0",
+   "packSha": "e2f61bdc695f438f2ef040d98d5c3619",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
@@ -1321,7 +1333,8 @@
     },
     {
      "name": "text/db/custom_skill_set_st1_111.loc",
-     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "sha": "9ef93e7ce2cc461bb9161c46110a8d1e",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -1345,7 +1358,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "758199f093718b8bbf58af11b33610c0",
+   "packSha": "e2f61bdc695f438f2ef040d98d5c3619",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
@@ -1425,7 +1438,8 @@
     },
     {
      "name": "text/db/custom_skill_set_st1_111.loc",
-     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "sha": "9ef93e7ce2cc461bb9161c46110a8d1e",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -1449,7 +1463,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "4cfac84dcee0a727b638b98b00704b8a",
+   "packSha": "302133dcd42f7d37c2dc5794931b2282",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_1700000000000",
@@ -1529,7 +1543,8 @@
     },
     {
      "name": "text/db/custom_skill_set_st1_1700000000000.loc",
-     "sha": "5aa83f2bf2bfaf031352fd339b14ecbc",
+     "sha": "9ef93e7ce2cc461bb9161c46110a8d1e",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_custom_skill_1_2_zO_NkUBcco8|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_custom_skill_1_2_zO_NkUBcco8|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -1553,7 +1568,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "f106277f89dcc3868647ca4f2cb62a46",
+   "packSha": "455a3c57457c128166036331cc32f1f6",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
@@ -1633,7 +1648,8 @@
     },
     {
      "name": "text/db/custom_skill_set_st1_111.loc",
-     "sha": "43adec1ee7af9cca9ddef6db9291ccbb",
+     "sha": "a73896466372074a35778f0b242d86de",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_custom_skill_1_2|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_custom_skill_1_2|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -1658,7 +1674,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "f106277f89dcc3868647ca4f2cb62a46",
+   "packSha": "455a3c57457c128166036331cc32f1f6",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom_skill_set_st1_111",
@@ -1738,7 +1754,8 @@
     },
     {
      "name": "text/db/custom_skill_set_st1_111.loc",
-     "sha": "43adec1ee7af9cca9ddef6db9291ccbb",
+     "sha": "a73896466372074a35778f0b242d86de",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_custom_skill_1_2|text=Zażółć gęślą – 剣 🗡|tooltip=0",
       "key=character_skills_localised_description_custom_skill_1_2|text=Line\nsecond {{tr:rep}} %n|tooltip=0",
@@ -1762,7 +1779,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "f92e56ccce7482b58d76136228b88d69",
+   "packSha": "1929a1dd6d01ad6b015e50f805fbfe3b",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/my_pre_skill_set_st1_222",
@@ -1847,7 +1864,8 @@
     },
     {
      "name": "text/db/my_pre_skill_set_st1_222.loc",
-     "sha": "4c6ef5a3b0c9c188d034a54a85b38390",
+     "sha": "5d26dd17c454cd60c85012dcb4a8eb75",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_s_add_1|text=New 1|tooltip=0",
       "key=character_skills_localised_description_s_add_1|text=|tooltip=0",
@@ -1871,7 +1889,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "f723775740163968b835e4138aafca6f",
+   "packSha": "013e425db7279cb85a273e17e3df9b0b",
    "files": [
     {
      "name": "db/character_skill_level_to_effects_junctions_tables/custom-custom-skill_set_st1-skill_set_st1-222-----${other}",
@@ -1956,7 +1974,8 @@
     },
     {
      "name": "text/db/custom-custom-skill_set_st1-skill_set_st1-222-----${other}.loc",
-     "sha": "4c6ef5a3b0c9c188d034a54a85b38390",
+     "sha": "5d26dd17c454cd60c85012dcb4a8eb75",
+     "version": 1,
      "rows": [
       "key=character_skills_localised_name_s_add_1|text=New 1|tooltip=0",
       "key=character_skills_localised_description_s_add_1|text=|tooltip=0",

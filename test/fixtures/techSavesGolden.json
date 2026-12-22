@@ -96,6 +96,7 @@
     {
      "name": "text/db/my_pre_my_pre_set_a_set_a___1700000000000.loc",
      "sha": "a98eed736ba503b3e9ab15c1d2660d05",
+     "version": 1,
      "rows": [
       "key=technologies_onscreen_name_t_brand|text=Zażółć – 剣|tooltip=0",
       "key=technologies_short_description_t_brand|text=short|tooltip=0",
@@ -151,6 +152,7 @@
     {
      "name": "text/db/custom_set_a_1700000000000.loc",
      "sha": "838759f940edb9693a8c4ce51567a8a7",
+     "version": 1,
      "rows": [
       "key=technologies_onscreen_name_t_x|text=Name t_x|tooltip=0"
      ]
@@ -206,6 +208,7 @@
     {
      "name": "text/db/custom_set_a_1700000000000.loc",
      "sha": "6875145fc16ebc9687246f9fe3d218a2",
+     "version": 1,
      "rows": [
       "key=technologies_onscreen_name_t_from_edit|text=From edit|tooltip=0"
      ]
@@ -252,6 +255,7 @@
     {
      "name": "text/db/custom_set_a_1700000000000.loc",
      "sha": "838759f940edb9693a8c4ce51567a8a7",
+     "version": 1,
      "rows": [
       "key=technologies_onscreen_name_t_x|text=Name t_x|tooltip=0"
      ]
@@ -299,6 +303,7 @@
     {
      "name": "text/db/custom_set_a_1700000000000.loc",
      "sha": "56f4a9c46514c86c195120b62af68661",
+     "version": 1,
      "rows": [
       "key=technologies_onscreen_name_t_x|text=Name t_x|tooltip=0",
       "key=technologies_onscreen_name_t_x|text=Name t_x|tooltip=0"
@@ -488,7 +493,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "46fb4bef8b3057074ad71d8f2a78ce49",
+   "packSha": "d061b229c56aea37d5168c0bb37455c3",
    "files": [
     {
      "name": "db/technologies_tables/pre_pre_set_a_clone_1700000000000",
@@ -573,7 +578,8 @@
     },
     {
      "name": "text/db/pre_pre_set_a_clone_1700000000000.loc",
-     "sha": "ee54d9b28ee5a1e44d2c119c021619d2",
+     "sha": "46d85dacc9c3a185a9c748f01376e6e4",
+     "version": 1,
      "rows": [
       "key=technologies_onscreen_name_pre_tech_pre_set_a_clone_0_1_-LxeQnjEXf8|text=Name t_one|tooltip=0",
       "key=technologies_onscreen_name_pre_tech_pre_set_a_clone_0_2_SFKx-G9pZXU|text=Name t_two|tooltip=0",
@@ -606,7 +612,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "913472898a847361769d8e48ec20b8df",
+   "packSha": "9dc628d5800b2747325d73b39624d4f1",
    "files": [
     {
      "name": "db/technologies_tables/custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}-1700000000000-----${other}",
@@ -691,7 +697,8 @@
     },
     {
      "name": "text/db/custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}-1700000000000-----${other}.loc",
-     "sha": "ee985db96442c3a45e02c8fbae9049f8",
+     "sha": "4836175ed8b1275471042ce9cd1e33f9",
+     "version": 1,
      "rows": [
       "key=technologies_onscreen_name_t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-1-1-${other}_-LxeQnjEXf8|text=Name t_one|tooltip=0",
       "key=technologies_onscreen_name_t_custom-custom-custom-custom-set_a-set_a-1700000000000-----${other}-custom-custom-set_a-set_a-1700000000000-----${other}--0-0-2-2-${other}_SFKx-G9pZXU|text=Name t_two|tooltip=0",
@@ -724,7 +731,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "aad8c6225da3bf1891a36863001e649d",
+   "packSha": "406503fc9c149b7e1cf4e6eb467e5790",
    "files": [
     {
      "name": "db/technologies_tables/custom_set_clone_1700000000000",
@@ -809,7 +816,8 @@
     },
     {
      "name": "text/db/custom_set_clone_1700000000000.loc",
-     "sha": "d426396127a93417dfaa265e3a852199",
+     "sha": "79748349bf0620e5cdd19ec090dcf113",
+     "version": 1,
      "rows": [
       "key=technologies_onscreen_name_t_one|text=Name t_one|tooltip=0",
       "key=technologies_onscreen_name_t_two|text=Name t_two|tooltip=0",
@@ -842,7 +850,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "0bea47c00aae91fe4b2f67d2ef831683",
+   "packSha": "5e4594019cb810afe8b9efe8b9102f87",
    "files": [
     {
      "name": "db/technologies_tables/custom_set_a_1700000000000",
@@ -919,7 +927,8 @@
     },
     {
      "name": "text/db/custom_set_a_1700000000000.loc",
-     "sha": "3362bf5e8536b62a67708931199c300a",
+     "sha": "9bbbe5cfc66a681586bb96293ed34642",
+     "version": 1,
      "rows": [
       "key=technologies_onscreen_name_t_one|text=Name t_one|tooltip=0",
       "key=technologies_onscreen_name_t_two|text=Name t_two|tooltip=0",
@@ -952,7 +961,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "3c4cf7c16e574092f8fd00f23ad78f26",
+   "packSha": "99aeaab622c90cad8edf91d4d0362ccc",
    "files": [
     {
      "name": "db/technologies_tables/custom_set_a_1700000000000",
@@ -1029,7 +1038,8 @@
     },
     {
      "name": "text/db/custom_set_a_1700000000000.loc",
-     "sha": "9dbfc6245c00731c7e134e2f28797799",
+     "sha": "0e315da609122ad8c7ff1e3c3d826fea",
+     "version": 1,
      "rows": [
       "key=technologies_onscreen_name_custom_tech_set_a_0_1_-LxeQnjEXf8|text=Name t_one|tooltip=0",
       "key=technologies_onscreen_name_custom_tech_set_a_0_2_SFKx-G9pZXU|text=Name t_two|tooltip=0",
@@ -1061,7 +1071,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "5e8889ccac515519164d8c6e4705fac1",
+   "packSha": "8a9ba5bf5c240dd5ae94289d291765b2",
    "files": [
     {
      "name": "db/technology_node_links_tables/custom_set_a_1700000000000",
@@ -1114,7 +1124,8 @@
     },
     {
      "name": "text/db/custom_set_a_1700000000000.loc",
-     "sha": "0db94d0b47af5769068a49d90c719ecd",
+     "sha": "02746e31b91ab67e6ea278c0d7e3ffb4",
+     "version": 1,
      "rows": [
       "key=technology_ui_groups_optional_display_name_0|text=|tooltip=0",
       "key=technology_ui_groups_optional_display_desctiption_0|text=|tooltip=0",
@@ -1134,7 +1145,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "3ab7e62aaf4153a91823fc665cb021f0",
+   "packSha": "3f3e6b080a508cfa7c129af8cf4e8c98",
    "files": [
     {
      "name": "db/technologies_tables/custom_set_a_1700000000000",
@@ -1205,7 +1216,8 @@
     },
     {
      "name": "text/db/custom_set_a_1700000000000.loc",
-     "sha": "e24e427469d3d6a2c0de245db4e04ddb",
+     "sha": "432795426bee515b4557849cc17d925f",
+     "version": 1,
      "rows": [
       "key=technologies_onscreen_name_t_one|text=Edited|tooltip=0",
       "key=technologies_short_description_t_one|text=new short|tooltip=0",
@@ -1228,7 +1240,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "38e135a60f5cfba63aff817df96f0fdb",
+   "packSha": "756fd5a8b640975b9e6b9b478655bdbc",
    "files": [
     {
      "name": "db/technologies_tables/custom_set_copy_1700000000000",
@@ -1312,7 +1324,8 @@
     },
     {
      "name": "text/db/custom_set_copy_1700000000000.loc",
-     "sha": "da1b513a5126a566fadead5ae9087aed",
+     "sha": "4cedf74bd56dfe39d66417121755a86c",
+     "version": 1,
      "rows": [
       "key=technologies_onscreen_name_custom_tech_set_copy_0_4_jhR7oPKv4Kg|text=Tech One (mod B)|tooltip=0",
       "key=technologies_short_description_custom_tech_set_copy_0_4_jhR7oPKv4Kg|text=Short (rep A)|tooltip=0",
@@ -1339,7 +1352,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "f36c1fe29c9118c3bb1c32f0666e53ec",
+   "packSha": "7f0c8496f4fc4b7130a6bc965b156051",
    "files": [
     {
      "name": "db/technology_node_sets_tables/custom_set_unknown_1700000000000",
@@ -1370,7 +1383,8 @@
     },
     {
      "name": "text/db/custom_set_unknown_1700000000000.loc",
-     "sha": "0db94d0b47af5769068a49d90c719ecd",
+     "sha": "02746e31b91ab67e6ea278c0d7e3ffb4",
+     "version": 1,
      "rows": [
       "key=technology_ui_groups_optional_display_name_0|text=|tooltip=0",
       "key=technology_ui_groups_optional_display_desctiption_0|text=|tooltip=0",
@@ -1444,7 +1458,7 @@
   "pack": {
    "magic": "PFH5",
    "flags": 3,
-   "packSha": "0f7d30ff11c560352f34a24b5b08859f",
+   "packSha": "b8a09c563b23029ffba1e57a070cdccc",
    "files": [
     {
      "name": "db/technologies_tables/custom_set_a_1700000000000",
@@ -1509,7 +1523,8 @@
     },
     {
      "name": "text/db/custom_set_a_1700000000000.loc",
-     "sha": "8a2846ecc2103f26b5195ce05c7378b5",
+     "sha": "ac3b92bd2a1164e8d52c654629b8a3d4",
+     "version": 1,
      "rows": [
       "key=technology_ui_groups_optional_display_name_grp_a|text=|tooltip=0",
       "key=technology_ui_groups_optional_display_desctiption_grp_a|text=|tooltip=0",

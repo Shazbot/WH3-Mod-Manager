@@ -331,16 +331,12 @@ impl GeneratedTables {
     }
 
     /// Adds `text\db\<file>.loc` with `(key, text)` rows (the tooltip flag is false); no rows, no file.
-    pub(crate) fn add_loc(&mut self, file: &str, header: LocHeader, rows: &[(String, Json)]) -> Result<(), String> {
+    pub(crate) fn add_loc(&mut self, file: &str, rows: &[(String, Json)]) -> Result<(), String> {
         if rows.is_empty() {
             return Ok(());
         }
         let mut out = vec![0xff, 0xfe, b'L', b'O', b'C', 0];
-        let version = match header {
-            LocHeader::Version1 => 1,
-            LocHeader::RowCountTwice => rows.len() as i32,
-        };
-        out.extend_from_slice(&version.to_le_bytes());
+        out.extend_from_slice(&1i32.to_le_bytes()); // version
         out.extend_from_slice(&(rows.len() as i32).to_le_bytes());
         for (key, value) in rows {
             out.extend(type_to_buffer("StringU16", &Json::from(key.as_str()))?);
@@ -350,14 +346,6 @@ impl GeneratedTables {
         self.files.push((format!("text\\db\\{file}.loc"), out));
         Ok(())
     }
-}
-
-/// The version field of a loc file. Three of the four TypeScript saves wrote one buffer for the version and the row
-/// count and changed it in between, so their files carry the row count in both places; that is kept.
-#[derive(Clone, Copy)]
-pub(crate) enum LocHeader {
-    Version1,
-    RowCountTwice,
 }
 
 /// Which of the two saves of a feature.
