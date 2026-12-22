@@ -71,7 +71,6 @@ vi.mock("electron", () => {
     safeStorage: stub(),
   };
 });
-vi.mock("../../src/utility/githubWh3PatchHistory", () => ({ fetchGithubWh3PatchHistory: async () => [] }));
 vi.mock("electron-is-dev", () => ({ default: false }));
 vi.mock("electron-log/preload", () => ({}));
 // A scan with full folders starts the mod watchers; these tests only look at the files the handlers write.
@@ -288,14 +287,14 @@ const backupOf = async (folder: string, stem: string, from: Date) => {
 const settle = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("copyToData", () => {
-  it("copies the requested Workshop and custom packs into data, in place, with their last-write time", async () => {
+  it("copies the requested Workshop and custom packs into data with their last-write time", async () => {
     const app = await boot();
     const { dataFolder, gamePath, contentFolder } = app.folders.wh3;
     const ws = await write(path.join(contentFolder, "111", "w.pack"), "workshop bytes");
     const cu = await write(path.join(app.custom, "c.pack"), "custom bytes");
     const notAsked = await write(path.join(contentFolder, "222", "other.pack"), "other");
     const inData = await write(path.join(dataFolder, "d.pack"), "already in data");
-    // Hard link to the existing destination: an in-place copy shows through it, a replace-by-rename would not.
+    // Hard link to the existing destination: the copy replaces the name, so the link keeps the previous bytes.
     const existing = await write(path.join(dataFolder, "w.pack"), "old destination");
     const hardLink = path.join(app.folders.wh3.gamePath, "hard.pack");
     await fs.link(existing, hardLink);
@@ -309,9 +308,11 @@ describe("copyToData", () => {
     expect(await exists(path.join(dataFolder, "other.pack"))).toBe(false);
     expect(await mtimeNs(path.join(dataFolder, "w.pack"))).toBe(await mtimeNs(ws));
     expect(await mtimeNs(path.join(dataFolder, "c.pack"))).toBe(await mtimeNs(cu));
-    // Overwritten in place: same file identity, the other hard link sees the new content.
-    expect(await identity(existing)).toEqual({ ino: before.ino, nlink: 2n });
-    expect(await read(hardLink)).toBe("workshop bytes");
+    // A new file under the name; the previous one is left to its other hard link.
+    expect((await identity(existing)).ino).not.toBe(before.ino);
+    expect(await identity(hardLink)).toEqual({ ino: before.ino, nlink: 1n });
+    expect(await read(hardLink)).toBe("old destination");
+    expect((await fs.readdir(dataFolder)).filter((name) => name.includes("whmm-tmp"))).toEqual([]);
     // One log line per copy, sent before the copies run; no toast on success.
     expect(app.logs().sort()).toEqual(
       [`COPYING ${ws} to ${gamePath}\\data\\w.pack`, `COPYING ${cu} to ${gamePath}\\data\\c.pack`].sort(),
@@ -329,7 +330,7 @@ describe("copyToData", () => {
     expect((await fs.readdir(dataFolder)).sort()).toEqual(["a.pack", "b.pack", "modding", "z.pack"]);
   });
 
-  it("writes through a symlink at the destination and leaves it a symlink", async (context) => {
+  it("replaces a symlink at the destination and never writes its target", async (context) => {
     const app = await boot();
     const { dataFolder, contentFolder } = app.folders.wh3;
     const source = await write(path.join(contentFolder, "5", "s.pack"), "new content");
@@ -337,8 +338,9 @@ describe("copyToData", () => {
     const link = path.join(dataFolder, "s.pack");
     if (!(await trySymlink(target, link))) return context.skip("file symlinks need privilege (EPERM)");
     await app.call("copyToData", [source]);
-    expect((await fs.lstat(link)).isSymbolicLink()).toBe(true);
-    expect(await read(target)).toBe("new content");
+    expect((await fs.lstat(link)).isSymbolicLink()).toBe(false);
+    expect(await read(link)).toBe("new content");
+    expect(await read(target)).toBe("old target");
     expect(app.toasts()).toEqual([]);
   });
 
@@ -426,7 +428,7 @@ describe("copyToDataAsSymbolicLink", () => {
 });
 
 describe("copyModToData", () => {
-  it("copies a listed pack to the data folder by its file name, overwriting in place, with its last-write time", async () => {
+  it("copies a listed pack to the data folder by its file name, replacing it, with its last-write time", async () => {
     const app = await boot();
     const { dataFolder } = app.folders.wh3;
     const source = await write(path.join(app.custom, "m.pack"), "new bytes");
@@ -437,8 +439,8 @@ describe("copyModToData", () => {
     const before = await identity(destination);
     await app.call("copyModToData", source);
     expect(await read(destination)).toBe("new bytes");
-    expect(await read(hardLink)).toBe("new bytes");
-    expect(await identity(destination)).toEqual({ ino: before.ino, nlink: 2n });
+    expect(await read(hardLink)).toBe("old bytes");
+    expect((await identity(destination)).ino).not.toBe(before.ino);
     expect(await mtimeNs(destination)).toBe(await mtimeNs(source));
     // No reply, no log, no toast.
     expect(ipc.sent).toEqual([]);
@@ -756,7 +758,7 @@ describe("copyModsToNewCustomFolder", () => {
     expect(app.toasts()).toEqual([]);
   });
 
-  it("asks for confirmation when a name already exists, and overwrites in place after it", async () => {
+  it("asks for confirmation when a name already exists, and replaces it after that", async () => {
     const app = await boot();
     const { destination, first, second } = await prepare(app);
     const existing = await write(path.join(destination, "first.pack"), "old first");
@@ -780,8 +782,8 @@ describe("copyModsToNewCustomFolder", () => {
     })) as { success: boolean; copied: string[] };
     expect(done.success).toBe(true);
     expect(await read(existing)).toBe("first");
-    expect(await read(link)).toBe("first");
-    expect(await identity(existing)).toEqual({ ino: before.ino, nlink: 2n });
+    expect(await read(link)).toBe("old first");
+    expect((await identity(existing)).ino).not.toBe(before.ino);
   });
 
   it("returns the validation error for an empty selection, a missing folder, a file, or a folder that overlaps a source", async () => {
@@ -923,7 +925,7 @@ describe("syncWorkshopModsToCustomFolder", () => {
     return { newer, added, skipped, customPack, link };
   };
 
-  it("updates an older custom copy in place, adds an enabled new one, and leaves the rest", async () => {
+  it("replaces an older custom copy, adds an enabled new one, and leaves the rest", async () => {
     const app = await boot();
     const { newer, added, customPack, link } = await prepare(app);
     const before = await identity(customPack);
@@ -938,8 +940,8 @@ describe("syncWorkshopModsToCustomFolder", () => {
       failed: [],
     });
     expect(await read(customPack)).toBe("workshop new");
-    expect(await read(link)).toBe("workshop new");
-    expect(await identity(customPack)).toEqual({ ino: before.ino, nlink: 2n });
+    expect(await read(link)).not.toBe("workshop new");
+    expect((await identity(customPack)).ino).not.toBe(before.ino);
     expect(await mtimeNs(customPack)).toBe(await mtimeNs(newer));
     expect(await read(path.join(app.custom, "add.pack"))).toBe("workshop add");
     expect(await mtimeNs(path.join(app.custom, "add.pack"))).toBe(await mtimeNs(added));
@@ -1027,6 +1029,35 @@ describe("cleanData", () => {
     expect(logs).toContain(`DELETING ${inData}`);
     expect(logs.filter((line) => line.startsWith("DELETING "))).toHaveLength(1);
     expect(app.toasts()).toEqual([]);
+  });
+
+  it("keeps and lists data packs that are newer than their outside copy and differ from it", async () => {
+    const app = await boot();
+    const { dataFolder, contentFolder } = app.folders.wh3;
+    const dated = async (file: string, content: string, seconds: number) => {
+      await write(file, content);
+      await fs.utimes(file, 1_700_000_000 + seconds, 1_700_000_000 + seconds);
+      return file;
+    };
+    const kept = [];
+    for (let index = 0; index < 7; index++) {
+      // A Workshop item folder holds one pack.
+      await dated(path.join(contentFolder, `7${index}`, `k${index}.pack`), "workshop copy", 0);
+      kept.push(await dated(path.join(dataFolder, `k${index}.pack`), "edited in data", 10));
+    }
+    await dated(path.join(contentFolder, "80", "same.pack"), "same", 0);
+    const same = await dated(path.join(dataFolder, "same.pack"), "same", 10);
+    await app.call("cleanData");
+    await vi.waitFor(() => expect(app.toasts()).toHaveLength(1), { timeout: 5000 });
+    for (const file of kept) expect(await read(file)).toBe("edited in data");
+    expect(await exists(same)).toBe(false);
+    const logs = app.logs();
+    expect(logs.filter((line) => line.startsWith("Clean Data kept "))).toHaveLength(7);
+    expect(logs.filter((line) => line.startsWith("DELETING "))).toEqual([`DELETING ${same}`]);
+    expect(app.toasts()).toHaveLength(1);
+    expect(JSON.stringify(app.toasts()[0])).toMatch(
+      /Clean Data kept 7 pack\(s\) in data that are newer or could not be checked: (k\d\.pack, ){4}k\d\.pack and 2 more/,
+    );
   });
 
   it("removes a junction named whmm_overwrites as a link and leaves its target", async () => {

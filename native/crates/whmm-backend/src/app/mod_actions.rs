@@ -29,8 +29,89 @@ const CLEAN_LINKS: &str = "Clean symbolic links in Data";
 const NOT_LISTED: &str = "the mod is not in the current mod list";
 /// libuv's pool of 4 threads: how many copies of a batch run at once.
 const COPY_CONCURRENCY: u32 = 4;
+/// How many kept packs Clean Data's toast names.
+const KEPT_IN_TOAST: usize = 5;
 /// The entry a fake update adds, so Steam sees a changed pack.
 const FAKE_UPDATE_ENTRY: &str = "whmm_update.txt";
+
+/// Why Clean Data keeps the data pack `data`, whose name is also at `outside`, or `None` if removing it loses nothing:
+/// it is not newer than the newest of those copies, or it has that copy's bytes. A name outside that leads to the data pack itself is no copy. Times and bytes are read from disk, and
+/// a link in data counts as the file it points at. What cannot be read keeps the pack.
+fn kept_in_data(data: &Path, outside: &[String]) -> Option<String> {
+    let modified = |path: &Path| {
+        std::fs::metadata(path)
+            .and_then(|metadata| metadata.modified())
+            .map_err(|error| format!("the last-write time of {} could not be read: {error}", path.display()))
+    };
+    let reason = || -> Result<Option<String>, String> {
+        // A mod folder that is a junction to data (or a link in it to this pack) lists the only copy a second time.
+        if !std::fs::symlink_metadata(data).is_ok_and(|entry| entry.file_type().is_symlink()) {
+            let real = std::fs::canonicalize(data).ok();
+            let same = |path: &&String| real.is_some() && std::fs::canonicalize(path).ok() == real;
+            if let Some(path) = outside.iter().find(same) {
+                return Ok(Some(format!("{path} is the same file, not a second copy")));
+            }
+        }
+        let in_data = modified(data)?;
+        let mut copies = Vec::new();
+        for path in outside {
+            copies.push((modified(Path::new(path))?, path));
+        }
+        let Some(newest) = copies.iter().map(|(time, _)| *time).max() else {
+            return Ok(Some("there is no copy outside data".to_owned()));
+        };
+        if in_data <= newest {
+            return Ok(None);
+        }
+        let mut compared = "";
+        for (_, path) in copies.iter().filter(|(time, _)| *time == newest) {
+            let same = same_content(data, Path::new(path.as_str()))
+                .map_err(|error| format!("its content could not be compared with {path}: {error}"))?;
+            if same {
+                return Ok(None);
+            }
+            compared = path;
+        }
+        Ok(Some(format!(
+            "it is newer ({}) than {compared} ({}) and its content differs",
+            date(in_data),
+            date(newest)
+        )))
+    };
+    reason().unwrap_or_else(Some)
+}
+
+/// `YYYY-MM-DD HH:MM:SS`, local time.
+fn date(time: std::time::SystemTime) -> String {
+    let unix_ms = match time.duration_since(std::time::UNIX_EPOCH) {
+        Ok(after) => after.as_millis() as i64,
+        Err(before) => -(before.duration().as_millis() as i64),
+    };
+    let at = local_time(unix_ms);
+    format!("{:04}-{:02}-{:02} {:02}:{:02}:{:02}", at.year, at.month, at.day, at.hour, at.minute, at.second)
+}
+
+/// The sizes first, then the bytes in blocks.
+fn same_content(left: &Path, right: &Path) -> std::io::Result<bool> {
+    use std::io::Read;
+    let (mut left, mut right) = (File::open(left)?, File::open(right)?);
+    let size = left.metadata()?.len();
+    if size != right.metadata()?.len() {
+        return Ok(false);
+    }
+    let (mut a, mut b) = (vec![0u8; 1 << 20], vec![0u8; 1 << 20]);
+    let mut done = 0;
+    while done < size {
+        let step = (size - done).min(a.len() as u64) as usize;
+        left.read_exact(&mut a[..step])?;
+        right.read_exact(&mut b[..step])?;
+        if a[..step] != b[..step] {
+            return Ok(false);
+        }
+        done += step as u64;
+    }
+    Ok(true)
+}
 
 /// The current game, its folders and main's mod list, read together.
 struct Snapshot {
@@ -313,7 +394,7 @@ impl AppState {
         self.workshop_toast("warning", vec![format!("{operation} failed for {} file(s).", failures.len())]);
     }
 
-    /// `copyToData`: the listed packs outside data (all, or those of `paths`) into `<game>\data`, overwriting in place.
+    /// `copyToData`: the listed packs outside data (all, or those of `paths`) into `<game>\data`, replacing what is there.
     pub(crate) async fn copy_to_data(self: &Arc<Self>, paths: Option<Vec<String>>) {
         let mut snapshot = self.action_snapshot();
         let game_path = snapshot.folder("gamePath");
@@ -413,8 +494,8 @@ impl AppState {
         }
     }
 
-    /// `cleanData`: removes the data packs (not those in `data\modding`) whose name is also listed outside data, then
-    /// `<game>\whmm_overwrites`.
+    /// `cleanData`: removes the data packs (not those in `data\modding`) whose name is also listed outside data, except
+    /// those [`kept_in_data`] holds back, then `<game>\whmm_overwrites`.
     pub(crate) async fn clean_data(self: &Arc<Self>) {
         let mut snapshot = self.action_snapshot();
         match self.action_listing(&mut snapshot).await {
@@ -422,23 +503,42 @@ impl AppState {
                 for mod_ in mods.iter().filter(|mod_| flag(mod_, "isInData")) {
                     self.send_to_main("handleLog", &format!("is in data {}", text(mod_.get("name"))));
                 }
-                let outside: HashSet<String> =
-                    mods.iter().filter(|mod_| !flag(mod_, "isInData")).map(|mod_| text(mod_.get("name"))).collect();
+                let mut outside: HashMap<String, Vec<String>> = HashMap::new();
+                for mod_ in mods.iter().filter(|mod_| !flag(mod_, "isInData")) {
+                    outside.entry(text(mod_.get("name"))).or_default().push(text(mod_.get("path")));
+                }
                 let doubled: Vec<(String, String)> = mods
                     .iter()
-                    .filter(|mod_| flag(mod_, "isInData") && !flag(mod_, "isInModding") && outside.contains(&text(mod_.get("name"))))
+                    .filter(|mod_| flag(mod_, "isInData") && !flag(mod_, "isInModding") && outside.contains_key(&text(mod_.get("name"))))
                     .map(|mod_| (text(mod_.get("path")), text(mod_.get("name"))))
                     .collect();
-                for (path, _) in &doubled {
-                    self.send_to_main("handleLog", &format!("DELETING {path}"));
-                }
                 let mut failures = Vec::new();
+                let mut kept = Vec::new();
                 for (path, name) in &doubled {
-                    if let Err(error) = self.remove_from_data(&snapshot, path, name, false).await {
-                        failures.push(error);
+                    let (data, copies) = (PathBuf::from(path), outside[name].clone());
+                    // Looked at right before the removal; only a newer pack is read.
+                    match tokio::task::spawn_blocking(move || kept_in_data(&data, &copies)).await {
+                        Ok(Some(reason)) => {
+                            self.workshop_log(format!("{CLEAN_DATA} kept {path}: {reason}"));
+                            kept.push(name.as_str());
+                        }
+                        Ok(None) => {
+                            self.send_to_main("handleLog", &format!("DELETING {path}"));
+                            if let Err(error) = self.remove_from_data(&snapshot, path, name, false).await {
+                                failures.push(error);
+                            }
+                        }
+                        Err(error) => failures.push(format!("{name}: {error}")),
                     }
                 }
                 self.report_failures(CLEAN_DATA, &failures);
+                if !kept.is_empty() {
+                    let more = kept.len().saturating_sub(KEPT_IN_TOAST);
+                    let more = if more == 0 { String::new() } else { format!(" and {more} more") };
+                    let names = kept[..kept.len().min(KEPT_IN_TOAST)].join(", ");
+                    let message = format!("{CLEAN_DATA} kept {} pack(s) in data that are newer or could not be checked: {names}{more}", kept.len());
+                    self.workshop_toast("warning", vec![message]);
+                }
             }
             Err(error) => self.report_failures(CLEAN_DATA, &[error]),
         }

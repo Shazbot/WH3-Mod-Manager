@@ -3,11 +3,17 @@
 //! (`src/utility/modFileActionsNative.ts`) keeps the selection from main's own list, the messages, toasts and replies;
 //! Rust only runs the file system calls, one blocking task per command, with the semantics Node had.
 //!
-//! * **Copy** is `std::fs::copy` (`CopyFileExW` on Windows, the API family of Node's `CopyFileW`), never `copy_atomic`:
-//!   the destination is overwritten in place (same file identity, hard links kept), the last-write time is copied, a
-//!   symlink at the destination is written through, and source = destination fails (`EBUSY`). On Linux `std::fs::copy`
-//!   copies the permission bits and not the times, and a same-file copy is a no-op as in libuv; whether libuv leaves
-//!   the same times and mode there is **unverified** (libuv's source is not in the repository).
+//! * **Copy** never writes the destination itself (T9g). The bytes go to a new temporary file in the destination
+//!   folder (`<name>.whmm-tmp-<pid>-<n>`, created exclusively), by `std::fs::copy` (`CopyFileExW` on Windows, so the
+//!   last-write time and attributes come along as before), which is flushed, checked against the source's size and
+//!   renamed over the destination in one step. Any failure leaves the previous file as it was and removes the
+//!   temporary file. A link at the destination is itself replaced, its target is not written; hard links of the
+//!   previous file keep the previous bytes. A folder at the destination is an error, and so is a file that cannot be
+//!   opened for writing (read-only, or held open by the game), before anything is copied. When source
+//!   and destination are the same file nothing is written: `EBUSY` on Windows, success elsewhere (as libuv).
+//!   A temporary file a crash or power loss leaves behind stays; no scan, watcher or list takes it for a mod (it does
+//!   not end in `.pack`, `.png` or `.jpg`) and nothing deletes files by pattern. On Linux `std::fs::copy` copies the
+//!   permission bits and not the times.
 //! * **Symlink** is plain `fs.symlink`: never replaces, an existing destination (an identical link too) is `EEXIST`,
 //!   the parent folder is not created, and on Windows the link type follows the target (directory or file).
 //! * **Errors** are results, not rejections, so one failed item never hides the others: `{status:"error", code,
@@ -212,26 +218,130 @@ fn path(units: &[u16]) -> io::Result<PathBuf> {
     path_from_units(units).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "The path is not valid on this platform"))
 }
 
-/// Libuv's `uv__fs_copyfile` returns success without copying when both names are the same file; `CopyFileW` on
-/// Windows fails instead, which `std::fs::copy` reproduces.
-#[cfg(not(windows))]
-fn is_same_file(source: &Path, dest: &Path) -> bool {
-    match (crate::file_identity::stat(source), crate::file_identity::stat(dest)) {
-        (Ok(a), Ok(b)) => a.dev == b.dev && a.ino == b.ino,
-        _ => false,
+/// The steps of a copy. Production uses [`RealCopy`]; tests inject a failure at each step.
+trait CopySteps {
+    fn create_temp(&mut self, dest: &Path) -> io::Result<PathBuf>;
+    /// Fills the temporary file this copy created.
+    fn copy(&mut self, source: &Path, temp: &Path) -> io::Result<()>;
+    fn flush(&mut self, temp: &Path) -> io::Result<()>;
+    fn rename(&mut self, temp: &Path, dest: &Path) -> io::Result<()>;
+}
+
+struct RealCopy;
+
+impl CopySteps for RealCopy {
+    fn create_temp(&mut self, dest: &Path) -> io::Result<PathBuf> {
+        // A file name near the 255 character limit leaves no room for the suffix.
+        let long = dest.file_name().is_some_and(|name| name.len() > 200);
+        let base = if long { dest.with_file_name("whmm-copy") } else { dest.to_path_buf() };
+        whmm_core::fs_safe::create_unique_temp(base.as_os_str()).map(|(temp, _)| temp)
+    }
+    fn copy(&mut self, source: &Path, temp: &Path) -> io::Result<()> {
+        fs::copy(source, temp).map(|_| ())
+    }
+    fn flush(&mut self, temp: &Path) -> io::Result<()> {
+        // Flushing needs write access, which a read-only file (a copy of a read-only source) refuses.
+        let permissions = fs::metadata(temp)?.permissions();
+        let read_only = permissions.readonly();
+        if read_only {
+            set_read_only(temp, false)?;
+        }
+        let flushed = fs::OpenOptions::new().write(true).open(temp).and_then(|file| file.sync_all());
+        if read_only {
+            fs::set_permissions(temp, permissions)?;
+        }
+        flushed
+    }
+    fn rename(&mut self, temp: &Path, dest: &Path) -> io::Result<()> {
+        retry_while_held(|| fs::rename(temp, dest))
     }
 }
 
-fn copy_in_place(source: &Path, dest: &Path) -> io::Result<()> {
-    #[cfg(not(windows))]
-    if is_same_file(source, dest) {
-        return Ok(());
+/// Windows refuses to open or replace a name another copy of the batch is just renaming onto: tried again briefly.
+fn retry_while_held<T>(mut step: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    let mut result = step();
+    for _ in 0..5 {
+        if !matches!(&result, Err(error) if cfg!(windows) && matches!(error.raw_os_error(), Some(5 | 32))) {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        result = step();
     }
-    fs::copy(source, dest).map(|_| ())
+    result
+}
+
+#[allow(clippy::permissions_set_readonly_false)]
+fn set_read_only(path: &Path, read_only: bool) -> io::Result<()> {
+    let mut permissions = fs::metadata(path)?.permissions();
+    permissions.set_readonly(read_only);
+    fs::set_permissions(path, permissions)
+}
+
+/// Whether both names are one file: the same file behind the destination entry (another spelling, a junction on the
+/// way, a hard link, a source that is a link to it) or the same entry (a link copied onto itself). A link at the
+/// destination that merely points at the source is not.
+fn is_same_file(source: &Path, dest: &Path) -> bool {
+    let followed = |path: &Path| crate::file_identity::stat(path).ok().map(|stat| (stat.dev, stat.ino));
+    let Ok(entry) = fs::symlink_metadata(dest) else { return false };
+    if !entry.file_type().is_symlink() {
+        return followed(dest).is_some() && followed(dest) == followed(source);
+    }
+    fs::symlink_metadata(source).is_ok_and(|source_entry| source_entry.file_type().is_symlink())
+        && matches!((canonical_entry(source), canonical_entry(dest)), (Some(a), Some(b)) if a == b)
+}
+
+/// A link's own path with the links of its folder resolved.
+fn canonical_entry(path: &Path) -> Option<PathBuf> {
+    Some(fs::canonicalize(path.parent()?).ok()?.join(path.file_name()?))
+}
+
+fn os_error(windows: i32, unix: i32) -> io::Error {
+    io::Error::from_raw_os_error(if cfg!(windows) { windows } else { unix })
+}
+
+fn copy_safely(source: &Path, dest: &Path) -> io::Result<()> {
+    copy_safely_with(&mut RealCopy, source, dest)
+}
+
+fn copy_safely_with(steps: &mut impl CopySteps, source: &Path, dest: &Path) -> io::Result<()> {
+    if is_same_file(source, dest) {
+        // `CopyFileW` fails with a sharing violation; libuv's copy succeeds without copying.
+        return if cfg!(windows) { Err(os_error(32, 0)) } else { Ok(()) };
+    }
+    // What an overwrite in place refused: a folder, and a file that cannot be opened for writing (read-only, or held
+    // by a game without write sharing: `EACCES`, `EBUSY`). Opening changes nothing.
+    if fs::metadata(dest).is_ok_and(|existing| existing.is_dir()) {
+        return Err(os_error(5, 21));
+    }
+    if fs::symlink_metadata(dest).is_ok_and(|entry| entry.file_type().is_file()) {
+        match retry_while_held(|| fs::OpenOptions::new().write(true).open(dest)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+    let expected = fs::metadata(source)?;
+    if expected.is_dir() {
+        return Err(os_error(5, 21));
+    }
+    let temp = steps.create_temp(dest)?;
+    let result = (|| {
+        steps.copy(source, &temp)?;
+        steps.flush(&temp)?;
+        let (copied, size) = (fs::metadata(&temp)?.len(), fs::metadata(source)?.len());
+        if copied != size || size != expected.len() {
+            return Err(io::Error::other(format!("the copy is incomplete ({copied} of {size} bytes)")));
+        }
+        steps.rename(&temp, dest)
+    })();
+    if result.is_err() {
+        let _ = set_read_only(&temp, false);
+        let _ = fs::remove_file(&temp);
+    }
+    result
 }
 
 fn copy_units(item: &ModFileCopyItem) -> io::Result<()> {
-    copy_in_place(&path(&item.source_units)?, &path(&item.dest_units)?)
+    copy_safely(&path(&item.source_units)?, &path(&item.dest_units)?)
 }
 
 fn copy_many(items: &[ModFileCopyItem], concurrency: u32) -> Vec<ModFileActionResult> {
@@ -347,7 +457,7 @@ pub(crate) fn node_error(error: &io::Error, syscall: &str, paths: &[&Path]) -> S
 }
 
 pub(crate) fn copy_file(source: &Path, dest: &Path) -> Result<(), String> {
-    copy_in_place(source, dest).map_err(|error| node_error(&error, "copyfile", &[source, dest]))
+    copy_safely(source, dest).map_err(|error| node_error(&error, "copyfile", &[source, dest]))
 }
 
 /// Every copy runs; the failures in input order.
@@ -381,7 +491,7 @@ pub(crate) fn remove_file(path: &Path) {
     }
 }
 
-/// An in-place copy (`fs.copyFile` without flags).
+/// A copy that replaces the destination only once it is complete.
 #[specta::specta]
 pub async fn mod_files_copy(ctx: CommandContext, args: ModFileCopyItem) -> Result<ModFileActionResult, CommandError> {
     ctx.backend().spawn_cpu(move || outcome(copy_units(&args))).await

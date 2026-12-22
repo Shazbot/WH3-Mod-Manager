@@ -23,7 +23,7 @@ export interface ModFileCopyItem {
 export interface ModFileActionCommands {
   /** True when the commands are the Rust ones. */
   native: boolean;
-  /** `fs.copyFile(source, dest)`: overwrites in place, copies the last-write time on Windows. Rejects with an `Error` carrying `code`. */
+  /** Copies `source` to `dest` as `fs.copyFile` does (the native one replaces `dest` only with a complete copy), with the last-write time on Windows. Rejects with an `Error` carrying `code`. */
   copy(source: string, dest: string): Promise<void>;
   /** Every copy runs; the result has one entry per item, in input order (`undefined` = success). */
   copyMany(items: ModFileCopyItem[], concurrency?: number): Promise<(Error | undefined)[]>;

@@ -155,3 +155,86 @@ async fn a_destination_that_is_not_absolute_is_refused_before_anything_is_listed
         .await;
     assert_eq!(text(answer.get("error")), "Folder does not exist: .");
 }
+
+/// A file with this content, written `seconds` after a fixed time.
+fn dated(path: &Path, content: &str, seconds: u64) -> String {
+    std::fs::write(path, content).unwrap();
+    let time = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000 + seconds);
+    std::fs::OpenOptions::new().write(true).open(path).unwrap().set_modified(time).unwrap();
+    path.to_string_lossy().into_owned()
+}
+
+#[test]
+fn clean_data_keeps_only_a_newer_pack_with_other_content() {
+    let dir = sandbox("clean-keep");
+    let data = dir.join("data.pack");
+    let outside = dir.join("outside.pack");
+    let kept = |content: &str, at: u64, copies: &[String]| {
+        dated(&data, content, at);
+        kept_in_data(&data, copies)
+    };
+    let one = [dated(&outside, "outside", 100)];
+    for newer in ["changed", "outsidX", "longer than outside"] {
+        let reason = kept(newer, 101, &one).unwrap();
+        assert!(reason.starts_with("it is newer (20") && reason.contains("outside.pack (20"), "{reason}");
+    }
+    assert_eq!(kept("outside", 101, &one), None, "newer and identical");
+    assert_eq!(kept("changed", 99, &one), None, "older");
+    assert_eq!(kept("changed", 100, &one), None, "equal time");
+
+    // The newest outside copy decides, in either order.
+    let two = [one[0].clone(), dated(&dir.join("second.pack"), "changed", 200)];
+    for copies in [two.clone(), [two[1].clone(), two[0].clone()]] {
+        assert_eq!(kept("other", 150, &copies), None, "not newer than the newest");
+        assert_eq!(kept("changed", 201, &copies), None, "identical to the newest");
+        assert!(kept("outside", 201, &copies).unwrap().contains("second.pack"), "identical to an older one only");
+    }
+
+    // The folder outside is a junction to the data folder: the "copy" is the only one.
+    #[cfg(windows)]
+    {
+        let (real, junction) = (dir.join("real"), dir.join("junction"));
+        std::fs::create_dir_all(&real).unwrap();
+        dated(&real.join("only.pack"), "only", 100);
+        let made = std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(&junction).arg(&real).output().unwrap();
+        assert!(made.status.success());
+        let listed = [junction.join("only.pack").to_string_lossy().into_owned()];
+        let reason = kept_in_data(&real.join("only.pack"), &listed);
+        std::fs::remove_dir(&junction).unwrap();
+        assert!(reason.unwrap().contains("is the same file"));
+    }
+
+    // Unreadable or missing: kept.
+    let missing = [one[0].clone(), dir.join("gone.pack").to_string_lossy().into_owned()];
+    assert!(kept("outside", 50, &missing).unwrap().contains("could not be read"));
+    assert!(kept("outside", 50, &[]).is_some());
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&outside).unwrap();
+        assert!(kept("outside", 101, &one).unwrap().contains("could not be compared"));
+        // Only a newer pack is read.
+        assert_eq!(kept("changed", 99, &one), None);
+        drop(held);
+    }
+
+    // A difference past the first block.
+    let big = "x".repeat((1 << 20) + 10);
+    let far = [dated(&dir.join("big.pack"), &big, 100)];
+    assert_eq!(kept(&big, 101, &far), None);
+    assert!(kept(&format!("{}y", &big[1..]), 101, &far).is_some());
+
+    // A link in data is the file it points at: a link to the outside copy is identical.
+    dated(&outside, "outside", 100);
+    let link = dir.join("link.pack");
+    #[cfg(windows)]
+    let made = std::os::windows::fs::symlink_file(&outside, &link);
+    #[cfg(unix)]
+    let made = std::os::unix::fs::symlink(&outside, &link);
+    if made.is_ok() {
+        assert_eq!(kept_in_data(&link, &one), None);
+    } else {
+        eprintln!("file symlinks need privilege: skipped");
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}

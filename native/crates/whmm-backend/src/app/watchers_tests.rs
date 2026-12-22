@@ -482,3 +482,35 @@ async fn a_newer_scan_cancels_the_installation_of_an_older_one() {
     assert_eq!(f.state.watchers.take_for_test_peek().unwrap().id(), before);
     f.finish().await;
 }
+
+/// A copy publishes by rename (T9g): the watchers still see a new pack and a replaced one, and nothing of its
+/// temporary file, in the data folder and in a custom mod folder.
+#[tokio::test]
+async fn a_copied_pack_is_noticed_when_new_and_when_replaced() {
+    let f = Fixture::new("watch-copy");
+    let custom = f.dir.join("custom");
+    std::fs::create_dir_all(&custom).unwrap();
+    let source = f.dir.join("source").join("a.pack");
+    f.state.txn(|tx| {
+        let mut all = tx.get("gamesToGameFolderPaths").and_then(Json::as_obj).cloned().unwrap();
+        let mut paths = all.get("wh3").and_then(Json::as_obj).cloned().unwrap();
+        let folders = serde_json::json!([{ "id": "c1", "path": custom.to_string_lossy() }]).to_string();
+        paths.insert("customModFolders", Json::parse(&folders).unwrap());
+        all.insert("wh3", Json::Obj(paths));
+        tx.set("gamesToGameFolderPaths", Json::Obj(all));
+    });
+    f.scan().await;
+    for (number, (folder, name)) in [(f.data("wh3"), "in-data.pack"), (custom.clone(), "in-custom.pack")].into_iter().enumerate() {
+        let target = folder.join(name);
+        write(&source, b"first");
+        crate::mod_file_actions::copy_file(&source, &target).unwrap();
+        f.until("the new copy", |f| f.listed().contains(&name.to_owned()) && f.sent("addMod").len() == number * 2 + 1).await;
+        write(&source, b"second, longer");
+        crate::mod_file_actions::copy_file(&source, &target).unwrap();
+        f.until("the replaced copy", |f| f.sent("addMod").len() == number * 2 + 2).await;
+        f.stays("one add per copy", |f| f.sent("addMod").len() == number * 2 + 2).await;
+        assert!(f.sent("addMod").last().unwrap().contains("14"), "the new size is listed: {:?}", f.sent("addMod").last());
+    }
+    assert_eq!(f.listed(), ["in-custom.pack", "in-data.pack"]);
+    f.finish().await;
+}

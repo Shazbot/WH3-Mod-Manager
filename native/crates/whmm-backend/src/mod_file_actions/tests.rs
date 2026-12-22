@@ -47,8 +47,16 @@ fn identity(path: &Path) -> (u64, u64) {
     (stat.dev, stat.ino)
 }
 
+/// The names in a folder: a copy leaves no temporary file behind.
+fn names(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> =
+        fs::read_dir(dir).unwrap().map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    names.sort();
+    names
+}
+
 #[test]
-fn copy_overwrites_in_place_keeping_identity_and_hard_links() {
+fn copy_publishes_a_new_file_and_hard_links_keep_the_previous_one() {
     let temp = Temp::new();
     let source = temp.write("source.pack", "new bytes");
     let dest = temp.write("dest.pack", "old bytes");
@@ -57,9 +65,192 @@ fn copy_overwrites_in_place_keeping_identity_and_hard_links() {
     let before = identity(&dest);
     assert_eq!(outcome(copy_units(&item(&source, &dest))), ModFileActionResult::Ok);
     assert_eq!(fs::read_to_string(&dest).unwrap(), "new bytes");
-    assert_eq!(fs::read_to_string(&link).unwrap(), "new bytes");
-    assert_eq!(identity(&dest), before);
+    assert_eq!(fs::read_to_string(&link).unwrap(), "old bytes");
     assert_eq!(identity(&link), before);
+    assert_ne!(identity(&dest), before);
+    assert_eq!(names(&temp.0), ["dest-link.pack", "dest.pack", "source.pack"]);
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Step {
+    CreateTemp,
+    /// Fails after part of the bytes are written, as a full disk does.
+    Copy,
+    /// The copy ends short without an error, as with a source that shrank.
+    ShortCopy,
+    Flush,
+    Rename,
+}
+
+/// The real steps with one failure.
+struct Faulty(Step);
+
+impl CopySteps for Faulty {
+    fn create_temp(&mut self, dest: &Path) -> io::Result<PathBuf> {
+        if self.0 == Step::CreateTemp {
+            return Err(io::Error::other("simulated"));
+        }
+        RealCopy.create_temp(dest)
+    }
+    fn copy(&mut self, source: &Path, temp: &Path) -> io::Result<()> {
+        match self.0 {
+            Step::Copy => {
+                fs::write(temp, "part")?;
+                Err(io::Error::from(io::ErrorKind::StorageFull))
+            }
+            Step::ShortCopy => fs::write(temp, "part"),
+            _ => RealCopy.copy(source, temp),
+        }
+    }
+    fn flush(&mut self, temp: &Path) -> io::Result<()> {
+        if self.0 == Step::Flush {
+            return Err(io::Error::other("simulated"));
+        }
+        RealCopy.flush(temp)
+    }
+    fn rename(&mut self, temp: &Path, dest: &Path) -> io::Result<()> {
+        if self.0 == Step::Rename {
+            return Err(io::Error::other("simulated"));
+        }
+        RealCopy.rename(temp, dest)
+    }
+}
+
+#[test]
+fn each_failing_step_keeps_the_previous_file_and_removes_the_temporary_one() {
+    for step in [Step::CreateTemp, Step::Copy, Step::ShortCopy, Step::Flush, Step::Rename] {
+        for read_only_source in [false, true] {
+            let temp = Temp::new();
+            let source = temp.write("source.pack", "new bytes");
+            let dest = temp.write("dest.pack", "previous bytes");
+            set_read_only(&source, read_only_source).unwrap();
+            let error = copy_safely_with(&mut Faulty(step), &source, &dest).unwrap_err();
+            assert_eq!(fs::read(&dest).unwrap(), b"previous bytes", "{step:?}");
+            assert_eq!(names(&temp.0), ["dest.pack", "source.pack"], "{step:?}");
+            if step == Step::ShortCopy {
+                assert!(error.to_string().contains("incomplete (4 of 9 bytes)"), "{error}");
+            }
+            set_read_only(&source, false).unwrap();
+        }
+    }
+}
+
+/// The temporary file is never taken for a mod.
+#[test]
+fn the_temporary_name_is_a_new_file_without_a_mod_extension() {
+    let temp = Temp::new();
+    let long = format!("{}.pack", "x".repeat(245));
+    for name in ["a.pack", "a.png", "a.jpg", long.as_str()] {
+        let first = RealCopy.create_temp(&temp.join(name)).unwrap();
+        let second = RealCopy.create_temp(&temp.join(name)).unwrap();
+        assert_ne!(first, second);
+        for made in [first, second] {
+            let made_name = made.file_name().unwrap().to_string_lossy().into_owned();
+            assert!(made.is_file() && made.parent() == Some(temp.0.as_path()));
+            assert!(![".pack", ".png", ".jpg"].iter().any(|end| made_name.ends_with(end)), "{made_name}");
+        }
+    }
+    // A destination with a name near the limit still copies.
+    let source = temp.write("source.pack", "bytes");
+    assert_eq!(outcome(copy_units(&item(&source, &temp.join(&long)))), ModFileActionResult::Ok);
+    assert_eq!(fs::read(temp.join(&long)).unwrap(), b"bytes");
+}
+
+#[test]
+fn copy_replaces_a_read_only_nothing_and_keeps_a_folder() {
+    let temp = Temp::new();
+    let source = temp.write("source.pack", "new");
+    let dest = temp.write("dest.pack", "old");
+    set_read_only(&dest, true).unwrap();
+    let result = outcome(copy_units(&item(&source, &dest)));
+    assert_eq!(code(&result), Some("EACCES"), "{result:?}");
+    assert_eq!(fs::read(&dest).unwrap(), b"old");
+    assert!(fs::metadata(&dest).unwrap().permissions().readonly());
+    set_read_only(&dest, false).unwrap();
+
+    let folder = temp.join("folder.pack");
+    fs::create_dir(&folder).unwrap();
+    fs::write(folder.join("keep"), "kept").unwrap();
+    assert!(code(&outcome(copy_units(&item(&source, &folder)))).is_some());
+    assert_eq!(names(&folder), ["keep"]);
+    assert_eq!(names(&temp.0), ["dest.pack", "folder.pack", "source.pack"]);
+
+    // A read-only source gives a read-only copy, as an overwrite in place did.
+    set_read_only(&source, true).unwrap();
+    assert_eq!(outcome(copy_units(&item(&source, &temp.join("fresh.pack")))), ModFileActionResult::Ok);
+    assert!(fs::metadata(temp.join("fresh.pack")).unwrap().permissions().readonly());
+    set_read_only(&source, false).unwrap();
+    set_read_only(&temp.join("fresh.pack"), false).unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn a_locked_source_or_destination_keeps_the_previous_file() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let temp = Temp::new();
+    let source = temp.write("source.pack", "new");
+    let dest = temp.write("dest.pack", "old");
+    // No sharing: an exclusive holder. Read sharing only: a game that keeps the pack open to read it.
+    for (locked, share) in [(&source, 0), (&dest, 0), (&dest, 1)] {
+        let held = fs::OpenOptions::new().read(true).share_mode(share).open(locked).unwrap();
+        let result = outcome(copy_units(&item(&source, &dest)));
+        drop(held);
+        assert_eq!(code(&result), Some("EBUSY"), "{share}: {result:?}");
+        assert_eq!(fs::read(&dest).unwrap(), b"old");
+        assert_eq!(names(&temp.0), ["dest.pack", "source.pack"]);
+    }
+}
+
+#[test]
+fn copy_never_destroys_a_file_that_is_both_source_and_destination() {
+    let temp = Temp::new();
+    let file = temp.write("Same.pack", "keep me");
+    let hard = temp.join("hard.pack");
+    fs::hard_link(&file, &hard).unwrap();
+    let mut pairs = vec![(file.clone(), file.clone()), (file.clone(), hard.clone()), (hard, file.clone())];
+    if cfg!(windows) {
+        pairs.push((file.clone(), temp.join("SAME.PACK")));
+        // Through a junction to the same folder (no privilege needed).
+        let junction = temp.join("junction");
+        let made = std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(&junction).arg(&temp.0).output().unwrap();
+        assert!(made.status.success(), "mklink /J failed");
+        pairs.push((file.clone(), junction.join("Same.pack")));
+        pairs.push((junction.join("Same.pack"), file.clone()));
+    }
+    let link = temp.join("link.pack");
+    if create_symlink(&file, &link).is_ok() {
+        // The source read through a link, and a link copied onto itself.
+        pairs.push((link.clone(), file.clone()));
+        pairs.push((link.clone(), link.clone()));
+    } else {
+        eprintln!("file symlinks need privilege: skipped");
+    }
+    for (source, dest) in pairs {
+        let result = outcome(copy_units(&item(&source, &dest)));
+        if cfg!(windows) {
+            assert_eq!(code(&result), Some("EBUSY"), "{source:?} -> {dest:?}: {result:?}");
+        } else {
+            assert_eq!(result, ModFileActionResult::Ok);
+        }
+        assert_eq!(fs::read_to_string(&file).unwrap(), "keep me", "{source:?} -> {dest:?}");
+        assert!(!names(&temp.0).iter().any(|name| name.contains(".whmm-tmp-")));
+    }
+    let _ = fs::remove_dir(temp.join("junction"));
+}
+
+#[test]
+fn copies_to_one_name_at_once_leave_one_complete_file() {
+    let temp = Temp::new();
+    let sources: Vec<PathBuf> =
+        (0..4).map(|index| temp.write(&format!("s{index}.pack"), &index.to_string().repeat(300_000))).collect();
+    let dest = temp.write("dest.pack", "old");
+    for _ in 0..25 {
+        let items: Vec<(PathBuf, PathBuf)> = sources.iter().map(|source| (source.clone(), dest.clone())).collect();
+        assert_eq!(copy_files(&items, 4), Vec::<String>::new());
+        let written = fs::read(&dest).unwrap();
+        assert!(written.len() == 300_000 && written.iter().all(|byte| *byte == written[0]));
+    }
+    assert_eq!(names(&temp.0), ["dest.pack", "s0.pack", "s1.pack", "s2.pack", "s3.pack"]);
 }
 
 #[test]
@@ -85,31 +276,28 @@ fn copy_copies_the_last_write_time() {
 }
 
 #[test]
-fn copy_writes_through_a_symlink_destination() {
+fn copy_replaces_a_link_and_never_writes_its_target() {
     let temp = Temp::new();
-    let source = temp.write("source.pack", "through");
+    let source = temp.write("source.pack", "new");
     let target = temp.write("target.pack", "old target");
-    let link = temp.join("link.pack");
-    if create_symlink(&target, &link).is_err() {
+    let other = temp.join("link.pack");
+    if create_symlink(&target, &other).is_err() {
         eprintln!("file symlinks need privilege: skipped");
         return;
     }
-    assert_eq!(outcome(copy_units(&item(&source, &link))), ModFileActionResult::Ok);
-    assert!(fs::symlink_metadata(&link).unwrap().file_type().is_symlink());
-    assert_eq!(fs::read_to_string(&target).unwrap(), "through");
-}
-
-#[test]
-fn copy_of_a_file_onto_itself_fails_on_windows_and_is_a_noop_elsewhere() {
-    let temp = Temp::new();
-    let file = temp.write("same.pack", "keep me");
-    let result = outcome(copy_units(&item(&file, &file)));
-    assert_eq!(fs::read_to_string(&file).unwrap(), "keep me");
-    if cfg!(windows) {
-        assert_eq!(code(&result), Some("EBUSY"), "{result:?}");
-    } else {
-        assert_eq!(result, ModFileActionResult::Ok);
+    // A link to the very pack being copied (the data link of "copy to data"), and a broken link.
+    let to_source = temp.join("to-source.pack");
+    let broken = temp.join("broken.pack");
+    create_symlink(&source, &to_source).unwrap();
+    create_symlink(&temp.join("gone.pack"), &broken).unwrap();
+    for link in [other, to_source, broken] {
+        assert_eq!(outcome(copy_units(&item(&source, &link))), ModFileActionResult::Ok, "{link:?}");
+        assert!(fs::symlink_metadata(&link).unwrap().file_type().is_file(), "{link:?}");
+        assert_eq!(fs::read_to_string(&link).unwrap(), "new");
     }
+    assert_eq!(fs::read_to_string(&target).unwrap(), "old target");
+    assert_eq!(fs::read_to_string(&source).unwrap(), "new");
+    assert!(!temp.join("gone.pack").exists());
 }
 
 #[test]
