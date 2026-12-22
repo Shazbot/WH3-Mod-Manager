@@ -244,10 +244,11 @@ impl Skills<'_> {
         Ok(stored.handle.default_subtype.clone().filter(|subtype| !subtype.is_empty()).map(|subtype| (subtype, 0)))
     }
 
-    /// What a handle that is used as it is gets: the user's selection again, else the default tree.
-    async fn continue_with_cached_selection(&self, mods: &[ModArg]) -> Result<(), CommandError> {
+    /// What a handle that is used as it is gets: the user's selection again, else the default tree. `build`: the mods to
+    /// build a model for if the handle is gone by then; `None` inside a request, which would wait for itself.
+    async fn continue_with_cached_selection(&self, build: Option<&[ModArg]>) -> Result<(), CommandError> {
         if let Some((subtype, index)) = self.cached_selection().await? {
-            self.show(&subtype, index, None, mods).await?;
+            self.show(&subtype, index, None, build).await?;
         }
         Ok(())
     }
@@ -312,7 +313,7 @@ impl Skills<'_> {
         let result = job
             .get_or_init(|| async {
                 let _turn = skills.jobs_turn.lock().await;
-                self.run_request(mods, &key, capture).await
+                self.run_request(&key, capture).await
             })
             .await
             .clone();
@@ -325,13 +326,12 @@ impl Skills<'_> {
 
     async fn run_request(
         &self,
-        mods: &[ModArg],
         key: &str,
         capture: Option<FeatureCapture>,
     ) -> Result<(), CommandError> {
         let Some(capture) = capture else {
             if self.usable(key, || self.state.confirmed_index_number_now()) {
-                self.continue_with_cached_selection(mods).await?;
+                self.continue_with_cached_selection(None).await?;
             }
             return Ok(());
         };
@@ -355,7 +355,7 @@ impl Skills<'_> {
         drop(lock(&turn).take());
         let stored = stored?;
         if had_handle {
-            return self.continue_with_cached_selection(mods).await;
+            return self.continue_with_cached_selection(None).await;
         }
         let Some(subtype) = stored.handle.default_subtype.filter(|subtype| !subtype.is_empty()) else { return Ok(()) };
         let Some(tree) = self.tree_json(&subtype, stored.handle.default_index, None).await? else { return Ok(()) };
@@ -367,17 +367,18 @@ impl Skills<'_> {
 
     // ---- what the renderer asks for ---------------------------------------------------------------------------------
 
-    /// `getSkillsForSubtype`. `mods`: what a model is built for when there is none.
+    /// `getSkillsForSubtype`. `build`: the mods a model is built for when there is none; `None` shows nothing then.
     fn show<'b>(
         &'b self,
         subtype: &'b str,
         subtype_index: u32,
         request_id: Option<&'b str>,
-        mods: &'b [ModArg],
+        build: Option<&'b [ModArg]>,
     ) -> Pin<Box<dyn Future<Output = Result<(), CommandError>> + Send + 'b>> {
         Box::pin(async move {
             self.set_selection(subtype, subtype_index);
             if self.current().is_none() {
+                let Some(mods) = build else { return Ok(()) };
                 self.request_data(mods).await?;
                 if self.current().is_none() {
                     return Ok(());
@@ -406,7 +407,7 @@ impl Skills<'_> {
         mods: &[ModArg],
     ) -> Result<(), CommandError> {
         self.drop_queued_prefetch();
-        self.show(subtype, subtype_index, request_id, mods).await
+        self.show(subtype, subtype_index, request_id, Some(mods)).await
     }
 
     pub(crate) fn set_selection(&self, subtype: &str, subtype_index: u32) {
@@ -464,7 +465,7 @@ impl Skills<'_> {
             })
             .await?;
         match staged {
-            Some(index) => self.show(subtype, index, None, mods).await,
+            Some(index) => self.show(subtype, index, None, Some(mods)).await,
             None => Ok(()),
         }
     }
@@ -533,7 +534,7 @@ impl Skills<'_> {
         if !self.usable(&skills_key(self.state, mods), || self.state.confirmed_index_number_now()) {
             return Ok(false);
         }
-        self.continue_with_cached_selection(mods).await?;
+        self.continue_with_cached_selection(Some(mods)).await?;
         Ok(true)
     }
 

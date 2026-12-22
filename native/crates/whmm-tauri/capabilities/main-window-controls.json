@@ -1,9 +1,9 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-window-controls",
-  "description": "Windows title bar actions in the main window.",
+  "description": "Windows title bar actions of the undecorated windows.",
   "platforms": ["windows"],
-  "windows": ["main"],
+  "windows": ["main", "viewer", "skills", "tech_trees"],
   "permissions": [
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize",

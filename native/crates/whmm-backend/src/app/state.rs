@@ -714,6 +714,26 @@ impl AppState {
         Ok(())
     }
 
+    /// What the skills or technology window gets when it says it listens (Electron's `skillsAreReady` and
+    /// `techTreesAreReady`): the start-up facts, and for the skills window the view options.
+    pub(crate) fn send_tree_window_startup(&self, target: WindowTarget) {
+        self.txn(|tx| {
+            let text = |tx: &Txn<'_>, key: &str| tx.get(key).cloned().unwrap_or(Json::Null);
+            let start_args = tx.get("startArgs").cloned().unwrap_or(Json::Arr(vec![]));
+            let language = text(tx, "currentLanguage");
+            let modders = tx.get_bool("isFeaturesForModdersEnabled");
+            let prefix = text(tx, "moddersPrefix");
+            tx.send_window(target, "setStartArgs", &start_args);
+            tx.send_window(target, "setCurrentLanguage", &language);
+            tx.send_window(target, "setIsFeaturesForModdersEnabled", &modders);
+            tx.send_window(target, "setModdersPrefix", &prefix);
+            if target == WindowTarget::Skills {
+                let options = skills_view_options(tx);
+                tx.send_window(target, "setSkillsViewOptions", &options);
+            }
+        });
+    }
+
     /// True once: the caller starts the game poll.
     pub(crate) fn claim_poll(&self) -> bool {
         !self.poll_started.swap(true, Ordering::SeqCst)

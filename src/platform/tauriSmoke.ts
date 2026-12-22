@@ -16,6 +16,7 @@ export interface SmokeDeps {
     errors: string[];
     handshakeEvents: string[];
     t5Verified?: boolean;
+    treesVerified?: boolean;
   }) => Promise<unknown>;
   unavailableMembers: () => string[];
   errors: () => string[];
@@ -26,6 +27,7 @@ export interface SmokeDeps {
   settle?: () => Promise<void>;
   verifyShell?: () => Promise<void>;
   verifyT5?: () => Promise<void>;
+  verifyTrees?: () => Promise<void>;
 }
 
 export async function runSmoke(deps: SmokeDeps): Promise<void> {
@@ -61,6 +63,16 @@ export async function runSmoke(deps: SmokeDeps): Promise<void> {
       errors.push(`T5: ${String(error)}`);
     }
   }
+  let treesVerified: boolean | undefined;
+  if (deps.verifyTrees) {
+    try {
+      await deps.verifyTrees();
+      treesVerified = true;
+    } catch (error) {
+      treesVerified = false;
+      errors.push(`skills and technology windows: ${String(error)}`);
+    }
+  }
   await deps.report({
     pathname: deps.pathname,
     mounted: true,
@@ -70,5 +82,6 @@ export async function runSmoke(deps: SmokeDeps): Promise<void> {
     errors: [...errors, ...deps.errors()],
     handshakeEvents: deps.handshakeEvents(),
     ...(t5Verified !== undefined ? { t5Verified } : {}),
+    ...(treesVerified !== undefined ? { treesVerified } : {}),
   });
 }

@@ -479,11 +479,6 @@ export type AppEsfMapArgs = {
 	campaign?: string | null,
 };
 
-export type AppFeaturePrepareArgs = {
-	capture: FeatureCapture,
-	cacheOnly: boolean,
-};
-
 export type AppFlowInspectionArgs = {
 	requestJson: string,
 	onnxRuntimePath: string | null,
@@ -2157,26 +2152,6 @@ export type ExtractArgs = {
 	recursive?: boolean | null,
 };
 
-/**  Which feature a capture is for: its table list and its core cache folder. */
-export type Feature = "skills" | "tech" | "unitViewer" | "buildings" | "ancillaries";
-
-/**  Everything `prepare` and the handle of a build need, from one read of the state. */
-export type FeatureCapture = {
-	feature: Feature,
-	game: string,
-	dataFolder: string,
-	/**  `currentLanguage ?? "en"`. */
-	language: string,
-	currentLanguage: string | null,
-	isUsingEnglishLocalizations: boolean,
-	sortedMods: ModArg[],
-	coreCachePath: string,
-	schemaPath: string,
-	userDataPath: string,
-	appVersion: string,
-	request: IndexRequest,
-};
-
 export type FileAnalysis = {
 	fileName: string,
 	extension: string,
@@ -3822,28 +3797,6 @@ export type PreparePackArgs = {
 	displayName?: string | null,
 	/**  The original mod paths this pack stands for (D-NP-SOURCE-PATH). */
 	sourcePaths?: string[] | null,
-};
-
-export type PreparedFeature = {
-	inputs: PreparedInputs,
-	/**  The confirmation number behind the index path of this build, if it was confirmed. */
-	confirmation: number | null,
-};
-
-/**  What a feature build (`skills_build` and the others) takes, except the mods (the caller adds its own list). */
-export type PreparedInputs = {
-	game: string,
-	language: string,
-	schemaPath: string,
-	dbPackPath: string,
-	/**  The packs the SAME index says hold the tables; empty reads `db.pack` alone. */
-	vanillaTablePackPaths: string[],
-	vanillaDbCachePath?: string | null,
-	vanillaLocCachePath?: string | null,
-	vanillaPackIndex: VanillaPackIndexArg | null,
-	vanillaPackPaths: string[],
-	cachePath: string,
-	appVersion: string,
 };
 
 export type PreparedPackageInfo = {
@@ -6682,7 +6635,6 @@ export const COMMAND_NAMES = [
   "app_esf_cancel_all",
   "app_execute_manual_flow",
   "app_extract_visuals_files_to_directory",
-  "app_feature_prepare",
   "app_fetch_mod_data",
   "app_flush_config_writes",
   "app_forget_pack",
@@ -7069,7 +7021,6 @@ export interface Commands {
   appEsfCancelAll(args: AppNoArgs, requestId?: string): Promise<null>;
   appExecuteManualFlow(args: AppManualFlowArgs, requestId?: string): Promise<string>;
   appExtractVisualsFilesToDirectory(args: ExtractArgs, requestId?: string): Promise<JsonText>;
-  appFeaturePrepare(args: AppFeaturePrepareArgs, requestId?: string): Promise<PreparedFeature>;
   appFetchModData(args: AppIdsArgs, requestId?: string): Promise<null>;
   appFlushConfigWrites(args: AppNoArgs, requestId?: string): Promise<null>;
   appForgetPack(args: AppPathArgs, requestId?: string): Promise<null>;
@@ -7475,8 +7426,6 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_execute_manual_flow", JSON.stringify(args), requestId)) as string,
   appExtractVisualsFilesToDirectory: async (args, requestId) =>
     JSON.parse(await transport("app_extract_visuals_files_to_directory", JSON.stringify(args), requestId)) as JsonText,
-  appFeaturePrepare: async (args, requestId) =>
-    JSON.parse(await transport("app_feature_prepare", JSON.stringify(args), requestId)) as PreparedFeature,
   appFetchModData: async (args, requestId) =>
     JSON.parse(await transport("app_fetch_mod_data", JSON.stringify(args), requestId)) as null,
   appFlushConfigWrites: async (args, requestId) =>

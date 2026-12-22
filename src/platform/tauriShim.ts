@@ -7,6 +7,7 @@
  * It never runs in the Electron build.
  */
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { runTreeSmoke, type TreeWindowMessage } from "./tauriTreeSmoke";
 import { listenInThisWindow as listen } from "./tauriListen";
 import { commands } from "./tauriBindings";
 import { createElectronRequire, createTauriApi } from "./tauriApi";
@@ -102,6 +103,62 @@ const verifyWindowShell = async (platform: string) => {
 
 const smokeInfo = commands.appInfo().catch(() => undefined);
 
+const treeWindow = (["skills", "tech_trees"] as const).find((label) => window.location.pathname.includes(`/${label}/`));
+/**
+ * A skills or technology window in a smoke run tells the main window what Rust sent it. The listeners are registered
+ * now, before the window says it is ready; the report itself waits for `app_info`.
+ */
+const reportTreeWindow = () => {
+  const channels: string[] = [];
+  const report = (tree?: { subtype: string; index: number; requestId?: string }) => {
+    const detail = { channels: [...channels], errors: errors.slice(0, 20), ...(tree ? { tree } : {}) };
+    void smokeInfo.then((info) => {
+      if (info?.smoke) commands.smokeWindowReport(JSON.stringify(detail)).catch(() => {});
+    });
+  };
+  for (const channel of [
+    "setStartArgs",
+    "setCurrentLanguage",
+    "setIsFeaturesForModdersEnabled",
+    "setModdersPrefix",
+    "setSkillsViewOptions",
+    "setSkillsData",
+  ]) {
+    listenChannel(channel, (payload) => {
+      channels.push(channel);
+      if (channel === "setSkillsData") {
+        const data = JSON.parse(payload as string) as {
+          currentSubtype: string;
+          currentSubtypeIndex: number;
+          requestId?: string;
+        };
+        report({ subtype: data.currentSubtype, index: data.currentSubtypeIndex, requestId: data.requestId });
+      } else if (channel === "setModdersPrefix" && treeWindow === "tech_trees") report();
+    });
+  }
+};
+
+const verifyTreeWindows = async (saveDirectory: string) => {
+  const api = window.api;
+  if (!api) throw new Error("Missing app API");
+  const messages: TreeWindowMessage[] = [];
+  const off = await listen<{ label: string; closed?: boolean; detail?: string }>("smoke_window", (event) => {
+    const { label, closed, detail } = event.payload;
+    messages.push({ label, closed, detail: detail ? JSON.parse(detail) : undefined });
+  });
+  try {
+    await commands.smokeUseGameFolder();
+    await runTreeSmoke({
+      api,
+      setDisplayModes: (mode) => commands.appSyncTreeDisplayModes(mode, mode),
+      messages: () => messages,
+      saveDirectory,
+    });
+  } finally {
+    off();
+  }
+};
+
 const verifyT5 = async (onnxPack: string, platform: string) => {
   const api = window.api;
   if (!api) throw new Error("Missing app API");
@@ -163,6 +220,7 @@ const startSmoke = async () => {
     pathname: window.location.pathname,
     verifyShell: () => verifyWindowShell(info.platform),
     ...(smokeOnnxPack ? { verifyT5: () => verifyT5(smokeOnnxPack, info.platform) } : {}),
+    ...(info.smokeGameDir ? { verifyTrees: () => verifyTreeWindows(info.smokeGameDir as string) } : {}),
     settle: () => new Promise((resolve) => setTimeout(resolve, 1500)),
   });
 };
@@ -214,9 +272,11 @@ window.api = createTauriApi(
     },
   },
 );
+if (treeWindow) reportTreeWindow();
 (window as unknown as { require: unknown }).require = createElectronRequire(onUnavailable);
 
-if (navigator.userAgent.includes("Windows") && window.location.pathname.includes("/main_window")) {
+// Every window is undecorated on Windows: the top bar draws its buttons.
+if (navigator.userAgent.includes("Windows")) {
   const appWindow = getCurrentWindow();
   window.whmmWindowControls = {
     minimize: () => void appWindow.minimize().catch((error) => logRendererError(String(error))),

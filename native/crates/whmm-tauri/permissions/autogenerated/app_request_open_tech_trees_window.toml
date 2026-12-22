@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-request-open-tech-trees-window"
+description = "Enables the app_request_open_tech_trees_window command without any pre-configured scope."
+commands.allow = ["app_request_open_tech_trees_window"]
+
+[[permission]]
+identifier = "deny-app-request-open-tech-trees-window"
+description = "Denies the app_request_open_tech_trees_window command without any pre-configured scope."
+commands.deny = ["app_request_open_tech_trees_window"]

@@ -55,8 +55,14 @@ pub const MAIN_PAGE: &str = "main_window/index.html";
 
 /// The WebView2 default context menu cannot be switched off through Tauri 2.13's builder, so the page
 /// suppresses it (bubble phase: React `onContextMenu` handlers still run). Electron shows no menu either.
-const NO_CONTEXT_MENU: &str =
+pub(crate) const NO_CONTEXT_MENU: &str =
     "document.addEventListener('contextmenu', function (e) { e.preventDefault(); });";
+
+/// The WebView2 arguments of this run (`-nogpu`), which every window must be made with.
+pub(crate) fn browser_args() -> Option<&'static str> {
+    (cfg!(windows) && std::env::args().any(|arg| arg == "-nogpu"))
+        .then_some("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu")
+}
 
 /// The folder with the bundled `schema_<game>.json.zst` files: `WHMM_SCHEMA_DIR`, else `<exe>/schema`, else the nearest
 /// `schema/` above the executable that has them (a dev run from `native/target`). Packaging the folder is T10.
@@ -220,7 +226,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_skills_set_selection,
             commands::app_skills_create_tree,
             commands::app_skills_editor_data,
-            commands::app_skills_window,
+            commands::app_request_open_skills_window,
+            commands::app_request_open_tech_trees_window,
+            commands::app_tree_window_ready,
             commands::app_save_skills_pack,
             commands::app_save_skills_changes,
             commands::app_tech_node_sets,
@@ -233,7 +241,9 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             dialogs::app_import_region_ownership,
             dialogs::app_export_campaign_save,
             commands::smoke_ping,
-            commands::smoke_report
+            commands::smoke_report,
+            commands::smoke_window_report,
+            commands::smoke_use_game_folder
         ])
         .error_handling(ErrorHandlingMode::Throw)
 }
@@ -293,7 +303,9 @@ pub fn run() {
     }
     let builder = specta_builder();
     let mut window_state = tauri_plugin_window_state::Builder::default()
-        .with_filter(|label| label == MAIN_WINDOW)
+        .with_filter(|label| {
+            [MAIN_WINDOW, commands::SKILLS_WINDOW, commands::TECH_TREES_WINDOW].contains(&label)
+        })
         .with_state_flags(
             tauri_plugin_window_state::StateFlags::all()
                 - tauri_plugin_window_state::StateFlags::DECORATIONS,
@@ -337,6 +349,12 @@ pub fn run() {
                     tauri::async_runtime::spawn(
                         async move { backend.app().stop_game_logs().await },
                     );
+                }
+                // Closing the main window closes the tree windows.
+                for label in [commands::SKILLS_WINDOW, commands::TECH_TREES_WINDOW] {
+                    if let Some(tree) = window.app_handle().get_webview_window(label) {
+                        let _ = tree.close();
+                    }
                 }
             }
         })
@@ -440,11 +458,8 @@ pub fn run() {
                     // HTML5 drag and drop (mod rows, node editor) needs Tauri's own drop handler off; native file
                     // drops are only wanted in the viewer window (audit section 5).
                     .disable_drag_drop_handler();
-            #[cfg(windows)]
-            if std::env::args().any(|arg| arg == "-nogpu") {
-                window = window.additional_browser_args(
-                    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu",
-                );
+            if let Some(args) = browser_args() {
+                window = window.additional_browser_args(args);
             }
             if !tauri::is_dev() {
                 window = window.initialization_script(NO_CONTEXT_MENU);
@@ -470,6 +485,12 @@ pub fn run() {
                             backend.app().viewer_window_closed();
                         }
                     }
+                    if label == commands::SKILLS_WINDOW {
+                        if let Some(backend) = app.try_state::<whmm_backend::Backend>() {
+                            backend.app().skills_window(whmm_backend::app::feature::SkillsWindowEvent::Closed);
+                        }
+                    }
+                    commands::smoke_window_closed(app, label);
                 }
                 // Quit: the control server stops first (it removes the Unix socket); `Exit` waits for it.
                 if let tauri::RunEvent::ExitRequested { api, .. } = &event {
@@ -663,6 +684,8 @@ mod tests {
                 "renderer_log",
                 "smoke_ping",
                 "smoke_report",
+                "smoke_window_report",
+                "smoke_use_game_folder",
                 "app_open_path",
                 "app_copy_text",
                 "app_select_directory",
@@ -752,7 +775,9 @@ mod tests {
                 "app_skills_set_selection",
                 "app_skills_create_tree",
                 "app_skills_editor_data",
-                "app_skills_window",
+                "app_request_open_skills_window",
+                "app_request_open_tech_trees_window",
+                "app_tree_window_ready",
                 "app_save_skills_pack",
                 "app_save_skills_changes",
                 "app_tech_node_sets",

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-request-open-skills-window"
+description = "Enables the app_request_open_skills_window command without any pre-configured scope."
+commands.allow = ["app_request_open_skills_window"]
+
+[[permission]]
+identifier = "deny-app-request-open-skills-window"
+description = "Denies the app_request_open_skills_window command without any pre-configured scope."
+commands.deny = ["app_request_open_skills_window"]

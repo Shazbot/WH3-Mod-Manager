@@ -29,8 +29,18 @@ fs.copyFileSync(
   onnxPack,
 );
 
+// The synthetic game folder of the skills and technology windows (the saved packs go there too).
+const gameDir = path.join(root, "game");
+fs.cpSync(path.join(__dirname, "..", "test", "fixtures", "tauriSmokeGame"), gameDir, { recursive: true });
+
 const child = spawn(exe, [], {
-  env: { ...process.env, WHMM_USER_DATA: userData, WHMM_TAURI_SMOKE: resultFile, WHMM_TAURI_SMOKE_ONNX_PACK: onnxPack },
+  env: {
+    ...process.env,
+    WHMM_USER_DATA: userData,
+    WHMM_TAURI_SMOKE: resultFile,
+    WHMM_TAURI_SMOKE_ONNX_PACK: onnxPack,
+    WHMM_TAURI_SMOKE_GAME_DIR: gameDir,
+  },
   stdio: "ignore",
   windowsHide: false,
 });
@@ -40,9 +50,11 @@ child.on("exit", (code, signal) => {
   clearTimeout(killer);
   let result = "(no result file)";
   let t5Verified = false;
+  let treesVerified = false;
   try {
     result = fs.readFileSync(resultFile, "utf8");
     t5Verified = JSON.parse(result).report?.t5Verified === true;
+    treesVerified = JSON.parse(result).report?.treesVerified === true;
   } catch {}
   console.log(result);
   console.log(`wh3mm exit code ${code}${signal ? ` (${signal})` : ""}`);
@@ -63,5 +75,5 @@ child.on("exit", (code, signal) => {
   try {
     fs.rmSync(root, { recursive: true, force: true });
   } catch {}
-  process.exit(code === 0 ? (logOk && t5Verified ? 0 : 3) : code || 1);
+  process.exit(code === 0 ? (logOk && t5Verified && treesVerified ? 0 : 3) : code || 1);
 });

@@ -1026,3 +1026,124 @@ describe("Tauri Buildings, Ancillaries and campaign map members", () => {
     expect(off).toHaveBeenCalledOnce();
   });
 });
+
+describe("tauri skills and technology members (T8c)", () => {
+  const setup = (overrides: Partial<TauriAppCommands> = {}, listening: Promise<void> = Promise.resolve()) => {
+    const calls: unknown[][] = [];
+    const record = (name: string, answer: unknown = null) =>
+      vi.fn(async (...args: unknown[]) => {
+        calls.push([name, ...args]);
+        return answer;
+      });
+    const commands = fakeCommands(
+      new Proxy(overrides, {
+        get: (target, property: string) => (target as Record<string, unknown>)[property] ?? record(property),
+      }),
+    );
+    const callbacks = new Map<string, (payload: unknown) => void>();
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      listenChannel: (channel, callback) => {
+        callbacks.set(channel, callback);
+        return () => {};
+      },
+      listenersReady: () => listening,
+      commands,
+    }) as unknown as Record<string, (...args: unknown[]) => any>;
+    return { api, calls, callbacks, record };
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 5));
+  const mod = (name: string, isEnabled: boolean) => ({ name, path: `${name}.pack`, isEnabled, loadOrder: undefined });
+
+  it("sends the enabled mods before it asks for the skills window or data, sorted", async () => {
+    const { api, calls } = setup();
+    api.requestOpenSkillsWindow([mod("b", true), mod("c", false), mod("a", true)]);
+    await settle();
+    expect(calls.map(([name]) => name)).toEqual(["appSetEnabledMods", "appRequestOpenSkillsWindow"]);
+    expect(JSON.parse(calls[0][1] as string).map((one: { name: string }) => one.name)).toEqual(["b", "a"]);
+    expect((calls[1][1] as Array<{ name: string }>).map((one) => one.name)).toEqual(["a", "b"]);
+    calls.length = 0;
+    api.requestSkillsData([mod("a", true)]);
+    api.requestOpenTechTreesWindow();
+    await settle();
+    expect(calls.map(([name]) => name).sort()).toEqual(
+      ["appRequestOpenTechTreesWindow", "appSetEnabledMods", "appSkillsRequestData"].sort(),
+    );
+  });
+
+  it("says a tree window is ready only after its listeners, and parses the tree Rust sends as text", async () => {
+    let listen = () => {};
+    const { api, calls, callbacks } = setup({}, new Promise<void>((resolve) => (listen = resolve)));
+    const trees: unknown[] = [];
+    api.techTreesAreReady();
+    api.skillsAreReady();
+    api.setSkillsData((_event: unknown, data: unknown) => trees.push(data));
+    await settle();
+    expect(calls, "nothing is sent before the listeners are registered").toEqual([]);
+    listen();
+    await settle();
+    expect(calls.map(([name]) => name)).toEqual(["appTreeWindowReady", "appTreeWindowReady"]);
+    callbacks.get("setSkillsData")!('{"currentSubtype":"st"}');
+    expect(trees).toEqual([{ currentSubtype: "st" }]);
+  });
+
+  it("answers what the Electron preload answers when Rust has nothing", async () => {
+    const { api } = setup();
+    await expect(api.getSkillsEditorData()).resolves.toBeUndefined();
+    await expect(api.prefetchSkillsForSubtype("st", 0)).resolves.toBeUndefined();
+    await expect(api.getTechnologyNodeSets()).resolves.toEqual([]);
+    await expect(api.getTechnologyTree("set")).resolves.toBeUndefined();
+    await expect(api.getTechnologyModelKey()).resolves.toBeUndefined();
+    await expect(api.getTechnologyCatalog()).resolves.toBeUndefined();
+    const failing = setup({ appSkillsPrefetch: vi.fn(async () => Promise.reject(new Error("gone"))) as never });
+    await expect(failing.api.prefetchSkillsForSubtype("st", 0)).resolves.toBeUndefined();
+  });
+
+  it("passes the calls through and sends saves as JSON text with the clock", async () => {
+    const { api, calls } = setup();
+    vi.spyOn(Date, "now").mockReturnValue(42);
+    api.getSkillsForSubtype("st", 1, "r1");
+    api.setSkillsSelection("st", 2);
+    api.createNewSkillTree("st");
+    await api.saveSkillsPack({ packName: "p" });
+    await api.saveSkillsChanges({ packName: "c" });
+    await api.saveTechnologyPack({ packName: "t" });
+    await api.saveTechnologyChanges({ packName: "u" });
+    await api.getTechnologyTree("set");
+    await settle();
+    vi.restoreAllMocks();
+    expect(calls).toEqual([
+      ["appSkillsForSubtype", { subtype: "st", subtypeIndex: 1, requestId: "r1" }],
+      ["appSkillsSetSelection", { subtype: "st", subtypeIndex: 2 }],
+      ["appSkillsCreateTree", { subtype: "st" }],
+      ["appSaveSkillsPack", '{"packName":"p"}', 42],
+      ["appSaveSkillsChanges", '{"packName":"c"}', 42],
+      ["appSaveTechnologyPack", '{"packName":"t"}', 42, null],
+      ["appSaveTechnologyChanges", '{"packName":"u"}', 42, null],
+      ["appTechTree", { setKey: "set" }],
+    ]);
+  });
+
+  it("answers a failed save as a result", async () => {
+    const { api } = setup({ appSaveSkillsPack: vi.fn(async () => Promise.reject(new Error("disk"))) as never });
+    await expect(api.saveSkillsPack({})).resolves.toEqual({ success: false, error: "disk" });
+  });
+
+  it("leaves no skills or technology member unavailable", () => {
+    const unavailable: string[] = [];
+    const built = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      listenChannel: () => () => {},
+      listenersReady: async () => {},
+      commands: fakeCommands(),
+      onUnavailable: (name) => unavailable.push(name),
+    }) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    const members = Object.keys(API_MEMBER_KINDS).filter((name) => /skill|tech/i.test(name));
+    expect(members.length).toBeGreaterThan(15);
+    for (const name of members) {
+      const result = built[name]([], 0);
+      if (result instanceof Promise) result.catch(() => {});
+    }
+    expect(unavailable).toEqual([]);
+  });
+});

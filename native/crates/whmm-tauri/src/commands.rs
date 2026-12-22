@@ -12,6 +12,12 @@ use whmm_backend::Backend;
 
 use crate::sink::TauriEventSink;
 
+pub const SKILLS_WINDOW: &str = "skills";
+pub const TECH_TREES_WINDOW: &str = "tech_trees";
+
+/// Smoke only: what the main window hears about the other windows.
+pub const SMOKE_WINDOW_EVENT: &str = "smoke_window";
+
 /// Name of the event `smoke_ping` makes the backend emit (through the real `EventSink`).
 pub const SMOKE_EVENT: &str = "smoke_pong";
 /// The smoke run gives up after this long.
@@ -28,6 +34,10 @@ pub struct AppInfo {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub smoke_onnx_pack: Option<String>,
+    /// The synthetic game folder `yarn tauri:smoke` made for the skills and technology windows.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub smoke_game_dir: Option<String>,
 }
 
 #[tauri::command]
@@ -39,6 +49,7 @@ pub fn app_info(app: AppHandle, smoke: State<'_, std::sync::Arc<SmokeState>>) ->
         platform: std::env::consts::OS.to_string(),
         smoke: smoke.enabled(),
         smoke_onnx_pack: smoke.enabled().then(|| std::env::var("WHMM_TAURI_SMOKE_ONNX_PACK").ok()).flatten(),
+        smoke_game_dir: smoke.enabled().then(|| std::env::var("WHMM_TAURI_SMOKE_GAME_DIR").ok()).flatten(),
     }
 }
 
@@ -197,11 +208,20 @@ pub async fn app_sync_modders_prefix(backend: Backends<'_>, prefix: String) -> R
 #[tauri::command]
 #[specta::specta]
 pub async fn app_sync_tree_display_modes(
+    app: AppHandle,
     backend: Backends<'_>,
     skills: String,
     technology: String,
 ) -> Result<(), String> {
     backend.app().sync_tree_display_modes(&skills, &technology);
+    // Window management is the shell's: a tree shown in a tab has no window.
+    for (mode, label) in [(&skills, SKILLS_WINDOW), (&technology, TECH_TREES_WINDOW)] {
+        if mode != "window" {
+            if let Some(window) = app.get_webview_window(label) {
+                window.close().map_err(|error| error.to_string())?;
+            }
+        }
+    }
     Ok(())
 }
 
@@ -909,7 +929,12 @@ fn parse_request<T: DeserializeOwned>(request_json: &str) -> Result<T, String> {
 #[tauri::command]
 #[specta::specta]
 pub async fn app_start_game(backend: Backends<'_>, request_json: String) -> MemberAnswer {
-    backend.app().start_game(&request_json).await.map(member_answer).map_err(|error| error.message)
+    let result = backend.app().start_game(&request_json).await.map_err(|error| error.message)?;
+    // After a launch nothing queued for the skills window is current any more.
+    if serde_json::from_str::<serde_json::Value>(&result).is_ok_and(|value| value["started"] == true) {
+        backend.app().skills_window(whmm_backend::app::feature::SkillsWindowEvent::Launched);
+    }
+    Ok(member_answer(result))
 }
 
 #[tauri::command]
@@ -1349,9 +1374,12 @@ pub async fn app_request_open_viewer(
     .title(&title)
     .data_directory(crate::user_data::webview_data_dir(&user_data.0))
     .inner_size(1280.0, 900.0)
-    .decorations(!cfg!(windows))
-    .build()
-    .map_err(|error| error.to_string())?;
+    .decorations(!cfg!(windows));
+    let window = match crate::browser_args() {
+        Some(args) => window.additional_browser_args(args),
+        None => window,
+    };
+    let window = window.build().map_err(|error| error.to_string())?;
     let _ = window.emit_to(window.label(), "openModInViewer", path);
     Ok(())
 }
@@ -1956,11 +1984,107 @@ pub async fn app_skills_editor_data(backend: Backends<'_>) -> MemberAnswer {
     Ok(member_answer(text.unwrap_or_else(|| "null".to_owned())))
 }
 
-/// The skills window is ready or was closed.
+/// `requestOpenSkillsWindow`: focuses the open window; else queues the last selection (or starts the build) and makes it.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_skills_window(backend: Backends<'_>, event: whmm_backend::app::feature::SkillsWindowEvent) -> Result<(), String> {
-    backend.app().skills_window(event);
+pub async fn app_request_open_skills_window(
+    app: AppHandle,
+    backend: State<'_, Backend>,
+    user_data: State<'_, crate::user_data::UserDataDir>,
+    mods: Vec<whmm_backend::app::feature::ModArg>,
+) -> Result<(), String> {
+    // One window when the request comes twice before it exists.
+    static OPENING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _opening = OPENING.lock().await;
+    if let Some(window) = app.get_webview_window(SKILLS_WINDOW) {
+        return window.set_focus().map_err(|error| error.to_string());
+    }
+    // With a usable model the selection is queued before the window is made; without one the window opens at once and
+    // the data follows.
+    let cached = backend.app().skills_show_cached(mods.clone()).await.unwrap_or_else(|error| {
+        log::warn!("getSkillsForSubtype failed: {}", error.message);
+        true
+    });
+    if !cached {
+        let backend = backend.inner().clone();
+        tauri::async_runtime::spawn(async move {
+            if let Err(error) = backend.app().skills_request_data(mods).await {
+                log::warn!("getSkillsData failed: {}", error.message);
+            }
+        });
+    }
+    tree_window(&app, &backend, &user_data.0, SKILLS_WINDOW, "skills/index.html", "WH3 Mod Manager Mod Viewer")
+}
+
+/// `requestOpenTechTreesWindow` (WH3 only).
+#[tauri::command]
+#[specta::specta]
+pub async fn app_request_open_tech_trees_window(
+    app: AppHandle,
+    backend: State<'_, Backend>,
+    user_data: State<'_, crate::user_data::UserDataDir>,
+) -> Result<(), String> {
+    static OPENING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _opening = OPENING.lock().await;
+    if backend.app().current_game_name() != "wh3" {
+        return Ok(());
+    }
+    if let Some(window) = app.get_webview_window(TECH_TREES_WINDOW) {
+        return window.set_focus().map_err(|error| error.to_string());
+    }
+    tree_window(&app, &backend, &user_data.0, TECH_TREES_WINDOW, "tech_trees/index.html", "WH3 Mod Manager Tech Trees")
+}
+
+fn tree_window(
+    app: &AppHandle,
+    backend: &Backend,
+    user_data: &std::path::Path,
+    label: &str,
+    page: &str,
+    title: &str,
+) -> Result<(), String> {
+    let backend = backend.clone();
+    let mut window = tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::App(page.into()))
+        .title(title)
+        .data_directory(crate::user_data::webview_data_dir(user_data))
+        .inner_size(1280.0, 900.0)
+        .decorations(!cfg!(windows))
+        // The skill and technology trees drag their nodes with HTML5 drag and drop.
+        .disable_drag_drop_handler()
+        .on_new_window(move |url, _| {
+            if matches!(url.scheme(), "http" | "https") {
+                let backend = backend.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(error) = open_shell_target(&backend, "url", url.as_str()).await {
+                        log::warn!("Could not open external URL: {error}");
+                    }
+                });
+            }
+            tauri::webview::NewWindowResponse::Deny
+        });
+    // WebView2 windows that share a data folder must be made with the same browser arguments.
+    if let Some(args) = crate::browser_args() {
+        window = window.additional_browser_args(args);
+    }
+    if !tauri::is_dev() {
+        window = window.initialization_script(crate::NO_CONTEXT_MENU);
+    }
+    if let Some(icon) = app.default_window_icon() {
+        window = window.icon(icon.clone()).map_err(|error| error.to_string())?;
+    }
+    window.build().map(|_| ()).map_err(|error| error.to_string())
+}
+
+/// `skillsAreReady` and `techTreesAreReady`: the calling window listens.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_tree_window_ready(window: WebviewWindow, backend: Backends<'_>) -> Result<(), String> {
+    let target = match window.label() {
+        SKILLS_WINDOW => whmm_backend::WindowTarget::Skills,
+        TECH_TREES_WINDOW => whmm_backend::WindowTarget::TechTrees,
+        other => return Err(format!("{other} is not a tree window")),
+    };
+    backend.app().tree_window_ready(target);
     Ok(())
 }
 
@@ -2112,6 +2236,9 @@ pub struct SmokeReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub t5_verified: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub trees_verified: Option<bool>,
 }
 
 /// Smoke only: makes the backend emit one `smoke_pong` event through the Tauri `EventSink`.
@@ -2127,6 +2254,38 @@ pub fn smoke_ping(
     use whmm_backend::EventSink;
     TauriEventSink::new(app).emit(SMOKE_EVENT, r#"{"n":1}"#.into());
     Ok(())
+}
+
+/// Smoke only: the synthetic game folder becomes the current game's.
+#[tauri::command]
+#[specta::specta]
+pub async fn smoke_use_game_folder(backend: Backends<'_>, smoke: State<'_, std::sync::Arc<SmokeState>>) -> Result<(), String> {
+    let dir = std::env::var("WHMM_TAURI_SMOKE_GAME_DIR").ok().filter(|_| smoke.enabled());
+    let dir = dir.ok_or("smoke mode is off")?;
+    backend.app().set_game_folder(None, &dir).await;
+    Ok(())
+}
+
+/// Smoke only: a secondary window tells the main window what it received.
+#[tauri::command]
+#[specta::specta]
+pub fn smoke_window_report(
+    window: WebviewWindow,
+    smoke: State<'_, std::sync::Arc<SmokeState>>,
+    detail_json: String,
+) -> Result<(), String> {
+    if !smoke.enabled() {
+        return Err("smoke mode is off".into());
+    }
+    let message = serde_json::json!({"label": window.label(), "detail": detail_json});
+    window.emit_to("main", SMOKE_WINDOW_EVENT, message).map_err(|error| error.to_string())
+}
+
+/// Smoke only: tells the main window that another window is gone.
+pub fn smoke_window_closed(app: &AppHandle, label: &str) {
+    if app.try_state::<std::sync::Arc<SmokeState>>().is_some_and(|smoke| smoke.enabled()) && label != "main" {
+        let _ = app.emit_to("main", SMOKE_WINDOW_EVENT, serde_json::json!({"label": label, "closed": true}));
+    }
 }
 
 /// Smoke only: writes the result file and exits (0 when the report shows every step done).

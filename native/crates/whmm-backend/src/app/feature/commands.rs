@@ -5,10 +5,9 @@ use specta_typescript::Unknown;
 use whmm_core::json::Json;
 use whmm_features::{ancillaries::pending::AncillariesPendingRows, buildings::pending::BuildingsPendingRows};
 
-use super::capture::{FeatureCapture, IndexRequest, ModArg};
+use super::capture::{IndexRequest, ModArg};
 use super::visuals::ExtractArgs;
 use super::confirm::IndexResolution;
-use super::inputs::PreparedFeature;
 use crate::app::folders::node_join;
 use crate::app::asset_url::serve_url;
 use crate::app::commands::AppNoArgs;
@@ -39,19 +38,6 @@ pub struct AppVanillaIndexResolveArgs {
 #[specta::specta]
 pub async fn app_vanilla_index_resolve(ctx: CommandContext, args: AppVanillaIndexResolveArgs) -> Result<IndexResolution, CommandError> {
     Ok(ctx.backend().app().resolve_vanilla_index(&args.request, args.retry_failed_save.unwrap_or(true)).await)
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppFeaturePrepareArgs {
-    pub capture: FeatureCapture,
-    pub cache_only: bool,
-}
-
-/// `prepareFeatureInputs`: the cache paths, the one index resolve and the table packs of a capture.
-#[specta::specta]
-pub async fn app_feature_prepare(ctx: CommandContext, args: AppFeaturePrepareArgs) -> Result<PreparedFeature, CommandError> {
-    ctx.backend().app().prepare_feature(&args.capture, args.cache_only).await
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -743,7 +729,6 @@ pub async fn app_write_campaign_save(ctx: CommandContext, args: AppCampaignWrite
 pub(crate) fn commands() -> Vec<Command> {
     let mut commands = collect_commands![
         app_vanilla_index_resolve,
-        app_feature_prepare,
         app_vanilla_db_cache_ensure,
         app_vanilla_loc_cache_ensure,
         app_icons_clear,

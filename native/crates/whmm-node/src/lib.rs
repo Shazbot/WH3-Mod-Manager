@@ -1260,13 +1260,6 @@ impl NativeBackend {
         })
     }
 
-    /// `captureFeatureInputs`, synchronously: `{ feature, mods }` in, the `FeatureCapture` JSON (or `null`: the current game
-    /// has no data folder) out. One read of the app state, so the capture belongs to one game.
-    #[napi]
-    pub fn app_capture_feature(&self, args_json: String) -> Result<String> {
-        guarded(|| self.backend.app().capture_feature_json(&args_json).map_err(|e| Error::new(Status::GenericFailure, e.to_json())))
-    }
-
     /// `captureMainVanillaPackIndexRequest`, synchronously: the `IndexRequest` JSON of the current game.
     #[napi]
     pub fn app_capture_index_request(&self) -> Result<String> {

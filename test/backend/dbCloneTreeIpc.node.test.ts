@@ -180,7 +180,6 @@ const featureAddon = (resolve?: Parameters<typeof createFeatureAddonStub>[0]["re
   createFeatureAddonStub({
     appData: () => appDataRef as never,
     userData: () => state.userData,
-    schemaPath: () => state.schemaPath,
     resolve,
   });
 
@@ -488,7 +487,6 @@ describe.skipIf(!getNativeBinding())("DB Clone index confirmation through Electr
         createNativeBackend: (...params: Parameters<typeof actual.createNativeBackend>) => {
           const backend = actual.createNativeBackend(...params);
           return {
-            appCaptureFeature: backend.appCaptureFeature.bind(backend),
             appCaptureIndexRequest: backend.appCaptureIndexRequest.bind(backend),
             appConfirmedIndexNumber: backend.appConfirmedIndexNumber.bind(backend),
             appCacheGeneration: backend.appCacheGeneration.bind(backend),

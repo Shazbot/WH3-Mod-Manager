@@ -222,6 +222,23 @@ export interface TauriAppCommands extends Pick<
   | "appVisualCheckCancel"
   | "appVisualCheckState"
   | "appVisualCheckReportText"
+  | "appRequestOpenSkillsWindow"
+  | "appRequestOpenTechTreesWindow"
+  | "appTreeWindowReady"
+  | "appSkillsRequestData"
+  | "appSkillsForSubtype"
+  | "appSkillsPrefetch"
+  | "appSkillsSetSelection"
+  | "appSkillsCreateTree"
+  | "appSkillsEditorData"
+  | "appSaveSkillsPack"
+  | "appSaveSkillsChanges"
+  | "appTechNodeSets"
+  | "appTechTree"
+  | "appTechModelKey"
+  | "appTechCatalog"
+  | "appSaveTechnologyPack"
+  | "appSaveTechnologyChanges"
 > {
   appSendApiExists(): Promise<unknown>;
   appOpenPath(path: string, reveal: boolean): Promise<unknown>;
@@ -381,6 +398,15 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       return ipcRendererStub;
     };
   }
+  // Rust sends a skill tree as its JSON text; the Electron preload parses it the same way.
+  channelMembers.setSkillsData = (callback: (event: never, payload: unknown) => void) => {
+    if (deps.listenChannel)
+      deps.listenChannel("setSkillsData", (payload) =>
+        callback(placeholderIpcEvent, typeof payload === "string" ? JSON.parse(payload) : payload),
+      );
+    else noteUnavailable("setSkillsData", "on");
+    return ipcRendererStub;
+  };
   channelMembers.setPacksData = (callback: (event: never, payload: unknown) => void) => {
     const listener = (payload: unknown) => callback(placeholderIpcEvent, payload);
     localViewerDataListeners.add(listener);
@@ -521,8 +547,63 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     return `${two(now.getDate())}${two(now.getMonth() + 1)}${two(now.getFullYear() % 100)}_${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
   };
 
+  /** A save: the payload as JSON text and the shell's clock; a command that fails answers `{success:false, error}`. */
+  const saveMember = async (call: (dataJson: string, nowMs: number) => Promise<unknown>, data: unknown) =>
+    (await parseMember(() => call(JSON.stringify(data), Date.now()))) as never;
+  /** Enabled mods go to the app state first: the Skills and Technology reads without a mod list use them. */
+  const enabledSorted = async (commands: TauriAppCommands, mods: Mod[]) => {
+    const enabled = mods.filter((mod) => mod.isEnabled);
+    await commands.appSetEnabledMods(JSON.stringify(enabled));
+    return toSortedModArgs(enabled);
+  };
+  const ready = (name: string) => () => afterListeners(name, (commands) => commands.appTreeWindowReady());
+
   const implemented: ImplementedMembers = {
     ...(channelMembers as ImplementedMembers),
+    skillsAreReady: ready("skillsAreReady"),
+    techTreesAreReady: ready("techTreesAreReady"),
+    requestOpenSkillsWindow: send("requestOpenSkillsWindow", async (commands, mods: Mod[]) =>
+      commands.appRequestOpenSkillsWindow(await enabledSorted(commands, mods)),
+    ),
+    requestSkillsData: send("requestSkillsData", async (commands, mods: Mod[]) =>
+      commands.appSkillsRequestData(await enabledSorted(commands, mods)),
+    ),
+    requestOpenTechTreesWindow: send("requestOpenTechTreesWindow", (commands) => commands.appRequestOpenTechTreesWindow()),
+    getSkillsForSubtype: send("getSkillsForSubtype", (commands, subtype: string, subtypeIndex: number, requestId?: string) =>
+      commands.appSkillsForSubtype({ subtype, subtypeIndex, requestId }),
+    ),
+    prefetchSkillsForSubtype: invoke("prefetchSkillsForSubtype", async (commands, subtype: string, subtypeIndex: number) => {
+      try {
+        return (((await commands.appSkillsPrefetch({ subtype, subtypeIndex })) ?? undefined) as never);
+      } catch {
+        return undefined;
+      }
+    }),
+    setSkillsSelection: send("setSkillsSelection", (commands, subtype: string, subtypeIndex: number) =>
+      commands.appSkillsSetSelection({ subtype, subtypeIndex }),
+    ),
+    createNewSkillTree: send("createNewSkillTree", (commands, subtype: string) => commands.appSkillsCreateTree({ subtype })),
+    getSkillsEditorData: invoke("getSkillsEditorData", async (commands) =>
+      (((await commands.appSkillsEditorData()) ?? undefined) as never),
+    ),
+    saveSkillsPack: invoke("saveSkillsPack", (commands, data: unknown) => saveMember(commands.appSaveSkillsPack, data)),
+    saveSkillsChanges: invoke("saveSkillsChanges", (commands, data: unknown) => saveMember(commands.appSaveSkillsChanges, data)),
+    getTechnologyNodeSets: invoke("getTechnologyNodeSets", async (commands) =>
+      (((await commands.appTechNodeSets({})) ?? []) as never),
+    ),
+    getTechnologyTree: invoke("getTechnologyTree", async (commands, setKey: string) =>
+      (((await commands.appTechTree({ setKey })) ?? undefined) as never),
+    ),
+    getTechnologyModelKey: invoke("getTechnologyModelKey", async (commands) => (await commands.appTechModelKey({})) ?? undefined),
+    getTechnologyCatalog: invoke("getTechnologyCatalog", async (commands) =>
+      (((await commands.appTechCatalog({})) ?? undefined) as never),
+    ),
+    saveTechnologyPack: invoke("saveTechnologyPack", (commands, data: unknown) =>
+      saveMember((dataJson, nowMs) => commands.appSaveTechnologyPack(dataJson, nowMs, null), data),
+    ),
+    saveTechnologyChanges: invoke("saveTechnologyChanges", (commands, data: unknown) =>
+      saveMember((dataJson, nowMs) => commands.appSaveTechnologyChanges(dataJson, nowMs, null), data),
+    ),
     startGame: (...args: Parameters<WhmmApi["startGame"]>) => {
       const [mods, _areModsInOrder, options, saveName] = args;
       const staged = options?.workshopModStagingMode === "copy" || options?.workshopModStagingMode === "symlink";

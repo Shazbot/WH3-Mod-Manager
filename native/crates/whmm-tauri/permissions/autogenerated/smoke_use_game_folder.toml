@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-smoke-use-game-folder"
+description = "Enables the smoke_use_game_folder command without any pre-configured scope."
+commands.allow = ["smoke_use_game_folder"]
+
+[[permission]]
+identifier = "deny-smoke-use-game-folder"
+description = "Denies the smoke_use_game_folder command without any pre-configured scope."
+commands.deny = ["smoke_use_game_folder"]

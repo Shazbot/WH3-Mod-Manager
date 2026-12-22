@@ -54,6 +54,7 @@ pub use super::generated_tables::{SaveKind, SaveResult};
 use super::AppApi;
 use crate::backend::CancelToken;
 use crate::error::CommandError;
+use crate::WindowTarget;
 use capture::RequestGeneration;
 pub use capture::{Feature, FeatureCapture, FeatureCaptureArgs, IndexRequest, ModArg};
 pub use commands::{
@@ -247,18 +248,6 @@ impl AppApi<'_> {
             backend: self.backend.clone(),
             token,
         }
-    }
-
-    /// `captureFeatureInputs` (synchronous napi `appCaptureFeature`): `{ feature, mods }` in, the capture JSON out, or
-    /// `null` when the current game has no data folder.
-    pub fn capture_feature_json(&self, args_json: &str) -> Result<String, CommandError> {
-        let args: FeatureCaptureArgs = serde_json::from_str(args_json)
-            .map_err(|e| invalid(format!("invalid feature capture arguments: {e}")))?;
-        let capture = self
-            .state()
-            .capture_feature(&args)
-            .map_err(CommandError::internal)?;
-        serde_json::to_string(&capture).map_err(|e| CommandError::internal(e.to_string()))
     }
 
     /// `captureMainVanillaPackIndexRequest` (synchronous napi `appCaptureIndexRequest`).
@@ -644,6 +633,15 @@ impl AppApi<'_> {
     pub async fn skills_editor_data_text(&self) -> Result<Option<String>, CommandError> {
         let env = self.uv_env();
         self.skills(&env).editor_data().await
+    }
+
+    /// The skills or technology window listens (Tauri; Electron sends the same from its own handlers): its start-up
+    /// events, then, for the skills window, the queued tree.
+    pub fn tree_window_ready(&self, target: WindowTarget) {
+        self.state().send_tree_window_startup(target);
+        if target == WindowTarget::Skills {
+            self.skills_window(SkillsWindowEvent::Ready);
+        }
     }
 
     /// The skills window is ready or was closed; or a launch left nothing to show.

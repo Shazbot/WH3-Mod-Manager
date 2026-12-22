@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-smoke-window-report"
+description = "Enables the smoke_window_report command without any pre-configured scope."
+commands.allow = ["smoke_window_report"]
+
+[[permission]]
+identifier = "deny-smoke-window-report"
+description = "Denies the smoke_window_report command without any pre-configured scope."
+commands.deny = ["smoke_window_report"]

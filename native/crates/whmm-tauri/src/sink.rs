@@ -3,7 +3,7 @@
 //! Nothing registers it for a feature group yet (T1+ routes per-window events with `emit_to`).
 use serde::Serialize;
 use serde_json::value::RawValue;
-use tauri::{AppHandle, Emitter, Runtime};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 use whmm_backend::{EventSink, WindowTarget};
 
 /// Name of the Tauri event all backend events travel on.
@@ -69,6 +69,12 @@ impl<R: Runtime> TauriEventSink<R> {
         };
         if let Err(error) = result {
             log::warn!("window event {channel} not delivered: {error}");
+        }
+        // A tree sent to the skills window brings it to the front, as in Electron.
+        if target == WindowTarget::Skills && channel == "setSkillsData" {
+            if let Some(window) = self.app.get_webview_window("skills") {
+                let _ = window.set_focus();
+            }
         }
     }
 }

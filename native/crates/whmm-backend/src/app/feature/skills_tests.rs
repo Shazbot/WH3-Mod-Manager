@@ -13,6 +13,7 @@ use super::feature_tests::{set_game, world, Shared, World};
 use super::inputs::{Fut, Ops};
 use super::skills::Skills;
 use super::tech::Tech;
+use crate::WindowTarget;
 use crate::visuals_session::UnitViewerHelperSessionOpenArgs;
 use crate::error::CommandError;
 
@@ -26,6 +27,8 @@ struct Model {
     degraded: bool,
     fail_build: bool,
     lost: bool,
+    /// Drops the Skills handle while `skills_query setInfo` is answered, as a game switch in between would.
+    drop_on_set_info: bool,
     /// Subtypes `skills_query setInfo` knows no set for.
     without_set: HashSet<String>,
     fail_tooltips: bool,
@@ -112,6 +115,9 @@ impl<'a> FakeEnv<'a> {
                 let subtype = text("subtype");
                 model.log.push(format!("setInfo {subtype}:{}", number("subtypeIndex")));
                 let key = if model.without_set.contains(&subtype) { "" } else { "set" };
+                if std::mem::take(&mut model.drop_on_set_info) {
+                    self.w.state.feature.skills.clear();
+                }
                 Ok(json!({"setKey": key}).to_string())
             }
             "skills_tree" => {
@@ -376,6 +382,61 @@ async fn equal_requests_that_wait_share_one_run() {
     a.unwrap();
     b.unwrap();
     assert_eq!(env.take(), lines(&["build1", "tree def:0:m1", "pendingIcons", "main<-def:0:m1"]));
+}
+
+#[tokio::test]
+async fn a_handle_dropped_while_a_request_runs_does_not_make_the_request_wait_for_itself() {
+    let w = world("skills-dropped");
+    let env = FakeEnv::new(&w);
+    let skills = Skills { state: &w.state, env: &env };
+    skills.request_data(&mods()).await.unwrap();
+    skills.select("sub", 1, None, &mods()).await.unwrap();
+    env.take();
+    env.set(|model| model.drop_on_set_info = true);
+    let again = mods();
+    let request = tokio::time::timeout(std::time::Duration::from_secs(5), skills.request_data(&again));
+    request.await.expect("the request finishes").unwrap();
+    assert_eq!(env.take(), lines(&["setInfo sub:1"]), "nothing is built or shown from inside the request");
+    assert_eq!(signature_of(&w), None);
+    // the next request builds as usual
+    skills.request_data(&mods()).await.unwrap();
+    assert_eq!(signature_of(&w).as_deref(), Some("m2"));
+}
+
+/// The order of Electron's `skillsAreReady` and `techTreesAreReady` handlers.
+#[test]
+fn a_tree_window_that_listens_gets_the_start_up_facts_and_the_skills_window_its_view_options() {
+    let w = world("skills-startup");
+    set_field(&w, "moddersPrefix", "me_".into());
+    set_field(&w, "currentLanguage", "fr".into());
+    let sent = |target: WindowTarget| {
+        let before = w.recorder.0.lock().unwrap().len();
+        w.state.send_tree_window_startup(target);
+        let events = w.recorder.0.lock().unwrap();
+        events[before..]
+            .iter()
+            .filter(|(name, _, _)| name.starts_with("window:"))
+            .map(|(name, channel, payload)| format!("{name} {channel} {payload}"))
+            .collect::<Vec<_>>()
+    };
+    let skills = sent(WindowTarget::Skills);
+    assert_eq!(skills.len(), 5, "{skills:?}");
+    assert_eq!(
+        skills[..4],
+        lines(&[
+            r#"window:skills setStartArgs ["-nogpu","x"]"#,
+            "window:skills setCurrentLanguage \"fr\"",
+            "window:skills setIsFeaturesForModdersEnabled false",
+            "window:skills setModdersPrefix \"me_\"",
+        ])
+    );
+    assert!(skills[4].starts_with("window:skills setSkillsViewOptions {"), "{}", skills[4]);
+    let options: serde_json::Value = serde_json::from_str(skills[4].split_once("Options ").unwrap().1).unwrap();
+    assert_eq!(options.as_object().unwrap().len(), 8, "{options}");
+    assert!(options.as_object().unwrap().values().all(Value::is_boolean), "{options}");
+    let tech = sent(WindowTarget::TechTrees);
+    assert_eq!(tech.len(), 4, "{tech:?}");
+    assert!(tech.iter().all(|line| line.starts_with("window:tech_trees ")));
 }
 
 #[tokio::test]

@@ -253,8 +253,12 @@ export const commands = {
 	appSkillsCreateTree: (args: AppSkillsCreateTreeArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_skills_create_tree", { args }, options),
 	/**  `getSkillsEditorData`. */
 	appSkillsEditorData: (options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_skills_editor_data", undefined, options),
-	/**  The skills window is ready or was closed. */
-	appSkillsWindow: (event: SkillsWindowEvent, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_skills_window", { event }, options),
+	/**  `requestOpenSkillsWindow`: focuses the open window; else queues the last selection (or starts the build) and makes it. */
+	appRequestOpenSkillsWindow: (mods: ModArg_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<null>("app_request_open_skills_window", { mods }, options),
+	/**  `requestOpenTechTreesWindow` (WH3 only). */
+	appRequestOpenTechTreesWindow: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_request_open_tech_trees_window", undefined, options),
+	/**  `skillsAreReady` and `techTreesAreReady`: the calling window listens. */
+	appTreeWindowReady: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_tree_window_ready", undefined, options),
 	/**  `saveSkillsPack`. */
 	appSaveSkillsPack: (dataJson: string, nowMs: number | null, options?: InvokeOptions) => __TAURI_INVOKE<SaveResult_Serialize>("app_save_skills_pack", { dataJson, nowMs }, options),
 	/**  `saveSkillsChanges`. */
@@ -281,6 +285,10 @@ export const commands = {
 	smokePing: (options?: InvokeOptions) => __TAURI_INVOKE<null>("smoke_ping", undefined, options),
 	/**  Smoke only: writes the result file and exits (0 when the report shows every step done). */
 	smokeReport: (report: SmokeReport_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("smoke_report", { report }, options),
+	/**  Smoke only: a secondary window tells the main window what it received. */
+	smokeWindowReport: (detailJson: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("smoke_window_report", { detailJson }, options),
+	/**  Smoke only: the synthetic game folder becomes the current game's. */
+	smokeUseGameFolder: (options?: InvokeOptions) => __TAURI_INVOKE<null>("smoke_use_game_folder", undefined, options),
 };
 
 /* Types */
@@ -383,6 +391,8 @@ export type AppInfo_Deserialize = {
 	/**  True when the process was started with `WHMM_TAURI_SMOKE` (the shim then reports to `smoke_report`). */
 	smoke: boolean,
 	smokeOnnxPack?: string | null,
+	/**  The synthetic game folder `yarn tauri:smoke` made for the skills and technology windows. */
+	smokeGameDir?: string | null,
 };
 
 export type AppInfo_Serialize = {
@@ -392,6 +402,8 @@ export type AppInfo_Serialize = {
 	/**  True when the process was started with `WHMM_TAURI_SMOKE` (the shim then reports to `smoke_report`). */
 	smoke: boolean,
 	smokeOnnxPack?: string,
+	/**  The synthetic game folder `yarn tauri:smoke` made for the skills and technology windows. */
+	smokeGameDir?: string,
 };
 
 export type AppSkillsCreateTreeArgs = AppSkillsCreateTreeArgs_Serialize | AppSkillsCreateTreeArgs_Deserialize;
@@ -761,9 +773,6 @@ export type SaveResult_Serialize = {
 	warning?: string,
 };
 
-/**  What the shell says about the skills window (`app_skills_window`). */
-export type SkillsWindowEvent = "ready" | "closed" | "launched";
-
 /**  What the main window's shim reports once it has mounted, called `app_info` and received the pong. */
 export type SmokeReport = SmokeReport_Serialize | SmokeReport_Deserialize;
 
@@ -779,6 +788,7 @@ export type SmokeReport_Deserialize = {
 	/**  Start-up channels (`setIsDev`...) the window received after `sendApiExists`, in arrival order. */
 	handshakeEvents: string[],
 	t5Verified?: boolean | null,
+	treesVerified?: boolean | null,
 };
 
 /**  What the main window's shim reports once it has mounted, called `app_info` and received the pong. */
@@ -793,6 +803,7 @@ export type SmokeReport_Serialize = {
 	/**  Start-up channels (`setIsDev`...) the window received after `sendApiExists`, in arrival order. */
 	handshakeEvents: string[],
 	t5Verified?: boolean,
+	treesVerified?: boolean,
 };
 
 export type StatusResult = StatusResult_Serialize | StatusResult_Deserialize;
