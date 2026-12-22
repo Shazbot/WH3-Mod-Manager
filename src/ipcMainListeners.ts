@@ -53,7 +53,6 @@ import { setVanillaDbCacheBuildProgressReporter } from "./vanillaDbCache/progres
 import bs from "binary-search";
 import { compress as zstdCompress, decompress as zstdDecompress } from "./native/zstd";
 import type { ScanTailRun } from "./modScanLifecycle";
-import { format } from "date-fns";
 import { app, BrowserWindow, clipboard, dialog, ipcMain } from "electron";
 import { openExternalNative, openPathNative, showItemInFolderNative } from "./backend/shellOpen";
 import { showOpenDialog } from "./openDialog";
@@ -84,7 +83,6 @@ import { getMods } from "./modFunctions";
 import {
   DATA_MOD_SOURCE_ID,
   getModSourceId,
-  getWorkshopModSyncItems,
   insertCustomSourceAfterData,
   getModSourceKind,
   isWorkshopMod,
@@ -97,16 +95,14 @@ import {
   findListedWorkshopMod,
   isInScannedModFolder,
   normalizePathForCompare,
-  removeDataEntry,
   removeHelperFolder,
-  removeUserPack,
   removeWorkshopFolder,
   resetUploadFolder,
   uploadFolderFor,
   type DeleteOutcome,
   type DeleteRoots,
 } from "./utility/userModDelete";
-import { COPY_CONCURRENCY, modFileActionsNative, statExists } from "./utility/modFileActionsNative";
+import { modFileActionsNative, statExists } from "./utility/modFileActionsNative";
 import { serializeModNames, serializeSharedModList } from "./sharedModList";
 import { setOpenModInViewer, windows } from "./mainWindows";
 import {
@@ -117,7 +113,6 @@ import {
   readPackRegistered,
 } from "./packsDataLoader";
 import {
-  fakeUpdateModPack,
   chunkSchemaIntoRows,
   getDBVersion,
   getPackViewData,
@@ -2628,270 +2623,43 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
     }
     reportFailedDelete(operation, await removeWorkshopFolder(listed, currentDeleteRoots()), listed.name);
   };
-  ipcMain.on("copyToData", async (event, modPathsToCopy?: string[]) => {
+  // The file actions on mods (copy to data, links, clean, delete, backup, the custom folder copy and sync) are Rust's
+  // (`app/mod_actions.rs`): the checks, the file work, the log lines, toasts and the rescan.
+  const modAction = async (operation: string, run: (commands: ReturnType<typeof createMainCommands>) => unknown) => {
     try {
-      const gamePath = appData.gamesToGameFolderPaths[appData.currentGame].gamePath;
-      if (!gamePath) return;
-      console.log("copyToData: modPathsToCopy:", modPathsToCopy);
-      const mods = await getMods(log);
-      let withoutDataMods = mods.filter((mod) => !mod.isInData);
-      if (modPathsToCopy) {
-        withoutDataMods = withoutDataMods.filter((mod) =>
-          modPathsToCopy.some((modPathToCopy) => modPathToCopy == mod.path),
-        );
-      }
-      for (const mod of withoutDataMods) {
-        mainWindow?.webContents.send("handleLog", `COPYING ${mod.path} to ${gamePath}\\data\\${mod.name}`);
-      }
-      const outcomes = await modFileActionsNative.commands().copyMany(
-        withoutDataMods.map((mod) => ({ source: mod.path, dest: nodePath.join(gamePath, "data", mod.name) })),
-        COPY_CONCURRENCY,
-      );
-      reportFileOperationFailures(
-        "Copy to Data",
-        outcomes.filter((outcome) => outcome !== undefined),
-      );
+      await run(createMainCommands());
     } catch (error) {
-      reportFileOperationFailures("Copy to Data", [error]);
+      reportFileOperationFailures(operation, [error]);
     }
-  });
+  };
+  ipcMain.on("copyToData", (_event, paths?: string[]) =>
+    modAction("Copy to Data", (commands) => commands.appCopyToData({ paths: paths ?? null })),
+  );
+  ipcMain.on("copyToDataAsSymbolicLink", (_event, paths?: string[]) =>
+    modAction("Create symbolic links in Data", (commands) =>
+      commands.appCopyToDataAsSymbolicLink({ paths: paths ?? null }),
+    ),
+  );
+  ipcMain.on("cleanData", () => modAction("Clean Data", (commands) => commands.appCleanData({})));
+  ipcMain.on("cleanSymbolicLinksInData", () =>
+    modAction("Clean symbolic links in Data", (commands) => commands.appCleanSymbolicLinksInData({})),
+  );
   ipcMain.handle(
     "copyModsToNewCustomFolder",
-    async (event, data: { destinationPath: string; modPaths: string[]; overwrite: boolean }) => {
-      if (data.modPaths.length === 0) return { success: false, error: "No mods selected." };
-      const game = appData.currentGame;
-      const folderPaths = appData.gamesToGameFolderPaths[game];
-      const candidateFolder = { id: `custom-${randomUUID()}`, path: data.destinationPath };
-      const validationError = await createMainCommands().appValidateCustomModFolders({
-        game,
-        foldersJson: JSON.stringify([...(folderPaths.customModFolders || []), candidateFolder]),
-      });
-      if (validationError) return { success: false, error: validationError };
-
-      if (appData.currentGame !== game) return { success: false, error: "The current game changed." };
-
-      const failed: Array<{ path: string; error: string }> = [];
-      const sourceMods: Mod[] = [];
-      for (const modPath of data.modPaths) {
-        const mod = findListedPack(appData.allMods, modPath);
-        if (mod) {
-          sourceMods.push(mod);
-        } else {
-          failed.push({ path: modPath, error: "Mod is no longer in the current mod list." });
-        }
-      }
-      if (sourceMods.length === 0) return { success: false, error: "No mods could be copied.", failed };
-
-      const actions = modFileActionsNative.commands();
-      const modNames = sourceMods.map((mod) => nodePath.basename(mod.path));
-      const destinationStats = await actions.statKinds(
-        modNames.map((modName) => nodePath.join(data.destinationPath, modName)),
-      );
-      if (appData.currentGame !== game) return { success: false, error: "The current game changed." };
-      const conflicts = modNames.filter((_modName, index) => statExists(destinationStats[index]));
-      if (conflicts.length > 0 && !data.overwrite) {
-        return { success: false, requiresConfirmation: true, conflicts };
-      }
-
-      const copied: string[] = [];
-      for (const sourceMod of sourceMods) {
-        const modPath = sourceMod.path;
-        try {
-          const modName = nodePath.basename(modPath);
-          await actions.copy(modPath, nodePath.join(data.destinationPath, modName));
-          copied.push(modName);
-          if (sourceMod.imgPath && statExists((await actions.statKinds([sourceMod.imgPath]))[0])) {
-            const thumbnailExtension = nodePath.extname(sourceMod.imgPath).toLowerCase();
-            if (thumbnailExtension === ".png" || thumbnailExtension === ".jpg") {
-              const thumbnailName = `${nodePath.basename(modName, nodePath.extname(modName))}${thumbnailExtension}`;
-              try {
-                await actions.copy(sourceMod.imgPath, nodePath.join(data.destinationPath, thumbnailName));
-              } catch (error) {
-                failed.push({
-                  path: sourceMod.imgPath,
-                  error: error instanceof Error ? error.message : "Unknown thumbnail copy error",
-                });
-              }
-            }
-          }
-        } catch (error) {
-          failed.push({
-            path: modPath,
-            error: error instanceof Error ? error.message : "Unknown copy error",
-          });
-        }
-      }
-
-      if (copied.length === 0) return { success: false, error: "No mods could be copied.", failed };
-
-      // Rust adds the folder after Data and tells the window; the scan below then lists its mods.
-      const updatedFolderPaths = JSON.parse(
-        await createMainCommands().appAddCustomModFolder({ game, id: candidateFolder.id, path: candidateFolder.path }),
-      ) as GameFolderPaths;
-      await getAllMods();
-      return { success: true, copied, failed, folderPaths: updatedFolderPaths };
+    async (_event, data: { destinationPath: string; modPaths: string[]; overwrite: boolean }) => {
+      const answer: unknown = JSON.parse(await createMainCommands().appCopyModsToNewCustomFolder(data));
+      await syncAppStateMirror();
+      return answer;
     },
   );
   ipcMain.handle(
     "syncWorkshopModsToCustomFolder",
-    async (event, data: { customSourceId: string; enabledWorkshopModNames: string[] }) => {
-      const folderPaths = appData.gamesToGameFolderPaths[appData.currentGame];
-      const customFolder = (folderPaths.customModFolders || []).find((folder) => folder.id === data.customSourceId);
-      if (!customFolder) return { success: false, error: "Custom mod folder not found." };
-      const actions = modFileActionsNative.commands();
-      const [customFolderStat] = await actions.statKinds([customFolder.path]);
-      if (customFolderStat.kind === "file") return { success: false, error: "Custom mod folder is not a directory." };
-      if (customFolderStat.kind !== "directory") return { success: false, error: "Custom mod folder does not exist." };
-
-      const knownMods = await getMods(log);
-      const syncItems = getWorkshopModSyncItems(knownMods, customFolder.id, data.enabledWorkshopModNames);
-      const updated: string[] = [];
-      const added: string[] = [];
-      const failed: Array<{ path: string; error: string }> = [];
-
-      for (const { workshopMod, customMod } of syncItems) {
-        const destinationPackPath = customMod?.path || nodePath.join(customFolder.path, workshopMod.name);
-        try {
-          await actions.copy(workshopMod.path, destinationPackPath);
-          (customMod ? updated : added).push(workshopMod.name);
-
-          if (workshopMod.imgPath && statExists((await actions.statKinds([workshopMod.imgPath]))[0])) {
-            const thumbnailExtension = nodePath.extname(workshopMod.imgPath).toLowerCase();
-            if (thumbnailExtension === ".png" || thumbnailExtension === ".jpg") {
-              const thumbnailName = `${nodePath.basename(
-                destinationPackPath,
-                nodePath.extname(destinationPackPath),
-              )}${thumbnailExtension}`;
-              try {
-                await actions.copy(
-                  workshopMod.imgPath,
-                  nodePath.join(nodePath.dirname(destinationPackPath), thumbnailName),
-                );
-              } catch (error) {
-                failed.push({
-                  path: workshopMod.imgPath,
-                  error: error instanceof Error ? error.message : "Unknown thumbnail copy error",
-                });
-              }
-            }
-          }
-        } catch (error) {
-          failed.push({
-            path: workshopMod.path,
-            error: error instanceof Error ? error.message : "Unknown copy error",
-          });
-        }
-      }
-
-      if (updated.length > 0 || added.length > 0) await getAllMods();
-      return { success: true, updated, added, failed };
+    async (_event, data: { customSourceId: string; enabledWorkshopModNames: string[] }) => {
+      const answer: unknown = JSON.parse(await createMainCommands().appSyncWorkshopModsToCustomFolder(data));
+      await syncAppStateMirror();
+      return answer;
     },
   );
-  ipcMain.on("copyToDataAsSymbolicLink", async (event, modPathsToCopy?: string[]) => {
-    try {
-      console.log("copyToDataAsSymbolicLink modPathsToCopy:", modPathsToCopy);
-      const mods = await getMods(log);
-      let withoutDataMods = mods.filter((mod) => !mod.isInData);
-      if (modPathsToCopy) {
-        withoutDataMods = withoutDataMods.filter((mod) =>
-          modPathsToCopy.some((modPathToCopy) => modPathToCopy == mod.path),
-        );
-      }
-      const gamePath = appData.gamesToGameFolderPaths[appData.currentGame].gamePath;
-      if (!gamePath) return;
-      const actions = modFileActionsNative.commands();
-      const results = await Promise.allSettled(
-        withoutDataMods.map(async (mod) => {
-          const destinationPath = nodePath.join(gamePath, "data", mod.name);
-          mainWindow?.webContents.send(
-            "handleLog",
-            `CREATING SYMLINK of ${mod.path} to ${gamePath}\\data\\${mod.name}`,
-          );
-          await actions.symlink(mod.path, destinationPath);
-          return destinationPath;
-        }),
-      );
-      const pathsOfNewSymLinks: string[] = [];
-      const failures: unknown[] = [];
-      for (const result of results) {
-        if (result.status === "fulfilled") pathsOfNewSymLinks.push(result.value);
-        else failures.push(result.reason);
-      }
-      reportFileOperationFailures("Create symbolic links in Data", failures);
-      // Should be tracked automatically by the data watcher, but chokidar can choke on symlinks here.
-      await Promise.all(pathsOfNewSymLinks.map((path) => createMainCommands().appPackFound({ path })));
-    } catch (error) {
-      reportFileOperationFailures("Create symbolic links in Data", [error]);
-    }
-  });
-  ipcMain.on("cleanData", async () => {
-    try {
-      const mods = await getMods(log);
-      mods.forEach((mod) => {
-        if (mod.isInData) mainWindow?.webContents.send("handleLog", `is in data ${mod.name}`);
-      });
-      const modsInBothPlaces = mods.filter(
-        (mod) =>
-          mod.isInData &&
-          !mod.isInModding &&
-          mods.find((modSecond) => !modSecond.isInData && !modSecond.isInData && modSecond.name === mod.name),
-      );
-      const results = await Promise.allSettled(
-        modsInBothPlaces.map(async (mod) => {
-          mainWindow?.webContents.send("handleLog", `DELETING ${mod.path}`);
-          const outcome = await removeDataEntry(mod.path, currentDeleteRoots(), false);
-          if (!outcome.ok) throw new Error(`${mod.name}: ${outcome.reason}`);
-        }),
-      );
-      reportFileOperationFailures(
-        "Clean Data",
-        results.filter((result) => result.status === "rejected").map((result) => result.reason),
-      );
-    } catch (error) {
-      reportFileOperationFailures("Clean Data", [error]);
-    }
-    // Clear whmm_overwrites directory
-    try {
-      const gamePath = appData.gamesToGameFolderPaths[appData.currentGame]?.gamePath;
-      if (gamePath) {
-        const overwritesDirPath = nodePath.join(gamePath, "whmm_overwrites");
-        if (fsExtra.existsSync(overwritesDirPath)) {
-          console.log(`DELETING whmm_overwrites directory: ${overwritesDirPath}`);
-          await removeHelperFolder(overwritesDirPath);
-          console.log("Successfully cleared whmm_overwrites");
-        }
-      }
-    } catch (error) {
-      console.log(`Error clearing whmm_overwrites: ${error instanceof Error ? error.message : "Unknown error"}`);
-    }
-    // getAllMods();
-  });
-  ipcMain.on("cleanSymbolicLinksInData", async () => {
-    try {
-      const mods = await getMods(log);
-      const symLinksToDelete = mods.filter((mod) => mod.isInData && mod.isSymbolicLink);
-      console.log("symLinksToDelete", symLinksToDelete);
-      const results = await Promise.allSettled(
-        symLinksToDelete.map(async (mod) => {
-          mainWindow?.webContents.send("handleLog", `DELETING SYMLINK ${mod.path}`);
-          const outcome = await removeDataEntry(mod.path, currentDeleteRoots(), true);
-          if (!outcome.ok) throw new Error(`${mod.name}: ${outcome.reason}`);
-          return mod.path;
-        }),
-      );
-      const deletedSymLinkPaths: string[] = [];
-      const failures: unknown[] = [];
-      for (const result of results) {
-        if (result.status === "fulfilled") deletedSymLinkPaths.push(result.value);
-        else failures.push(result.reason);
-      }
-      reportFileOperationFailures("Clean symbolic links in Data", failures);
-      // Should be tracked automatically by the data watcher, but chokidar can choke on symlinks here.
-      await Promise.all(deletedSymLinkPaths.map((path) => createMainCommands().appPackDeleted({ path })));
-    } catch (error) {
-      reportFileOperationFailures("Clean symbolic links in Data", [error]);
-    }
-  });
   ipcMain.on("saveConfig", (event, payload: ConfigSavePayload) => {
     const { config } = payload;
 
@@ -3776,25 +3544,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.on("putPathInClipboard", async (event, path: string) => {
     await clipboard.writeText(path).catch((error) => console.error("Failed to copy path:", error));
   });
-  ipcMain.on("copyModToData", async (event, path: string) => {
-    const dataFolder = appData.gamesToGameFolderPaths[appData.currentGame].dataFolder;
-    if (!dataFolder) return;
-    // The pack comes from main's own list, not from the renderer's path.
-    const listedMod = findListedPack(appData.allMods, path);
-    if (!listedMod) {
-      reportRefusedDelete(
-        "Copy to Data",
-        nodePath.basename(String(path ?? "")),
-        "the mod is not in the current mod list",
-      );
-      return;
-    }
-    try {
-      await modFileActionsNative.commands().copy(listedMod.path, nodePath.join(dataFolder, listedMod.name));
-    } catch (error) {
-      reportFileOperationFailures("Copy to Data", [error]);
-    }
-  });
+  ipcMain.on("copyModToData", (_event, path: string) =>
+    modAction("Copy to Data", (commands) => commands.appCopyModToData({ path: String(path ?? "") })),
+  );
   ipcMain.removeHandler("compareModsByteForByte");
   ipcMain.handle(
     "compareModsByteForByte",
@@ -4015,40 +3767,13 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
   ipcMain.on("updateMod", async (event, mod: Mod, contentMod: Mod) => {
     void updateMod(mod, contentMod.workshopId, contentMod.tags);
   });
-  ipcMain.on("fakeUpdatePack", async (event, mod: Mod) => {
-    try {
-      const listedMod = findListedPack(appData.allMods, mod?.path);
-      if (!listedMod) {
-        reportRefusedDelete("Fake update", String(mod?.name ?? ""), "the mod is not in the current mod list");
-        return;
-      }
-      await fakeUpdateModPack(listedMod);
-    } catch (e) {
-      console.log(e);
-    }
-  });
-  ipcMain.on("makePackBackup", async (event, mod: Mod) => {
-    try {
-      const listedMod = findListedPack(appData.allMods, mod?.path);
-      if (!listedMod) {
-        reportRefusedDelete("Make backup", String(mod?.name ?? ""), "the mod is not in the current mod list");
-        return;
-      }
-      const uploadFolderPath = nodePath.join(nodePath.dirname(listedMod.path), "whmm_backups");
-      const backupFilePath = nodePath.join(
-        uploadFolderPath,
-        nodePath.parse(listedMod.name).name +
-          "-" +
-          format(new Date(), "dd-MM-yyyy-HH-mm") +
-          nodePath.parse(listedMod.name).ext,
-      );
-      const actions = modFileActionsNative.commands();
-      await actions.createDirectory(uploadFolderPath);
-      await actions.copy(listedMod.path, backupFilePath);
-    } catch (e) {
-      console.log(e);
-    }
-  });
+  const listedPackArgs = (mod: Mod) => ({ path: String(mod?.path ?? ""), name: String(mod?.name ?? "") });
+  ipcMain.on("fakeUpdatePack", (_event, mod: Mod) =>
+    modAction("Fake update", (commands) => commands.appFakeUpdatePack(listedPackArgs(mod))),
+  );
+  ipcMain.on("makePackBackup", (_event, mod: Mod) =>
+    modAction("Make backup", (commands) => commands.appMakePackBackup(listedPackArgs(mod))),
+  );
   ipcMain.on(
     "importSteamCollection",
     async (
@@ -4089,18 +3814,9 @@ export const registerIpcMainListeners = (mainWindow: Electron.CrossProcessExport
       console.log(e);
     }
   });
-  ipcMain.on("deletePack", async (event, mod: Mod) => {
-    try {
-      const listed = findListedPack(appData.allMods, mod?.path);
-      reportFailedDelete(
-        "Delete Mod",
-        await removeUserPack(listed, currentDeleteRoots()),
-        nodePath.basename(String(mod?.path ?? "")),
-      );
-    } catch (e) {
-      console.log(e);
-    }
-  });
+  ipcMain.on("deletePack", (_event, mod: Mod) =>
+    modAction("Delete Mod", (commands) => commands.appDeletePack({ path: String(mod?.path ?? "") })),
+  );
   ipcMain.on("forceDownloadMods", async (event, modIds: string[]) => {
     try {
       waitForModDownloads(modIds);

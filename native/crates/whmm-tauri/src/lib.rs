@@ -151,6 +151,16 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_workshop_repair,
             commands::app_workshop_cancel_repair,
             commands::app_workshop_publish,
+            commands::app_copy_to_data,
+            commands::app_copy_to_data_as_symbolic_link,
+            commands::app_copy_mod_to_data,
+            commands::app_clean_data,
+            commands::app_clean_symbolic_links_in_data,
+            commands::app_delete_pack,
+            commands::app_fake_update_pack,
+            commands::app_make_pack_backup,
+            commands::app_copy_mods_to_new_custom_folder,
+            commands::app_sync_workshop_mods_to_custom_folder,
             commands::app_steam_collection_lookup,
             commands::app_run_desktop_search,
             commands::app_cancel_desktop_search,
@@ -592,6 +602,19 @@ mod tests {
             assert_eq!(allowed_origin(path, origin), None, "{origin:?}");
         }
         assert_eq!(allowed_origin("/icon/1/a.png", Some("https://example.com")), Some("*"));
+    }
+
+    /// The commands that change mod files are for the main window only.
+    #[test]
+    fn mod_action_commands_are_allowed_to_the_main_window_only() {
+        let manifest = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        let read = |name: &str| std::fs::read_to_string(manifest.join("capabilities").join(name)).unwrap();
+        let own: serde_json::Value = serde_json::from_str(&read("mod-actions.json")).unwrap();
+        assert_eq!(own["windows"], serde_json::json!(["main"]));
+        let shared = read("main.json");
+        for permission in own["permissions"].as_array().unwrap() {
+            assert!(!shared.contains(permission.as_str().unwrap()), "{permission} is for the main window only");
+        }
     }
 
     /// The asset host commands are for the main window only.

@@ -182,6 +182,111 @@ pub struct AppPathArgs {
     pub path: String,
 }
 
+// ---- The file actions on mods (T9e) ----------------------------------------------------------------------------
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppModPathsArgs {
+    /// `None`: every listed mod outside data.
+    pub paths: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppListedPackArgs {
+    pub path: String,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppCopyToCustomFolderArgs {
+    pub destination_path: String,
+    pub mod_paths: Vec<String>,
+    pub overwrite: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppSyncCustomFolderArgs {
+    pub custom_source_id: String,
+    pub enabled_workshop_mod_names: Vec<String>,
+}
+
+#[specta::specta]
+pub async fn app_copy_to_data(ctx: CommandContext, args: AppModPathsArgs) -> Result<(), CommandError> {
+    ctx.backend().app().copy_to_data(args.paths).await;
+    Ok(())
+}
+
+#[specta::specta]
+pub async fn app_copy_to_data_as_symbolic_link(ctx: CommandContext, args: AppModPathsArgs) -> Result<(), CommandError> {
+    ctx.backend().app().copy_to_data_as_symbolic_link(args.paths).await;
+    Ok(())
+}
+
+#[specta::specta]
+pub async fn app_copy_mod_to_data(ctx: CommandContext, args: AppPathArgs) -> Result<(), CommandError> {
+    ctx.backend().app().copy_mod_to_data(args.path).await;
+    Ok(())
+}
+
+#[specta::specta]
+pub async fn app_clean_data(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+    ctx.backend().app().clean_data().await;
+    Ok(())
+}
+
+#[specta::specta]
+pub async fn app_clean_symbolic_links_in_data(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+    ctx.backend().app().clean_symbolic_links_in_data().await;
+    Ok(())
+}
+
+#[specta::specta]
+pub async fn app_delete_pack(ctx: CommandContext, args: AppPathArgs) -> Result<(), CommandError> {
+    ctx.backend().app().delete_pack(args.path).await;
+    Ok(())
+}
+
+#[specta::specta]
+pub async fn app_fake_update_pack(ctx: CommandContext, args: AppListedPackArgs) -> Result<(), CommandError> {
+    ctx.backend().app().back_up_pack(args.path, args.name, true).await;
+    Ok(())
+}
+
+#[specta::specta]
+pub async fn app_make_pack_backup(ctx: CommandContext, args: AppListedPackArgs) -> Result<(), CommandError> {
+    ctx.backend().app().back_up_pack(args.path, args.name, false).await;
+    Ok(())
+}
+
+/// The reply of `copyModsToNewCustomFolder`, JSON.
+#[specta::specta]
+pub async fn app_copy_mods_to_new_custom_folder(
+    ctx: CommandContext,
+    args: AppCopyToCustomFolderArgs,
+) -> Result<String, CommandError> {
+    Ok(ctx
+        .backend()
+        .app()
+        .copy_mods_to_new_custom_folder(args.destination_path, args.mod_paths, args.overwrite)
+        .await)
+}
+
+/// The reply of `syncWorkshopModsToCustomFolder`, JSON.
+#[specta::specta]
+pub async fn app_sync_workshop_mods_to_custom_folder(
+    ctx: CommandContext,
+    args: AppSyncCustomFolderArgs,
+) -> Result<String, CommandError> {
+    Ok(ctx
+        .backend()
+        .app()
+        .sync_workshop_mods_to_custom_folder(args.custom_source_id, args.enabled_workshop_mod_names)
+        .await)
+}
+
 /// `getAllMods`: scans the current game; returns once the newest scan has finished.
 #[specta::specta]
 pub async fn app_scan_mods(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
@@ -1162,6 +1267,16 @@ pub fn commands() -> Vec<Command> {
         app_scan_mods,
         app_list_mods,
         app_build_mod,
+        app_copy_to_data,
+        app_copy_to_data_as_symbolic_link,
+        app_copy_mod_to_data,
+        app_clean_data,
+        app_clean_symbolic_links_in_data,
+        app_delete_pack,
+        app_fake_update_pack,
+        app_make_pack_backup,
+        app_copy_mods_to_new_custom_folder,
+        app_sync_workshop_mods_to_custom_folder,
         app_pack_found,
         app_pack_deleted,
         app_close_watchers,

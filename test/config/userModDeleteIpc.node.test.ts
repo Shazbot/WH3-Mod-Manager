@@ -3,7 +3,9 @@ import * as fsSync from "node:fs";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { getNativeBinding } from "../../src/native/loader";
+import { bootRustAppState } from "../helpers/rustAppState";
 import { asWritable } from "../helpers/writableAppData";
 
 type Listener = (...args: unknown[]) => unknown;
@@ -67,12 +69,6 @@ vi.mock("../../src/steamWorker", () => ({
   },
   terminateSteamWorker: () => undefined,
 }));
-let scannedMods: Mod[] = [];
-vi.mock("../../src/modFunctions", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../src/modFunctions")>()),
-  getMods: async () => scannedMods,
-  getFolderPaths: async () => undefined,
-}));
 vi.mock("../../src/openDialog", () => ({
   showOpenDialog: async () => ({ canceled: false, filePaths: [] }),
 }));
@@ -96,7 +92,6 @@ afterEach(async () => {
   ipc.main.clear();
   ipc.sent.length = 0;
   ipc.forks.length = 0;
-  scannedMods = [];
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.resetModules();
@@ -178,21 +173,45 @@ const boot = async () => {
   const send = (name: string, ...args: unknown[]) => {
     ipc.sent.push([name, ...structuredClone(args)] as [string, ...unknown[]]);
   };
-  registerIpcMainListeners(
-    {
-      webContents: { send, isDestroyed: () => false },
-      isDestroyed: () => false,
-      setTitle: vi.fn(),
-      once: vi.fn(),
-    } as never,
-    false,
-  );
+  const mainWindow = {
+    webContents: { send, isDestroyed: () => false },
+    isDestroyed: () => false,
+    setTitle: vi.fn(),
+    once: vi.fn(),
+  };
+  await bootRustAppState({
+    userDataDir: path.join(ipc.root, "userData"),
+    mainWindow,
+    fields: {
+      currentGame: "wh3",
+      compressModsOnUpload: false,
+      gamesToGameFolderPaths: structuredClone(appData.gamesToGameFolderPaths),
+      hasReadConfig: true,
+    },
+  });
+  registerIpcMainListeners(mainWindow as never, false);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  ipc.sent.length = 0;
+  const { createMainCommands } = await import("../../src/backend/main");
+  /** Main's own mod list, in `appData` and in the Rust state. */
+  const listMods = async (mods: Mod[]) => {
+    await createMainCommands().appTestBoot({
+      userDataDir: path.join(ipc.root, "userData"),
+      fieldsJson: JSON.stringify({ allMods: mods }),
+    });
+    asWritable(appData).allMods = mods;
+  };
   const call = (name: string, ...args: unknown[]) => ipc.main.get(name)!({}, ...args);
   const toasts = () => ipc.sent.filter(([name]) => name === "addToast");
-  return { appData, folders, custom, call, toasts };
+  return { appData, folders, custom, call, toasts, listMods };
 };
 const forksOf = (verb: string) => ipc.forks.filter((entry) => entry.args[1] === verb);
 const settle = (ms = 400) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// The app state and the mod listing are Rust: without the addon there is nothing to test.
+beforeEach((context) => {
+  if (!getNativeBinding()) context.skip();
+});
 
 it("deletePack removes a listed pack in data or modding, and nothing else", async () => {
   const app = await boot();
@@ -204,7 +223,7 @@ it("deletePack removes a listed pack in data or modding, and nothing else", asyn
   const ws = await write(path.join(app.folders.wh3.contentFolder, "123", "w.pack"));
   const unlisted = await write(path.join(dataFolder, "unlisted.pack"));
   const template = await toMod(a);
-  asWritable(app.appData).allMods = [template, await toMod(b), await toMod(custom), await workshop(ws, "123")];
+  await app.listMods([template, await toMod(b), await toMod(custom), await workshop(ws, "123")]);
   const targets = [a, b, custom, ws, unlisted, dataFolder, app.folders.wh3.gamePath];
   // Every target is checked to be inside the temp folder before any delete runs (the drive root is covered by the helper test).
   guard(...targets);
@@ -225,7 +244,7 @@ it("deletePack removes a listed pack in data or modding, and nothing else", asyn
 it("deletePack uses main's list: a pack from the previous game is refused after a switch", async () => {
   const app = await boot();
   const romePack = await write(path.join(app.folders.rome2.dataFolder, "r.pack"));
-  asWritable(app.appData).allMods = [await toMod(romePack)];
+  await app.listMods([await toMod(romePack)]);
   guard(romePack);
   await app.call("deletePack", await toMod(romePack));
   expect(await exists(romePack)).toBe(true);
@@ -237,7 +256,7 @@ it("deletePack refuses a folder named x.pack and a pack that changed since it wa
   const inner = await write(path.join(folderPack, "inner.txt"));
   const replaced = await write(path.join(app.folders.wh3.dataFolder, "r.pack"), "old");
   const listedReplaced = await toMod(replaced);
-  asWritable(app.appData).allMods = [await toMod(folderPack), listedReplaced];
+  await app.listMods([await toMod(folderPack), listedReplaced]);
   await fs.writeFile(replaced, "a much longer replacement");
   guard(folderPack, replaced);
   await app.call("deletePack", await toMod(folderPack));
@@ -336,9 +355,6 @@ it("cleanData and cleanSymbolicLinksInData delete only files or links directly i
     if ((error as NodeJS.ErrnoException).code !== "EPERM") throw error;
     linked = false;
   }
-  const dupMod = await toMod(dup);
-  scannedMods = [dupMod, await workshop(ws, "5"), { ...dupMod, path: outside }];
-  if (linked) scannedMods.push(await toMod(link, { isSymbolicLink: true }));
   guard(dup, ws, overwrites, target, outside);
   await app.call("cleanData");
   await vi.waitFor(async () => expect(await exists(dup)).toBe(false));

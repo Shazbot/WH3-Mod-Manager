@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-copy-mods-to-new-custom-folder"
+description = "Enables the app_copy_mods_to_new_custom_folder command without any pre-configured scope."
+commands.allow = ["app_copy_mods_to_new_custom_folder"]
+
+[[permission]]
+identifier = "deny-app-copy-mods-to-new-custom-folder"
+description = "Denies the app_copy_mods_to_new_custom_folder command without any pre-configured scope."
+commands.deny = ["app_copy_mods_to_new_custom_folder"]

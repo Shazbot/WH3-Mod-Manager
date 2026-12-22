@@ -334,6 +334,16 @@ pub(crate) fn parent_folder_name(mod_path: &str) -> String {
     to_text(&basename(&dirname(&units(mod_path))))
 }
 
+/// `normalizePathForCompare`; `None` for a path that is not absolute.
+pub(crate) fn compare_key(path: &str) -> Option<Vec<u16>> {
+    norm(&units(path)).ok()
+}
+
+/// `path.basename` of a path text.
+pub(crate) fn base_name(path: &str) -> String {
+    to_text(&basename(&units(path)))
+}
+
 fn all_ascii_digits(name: &[u16]) -> bool {
     !name.is_empty() && name.iter().all(|&unit| (b'0' as u16..=b'9' as u16).contains(&unit))
 }
@@ -546,7 +556,7 @@ fn ends_with_pack(path: &[u16]) -> bool {
     js_lower(path).ends_with(&units(".pack"))
 }
 
-fn remove_user_pack(args: &RemoveUserPackArgs) -> io::Result<ModFilesResult> {
+pub(crate) fn remove_user_pack(args: &RemoveUserPackArgs) -> io::Result<ModFilesResult> {
     if args.path_units.is_empty() {
         return refused("the mod is not in the current mod list");
     }
@@ -587,7 +597,7 @@ fn remove_user_pack(args: &RemoveUserPackArgs) -> io::Result<ModFilesResult> {
     Ok(ModFilesResult::Removed)
 }
 
-fn remove_data_entry(args: &RemoveDataEntryArgs) -> io::Result<ModFilesResult> {
+pub(crate) fn remove_data_entry(args: &RemoveDataEntryArgs) -> io::Result<ModFilesResult> {
     let roots = Roots::new(&args.roots)?;
     let (Some(data), modding) = (&roots.data, &roots.modding) else {
         return refused("no data folder is configured");
@@ -651,7 +661,7 @@ pub(crate) fn remove_workshop_folder(args: &RemoveWorkshopFolderArgs) -> io::Res
 }
 
 /// A fixed helper folder (or a link of that name) main built itself. A missing entry and a plain file are left alone.
-fn remove_helper_folder(args: &RemoveFolderArgs) -> io::Result<ModFilesResult> {
+pub(crate) fn remove_helper_folder(args: &RemoveFolderArgs) -> io::Result<ModFilesResult> {
     if args.path_units.is_empty() {
         return Ok(ModFilesResult::Removed);
     }

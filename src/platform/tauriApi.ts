@@ -117,6 +117,8 @@ export const WINDOW_CHANNEL_MEMBERS = {
   setIsFeaturesForModdersEnabled: "setIsFeaturesForModdersEnabled",
   setModdersPrefix: "setModdersPrefix",
   setRecentPackPaths: "setRecentPackPaths",
+  setCurrentGameNaive: "setCurrentGameNaive",
+  setDBNameToDBVersions: "setDBNameToDBVersions",
   savesPopulated: "savesPopulated",
   packsInSave: "packsInSave",
   setCustomizableMods: "setCustomizableMods",
@@ -192,6 +194,16 @@ export interface TauriAppCommands extends Pick<
   | "appWorkshopRepair"
   | "appWorkshopCancelRepair"
   | "appWorkshopPublish"
+  | "appCopyToData"
+  | "appCopyToDataAsSymbolicLink"
+  | "appCopyModToData"
+  | "appCleanData"
+  | "appCleanSymbolicLinksInData"
+  | "appDeletePack"
+  | "appFakeUpdatePack"
+  | "appMakePackBackup"
+  | "appCopyModsToNewCustomFolder"
+  | "appSyncWorkshopModsToCustomFolder"
   | "appSteamCollectionLookup"
   | "appCheckCompatibility"
   | "appRunDesktopSearch"
@@ -370,12 +382,14 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     api[name] = placeholder(name, kind);
   }
 
+  // These callbacks take several arguments, which arrive as one array.
+  const spreadMembers = new Set(["setUnsavedPacksData", "setDeletedPackFilePaths", "setDBNameToDBVersions"]);
   const channelMembers: Record<string, unknown> = {};
   for (const [member, channel] of Object.entries(WINDOW_CHANNEL_MEMBERS)) {
     channelMembers[member] = (callback: (event: never, ...payload: unknown[]) => void) => {
       const localListeners = localWindowListeners.get(channel) ?? new Set<(payload: unknown) => void>();
       localListeners.add((payload) => {
-        if ((member === "setUnsavedPacksData" || member === "setDeletedPackFilePaths") && Array.isArray(payload)) callback(placeholderIpcEvent, ...payload);
+        if (spreadMembers.has(member) && Array.isArray(payload)) callback(placeholderIpcEvent, ...payload);
         else callback(placeholderIpcEvent, payload);
       });
       localWindowListeners.set(channel, localListeners);
@@ -385,9 +399,9 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
         localStagingListeners.set(channel, listeners);
       }
       if (deps.listenChannel) deps.listenChannel(channel, (payload) => {
-        if ((member === "setUnsavedPacksData" || member === "setDeletedPackFilePaths") && Array.isArray(payload)) {
+        if (spreadMembers.has(member) && Array.isArray(payload)) {
           const [packPath, files] = payload;
-          if (typeof packPath === "string" && Array.isArray(files)) {
+          if (member !== "setDBNameToDBVersions" && typeof packPath === "string" && Array.isArray(files)) {
             if (member === "setUnsavedPacksData") {
               if (files.length) unsavedFilesByPack.set(packPath, files);
               else unsavedFilesByPack.delete(packPath);
@@ -748,7 +762,36 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
         return result;
       } catch (error) { return { success: false, error: String(error) }; }
     }),
-    viewerIsReady: send("viewerIsReady", (commands) => commands.appViewerReady()),
+    viewerIsReady: send("viewerIsReady", async (commands) => {
+      // The schema and the game follow as events; the listeners must be there first.
+      await deps.listenersReady?.();
+      return commands.appViewerReady();
+    }),
+    copyToData: send("copyToData", (commands, paths?: string[]) => commands.appCopyToData(paths ?? null)),
+    copyToDataAsSymbolicLink: send("copyToDataAsSymbolicLink", (commands, paths?: string[]) =>
+      commands.appCopyToDataAsSymbolicLink(paths ?? null),
+    ),
+    copyModToData: send("copyModToData", (commands, path: string) => commands.appCopyModToData(path)),
+    cleanData: send("cleanData", (commands) => commands.appCleanData()),
+    cleanSymbolicLinksInData: send("cleanSymbolicLinksInData", (commands) => commands.appCleanSymbolicLinksInData()),
+    deletePack: send("deletePack", (commands, mod: Mod) => commands.appDeletePack(mod.path)),
+    fakeUpdatePack: send("fakeUpdatePack", (commands, mod: Mod) => commands.appFakeUpdatePack(mod.path, mod.name)),
+    makePackBackup: send("makePackBackup", (commands, mod: Mod) => commands.appMakePackBackup(mod.path, mod.name)),
+    copyModsToNewCustomFolder: invoke(
+      "copyModsToNewCustomFolder",
+      async (commands, data: Parameters<WhmmApi["copyModsToNewCustomFolder"]>[0]) =>
+        (await commands.appCopyModsToNewCustomFolder(data.destinationPath, data.modPaths, data.overwrite)) as Awaited<
+          ReturnType<WhmmApi["copyModsToNewCustomFolder"]>
+        >,
+    ),
+    syncWorkshopModsToCustomFolder: invoke(
+      "syncWorkshopModsToCustomFolder",
+      async (commands, data: Parameters<WhmmApi["syncWorkshopModsToCustomFolder"]>[0]) =>
+        (await commands.appSyncWorkshopModsToCustomFolder(
+          data.customSourceId,
+          data.enabledWorkshopModNames,
+        )) as Awaited<ReturnType<WhmmApi["syncWorkshopModsToCustomFolder"]>>,
+    ),
     requestOpenModInViewer: send("requestOpenModInViewer", (commands, path: string) => commands.appRequestOpenViewer(path)),
     viewerClosedPack: send("viewerClosedPack", (commands, path: string) => commands.appViewerClosePack(path)),
     setViewerActivePack: send("setViewerActivePack", (commands, path: string) => commands.appViewerOpenPack(path)),

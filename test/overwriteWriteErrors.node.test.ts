@@ -3,7 +3,7 @@ import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { addFakeUpdate, prepareLaunchOverwritePacks, readPack, writeCopyPack } from "../src/packFileSerializer";
+import { prepareLaunchOverwritePacks, readPack, writeCopyPack } from "../src/packFileSerializer";
 import {
   createEnvironment,
   dbBytes,
@@ -90,13 +90,6 @@ describe("writeCopyPack failures", () => {
     await expect(writeCopyPack(mods[0].path, target, [])).rejects.toThrow();
     expect(await readdir(target)).toEqual(["keep.txt"]);
     await expect(writeCopyPack(mods[0].path, path.join(target, "no", "out.pack"), [])).rejects.toThrow();
-  });
-
-  it("makes addFakeUpdate reject without leaving a file", async () => {
-    const { mods } = await setup();
-    const target = path.join(environment!.directory, "missing-dir", "fake.pack");
-    await expect(addFakeUpdate(mods[0].path, target)).rejects.toThrow();
-    expect(existsSync(target)).toBe(false);
   });
 });
 

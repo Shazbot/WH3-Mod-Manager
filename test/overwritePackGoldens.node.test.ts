@@ -9,7 +9,7 @@ import appData from "../src/appData";
 import { writeRawPack } from "../src/packCore";
 import type { PackGame } from "../src/packCore";
 import { getNativeBinding } from "../src/native/loader";
-import { addFakeUpdate, copyPackNative, createOverwritePack, readPack, writeCopyPack } from "../src/packFileSerializer";
+import { copyPackNative, createOverwritePack, readPack, writeCopyPack } from "../src/packFileSerializer";
 import { DBNameToDBVersions } from "../src/schema";
 import { field } from "./helpers/partialFlowFixtures";
 import { writableAppData } from "./helpers/writableAppData";
@@ -22,7 +22,7 @@ vi.mock("electron-is-dev", () => ({
 }));
 
 /**
- * Byte goldens of the fixed TypeScript `createOverwritePack`, `writeCopyPack` and `addFakeUpdate` (the launch's data
+ * Byte goldens of the fixed TypeScript `createOverwritePack`, `writeCopyPack` and the fake update copy (the launch's data
  * overwrite packs and the fake-update copy). The Rust port must produce these bytes. Inputs are synthetic.
  * Regenerate only on purpose: WHMM_WRITE_OVERWRITE_PACK_GOLDENS=1.
  */
@@ -407,8 +407,9 @@ const render = async (input: CaseInput): Promise<Buffer | undefined> => {
         sourceMod,
       );
     } else {
-      vi.spyOn(Math, "random").mockReturnValue(0.5);
-      await addFakeUpdate(source, output);
+      // The copy a fake update makes (`app/mod_actions.rs`): the pack plus a 100 byte marker.
+      const marker = textEntry({ name: "whmm_update.txt", text: "8".repeat(100) });
+      await writeCopyPack(source, output, [marker] as never);
     }
     if (!existsSync(output)) return undefined;
     // Every golden reads back: same names, hashes and dependencies, and every entry the case leaves alone is unchanged.

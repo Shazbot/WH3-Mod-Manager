@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-copy-mod-to-data"
+description = "Enables the app_copy_mod_to_data command without any pre-configured scope."
+commands.allow = ["app_copy_mod_to_data"]
+
+[[permission]]
+identifier = "deny-app-copy-mod-to-data"
+description = "Denies the app_copy_mod_to_data command without any pre-configured scope."
+commands.deny = ["app_copy_mod_to_data"]

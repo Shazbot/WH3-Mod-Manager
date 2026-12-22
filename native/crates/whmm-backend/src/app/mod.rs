@@ -26,6 +26,7 @@ mod launch_i18n;
 pub(crate) mod launch_resources;
 mod load_order_rules;
 pub mod log;
+mod mod_actions;
 mod manual_flow;
 mod map;
 pub(crate) mod mods;
@@ -449,6 +450,44 @@ impl AppApi<'_> {
         let state = self.state();
         let scope = state.capture_scope();
         state.pack_found(path, false, &scope).await;
+    }
+
+    // ---- The file actions on mods (T9e, `mod_actions.rs`) -------------------------------------------------------
+
+    pub async fn copy_to_data(&self, paths: Option<Vec<String>>) {
+        self.state().copy_to_data(paths).await;
+    }
+
+    pub async fn copy_to_data_as_symbolic_link(&self, paths: Option<Vec<String>>) {
+        self.state().copy_to_data_as_symbolic_link(paths).await;
+    }
+
+    pub async fn copy_mod_to_data(&self, path: String) {
+        self.state().copy_mod_to_data(path).await;
+    }
+
+    pub async fn clean_data(&self) {
+        self.state().clean_data().await;
+    }
+
+    pub async fn clean_symbolic_links_in_data(&self) {
+        self.state().clean_symbolic_links_in_data().await;
+    }
+
+    pub async fn delete_pack(&self, path: String) {
+        self.state().delete_pack(path).await;
+    }
+
+    pub async fn back_up_pack(&self, path: String, name: String, fake_update: bool) {
+        self.state().back_up_pack(path, name, fake_update).await;
+    }
+
+    pub async fn copy_mods_to_new_custom_folder(&self, destination: String, mod_paths: Vec<String>, overwrite: bool) -> String {
+        self.state().copy_mods_to_new_custom_folder(destination, mod_paths, overwrite).await.to_json_string()
+    }
+
+    pub async fn sync_workshop_mods_to_custom_folder(&self, source_id: String, enabled: Vec<String>) -> String {
+        self.state().sync_workshop_mods_to_custom_folder(source_id, enabled).await.to_json_string()
     }
 
     /// `onPackDeleted` for a pack the app itself removed (a link in the data folder).

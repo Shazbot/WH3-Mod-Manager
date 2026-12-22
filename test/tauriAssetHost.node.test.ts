@@ -165,19 +165,6 @@ describe("tauri asset host members", () => {
         // The updater.
         "downloadAndInstallUpdate",
         "getUpdateData",
-        // Not ported by any step so far.
-        "cleanData",
-        "cleanSymbolicLinksInData",
-        "copyModToData",
-        "copyModsToNewCustomFolder",
-        "copyToData",
-        "copyToDataAsSymbolicLink",
-        "deletePack",
-        "fakeUpdatePack",
-        "makePackBackup",
-        "setCurrentGameNaive",
-        "setDBNameToDBVersions",
-        "syncWorkshopModsToCustomFolder",
       ].sort(),
     );
   });

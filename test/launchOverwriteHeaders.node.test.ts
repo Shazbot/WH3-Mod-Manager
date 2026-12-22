@@ -7,10 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getNativeBinding } from "../src/native/loader";
 import { writeRawPack } from "../src/packCore";
 import {
-  addFakeUpdate,
   copyPackNative,
   createOverwritePack,
-  fakeUpdateModPack,
   findUnreadableOverwriteTarget,
   readPackedFileBuffersFromIndex,
   readPack,
@@ -246,103 +244,5 @@ describe("a rebuilt table without a header", () => {
     const message = findUnreadableOverwriteTarget(pack as any, [remove(TARGET, "o1")]);
     expect(message).toContain(`'${TARGET}'`);
     expect(message).toContain("its header was not read");
-  });
-});
-
-describe("addFakeUpdate", () => {
-  // With the addon on, no write may reach the Node writer.
-  let nodeWrites: ReturnType<typeof vi.spyOn>;
-  beforeEach(() => {
-    nodeWrites = vi.spyOn(copyPackNative, "writeNode");
-  });
-  afterEach(() => {
-    if (getNativeBinding()) expect(nodeWrites).not.toHaveBeenCalled();
-  });
-
-  it("writes the same bytes as before", async () => {
-    vi.spyOn(Math, "random").mockReturnValue(0.5);
-    environment = await createEnvironment(standardEntries(tableBytes({ guid: false, version: undefined })));
-    const output = path.join(environment.directory, "fake.pack");
-    await addFakeUpdate(environment.packPath, output);
-    expect(sha(await readFile(output))).toBe("1a7955fb71e0f6a3515ce39499ebb2e6675dad3b6244bcfc09978251a9f809d7");
-  });
-
-  it("rejects when the output cannot be written", async () => {
-    environment = await createEnvironment(standardEntries(tableBytes({ guid: false, version: undefined })));
-    const output = path.join(environment.directory, "missing-folder", "fake.pack");
-    // The write error itself reaches the caller; no partial output exists.
-    await expect(addFakeUpdate(environment.packPath, output)).rejects.toThrow(/ENOENT/);
-  });
-
-  it("rejects when the source is not a readable pack", async () => {
-    environment = await createEnvironment([]);
-    const source = path.join(environment.directory, "broken.pack");
-    await writeFile(source, Buffer.from("not a pack"));
-    await expect(addFakeUpdate(source, path.join(environment.directory, "fake.pack"))).rejects.toThrow(
-      /Fake update failed/,
-    );
-  });
-
-  it("rejects an output whose data was cut short", async () => {
-    environment = await createEnvironment(standardEntries(tableBytes({ guid: false, version: undefined })));
-    const source = path.join(environment.directory, "cut.pack");
-    await writeTestPack(source, standardEntries(tableBytes({ guid: false, version: undefined })));
-    await truncate(source, (await stat(source)).size - 8);
-    await expect(addFakeUpdate(source, path.join(environment.directory, "fake.pack"))).rejects.toThrow(
-      /Fake update failed/,
-    );
-  });
-});
-
-describe("fakeUpdateModPack", () => {
-  // With the addon on, no write may reach the Node writer.
-  let nodeWrites: ReturnType<typeof vi.spyOn>;
-  beforeEach(() => {
-    nodeWrites = vi.spyOn(copyPackNative, "writeNode");
-  });
-  afterEach(() => {
-    if (getNativeBinding()) expect(nodeWrites).not.toHaveBeenCalled();
-  });
-
-  const modFolder = async (entries: Entry[] | undefined, brokenBytes?: Buffer) => {
-    environment = await createEnvironment([]);
-    const folder = path.join(environment.directory, "mods");
-    await mkdir(folder, { recursive: true });
-    const modPath = path.join(folder, "mod.pack");
-    if (brokenBytes) await writeFile(modPath, brokenBytes);
-    else await writeTestPack(modPath, entries!);
-    return { folder, modPath };
-  };
-
-  it("replaces the mod with a pack that has the extra file and keeps a backup", async () => {
-    const entries = standardEntries(tableBytes({ guid: false, version: undefined }));
-    const { folder, modPath } = await modFolder(entries);
-    const original = await readFile(modPath);
-    await fakeUpdateModPack({ name: "mod.pack", path: modPath });
-    const pack = await readPack(modPath, { skipParsingTables: true });
-    expect(pack.packedFiles.map((file) => file.name)).toContain("whmm_update.txt");
-    expect(pack.packedFiles).toHaveLength(entries.length + 1);
-    const backups = await readdir(path.join(folder, "whmm_backups"));
-    expect(backups).toHaveLength(1);
-    expect(await readFile(path.join(folder, "whmm_backups", backups[0]))).toEqual(original);
-  });
-
-  it("leaves the mod untouched when the source is not a readable pack", async () => {
-    const broken = Buffer.from("definitely not a pack file");
-    const { folder, modPath } = await modFolder(undefined, broken);
-    await expect(fakeUpdateModPack({ name: "mod.pack", path: modPath })).rejects.toThrow(/Fake update failed/);
-    expect(await readFile(modPath)).toEqual(broken);
-    const backups = await readdir(path.join(folder, "whmm_backups"));
-    expect(backups.some((name) => name.includes("-NEW-"))).toBe(false);
-    expect(backups).toHaveLength(1);
-  });
-
-  it("leaves the mod untouched when its data is cut short", async () => {
-    const { folder, modPath } = await modFolder(standardEntries(tableBytes({ guid: false, version: undefined })));
-    await truncate(modPath, (await stat(modPath)).size - 8);
-    const original = await readFile(modPath);
-    await expect(fakeUpdateModPack({ name: "mod.pack", path: modPath })).rejects.toThrow(/Fake update failed/);
-    expect(await readFile(modPath)).toEqual(original);
-    expect((await readdir(path.join(folder, "whmm_backups"))).some((name) => name.includes("-NEW-"))).toBe(false);
   });
 });

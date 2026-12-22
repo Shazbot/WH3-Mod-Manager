@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-fake-update-pack"
+description = "Enables the app_fake_update_pack command without any pre-configured scope."
+commands.allow = ["app_fake_update_pack"]
+
+[[permission]]
+identifier = "deny-app-fake-update-pack"
+description = "Denies the app_fake_update_pack command without any pre-configured scope."
+commands.deny = ["app_fake_update_pack"]

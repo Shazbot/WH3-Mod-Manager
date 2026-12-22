@@ -1,0 +1,18 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "mod-actions",
+  "description": "The commands that copy, link, delete and back up mod files: the main window only.",
+  "windows": ["main"],
+  "permissions": [
+    "allow-app-copy-to-data",
+    "allow-app-copy-to-data-as-symbolic-link",
+    "allow-app-copy-mod-to-data",
+    "allow-app-clean-data",
+    "allow-app-clean-symbolic-links-in-data",
+    "allow-app-delete-pack",
+    "allow-app-fake-update-pack",
+    "allow-app-make-pack-backup",
+    "allow-app-copy-mods-to-new-custom-folder",
+    "allow-app-sync-workshop-mods-to-custom-folder"
+  ]
+}

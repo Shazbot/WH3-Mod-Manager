@@ -1246,8 +1246,9 @@ pub async fn app_viewer_ready(
     let changes: serde_json::Value =
         serde_json::from_str(&backend.app().changes_since(0)).map_err(|error| error.to_string())?;
     let fields = changes.get("changes").cloned().unwrap_or_default();
+    // Sent from the current value: `changes` holds only fields that were written, not a game left at its default.
+    let _ = app.emit_to("viewer", "setCurrentGameNaive", &game);
     for (field, channel) in [
-        ("currentGame", "setCurrentGameNaive"),
         ("startArgs", "setStartArgs"),
         ("currentLanguage", "setCurrentLanguage"),
         (
@@ -1393,6 +1394,89 @@ pub async fn app_request_open_viewer(
     let window = window.build().map_err(|error| error.to_string())?;
     let _ = window.emit_to(window.label(), "openModInViewer", path);
     Ok(())
+}
+
+// ---- The file actions on mods (T9e): `whmm-backend` `app/mod_actions.rs`; the main window only ----
+
+/// `copyToData`: `None` is every listed pack outside data.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_copy_to_data(backend: Backends<'_>, paths: Option<Vec<String>>) -> Result<(), String> {
+    backend.app().copy_to_data(paths).await;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_copy_to_data_as_symbolic_link(backend: Backends<'_>, paths: Option<Vec<String>>) -> Result<(), String> {
+    backend.app().copy_to_data_as_symbolic_link(paths).await;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_copy_mod_to_data(backend: Backends<'_>, path: String) -> Result<(), String> {
+    backend.app().copy_mod_to_data(path).await;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_clean_data(backend: Backends<'_>) -> Result<(), String> {
+    backend.app().clean_data().await;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_clean_symbolic_links_in_data(backend: Backends<'_>) -> Result<(), String> {
+    backend.app().clean_symbolic_links_in_data().await;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_delete_pack(backend: Backends<'_>, path: String) -> Result<(), String> {
+    backend.app().delete_pack(path).await;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_fake_update_pack(backend: Backends<'_>, path: String, name: String) -> Result<(), String> {
+    backend.app().back_up_pack(path, name, true).await;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_make_pack_backup(backend: Backends<'_>, path: String, name: String) -> Result<(), String> {
+    backend.app().back_up_pack(path, name, false).await;
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_copy_mods_to_new_custom_folder(
+    backend: Backends<'_>,
+    destination_path: String,
+    mod_paths: Vec<String>,
+    overwrite: bool,
+) -> MemberAnswer {
+    let answer = backend.app().copy_mods_to_new_custom_folder(destination_path, mod_paths, overwrite).await;
+    Ok(member_answer(answer))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app_sync_workshop_mods_to_custom_folder(
+    backend: Backends<'_>,
+    custom_source_id: String,
+    enabled_workshop_mod_names: Vec<String>,
+) -> MemberAnswer {
+    let answer =
+        backend.app().sync_workshop_mods_to_custom_folder(custom_source_id, enabled_workshop_mod_names).await;
+    Ok(member_answer(answer))
 }
 
 /// `getDataFolder`.

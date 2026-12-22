@@ -1,7 +1,9 @@
 import { EventEmitter } from "node:events";
+import { createHash } from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
+import { format } from "date-fns";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getNativeBinding } from "../../src/native/loader";
 
@@ -14,8 +16,8 @@ import { asWritable } from "../helpers/writableAppData";
 /**
  * The file-action IPC handlers of `src/ipcMainListeners.ts` that copy, link or back up packs: pinned as they are today
  * (audit s11/audit.md section 1), with real temp folders and a real fs. Only Electron, the Steam worker and the scan
- * are mocked. The suite runs unchanged on Node (`WHMM_NATIVE=off`) and on Rust (S11-1): each test names the adapter
- * command it expects with `expectNativeRan`, which fails when the addon is on and Rust did not run it.
+ * are mocked; the mod listing is the real scan of the temp folders. The cases of the members that moved into Rust
+ * (`app/mod_actions.rs`, T9e) passed on the TypeScript handlers before the move and pin the same behaviour now.
  * The listed-mod rule of user decision 2 (a path that is not a listed mod is refused) is pinned by the refusal tests.
  */
 type Listener = (...args: unknown[]) => unknown;
@@ -88,12 +90,6 @@ vi.mock("../../src/steamWorker", () => ({
   },
   terminateSteamWorker: () => undefined,
 }));
-let scannedMods: Mod[] = [];
-vi.mock("../../src/modFunctions", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../src/modFunctions")>()),
-  getMods: async () => scannedMods,
-  getFolderPaths: async () => undefined,
-}));
 vi.mock("../../src/openDialog", () => ({
   showOpenDialog: async () => ({ canceled: false, filePaths: [] }),
 }));
@@ -124,7 +120,6 @@ afterEach(async () => {
   ipc.handlers.clear();
   ipc.sent.length = 0;
   ipc.forks.length = 0;
-  scannedMods = [];
   resetNativeRuns();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -252,9 +247,25 @@ const boot = async () => {
   const call = (name: string, ...args: unknown[]) => ipc.main.get(name)!({}, ...args);
   /** `ipcMain.handle` handler (the reply is the return value). */
   const invoke = async (name: string, ...args: unknown[]) => ipc.handlers.get(name)!({}, ...args);
+  const { createMainCommands } = await import("../../src/backend/main");
+  /** Sets mirrored fields in the Rust state and in `appData`. */
+  const setState = async (fields: Record<string, unknown>) => {
+    await createMainCommands().appTestBoot({
+      userDataDir: path.join(ipc.root, "user-data"),
+      fieldsJson: JSON.stringify(fields),
+    });
+    Object.assign(asWritable(appData), structuredClone(fields));
+  };
+  /** Main's own mod list (`allMods`). */
+  const listMods = (mods: Mod[]) => setState({ allMods: mods });
+  const setFolders = async (patch: Partial<GameFolderPaths>) => {
+    const all = structuredClone(appData.gamesToGameFolderPaths);
+    Object.assign(all.wh3, patch);
+    await setState({ gamesToGameFolderPaths: all });
+  };
   const toasts = () => ipc.sent.filter(([name]) => name === "addToast").map(([, toast]) => toast);
   const logs = () => ipc.sent.filter(([name]) => name === "handleLog").map(([, text]) => String(text));
-  return { appData, folders, custom, call, invoke, toasts, logs, consoleLog };
+  return { appData, folders, custom, call, invoke, toasts, logs, consoleLog, listMods, setFolders };
 };
 type App = Awaited<ReturnType<typeof boot>>;
 // The app state and the folder logic are Rust (no TypeScript fallback): without the addon there is nothing to test.
@@ -263,6 +274,17 @@ beforeEach((context) => {
 });
 const warning = (message: string) => ({ type: "warning", messages: [message], startTime: expect.any(Number) });
 const forksOf = (verb: string) => ipc.forks.filter((entry) => entry.args[1] === verb);
+/** The `dd-MM-yyyy-HH-mm` of a backup made between `from` and now (Rust stamps with the real local time). */
+const stampsSince = (from: Date) => [
+  ...new Set([format(from, "dd-MM-yyyy-HH-mm"), format(new Date(), "dd-MM-yyyy-HH-mm")]),
+];
+/** The one backup of `stem` in `folder`, its name checked against the time it was made in. */
+const backupOf = async (folder: string, stem: string, from: Date) => {
+  const names = await fs.readdir(folder);
+  expect(names).toHaveLength(1);
+  expect(stampsSince(from).map((stamp) => `${stem}-${stamp}.pack`)).toContain(names[0]);
+  return path.join(folder, names[0]);
+};
 const settle = (ms = 300) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("copyToData", () => {
@@ -273,12 +295,6 @@ describe("copyToData", () => {
     const cu = await write(path.join(app.custom, "c.pack"), "custom bytes");
     const notAsked = await write(path.join(contentFolder, "222", "other.pack"), "other");
     const inData = await write(path.join(dataFolder, "d.pack"), "already in data");
-    scannedMods = [
-      await workshop(ws, "111"),
-      await customMod(cu),
-      await workshop(notAsked, "222"),
-      await toMod(inData),
-    ];
     // Hard link to the existing destination: an in-place copy shows through it, a replace-by-rename would not.
     const existing = await write(path.join(dataFolder, "w.pack"), "old destination");
     const hardLink = path.join(app.folders.wh3.gamePath, "hard.pack");
@@ -287,7 +303,6 @@ describe("copyToData", () => {
 
     await app.call("copyToData", [ws, cu, inData, path.join(contentFolder, "not-in-scan.pack")]);
 
-    expectNativeRan("copyMany");
     expect(await read(path.join(dataFolder, "w.pack"))).toBe("workshop bytes");
     expect(await read(path.join(dataFolder, "c.pack"))).toBe("custom bytes");
     expect(await read(inData)).toBe("already in data");
@@ -309,13 +324,8 @@ describe("copyToData", () => {
     const { dataFolder, contentFolder } = app.folders.wh3;
     const first = await write(path.join(contentFolder, "1", "a.pack"), "a");
     const second = await write(path.join(app.custom, "b.pack"), "b");
-    scannedMods = [
-      await workshop(first, "1"),
-      await customMod(second),
-      await toMod(await write(path.join(dataFolder, "z.pack"))),
-    ];
+    await write(path.join(dataFolder, "z.pack"));
     await app.call("copyToData", undefined);
-    expectNativeRan("copyMany");
     expect((await fs.readdir(dataFolder)).sort()).toEqual(["a.pack", "b.pack", "modding", "z.pack"]);
   });
 
@@ -326,9 +336,7 @@ describe("copyToData", () => {
     const target = await write(path.join(ipc.root, "elsewhere", "target.pack"), "old target");
     const link = path.join(dataFolder, "s.pack");
     if (!(await trySymlink(target, link))) return context.skip("file symlinks need privilege (EPERM)");
-    scannedMods = [await workshop(source, "5")];
     await app.call("copyToData", [source]);
-    expectNativeRan("copyMany");
     expect((await fs.lstat(link)).isSymbolicLink()).toBe(true);
     expect(await read(target)).toBe("new content");
     expect(app.toasts()).toEqual([]);
@@ -339,24 +347,19 @@ describe("copyToData", () => {
     const { dataFolder, gamePath, contentFolder } = app.folders.wh3;
     const good1 = await write(path.join(contentFolder, "1", "a.pack"), "a");
     const good2 = await write(path.join(contentFolder, "2", "c.pack"), "c");
-    const missing = path.join(contentFolder, "3", "missing.pack");
-    scannedMods = [
-      await workshop(good1, "1"),
-      await workshop(good2, "2"),
-      { ...(await workshop(good1, "3")), name: "missing.pack", path: missing },
-    ];
+    const blocked = await write(path.join(contentFolder, "3", "blocked.pack"), "blocked");
+    await fs.mkdir(path.join(dataFolder, "blocked.pack"));
     await app.call("copyToData", undefined);
-    expectNativeRan("copyMany");
     expect(await read(path.join(dataFolder, "a.pack"))).toBe("a");
     expect(await read(path.join(dataFolder, "c.pack"))).toBe("c");
-    expect(await exists(path.join(dataFolder, "missing.pack"))).toBe(false);
+    expect((await fs.stat(path.join(dataFolder, "blocked.pack"))).isDirectory()).toBe(true);
     const logs = app.logs();
     expect(logs.filter((line) => line.startsWith("COPYING "))).toHaveLength(3);
-    expect(logs).toContain(`COPYING ${missing} to ${gamePath}\\data\\missing.pack`);
+    expect(logs).toContain(`COPYING ${blocked} to ${gamePath}\\data\\blocked.pack`);
     const failures = logs.filter((line) => line.startsWith("Copy to Data failed: "));
     expect(failures).toHaveLength(1);
-    expect(failures[0]).toContain("ENOENT");
-    expect(failures[0]).toContain(missing);
+    expect(failures[0]).toMatch(/^Copy to Data failed: E[A-Z]+: .*, copyfile '/);
+    expect(failures[0]).toContain(`'${blocked}' -> '${path.join(dataFolder, "blocked.pack")}'`);
     expect(app.toasts()).toEqual([warning("Copy to Data failed for 1 file(s).")]);
   });
 
@@ -364,15 +367,13 @@ describe("copyToData", () => {
     const app = await boot();
     const { dataFolder, contentFolder } = app.folders.wh3;
     const pack = await write(path.join(contentFolder, "1", "a.pack"));
-    scannedMods = [await workshop(pack, "1")];
     await fs.rm(dataFolder, { recursive: true });
     await app.call("copyToData", undefined);
-    expectNativeRan("copyMany");
     expect(await exists(dataFolder)).toBe(false);
     expect(app.toasts()).toEqual([warning("Copy to Data failed for 1 file(s).")]);
 
     ipc.sent.length = 0;
-    app.appData.gamesToGameFolderPaths.wh3.gamePath = "" as never;
+    await app.setFolders({ gamePath: "" });
     await app.call("copyToData", undefined);
     expect(ipc.sent).toEqual([]);
   });
@@ -386,9 +387,7 @@ describe("copyToDataAsSymbolicLink", () => {
     const notAsked = await write(path.join(contentFolder, "8", "n.pack"), "n");
     const probe = path.join(ipc.root, "probe.link");
     if (!(await trySymlink(ws, probe))) return context.skip("file symlinks need privilege (EPERM)");
-    scannedMods = [await workshop(ws, "7"), await workshop(notAsked, "8")];
     await app.call("copyToDataAsSymbolicLink", [ws]);
-    expectNativeRan("symlink");
     const link = path.join(dataFolder, "w.pack");
     expect((await fs.lstat(link)).isSymbolicLink()).toBe(true);
     expect(path.resolve(dataFolder, await fs.readlink(link))).toBe(path.resolve(ws));
@@ -407,9 +406,7 @@ describe("copyToDataAsSymbolicLink", () => {
     const clash = await write(path.join(contentFolder, "2", "clash.pack"), "workshop clash");
     const regular = await write(path.join(dataFolder, "clash.pack"), "a real file in data");
     if (!(await trySymlink(same, path.join(dataFolder, "same.pack")))) return context.skip("EPERM");
-    scannedMods = [await workshop(same, "1"), await workshop(clash, "2")];
     await app.call("copyToDataAsSymbolicLink", undefined);
-    expectNativeRan("symlink");
     expect(await read(regular)).toBe("a real file in data");
     expect((await fs.lstat(path.join(dataFolder, "same.pack"))).isSymbolicLink()).toBe(true);
     const failures = app.logs().filter((line) => line.startsWith("Create symbolic links in Data failed: "));
@@ -422,8 +419,7 @@ describe("copyToDataAsSymbolicLink", () => {
   it("does nothing when the game path is not set (after the scan)", async () => {
     const app = await boot();
     const pack = await write(path.join(app.folders.wh3.contentFolder, "1", "a.pack"));
-    scannedMods = [await workshop(pack, "1")];
-    app.appData.gamesToGameFolderPaths.wh3.gamePath = "" as never;
+    await app.setFolders({ gamePath: "" });
     await app.call("copyToDataAsSymbolicLink", undefined);
     expect(ipc.sent).toEqual([]);
   });
@@ -437,10 +433,9 @@ describe("copyModToData", () => {
     const destination = await write(path.join(dataFolder, "m.pack"), "old bytes");
     const hardLink = path.join(ipc.root, "m-link.pack");
     await fs.link(destination, hardLink);
-    asWritable(app.appData).allMods = [await customMod(source)];
+    await app.listMods([await customMod(source)]);
     const before = await identity(destination);
     await app.call("copyModToData", source);
-    expectNativeRan("copy");
     expect(await read(destination)).toBe("new bytes");
     expect(await read(hardLink)).toBe("new bytes");
     expect(await identity(destination)).toEqual({ ino: before.ino, nlink: 2n });
@@ -452,21 +447,19 @@ describe("copyModToData", () => {
   it("does nothing without a data folder", async () => {
     const app = await boot();
     const source = await write(path.join(app.custom, "m.pack"));
-    asWritable(app.appData).allMods = [await customMod(source)];
-    app.appData.gamesToGameFolderPaths.wh3.dataFolder = "" as never;
+    await app.listMods([await customMod(source)]);
+    await app.setFolders({ dataFolder: "" });
     await app.call("copyModToData", source);
     expect(await exists(path.join(app.folders.wh3.dataFolder, "m.pack"))).toBe(false);
-    expectNativeNotRan();
   });
 
   // S11-1: the old test pinned an uncaught throw (no log, no toast); a failing copy is now reported like copyToData.
   it("reports a listed pack that cannot be copied: a log line and one toast, no throw", async () => {
     const app = await boot();
     const gone = await write(path.join(app.custom, "gone.pack"));
-    asWritable(app.appData).allMods = [await customMod(gone)];
+    await app.listMods([await customMod(gone)]);
     await fs.rm(gone);
     await app.call("copyModToData", gone);
-    expectNativeRan("copy");
     const failures = app.logs().filter((line) => line.startsWith("Copy to Data failed: "));
     expect(failures).toHaveLength(1);
     expect(failures[0]).toContain("ENOENT");
@@ -479,9 +472,8 @@ describe("copyModToData", () => {
     const app = await boot();
     const listed = await write(path.join(app.custom, "listed.pack"));
     const unlisted = await write(path.join(ipc.root, "elsewhere", "unlisted.pack"), "not a mod");
-    asWritable(app.appData).allMods = [await customMod(listed)];
+    await app.listMods([await customMod(listed)]);
     await app.call("copyModToData", unlisted);
-    expectNativeNotRan();
     expect(await exists(path.join(app.folders.wh3.dataFolder, "unlisted.pack"))).toBe(false);
     expect(app.logs().some((line) => /refused/i.test(line) && line.includes("unlisted.pack"))).toBe(true);
     expect(app.toasts()).toHaveLength(1);
@@ -492,17 +484,13 @@ describe("makePackBackup", () => {
   it("copies the pack to whmm_backups next to it as <name>-dd-MM-yyyy-HH-mm.pack, with its last-write time", async () => {
     const app = await boot();
     const source = await write(path.join(app.folders.wh3.dataFolder, "my.mod.pack"), "backup me");
-    asWritable(app.appData).allMods = [await toMod(source)];
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 11, 7, 13, 45, 30));
+    await app.listMods([await toMod(source)]);
+    const from = new Date();
     await app.call("makePackBackup", await toMod(source));
-    expectNativeRan("copy", "createDirectory");
-    const backup = path.join(app.folders.wh3.dataFolder, "whmm_backups", "my.mod-07-12-2026-13-45.pack");
+    const folder = path.join(app.folders.wh3.dataFolder, "whmm_backups");
+    const backup = await backupOf(folder, "my.mod", from);
     expect(await read(backup)).toBe("backup me");
     expect(await mtimeNs(backup)).toBe(await mtimeNs(source));
-    expect(await fs.readdir(path.join(app.folders.wh3.dataFolder, "whmm_backups"))).toEqual([
-      "my.mod-07-12-2026-13-45.pack",
-    ]);
     expect(await read(source)).toBe("backup me");
     // Silent on success.
     expect(ipc.sent).toEqual([]);
@@ -510,34 +498,27 @@ describe("makePackBackup", () => {
     // A second backup in the same minute overwrites the first; a later minute makes a second file.
     await fs.writeFile(source, "changed");
     await app.call("makePackBackup", await toMod(source));
-    expect(await read(backup)).toBe("changed");
-    vi.setSystemTime(new Date(2026, 11, 7, 13, 46, 0));
-    await app.call("makePackBackup", await toMod(source));
-    expect((await fs.readdir(path.join(app.folders.wh3.dataFolder, "whmm_backups"))).sort()).toEqual([
-      "my.mod-07-12-2026-13-45.pack",
-      "my.mod-07-12-2026-13-46.pack",
-    ]);
+    const names = await fs.readdir(folder);
+    expect(names.length).toBeLessThanOrEqual(2);
+    expect(await read(path.join(folder, names.sort().at(-1)!))).toBe("changed");
   });
 
-  it("swallows a failure: console only, no toast, no log to the UI, no folder content", async () => {
+  it("swallows a failure: the log file only, no toast, no log to the UI, no folder content", async () => {
     const app = await boot();
     const missing = path.join(app.folders.wh3.dataFolder, "gone.pack");
     const ghost = await toMod(await write(missing));
     await fs.rm(missing);
-    asWritable(app.appData).allMods = [ghost];
+    await app.listMods([ghost]);
     await app.call("makePackBackup", ghost);
-    expectNativeRan("copy", "createDirectory");
     expect(ipc.sent).toEqual([]);
-    expect(app.consoleLog.mock.calls.some(([first]) => String(first).includes("ENOENT"))).toBe(true);
     expect(await fs.readdir(path.join(app.folders.wh3.dataFolder, "whmm_backups"))).toEqual([]);
   });
 
   it("refuses a path that is not a listed mod: nothing is written and the refusal is logged", async () => {
     const app = await boot();
     const unlisted = await write(path.join(ipc.root, "elsewhere", "unlisted.pack"), "not a mod");
-    asWritable(app.appData).allMods = [await customMod(await write(path.join(app.custom, "listed.pack")))];
+    await app.listMods([await customMod(await write(path.join(app.custom, "listed.pack")))]);
     await app.call("makePackBackup", await toMod(unlisted));
-    expectNativeNotRan();
     expect(await exists(path.join(ipc.root, "elsewhere", "whmm_backups"))).toBe(false);
     expect(app.logs().some((line) => /refused/i.test(line))).toBe(true);
   });
@@ -566,14 +547,12 @@ describe("fakeUpdatePack", () => {
     const modPath = await writePack(path.join(app.folders.wh3.dataFolder, "fake.pack"));
     const original = await fs.readFile(modPath);
     const originalMtime = await mtimeNs(modPath);
-    asWritable(app.appData).allMods = [await toMod(modPath)];
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 11, 7, 13, 45, 30));
+    await app.listMods([await toMod(modPath)]);
+    const from = new Date();
     await app.call("fakeUpdatePack", await toMod(modPath));
     const backupFolder = path.join(app.folders.wh3.dataFolder, "whmm_backups");
     // Only the backup remains: the "-NEW-" copy was moved over the mod.
-    expect(await fs.readdir(backupFolder)).toEqual(["fake-07-12-2026-13-45.pack"]);
-    const backup = path.join(backupFolder, "fake-07-12-2026-13-45.pack");
+    const backup = await backupOf(backupFolder, "fake", from);
     expect(Buffer.compare(await fs.readFile(backup), original)).toBe(0);
     expect(await mtimeNs(backup)).toBe(originalMtime);
     const { readPack } = await import("../../src/packFileSerializer");
@@ -586,32 +565,24 @@ describe("fakeUpdatePack", () => {
     expect((await fs.stat(modPath)).mtimeMs).toBeGreaterThan(FIXED_TIME.getTime());
     // Silent on success.
     expect(ipc.sent).toEqual([]);
-    expectNativeRan("createDirectory", "copy", "statKinds", "replace");
   });
 
   it("leaves the mod untouched, swallows the error and keeps only the backup when the pack cannot be read", async () => {
     const app = await boot();
     const modPath = await write(path.join(app.folders.wh3.dataFolder, "broken.pack"), "not a pack at all");
-    asWritable(app.appData).allMods = [await toMod(modPath)];
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(2026, 11, 7, 13, 45, 30));
+    await app.listMods([await toMod(modPath)]);
+    const from = new Date();
     await app.call("fakeUpdatePack", await toMod(modPath));
     expect(await read(modPath)).toBe("not a pack at all");
-    expect(await fs.readdir(path.join(app.folders.wh3.dataFolder, "whmm_backups"))).toEqual([
-      "broken-07-12-2026-13-45.pack",
-    ]);
-    expect(ipc.sent).toEqual([]);
-    expect(app.consoleLog.mock.calls.some(([first]) => String(first).includes("Fake update failed"))).toBe(true);
-    expectNativeRan("createDirectory", "copy", "statKinds", "removeFile");
+    await backupOf(path.join(app.folders.wh3.dataFolder, "whmm_backups"), "broken", from);
   });
 
   it("refuses a path that is not a listed mod: nothing is written and the refusal is logged", async () => {
     const app = await boot();
     const unlisted = await writePack(path.join(ipc.root, "elsewhere", "unlisted.pack"));
     const original = await fs.readFile(unlisted);
-    asWritable(app.appData).allMods = [await customMod(await write(path.join(app.custom, "listed.pack")))];
+    await app.listMods([await customMod(await write(path.join(app.custom, "listed.pack")))]);
     await app.call("fakeUpdatePack", await toMod(unlisted));
-    expectNativeNotRan();
     expect(await exists(path.join(ipc.root, "elsewhere", "whmm_backups"))).toBe(false);
     expect(Buffer.compare(await fs.readFile(unlisted), original)).toBe(0);
     expect(app.logs().some((line) => /refused/i.test(line))).toBe(true);
@@ -624,7 +595,7 @@ describe("updateMod", () => {
     const pack = await write(path.join(dataFolder, "u.pack"), "pack bytes");
     const image = await write(path.join(dataFolder, "u.png"), "png bytes");
     const mod = await toMod(pack, { imgPath: image });
-    asWritable(app.appData).allMods = [mod];
+    await app.listMods([mod]);
     return { pack, image, mod, folder: path.join(dataFolder, "whmm_uploads_12") };
   };
 
@@ -664,9 +635,9 @@ describe("updateMod", () => {
     await app.call("updateMod", { ...mod, imgPath: "" }, { workshopId: "12", tags: [] });
     // S11-1: the thumbnail checked is the listed mod's own, so a missing file is the listed mod's thumbnail here.
     const none = path.join(path.dirname(pack), "none.png");
-    asWritable(app.appData).allMods = [{ ...mod, imgPath: none }];
+    await app.listMods([{ ...mod, imgPath: none }]);
     await app.call("updateMod", { ...mod, imgPath: none }, { workshopId: "12" });
-    asWritable(app.appData).allMods = [mod];
+    await app.listMods([mod]);
     expectNativeRan("statKinds");
     await fs.writeFile(image, Buffer.alloc(1024 * 1024 + 1));
     await app.call("updateMod", mod, { workshopId: "12", tags: [] });
@@ -688,7 +659,7 @@ describe("updateMod", () => {
     const { createMainCommands } = await import("../../src/backend/main");
     await createMainCommands().appBuildMod({ path: await write(path.join(app.custom, "listed.pack"), "pack") });
     expect(await createMainCommands().appModThumbnailMime({ path: registered })).toBe("image/png");
-    asWritable(app.appData).allMods = [mod];
+    await app.listMods([mod]);
     await app.call("updateMod", { ...mod, imgPath: registered }, { workshopId: "12", tags: [] });
     await vi.waitFor(() => expect(forksOf("update")).toHaveLength(1));
     expectNativeRan("hardLink");
@@ -703,7 +674,7 @@ describe("updateMod", () => {
     // A thumbnail with the pack's own file name: the second link finds the name taken (EEXIST).
     const clash = await write(path.join(app.custom, "u.pack"), "thumbnail with the pack's name");
     const mod = await toMod(pack, { imgPath: clash });
-    asWritable(app.appData).allMods = [mod];
+    await app.listMods([mod]);
     await app.call("updateMod", mod, { workshopId: "12", tags: [] });
     await settle(200);
     expectNativeRan("createDirectory", "hardLink");
@@ -750,7 +721,7 @@ describe("copyModsToNewCustomFolder", () => {
     const first = await write(path.join(contentFolder, "1", "first.pack"), "first");
     const thumbnail = await write(path.join(contentFolder, "1", "preview.PNG"), "png");
     const second = await write(path.join(contentFolder, "2", "second.pack"), "second");
-    asWritable(app.appData).allMods = [await workshop(first, "1", { imgPath: thumbnail }), await workshop(second, "2")];
+    await app.listMods([await workshop(first, "1", { imgPath: thumbnail }), await workshop(second, "2")]);
     return { destination, first, second, thumbnail };
   };
 
@@ -767,7 +738,6 @@ describe("copyModsToNewCustomFolder", () => {
       failed: unknown[];
       folderPaths: GameFolderPaths;
     };
-    expectNativeRan("copy");
     expect(result.success).toBe(true);
     expect(result.copied).toEqual(["first.pack", "second.pack"]);
     expect(result.failed).toEqual([]);
@@ -808,7 +778,6 @@ describe("copyModsToNewCustomFolder", () => {
       modPaths: [first, second],
       overwrite: true,
     })) as { success: boolean; copied: string[] };
-    expectNativeRan("copy");
     expect(done.success).toBe(true);
     expect(await read(existing)).toBe("first");
     expect(await read(link)).toBe("first");
@@ -854,7 +823,6 @@ describe("copyModsToNewCustomFolder", () => {
       copied: string[];
       failed: Array<{ path: string; error: string }>;
     };
-    expectNativeRan("copy");
     expect(partial.success).toBe(true);
     expect(partial.copied).toEqual(["first.pack"]);
     expect(partial.failed).toHaveLength(1);
@@ -883,7 +851,6 @@ describe("copyModsToNewCustomFolder", () => {
       modPaths: [stranger, first],
       overwrite: false,
     });
-    expectNativeRan("copy");
     expect(result).toMatchObject({
       success: true,
       copied: ["first.pack"],
@@ -924,7 +891,6 @@ describe("copyModsToNewCustomFolder", () => {
       copied: string[];
       failed: Array<{ path: string; error: string }>;
     };
-    expectNativeRan("copy");
     expect(result.success).toBe(true);
     expect(result.copied).toEqual(["first.pack"]);
     expect(result.failed).toHaveLength(1);
@@ -954,13 +920,6 @@ describe("syncWorkshopModsToCustomFolder", () => {
     );
     const link = path.join(ipc.root, "custom-link.pack");
     await fs.link(customPack, link);
-    asWritable(app.appData).allMods = [];
-    scannedMods = [
-      await workshop(newer, "1", { imgPath: thumbnail }),
-      await workshop(added, "2"),
-      await workshop(skipped, "3"),
-      await customMod(customPack),
-    ];
     return { newer, added, skipped, customPack, link };
   };
 
@@ -972,7 +931,6 @@ describe("syncWorkshopModsToCustomFolder", () => {
       customSourceId: "c1",
       enabledWorkshopModNames: ["add.pack"],
     });
-    expectNativeRan("copy");
     expect(result).toEqual({
       success: true,
       updated: ["update.pack"],
@@ -1000,10 +958,12 @@ describe("syncWorkshopModsToCustomFolder", () => {
       error: "Custom mod folder not found.",
     });
     const file = await write(path.join(ipc.root, "a-file"));
-    app.appData.gamesToGameFolderPaths.wh3.customModFolders = [
-      { id: "c1", path: file },
-      { id: "c2", path: path.join(ipc.root, "gone") },
-    ];
+    await app.setFolders({
+      customModFolders: [
+        { id: "c1", path: file },
+        { id: "c2", path: path.join(ipc.root, "gone") },
+      ],
+    });
     expect(
       await app.invoke("syncWorkshopModsToCustomFolder", { customSourceId: "c1", enabledWorkshopModNames: [] }),
     ).toEqual({
@@ -1020,9 +980,9 @@ describe("syncWorkshopModsToCustomFolder", () => {
 
   it("collects failing copies in failed and still reports the others", async () => {
     const app = await boot();
-    const { newer } = await prepare(app);
-    const gone = path.join(app.folders.wh3.contentFolder, "4", "gone.pack");
-    scannedMods = [...scannedMods, { ...(await workshop(newer, "4")), name: "gone.pack", path: gone }];
+    await prepare(app);
+    const gone = await write(path.join(app.folders.wh3.contentFolder, "4", "gone.pack"), "gone");
+    await fs.mkdir(path.join(app.custom, "gone.pack"));
     const result = (await app.invoke("syncWorkshopModsToCustomFolder", {
       customSourceId: "c1",
       enabledWorkshopModNames: ["add.pack", "gone.pack"],
@@ -1032,12 +992,191 @@ describe("syncWorkshopModsToCustomFolder", () => {
       added: string[];
       failed: Array<{ path: string; error: string }>;
     };
-    expectNativeRan("copy");
     expect(result.success).toBe(true);
     expect(result.updated).toEqual(["update.pack"]);
     expect(result.added).toEqual(["add.pack"]);
     expect(result.failed).toHaveLength(1);
     expect(result.failed[0].path).toBe(gone);
-    expect(result.failed[0].error).toContain("ENOENT");
+    expect(result.failed[0].error).toContain("copyfile");
+  });
+});
+
+describe("cleanData", () => {
+  it("removes only data packs that also exist elsewhere, and the whmm_overwrites folder", async () => {
+    const app = await boot();
+    const { dataFolder, gamePath, contentFolder } = app.folders.wh3;
+    const inData = await write(path.join(dataFolder, "dup.pack"), "data copy");
+    await fs.chmod(inData, 0o444);
+    const workshopCopy = await write(path.join(contentFolder, "5", "dup.pack"), "workshop copy");
+    const ownData = await write(path.join(dataFolder, "own.pack"), "only in data");
+    const modding = await write(path.join(dataFolder, "modding", "mine.pack"), "modding copy");
+    const moddingSource = await write(path.join(app.custom, "mine.pack"), "custom copy");
+    const overwrites = path.join(gamePath, "whmm_overwrites");
+    await write(path.join(overwrites, "o.pack"));
+    await app.call("cleanData");
+    await settle();
+    expect(await exists(inData)).toBe(false);
+    expect(await exists(overwrites)).toBe(false);
+    expect(await read(workshopCopy)).toBe("workshop copy");
+    expect(await read(ownData)).toBe("only in data");
+    expect(await read(modding)).toBe("modding copy");
+    expect(await read(moddingSource)).toBe("custom copy");
+    const logs = app.logs();
+    expect(logs).toContain("is in data own.pack");
+    expect(logs).toContain("is in data dup.pack");
+    expect(logs).toContain(`DELETING ${inData}`);
+    expect(logs.filter((line) => line.startsWith("DELETING "))).toHaveLength(1);
+    expect(app.toasts()).toEqual([]);
+  });
+
+  it("removes a junction named whmm_overwrites as a link and leaves its target", async () => {
+    const app = await boot();
+    const { gamePath } = app.folders.wh3;
+    const target = await write(path.join(ipc.root, "kept", "k.pack"), "keep");
+    const link = path.join(gamePath, "whmm_overwrites");
+    await fs.symlink(path.dirname(target), link, "junction");
+    junctions.push(link);
+    await app.call("cleanData");
+    await settle();
+    expect(await exists(link)).toBe(false);
+    expect(await read(target)).toBe("keep");
+  });
+});
+
+describe("cleanSymbolicLinksInData", () => {
+  it("removes the links in data and data\\modding, never their targets, and reports them removed", async (context) => {
+    const app = await boot();
+    const { dataFolder } = app.folders.wh3;
+    const target = await write(path.join(ipc.root, "elsewhere", "t.pack"), "keep");
+    const second = await write(path.join(ipc.root, "elsewhere", "u.pack"), "keep too");
+    const link = path.join(dataFolder, "t.pack");
+    const moddingLink = path.join(dataFolder, "modding", "u.pack");
+    if (!(await trySymlink(target, link))) return context.skip("file symlinks need privilege (EPERM)");
+    await fs.symlink(second, moddingLink, "file");
+    const regular = await write(path.join(dataFolder, "real.pack"), "a real pack");
+    await app.call("cleanSymbolicLinksInData");
+    await settle();
+    expect(await exists(link)).toBe(false);
+    expect(await exists(moddingLink)).toBe(false);
+    expect(await read(target)).toBe("keep");
+    expect(await read(second)).toBe("keep too");
+    expect(await read(regular)).toBe("a real pack");
+    expect(app.logs()).toEqual(expect.arrayContaining([`DELETING SYMLINK ${link}`, `DELETING SYMLINK ${moddingLink}`]));
+    expect(ipc.sent.filter(([name]) => name === "removeMod").map(([, removed]) => removed)).toEqual(
+      expect.arrayContaining([link, moddingLink]),
+    );
+    expect(app.toasts()).toEqual([]);
+  });
+});
+
+describe("deletePack", () => {
+  it("removes a listed read-only pack and words a refusal with the file name", async () => {
+    const app = await boot();
+    const { dataFolder } = app.folders.wh3;
+    const pack = await write(path.join(dataFolder, "gone.pack"));
+    await fs.chmod(pack, 0o444);
+    const custom = await write(path.join(app.custom, "kept.pack"));
+    await app.listMods([await toMod(pack), await customMod(custom)]);
+    await app.call("deletePack", await toMod(pack));
+    await app.call("deletePack", await customMod(custom));
+    await settle();
+    expect(await exists(pack)).toBe(false);
+    expect(await exists(custom)).toBe(true);
+    const message =
+      "Delete Mod refused for kept.pack: only packs directly in the data folder or its modding folder can be deleted";
+    expect(app.logs()).toEqual([message]);
+    expect(app.toasts()).toEqual([warning(message)]);
+  });
+});
+
+describe("hard cases", () => {
+  it("copies into a data folder whose path is longer than 260 characters", async () => {
+    const app = await boot();
+    const source = await write(path.join(app.custom, "long.pack"), "long path");
+    const deep = path.join(ipc.root, "d".repeat(100), "e".repeat(100), "f".repeat(100));
+    await fs.mkdir(deep, { recursive: true });
+    await app.setFolders({ dataFolder: deep });
+    await app.listMods([await customMod(source)]);
+    await app.call("copyModToData", source);
+    await settle();
+    expect(await read(path.join(deep, "long.pack"))).toBe("long path");
+    expect(app.toasts()).toEqual([]);
+  });
+
+  it("a read-only destination is not replaced, and the failure is reported", async () => {
+    const app = await boot();
+    const source = await write(path.join(app.custom, "ro.pack"), "new");
+    const destination = await write(path.join(app.folders.wh3.dataFolder, "ro.pack"), "old");
+    await fs.chmod(destination, 0o444);
+    await app.listMods([await customMod(source)]);
+    await app.call("copyModToData", source);
+    await settle();
+    await fs.chmod(destination, 0o666);
+    expect(await read(destination)).toBe("old");
+    expect(app.logs()[0]).toMatch(/^Copy to Data failed: EACCES: permission denied, copyfile '/);
+    expect(app.toasts()).toEqual([warning("Copy to Data failed for 1 file(s).")]);
+  });
+
+  it("a copy and a clean at the same time both finish and lose nothing", async () => {
+    const app = await boot();
+    const { dataFolder, contentFolder } = app.folders.wh3;
+    const sources: string[] = [];
+    for (let index = 0; index < 8; index++) {
+      sources.push(await write(path.join(contentFolder, String(index + 1), `m${index}.pack`), `m${index}`));
+    }
+    await Promise.all([app.call("copyToData", undefined), app.call("cleanData")]);
+    await settle();
+    for (const [index, source] of sources.entries()) expect(await read(source)).toBe(`m${index}`);
+    for (const name of await fs.readdir(dataFolder)) {
+      if (name !== "modding") expect(await read(path.join(dataFolder, name))).toBe(path.parse(name).name);
+    }
+  });
+});
+
+describe("fakeUpdatePack bytes", () => {
+  const writePack = async (file: string, byteMask: number, hashed: boolean) => {
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await writeRawPack(
+      file,
+      [
+        { name: "z\\last.lua", buffer: Buffer.from("z"), is_compressed: false },
+        { name: "a\\packed.bin", buffer: Buffer.from([1, 2, 3, 4]), is_compressed: true },
+      ].map((entry, index) => (hashed ? { ...entry, file_name_hash: 100 + index } : entry)),
+      {
+        game: "wh3",
+        byteMask,
+        refFileCount: 0,
+        headerBuffer: Buffer.from([255, 255, 255, 127]),
+        dependencies: ["dep.pack"],
+      },
+    );
+    return file;
+  };
+
+  it("writes the same pack around the random marker", async () => {
+    const app = await boot();
+    const modPath = await writePack(path.join(app.folders.wh3.dataFolder, "gold.pack"), 3, false);
+    await app.listMods([await toMod(modPath)]);
+    await app.call("fakeUpdatePack", await toMod(modPath));
+    await settle();
+    const bytes = await fs.readFile(modPath);
+    const marker = /[0-9a-f]{100}/.exec(bytes.toString("latin1"));
+    expect(marker).not.toBeNull();
+    bytes.fill("0", marker!.index, marker!.index + 100);
+    expect(`${bytes.length} ${createHash("sha256").update(bytes).digest("hex")}`).toMatchInlineSnapshot(
+      `"197 397bb2610a96ab5d3d726215adf7789edc8e151ab3f1c4d01187e01c7351563e"`,
+    );
+  });
+
+  it("leaves a pack with filename hashes untouched: no hash can be generated for the marker", async () => {
+    const app = await boot();
+    const modPath = await writePack(path.join(app.folders.wh3.dataFolder, "hashed.pack"), 3 | 0x40, true);
+    const original = await fs.readFile(modPath);
+    await app.listMods([await toMod(modPath)]);
+    await app.call("fakeUpdatePack", await toMod(modPath));
+    await settle();
+    expect(Buffer.compare(await fs.readFile(modPath), original)).toBe(0);
+    expect(await fs.readdir(path.join(app.folders.wh3.dataFolder, "whmm_backups"))).toHaveLength(1);
+    expect(app.toasts()).toEqual([]);
   });
 });

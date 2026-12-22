@@ -325,6 +325,62 @@ fn stat_entry(units: &[u16]) -> ModFileStatEntry {
     }
 }
 
+// ---- the same operations for the app's own actions (`app/mod_actions.rs`), failures as Node worded them -------
+
+/// `<CODE>: <description>, <syscall> '<path>' -> '<path>'`, the text of `modFileActionsNative.ts`.
+pub(crate) fn node_error(error: &io::Error, syscall: &str, paths: &[&Path]) -> String {
+    let code = action_code(error);
+    let description = match code.as_deref() {
+        Some("ENOENT") => "no such file or directory".to_owned(),
+        Some("EEXIST") => "file already exists".to_owned(),
+        Some("EACCES") => "permission denied".to_owned(),
+        Some("EPERM") => "operation not permitted".to_owned(),
+        Some("EBUSY") => "resource busy or locked".to_owned(),
+        Some("ENOSPC") => "no space left on device".to_owned(),
+        Some("EXDEV") => "cross-device link not permitted".to_owned(),
+        Some("ENOTDIR") => "not a directory".to_owned(),
+        _ => error.to_string(),
+    };
+    let place = paths.iter().map(|path| format!("'{}'", path.display())).collect::<Vec<_>>().join(" -> ");
+    let prefix = code.map(|code| format!("{code}: ")).unwrap_or_default();
+    format!("{prefix}{description}, {syscall} {place}")
+}
+
+pub(crate) fn copy_file(source: &Path, dest: &Path) -> Result<(), String> {
+    copy_in_place(source, dest).map_err(|error| node_error(&error, "copyfile", &[source, dest]))
+}
+
+/// Every copy runs; the failures in input order.
+pub(crate) fn copy_files(items: &[(PathBuf, PathBuf)], concurrency: u32) -> Vec<String> {
+    let results: Vec<Mutex<Option<String>>> = items.iter().map(|_| Mutex::new(None)).collect();
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..(concurrency.max(1) as usize).min(items.len()) {
+            scope.spawn(|| loop {
+                let index = next.fetch_add(1, Ordering::Relaxed);
+                let Some((source, dest)) = items.get(index) else { break };
+                *results[index].lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = copy_file(source, dest).err();
+            });
+        }
+    });
+    results.into_iter().filter_map(|result| result.into_inner().unwrap_or_else(|poisoned| poisoned.into_inner())).collect()
+}
+
+pub(crate) fn symlink(target: &Path, link: &Path) -> Result<(), String> {
+    create_symlink(target, link).map_err(|error| node_error(&error, "symlink", &[target, link]))
+}
+
+pub(crate) fn create_directory(folder: &Path) -> Result<(), String> {
+    fs::create_dir_all(folder).map_err(|error| node_error(&error, "mkdir", &[folder]))
+}
+
+/// Removes a regular file of ours; a folder or a link of that name stays.
+pub(crate) fn remove_file(path: &Path) {
+    if let ModFileActionResult::Error { message, .. } = remove_regular_file(path) {
+        log::warn!("Could not remove {}: {message}", path.display());
+    }
+}
+
 /// An in-place copy (`fs.copyFile` without flags).
 #[specta::specta]
 pub async fn mod_files_copy(ctx: CommandContext, args: ModFileCopyItem) -> Result<ModFileActionResult, CommandError> {

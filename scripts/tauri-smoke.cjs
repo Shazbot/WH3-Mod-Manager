@@ -30,8 +30,29 @@ fs.copyFileSync(
 );
 
 // The synthetic game folder of the skills and technology windows (the saved packs go there too).
-const gameDir = path.join(root, "game");
+// Laid out as a Steam library, so the content folder the app derives from the game folder is in the temp folder too.
+const gameDir = path.join(root, "steamapps", "common", "game");
 fs.cpSync(path.join(__dirname, "..", "test", "fixtures", "tauriSmokeGame"), gameDir, { recursive: true });
+const smokeMod = path.join(root, "steamapps", "workshop", "content", "1142710", "123", "smoke_mod.pack");
+fs.mkdirSync(path.dirname(smokeMod), { recursive: true });
+fs.copyFileSync(onnxPack, smokeMod);
+// A config naming the temp folders: with one present, start-up never looks for a real Steam library.
+const contentFolder = path.join(root, "steamapps", "workshop", "content", "1142710");
+const dataFolder = path.join(gameDir, "data");
+fs.mkdirSync(userData, { recursive: true });
+fs.writeFileSync(
+  path.join(userData, "config.json"),
+  JSON.stringify({
+    configVersion: 3,
+    currentGame: "wh3",
+    gameFolderPaths: { wh3: { gamePath: gameDir, contentFolder, dataFolder, customModFolders: [] } },
+  }),
+);
+for (const [name, folder] of Object.entries({ userData, gameDir, dataFolder, contentFolder })) {
+  if (!path.resolve(folder).startsWith(root + path.sep)) throw new Error(`${name} is outside the temp folder`);
+  console.log(`${name}: ${folder}`);
+}
+console.log("custom mod folders: none");
 
 const child = spawn(exe, [], {
   env: {
@@ -66,14 +87,22 @@ child.on("exit", (code, signal) => {
     logOk =
       /^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}\] \[info\]  isAdmin: (true|false)$/m.test(text) &&
       text.includes("[startup] Main renderer React mounted after");
+    // Folder discovery would mean the run looked at the real Steam library.
+    if (text.includes("getFolderPaths for")) {
+      console.log("main.log: the app looked for real game folders");
+      logOk = false;
+    }
     console.log(
       `main.log: ${lines.length} lines, format ${logOk ? "ok" : "MISSING START-UP LINES"}; first: ${lines[0]}`,
     );
   } catch (error) {
     console.log(`main.log: unreadable (${error.message})`);
   }
+  // The smoke run copied the Workshop pack to data and cleaned it again: the original stays, the copy is gone.
+  const modActionsOk = fs.existsSync(smokeMod) && !fs.existsSync(path.join(gameDir, "data", "smoke_mod.pack"));
+  console.log(`mod actions: ${modActionsOk ? "ok" : "FAILED"}`);
   try {
     fs.rmSync(root, { recursive: true, force: true });
   } catch {}
-  process.exit(code === 0 ? (logOk && t5Verified && treesVerified ? 0 : 3) : code || 1);
+  process.exit(code === 0 ? (logOk && t5Verified && treesVerified && modActionsOk ? 0 : 3) : code || 1);
 });

@@ -138,6 +138,35 @@ const reportTreeWindow = () => {
   }
 };
 
+/**
+ * One copy to data and one clean on the smoke run's own folders. The content folder is the game's
+ * `..\..\workshop\content\<id>`; nothing runs unless the app reports both folders inside the smoke folder.
+ */
+const verifyModActions = async (api: NonNullable<Window["api"]>, gameFolder: string, contentFolders: string[]) => {
+  const content = gameFolder.replace(/common[\\/][^\\/]+$/, "workshop\\content\\1142710");
+  const same = (first: string, second: string) => first.toLowerCase() === second.toLowerCase();
+  const dataFolder = await api.getDataFolder();
+  if (!dataFolder?.toLowerCase().startsWith(gameFolder.toLowerCase()) || !contentFolders.some((f) => same(f, content)))
+    throw new Error(`The smoke folders are not in use (data ${dataFolder}, content ${contentFolders.join()})`);
+  const added: string[] = [];
+  const removed: string[] = [];
+  api.addMod((_event, mod) => added.push(mod.path));
+  api.removeMod((_event, path) => removed.push(path));
+  await listenersReady();
+  const copy = `${gameFolder}\\data\\smoke_mod.pack`;
+  const until = async (check: () => boolean, what: string) => {
+    const deadline = Date.now() + 15000;
+    while (!check()) {
+      if (Date.now() >= deadline) throw new Error(`The data folder watcher did not report ${what}`);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  };
+  api.copyToData([`${content}\\123\\smoke_mod.pack`]);
+  await until(() => added.some((path) => same(path, copy)), "the copied pack");
+  api.cleanData();
+  await until(() => removed.some((path) => same(path, copy)), "the cleaned pack");
+};
+
 const verifyTreeWindows = async (saveDirectory: string) => {
   const api = window.api;
   if (!api) throw new Error("Missing app API");
@@ -146,8 +175,12 @@ const verifyTreeWindows = async (saveDirectory: string) => {
     const { label, closed, detail } = event.payload;
     messages.push({ label, closed, detail: detail ? JSON.parse(detail) : undefined });
   });
+  const contentFolders: string[] = [];
+  api.setContentFolder((_event, folder) => contentFolders.push(folder));
   try {
+    await listenersReady();
     await commands.smokeUseGameFolder();
+    if (navigator.userAgent.includes("Windows")) await verifyModActions(api, saveDirectory, contentFolders);
     await runTreeSmoke({
       api,
       setDisplayModes: (mode) => commands.appSyncTreeDisplayModes(mode, mode),

@@ -205,21 +205,22 @@ impl AppState {
     }
 
     fn delete_roots(&self, game: &str) -> DeleteRootsArgs {
+        self.delete_roots_of(&self.folders_of(game))
+    }
+
+    /// The configured folders of a game as the roots of the checked deletes.
+    pub(super) fn delete_roots_of(&self, folders: &JsonObject) -> DeleteRootsArgs {
         let units = |value: String| (!value.is_empty()).then(|| value.encode_utf16().collect::<Vec<u16>>());
-        let (game_path, data, content, custom) = self.read(|inner| {
-            let folders = inner.fields.get("gamesToGameFolderPaths").and_then(|all| all.get(game));
-            let get = |key: &str| text(folders.and_then(|folders| folders.get(key)));
-            let custom: Vec<String> = folders
-                .and_then(|folders| folders.get("customModFolders"))
-                .and_then(Json::as_arr)
-                .map(|list| list.iter().map(|folder| text(folder.get("path"))).collect())
-                .unwrap_or_default();
-            (get("gamePath"), get("dataFolder"), get("contentFolder"), custom)
-        });
+        let get = |key: &str| units(text(folders.get(key)));
+        let custom: Vec<String> = folders
+            .get("customModFolders")
+            .and_then(Json::as_arr)
+            .map(|list| list.iter().map(|folder| text(folder.get("path"))).collect())
+            .unwrap_or_default();
         DeleteRootsArgs {
-            game_path_units: units(game_path),
-            data_folder_units: units(data),
-            content_folder_units: units(content),
+            game_path_units: get("gamePath"),
+            data_folder_units: get("dataFolder"),
+            content_folder_units: get("contentFolder"),
             custom_mod_folder_units: custom.into_iter().filter_map(units).collect(),
             protected_folder_units: self.facts().and_then(|facts| units(facts.user_data_dir)).into_iter().collect(),
         }

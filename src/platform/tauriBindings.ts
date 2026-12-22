@@ -122,6 +122,17 @@ export const commands = {
 	appWorkshopCancelRepair: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_cancel_repair", { ids }, options),
 	/**  `uploadMod` (no `workshop_id`) and `updateMod`. */
 	appWorkshopPublish: (request: WorkshopPublish_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_publish", { request }, options),
+	/**  `copyToData`: `None` is every listed pack outside data. */
+	appCopyToData: (paths: string[] | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_copy_to_data", { paths }, options),
+	appCopyToDataAsSymbolicLink: (paths: string[] | null, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_copy_to_data_as_symbolic_link", { paths }, options),
+	appCopyModToData: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_copy_mod_to_data", { path }, options),
+	appCleanData: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_clean_data", undefined, options),
+	appCleanSymbolicLinksInData: (options?: InvokeOptions) => __TAURI_INVOKE<null>("app_clean_symbolic_links_in_data", undefined, options),
+	appDeletePack: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_delete_pack", { path }, options),
+	appFakeUpdatePack: (path: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_fake_update_pack", { path, name }, options),
+	appMakePackBackup: (path: string, name: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_make_pack_backup", { path, name }, options),
+	appCopyModsToNewCustomFolder: (destinationPath: string, modPaths: string[], overwrite: boolean, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_copy_mods_to_new_custom_folder", { destinationPath, modPaths, overwrite }, options),
+	appSyncWorkshopModsToCustomFolder: (customSourceId: string, enabledWorkshopModNames: string[], options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_sync_workshop_mods_to_custom_folder", { customSourceId, enabledWorkshopModNames }, options),
 	/**  Resolve a Steam Community collection ID using the shared, bounded HTTP lookup. */
 	appSteamCollectionLookup: (collectionId: string, includeItems: boolean, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_steam_collection_lookup", { collectionId, includeItems }, options),
 	/**  Search the configured pack sources for the requesting window. */

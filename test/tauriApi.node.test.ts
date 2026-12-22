@@ -816,11 +816,11 @@ describe("tauri window.api shim", () => {
 
   it("warns once per unported send", () => {
     const { api, warn } = makeApi();
-    api.deletePack("x");
-    api.deletePack("y");
-    api.fakeUpdatePack("z");
+    api.backendCancel("x");
+    api.backendCancel("y");
+    api.rendererMainMounted();
     expect(warn).toHaveBeenCalledTimes(2);
-    expect(warn).toHaveBeenCalledWith("deletePack is not available in the Tauri build yet");
+    expect(warn).toHaveBeenCalledWith("backendCancel is not available in the Tauri build yet");
   });
 
   it("registers nothing for on members and returns a no-op unsubscribe for subscribe members", () => {

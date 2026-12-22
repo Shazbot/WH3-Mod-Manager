@@ -456,6 +456,24 @@ pub(crate) fn write_overwrite_copy_pack(
     copy_pack(&mut fs_safe::RealFs, source, target, replacements, sorted, false).map(|_| ())
 }
 
+/// The index of an open pack, the game taken from its signature.
+pub(crate) fn read_index(file: &File, size: u64, path: &Path, signature: &[u8]) -> Result<PackIndex, String> {
+    let label = path.to_string_lossy().into_owned();
+    read_pack_index_from(file, size, &label, resolve_path(&label), game_of_signature(signature), DEFAULT_MAX_INDEX_BYTES)
+        .map_err(|error| error.to_string())
+}
+
+/// `writeCopyPack` of the fake update: the source's entries sorted by name plus `replacements`, synced and published
+/// atomically.
+pub(crate) fn write_durable_copy_pack(
+    source: &Path,
+    target: &Path,
+    replacements: Vec<(String, Vec<u8>, Option<u32>)>,
+) -> Result<(), CommandError> {
+    let replacements = replacements.into_iter().map(|(name, bytes, hash)| Replacement { name, bytes, hash }).collect();
+    copy_pack(&mut fs_safe::RealFs, source, target, replacements, true, true).map(|_| ())
+}
+
 /// Writes the copy of a pack with some entries replaced and some appended (`writeCopyPack`). The target is published
 /// atomically: on any failure the previous target is untouched and no temp file is left. A failure is a `CommandError`
 /// whose code is the Node errno name (`EBUSY`, `EACCES`/`EPERM`, `ENOENT`...), `INVALID_PACK` for an unreadable source,

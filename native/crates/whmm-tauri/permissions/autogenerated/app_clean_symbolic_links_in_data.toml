@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-clean-symbolic-links-in-data"
+description = "Enables the app_clean_symbolic_links_in_data command without any pre-configured scope."
+commands.allow = ["app_clean_symbolic_links_in_data"]
+
+[[permission]]
+identifier = "deny-app-clean-symbolic-links-in-data"
+description = "Denies the app_clean_symbolic_links_in_data command without any pre-configured scope."
+commands.deny = ["app_clean_symbolic_links_in_data"]

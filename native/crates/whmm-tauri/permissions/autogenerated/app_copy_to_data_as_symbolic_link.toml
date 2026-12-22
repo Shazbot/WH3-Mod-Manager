@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-copy-to-data-as-symbolic-link"
+description = "Enables the app_copy_to_data_as_symbolic_link command without any pre-configured scope."
+commands.allow = ["app_copy_to_data_as_symbolic_link"]
+
+[[permission]]
+identifier = "deny-app-copy-to-data-as-symbolic-link"
+description = "Denies the app_copy_to_data_as_symbolic_link command without any pre-configured scope."
+commands.deny = ["app_copy_to_data_as_symbolic_link"]

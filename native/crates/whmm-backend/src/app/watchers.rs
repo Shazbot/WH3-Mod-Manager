@@ -101,7 +101,7 @@ impl Inner {
         (get("dataFolder"), get("contentFolder"), custom)
     }
 
-    fn current_game_name(&self) -> &str {
+    pub(super) fn current_game_name(&self) -> &str {
         self.fields
             .get("currentGame")
             .and_then(Json::as_str)

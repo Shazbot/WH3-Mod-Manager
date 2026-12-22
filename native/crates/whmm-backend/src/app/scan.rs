@@ -68,6 +68,23 @@ fn worker_answer(raw: Option<String>) -> WorkerAnswer {
     }
 }
 
+/// The scan source of a game's folder paths.
+pub(super) fn scan_source_from(game: &str, folders: &JsonObject) -> ScanSource {
+    let get = |key: &str| text(folders.get(key));
+    let custom_folders = folders
+        .get("customModFolders")
+        .and_then(Json::as_arr)
+        .map(|list| list.iter().map(|folder| (text(folder.get("id")), text(folder.get("path")))).collect())
+        .unwrap_or_default();
+    ScanSource {
+        game: game.to_owned(),
+        game_path: get("gamePath"),
+        data_folder: get("dataFolder"),
+        content_folder: get("contentFolder"),
+        custom_folders,
+    }
+}
+
 impl Inner {
     /// True while no newer run started and the app is still on the run's game. Call under the state lock.
     pub(crate) fn scan_is_current(&self, run: u64, game: &str) -> bool {
@@ -118,20 +135,7 @@ impl AppState {
 
     /// The folders of `game` as a scan sees them; `None` while the content or game folder is unknown.
     pub(crate) fn scan_source(&self, game: &str) -> Option<ScanSource> {
-        let folders = self.folders_of(game);
-        let get = |key: &str| text(folders.get(key));
-        let custom_folders = folders
-            .get("customModFolders")
-            .and_then(Json::as_arr)
-            .map(|list| list.iter().map(|folder| (text(folder.get("id")), text(folder.get("path")))).collect())
-            .unwrap_or_default();
-        Some(ScanSource {
-            game: game.to_owned(),
-            game_path: get("gamePath"),
-            data_folder: get("dataFolder"),
-            content_folder: get("contentFolder"),
-            custom_folders,
-        })
+        Some(scan_source_from(game, &self.folders_of(game)))
     }
 
     /// `getModsWith`'s start: discovers missing folders and fails like it does.
