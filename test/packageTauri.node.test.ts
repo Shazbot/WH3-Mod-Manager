@@ -1,0 +1,147 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { createRequire } from "node:module";
+import { afterAll, describe, expect, it } from "vitest";
+
+import { packagedAppExecutable } from "../src/automation/appControl";
+
+const require = createRequire(import.meta.url);
+const { manifest, checkManifest, appVersion, checkReleaseExe, preflight } = require("../scripts/package-tauri.cjs") as {
+  manifest: () => string[];
+  checkManifest: (expected: string[], entries: { name: string; size: number }[]) => string[];
+  appVersion: (root?: string) => string;
+  checkReleaseExe: (bytes: Buffer) => void;
+  preflight: () => void;
+};
+const { launcherConfigureArguments } = require("../scripts/package-cli.cjs") as {
+  launcherConfigureArguments: (options: object) => string[];
+};
+const { SCHEMA_FILES, runtimeFiles } = require("../scripts/tauri-runtime-files.cjs") as {
+  SCHEMA_FILES: string[];
+  runtimeFiles: (platform: string, arch: string) => { source: string; target: string }[];
+};
+
+const temporary: string[] = [];
+const temporaryFolder = async () => {
+  const folder = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-package-test-"));
+  temporary.push(folder);
+  return folder;
+};
+afterAll(async () => {
+  for (const folder of temporary) await fs.rm(folder, { recursive: true, force: true });
+});
+
+describe("Tauri package manifest", () => {
+  const expected = ["a.exe", "resources/sub/b.dll"];
+  const good = [
+    { name: "a.exe", size: 1 },
+    { name: "resources/", size: 0 },
+    { name: "resources/sub/b.dll", size: 2 },
+  ];
+
+  it("accepts the expected files and their folders", () => {
+    expect(checkManifest(expected, good)).toEqual([]);
+  });
+
+  it("reports missing, extra, empty, duplicate and backslash entries", () => {
+    expect(checkManifest(expected, [{ name: "a.exe", size: 0 }])).toEqual([
+      "empty: a.exe",
+      "missing: resources/sub/b.dll",
+    ]);
+    const problems = checkManifest(expected, [
+      ...good,
+      { name: "a.exe", size: 1 },
+      { name: "other/", size: 0 },
+      { name: "resources\\sub\\b.dll", size: 2 },
+    ]);
+    expect(problems).toContain("listed twice: a.exe");
+    expect(problems).toContain("not expected: other/");
+    expect(problems).toContain("backslash in entry name: resources\\sub\\b.dll");
+  });
+
+  it("names the programs, resources and licences", () => {
+    for (const file of [
+      "wh3mm.exe",
+      "onnxruntime.dll",
+      "whmm-cli.exe",
+      "node.exe",
+      "LICENSE",
+      "licenses/Node.js-LICENSE.txt",
+      "resources/whmm-steam.exe",
+      "resources/steam_api64.dll",
+      "resources/WH3AssetHost/WH3AssetHost.exe",
+      "resources/luaSocket/LUA-LICENSE",
+      "resources/WH3NativePatchHelper.exe",
+      "resources/scripts/out/vanilla-pack-compression-by-extension.csv",
+      "resources/headless/cli/main.js",
+      "resources/headless/mcp/server.js",
+      "schema/schema_wh3.json.zst",
+    ]) {
+      expect(manifest()).toContain(file);
+    }
+    // Every file the development staging copies is part of the release.
+    for (const file of runtimeFiles("win32", "x64")) expect(manifest()).toContain(file.target);
+  });
+
+  it("ships exactly the schema files the backend reads", async () => {
+    const source = await fs.readFile("native/crates/whmm-backend/src/app/games.rs", "utf8");
+    const read = [...source.matchAll(/"(schema_\w+\.json\.zst)"/g)].map((match) => match[1]);
+    expect([...SCHEMA_FILES].sort()).toEqual([...new Set(read)].sort());
+  });
+
+  it("finds its repository inputs", () => {
+    expect(() => preflight()).not.toThrow();
+  });
+});
+
+describe("Tauri package guards", () => {
+  const versions = async (root: string, app: string, addon: string, cargo: string) => {
+    await fs.mkdir(path.join(root, "native", "whmm-node-pkg"), { recursive: true });
+    await fs.mkdir(path.join(root, "src", "mcp"), { recursive: true });
+    await fs.writeFile(path.join(root, "src", "mcp", "server.ts"), `{ name: "wh3mm-pack-tools", version: "${app}" }`);
+    await fs.writeFile(path.join(root, "package.json"), JSON.stringify({ version: app }));
+    await fs.writeFile(path.join(root, "native", "whmm-node-pkg", "package.json"), JSON.stringify({ version: addon }));
+    await fs.writeFile(
+      path.join(root, "native", "Cargo.toml"),
+      `[workspace]\nmembers = ["a"]\n\n[workspace.package]\nedition = "2024"\nversion = "${cargo}"\n`,
+    );
+  };
+
+  it("requires one version everywhere", async () => {
+    const root = await temporaryFolder();
+    await versions(root, "3.0.0", "3.0.0", "3.0.0");
+    expect(appVersion(root)).toBe("3.0.0");
+    await versions(root, "3.0.0", "3.0.0", "0.1.0");
+    expect(() => appVersion(root)).toThrow("native/Cargo.toml=0.1.0");
+    expect(() => appVersion()).not.toThrow();
+  });
+
+  it("refuses a test updater, debug or devUrl build", () => {
+    expect(() => checkReleaseExe(Buffer.from("x whmm-build-kind=release y"))).not.toThrow();
+    expect(() => checkReleaseExe(Buffer.from("whmm-build-kind=development"))).toThrow("not a release build");
+    expect(() => checkReleaseExe(Buffer.from("no marker"))).toThrow("not a release build");
+    expect(() => checkReleaseExe(Buffer.from("whmm-build-kind=release WHMM_UPDATE_TEST_RELEASE_URL"))).toThrow(
+      "test updater build",
+    );
+  });
+});
+
+describe("whmm-cli launcher", () => {
+  const options = { version: "3.0.0", buildDirectory: "build", archInfo: { cmake: "x64" } };
+
+  it("is built for node.exe only in the Tauri package", () => {
+    expect(launcherConfigureArguments({ ...options, node: true })).toContain("-DWHMM_LAUNCHER_NODE=ON");
+    expect(launcherConfigureArguments(options)).toContain("-DWHMM_LAUNCHER_NODE=OFF");
+  });
+
+  it("lets the CLI find the app above resources/headless/cli", async () => {
+    const app = await temporaryFolder();
+    const bundle = path.join(app, "resources", "headless", "cli");
+    await fs.mkdir(bundle, { recursive: true });
+    await expect(packagedAppExecutable(bundle)).resolves.toBeUndefined();
+    await fs.writeFile(path.join(app, "wh3mm.exe"), "x");
+    await expect(packagedAppExecutable(bundle)).resolves.toBe(path.join(app, "wh3mm.exe"));
+    await expect(packagedAppExecutable(path.join(app, "dist", "cli"))).resolves.toBeUndefined();
+  });
+});

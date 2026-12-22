@@ -153,9 +153,10 @@ mod tests {
             .join(library);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(&path, b"x").unwrap();
+        // Compared as paths: the candidates are joined with `/` inside a component, so the separators may differ.
         assert_eq!(
-            staged_onnx_runtime(&dir.to_string_lossy()),
-            Some(path.to_string_lossy().into_owned())
+            staged_onnx_runtime(&dir.to_string_lossy()).map(PathBuf::from),
+            Some(path)
         );
     }
 }

@@ -217,11 +217,26 @@ const userDataDirectory = async (signal?: AbortSignal): Promise<string | undefin
   return code === 0 && stdout.trim() ? path.join(await toLocalPath(stdout.trim()), "wh3mm") : undefined;
 };
 
+/** The app next to a packaged `<app>/resources/headless/cli` bundle (the Tauri package runs it with node.exe). */
+export const packagedAppExecutable = async (bundleDirectory: string): Promise<string | undefined> => {
+  const resources = path.resolve(bundleDirectory, "..", "..");
+  if (path.basename(resources) !== "resources" || path.basename(path.dirname(bundleDirectory)) !== "headless") return;
+  const executable = path.join(path.dirname(resources), "wh3mm.exe");
+  try {
+    await fs.access(executable);
+    return executable;
+  } catch {
+    return;
+  }
+};
+
 const findAppExecutable = async (options: AppOptions, signal?: AbortSignal): Promise<string> => {
   const explicit = options.appPath ?? process.env["WHMM_APP_PATH"];
   if (explicit) return toLocalPath(explicit);
-  // whmm-cli.exe runs the packaged wh3mm.exe in Node mode.
+  // The Electron package's whmm-cli.exe runs the packaged wh3mm.exe in Node mode.
   if (process.versions.electron && process.env["ELECTRON_RUN_AS_NODE"]) return process.execPath;
+  const beside = await packagedAppExecutable(__dirname);
+  if (beside) return beside;
   const directory = await userDataDirectory(signal);
   if (directory) {
     try {

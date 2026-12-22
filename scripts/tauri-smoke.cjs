@@ -1,4 +1,4 @@
-// `yarn tauri:smoke`: runs the release Tauri exe once with a temp user data folder and `WHMM_TAURI_SMOKE`, then
+// `yarn tauri:smoke [exe]`: runs the release Tauri exe once with a temp user data folder and `WHMM_TAURI_SMOKE`, then
 // prints the result file. Exit 0 when the main window mounted, called app_info and got one backend_event round trip.
 // Never touches the real %APPDATA%\wh3mm (WHMM_USER_DATA points at a fresh temp folder, removed afterwards).
 const { spawn } = require("child_process");
@@ -6,13 +6,10 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const exe = path.join(
-  __dirname,
-  "..",
-  "native",
-  "target",
-  "release",
-  process.platform === "win32" ? "wh3mm.exe" : "wh3mm",
+// Another exe can be named, e.g. one of the unpacked release zip.
+const exe = path.resolve(
+  process.argv[2] ??
+    path.join(__dirname, "..", "native", "target", "release", process.platform === "win32" ? "wh3mm.exe" : "wh3mm"),
 );
 if (!fs.existsSync(exe)) {
   console.error(`Missing ${exe}. Run: yarn tauri:build`);

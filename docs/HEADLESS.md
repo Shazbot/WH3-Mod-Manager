@@ -2,7 +2,7 @@
 
 The headless tools read and write WH3 pack files without starting Electron. The shared core owns the existing pack index, payload and DB/LOC codecs, supported visual-reference extraction, and a Node-only RMV2 codec for versions 6–8 and registered layouts. Automation operations add explicit filesystem policy, schema context, and atomic publication; CLI and MCP are thin adapters over the same validated operation registry. The GUI serializer and index APIs remain compatibility wrappers around the extracted logic. The headless path does not import Electron, React, IPC, or GUI application data, and native codecs load only when needed. Unknown RMV2 versions or layouts remain explicitly unsupported rather than guessed.
 
-Development builds and direct `dist/cli/main.js` runs require Node.js `>=24.14.0 <25`. Windows packaged releases use their bundled Electron runtime through `whmm-cli.exe` and do not require a separate Node.js installation.
+Development builds and direct `dist/cli/main.js` runs require Node.js `>=24.14.0 <25`. Windows packaged releases bring their own runtime for `whmm-cli.exe` (the Tauri package a pinned `node.exe`, the Electron package Electron in Node mode) and do not require a separate Node.js installation.
 
 ## Build and run the CLI
 
@@ -16,7 +16,7 @@ node dist/cli/main.js pack list /absolute/path/to/example.pack --glob '**/*.dds'
 node dist/cli/main.js pack read /absolute/path/to/example.pack scripts/example.lua --output /absolute/path/to/example.lua
 ```
 
-Windows `yarn make` packages a small native console launcher, `whmm-cli.exe`, beside `wh3mm.exe`, carrying Windows version metadata and an application manifest. It runs the bundled Electron runtime in Node mode, so users do not need to install Node.js separately. The CLI bundle and WH3 schema are under `resources/headless/`; the only staged runtime dependency is the Rust addon (`resources/headless/native/`), which also does all zstd and LZ4 coding; no npm codec packages are staged. The launcher forwards Unicode arguments and standard input/output/error, keeps the caller's working directory, waits for completion, and returns the CLI exit code. To invoke it from a packaged app directory:
+Windows packaging (`yarn package:tauri` and `yarn make`) puts a small native console launcher, `whmm-cli.exe`, beside `wh3mm.exe`, carrying Windows version metadata and an application manifest. In the Tauri package it runs the `node.exe` beside it and clears `NODE_OPTIONS` and `NODE_PATH` for it (CMake option `WHMM_LAUNCHER_NODE`); in the Electron package it runs the bundled Electron runtime in Node mode. Users do not need to install Node.js separately. The CLI bundle and WH3 schema are under `resources/headless/`; the only staged runtime dependency is the Rust addon (`resources/headless/native/`), which also does all zstd and LZ4 coding; no npm codec packages are staged. The launcher forwards Unicode arguments and standard input/output/error, keeps the caller's working directory, waits for completion, and returns the CLI exit code. To invoke it from a packaged app directory:
 
 ```powershell
 .\whmm-cli.exe --help
@@ -25,7 +25,7 @@ Windows `yarn make` packages a small native console launcher, `whmm-cli.exe`, be
 
 The packaged CLI also stages the optional Rust addon under `resources/headless/native/` (see `docs/NATIVE.md`); `whmm native status` reports whether it loaded. The persistent DB and LOC caches the headless cache service writes are built by the addon only (no TypeScript builder remains); without it (or with `WHMM_NATIVE=off`) the service treats them as misses, reads from the sources and persists no such caches. The compat check (`compat_check`, behind the app's `getCompatData`) is native-only too and requires the addon.
 
-Windows packaging builds the launcher for the requested Windows architecture with CMake and Visual Studio 2022 C++ build tools. Run `yarn build:native` for the target architecture before packaging so the staged addon matches it. Linux and macOS packaging do not stage the Windows launcher; `yarn build:tools`, `yarn cli`, and direct `node dist/cli/main.js` development use remain unchanged.
+Windows packaging builds the launcher for the requested Windows architecture with CMake and Visual Studio 2022 C++ build tools. For `yarn make`, run `yarn build:native` for the target architecture before packaging so the staged addon matches it (`yarn package:tauri` builds it itself, and is x64 only). Linux and macOS packaging do not stage the Windows launcher; `yarn build:tools`, `yarn cli`, and direct `node dist/cli/main.js` development use remain unchanged.
 
 Globs match complete internal paths. `*.dds` matches only root-level files; use `**/*.dds` to find DDS files in nested folders too. Quote glob patterns so your shell passes them to the CLI unchanged. Use forward slashes in patterns even when the returned pack paths contain backslashes.
 
@@ -205,7 +205,7 @@ node dist/mcp/server.js --read-root /absolute/path/to/packs --write-root /absolu
 
 At least one existing `--read-root` is required. Add multiple roots by repeating the flag. Reads must remain within those roots. Writes are denied unless one or more `--write-root` directories are supplied. The server cannot expand its roots after startup. `--max-response-bytes` accepts `1024` through `1048576` and defaults to 1 MiB. `--help` prints startup usage. MCP uses JSON-RPC over stdin/stdout; startup and transport diagnostics are written to stderr.
 
-Example MCP launch configuration for Windows (replace the user and directory names):
+The Tauri package also ships the MCP server: use `<app folder>\\node.exe` as the command and `<app folder>\\resources\\headless\\mcp\\server.js` as the first argument (an update is refused while it runs). Example MCP launch configuration for Windows (replace the user and directory names):
 
 ```json
 {

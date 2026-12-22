@@ -318,7 +318,7 @@ const cancelledResponse = (): AutomationResponse =>
   failedResponse(new AutomationError("CANCELLED", "Operation was cancelled before it started"));
 
 export const createMcpServer = (options: McpServerOptions): McpServer => {
-  const server = new McpServer({ name: "wh3mm-pack-tools", version: "2.31.0" });
+  const server = new McpServer({ name: "wh3mm-pack-tools", version: "3.0.0" });
   const cacheService = options.noCache
     ? undefined
     : (options.cacheService ??

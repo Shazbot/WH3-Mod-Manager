@@ -135,21 +135,27 @@ async function copyFile(sourcePath, destinationPath, description, installHint) {
   await fs.copyFile(sourcePath, destinationPath);
 }
 
-async function buildHeadlessBundle(headlessStage) {
-  const cliDirectory = path.join(headlessStage, "cli");
-  await fs.mkdir(cliDirectory, { recursive: true });
-  await build({
-    absWorkingDir: projectRoot,
-    entryPoints: [path.join(projectRoot, "src", "cli", "main.ts")],
-    outfile: path.join(cliDirectory, "main.js"),
-    bundle: true,
-    platform: "node",
-    format: "cjs",
-    target: "node24",
-    tsconfig: path.join(projectRoot, "tsconfig.tools.json"),
-    sourcemap: false,
-    logLevel: "info",
-  });
+/** `mcp` also bundles the MCP server (`mcp/server.js`), which the Tauri package ships. */
+async function buildHeadlessBundle(headlessStage, { mcp = false } = {}) {
+  const bundle = async (entry, options) => {
+    const outfile = path.join(headlessStage, entry.replace(/\.ts$/, ".js"));
+    await fs.mkdir(path.dirname(outfile), { recursive: true });
+    await build({
+      absWorkingDir: projectRoot,
+      entryPoints: [path.join(projectRoot, "src", entry)],
+      outfile,
+      bundle: true,
+      platform: "node",
+      format: "cjs",
+      target: "node24",
+      sourcemap: false,
+      logLevel: "info",
+      ...options,
+    });
+  };
+  await bundle("cli/main.ts", { tsconfig: path.join(projectRoot, "tsconfig.tools.json") });
+  // The tools tsconfig maps the MCP SDK to its type declarations, which must not be followed when bundling it.
+  if (mcp) await bundle("mcp/server.ts", { tsconfigRaw: "{}" });
 
   await copyFile(
     path.join(projectRoot, "schema", "schema_wh3.json.zst"),
@@ -169,7 +175,23 @@ async function stageWhmmNative(headlessStage) {
   );
 }
 
-async function buildLauncher(buildDirectory, archInfo) {
+/** `node` selects the launcher of the Tauri package; the Electron package's launcher is the default. */
+function launcherConfigureArguments({ version, buildDirectory, archInfo, node = false }) {
+  return [
+    `-DWHMM_VERSION=${version}`,
+    `-DWHMM_LAUNCHER_NODE=${node ? "ON" : "OFF"}`,
+    "-S",
+    launcherSource,
+    "-B",
+    buildDirectory,
+    "-G",
+    "Visual Studio 17 2022",
+    "-A",
+    archInfo.cmake,
+  ];
+}
+
+async function buildLauncher(buildDirectory, archInfo, { node = false } = {}) {
   if (process.platform !== "win32") {
     fail(
       "Windows CLI packaging requires a native Windows build host so CMake can use MSVC. Run yarn make from Windows with Visual Studio 2022 C++ build tools installed.",
@@ -180,17 +202,7 @@ async function buildLauncher(buildDirectory, archInfo) {
   const { version } = JSON.parse(await fs.readFile(path.join(projectRoot, "package.json"), "utf8"));
   run(
     cmake,
-    [
-      `-DWHMM_VERSION=${version}`,
-      "-S",
-      launcherSource,
-      "-B",
-      buildDirectory,
-      "-G",
-      "Visual Studio 17 2022",
-      "-A",
-      archInfo.cmake,
-    ],
+    launcherConfigureArguments({ version, buildDirectory, archInfo, node }),
     "CMake configuration for whmm-cli",
   );
   run(cmake, ["--build", buildDirectory, "--config", "Release", "--target", "whmm-cli"], "MSVC build for whmm-cli");
@@ -261,3 +273,8 @@ module.exports = async function postPackageHook(_forgeConfig, packageResult) {
 };
 module.exports.packageWindowsCli = packageWindowsCli;
 module.exports.windowsArch = windowsArch;
+module.exports.assertPeArchitecture = assertPeArchitecture;
+module.exports.buildHeadlessBundle = buildHeadlessBundle;
+module.exports.stageWhmmNative = stageWhmmNative;
+module.exports.buildLauncher = buildLauncher;
+module.exports.launcherConfigureArguments = launcherConfigureArguments;

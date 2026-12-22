@@ -5500,7 +5500,7 @@ checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 
 [[package]]
 name = "whmm-backend"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "flate2",
  "libc",
@@ -5532,7 +5532,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-compat"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "log",
  "rayon",
@@ -5544,7 +5544,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-core"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "flate2",
  "full_moon",
@@ -5559,7 +5559,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-esf"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "lzma-rust2",
  "serde",
@@ -5568,7 +5568,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-features"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "flate2",
  "log",
@@ -5582,7 +5582,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-flows"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "full_moon",
  "ort",
@@ -5595,7 +5595,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-native-patches"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "flate2",
  "regress",
@@ -5607,7 +5607,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-node"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "log",
  "napi",
@@ -5620,7 +5620,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-search"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "log",
  "rayon",
@@ -5634,7 +5634,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-steam"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5643,7 +5643,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-tauri"
-version = "0.1.0"
+version = "3.0.0"
 dependencies = [
  "log",
  "serde",

@@ -10,6 +10,7 @@ set(WHMM_VERSION_MAJOR ${CMAKE_MATCH_1})
 set(WHMM_VERSION_MINOR ${CMAKE_MATCH_2})
 set(WHMM_VERSION_PATCH ${CMAKE_MATCH_3})
 
+option(WHMM_LAUNCHER_NODE "Start the bundled node.exe instead of wh3mm.exe in Node mode" OFF)
 add_executable(whmm-cli launcher.cpp launcher.rc whmm-cli.manifest)
 target_compile_features(whmm-cli PRIVATE cxx_std_17)
 target_compile_definitions(whmm-cli PRIVATE
@@ -18,6 +19,9 @@ target_compile_definitions(whmm-cli PRIVATE
   WHMM_VERSION_MINOR=${WHMM_VERSION_MINOR}
   WHMM_VERSION_PATCH=${WHMM_VERSION_PATCH}
   WHMM_VERSION_STRING=${WHMM_VERSION})
+if(WHMM_LAUNCHER_NODE)
+  target_compile_definitions(whmm-cli PRIVATE WHMM_LAUNCHER_NODE)
+endif()
 target_compile_options(whmm-cli PRIVATE
   $<$<COMPILE_LANGUAGE:CXX>:/W4 /permissive- /EHsc /utf-8 /guard:cf>)
 target_link_options(whmm-cli PRIVATE /guard:cf /DYNAMICBASE /NXCOMPAT)

@@ -67,6 +67,14 @@ pub(crate) fn browser_args() -> Option<&'static str> {
         .then_some("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu")
 }
 
+/// Written to the log at start-up, and looked for in the exe by `scripts/package-tauri.cjs`, which only packages a
+/// `release` one: not a debug build, not one that loads `devUrl`, and without the updater's test endpoint.
+const BUILD_KIND: &str = if cfg!(debug_assertions) || tauri::is_dev() || cfg!(feature = "update-test-endpoint") {
+    "whmm-build-kind=development"
+} else {
+    "whmm-build-kind=release"
+};
+
 /// The folder with the bundled `schema_<game>.json.zst` files: `WHMM_SCHEMA_DIR`, else `<exe>/schema`, else the nearest
 /// `schema/` above the executable that has them (a dev run from `native/target`). Packaging the folder is T10.
 pub(crate) fn schema_dir() -> String {
@@ -493,6 +501,7 @@ pub fn run() {
                 .map_err(|e| e.message)?;
             // `log` records (Rust code, plugins) go to the app log file, as electron-log's file transport did.
             whmm_backend::log_bridge::install(backend.app().log_sink(), log::LevelFilter::Info);
+            log::info!("{BUILD_KIND}");
             app.manage(backend.clone());
             app.manage(user_data::UserDataDir(user_data));
             app.manage(asset_host::HostProcess::default());
