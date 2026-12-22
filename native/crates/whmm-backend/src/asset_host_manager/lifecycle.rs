@@ -12,10 +12,14 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
-use tokio::sync::{oneshot, watch};
+#[cfg(test)]
+use tokio::sync::oneshot;
+use tokio::sync::watch;
 
 use super::commands::AssetHostManagerResult;
-use super::events::{AssetHostPid, AssetHostReset, AssetHostVanillaCacheRequest};
+use super::events::{AssetHostPid, AssetHostReset};
+#[cfg(test)]
+use super::events::AssetHostVanillaCacheRequest;
 use super::launcher::{
     remote_error_message, response_succeeded, BoxFut, HostSession, LaunchParams,
 };
@@ -301,9 +305,25 @@ impl Inner {
         Ok(())
     }
 
-    /// Asks the adapter to run `ensureWh3AssetHostVanillaCache` and waits for the answer: no timeout. A dispose of this
-    /// client ends the wait without an error (the checks that follow report the stale start, as TypeScript does).
+    /// Runs the vanilla cache warmup and waits for it: no timeout. A dispose of this client ends the wait without an
+    /// error (the checks that follow report the stale start, as TypeScript does); the warmup itself runs on.
     async fn ensure_vanilla_cache(&self, client: &Arc<HostClient>) -> Result<(), String> {
+        let mut disposed = client.disposed_tx.subscribe();
+        let warmup = match self.warmup.get() {
+            Some(warmup) => tokio::spawn(warmup()),
+            #[cfg(test)]
+            None => return self.relayed_vanilla_cache(client).await,
+            #[cfg(not(test))]
+            None => return Err("The vanilla cache warmup is not configured.".to_string()),
+        };
+        tokio::select! {
+            outcome = warmup => outcome.unwrap_or_else(|error| Err(error.to_string())),
+            _ = disposed.wait_for(|disposed| *disposed) => Ok(()),
+        }
+    }
+
+    #[cfg(test)]
+    async fn relayed_vanilla_cache(&self, client: &Arc<HostClient>) -> Result<(), String> {
         let request_id = format!("vanilla-cache-{}", self.next_id());
         let (tx, rx) = oneshot::channel();
         self.vanilla_waits
@@ -435,7 +455,8 @@ impl AssetHostManager {
         AssetHostManagerResult::ok()
     }
 
-    /// The adapter's answer to `asset_host_vanilla_cache_request`; `false` when nothing is waiting for it.
+    /// The answer to the test relay; `false` when nothing is waiting for it.
+    #[cfg(test)]
     pub(crate) fn respond_vanilla_cache(&self, request_id: &str, error: Option<String>) -> bool {
         let waiter = self
             .inner

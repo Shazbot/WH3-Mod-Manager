@@ -83,13 +83,8 @@ describe.skipIf(!binding)("Rust backend through the real addon", () => {
 
   it.skipIf(process.platform !== "win32")("starts and stops the asset-host manager without a host, and has retired serve commands", async () => {
     const { backend, commands } = setup();
-    const missingPath = "C:\\WHMM-test-only\\missing\\WH3AssetHost.exe";
-    const started = await commands.assetHostManagerStart({
-      ordinal: 1,
-      executable: { pathUnits: Array.from(missingPath, (character) => character.charCodeAt(0)) },
-      parentPid: process.pid,
-      outputRoot: "C:\\WHMM-test-only\\previews",
-    });
+    // Without an initialised app state there is no executable to resolve: the start fails and nothing is spawned.
+    const started = await commands.assetHostManagerStart({ ordinal: 1 });
     expect(started.success).toBe(false);
     await expect(commands.assetHostManagerStop({ ordinal: 2 })).resolves.toEqual({ success: true });
     for (const name of ["asset_host_serve_start", "asset_host_serve_request", "asset_host_serve_decide"]) {

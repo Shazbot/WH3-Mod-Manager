@@ -61,13 +61,14 @@ impl BackendEvent for AssetHostDecisionCancelled {
     const NAME: &'static str = "asset_host_decision_cancelled";
 }
 
-/// After hello the manager asks the adapter to run `ensureWh3AssetHostVanillaCache`; the adapter answers with
-/// `asset_host_vanilla_cache_respond`. There is no timeout; dispose or stop of the start cancels the wait.
+/// The test relay of the vanilla cache warmup (production runs it in process, see `set_warmup`).
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetHostVanillaCacheRequest {
     pub request_id: String,
 }
+#[cfg(test)]
 impl BackendEvent for AssetHostVanillaCacheRequest {
     const NAME: &'static str = "asset_host_vanilla_cache_request";
 }

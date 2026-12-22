@@ -447,34 +447,36 @@ fn strings_of(value: Option<&Json>) -> Vec<String> {
         .collect()
 }
 
+/// What the load order rules are resolved from, read out of the mirrored state.
+pub(crate) fn rule_inputs(inner: &super::state::Inner) -> ResolveInput {
+    let fields = &inner.fields;
+    ResolveInput {
+        user_rules: rules_of(fields.get("loadOrderRules"), None),
+        mod_rules: fields
+            .get("modLoadOrderRules")
+            .and_then(Json::as_obj)
+            .into_iter()
+            .flat_map(|object| object.iter())
+            .map(|(name, rules)| (name.clone(), rules_of(Some(rules), Some(name))))
+            .collect(),
+        disabled_rule_keys: strings_of(fields.get("disabledModLoadOrderRules"))
+            .into_iter()
+            .collect(),
+        disabled_pack_names: strings_of(fields.get("loadOrderRuleDisabledPacks")),
+        present_pack_names: fields
+            .get("allMods")
+            .and_then(Json::as_arr)
+            .into_iter()
+            .flatten()
+            .map(|item| item.get("name").map(Json::to_js_string).unwrap_or_default())
+            .collect(),
+    }
+}
+
 impl super::state::AppState {
     /// `refreshMainLoadOrderRules`: the edges the mirrored rules and the scanned packs give right now.
     pub(crate) fn load_order_edges(&self) -> LoadOrderEdges {
-        let input = self.read(|inner| {
-            let fields = &inner.fields;
-            ResolveInput {
-                user_rules: rules_of(fields.get("loadOrderRules"), None),
-                mod_rules: fields
-                    .get("modLoadOrderRules")
-                    .and_then(Json::as_obj)
-                    .into_iter()
-                    .flat_map(|object| object.iter())
-                    .map(|(name, rules)| (name.clone(), rules_of(Some(rules), Some(name))))
-                    .collect(),
-                disabled_rule_keys: strings_of(fields.get("disabledModLoadOrderRules"))
-                    .into_iter()
-                    .collect(),
-                disabled_pack_names: strings_of(fields.get("loadOrderRuleDisabledPacks")),
-                present_pack_names: fields
-                    .get("allMods")
-                    .and_then(Json::as_arr)
-                    .into_iter()
-                    .flatten()
-                    .map(|item| item.get("name").map(Json::to_js_string).unwrap_or_default())
-                    .collect(),
-            }
-        });
-        resolve_load_order_rules(&input)
+        resolve_load_order_rules(&self.read(rule_inputs))
     }
 
     /// `sortByNameAndLoadOrder` with the active rules: what main's launch, manual-flow and list code call.

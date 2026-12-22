@@ -12,6 +12,8 @@ pub const UNIT_ASSET_HOST: &str = "unit-asset";
 pub const VISUALS_DDS_HOST: &str = "visuals-dds";
 pub const MAP_CACHE_HOST: &str = "map-cache";
 pub const MOD_THUMBNAIL_HOST: &str = "mod-thumbnail";
+/// Files of an asset host export (`[previewId, ...file]`); the URLs are built by the asset host manager.
+pub const MODEL_PREVIEW_HOST: &str = "model-preview";
 
 static BASE: OnceLock<String> = OnceLock::new();
 

@@ -50,6 +50,9 @@ fn booted(root: &TempRoot, tag: &str, events: &Capture) -> Backend {
             external_hooks: false,
             schema_dir: String::new(),
             asset_url_base: String::new(),
+            resources_dir: String::new(),
+            app_path: String::new(),
+            is_packaged: false,
         })
         .unwrap();
     backend

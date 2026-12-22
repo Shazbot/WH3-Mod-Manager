@@ -63,6 +63,7 @@ pub use commands::{
     AppSkillsCreateTreeArgs, AppSkillsForSubtypeArgs, AppSubtypeArgs, AppTechArgs, AppTechTreeArgs,
 };
 use confirm::Confirmed;
+pub(crate) use confirm::compute_vanilla_pack_paths;
 pub use confirm::IndexResolution;
 use inputs::RealOps;
 pub use inputs::{PreparedFeature, PreparedInputs};

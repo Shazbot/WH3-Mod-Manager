@@ -7,18 +7,16 @@ const mocks = vi.hoisted(() => {
   const commands: Record<string, ReturnType<typeof vi.fn>> = {};
   for (const name of [
     "assetHostManagerStart", "assetHostManagerStop", "assetHostManagerAppExit", "assetHostDecisionRespond",
-    "assetHostVanillaCacheRespond", "assetHostExportModel", "assetHostExportAnimations", "assetHostExportBatch",
+    "assetHostExportModel", "assetHostExportAnimations", "assetHostExportBatch",
     "assetHostAnimationCatalog", "assetHostPreviewRelease", "assetHostPreviewTimingReport", "assetHostPainterSavePathRespond",
   ]) commands[name] = vi.fn(async (args) => commandResults[name] ?? { success: true, received: args });
   const handlers = new Map<string, (...args: any[]) => unknown>();
   const listeners = new Set<(name: string, payload: string) => void>();
   let eventListener: ((name: string, payload: string) => void) | undefined;
-  let previewReader: ((previewId: string, segments: string[]) => Promise<Response | undefined>) | undefined;
   const sent: Array<{ channel: string; value: unknown }> = [];
-  const backend = { commandWithBuffers: vi.fn(async () => ({ json: JSON.stringify({ status: 200, mimeType: "model/gltf-binary", cacheControl: "public, max-age=60" }), buffers: [new Uint8Array([0, 1, 2, 255])] })) };
+  let ordinal = 0;
+  const backend = { commandWithBuffers: vi.fn(), appAssetHostOrdinal: () => ++ordinal };
   const bufferCalls: Array<{ name: string; args: any; buffers: Uint8Array[] }> = [];
-  const immediateCallbacks: Array<() => void> = [];
-  const getDataMod = vi.fn(async (path: string) => ({ name: "painted", path, isEnabled: false }));
   let openDialogResult: { canceled: boolean; filePaths: string[] } = { canceled: true, filePaths: [] };
   let saveDialogResult: { canceled: boolean; filePath?: string } = { canceled: true };
   const mainWindow = {
@@ -29,11 +27,10 @@ const mocks = vi.hoisted(() => {
   const exitListeners: Array<(...args: any[]) => void> = [];
   return {
     commandResults, commands, handlers, listeners, sent, mainWindow, appListeners, exitListeners, backend,
-    bufferCalls, immediateCallbacks, getDataMod,
+    bufferCalls,
     get openDialogResult() { return openDialogResult; }, set openDialogResult(value) { openDialogResult = value; },
     get saveDialogResult() { return saveDialogResult; }, set saveDialogResult(value) { saveDialogResult = value; },
     get eventListener() { return eventListener; }, set eventListener(value) { eventListener = value; },
-    get previewReader() { return previewReader; }, set previewReader(value) { previewReader = value; },
   };
 });
 
@@ -51,11 +48,6 @@ vi.mock("electron", () => ({
     showSaveDialog: vi.fn(async () => mocks.saveDialogResult),
   },
 }));
-vi.mock("../src/appData", () => ({ default: {
-  currentGame: "wh3",
-  allVanillaPackNames: ["Vanilla.pack"],
-  gamesToGameFolderPaths: { wh3: { dataFolder: "/game/data" } },
-} }));
 vi.mock("../src/backend/main", () => ({
   createMainCommands: () => mocks.commands,
   getMainBackend: () => mocks.backend,
@@ -67,10 +59,6 @@ vi.mock("../src/backend/main", () => ({
 }));
 vi.mock("../src/backend/bindings", () => ({
   createBufferCommands: (transport: (name: string, args: string, buffers: Uint8Array[]) => Promise<{ json: string; buffers: Uint8Array[] }>) => ({
-    assetHostPreviewRead: async (args: unknown) => {
-      const result = await transport("asset_host_preview_read", JSON.stringify(args), []);
-      return { result: JSON.parse(result.json), buffers: result.buffers };
-    },
     assetHostPainterExport: async (args: unknown, buffers: Uint8Array[]) => {
       mocks.bufferCalls.push({ name: "asset_host_painter_export", args, buffers });
       return mocks.commandResults.assetHostPainterExport as any ?? { result: { success: true }, buffers: [] };
@@ -81,20 +69,8 @@ vi.mock("../src/backend/bindings", () => ({
     },
   }),
 }));
-vi.mock("../src/assetProtocol", () => ({ setNativeModelPreviewReader: (reader: typeof mocks.previewReader) => { mocks.previewReader = reader; } }));
 vi.mock("../src/mainWindows", () => ({ windows: { get mainWindow() { return mocks.mainWindow; } } }));
-vi.mock("../src/wh3AssetHostVanillaCache", () => ({ ensureWh3AssetHostVanillaCache: vi.fn(async () => ({ totalPacks: 1 })) }));
-vi.mock("../src/vanillaPackFilesCache", () => ({ getVanillaPackFilesCachePath: () => "C:\\cache\\vanilla.packfiles" }));
-vi.mock("../src/wh3AssetHostPacks", () => ({ getWh3AssetHostPackPathsForMods: (mods: Array<{ path: string }>) => ["C:\\game\\data\\data.pack", ...mods.map((mod) => mod.path)] }));
-vi.mock("../src/wh3AssetHostSetup", () => ({
-  normalizeVisualsModelAssetPath: (assetPath: string) => ({ success: true, assetPath: assetPath.trim() }),
-  resolveWh3AssetHostExecutablePath: () => "C:\\host\\WH3AssetHost.exe",
-  sanitizeEnabledMods: (value: unknown) => Array.isArray(value) ? value.filter((item: any) => item && typeof item.path === "string" && typeof item.name === "string") : [],
-}));
-vi.mock("../src/modFunctions", () => ({ getDataMod: mocks.getDataMod }));
 vi.mock("../src/openDialog", () => ({ showOpenDialog: vi.fn(async () => mocks.openDialogResult) }));
-vi.mock("../src/schema", () => ({ getSchemaFilePath: () => "/schema/wh3" }));
-vi.mock("../src/supportedGames", () => ({ gameToVanillaPacksData: { wh3: [{ name: "Core.pack" }] } }));
 
 import { registerNativeWh3AssetHostIpc } from "../src/wh3AssetHostIpcNative";
 
@@ -109,9 +85,6 @@ afterEach(() => {
   mocks.commandResults.assetHostPainterExport = undefined;
   mocks.commandResults.assetHostPainterOpen = undefined;
   mocks.bufferCalls.length = 0;
-  mocks.immediateCallbacks.length = 0;
-  mocks.getDataMod.mockClear();
-  vi.unstubAllGlobals();
   mocks.mainWindow = {
     isDestroyed: vi.fn(() => false),
     webContents: { isDestroyed: vi.fn(() => false), send: vi.fn((channel: string, value: unknown) => mocks.sent.push({ channel, value })) },
@@ -119,7 +92,7 @@ afterEach(() => {
 });
 
 describe("native WH3AssetHost IPC adapter", () => {
-  it("sends snapshots, relays events, reads preview bytes, and keeps PID cleanup synchronous", async () => {
+  it("forwards the renderer's values with call-order numbers and keeps PID cleanup synchronous", async () => {
     const processOnce = vi.spyOn(process, "once").mockImplementation(((event: string, listener: (...args: any[]) => void) => {
       if (event === "exit") mocks.exitListeners.push(listener);
       return process;
@@ -127,73 +100,36 @@ describe("native WH3AssetHost IPC adapter", () => {
     const kill = vi.spyOn(process, "kill").mockImplementation((() => true) as typeof process.kill);
     try {
       registerNativeWh3AssetHostIpc();
-      const start = mocks.handlers.get("startWh3AssetHost")!;
-      await start({}, undefined);
-      expect(mocks.commands.assetHostManagerStart).toHaveBeenLastCalledWith({
-        ordinal: 1,
-        executable: { pathUnits: Array.from("C:\\host\\WH3AssetHost.exe", (character) => character.charCodeAt(0)) },
-        parentPid: process.pid,
-        outputRoot: "C:\\Users\\test\\AppData\\model-previews",
-      });
+      await mocks.handlers.get("startWh3AssetHost")!({}, undefined);
+      const first = mocks.commands.assetHostManagerStart.mock.lastCall![0].ordinal;
+      expect(mocks.commands.assetHostManagerStart).toHaveBeenLastCalledWith({ ordinal: first });
 
-      const exportModel = mocks.handlers.get("exportVisualsModel")!;
-      const exported = await exportModel({}, "  variant.mesh  ", [{ name: "mod", path: "C:\\mods\\one.pack", loadOrder: 3 }], ["anim.anim"], [], true);
+      const mods = [{ name: "mod", path: "C:\\mods\\one.pack", loadOrder: 3 }];
+      const exported = await mocks.handlers.get("exportVisualsModel")!({}, "  variant.mesh  ", mods, ["anim.anim"], [], "yes");
       expect(exported).toMatchObject({ success: true });
       expect(mocks.commands.assetHostExportModel).toHaveBeenLastCalledWith({
-        ordinal: 2,
-        assetPath: "variant.mesh",
-        animationPaths: ["anim.anim"],
-        variantSelections: [],
-        ddsTextures: true,
-        snapshot: {
-          game: "wh3",
-          packPaths: ["C:\\game\\data\\data.pack", "C:\\mods\\one.pack"],
-          vanillaPackFilesCachePath: "C:\\cache\\vanilla.packfiles",
-          outputRoot: "C:\\Users\\test\\AppData\\model-previews",
-        },
+        ordinal: first + 1, assetPath: "  variant.mesh  ", mods, animationPaths: ["anim.anim"], variantSelections: [], ddsTextures: false,
       });
-
-      await mocks.handlers.get("exportVisualsModelAnimations")!({}, " anim.mesh ", [], ["walk.anim"], []);
+      await mocks.handlers.get("exportVisualsModelAnimations")!({}, "anim.mesh", [], ["walk.anim"], undefined);
       expect(mocks.commands.assetHostExportAnimations).toHaveBeenLastCalledWith({
-        ordinal: 3, assetPath: "anim.mesh", animationSelections: ["walk.anim"], variantSelections: [],
-        snapshot: expect.objectContaining({ game: "wh3", packPaths: ["C:\\game\\data\\data.pack"] }),
+        ordinal: first + 2, assetPath: "anim.mesh", mods: [], animationSelections: ["walk.anim"], variantSelections: { $undefined: true },
       });
-      await mocks.handlers.get("exportVisualsModelBatch")!({}, " batch.mesh ", [], [], [{ variantSelections: [] }], false);
+      await mocks.handlers.get("exportVisualsModelBatch")!({}, "batch.mesh", [], [], [{ variantSelections: [] }], true);
       expect(mocks.commands.assetHostExportBatch).toHaveBeenLastCalledWith({
-        ordinal: 4, assetPath: "batch.mesh", animationPaths: [], items: [{ variantSelections: [] }], ddsTextures: false,
-        snapshot: expect.objectContaining({ game: "wh3" }),
+        ordinal: first + 3, assetPath: "batch.mesh", mods: [], animationPaths: [], items: [{ variantSelections: [] }], ddsTextures: true,
       });
-      await mocks.handlers.get("getVisualsModelAnimationCatalog")!({}, " catalog.mesh ", []);
-      expect(mocks.commands.assetHostAnimationCatalog).toHaveBeenLastCalledWith({
-        ordinal: 5, assetPath: "catalog.mesh", snapshot: expect.objectContaining({ game: "wh3" }),
-      });
+      await mocks.handlers.get("getVisualsModelAnimationCatalog")!({}, "catalog.mesh", []);
+      expect(mocks.commands.assetHostAnimationCatalog).toHaveBeenLastCalledWith({ ordinal: first + 4, assetPath: "catalog.mesh", mods: [] });
       mocks.commandResults.assetHostPreviewTimingReport = { success: true, logLine: "native timing line" };
       const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
       await expect(mocks.handlers.get("reportVisualsModelPreviewTiming")!({}, { previewId: "preview-1" })).resolves.toEqual({ success: true });
-      expect(mocks.commands.assetHostPreviewTimingReport).toHaveBeenLastCalledWith({ ordinal: 6, report: { previewId: "preview-1" } });
+      expect(mocks.commands.assetHostPreviewTimingReport).toHaveBeenLastCalledWith({ ordinal: first + 5, report: { previewId: "preview-1" } });
       expect(log).toHaveBeenCalledWith("native timing line");
       log.mockRestore();
       await mocks.handlers.get("releaseVisualsModelPreview")!({}, "preview-1");
-      expect(mocks.commands.assetHostPreviewRelease).toHaveBeenLastCalledWith({ ordinal: 7, previewId: "preview-1" });
+      expect(mocks.commands.assetHostPreviewRelease).toHaveBeenLastCalledWith({ ordinal: first + 6, previewId: "preview-1" });
       await mocks.handlers.get("stopWh3AssetHost")!({});
-      expect(mocks.commands.assetHostManagerStop).toHaveBeenLastCalledWith({ ordinal: 8 });
-
-      mocks.eventListener?.("asset_host_decision_request", JSON.stringify({
-        requestId: "decision-1",
-        decision: { protocolVersion: 1, requestId: "decision-1", command: "decisionRequest", decisionType: "missingSkeleton", skeletonName: "skeleton" },
-      }));
-      mocks.eventListener?.("asset_host_decision_cancelled", JSON.stringify({ requestId: "decision-1" }));
-      mocks.eventListener?.("asset_host_vanilla_cache_request", JSON.stringify({ requestId: "cache-1" }));
-      await vi.waitFor(() => expect(mocks.commands.assetHostVanillaCacheRespond).toHaveBeenCalledWith({ requestId: "cache-1" }));
-      expect(mocks.sent).toEqual([
-        { channel: "wh3AssetHostDecisionRequest", value: { protocolVersion: 1, requestId: "decision-1", command: "decisionRequest", decisionType: "missingSkeleton", skeletonName: "skeleton" } },
-        { channel: "wh3AssetHostDecisionCancelled", value: { requestId: "decision-1" } },
-      ]);
-
-      const response = await mocks.previewReader!("preview-1", ["model.glb"]);
-      expect(response?.status).toBe(200);
-      expect(response?.headers.get("content-type")).toBe("model/gltf-binary");
-      expect([...new Uint8Array(await response!.arrayBuffer())]).toEqual([0, 1, 2, 255]);
+      expect(mocks.commands.assetHostManagerStop).toHaveBeenLastCalledWith({ ordinal: first + 7 });
 
       mocks.eventListener?.("asset_host_pid", JSON.stringify({ pid: 4321 }));
       mocks.exitListeners.at(-1)?.();
@@ -204,19 +140,18 @@ describe("native WH3AssetHost IPC adapter", () => {
     }
   });
 
-  it("cancels a decision when the window is unavailable and surfaces native export errors without fallback", async () => {
+  it("leaves the window notices to Rust and surfaces native export errors without fallback", async () => {
     registerNativeWh3AssetHostIpc();
-    const eventListener = mocks.eventListener!;
-    mocks.mainWindow = null as any;
-    eventListener("asset_host_decision_request", JSON.stringify({ requestId: "missing-window", decision: {} }));
-    expect(mocks.commands.assetHostDecisionRespond).toHaveBeenCalledWith({ requestId: "missing-window", action: "cancelExport" });
+    mocks.eventListener!("asset_host_decision_request", JSON.stringify({ requestId: "decision-1", decision: {} }));
+    mocks.eventListener!("asset_host_reset", "{}");
+    expect(mocks.sent).toEqual([]);
 
     const nativeError = new Error("native manager failed");
     mocks.commandResults.assetHostExportModel = Promise.reject(nativeError);
     await expect(mocks.handlers.get("exportVisualsModel")!({}, "asset.mesh", [], [], [])).rejects.toBe(nativeError);
   });
 
-  it("preserves exact painter byte views and supplies the TS locale order to the manifest", async () => {
+  it("preserves exact painter byte views and passes the renderer values through", async () => {
     registerNativeWh3AssetHostIpc();
     const backing = new Uint8Array([0, 1, 2, 3, 4, 5, 6]);
     const view = backing.subarray(2, 6);
@@ -231,16 +166,15 @@ describe("native WH3AssetHost IPC adapter", () => {
     const call = mocks.bufferCalls.at(-1)!;
     expect(call.name).toBe("asset_host_painter_export");
     expect(call.args).toMatchObject({
-      assetPath: assetPath,
-      variantSelections: [{ slotPath: "ä", choiceIndex: 2 }, { slotPath: "B", choiceIndex: 3 }, { slotPath: "a", choiceIndex: 0 }],
-      variantSelectionOrder: ["a", "ä", "B"].sort((a, b) => a.localeCompare(b)),
+      assetPath,
+      mods: [{ name: "mod", path: "/mods/a.pack" }],
+      variantSelections: [
+        { slotPath: "ä", choiceIndex: 2 }, { slotPath: "B", choiceIndex: 1 }, { slotPath: "a", choiceIndex: 0 },
+        { slotPath: "B", choiceIndex: 3 }, { slotPath: "", choiceIndex: 0 },
+      ],
       textures: [{ rgba: { $buffer: 0 } }],
       projectState: { layers: [{ pixels: { $buffer: 1 } }] },
       targetPackPath: "/tmp/out.pack",
-      schemaPath: "/schema/wh3",
-      vanillaPackNames: ["core.pack", "vanilla.pack"],
-      dataFolder: "/game/data",
-      snapshot: expect.objectContaining({ game: "wh3", packPaths: ["C:\\game\\data\\data.pack", "/mods/a.pack"] }),
     });
     expect(call.buffers).toHaveLength(2);
     expect(call.buffers[0].buffer).toBe(backing.buffer);
@@ -267,25 +201,6 @@ describe("native WH3AssetHost IPC adapter", () => {
     expect(result.project.layers[0].decal).toBeUndefined();
     expect(Object.hasOwn(result.project, "usedColorHistory")).toBe(true);
     expect(result.project.usedColorHistory).toBeUndefined();
-  });
-
-  it("defers managed painted-mod registration and skips project-only exports", async () => {
-    vi.stubGlobal("setImmediate", (callback: () => void) => {
-      mocks.immediateCallbacks.push(callback);
-      return 0;
-    });
-    registerNativeWh3AssetHostIpc();
-    mocks.commandResults.assetHostPainterExport = { result: { success: true, packPath: "/game/data/modding/painted.pack", variantMeshPath: "variantmeshes/painted.variantmeshdefinition" }, buffers: [] };
-    await mocks.handlers.get("exportUnitPainterTextures")!({}, "asset.mesh", [], [], [], {}, "/game/data/modding/painted.pack");
-    expect(mocks.getDataMod).not.toHaveBeenCalled();
-    expect(mocks.immediateCallbacks).toHaveLength(1);
-    mocks.immediateCallbacks[0]();
-    await vi.waitFor(() => expect(mocks.getDataMod).toHaveBeenCalledWith("/game/data/modding/painted.pack", expect.any(Function)));
-    await vi.waitFor(() => expect(mocks.sent).toContainEqual({ channel: "addMod", value: { name: "painted", path: "/game/data/modding/painted.pack", isEnabled: true } }));
-
-    mocks.commandResults.assetHostPainterExport = { result: { success: true, packPath: "/game/data/project.pack", files: ["whmm_unit_painter/project.json"] }, buffers: [] };
-    await mocks.handlers.get("exportUnitPainterTextures")!({}, "asset.mesh", [], [], [], {}, "/game/data/project.pack");
-    expect(mocks.immediateCallbacks).toHaveLength(1);
   });
 
   it("reports save-dialog failures separately from user cancellation", async () => {
@@ -354,6 +269,5 @@ describe("native WH3AssetHost IPC adapter", () => {
       "assetHostManagerStop",
     ]) expect(mocks.commands[method]).toHaveBeenCalled();
     expect(mocks.bufferCalls.map((call) => call.name)).toEqual(["asset_host_painter_export", "asset_host_painter_open"]);
-    expect(mocks.bufferCalls[0].args.variantSelectionOrder).toEqual([]);
   });
 });

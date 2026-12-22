@@ -8,11 +8,11 @@
 //! log line) and passes `[previewId, ...segments]`.
 use std::path::{Path, PathBuf};
 
+#[cfg(test)]
+pub(crate) const IMMUTABLE_CACHE_CONTROL: &str = "public, max-age=31536000, immutable";
+
 use super::js::{finite_number, js_round, number_to_js_string, to_fixed_1, JsValue};
 use super::{win32, AssetHostManager, Inner};
-
-/// `public, max-age=31536000, immutable`.
-pub(crate) const IMMUTABLE_CACHE_CONTROL: &str = "public, max-age=31536000, immutable";
 
 /// `MODEL_PREVIEW_MIME_TYPES`; anything else is `application/octet-stream`.
 const MIME_TYPES: [(&str, &str); 9] = [

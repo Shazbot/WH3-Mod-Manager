@@ -760,10 +760,14 @@ export type AssetEditorResolved = {
 	fileName: string,
 };
 
-export type AssetHostAnimationCatalogArgs = {
+export type AssetHostAnimationsRequest = {
+	/**  Call-order number, from [`AppApi::asset_host_ordinal`]. */
 	ordinal: number,
+	/**  The renderer's values, encoded as described in `asset_host_manager/js.rs` (`unknown` in the bindings). */
 	assetPath?: unknown,
-	snapshot: AssetHostSnapshot,
+	mods?: unknown,
+	animationSelections?: unknown,
+	variantSelections?: unknown,
 };
 
 export type AssetHostBatchItem = {
@@ -772,12 +776,31 @@ export type AssetHostBatchItem = {
 	warnings: string[],
 };
 
+export type AssetHostBatchRequest = {
+	/**  Call-order number, from [`AppApi::asset_host_ordinal`]. */
+	ordinal: number,
+	/**  The renderer's values, encoded as described in `asset_host_manager/js.rs` (`unknown` in the bindings). */
+	assetPath?: unknown,
+	mods?: unknown,
+	animationPaths?: unknown,
+	items?: unknown,
+	ddsTextures?: unknown,
+};
+
 export type AssetHostBatchResult = {
 	success: boolean,
 	error?: string | null,
 	items?: AssetHostBatchItem[] | null,
 	warnings?: string[] | null,
 	timings?: AssetHostExportTimings | null,
+};
+
+export type AssetHostCatalogRequest = {
+	/**  Call-order number, from [`AppApi::asset_host_ordinal`]. */
+	ordinal: number,
+	/**  The renderer's values, encoded as described in `asset_host_manager/js.rs` (`unknown` in the bindings). */
+	assetPath?: unknown,
+	mods?: unknown,
 };
 
 /**  The host's catalog object unchanged (`{success:false, error}` for a failed operation). */
@@ -818,13 +841,6 @@ export type AssetHostDecisionRespondArgs = {
 	action?: string | null,
 };
 
-/**  The resolved host executable, or the text of the error `resolveWh3AssetHostExecutablePath` threw. */
-export type AssetHostExecutable = {
-	/**  UTF-16 code units of the path (a lone surrogate survives the trip). */
-	pathUnits?: number[] | null,
-	error?: string | null,
-};
-
 /**  How the host ended, plus what the one-shot modes need besides the JSON lines. */
 export type AssetHostExit = {
 	code: number | null,
@@ -833,34 +849,6 @@ export type AssetHostExit = {
 	versionText: string,
 	/**  The last 16 Ki characters of stderr (lossy UTF-8). */
 	stderrTail: string,
-};
-
-export type AssetHostExportAnimationsArgs = {
-	ordinal: number,
-	assetPath?: unknown,
-	animationSelections?: unknown,
-	variantSelections?: unknown,
-	snapshot: AssetHostSnapshot,
-};
-
-export type AssetHostExportBatchArgs = {
-	ordinal: number,
-	assetPath?: unknown,
-	animationPaths?: unknown,
-	items?: unknown,
-	ddsTextures?: unknown,
-	snapshot: AssetHostSnapshot,
-};
-
-export type AssetHostExportModelArgs = {
-	/**  Call-order number, see `gate.rs`. */
-	ordinal: number,
-	/**  The renderer's values, encoded as described in `js.rs` (they are `JsValue`s; `unknown` in the bindings). */
-	assetPath?: unknown,
-	animationPaths?: unknown,
-	variantSelections?: unknown,
-	ddsTextures?: unknown,
-	snapshot: AssetHostSnapshot,
 };
 
 /**  The result of the model and animation exports. */
@@ -899,47 +887,35 @@ export type AssetHostManagerResult = {
 	error?: string | null,
 };
 
-export type AssetHostManagerStartArgs = {
-	/**  Call-order number, see `gate.rs`. */
+export type AssetHostModelRequest = {
+	/**  Call-order number, from [`AppApi::asset_host_ordinal`]. */
 	ordinal: number,
-	executable: AssetHostExecutable,
-	/**  The Electron main process id (`--parent-pid`). */
-	parentPid: number,
-	/**  `<userData>/model-previews` for step 1b; unused by the lifecycle. */
-	outputRoot?: string | null,
+	/**  The renderer's values, encoded as described in `asset_host_manager/js.rs` (`unknown` in the bindings). */
+	assetPath?: unknown,
+	mods?: unknown,
+	animationPaths?: unknown,
+	variantSelections?: unknown,
+	ddsTextures?: unknown,
 };
 
 export type AssetHostOrdinalArgs = {
 	ordinal: number,
 };
 
-/**  The error `getWh3AssetHostPackPathsForMods` threw (`MissingVanillaPacks`, `MissingPackPaths`). */
-export type AssetHostPackPathsError = {
-	/**  Preserved in the adapter snapshot for wire parity; the TypeScript handler throws using `message` only. */
-	code: string,
-	message: string,
+export type AssetHostPainterOpenArgs = {
+	packPath: string,
 };
 
-export type AssetHostPainterExportArgs = {
+export type AssetHostPainterRequest = {
+	/**  Call-order number, from [`AppApi::asset_host_ordinal`]. */
 	ordinal: number,
+	/**  The renderer's values, encoded as described in `asset_host_manager/js.rs` (`unknown` in the bindings). */
 	assetPath?: unknown,
+	mods?: unknown,
 	variantSelections?: unknown,
-	/**  Optional slot path order from the TypeScript localeCompare adapter, used only in the project manifest. */
-	variantSelectionOrder?: string[] | null,
 	textures?: unknown,
 	projectState?: unknown,
 	targetPackPath?: unknown,
-	snapshot: AssetHostSnapshot,
-	/**  Path to the bundled game schema, used only for faction-scope DB rows. */
-	schemaPath?: string | null,
-	/**  Lower-cased vanilla pack names for the current game plus `allVanillaPackNames`. */
-	vanillaPackNames?: string[],
-	/**  Current game's data directory, if known; only used to suggest a dialog path and defer add-mod policy to TS. */
-	dataFolder?: string | null,
-};
-
-export type AssetHostPainterOpenArgs = {
-	packPath: string,
 };
 
 /**  A painter export needs the Electron save dialog but remains in the Rust FIFO slot while the user decides. */
@@ -962,19 +938,6 @@ export type AssetHostPainterSavePathRespondArgs = {
  */
 export type AssetHostPid = {
 	pid: number | null,
-};
-
-export type AssetHostPreviewReadArgs = {
-	previewId: string,
-	/**  The URL path segments after the preview id, already decoded by the adapter (`decodeURIComponent`). */
-	segments: string[],
-};
-
-export type AssetHostPreviewReadResult = {
-	/**  `200` (the file bytes are attachment 0) or `404` (no attachment). */
-	status: number,
-	mimeType?: string | null,
-	cacheControl?: string | null,
 };
 
 export type AssetHostPreviewReleaseArgs = {
@@ -1005,37 +968,10 @@ export type AssetHostRunArgs = {
 	lowPriority: boolean,
 };
 
-/**  What the adapter reads for an operation when the call is made (see the module doc). */
-export type AssetHostSnapshot = {
-	/**  `appData.currentGame`. */
-	game: string,
-	/**  The already sorted and built pack list (`buildWh3AssetHostPackPaths`). */
-	packPaths?: string[] | null,
-	packPathsError?: AssetHostPackPathsError | null,
-	/**  `getVanillaPackFilesCachePath()`. */
-	vanillaPackFilesCachePath?: string | null,
-	/**  `<userData>/model-previews`. */
-	outputRoot: string,
-};
-
 /**  The host started; `pid` is absent only if the platform cannot report it. */
 export type AssetHostStarted = {
 	requestId: string,
 	pid: number | null,
-};
-
-/**
- *  After hello the manager asks the adapter to run `ensureWh3AssetHostVanillaCache`; the adapter answers with
- *  `asset_host_vanilla_cache_respond`. There is no timeout; dispose or stop of the start cancels the wait.
- */
-export type AssetHostVanillaCacheRequest = {
-	requestId: string,
-};
-
-export type AssetHostVanillaCacheRespondArgs = {
-	requestId: string,
-	/**  The message of the error `ensureWh3AssetHostVanillaCache` threw; absent on success. */
-	error?: string | null,
 };
 
 /**
@@ -6751,11 +6687,9 @@ export const COMMAND_NAMES = [
   "asset_host_painter_export",
   "asset_host_painter_open",
   "asset_host_painter_save_path_respond",
-  "asset_host_preview_read",
   "asset_host_preview_release",
   "asset_host_preview_timing_report",
   "asset_host_run",
-  "asset_host_vanilla_cache_respond",
   "buildings_build",
   "buildings_cai_rows",
   "buildings_catalog",
@@ -6979,7 +6913,6 @@ export const BUFFER_COMMAND_NAMES = [
   "app_icons_register",
   "asset_host_painter_export",
   "asset_host_painter_open",
-  "asset_host_preview_read",
   "unit_viewer_asset",
   "visuals_dds_preview",
 ] as const;
@@ -7125,19 +7058,18 @@ export interface Commands {
   appWriteRegionOwnership(args: AppMapWriteArgs, requestId?: string): Promise<JsonText>;
   appWriteTextFiles(args: WriteTextFilesArgs, requestId?: string): Promise<WriteTextFilesResult>;
   assetEditorOpen(args: AssetEditorOpenArgs, requestId?: string): Promise<AssetEditorOpenResult>;
-  assetHostAnimationCatalog(args: AssetHostAnimationCatalogArgs, requestId?: string): Promise<AssetHostCatalogResult>;
+  assetHostAnimationCatalog(args: AssetHostCatalogRequest, requestId?: string): Promise<AssetHostCatalogResult>;
   assetHostDecisionRespond(args: AssetHostDecisionRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
-  assetHostExportAnimations(args: AssetHostExportAnimationsArgs, requestId?: string): Promise<AssetHostExportResult>;
-  assetHostExportBatch(args: AssetHostExportBatchArgs, requestId?: string): Promise<AssetHostBatchResult>;
-  assetHostExportModel(args: AssetHostExportModelArgs, requestId?: string): Promise<AssetHostExportResult>;
+  assetHostExportAnimations(args: AssetHostAnimationsRequest, requestId?: string): Promise<AssetHostExportResult>;
+  assetHostExportBatch(args: AssetHostBatchRequest, requestId?: string): Promise<AssetHostBatchResult>;
+  assetHostExportModel(args: AssetHostModelRequest, requestId?: string): Promise<AssetHostExportResult>;
   assetHostManagerAppExit(args: AssetHostOrdinalArgs, requestId?: string): Promise<AssetHostManagerResult>;
-  assetHostManagerStart(args: AssetHostManagerStartArgs, requestId?: string): Promise<AssetHostManagerResult>;
+  assetHostManagerStart(args: AssetHostOrdinalArgs, requestId?: string): Promise<AssetHostManagerResult>;
   assetHostManagerStop(args: AssetHostOrdinalArgs, requestId?: string): Promise<AssetHostManagerResult>;
   assetHostPainterSavePathRespond(args: AssetHostPainterSavePathRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
   assetHostPreviewRelease(args: AssetHostPreviewReleaseArgs, requestId?: string): Promise<AssetHostManagerResult>;
   assetHostPreviewTimingReport(args: AssetHostPreviewTimingReportArgs, requestId?: string): Promise<AssetHostPreviewTimingReportResult>;
   assetHostRun(args: AssetHostRunArgs, requestId?: string): Promise<AssetHostExit>;
-  assetHostVanillaCacheRespond(args: AssetHostVanillaCacheRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
   buildingsBuild(args: BuildingsBuildArgs, requestId?: string): Promise<BuildingsBuildResult>;
   buildingsCaiRows(args: BuildingsCaiRowsArgs, requestId?: string): Promise<BuildingsCaiRows>;
   buildingsCatalog(args: BuildingsCatalogArgs, requestId?: string): Promise<BuildingsCatalog>;
@@ -7658,8 +7590,6 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("asset_host_preview_timing_report", JSON.stringify(args), requestId)) as AssetHostPreviewTimingReportResult,
   assetHostRun: async (args, requestId) =>
     JSON.parse(await transport("asset_host_run", JSON.stringify(args), requestId)) as AssetHostExit,
-  assetHostVanillaCacheRespond: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_vanilla_cache_respond", JSON.stringify(args), requestId)) as AssetHostManagerResult,
   buildingsBuild: async (args, requestId) =>
     JSON.parse(await transport("buildings_build", JSON.stringify(args), requestId)) as BuildingsBuildResult,
   buildingsCaiRows: async (args, requestId) =>
@@ -8091,9 +8021,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
 export interface BufferCommands {
   appAssetServe(args: AppAssetServeArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<AppAssetServeResult>>;
   appIconsRegister(args: AppIconsRegisterArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<AppIconGeneration>>;
-  assetHostPainterExport(args: AssetHostPainterExportArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<PainterResult>>;
+  assetHostPainterExport(args: AssetHostPainterRequest, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<PainterResult>>;
   assetHostPainterOpen(args: AssetHostPainterOpenArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<PainterOpenResult>>;
-  assetHostPreviewRead(args: AssetHostPreviewReadArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<AssetHostPreviewReadResult>>;
   unitViewerAsset(args: UnitViewerAssetArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<UnitViewerAssetResult>>;
   visualsDdsPreview(args: VisualsDdsPreviewArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<VisualsDdsPreviewResult>>;
 }
@@ -8115,10 +8044,6 @@ export const createBufferCommands = (transport: BufferCommandTransport): BufferC
     const reply = await transport("asset_host_painter_open", JSON.stringify(args), buffers ?? [], requestId);
     return { result: JSON.parse(reply.json) as PainterOpenResult, buffers: reply.buffers };
   },
-  assetHostPreviewRead: async (args, buffers, requestId) => {
-    const reply = await transport("asset_host_preview_read", JSON.stringify(args), buffers ?? [], requestId);
-    return { result: JSON.parse(reply.json) as AssetHostPreviewReadResult, buffers: reply.buffers };
-  },
   unitViewerAsset: async (args, buffers, requestId) => {
     const reply = await transport("unit_viewer_asset", JSON.stringify(args), buffers ?? [], requestId);
     return { result: JSON.parse(reply.json) as UnitViewerAssetResult, buffers: reply.buffers };
@@ -8137,7 +8062,6 @@ export const EVENT_NAMES = [
   "asset_host_pid",
   "asset_host_reset",
   "asset_host_started",
-  "asset_host_vanilla_cache_request",
   "compat_progress",
   "db_clone_progress",
   "dev_tick",
@@ -8175,7 +8099,6 @@ export interface BackendEvents {
   asset_host_pid: AssetHostPid;
   asset_host_reset: AssetHostReset;
   asset_host_started: AssetHostStarted;
-  asset_host_vanilla_cache_request: AssetHostVanillaCacheRequest;
   compat_progress: CompatProgress;
   db_clone_progress: DbCloneProgress;
   dev_tick: DevTick;

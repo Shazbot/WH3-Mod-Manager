@@ -402,6 +402,9 @@ pub fn run() {
                     schema_dir: schema_dir(),
                     // WebView2 reaches the `whmm` protocol as `http://whmm.localhost/<host>/<path>`.
                     asset_url_base: "http://whmm.localhost".to_owned(),
+                    resources_dir: String::new(),
+                    app_path: String::new(),
+                    is_packaged: false,
                 })
                 .map_err(|e| e.message)?;
             // `log` records (Rust code, plugins) go to the app log file, as electron-log's file transport did.

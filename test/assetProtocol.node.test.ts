@@ -37,7 +37,7 @@ vi.mock("../src/backend/main", () => ({
   createMainCommands: () => backend,
 }));
 
-import { registerAssetProtocol, registerIconAssets, setNativeModelPreviewReader } from "../src/assetProtocol";
+import { registerAssetProtocol, registerIconAssets, registerModelPreviewFile } from "../src/assetProtocol";
 
 const fetchUrl = (url: string) => state.handler!({ url });
 const reply = (answer: object, ...buffers: Uint8Array[]) => ({ json: JSON.stringify(answer), buffers });
@@ -47,7 +47,6 @@ beforeEach(() => {
   backend.commandWithBuffers.mockReset();
   state.fetch = undefined;
   availability.unavailable = false;
-  setNativeModelPreviewReader(undefined);
   registerAssetProtocol();
 });
 
@@ -130,15 +129,25 @@ describe("the whmm protocol handler", () => {
     expect(backend.commandWithBuffers).not.toHaveBeenCalled();
   });
 
-  it("keeps the model-preview host in Electron: it is never sent to Rust", async () => {
-    const reader = vi.fn(
-      async (previewId: string, segments: string[]) => new Response(`${previewId}:${segments.join("/")}`),
+  it("sends the model-preview host to Rust like every other", async () => {
+    backend.commandWithBuffers.mockResolvedValue(
+      reply({ status: 200, mime: "model/gltf-binary", cacheControl: IMMUTABLE }, new Uint8Array([1, 2])),
     );
-    setNativeModelPreviewReader(reader);
-    const response = await fetchUrl("whmm://model-preview/p%201/sub/model.glb");
-    expect(await response.text()).toBe("p 1:sub/model.glb");
-    expect(backend.commandWithBuffers).not.toHaveBeenCalled();
+    const url = "whmm://model-preview/p%201/sub/model.glb";
+    const response = await fetchUrl(url);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("model/gltf-binary");
+    expect(response.headers.get("cache-control")).toBe(IMMUTABLE);
+    expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([1, 2]);
+    expect(JSON.parse(backend.commandWithBuffers.mock.calls[0][1])).toEqual({ url });
+  });
+
+  // Last: the Node asset host, once it registered a preview, serves this host itself for the rest of the process.
+  it("serves the Node asset host's previews itself and never asks Rust for them", async () => {
+    registerModelPreviewFile("node-preview", "/no/such/dir/model.glb");
+    expect((await fetchUrl("whmm://model-preview/node-preview/model.glb")).status).toBe(404);
     expect((await fetchUrl("whmm://model-preview/")).status).toBe(404);
+    expect(backend.commandWithBuffers).not.toHaveBeenCalled();
   });
 });
 

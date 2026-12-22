@@ -128,6 +128,7 @@ pub fn all_commands() -> Vec<Command> {
     commands.extend(crate::steam_worker::commands());
     commands.extend(crate::asset_host_run::commands());
     commands.extend(crate::asset_host_manager::commands());
+    commands.extend(crate::app::asset_host::commands());
     commands.extend(crate::workshop_staging::commands());
     commands.extend(crate::pack_compression::commands());
     commands.extend(crate::workshop_optimizer::commands());

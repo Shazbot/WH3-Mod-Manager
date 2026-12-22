@@ -49,6 +49,8 @@ export interface NativeBackendHandle {
   appConfirmedIndexNumber(requestJson?: string | null): number | null;
   /** `vanillaCacheGeneration.capture()`. */
   appCacheGeneration(): number;
+  /** The next call-order number of the asset host manager. */
+  appAssetHostOrdinal(): number;
   /** `vanillaCacheGeneration.invalidate()`. */
   appInvalidateCacheGeneration(): void;
   /** Drops the models and open readers; the backend stays usable. For tests and benchmarks. */

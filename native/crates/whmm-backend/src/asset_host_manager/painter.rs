@@ -114,7 +114,7 @@ pub struct PainterResult {
 }
 
 impl PainterResult {
-    fn error(error: impl Into<String>) -> Self {
+    pub(crate) fn error(error: impl Into<String>) -> Self {
         Self {
             success: false,
             error: Some(error.into()),

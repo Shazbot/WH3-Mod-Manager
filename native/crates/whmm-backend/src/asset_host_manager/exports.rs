@@ -193,7 +193,7 @@ pub struct AssetHostExportResult {
 }
 
 impl AssetHostExportResult {
-    fn failed(error: impl Into<String>) -> Self {
+    pub(crate) fn failed(error: impl Into<String>) -> Self {
         Self { success: false, error: Some(error.into()), ..Default::default() }
     }
 }
@@ -225,7 +225,7 @@ pub struct AssetHostBatchResult {
 }
 
 impl AssetHostBatchResult {
-    fn failed(error: impl Into<String>) -> Self {
+    pub(crate) fn failed(error: impl Into<String>) -> Self {
         Self { success: false, error: Some(error.into()), ..Default::default() }
     }
 }
@@ -480,10 +480,6 @@ fn model_export_failure(result: &Value, default: &str) -> (String, Vec<String>) 
 }
 
 impl AssetHostManager {
-    fn windows(&self) -> bool {
-        self.inner.config.windows
-    }
-
     /// `exportVisualsModel`.
     pub(crate) async fn export_model(&self, args: AssetHostExportModelArgs) -> Result<AssetHostExportResult, CommandError> {
         let inner = &self.inner;

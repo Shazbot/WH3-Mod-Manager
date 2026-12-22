@@ -157,6 +157,20 @@ impl Backend {
                 app,
             });
         shared.app.feature.attach_sessions(Arc::downgrade(&shared));
+        let weak = Arc::downgrade(&shared);
+        shared.asset_host_manager.set_warmup(Arc::new(move || {
+            let weak = weak.clone();
+            Box::pin(async move {
+                match weak.upgrade() {
+                    Some(shared) => crate::app::asset_host::warm_vanilla_cache(&Backend { shared }).await,
+                    None => Ok(()),
+                }
+            })
+        }));
+        let (app_state, manager) = (shared.app.clone(), shared.asset_host_manager.downgrade());
+        shared.asset_host_manager.set_router(Box::new(move |name, payload| {
+            crate::app::asset_host::route_event(&app_state, manager.upgrade(), name, payload);
+        }));
         Self { shared }
     }
 
@@ -393,9 +407,9 @@ mod buffer_command_tests {
             .inner
             .register_preview("buffer-test", file.to_string_lossy().as_ref());
 
-        let args = r#"{"previewId":"buffer-test","segments":["large.glb"]}"#;
+        let args = r#"{"url":"whmm://model-preview/buffer-test/large.glb"}"#;
         let (json, buffers) = backend
-            .call_with_buffers("asset_host_preview_read", args, Vec::new(), None)
+            .call_with_buffers("app_asset_serve", args, Vec::new(), None)
             .await
             .unwrap();
         assert_eq!(
@@ -407,7 +421,7 @@ mod buffer_command_tests {
         assert!(buffers[0].iter().all(|byte| *byte == 0x5a));
 
         let plain_error = backend
-            .call("asset_host_preview_read", args, None)
+            .call("app_asset_serve", args, None)
             .await
             .unwrap_err();
         assert!(plain_error.message.contains("takes buffers"));

@@ -49,6 +49,15 @@ pub struct PlatformFacts {
     /// (`<base>/<host>/<path>`). Process-wide (`whmm_features::asset_url::set_base`), set once by `init`.
     #[serde(default)]
     pub asset_url_base: String,
+    /// The shell's resource folder (Electron `process.resourcesPath`); empty means `<exe>/resources`.
+    #[serde(default)]
+    pub resources_dir: String,
+    /// Electron `app.getAppPath()`, where development finds the staged tools; empty in Tauri.
+    #[serde(default)]
+    pub app_path: String,
+    /// A packaged Electron build: only the bundled tools are used.
+    #[serde(default)]
+    pub is_packaged: bool,
 }
 
 /// A versioned set of changed `appData` fields (whole new values, `appData` names). The snapshot has every field.
@@ -612,6 +621,9 @@ impl AppState {
                 external_hooks: true,
                 schema_dir: std::env::var("WHMM_SCHEMA_DIR").unwrap_or_default(),
                 asset_url_base: String::new(),
+                resources_dir: String::new(),
+                app_path: String::new(),
+                is_packaged: false,
             };
             facts.exe_dir = String::new();
             self.init_with(facts, true, true)?;
@@ -856,6 +868,9 @@ pub(crate) mod test_support {
             external_hooks: false,
             schema_dir: dir.join("schema").to_string_lossy().into_owned(),
             asset_url_base: String::new(),
+            resources_dir: String::new(),
+            app_path: String::new(),
+            is_packaged: false,
         }
     }
 

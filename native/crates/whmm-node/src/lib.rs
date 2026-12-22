@@ -1285,6 +1285,12 @@ impl NativeBackend {
         guarded(|| Ok(self.backend.app().cache_generation() as f64))
     }
 
+    /// The next call-order number of the asset host manager; taken synchronously at the top of every call it orders.
+    #[napi]
+    pub fn app_asset_host_ordinal(&self) -> Result<u32> {
+        guarded(|| Ok(self.backend.app().asset_host_ordinal()))
+    }
+
     /// `vanillaCacheGeneration.invalidate()`: work that started before is stale.
     #[napi]
     pub fn app_invalidate_cache_generation(&self) -> Result<()> {

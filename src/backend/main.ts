@@ -44,7 +44,6 @@ export const MAIN_ONLY_EVENTS: ReadonlySet<string> = new Set([
   "asset_host_pid",
   "asset_host_decision_request",
   "asset_host_decision_cancelled",
-  "asset_host_vanilla_cache_request",
   "asset_host_painter_save_path_request",
   "steam_worker_message",
   "steam_worker_protocol_error",

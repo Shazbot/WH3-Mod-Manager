@@ -48,8 +48,8 @@
 //! 3. Every decision settled by anything but a successful respond emits `asset_host_decision_cancelled`, before the
 //!    host is disposed and before the reset.
 use std::collections::HashSet;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, Weak};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, Weak};
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
@@ -75,10 +75,21 @@ mod sanitize;
 mod tests;
 mod win32;
 
-pub(crate) use commands::commands;
+pub(crate) use commands::{commands, AssetHostManagerResult, AssetHostOrdinalArgs};
+pub(crate) use exports::{
+    AssetHostAnimationCatalogArgs, AssetHostBatchResult, AssetHostCatalogResult, AssetHostExportAnimationsArgs,
+    AssetHostExportBatchArgs, AssetHostExportModelArgs, AssetHostExportResult, AssetHostPackPathsError,
+    AssetHostSnapshot,
+};
+pub(crate) use js::JsValue;
+pub(crate) use launcher::BoxFut;
+pub(crate) use lifecycle::StartInputs;
+pub(crate) use painter::{AssetHostPainterExportArgs, PainterResult};
+pub(crate) use sanitize::{normalize_asset_path, sanitize_variant_selections, AssetPath};
+pub(crate) use win32::dedupe_pack_paths;
 pub(crate) use events::{
     AssetHostDecisionCancelled, AssetHostDecisionRequest, AssetHostPainterSavePathRequest,
-    AssetHostPid, AssetHostReset, AssetHostVanillaCacheRequest,
+    AssetHostPid, AssetHostReset,
 };
 
 use clock::{Clock, TokioClock};
@@ -184,14 +195,25 @@ pub(crate) struct State {
     pub(crate) starting_client: Option<Arc<HostClient>>,
 }
 
+/// `ensureWh3AssetHostVanillaCache`, run after hello.
+pub(crate) type VanillaWarmup = Arc<dyn Fn() -> BoxFut<Result<(), String>> + Send + Sync>;
+/// Sees every event the manager emits, to forward the window notices.
+pub(crate) type EventRouter = Box<dyn Fn(&str, &str) + Send + Sync>;
+
 pub(crate) struct Inner {
     sink: Arc<dyn EventSink>,
+    warmup: OnceLock<VanillaWarmup>,
+    router: OnceLock<EventRouter>,
+    /// Ordinals handed out to the shells.
+    issued: AtomicU32,
     launcher: Mutex<Arc<dyn HostLauncher>>,
     clock: Arc<dyn Clock>,
     config: ManagerConfig,
     gate: Gate,
     state: Mutex<State>,
     decisions: Mutex<Vec<PendingDecision>>,
+    /// Test seam: without a warmup the manager asks for one with an event and waits for the answer.
+    #[cfg(test)]
     vanilla_waits:
         Mutex<std::collections::HashMap<String, tokio::sync::oneshot::Sender<Result<(), String>>>>,
     /// Save dialogs are serviced by a separate main-only response command while the export owns the queue slot.
@@ -242,12 +264,16 @@ impl AssetHostManager {
         Self {
             inner: Arc::new(Inner {
                 sink,
+                warmup: OnceLock::new(),
+                router: OnceLock::new(),
+                issued: AtomicU32::new(0),
                 launcher: Mutex::new(launcher),
                 clock,
                 config,
                 gate,
                 state: Mutex::new(State::default()),
                 decisions: Mutex::new(Vec::new()),
+                #[cfg(test)]
                 vanilla_waits: Mutex::new(Default::default()),
                 painter_saves: Mutex::new(Default::default()),
                 next_id: AtomicU64::new(1),
@@ -261,6 +287,42 @@ impl AssetHostManager {
     }
 }
 
+impl AssetHostManager {
+    pub(crate) fn set_warmup(&self, warmup: VanillaWarmup) {
+        let _ = self.inner.warmup.set(warmup);
+    }
+
+    pub(crate) fn set_router(&self, router: EventRouter) {
+        let _ = self.inner.router.set(router);
+    }
+
+    pub(crate) fn next_ordinal(&self) -> u32 {
+        self.inner.issued.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    /// Uses up the ordinal of a call that ends before it reaches the manager.
+    pub(crate) async fn skip_ordinal(&self, ordinal: u32) {
+        drop(self.inner.gate.enter(ordinal).await);
+    }
+
+    pub(crate) fn windows(&self) -> bool {
+        self.inner.config.windows
+    }
+
+    /// A handle that does not keep the manager alive.
+    pub(crate) fn downgrade(&self) -> WeakAssetHostManager {
+        WeakAssetHostManager(Arc::downgrade(&self.inner))
+    }
+}
+
+pub(crate) struct WeakAssetHostManager(Weak<Inner>);
+
+impl WeakAssetHostManager {
+    pub(crate) fn upgrade(&self) -> Option<AssetHostManager> {
+        self.0.upgrade().map(|inner| AssetHostManager { inner })
+    }
+}
+
 impl Inner {
     pub(crate) fn state(&self) -> MutexGuard<'_, State> {
         self.state
@@ -270,7 +332,12 @@ impl Inner {
 
     pub(crate) fn emit<E: BackendEvent + Serialize>(&self, event: &E) {
         match serde_json::to_string(event) {
-            Ok(json) => self.sink.emit(E::NAME, json),
+            Ok(json) => {
+                if let Some(router) = self.router.get() {
+                    router(E::NAME, &json);
+                }
+                self.sink.emit(E::NAME, json)
+            }
             Err(error) => log::error!("event {} failed to serialise: {error}", E::NAME),
         }
     }

@@ -66,7 +66,17 @@ pub fn parse_electron_url(url: &str) -> Option<ParsedAssetUrl> {
 pub async fn serve_url(app: &AppApi<'_>, url: &str) -> AssetReply {
     match parse_electron_url(url) {
         Some(parsed) => serve_parsed(app, url, parsed).await,
-        None => AssetReply::NotFound,
+        None => unparseable(url.starts_with("whmm://model-preview/")),
+    }
+}
+
+/// A preview URL with a malformed escape was a 500 (`decodeURIComponent` threw); every other host answers 404.
+fn unparseable(model_preview: bool) -> AssetReply {
+    if model_preview {
+        log::error!("Failed to serve asset: URI malformed");
+        AssetReply::Failed("URI malformed".into())
+    } else {
+        AssetReply::NotFound
     }
 }
 
@@ -74,7 +84,7 @@ pub async fn serve_url(app: &AppApi<'_>, url: &str) -> AssetReply {
 pub async fn serve_path(app: &AppApi<'_>, path: &str, query: Option<&str>) -> AssetReply {
     match parse_tauri_path(path, query) {
         Some(parsed) => serve_parsed(app, path, parsed).await,
-        None => AssetReply::NotFound,
+        None => unparseable(path.starts_with("/model-preview/")),
     }
 }
 

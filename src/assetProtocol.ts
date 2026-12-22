@@ -26,14 +26,8 @@ export { ASSET_SCHEME, iconAssetUrl, modelPreviewAssetUrl, unitAssetUrl, type As
  * only the primary GLB. The handler still never accepts an arbitrary filesystem root from a URL.
  */
 const modelPreviewRoots = new Map<string, string>();
-let nativeModelPreviewReader: ((previewId: string, segments: string[]) => Promise<Response>) | undefined;
-
-/** Native preview files are read through the Rust manager's registered preview root. */
-export const setNativeModelPreviewReader = (
-  reader: ((previewId: string, segments: string[]) => Promise<Response>) | undefined,
-) => {
-  nativeModelPreviewReader = reader;
-};
+/** Set by the Node asset host path (`WHMM_ASSET_HOST_RUNNER=node`): its previews are served here, not by Rust. */
+let nodeModelPreviews = false;
 
 export type ModelPreviewServeTiming = {
   requestCount: number;
@@ -68,6 +62,7 @@ export const registerIconAssets = async (icons: Record<string, AssetBytes>): Pro
 
 /** Only directories created for host exports are registered; arbitrary filesystem roots are never URL-addressable. */
 export const registerModelPreviewFile = (previewId: string, primaryFilePath: string) => {
+  nodeModelPreviews = true;
   modelPreviewRoots.set(previewId, nodePath.dirname(primaryFilePath));
   modelPreviewServeTimings.set(previewId, {
     requestCount: 0,
@@ -162,7 +157,6 @@ const resolvePreviewFile = (root: string, relativeSegments: string[]): string | 
  * host export, so `..` or absolute-path URL tricks cannot escape into the filesystem.
  */
 const serveModelPreview = async (previewId: string, relativeSegments: string[]) => {
-  if (nativeModelPreviewReader) return nativeModelPreviewReader(previewId, relativeSegments);
   const root = modelPreviewRoots.get(previewId);
   if (!root) return notFound();
   const filePath = resolvePreviewFile(root, relativeSegments);
@@ -224,14 +218,14 @@ const serveFromRust = async (url: string): Promise<Response> => {
 };
 
 /**
- * Every host but `model-preview` (asset-host exports, Electron only until the asset host moves) is resolved by Rust:
- * registered icons, Unit Viewer and Visuals pack images, campaign-map images and mod thumbnails.
+ * Rust resolves every host: registered icons, Unit Viewer and Visuals pack images, campaign-map images, mod thumbnails
+ * and the files of asset host previews (`model-preview`).
  */
 export const registerAssetProtocol = () => {
   protocol.handle(ASSET_SCHEME, async (request) => {
     try {
       const url = new URL(request.url);
-      if (url.host === MODEL_PREVIEW_HOST) {
+      if (url.host === MODEL_PREVIEW_HOST && nodeModelPreviews) {
         // segments: [previewId, ...relative preview file path]; leading empty segment from the leading slash.
         const [, previewId, ...relativeSegments] = url.pathname
           .split("/")

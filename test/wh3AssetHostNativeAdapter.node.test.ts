@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { createBackendOrdinal } from "../src/assetHostOrdinal";
 import { registerLazyMainIpcDelegates } from "../src/lazyMainIpc";
 
 describe("native WH3AssetHost adapter startup", () => {
@@ -20,14 +19,5 @@ describe("native WH3AssetHost adapter startup", () => {
     expect(settled).toBe(false);
     release({ invoke: (channel, ...args) => `${channel}:${args.join(",")}` });
     await expect(pending).resolves.toBe("startWh3AssetHost:request");
-  });
-
-  it("restarts command ordinals for a replacement backend instance", () => {
-    let backend = {};
-    const next = createBackendOrdinal(() => backend);
-    expect(next()).toBe(1);
-    expect(next()).toBe(2);
-    backend = {};
-    expect(next()).toBe(1);
   });
 });

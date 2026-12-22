@@ -1,6 +1,7 @@
 //! The app shell state (T1): platform facts, the versioned `AppState`, the app log file, the game-running poll and the
 //! config/game flows of the main window. Shells call [`AppApi`] (`Backend::app()`); Electron also reaches it through the
 //! `app_*` backend commands and the synchronous napi functions of `whmm-node`.
+pub(crate) mod asset_host;
 pub mod asset_url;
 pub mod commands;
 mod compatibility;
@@ -10,7 +11,7 @@ mod config_store;
 mod customizable;
 mod diagnostics;
 pub mod feature;
-mod folders;
+pub(crate) mod folders;
 mod game_runtime;
 pub mod game;
 mod game_logs;

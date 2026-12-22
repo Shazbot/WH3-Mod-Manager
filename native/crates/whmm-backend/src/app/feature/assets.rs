@@ -1,14 +1,14 @@
 //! The asset protocol's resolver (T3b): what a `whmm://<host>/<path>` request answers, for both shells.
 //!
 //! Hosts: `icon` (the icon registry), `unit-asset` (a Unit Viewer session's packs), `visuals-dds` (a Visuals session's
-//! DDS as a PNG), `map-cache` (a content-addressed map image of the user data folder) and `mod-thumbnail` (an image a mod
-//! was built with). `model-preview` stays in the Electron main process until the asset host moves (T9); every other host
-//! is a 404. Statuses, mime types and `Cache-Control` strings are the ones the TypeScript resolver answered.
+//! DDS as a PNG), `map-cache` (a content-addressed map image of the user data folder), `mod-thumbnail` (an image a mod
+//! was built with) and `model-preview` (`[previewId, ...file]`: a file of a registered asset host export); every other
+//! host is a 404. Statuses, mime types and `Cache-Control` strings are the ones the TypeScript resolver answered.
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use whmm_features::asset_url::{
-    ICON_HOST, MAP_CACHE_HOST, MOD_THUMBNAIL_HOST, UNIT_ASSET_HOST, VISUALS_DDS_HOST,
+    ICON_HOST, MAP_CACHE_HOST, MODEL_PREVIEW_HOST, MOD_THUMBNAIL_HOST, UNIT_ASSET_HOST, VISUALS_DDS_HOST,
 };
 
 use crate::app::AppApi;
@@ -88,6 +88,16 @@ impl AppApi<'_> {
     pub async fn serve_asset(&self, host: &str, segments: &[String], query: Option<&str>) -> AssetReply {
         let segment = |index: usize| segments.get(index).map(String::as_str).unwrap_or("");
         match host {
+            MODEL_PREVIEW_HOST => {
+                let Some((preview_id, rest)) = segments.split_first().filter(|(id, _)| !id.is_empty()) else {
+                    return AssetReply::NotFound;
+                };
+                let read = self.backend.shared.asset_host_manager.preview_read(preview_id, rest).await;
+                match read.mime_type.filter(|_| read.status == 200) {
+                    Some(mime) => bytes(read.bytes, mime, IMMUTABLE_CACHE_CONTROL),
+                    None => AssetReply::NotFound,
+                }
+            }
             ICON_HOST => match self.state().feature.icons.get(segment(1)) {
                 Some(entry) => AssetReply::Bytes {
                     body: Body::Shared(entry.bytes.clone()),
