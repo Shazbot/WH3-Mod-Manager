@@ -54,6 +54,7 @@ import type {
   UnitViewerLordOption,
 } from "../unitViewer/types";
 import { runGuarded, runGuardedSync } from "../utility/runGuarded";
+import { fetchInRanges, needsRangedFetch } from "../utility/fetchInRanges";
 
 type EsfMapTabProps = {
   isActive?: boolean;
@@ -155,14 +156,26 @@ type CharacterMapMarker = {
 const displayYFromVertex = (height: number, y: number, displayFlipY: boolean) => (displayFlipY ? height - y : y);
 const displayYFromCell = (height: number, y: number, displayFlipY: boolean) => (displayFlipY ? height - 1 - y : y);
 
-const loadMapImage = (src: string | undefined): Promise<HTMLImageElement | undefined> => {
-  if (!src) return Promise.resolve(undefined);
-  return new Promise((resolve) => {
+const loadImage = (src: string): Promise<HTMLImageElement | undefined> =>
+  new Promise((resolve) => {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = () => resolve(undefined);
     image.src = src;
   });
+
+const loadMapImage = async (src: string | undefined): Promise<HTMLImageElement | undefined> => {
+  if (!src) return undefined;
+  if (!needsRangedFetch(src)) return loadImage(src);
+  let url: string;
+  try {
+    url = URL.createObjectURL(await fetchInRanges(src));
+  } catch (error) {
+    console.warn("Could not read the map image in pieces:", error);
+    return loadImage(src);
+  }
+  // The element keeps what it loaded after the URL is gone.
+  return loadImage(url).finally(() => URL.revokeObjectURL(url));
 };
 
 const areaGeometryKey = (area: EsfMapArea) => `${area.areaId}:${area.componentId}`;

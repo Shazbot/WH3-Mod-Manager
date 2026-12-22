@@ -278,6 +278,38 @@ fn allowed_origin<'a>(path: &str, origin: Option<&'a str>) -> Option<&'a str> {
     }
 }
 
+#[derive(Debug, PartialEq)]
+enum FileRead {
+    Whole(Vec<u8>),
+    Part { bytes: Vec<u8>, start: u64, total: u64 },
+    /// The range starts at or after the end of the file.
+    Outside { total: u64 },
+}
+
+/// The file, or the piece a `Range: bytes=<first>-[<last>]` header asks for. Any other form is answered with the whole
+/// file.
+fn read_file_range(path: &std::path::Path, range: Option<&str>) -> std::io::Result<FileRead> {
+    use std::io::{Read, Seek, SeekFrom};
+    let asked = range.and_then(|range| range.strip_prefix("bytes=")?.split_once('-')).and_then(|(first, last)| {
+        let first: u64 = first.parse().ok()?;
+        let last: u64 = if last.is_empty() { u64::MAX } else { last.parse().ok()? };
+        (first <= last).then_some((first, last))
+    });
+    let Some((start, last)) = asked else {
+        return std::fs::read(path).map(FileRead::Whole);
+    };
+    let mut file = std::fs::File::open(path)?;
+    let total = file.metadata()?.len();
+    if start >= total {
+        return Ok(FileRead::Outside { total });
+    }
+    let length = (last.min(total - 1) - start + 1) as usize;
+    let mut bytes = vec![0; length];
+    file.seek(SeekFrom::Start(start))?;
+    file.read_exact(&mut bytes)?;
+    Ok(FileRead::Part { bytes, start, total })
+}
+
 /// The answer to one request of the `whmm` protocol: the resolver's reply with the headers the page needs. The page is
 /// `http://tauri.localhost`, so a fetch of `http://whmm.localhost/...` is cross-origin and every answer (the 404 and the
 /// 500 too) carries `Access-Control-Allow-Origin` ([`allowed_origin`]); `<img>` and canvas `drawImage` need nothing more.
@@ -286,6 +318,7 @@ async fn asset_response(
     path: String,
     query: Option<String>,
     origin: Option<String>,
+    range: Option<String>,
 ) -> tauri::http::Response<Vec<u8>> {
     use whmm_backend::app::feature::assets::AssetReply;
     let allow = allowed_origin(&path, origin.as_deref());
@@ -307,16 +340,27 @@ async fn asset_response(
             .header("Content-Type", mime)
             .header("Cache-Control", cache_control)
             .body(body.into_vec()),
-        // Tauri's protocol has no streaming body: the file is read whole (the peak is the file size, once).
+        // Tauri's protocol has no streaming body, and WebView2 takes about ten times a body's size while it reads one,
+        // so the page reads a large file in ranges and each answer holds only its piece.
         AssetReply::File {
             path,
             mime,
             cache_control,
-        } => match backend.spawn_cpu(move || std::fs::read(path)).await {
-            Ok(Ok(bytes)) => builder(200)
+        } => match backend.spawn_cpu(move || read_file_range(&path, range.as_deref())).await {
+            Ok(Ok(FileRead::Whole(bytes))) => builder(200)
                 .header("Content-Type", mime)
                 .header("Cache-Control", cache_control)
                 .body(bytes),
+            // The piece is not the resource: nothing may keep it under the URL.
+            Ok(Ok(FileRead::Part { bytes, start, total })) => builder(206)
+                .header("Content-Type", mime)
+                .header("Cache-Control", "no-store")
+                .header("Content-Range", format!("bytes {start}-{}/{total}", start + bytes.len() as u64 - 1))
+                .header("Access-Control-Expose-Headers", "Content-Range")
+                .body(bytes),
+            Ok(Ok(FileRead::Outside { total })) => builder(416)
+                .header("Content-Range", format!("bytes */{total}"))
+                .body(Vec::new()),
             _ => builder(404).body(Vec::new()),
         },
         AssetReply::NotFound => builder(404).body(Vec::new()),
@@ -368,8 +412,9 @@ pub fn run() {
             let path = request.uri().path().to_owned();
             let query = request.uri().query().map(str::to_owned);
             let origin = request.headers().get("Origin").and_then(|value| value.to_str().ok()).map(str::to_owned);
+            let range = request.headers().get("Range").and_then(|value| value.to_str().ok()).map(str::to_owned);
             tauri::async_runtime::spawn(async move {
-                responder.respond(asset_response(backend, path, query, origin).await)
+                responder.respond(asset_response(backend, path, query, origin, range).await)
             });
         })
         .invoke_handler(builder.invoke_handler())
@@ -602,6 +647,22 @@ mod tests {
             assert_eq!(allowed_origin(path, origin), None, "{origin:?}");
         }
         assert_eq!(allowed_origin("/icon/1/a.png", Some("https://example.com")), Some("*"));
+    }
+
+    #[test]
+    fn a_range_reads_only_its_piece() {
+        let path = std::env::temp_dir().join(format!("whmm-tauri-range-{}", std::process::id()));
+        std::fs::write(&path, b"0123456789").unwrap();
+        let read = |range: Option<&str>| read_file_range(&path, range).unwrap();
+        let part = |bytes: &[u8], start| FileRead::Part { bytes: bytes.to_vec(), start, total: 10 };
+        assert_eq!(read(Some("bytes=0-3")), part(b"0123", 0));
+        assert_eq!(read(Some("bytes=8-100")), part(b"89", 8));
+        assert_eq!(read(Some("bytes=4-")), part(b"456789", 4));
+        assert_eq!(read(Some("bytes=10-11")), FileRead::Outside { total: 10 });
+        for other in [None, Some("bytes=-3"), Some("bytes=3-1"), Some("bytes=0-1,4-5"), Some("items=0-1")] {
+            assert_eq!(read(other), FileRead::Whole(b"0123456789".to_vec()), "{other:?}");
+        }
+        std::fs::remove_file(path).unwrap();
     }
 
     /// The commands that change mod files are for the main window only.
