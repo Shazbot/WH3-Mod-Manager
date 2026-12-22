@@ -12,6 +12,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const { runtimeFiles, SCHEMA_FILES } = require("./tauri-runtime-files.cjs");
+const { thirdPartyNotices } = require("./third-party-notices.cjs");
 const { nativeFileName } = require("../native/whmm-node-pkg/platform.cjs");
 
 const root = path.resolve(__dirname, "..");
@@ -34,6 +35,7 @@ const BUILT_FILES = [
   "node.exe",
   "LICENSE",
   "licenses/Node.js-LICENSE.txt",
+  "licenses/THIRD-PARTY-NOTICES.txt",
   "resources/headless/cli/main.js",
   "resources/headless/mcp/server.js",
   "resources/headless/schema/schema_wh3.json.zst",
@@ -279,7 +281,7 @@ async function main() {
     const stage = path.join(work, "stage");
     const { buildHeadlessBundle, stageWhmmNative, buildLauncher, windowsArch } = require("./package-cli.cjs");
     const headless = path.join(stage, "resources", "headless");
-    await buildHeadlessBundle(headless, { mcp: true });
+    const headlessInputs = await buildHeadlessBundle(headless, { mcp: true });
     await stageWhmmNative(headless);
     const launcher = await buildLauncher(path.join(work, "launcher"), windowsArch("x64"), { node: true });
 
@@ -300,6 +302,13 @@ async function main() {
     );
     copy(path.join(unpacked, nodeArchiveName, "node.exe"), path.join(stage, "node.exe"));
     copy(path.join(unpacked, nodeArchiveName, "LICENSE"), path.join(stage, "licenses", "Node.js-LICENSE.txt"));
+
+    const rendererInputs = JSON.parse(fs.readFileSync(path.join(root, "dist-tauri", "renderer-inputs.json"), "utf8"));
+    const notices = thirdPartyNotices([...rendererInputs, ...headlessInputs]);
+    fs.writeFileSync(path.join(stage, "licenses", "THIRD-PARTY-NOTICES.txt"), notices.text);
+    console.log(
+      `[package:tauri] third-party notices: ${notices.components.length} components; licences to check:\n  ${notices.unusual.join("\n  ") || "none"}`,
+    );
 
     checkStage(stage, version);
 

@@ -709,7 +709,8 @@ mod helper {
     }
 
     fn started(install: &Path) -> String {
-        for _ in 0..200 {
+        // The helper still has the files to install; a loaded machine needs longer than it looks.
+        for _ in 0..1200 {
             match fs::read_to_string(install.join("started.txt")) {
                 Ok(text) if !text.is_empty() => return text,
                 _ => std::thread::sleep(Duration::from_millis(50)),
@@ -748,6 +749,19 @@ mod helper {
         let (success, log) = launch(&setup);
         assert!(success, "{log}");
         assert_eq!(fs::read(setup.install.join(&deep)).unwrap(), b"deep");
+    }
+
+    #[test]
+    fn keeps_every_log_line_while_the_log_is_being_read() {
+        let setup = setup("read-log");
+        write(setup.log.parent().unwrap(), "update.log", b"");
+        let reader = fs::File::open(&setup.log).unwrap();
+        let (success, log) = launch(&setup);
+        drop(reader);
+        assert!(success, "{log}");
+        for line in ["Updater started", "All application processes closed", "Update installed"] {
+            assert!(log.contains(line), "no {line}: {log}");
+        }
     }
 
     fn lock(path: &Path) -> fs::File {

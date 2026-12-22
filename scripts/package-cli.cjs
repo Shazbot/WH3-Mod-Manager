@@ -135,12 +135,14 @@ async function copyFile(sourcePath, destinationPath, description, installHint) {
   await fs.copyFile(sourcePath, destinationPath);
 }
 
-/** `mcp` also bundles the MCP server (`mcp/server.js`), which the Tauri package ships. */
+/** `mcp` also bundles the MCP server (`mcp/server.js`), which the Tauri package ships. Returns the bundled files. */
 async function buildHeadlessBundle(headlessStage, { mcp = false } = {}) {
+  const inputs = [];
   const bundle = async (entry, options) => {
     const outfile = path.join(headlessStage, entry.replace(/\.ts$/, ".js"));
     await fs.mkdir(path.dirname(outfile), { recursive: true });
-    await build({
+    const result = await build({
+      metafile: true,
       absWorkingDir: projectRoot,
       entryPoints: [path.join(projectRoot, "src", entry)],
       outfile,
@@ -152,6 +154,7 @@ async function buildHeadlessBundle(headlessStage, { mcp = false } = {}) {
       logLevel: "info",
       ...options,
     });
+    inputs.push(...Object.keys(result.metafile.inputs).map((input) => path.resolve(projectRoot, input)));
   };
   await bundle("cli/main.ts", { tsconfig: path.join(projectRoot, "tsconfig.tools.json") });
   // The tools tsconfig maps the MCP SDK to its type declarations, which must not be followed when bundling it.
@@ -163,6 +166,7 @@ async function buildHeadlessBundle(headlessStage, { mcp = false } = {}) {
     "WH3 schema",
     "Restore the repository schema file before packaging.",
   );
+  return inputs;
 }
 
 async function stageWhmmNative(headlessStage) {

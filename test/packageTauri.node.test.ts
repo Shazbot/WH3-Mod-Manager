@@ -17,6 +17,12 @@ const { manifest, checkManifest, appVersion, checkReleaseExe, preflight } = requ
 const { launcherConfigureArguments } = require("../scripts/package-cli.cjs") as {
   launcherConfigureArguments: (options: object) => string[];
 };
+const { render, isAllowed, packageFolder, stylePackages } = require("../scripts/third-party-notices.cjs") as {
+  render: (components: object[], reviewed: object) => string;
+  isAllowed: (expression: string) => boolean;
+  packageFolder: (file: string) => string | undefined;
+  stylePackages: () => string[];
+};
 const { SCHEMA_FILES, runtimeFiles } = require("../scripts/tauri-runtime-files.cjs") as {
   SCHEMA_FILES: string[];
   runtimeFiles: (platform: string, arch: string) => { source: string; target: string }[];
@@ -124,6 +130,43 @@ describe("Tauri package guards", () => {
     expect(() => checkReleaseExe(Buffer.from("whmm-build-kind=release WHMM_UPDATE_TEST_RELEASE_URL"))).toThrow(
       "test updater build",
     );
+  });
+});
+
+describe("third-party notices", () => {
+  const component = (name: string, licence: string, texts: string[]) => ({
+    kind: "crate",
+    name,
+    version: "1.0.0",
+    licence,
+    texts,
+  });
+
+  it("lists every component with its licence text once", () => {
+    const text = render([component("a", "MIT", ["same text"]), component("b", "MIT", ["same text"])], {});
+    expect(text).toContain("a 1.0.0 (Rust crate)");
+    expect(text).toContain("b 1.0.0 (Rust crate)");
+    expect(text.split("same text")).toHaveLength(2);
+  });
+
+  it("stops for a component with neither a licence text nor a reviewed entry", () => {
+    expect(() => render([component("bare", "MIT", [])], {})).toThrow("crate:bare 1.0.0 (MIT)");
+    expect(render([component("bare", "MIT", [])], { "crate:bare": { note: "checked" } })).toContain("note: checked");
+  });
+
+  it("tells allowed licences from the ones to report", () => {
+    for (const licence of ["MIT", "Apache-2.0 OR GPL-3.0", "(MIT OR Apache-2.0) AND Unicode-3.0", "MIT/Apache-2.0"]) {
+      expect(isAllowed(licence)).toBe(true);
+    }
+    for (const licence of ["", "GPL-3.0", "MIT AND BSL-1.0", "SEE LICENSE IN x"]) {
+      expect(isAllowed(licence)).toBe(false);
+    }
+  });
+
+  it("finds the package of a bundled file and the packages of the style sheets", () => {
+    expect(packageFolder("node_modules/@scope/name/dist/x.js")).toBe(path.resolve("node_modules/@scope/name"));
+    expect(packageFolder("src/index.ts")).toBeUndefined();
+    expect(stylePackages()).toEqual(expect.arrayContaining(["tailwindcss", "flowbite", "tailwindcss-animate"]));
   });
 });
 

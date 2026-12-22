@@ -4,10 +4,24 @@ $updateForm = $null
 $statusLabel = $null
 $helperLock = $null
 
+# Not Add-Content: in Windows PowerShell it fails while anyone else has the file open, even only to read it, and the
+# line is lost. Every sharing is allowed here (the application also holds the log open, as this script's output).
+# A reader that forbids writing is waited for briefly.
 function Write-UpdateLog([string] $message) {
-  try {
-    Add-Content -LiteralPath $updateLogPath -Value "[$(Get-Date -Format o)] $message" -Encoding UTF8 -ErrorAction Stop
-  } catch { }
+  $line = "[$(Get-Date -Format o)] $message"
+  for ($attempt = 0; $attempt -lt 10; $attempt++) {
+    try {
+      $stream = [IO.File]::Open($updateLogPath, [IO.FileMode]::Append, [IO.FileAccess]::Write, [IO.FileShare]'ReadWrite, Delete')
+      try {
+        $writer = New-Object IO.StreamWriter($stream, [Text.Encoding]::UTF8)
+        $writer.WriteLine($line)
+        $writer.Flush()
+      } finally { $stream.Dispose() }
+      return
+    } catch {
+      Start-Sleep -Milliseconds 50
+    }
+  }
 }
 
 function Set-UpdateStatus([string] $message) {
