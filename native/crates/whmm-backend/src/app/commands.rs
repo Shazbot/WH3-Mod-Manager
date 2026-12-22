@@ -789,7 +789,7 @@ pub struct AppUpdatePrepareArgs {
 pub async fn app_update_prepare(
     ctx: CommandContext,
     args: AppUpdatePrepareArgs,
-) -> Result<super::AppUpdatePrepared, CommandError> {
+) -> Result<(), CommandError> {
     ctx.backend().app().update_prepare(&args.url).await
 }
 

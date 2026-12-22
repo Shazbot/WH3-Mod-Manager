@@ -724,11 +724,6 @@ export type AppUpdatePrepareArgs = {
 	url: string,
 };
 
-export type AppUpdatePrepared = {
-	/**  Why this installation cannot be updated (shown to the caller only, no error box). `None`: ready, ask the user. */
-	refused?: string | null,
-};
-
 export type AppValidateFoldersArgs = {
 	game: string,
 	foldersJson: string,
@@ -7089,7 +7084,7 @@ export interface Commands {
   appUpdateCancel(args: AppNoArgs, requestId?: string): Promise<null>;
   appUpdateCheck(args: AppNoArgs, requestId?: string): Promise<AppUpdateData>;
   appUpdateCustomModSources(args: AppJsonArgs, requestId?: string): Promise<string>;
-  appUpdatePrepare(args: AppUpdatePrepareArgs, requestId?: string): Promise<AppUpdatePrepared>;
+  appUpdatePrepare(args: AppUpdatePrepareArgs, requestId?: string): Promise<null>;
   appValidateCustomModFolders(args: AppValidateFoldersArgs, requestId?: string): Promise<string | null>;
   appVanillaDbCacheEnsure(args: AppVanillaDbCacheArgs, requestId?: string): Promise<AppVanillaDbCacheEnsure>;
   appVanillaIndexResolve(args: AppVanillaIndexResolveArgs, requestId?: string): Promise<IndexResolution>;
@@ -7603,7 +7598,7 @@ export const createCommands = (transport: CommandTransport): Commands => ({
   appUpdateCustomModSources: async (args, requestId) =>
     JSON.parse(await transport("app_update_custom_mod_sources", JSON.stringify(args), requestId)) as string,
   appUpdatePrepare: async (args, requestId) =>
-    JSON.parse(await transport("app_update_prepare", JSON.stringify(args), requestId)) as AppUpdatePrepared,
+    JSON.parse(await transport("app_update_prepare", JSON.stringify(args), requestId)) as null,
   appValidateCustomModFolders: async (args, requestId) =>
     JSON.parse(await transport("app_validate_custom_mod_folders", JSON.stringify(args), requestId)) as string | null,
   appVanillaDbCacheEnsure: async (args, requestId) =>

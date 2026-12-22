@@ -44,13 +44,9 @@ pub async fn app_download_and_install_update(
     let texts = backend.app().update_texts();
     let outcome = install(&app, &window, &backend, &texts, &url).await;
     Ok(match outcome {
-        Ok(None) => UpdateInstallResult {
+        Ok(()) => UpdateInstallResult {
             success: true,
             error: None,
-        },
-        Ok(Some(refused)) => UpdateInstallResult {
-            success: false,
-            error: Some(refused),
         },
         Err(error) => {
             log::error!("Update download/install failed: {error}");
@@ -69,18 +65,14 @@ pub async fn app_download_and_install_update(
     })
 }
 
-/// `Some`: refused, without an error box.
 async fn install(
     app: &AppHandle,
     window: &WebviewWindow,
     backend: &Backend,
     texts: &UpdateTexts,
     url: &str,
-) -> Result<Option<String>, String> {
-    let prepared = backend.app().update_prepare(url).await.map_err(|error| error.message)?;
-    if prepared.refused.is_some() {
-        return Ok(prepared.refused);
-    }
+) -> Result<(), String> {
+    backend.app().update_prepare(url).await.map_err(|error| error.message)?;
     let question = app
         .dialog()
         .message(texts.ready_message.clone())
@@ -94,7 +86,7 @@ async fn install(
     let accepted = tauri::async_runtime::spawn_blocking(move || question.blocking_show()).await;
     if !matches!(accepted, Ok(true)) {
         backend.app().update_cancel();
-        return Ok(None);
+        return Ok(());
     }
     let applying = backend.clone();
     tauri::async_runtime::spawn_blocking(move || applying.app().update_apply())
@@ -107,5 +99,5 @@ async fn install(
         tokio::time::sleep(Duration::from_millis(250)).await;
         app.exit(0);
     });
-    Ok(None)
+    Ok(())
 }

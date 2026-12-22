@@ -261,8 +261,7 @@ if (!gotTheLock) {
       console.log("downloadAndInstallUpdate:", downloadURL);
       try {
         const commands = createMainCommands();
-        const { refused } = await commands.appUpdatePrepare({ url: downloadURL });
-        if (refused) return { success: false, error: refused };
+        await commands.appUpdatePrepare({ url: downloadURL });
 
         const result = await dialog.showMessageBox(windows.mainWindow!, {
           type: "info",

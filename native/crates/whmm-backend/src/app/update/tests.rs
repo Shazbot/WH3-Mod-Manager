@@ -424,9 +424,8 @@ fn prepare_refuses_development_other_systems_and_no_write_access() {
     let base = context(&root, endpoint);
     let refusal = |context: &UpdateContext| {
         run(prepare(&slot, context, "u", &NeverCancel))
-            .unwrap()
-            .refused
-            .unwrap()
+            .unwrap_err()
+            .message
     };
     let mut dev = base.clone();
     dev.is_dev = true;
@@ -453,10 +452,7 @@ fn prepare_accepts_only_the_release_asset_and_runs_once() {
         assert!(error.message.contains("latest release"), "{}", error.message);
         assert!(!temp_dir.exists());
     }
-    assert_eq!(
-        run(prepare(&slot, &context, &url, &NeverCancel)).unwrap(),
-        AppUpdatePrepared::default()
-    );
+    run(prepare(&slot, &context, &url, &NeverCancel)).unwrap();
     for file in [
         script::SCRIPT_NAME,
         script::BOOTSTRAP_NAME,
@@ -470,8 +466,11 @@ fn prepare_accepts_only_the_release_asset_and_runs_once() {
             .unwrap()
             .starts_with(b"\xef\xbb\xbf$ErrorActionPreference")
     );
-    let second = run(prepare(&slot, &context, &url, &NeverCancel)).unwrap();
-    assert_eq!(second.refused.as_deref(), Some("An update is already in progress."));
+    let second = run(prepare(&slot, &context, &url, &NeverCancel)).unwrap_err();
+    assert_eq!(second.message, "An update is already in progress.");
+    // The first update is left as it was.
+    assert!(matches!(&*slot.lock(), Slot::Prepared(path) if path == &temp_dir));
+    assert!(temp_dir.join("update.zip").is_file());
     cancel(&slot);
     assert!(!temp_dir.exists());
     assert!(matches!(*slot.lock(), Slot::Idle));
@@ -913,7 +912,7 @@ mod helper {
         fs::write(context.install_dir.join("wh3mm.exe"), stand_in("old")).unwrap();
         context.ready_timeout = Duration::from_secs(60);
         let slot = Arc::new(UpdateSlot::default());
-        assert_eq!(run(prepare(&slot, &context, &url, &NeverCancel)).unwrap().refused, None);
+        run(prepare(&slot, &context, &url, &NeverCancel)).unwrap();
         apply(&slot, &context).unwrap();
         assert!(matches!(*slot.lock(), Slot::Busy));
         assert_eq!(started(&context.install_dir), "new");

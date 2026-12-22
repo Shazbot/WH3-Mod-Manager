@@ -13,22 +13,12 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
-
 use crate::error::CommandError;
 use crate::http_lookup::Cancel;
 pub use release::AppUpdateData;
 use release::Endpoint;
 
 const TEMP_PREFIX: &str = "wh3mm-update-";
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppUpdatePrepared {
-    /// Why this installation cannot be updated (shown to the caller only, no error box). `None`: ready, ask the user.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub refused: Option<String>,
-}
 
 /// The texts of the question and of the error box, in the current language.
 #[derive(Debug, Clone)]
@@ -146,12 +136,6 @@ pub(crate) fn hold(slot: &Arc<UpdateSlot>) -> Option<impl Drop + use<>> {
     })
 }
 
-fn refused(message: impl Into<String>) -> Result<AppUpdatePrepared, CommandError> {
-    Ok(AppUpdatePrepared {
-        refused: Some(message.into()),
-    })
-}
-
 fn failed(message: impl Into<String>) -> CommandError {
     CommandError::new("UPDATE_FAILED", message)
 }
@@ -193,17 +177,17 @@ pub(crate) async fn prepare(
     context: &UpdateContext,
     url: &str,
     cancel: &impl Cancel,
-) -> Result<AppUpdatePrepared, CommandError> {
+) -> Result<(), CommandError> {
     if context.is_dev {
-        return refused("Updates not available in development mode");
+        return Err(failed("Updates not available in development mode"));
     }
     if !context.windows {
-        return refused("In-app updates are only supported on Windows for now.");
+        return Err(failed("In-app updates are only supported on Windows for now."));
     }
     {
         let mut state = slot.lock();
         if !matches!(*state, Slot::Idle) {
-            return refused("An update is already in progress.");
+            return Err(failed("An update is already in progress."));
         }
         *state = Slot::Busy;
     }
@@ -212,10 +196,10 @@ pub(crate) async fn prepare(
         keep: false,
     };
     if !has_write_access(&context.install_dir) {
-        return refused(format!(
+        return Err(failed(format!(
             "Cannot write to the installation directory {}, so the update cannot be applied. Reinstall somewhere writable or update through your package manager.",
             context.install_dir.display()
-        ));
+        )));
     }
 
     let (_, asset) = release::fetch_update(cancel, &context.endpoint, &context.version, "win32").await?;
@@ -235,7 +219,7 @@ pub(crate) async fn prepare(
     }
     claim.keep = true;
     slot.set(Slot::Prepared(temp_dir));
-    Ok(AppUpdatePrepared::default())
+    Ok(())
 }
 
 async fn stage(
@@ -364,8 +348,8 @@ impl crate::app::AppApi<'_> {
         Ok(data)
     }
 
-    /// Downloads and stages the update of `url`. Unless refused, follow with `update_apply` or `update_cancel`.
-    pub async fn update_prepare(&self, url: &str) -> Result<AppUpdatePrepared, CommandError> {
+    /// Downloads and stages the update of `url`. On success follow with `update_apply` or `update_cancel`.
+    pub async fn update_prepare(&self, url: &str) -> Result<(), CommandError> {
         let context = self.update_context()?;
         prepare(&self.state().update, &context, url, &crate::http_lookup::NeverCancel).await
     }

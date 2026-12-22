@@ -73,7 +73,7 @@ pub use game_logs::{
 };
 pub use launch_resources::staged_onnx_runtime;
 pub use readmods::ReadModArg;
-pub use update::{AppUpdateData, AppUpdatePrepared, UpdateTexts};
+pub use update::{AppUpdateData, UpdateTexts};
 pub use workshop_upload::WorkshopPublish;
 pub use state::{AppStateDelta, PlatformFacts, mirrored_field_names};
 
