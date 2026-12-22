@@ -20,6 +20,7 @@ import { getNativeBinding } from "../src/native/loader";
 import { compress } from "../src/native/zstd";
 import { serializeDbTable, writeRawPack } from "../src/packCore";
 import type { DBField, DBVersion, Field } from "../src/packFileTypes";
+import { syncRustAppState } from "./helpers/rustAppState";
 import { asWritable } from "./helpers/writableAppData";
 
 const state = vi.hoisted(() => ({ userData: "", schemaPath: "" }));
@@ -723,7 +724,11 @@ describeNative("DB Clone tree adapters and commands against the TypeScript golde
       const recorded: Record<string, { call: unknown; ts: Result }[]> = {};
       for (const world of worlds) {
         worldTables = new Map(world.tables);
-        state.schemaPath = path.join(dir, `schema-${world.name}.json.zst`);
+        // The adapters take the schema from the Rust capture, so each world has its own schema folder.
+        const schemaDir = path.join(dir, `schema-${world.name}`);
+        await fs.mkdir(schemaDir);
+        state.schemaPath = path.join(schemaDir, "schema_wh3.json.zst");
+        env.WHMM_SCHEMA_DIR = schemaDir;
         const definitions = Object.fromEntries(
           world.tables.map(([name, fields]) => [name, [versionOf(fields, false)]]),
         );
@@ -731,6 +736,7 @@ describeNative("DB Clone tree adapters and commands against the TypeScript golde
         const modPack = path.join(dir, `${world.name}-mod.pack`);
         await writePack(modPack, world.mod);
         await writePack(path.join(dataFolder, "db.pack"), world.vanilla ?? []);
+        await syncRustAppState(dir);
         const spelledPack = path.join(dataFolder, "db.pack").toUpperCase().replace(/\\/g, "/");
         const context = {
           game: "wh3",

@@ -350,10 +350,11 @@ pub fn run() {
                         async move { backend.app().stop_game_logs().await },
                     );
                 }
-                // Closing the main window closes the tree windows.
-                for label in [commands::SKILLS_WINDOW, commands::TECH_TREES_WINDOW] {
-                    if let Some(tree) = window.app_handle().get_webview_window(label) {
-                        let _ = tree.close();
+                // Closing the main window closes every other window, as in Electron. The viewer is not asked about staged
+                // edits there either: they live in memory only and are lost with the app.
+                for label in [commands::VIEWER_WINDOW, commands::SKILLS_WINDOW, commands::TECH_TREES_WINDOW] {
+                    if let Some(other) = window.app_handle().get_webview_window(label) {
+                        let _ = other.close();
                     }
                 }
             }
@@ -480,7 +481,7 @@ pub fn run() {
                     ..
                 } = &event
                 {
-                    if label == "viewer" {
+                    if label == commands::VIEWER_WINDOW {
                         if let Some(backend) = app.try_state::<whmm_backend::Backend>() {
                             backend.app().viewer_window_closed();
                         }

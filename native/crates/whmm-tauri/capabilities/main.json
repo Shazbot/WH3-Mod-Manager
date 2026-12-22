@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "webview-default",
-  "description": "What every WHMM webview may call: the shim commands and event listening, nothing else.",
+  "description": "What every WHMM webview may call: the shim commands, event listening and closing its window after a close handler (`onCloseRequested` ends with destroy).",
   "windows": ["main", "viewer", "skills", "tech_trees"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",
+    "core:window:allow-destroy",
     "allow-app-info",
     "allow-app-send-api-exists",
     "allow-app-renderer-main-mounted",

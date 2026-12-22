@@ -12,6 +12,7 @@ use whmm_backend::Backend;
 
 use crate::sink::TauriEventSink;
 
+pub const VIEWER_WINDOW: &str = "viewer";
 pub const SKILLS_WINDOW: &str = "skills";
 pub const TECH_TREES_WINDOW: &str = "tech_trees";
 
