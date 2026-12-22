@@ -6,7 +6,7 @@ This document describes the contract between WHMM and the host. It covers both s
 
 | Side                       | Where                                                                                                                                                                                                                              |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| WHMM client, pipe mode | `src/wh3AssetHostIpcNative.ts` (Electron adapter), `native/crates/whmm-backend/src/asset_host_manager/` (native lifecycle and operations), `asset_host_serve*.rs` and `asset_host_frame.rs` (Rust transport) |
+| WHMM client, pipe mode | `native/crates/whmm-backend/src/app/asset_host.rs` (orchestration for both shells), `asset_host_manager/` (lifecycle and operations), `asset_host_serve*.rs` and `asset_host_frame.rs` (transport). Adapters: `src/wh3AssetHostIpcNative.ts` (Electron), `src/platform/tauriAssetHost.ts` and `whmm-tauri/src/asset_host.rs` (Tauri) |
 | WHMM client, one-shot mode | Rust `workshop_optimizer_*` and `workshop_visual_check_run` backend commands, called by `src/workshopModOptimizer/nativeOptimizer.ts`                                                                                                      |
 | Host                       | `K:\projects\assedFork`, folder `Tools/WH3AssetHost/`: `Program.cs`, `AssetHostPipeServer.cs`, `AssetHostProtocol.cs`, `NamedPipeFrameProtocol.cs`, `HostMissingSkeletonDecision.cs`, `PaintedVariantExporter.cs`, `Optimize/*.cs` |
 | Bundled build              | `tools/WH3AssetHost/WH3AssetHost.exe` plus `host-build.txt` (commit, version, size, sha256)                                                                                                                                        |
@@ -28,13 +28,14 @@ Every mode writes a log under `%LOCALAPPDATA%\WH3AssetHost\Logs\WH3AssetHost-<da
 
 ## Finding and updating the executable
 
-`resolveWh3AssetHostExecutablePath()` in `src/wh3AssetHostSetup.ts` finds the exe:
+The model preview and Unit Painter find the exe in Rust (`resolve_executable` in `app/asset_host.rs`); the workshop optimizer and visual check still use `resolveWh3AssetHostExecutablePath()` in `src/wh3AssetHostSetup.ts`. The renderer never supplies the path.
 
-- **Packaged builds** use only `<resources>/WH3AssetHost/WH3AssetHost.exe`. Electron Forge copies `tools/WH3AssetHost` there through `extraResource` in `package.json`.
+- **Packaged builds** use only `<resources>/WH3AssetHost/WH3AssetHost.exe`. Electron Forge copies `tools/WH3AssetHost` there through `extraResource` in `package.json`; `yarn tauri:build` and `tauri:dev` stage it into `<exe folder>/resources` (`scripts/stage-tauri-onnx.cjs`).
 - **Development** uses the first of these that exists:
   1. `WH3_ASSET_HOST_PATH`
-  2. `tools/WH3AssetHost/WH3AssetHost.exe`
-  3. a sibling `../assedFork/Tools/WH3AssetHost/bin/{Debug,Release}/net10.0-windows[/win-x64[/publish]]/WH3AssetHost.exe`
+  2. Tauri only: the staged `<exe folder>/resources/WH3AssetHost/WH3AssetHost.exe`
+  3. `tools/WH3AssetHost/WH3AssetHost.exe`
+  4. a sibling `../assedFork/Tools/WH3AssetHost/bin/{Debug,Release}/net10.0-windows[/win-x64[/publish]]/WH3AssetHost.exe`
 
 To update the bundled host, run `scripts/update-wh3-asset-host.ps1 [-AssetEditorPath <checkout>]`. It runs `dotnet publish` (Release, win-x64, single file), copies the exe, and rewrites `host-build.txt`. It warns if the AssetEditor checkout has uncommitted changes, because the recorded commit would then not match the exe. Commit the exe and `host-build.txt` together.
 
@@ -47,7 +48,7 @@ To update the bundled host, run `scripts/update-wh3-asset-host.ps1 [-AssetEditor
 - WHMM spawns `serve --pipe wh3mm-asset-host-<pid>-<uuid> --parent-pid <WHMM pid>`. stdin and stdout are ignored. WHMM keeps the last 32 KiB of stderr and adds it to "process exited" errors.
 - The host creates `\\.\pipe\<name>` as a byte-mode server that accepts **one client** (`maxNumberOfServerInstances: 1`). It points its own stdout at null so nothing can corrupt a caller's capture.
 - WHMM retries the connection every 50 ms for up to 5 s (`connectTimeoutMs`, `connectRetryDelayMs`). If the host process errors or exits during that time, the start fails immediately.
-- **Which path runs.** The main-process adapter always uses the Rust manager. With the addon off (`WHMM_NATIVE=off`) the channels answer with the native-addon error. The Rust session gives a child exit up to 800 ms to supply its stderr before reporting a pipe failure. On Linux start returns the S15 unsupported-platform message. See [NATIVE.md](NATIVE.md#s16-wh3assethost-ipc-and-unit-painter).
+- **Which path runs.** Both shells always use the Rust manager. With the Electron addon off (`WHMM_NATIVE=off`) the channels answer with the native-addon error. The Rust session gives a child exit up to 800 ms to supply its stderr before reporting a pipe failure. On Linux start returns the S15 unsupported-platform message. See [NATIVE.md](NATIVE.md#s16-wh3assethost-ipc-and-unit-painter).
 - The host exits when the client disconnects, after `shutdown`, or when the `--parent-pid` process exits.
 
 ### Framing
@@ -93,10 +94,10 @@ WHMM serializes pack-dependent calls in one FIFO queue. The Rust manager admits 
 
 1. **`start()`**: spawn the host and connect.
 2. **`hello`**: WHMM requires `protocolVersion === 1` and a capability list that contains every entry in `REQUIRED_CAPABILITIES` (`native/crates/whmm-backend/src/asset_host_serve.rs`). Otherwise it fails with `ProtocolVersionMismatch`, `MalformedHello`, or `MissingCapabilities`.
-3. **Warm the vanilla index.** `ensureWh3AssetHostVanillaCache()` builds any missing or stale vanilla pack indexes into `vanillaPackFilesCache` and flushes once, so the host never reads a half-written cache. The host is already running during this step.
+3. **Warm the vanilla index.** `warm_vanilla_cache` in `app/asset_host.rs` builds any missing or stale vanilla pack indexes into the vanilla pack files cache and writes it once, so the host never reads a half-written cache. The host is already running during this step.
 4. **`initialize`**: sent lazily before the first operation, then again whenever the pack list, the output root, or the cache path changes. Both paths key these on case-insensitive Windows paths.
 5. **Operations**: `getAnimationCatalog`, `exportModel`, `exportModelBatch`, `exportAnimations`, `exportPaintedVariant`.
-6. **`shutdown`** or dispose. The renderer calls IPC `startWh3AssetHost` and `stopWh3AssetHost` when the Visuals tab becomes active or inactive. Main sends async disposal on `before-quit` and keeps the last native host PID for synchronous process-exit fallback.
+6. **`shutdown`** or dispose. The renderer calls `startWh3AssetHost` and `stopWh3AssetHost` when the Visuals tab becomes active or inactive. Electron queues the manager shutdown on `before-quit` and keeps the last host PID for a synchronous fallback at process exit; Tauri stops the host on every exit path of the app.
 
 Activating an inactive viewer and stopping it advance the lifecycle generation. A request from an older generation never tears down a newer host. If a transport or process failure happens during an operation, WHMM disposes that host and sends `wh3AssetHostReset` to the renderer. The next operation starts a fresh host.
 
@@ -150,7 +151,7 @@ Result (`ExportResult`): `{ success, primaryFile, auxiliaryFiles: string[], warn
 
 The renderer asks for it only when the WebGL context has `WEBGL_compressed_texture_s3tc` and `WEBGL_compressed_texture_s3tc_srgb` (`Wh3DdsLoader.canRequestDdsTextures`). Debug switch: set `localStorage["whmm:previewDdsTextures"] = "0"` to force the KTX2 path. In the renderer, `Wh3DdsLoader` (registered as a GLTFLoader plugin for `MSFT_texture_dds`) uploads the blocks with all mips; colour space follows `wh3Channel` (BaseColor/Emissive/SpecularColor are sRGB, everything else linear), never the DX10 sRGB tag. BC4/5/7 without RGTC/BPTC are decoded on the CPU to an RGBA8 DataTexture. `src/visuals/wh3TextureEncodingShader.ts` patches the material shader for `normal-dxt5nm` (X = R*A, Y = G, Z rebuilt) and `material-map-wh3` (metalness from R); it is re-evaluated from the textures currently assigned, so the unit painter's editable standard-form textures (decoded on the CPU from mip 0 and, for packed normals, converted like the host does) run unpatched and the patch returns when the originals are restored. The timing log line gains `ddsTextures`, `rawDds`, `rawDdsWall`, `rawDdsBytes`, `ddsUploadCpu` and `ddsCpuDecoded`.
 
-WHMM registers `primaryFile` with the `whmm://model-preview/<previewId>` protocol handler. The renderer loads the GLB from there with three.js `GLTFLoader` plus `Wh3Ktx2Loader`. IPC `releaseVisualsModelPreview` deletes the preview folder.
+WHMM registers `primaryFile` and serves it at `whmm://model-preview/<previewId>/<file>` (Electron) or `http://whmm.localhost/model-preview/<previewId>/<file>` (Tauri), both from the Rust asset resolver. The renderer loads the GLB from there with three.js `GLTFLoader` plus `Wh3Ktx2Loader`. `releaseVisualsModelPreview` deletes the preview folder, after which the URL answers 404.
 
 Errors: `NotInitialized`, `MissingAssetPath`, `InvalidOutputPath`, `InvalidAnimationPaths`, `InvalidAnimationSelections`, `InvalidVariantMeshSelections`, `InvalidExportOptions`. If the export itself fails, the error code is the first `errors[].code`, or `ExportFailed`.
 
@@ -262,9 +263,9 @@ Because of the discard rule, **never send a new request while an export can be w
 
 ### WHMM client errors
 
-These are `Wh3AssetHostClientError` codes, raised by the client rather than the host: `ConnectionFailed`, `ProcessError`, `ProcessExited` (includes the stderr tail), `NotConnected`, `WriteFailed`, `RequestTimeout` (120 s default), `PipeError`, `Disconnected`, `MalformedResponse`, `MalformedDecisionRequest`, `ProtocolVersionMismatch`, `MalformedHello`, `MissingCapabilities`, `Shutdown`, `Disposed`.
+The Rust client raises these codes itself, rather than the host: `ConnectionFailed`, `ProcessError`, `ProcessExited` (includes the stderr tail), `NotConnected`, `WriteFailed`, `RequestTimeout` (120 s default), `PipeError`, `Disconnected`, `MalformedResponse`, `MalformedDecisionRequest`, `ProtocolVersionMismatch`, `MalformedHello`, `MissingCapabilities`, `Shutdown`, `Disposed`.
 
-Host `success: false` responses arrive as `Wh3AssetHostRemoteError`. It carries `code`, `details`, `requestId`, `command` and `result`.
+For a host `success: false` response the client reports the response's `error.message` (or a default message), and keeps the result of an export so its warnings are not lost.
 
 Generic host codes: `MalformedJson`, `MalformedRequest`, `ProtocolVersionMismatch`, `MissingRequestId`, `MissingCommand`, `UnknownCommand`, `RequestFailed`.
 

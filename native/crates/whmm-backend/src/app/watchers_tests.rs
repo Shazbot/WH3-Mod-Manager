@@ -332,6 +332,8 @@ async fn a_handler_that_started_before_a_switch_leaves_the_new_games_link_alone(
     f.finish().await;
 }
 
+// Windows only: the checked removals of `mod_files.rs` accept Windows paths only, so on Linux no link is removed.
+#[cfg(windows)]
 #[tokio::test]
 async fn a_data_link_is_removed_only_when_it_points_at_the_deleted_pack() {
     let f = Fixture::new("watch-delete-link");

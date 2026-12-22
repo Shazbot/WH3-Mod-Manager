@@ -12,6 +12,7 @@ import {
   unitAssetUrl,
   visualsDdsPreviewUrl,
 } from "../src/assetUrls";
+import { getModThumbnailSrc } from "../src/utility/frontend/modDisplay";
 
 describe("asset URLs", () => {
   it("survives the characters a pack path is full of", () => {
@@ -83,6 +84,14 @@ describe("the shared asset URL vectors", () => {
   it("builds the mod thumbnail URL of a path the vectors list", () => {
     const vector = vectors[0];
     expect(modThumbnailUrl(vector.segments[0])).toBe(vector.electron);
+  });
+
+  it("never points a Tauri page at a thumbnail path on disk, packaged or not", () => {
+    const mod = { imgPath: "C:\\mods\\a.png" } as Mod;
+    expect(getModThumbnailSrc(mod, false)).toBe(mod.imgPath);
+    (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__ = "http://whmm.localhost";
+    expect(getModThumbnailSrc(mod, false)).toBe("http://whmm.localhost/mod-thumbnail/C%3A%5Cmods%5Ca.png");
+    delete (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
   });
 
   it("builds the URL of every host the way the Rust builders do (the same vectors)", () => {

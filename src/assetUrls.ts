@@ -13,9 +13,12 @@ export const ASSET_SCHEME = "whmm";
  * the URLs both shells must build and parse the same way (the Rust side reads the same file).
  */
 export const assetUrl = (host: string, path: string) => {
-  const base = (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
+  const base = httpAssetBase();
   return base ? `${base}/${host}/${path}` : `${ASSET_SCHEME}://${host}/${path}`;
 };
+
+/** Set only by the Tauri shell, whose page is served over http and may not load `file://` resources. */
+export const httpAssetBase = () => (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
 
 /** An image out of a pack: the bytes as read, and what to serve them as. */
 export interface AssetBytes {

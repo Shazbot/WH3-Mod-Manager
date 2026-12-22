@@ -1,4 +1,4 @@
-import { modThumbnailUrl } from "../../assetUrls";
+import { httpAssetBase, modThumbnailUrl } from "../../assetUrls";
 import { decodeModText } from "../htmlEntities";
 
 export { decodeHtml } from "../htmlEntities";
@@ -20,9 +20,10 @@ const getDefaultModThumbnailSrc = (): string => {
  * Chromium reads it on its own IO thread. In dev the page is served over http, where that same path
  * is neither a valid URL nor a subresource the page is allowed to fetch, so it goes through the
  * asset protocol instead. That costs a round trip through the main process per image, which is why
- * the packaged build does not use it.
+ * the packaged build does not use it. The Tauri page is served over http in every build, so it always
+ * uses the protocol.
  */
 export const getModThumbnailSrc = (mod: Mod, isDev: boolean) => {
   if (!mod.imgPath) return getDefaultModThumbnailSrc();
-  return isDev ? modThumbnailUrl(mod.imgPath) : mod.imgPath;
+  return isDev || httpAssetBase() ? modThumbnailUrl(mod.imgPath) : mod.imgPath;
 };
