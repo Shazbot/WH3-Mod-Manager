@@ -122,7 +122,8 @@ describe("Steam sidecar child adapter", () => {
     expect(await error).toBe("ENOENT");
     const exitResult = await exit;
     expect(exitResult.signal).toBeNull();
-    expect(exitResult.code === null || (process.platform === "win32" && exitResult.code < 0)).toBe(true);
+    // Node reports a failed spawn as no code or as the negative errno, on Linux as on Windows.
+    expect(exitResult.code === null || exitResult.code < 0).toBe(true);
   });
 
   it("keeps kill behavior available on the child-like adapter", async () => {

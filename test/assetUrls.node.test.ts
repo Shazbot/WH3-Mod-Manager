@@ -63,7 +63,15 @@ describe("asset URLs", () => {
 
 describe("the shared asset URL vectors", () => {
   // `native/crates/whmm-backend/src/app/asset_url.rs` parses and builds the same file, so both shells and the Rust resolver agree.
-  type Vector = { host: string; path: string; segments: string[]; query?: string; electron: string; tauri: string };
+  type Vector = {
+    host: string;
+    path: string;
+    segments: string[];
+    query?: string;
+    electron: string;
+    tauri: string;
+    tauriLinux: string;
+  };
   const vectors = (
     JSON.parse(readFileSync(path.join(__dirname, "fixtures", "assetUrlVectors.json"), "utf8")) as { vectors: Vector[] }
   ).vectors;
@@ -72,11 +80,19 @@ describe("the shared asset URL vectors", () => {
     delete (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
   });
 
-  it("builds whmm://<host>/<path> for Electron and http://whmm.localhost/<host>/<path> for Tauri", () => {
+  /** The base of each shell: what `SHELL_BASE` (`asset_url.rs`) hands the Tauri pages per system. */
+  const tauriBases = (vector: Vector) => [
+    ["http://whmm.localhost", vector.tauri],
+    ["whmm://localhost", vector.tauriLinux],
+  ];
+
+  it("builds whmm://<host>/<path> for Electron and <base>/<host>/<path> for Tauri", () => {
     for (const vector of vectors) {
       expect(assetUrl(vector.host, vector.path)).toBe(vector.electron);
-      (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__ = "http://whmm.localhost";
-      expect(assetUrl(vector.host, vector.path)).toBe(vector.tauri);
+      for (const [base, url] of tauriBases(vector)) {
+        (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__ = base;
+        expect(assetUrl(vector.host, vector.path)).toBe(url);
+      }
       delete (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
     }
   });
@@ -118,8 +134,10 @@ describe("the shared asset URL vectors", () => {
     };
     for (const vector of vectors) {
       expect(build(vector), vector.electron).toBe(vector.electron);
-      (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__ = "http://whmm.localhost";
-      expect(build(vector), vector.tauri).toBe(vector.tauri);
+      for (const [base, url] of tauriBases(vector)) {
+        (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__ = base;
+        expect(build(vector), url).toBe(url);
+      }
       delete (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
     }
   });

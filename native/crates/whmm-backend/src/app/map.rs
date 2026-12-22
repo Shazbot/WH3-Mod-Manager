@@ -330,7 +330,9 @@ mod tests {
     async fn a_named_import_refuses_names_outside_the_saves_folder_and_other_extensions() {
         let backend = Backend::new("test", Arc::new(NullSink));
         let app = backend.app();
-        for name in ["", "../x.save", "sub\\x.save", "x.esf", "x.json", ".."] {
+        // A backslash is an ordinary file name character off Windows.
+        let nested = format!("sub{}x.save", std::path::MAIN_SEPARATOR);
+        for name in ["", "../x.save", &nested, "x.esf", "x.json", ".."] {
             assert_eq!(parse(&app.read_region_ownership_save_text(name).await), json!({ "success": false, "error": "Invalid save name" }), "{name:?}");
         }
     }

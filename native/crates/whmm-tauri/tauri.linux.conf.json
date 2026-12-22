@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "security": {
+      "csp": "default-src 'self' 'unsafe-inline' data:; img-src 'self' data: blob: whmm://localhost; connect-src 'self' blob: data: ipc: http://ipc.localhost whmm://localhost; script-src 'self' 'unsafe-eval' 'unsafe-inline' data: blob:; worker-src 'self' blob:",
+      "devCsp": "default-src 'self' 'unsafe-inline' data:; img-src 'self' data: blob: whmm://localhost; connect-src 'self' blob: data: ipc: http://ipc.localhost whmm://localhost ws://localhost:3100; script-src 'self' 'unsafe-eval' 'unsafe-inline' data: blob:; worker-src 'self' blob:"
+    }
+  }
+}

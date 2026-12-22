@@ -1,7 +1,7 @@
 //! The asset URLs Rust builds (`src/assetUrls.ts` is the renderer's twin; `test/fixtures/assetUrlVectors.json` pins both).
 //!
-//! Electron serves `whmm://<host>/<path>`; the Tauri shell sets the base once at start to `http://whmm.localhost` (WebView2's
-//! form of the `whmm` protocol), and the URL becomes `<base>/<host>/<path>`. The base is process-wide (set once by the shell
+//! Electron serves `whmm://<host>/<path>`; the Tauri shell sets the base once at start to [`SHELL_BASE`] (the system web
+//! view's form of the `whmm` protocol), and the URL becomes `<base>/<host>/<path>`. The base is process-wide (set once by the shell
 //! from `PlatformFacts.asset_url_base`); every builder has a `_with` variant that takes the base explicitly, which is what the
 //! tests use, so no test depends on the global.
 use std::sync::OnceLock;
@@ -15,9 +15,13 @@ pub const MOD_THUMBNAIL_HOST: &str = "mod-thumbnail";
 /// Files of an asset host export (`[previewId, ...file]`); the URLs are built by the asset host manager.
 pub const MODEL_PREVIEW_HOST: &str = "model-preview";
 
+/// Where the Tauri shell's `whmm` protocol is reached: WebView2 maps a custom scheme to `http://<scheme>.localhost`,
+/// WebKitGTK keeps the scheme. The one definition of the address: the shell also hands it to its pages.
+pub const SHELL_BASE: &str = if cfg!(windows) { "http://whmm.localhost" } else { "whmm://localhost" };
+
 static BASE: OnceLock<String> = OnceLock::new();
 
-/// Sets the process-wide base (`http://whmm.localhost` in Tauri). The first non-empty call wins; an empty base keeps the
+/// Sets the process-wide base ([`SHELL_BASE`] in Tauri). The first non-empty call wins; an empty base keeps the
 /// `whmm://` form. Returns whether this call set it.
 pub fn set_base(base: &str) -> bool {
     let base = base.trim_end_matches('/');

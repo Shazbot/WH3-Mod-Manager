@@ -1,5 +1,5 @@
 {
-  "comment": "Asset URLs both shells build and the Rust protocol handler parses. electron: whmm://<host>/<path>; tauri: http://whmm.localhost/<host>/<path>.",
+  "comment": "Asset URLs both shells build and the Rust protocol handler parses. electron: whmm://<host>/<path>; tauri: http://whmm.localhost/<host>/<path>; tauriLinux: whmm://localhost/<host>/<path>.",
   "vectors": [
     {
       "host": "mod-thumbnail",
@@ -8,7 +8,8 @@
         "K:\\SteamLibrary\\workshop\\content\\1142710\\3098118106\\thumb.png"
       ],
       "electron": "whmm://mod-thumbnail/K%3A%5CSteamLibrary%5Cworkshop%5Ccontent%5C1142710%5C3098118106%5Cthumb.png",
-      "tauri": "http://whmm.localhost/mod-thumbnail/K%3A%5CSteamLibrary%5Cworkshop%5Ccontent%5C1142710%5C3098118106%5Cthumb.png"
+      "tauri": "http://whmm.localhost/mod-thumbnail/K%3A%5CSteamLibrary%5Cworkshop%5Ccontent%5C1142710%5C3098118106%5Cthumb.png",
+      "tauriLinux": "whmm://localhost/mod-thumbnail/K%3A%5CSteamLibrary%5Cworkshop%5Ccontent%5C1142710%5C3098118106%5Cthumb.png"
     },
     {
       "host": "mod-thumbnail",
@@ -17,7 +18,8 @@
         "/home/user/mods/a b.png"
       ],
       "electron": "whmm://mod-thumbnail/%2Fhome%2Fuser%2Fmods%2Fa%20b.png",
-      "tauri": "http://whmm.localhost/mod-thumbnail/%2Fhome%2Fuser%2Fmods%2Fa%20b.png"
+      "tauri": "http://whmm.localhost/mod-thumbnail/%2Fhome%2Fuser%2Fmods%2Fa%20b.png",
+      "tauriLinux": "whmm://localhost/mod-thumbnail/%2Fhome%2Fuser%2Fmods%2Fa%20b.png"
     },
     {
       "host": "icon",
@@ -27,7 +29,8 @@
         "ui\\campaign ui\\icon.png"
       ],
       "electron": "whmm://icon/3/ui%5Ccampaign%20ui%5Cicon.png",
-      "tauri": "http://whmm.localhost/icon/3/ui%5Ccampaign%20ui%5Cicon.png"
+      "tauri": "http://whmm.localhost/icon/3/ui%5Ccampaign%20ui%5Cicon.png",
+      "tauriLinux": "whmm://localhost/icon/3/ui%5Ccampaign%20ui%5Cicon.png"
     },
     {
       "host": "unit-asset",
@@ -37,7 +40,8 @@
         "ui\\units\\icons\\unit_a.png"
       ],
       "electron": "whmm://unit-asset/visuals_a%20b/ui%5Cunits%5Cicons%5Cunit_a.png",
-      "tauri": "http://whmm.localhost/unit-asset/visuals_a%20b/ui%5Cunits%5Cicons%5Cunit_a.png"
+      "tauri": "http://whmm.localhost/unit-asset/visuals_a%20b/ui%5Cunits%5Cicons%5Cunit_a.png",
+      "tauriLinux": "whmm://localhost/unit-asset/visuals_a%20b/ui%5Cunits%5Cicons%5Cunit_a.png"
     },
     {
       "host": "visuals-dds",
@@ -48,7 +52,8 @@
       ],
       "query": "pack=C%3A%5Cmods%5Cx%20y.pack",
       "electron": "whmm://visuals-dds/s%201/variants%5Ctextures%5Ca%20b.dds?pack=C%3A%5Cmods%5Cx%20y.pack",
-      "tauri": "http://whmm.localhost/visuals-dds/s%201/variants%5Ctextures%5Ca%20b.dds?pack=C%3A%5Cmods%5Cx%20y.pack"
+      "tauri": "http://whmm.localhost/visuals-dds/s%201/variants%5Ctextures%5Ca%20b.dds?pack=C%3A%5Cmods%5Cx%20y.pack",
+      "tauriLinux": "whmm://localhost/visuals-dds/s%201/variants%5Ctextures%5Ca%20b.dds?pack=C%3A%5Cmods%5Cx%20y.pack"
     },
     {
       "host": "visuals-dds",
@@ -58,7 +63,8 @@
         "a.dds"
       ],
       "electron": "whmm://visuals-dds/s1/a.dds",
-      "tauri": "http://whmm.localhost/visuals-dds/s1/a.dds"
+      "tauri": "http://whmm.localhost/visuals-dds/s1/a.dds",
+      "tauriLinux": "whmm://localhost/visuals-dds/s1/a.dds"
     },
     {
       "host": "map-cache",
@@ -68,7 +74,8 @@
         "background-text.png"
       ],
       "electron": "whmm://map-cache/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/background-text.png",
-      "tauri": "http://whmm.localhost/map-cache/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/background-text.png"
+      "tauri": "http://whmm.localhost/map-cache/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/background-text.png",
+      "tauriLinux": "whmm://localhost/map-cache/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/background-text.png"
     }
   ]
 }

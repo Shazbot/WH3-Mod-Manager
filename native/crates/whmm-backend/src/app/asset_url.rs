@@ -1,7 +1,9 @@
 //! The asset URLs of the renderer (`src/assetUrls.ts`) as the Rust side sees them. Electron serves
-//! `whmm://<host>/<path>`; the Tauri shell registers the `whmm` protocol, which WebView2 reaches as
+//! `whmm://<host>/<path>`; the Tauri shell registers the `whmm` protocol ([`SHELL_BASE`]), which WebView2 reaches as
 //! `http://whmm.localhost/<host>/<path>`, so the host is the first path segment. Both shells serve a request through
 //! [`serve_url`] (Electron) or [`serve_path`] (Tauri), which parse it and ask the resolver in `feature::assets`.
+/// The asset address of the Tauri shell, for `whmm-tauri`.
+pub use whmm_features::asset_url::SHELL_BASE;
 use super::feature::assets::AssetReply;
 use super::AppApi;
 
@@ -108,6 +110,8 @@ mod tests {
         query: Option<String>,
         electron: String,
         tauri: String,
+        #[serde(rename = "tauriLinux")]
+        tauri_linux: String,
     }
 
     #[derive(serde::Deserialize)]
@@ -128,21 +132,24 @@ mod tests {
         for vector in vectors() {
             let want = ParsedAssetUrl { host: vector.host.clone(), segments: vector.segments.clone(), query: vector.query.clone() };
             assert_eq!(parse_electron_url(&vector.electron).unwrap(), want, "{}", vector.electron);
-            let path_and_query = vector.tauri.strip_prefix("http://whmm.localhost").unwrap();
-            let (path, query) = match path_and_query.split_once('?') {
-                Some((path, query)) => (path, Some(query)),
-                None => (path_and_query, None),
-            };
-            assert_eq!(parse_tauri_path(path, query).unwrap(), want, "{}", vector.tauri);
+            for (base, url) in [("http://whmm.localhost", &vector.tauri), ("whmm://localhost", &vector.tauri_linux)] {
+                let path_and_query = url.strip_prefix(base).unwrap();
+                let (path, query) = match path_and_query.split_once('?') {
+                    Some((path, query)) => (path, Some(query)),
+                    None => (path_and_query, None),
+                };
+                assert_eq!(parse_tauri_path(path, query).unwrap(), want, "{url}");
+            }
         }
     }
 
     /// The Rust builders produce the vectors in both bases (the same file `test/assetUrls.node.test.ts` pins).
     #[test]
-    fn the_rust_builders_produce_the_shared_vectors_in_both_bases() {
+    fn the_rust_builders_produce_the_shared_vectors_in_every_base() {
         use whmm_features::asset_url::*;
         for vector in vectors() {
-            for (base, want) in [("", &vector.electron), ("http://whmm.localhost", &vector.tauri)] {
+            let bases = [("", &vector.electron), ("http://whmm.localhost", &vector.tauri), ("whmm://localhost", &vector.tauri_linux)];
+            for (base, want) in bases {
                 let built = match vector.host.as_str() {
                     "icon" => icon_asset_url_with(base, vector.segments[0].parse().unwrap(), &vector.segments[1]),
                     "unit-asset" => unit_asset_url_with(base, &vector.segments[0], &vector.segments[1]),

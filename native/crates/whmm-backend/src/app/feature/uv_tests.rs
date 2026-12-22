@@ -12,7 +12,7 @@ use super::buildings::Buildings;
 use super::ancillaries::Ancillaries;
 use super::env::AppEnv;
 use whmm_features::{ancillaries::pending::AncillariesPendingRows, buildings::pending::BuildingsPendingRows};
-use super::feature_tests::{set_game, world, Shared, World};
+use super::feature_tests::{native, set_game, world, Shared, World};
 use super::inputs::{Fut, Ops};
 use super::unit_viewer::{asset_pack_paths, handle_key, UnitViewer, EXPIRED};
 use super::visuals::{mod_label, pack_lists, visuals_session_id, ExtractArgs, Visuals};
@@ -173,7 +173,7 @@ fn the_asset_pack_paths_are_the_vanilla_packs_without_audio_movies_terrain_and_t
     let mods = vec![a_mod("C:\\m\\first.pack", 1.0, 1.0), a_mod("C:\\m\\second.pack", 2.0, 1.0)];
     assert_eq!(
         asset_pack_paths("C:\\g\\data", &names, &mods),
-        vec!["C:\\g\\data\\data.pack", "C:\\g\\data\\variants.pack", "C:\\m\\second.pack", "C:\\m\\first.pack"]
+        vec![native("C:\\g\\data\\data.pack"), native("C:\\g\\data\\variants.pack"), "C:\\m\\second.pack".to_owned(), "C:\\m\\first.pack".to_owned()]
     );
 }
 
@@ -205,8 +205,8 @@ async fn a_catalog_builds_from_the_disk_model_first_then_fully_and_opens_a_sessi
         // The mods go in the reverse of the sorted order; a mod without a field leaves it out.
         assert_eq!(build["mods"][0]["path"], "b.pack");
         assert_eq!(build["mods"][1]["path"], "a.pack");
-        assert!(build["modelCachePath"].as_str().unwrap().ends_with("unit-viewer\\model-cache-wh3.bin"), "{build}");
-        assert!(build["cachePath"].as_str().unwrap().ends_with("unit-viewer\\core-cache-wh3.bin"));
+        assert!(build["modelCachePath"].as_str().unwrap().ends_with(&native("unit-viewer\\model-cache-wh3.bin")), "{build}");
+        assert!(build["cachePath"].as_str().unwrap().ends_with(&native("unit-viewer\\core-cache-wh3.bin")));
     }
     assert_eq!(env.calls_of("unit_viewer_catalog"), vec![json!({ "signature": "SIG", "iconGeneration": 7 })]);
     // The session remembers the mods; the asset packs are the vanilla ones then the mods reversed.
@@ -519,7 +519,7 @@ fn the_visuals_pack_lists_are_the_existing_variants_in_collator_order_then_data_
     let names: Vec<String> = ["data.pack", "variants2.pack", "Variants.pack", "variants_b.pack", "other.pack"].map(String::from).to_vec();
     let exists = |path: &str| !path.ends_with("variants_b.pack");
     let (vanilla, mods) = pack_lists("C:\\d", &names, &[a_mod("m1.pack", 1.0, 1.0), a_mod("m2.pack", 2.0, 1.0)], exists);
-    assert_eq!(vanilla, ["C:\\d\\Variants.pack", "C:\\d\\variants2.pack", "C:\\d\\data.pack"]);
+    assert_eq!(vanilla, ["C:\\d\\Variants.pack", "C:\\d\\variants2.pack", "C:\\d\\data.pack"].map(native));
     assert_eq!(mods, ["m1.pack", "m2.pack"]);
     let (vanilla, _) = pack_lists("C:\\d", &names, &[], |_| false);
     assert!(vanilla.is_empty());
@@ -559,15 +559,15 @@ async fn the_units_data_builds_the_list_from_the_caches_and_opens_the_session_wi
     let units = &env.calls_of("visuals_units")[0];
     assert_eq!(units["game"], "wh3");
     assert_eq!(units["mods"], json!([{ "path": "C:\\m\\one.pack", "label": "One" }, { "path": "C:\\m\\two.pack", "label": "two" }]));
-    assert!(units["cachePath"].as_str().unwrap().ends_with("visuals\\units-cache-wh3.bin"));
+    assert!(units["cachePath"].as_str().unwrap().ends_with(&native("visuals\\units-cache-wh3.bin")));
     assert!(units["vanillaDbCachePath"].as_str().unwrap().ends_with("vanilla-db-cache-wh3.bin"));
     assert!(units["vanillaLocCachePath"].as_str().unwrap().ends_with("vanilla-loc-cache-wh3.bin"));
-    assert!(units["dbPackPath"].as_str().unwrap().ends_with("data-a\\db.pack"));
+    assert!(units["dbPackPath"].as_str().unwrap().ends_with(&native("data-a\\db.pack")));
     let open = &env.calls_of("visuals_session_open")[0];
     assert_eq!(open["sessionId"], json!(session));
     assert_eq!(open["prefill"], true);
     assert_eq!(open["modPackPaths"], json!(["C:\\m\\one.pack", "C:\\m\\two.pack"]));
-    assert!(open["cachePath"].as_str().unwrap().ends_with("visuals\\files-cache-wh3.bin"));
+    assert!(open["cachePath"].as_str().unwrap().ends_with(&native("visuals\\files-cache-wh3.bin")));
 }
 
 #[tokio::test]
@@ -688,8 +688,8 @@ async fn the_buildings_build_asks_the_finished_model_first_then_builds_with_the_
         assert_eq!(build["mods"][0]["path"], "b.pack", "the reverse of the sorted order");
         assert_eq!(build["mods"][1]["path"], "a.pack");
         assert_eq!(build["dataFolder"], w.data());
-        assert!(build["modelCachePath"].as_str().unwrap().ends_with("buildings\\model-cache-wh3.bin"), "{build}");
-        assert!(build["startposSlotTemplateCachePath"].as_str().unwrap().ends_with("\\startpos-slot-templates.bin"), "{build}");
+        assert!(build["modelCachePath"].as_str().unwrap().ends_with(&native("buildings\\model-cache-wh3.bin")), "{build}");
+        assert!(build["startposSlotTemplateCachePath"].as_str().unwrap().ends_with(&native("\\startpos-slot-templates.bin")), "{build}");
     }
     assert_eq!(env.calls_of("buildings_region_view"), vec![json!({ "query": { "q": 1 }, "signature": "SIG", "iconGeneration": 4 })]);
 }
@@ -718,7 +718,7 @@ async fn pending_rows_reach_every_buildings_and_ancillaries_query_and_stay_out_w
     // The Ancillaries lookup is `cacheOnly` too but needs no pack list; its model cache sits in the ancillaries folder.
     let build = &env.calls_of("ancillaries_build")[0];
     assert_eq!(build["cacheOnly"], true);
-    assert!(build["modelCachePath"].as_str().unwrap().ends_with("ancillaries\\model-cache-wh3.bin"), "{build}");
+    assert!(build["modelCachePath"].as_str().unwrap().ends_with(&native("ancillaries\\model-cache-wh3.bin")), "{build}");
 }
 
 #[tokio::test]
@@ -817,8 +817,8 @@ async fn the_map_uses_the_buildings_capture_and_handle_and_keeps_that_games_stat
     let urls = call["diplomacyIconUrls"].as_array().unwrap();
     assert_eq!(urls.iter().map(|icon| icon["key"].as_str().unwrap()).collect::<Vec<_>>(), ["war", "peace"], "the order the handle has");
     assert_eq!(urls[0]["url"], whmm_features::asset_url::icon_asset_url(6, "ui/war.png"));
-    assert!(call["cachePath"].as_str().unwrap().ends_with("\\esf-map-payload-cache.bin"));
-    assert!(call["imageDir"].as_str().unwrap().ends_with("\\esf-map-images"));
+    assert!(call["cachePath"].as_str().unwrap().ends_with(&native("\\esf-map-payload-cache.bin")));
+    assert!(call["imageDir"].as_str().unwrap().ends_with(&native("\\esf-map-images")));
     // The Buildings tab afterwards finds the handle the map built (same key): no second build.
     env.say("buildings_region_view", vec![Ok("{}".into())]);
     buildings.region_view(vec![a_mod("a.pack", 1.0, 5.0)], json!({}), None).await;

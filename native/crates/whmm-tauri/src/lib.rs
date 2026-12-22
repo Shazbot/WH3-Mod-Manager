@@ -58,6 +58,11 @@ pub const MAIN_WINDOW: &str = "main";
 /// Page of the main window inside `frontendDist` (must keep `/main_window` in the path: `TopBar.tsx` routes on it).
 pub const MAIN_PAGE: &str = "main_window/index.html";
 
+/// Run in every window before its page: where `assetUrls.ts` finds the asset protocol.
+pub(crate) fn asset_base_script() -> String {
+    format!("window.__WHMM_ASSET_BASE__ = '{}';", whmm_backend::app::asset_url::SHELL_BASE)
+}
+
 /// The WebView2 default context menu cannot be switched off through Tauri 2.13's builder, so the page
 /// suppresses it (bubble phase: React `onContextMenu` handlers still run). Electron shows no menu either.
 pub(crate) const NO_CONTEXT_MENU: &str =
@@ -329,7 +334,7 @@ fn read_file_range(path: &std::path::Path, range: Option<&str>) -> std::io::Resu
 }
 
 /// The answer to one request of the `whmm` protocol: the resolver's reply with the headers the page needs. The page is
-/// `http://tauri.localhost`, so a fetch of `http://whmm.localhost/...` is cross-origin and every answer (the 404 and the
+/// `http://tauri.localhost` (`tauri://localhost` off Windows), so a fetch of the asset address is cross-origin and every answer (the 404 and the
 /// 500 too) carries `Access-Control-Allow-Origin` ([`allowed_origin`]); `<img>` and canvas `drawImage` need nothing more.
 async fn asset_response(
     backend: whmm_backend::Backend,
@@ -427,7 +432,7 @@ pub fn run() {
         .plugin(window_state.build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
-        // The `whmm` asset protocol (`http://whmm.localhost/<host>/<path>` in WebView2). One handler for every asset host.
+        // The `whmm` asset protocol (`<SHELL_BASE>/<host>/<path>`). One handler for every asset host.
         .register_asynchronous_uri_scheme_protocol("whmm", |context, request, responder| {
             let backend = context
                 .app_handle()
@@ -505,8 +510,7 @@ pub fn run() {
                     // No TypeScript runs next to the Tauri shell: game switches have no unported side effects to wait for.
                     external_hooks: false,
                     schema_dir: schema_dir(),
-                    // WebView2 reaches the `whmm` protocol as `http://whmm.localhost/<host>/<path>`.
-                    asset_url_base: "http://whmm.localhost".to_owned(),
+                    asset_url_base: whmm_backend::app::asset_url::SHELL_BASE.to_owned(),
                     resources_dir: String::new(),
                     app_path: String::new(),
                     // A built app uses only the host staged in its resources; `tauri dev` also searches the repository.
@@ -569,7 +573,8 @@ pub fn run() {
                     .data_directory(webview_dir)
                     // HTML5 drag and drop (mod rows, node editor) needs Tauri's own drop handler off; native file
                     // drops are only wanted in the viewer window (audit section 5).
-                    .disable_drag_drop_handler();
+                    .disable_drag_drop_handler()
+                    .initialization_script(asset_base_script());
             if let Some(args) = browser_args() {
                 window = window.additional_browser_args(args);
             }
@@ -692,6 +697,30 @@ mod tests {
             assert_eq!(allowed_origin(path, origin), None, "{origin:?}");
         }
         assert_eq!(allowed_origin("/icon/1/a.png", Some("https://example.com")), Some("*"));
+    }
+
+    /// The address the pages get is this system's one in the shared vectors, and the CSP of this system lets them load
+    /// it. The Windows CSP stays as it was: no custom scheme.
+    #[test]
+    fn the_asset_address_of_this_system_is_allowed_by_its_csp() {
+        use whmm_backend::app::asset_url::SHELL_BASE;
+        let json = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
+        let vectors = json(include_str!("../../../../test/fixtures/assetUrlVectors.json"));
+        let key = if cfg!(windows) { "tauri" } else { "tauriLinux" };
+        for vector in vectors["vectors"].as_array().unwrap() {
+            assert!(vector[key].as_str().unwrap().starts_with(&format!("{SHELL_BASE}/")), "{vector}");
+        }
+        let windows = json(include_str!("../tauri.conf.json"));
+        let linux = json(include_str!("../tauri.linux.conf.json"));
+        for name in ["csp", "devCsp"] {
+            assert!(!windows["app"]["security"][name].as_str().unwrap().contains("whmm:"), "{name}");
+            let config = if cfg!(windows) { &windows } else { &linux };
+            let csp = config["app"]["security"][name].as_str().unwrap();
+            for directive in ["img-src", "connect-src"] {
+                let sources = csp.split(';').find_map(|part| part.trim().strip_prefix(directive)).unwrap();
+                assert!(sources.split_whitespace().any(|source| source == SHELL_BASE), "{name} {directive}");
+            }
+        }
     }
 
     /// Every window of the app; the viewer was once left out.

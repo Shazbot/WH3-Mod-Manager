@@ -61,6 +61,7 @@ fn read_steam_last_updated(path: &PathBuf) -> String {
         .unwrap_or_else(|_| r#"{"found":false}"#.to_owned())
 }
 
+#[cfg(any(windows, test))]
 fn install_path_from_registry_values<F>(mut read_values: F) -> Option<Vec<u16>>
 where
     F: FnMut(&str) -> Result<Vec<(String, Vec<u16>)>, ()>,

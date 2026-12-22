@@ -1412,6 +1412,8 @@ mod tests {
             checked += 1;
         }
         assert_eq!(checked, 1484);
-        assert_eq!(differences, ["1e21 ** 1e1"]);
+        // Windows' `pow` is off by one bit on one line of the battery; other systems' agrees with Node on it.
+        let expected: &[&str] = if cfg!(windows) { &["1e21 ** 1e1"] } else { &[] };
+        assert_eq!(differences, expected);
     }
 }

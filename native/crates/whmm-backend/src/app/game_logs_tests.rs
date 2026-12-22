@@ -317,7 +317,7 @@ fn apply_changes(dir: &Path, changes: &Value) {
 }
 
 fn expected_counts(value: &Value, dir: &str) -> serde_json::Map<String, Value> {
-    value.as_object().unwrap().iter().map(|(path, count)| (path.replace("{dir}", dir), count.clone())).collect()
+    value.as_object().unwrap().iter().map(|(path, count)| (path.replace("{dir}\\", &format!("{dir}{}", std::path::MAIN_SEPARATOR)).replace("{dir}", dir), count.clone())).collect()
 }
 
 fn cache_value(entries: &Entries) -> Value {

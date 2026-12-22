@@ -353,7 +353,7 @@ mod tests {
     #[test]
     fn all_enabled_mods_adds_the_vanilla_packs_that_exist_in_manifest_order() {
         let data = temp_folder("allmods", &["z.pack", "a.pack", "db.pack"]);
-        let ctx = context(&data, &[("m.pack", "M\\m.pack")], &[], &["z.pack", "gone.pack", "a.pack"]);
+        let ctx = context(&data, &[("m.pack", &format!("M{}m.pack", std::path::MAIN_SEPARATOR))], &[], &["z.pack", "gone.pack", "a.pack"]);
         let result = all_enabled_mods(&ctx, "", None);
         let names: Vec<String> = result.data.unwrap().get("files").unwrap().as_arr().unwrap().iter().map(|file| file.get("name").unwrap().to_js_string()).collect();
         assert_eq!(names, ["m.pack", "z.pack", "a.pack"]);

@@ -2,9 +2,16 @@
  * Tauri's asset protocol holds about ten times a response's size in the app process while WebView2 takes it over, so a
  * large map image (about 100 MB) is fetched in pieces (docs/NATIVE.md, "Asset protocol hosts").
  */
+import { httpAssetBase } from "../assetUrls";
 
-/** Map images of the Tauri shell. Electron streams them (`whmm://`), so they need no help. */
-export const needsRangedFetch = (url: string) => url.startsWith("http://whmm.localhost/map-cache/");
+/**
+ * Map images of the Tauri shell on Windows, where the asset base is an `http` address. Electron streams them, and
+ * WebKitGTK (Linux, `whmm://localhost`) loads them at once with less memory than in pieces (docs/NATIVE.md).
+ */
+export const needsRangedFetch = (url: string) => {
+  const base = httpAssetBase();
+  return !!base?.startsWith("http://") && url.startsWith(`${base}/map-cache/`);
+};
 
 const CHUNK_BYTES = 16 * 1024 * 1024;
 const CHUNKS_AT_ONCE = 2;

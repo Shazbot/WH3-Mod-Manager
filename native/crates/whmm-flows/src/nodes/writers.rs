@@ -753,7 +753,7 @@ mod tests {
         let game_text = game.to_string_lossy().to_string();
         let mut ctx = context(&game_text, RunKind::Manual);
         // One replaced pack: its name wins over the configured one; no flow id: data folder and the manual-load hint.
-        let one = save_entries(&mut ctx, vec![raw_entry("a\\x.lua", Some("D:\\mods\\Orig.PACK")), raw_entry("a\\y.lua", Some("d:/mods/orig.pack"))], r#"{"packName":"ignored"}"#);
+        let one = save_entries(&mut ctx, vec![raw_entry("a\\x.lua", Some(if cfg!(windows) { "D:\\mods\\Orig.PACK" } else { "/mods/Orig.PACK" })), raw_entry("a\\y.lua", Some("d:/mods/orig.pack"))], r#"{"packName":"ignored"}"#);
         assert!(one.success, "{:?}", one.error);
         let data = one.data.unwrap().to_node_data_json();
         // `Map.set` on the same lower-cased key keeps the later spelling.
@@ -763,9 +763,9 @@ mod tests {
             data.get("message").and_then(Json::as_str),
             Some(format!("Successfully saved 2 table(s) to {path}. Replaces Orig.PACK, orig.pack - disable the original when loading this pack manually").as_str())
         );
-        assert_eq!(data.get("replacedPackPaths").map(Json::to_json_string).as_deref(), Some(r#"["D:\\mods\\Orig.PACK","d:/mods/orig.pack"]"#));
+        assert_eq!(data.get("replacedPackPaths").map(Json::to_json_string).as_deref(), Some(if cfg!(windows) { r#"["D:\\mods\\Orig.PACK","d:/mods/orig.pack"]"# } else { r#"["/mods/Orig.PACK","d:/mods/orig.pack"]"# }));
         // Two different replaced packs: the configured name, and a flow execution id drops the hint.
-        let two = save_entries(&mut ctx, vec![raw_entry("a.lua", Some("C:\\m\\one.pack")), raw_entry("b.lua", Some("C:\\m\\two.pack"))], r#"{"packName":"both","flowExecutionId":"f"}"#);
+        let two = save_entries(&mut ctx, vec![raw_entry("a.lua", Some(if cfg!(windows) { "C:\\m\\one.pack" } else { "/m/one.pack" })), raw_entry("b.lua", Some(if cfg!(windows) { "C:\\m\\two.pack" } else { "/m/two.pack" }))], r#"{"packName":"both","flowExecutionId":"f"}"#);
         let data = two.data.unwrap().to_node_data_json();
         assert_eq!(data.get("savedTo").and_then(Json::as_str), Some(join(&join(&game_text, "whmm_flows"), "both.pack").as_str()));
         assert!(data.get("message").and_then(Json::as_str).unwrap().ends_with(". Replaces one.pack, two.pack"));

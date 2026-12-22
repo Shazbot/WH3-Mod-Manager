@@ -226,7 +226,8 @@ const verifyT5 = async (onnxPack: string, platform: string) => {
   });
   if (!search.success || search.counts.text !== 1)
     throw new Error(search.error ?? "Global Search could not find the saved flow");
-  await verifyPainter(api, onnxPack.replace(/\.pack$/i, "-painter.pack"));
+  // The unit painter belongs to the model preview, which runs on Windows only.
+  if (platform === "windows") await verifyPainter(api, onnxPack.replace(/\.pack$/i, "-painter.pack"));
 };
 
 /** A project-only painter save and reopen: binary IPC both ways and the ordered calls, without an asset host. */
@@ -298,9 +299,6 @@ window.addEventListener("unhandledrejection", (e) => {
   // The "not available" rejections are expected (and listed separately).
   if (!message.includes("is not available in the Tauri build yet")) logRendererError(`unhandledrejection: ${message}`);
 });
-
-// Asset URLs (`assetUrl` in `assetUrls.ts`) point at the `whmm` protocol the Tauri shell registers; WebView2 reaches it here.
-(globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__ = "http://whmm.localhost";
 
 window.api = createTauriApi(
   {

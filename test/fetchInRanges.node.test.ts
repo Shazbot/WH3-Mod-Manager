@@ -39,9 +39,12 @@ describe("fetchInRanges", () => {
     await expect(fetchInRanges("u", 3)).rejects.toThrow("status 404");
   });
 
-  it("is only for the Tauri map images", () => {
-    expect(needsRangedFetch("http://whmm.localhost/map-cache/h/background.png")).toBe(true);
+  it("is only for the Tauri map images on Windows", () => {
     expect(needsRangedFetch("whmm://map-cache/h/background.png")).toBe(false);
+    vi.stubGlobal("__WHMM_ASSET_BASE__", "http://whmm.localhost");
+    expect(needsRangedFetch("http://whmm.localhost/map-cache/h/background.png")).toBe(true);
     expect(needsRangedFetch("http://whmm.localhost/icon/1/a.png")).toBe(false);
+    vi.stubGlobal("__WHMM_ASSET_BASE__", "whmm://localhost");
+    expect(needsRangedFetch("whmm://localhost/map-cache/h/background.png")).toBe(false);
   });
 });

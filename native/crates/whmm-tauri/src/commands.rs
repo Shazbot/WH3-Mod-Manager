@@ -1397,7 +1397,8 @@ pub async fn app_request_open_viewer(
     .title(&title)
     .data_directory(crate::user_data::webview_data_dir(&user_data.0))
     .inner_size(1280.0, 900.0)
-    .decorations(!cfg!(windows));
+    .decorations(!cfg!(windows))
+    .initialization_script(crate::asset_base_script());
     let window = match crate::browser_args() {
         Some(args) => window.additional_browser_args(args),
         None => window,
@@ -2157,6 +2158,7 @@ fn tree_window(
         .decorations(!cfg!(windows))
         // The skill and technology trees drag their nodes with HTML5 drag and drop.
         .disable_drag_drop_handler()
+        .initialization_script(crate::asset_base_script())
         .on_new_window(move |url, _| {
             if matches!(url.scheme(), "http" | "https") {
                 let backend = backend.clone();

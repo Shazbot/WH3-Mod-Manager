@@ -261,8 +261,8 @@ fn a_capture_holds_one_games_state_whatever_happens_next() {
     assert_eq!(capture.current_language.as_deref(), Some("en"));
     assert_eq!(capture.sorted_mods, mods);
     assert_eq!(capture.request.pack_names, strings(&["db.pack", "local_en.pack"]));
-    assert!(capture.schema_path.ends_with("schema\\schema_wh3.json.zst"), "{}", capture.schema_path);
-    assert!(capture.core_cache_path.ends_with("unit-viewer\\core-cache-wh3.bin"), "{}", capture.core_cache_path);
+    assert!(capture.schema_path.ends_with(&native("schema\\schema_wh3.json.zst")), "{}", capture.schema_path);
+    assert!(capture.core_cache_path.ends_with(&native("unit-viewer\\core-cache-wh3.bin")), "{}", capture.core_cache_path);
     assert_eq!(capture.app_version, "9.9.9");
     // The world changes afterwards: the capture does not.
     w.switch_to_b();
@@ -329,20 +329,20 @@ async fn prepare_asks_for_the_caches_then_resolves_the_index_once_and_selects_fr
     // The caches are asked for with the captured game's inputs.
     assert_eq!((calls.db[0].game.as_str(), calls.db[0].db_pack_name.as_str(), calls.db[0].data_folder.as_str()), ("wh3", "db.pack", w.data().as_str()));
     assert_eq!(calls.db[0].schema_path, capture.schema_path);
-    assert_eq!(calls.loc[0].1, vec![format!("{}\\local_en.pack", w.data())]);
+    assert_eq!(calls.loc[0].1, vec![native(&format!("{}\\local_en.pack", w.data()))]);
     assert_eq!(calls.loc[0].2, w.data(), "the loc cache's data folder is the folder of its first pack");
     assert_eq!(calls.ensure[0].pack_names, strings(&["db.pack", "local_en.pack"]));
     assert_eq!(calls.ensure[0].generation, capture.request.generation);
     assert!(calls.ensure[0].retry_failed_save);
     // The table packs come from the same resolve: the index path it confirmed, the existing vanilla packs.
-    let packs = vec![format!("{}\\db.pack", w.data()), format!("{}\\local_en.pack", w.data())];
+    let packs = vec![native(&format!("{}\\db.pack", w.data())), native(&format!("{}\\local_en.pack", w.data()))];
     assert_eq!(calls.select[0].0, w.ops.index_path("wh3"));
     assert_eq!(calls.select[0].2, packs);
     drop(calls);
     let inputs = prepared.inputs;
     assert_eq!(inputs.vanilla_pack_paths, packs);
     assert_eq!(inputs.vanilla_table_pack_paths, vec![packs[0].clone()]);
-    assert_eq!(inputs.db_pack_path, format!("{}\\db.pack", w.data()));
+    assert_eq!(inputs.db_pack_path, native(&format!("{}\\db.pack", w.data())));
     assert_eq!(inputs.vanilla_pack_index.as_ref().and_then(|arg| arg.path.clone()), Some(w.ops.index_path("wh3")));
     assert_eq!(inputs.vanilla_pack_index.as_ref().unwrap().identity.pack_count, 2.0);
     assert_eq!(prepared.confirmation, Some(1));
@@ -667,7 +667,7 @@ fn closing_the_handles_moves_the_generation_and_cancels_what_runs() {
 fn pack_paths_keep_the_given_order_and_only_those_that_exist() {
     let w = world("paths");
     let paths = compute_vanilla_pack_paths(&w.data(), &strings(&["local_en.pack", "missing.pack", "db.pack"]));
-    assert_eq!(paths, [format!("{}\\local_en.pack", w.data()), format!("{}\\db.pack", w.data())]);
+    assert_eq!(paths, [native(&format!("{}\\local_en.pack", w.data())), native(&format!("{}\\db.pack", w.data()))]);
 }
 
 #[test]
@@ -783,4 +783,9 @@ fn cache_progress_reaches_every_window_as_the_card_expects_it() {
     );
     // The backend events stay too.
     assert_eq!(events.iter().filter(|event| event.0 == "event").count(), 4);
+}
+
+/// The joined part of an expected path with this system's separator (the parts before it are given as they are).
+pub(super) fn native(path: &str) -> String {
+    path.replace('\\', std::path::MAIN_SEPARATOR_STR)
 }

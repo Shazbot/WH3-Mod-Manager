@@ -133,7 +133,7 @@ impl Fx {
     }
 
     fn data_file(&self, name: &str) -> String {
-        format!("{}\\{name}", self.data)
+        std::path::Path::new(&self.data).join(name).to_string_lossy().into_owned()
     }
 }
 
@@ -606,12 +606,12 @@ fn a_key_collision_that_only_a_vanilla_pack_holds_is_found_through_the_routing()
     let fx = fixture("routing", vec![], vec![], &[("a_title_alpha", "Alpha Title")]);
     // vanilla_a.pack holds db\a_tables\... and is named by the index; db.pack does not hold gamma.
     std::fs::write(
-        format!("{}\\db.pack", fx.data),
+        fx.data_file("db.pack"),
         build_pack(&[entry("db\\a_tables\\data__", table(&[vec![s8("quiet"), cell("I32", "1"), cell("I64", "2"), cell("F32", "3")]]))]),
     )
     .unwrap();
     std::fs::write(
-        format!("{}\\vanilla_a.pack", fx.data),
+        fx.data_file("vanilla_a.pack"),
         build_pack(&[entry("db\\a_tables\\data__", table(&[vec![s8("gamma"), cell("I32", "1"), cell("I64", "2"), cell("F32", "3")]]))]),
     )
     .unwrap();
@@ -644,12 +644,12 @@ fn execute_resolves_the_index_once_and_routes_every_table_the_same_way() {
     use crate::index_test_support::{index_arg as arg, write_index};
     let fx = fixture("routing-once", vec![], vec![], &[("a_title_alpha", "Alpha Title")]);
     std::fs::write(
-        format!("{}\\vanilla_a.pack", fx.data),
+        fx.data_file("vanilla_a.pack"),
         build_pack(&[entry("db\\a_tables\\data__", table(&[vec![s8("gamma"), cell("I32", "1"), cell("I64", "2"), cell("F32", "3")]]))]),
     )
     .unwrap();
     std::fs::write(
-        format!("{}\\vanilla_b.pack", fx.data),
+        fx.data_file("vanilla_b.pack"),
         build_pack(&[entry("db\\b_tables\\data__", table(&[vec![s8("bV"), s8("x"), cell("I32", "1")]]))]),
     )
     .unwrap();
@@ -753,7 +753,9 @@ fn an_explicit_empty_text_in_the_mod_wins_and_a_missing_loc_pack_is_an_error_wit
     // rows are read through both spellings but written once.
     let gamma = vec![n("a_tables", "key", "gamma", false, None)];
     let mut b = args(&fx, &gamma, &[(0, "delta")]);
-    b["packPath"] = json!(format!("{}/DB.pack", fx.data.replace('\\', "/")));
+    // Off Windows another letter case is another file.
+    let spelled = if cfg!(windows) { "DB.pack" } else { "db.pack" };
+    b["packPath"] = json!(format!("{}/{spelled}", fx.data.replace('\\', "/")));
     assert_eq!(run_ok(&fx, &b)["status"], "done");
     let files = read_pack(&fx, &out_pack(&fx));
     assert_eq!(files[&base("db\\a_tables\\")], table(&[vec![s8("delta"), cell("I32", "1"), cell("I64", "2"), cell("F32", "3")]]));

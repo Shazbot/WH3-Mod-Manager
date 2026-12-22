@@ -410,6 +410,14 @@ async fn packs_in_a_folder_created_with_content_are_reported() {
     watch.stop().await;
 }
 
+/// Removes what `make_dir_link` made: a junction is a folder, a symbolic link is a file.
+fn remove_dir_link(link: &Path) {
+    #[cfg(windows)]
+    fs::remove_dir(link).unwrap();
+    #[cfg(unix)]
+    fs::remove_file(link).unwrap();
+}
+
 fn make_dir_link(link: &Path, target: &Path) -> bool {
     #[cfg(windows)]
     {
@@ -445,7 +453,7 @@ async fn a_linked_folder_is_not_entered_without_following() {
     sleep(400).await;
     assert_eq!(watch.events().len(), 1, "{:?}", watch.events());
     watch.stop().await;
-    fs::remove_dir(&link).unwrap();
+    remove_dir_link(&link);
 }
 
 #[tokio::test]
@@ -469,7 +477,7 @@ async fn a_followed_linked_folder_is_traversed_without_a_filter_and_dropped_with
     assert!(filtered.events().is_empty(), "{:?}", filtered.events());
     open.stop().await;
     filtered.stop().await;
-    fs::remove_dir(&link).unwrap();
+    remove_dir_link(&link);
 }
 
 #[tokio::test]

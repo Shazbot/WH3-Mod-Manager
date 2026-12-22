@@ -8,8 +8,8 @@ export const ASSET_SCHEME = "whmm";
 
 /**
  * Where asset URLs point. Electron serves them on the `whmm` scheme (`whmm://<host>/<path>`); the Tauri shell sets
- * `window.__WHMM_ASSET_BASE__` to `http://whmm.localhost`, which WebView2 maps to the same protocol, and the host
- * becomes the first path segment (`http://whmm.localhost/<host>/<path>`). `test/fixtures/assetUrlVectors.json` holds
+ * `window.__WHMM_ASSET_BASE__` before the page runs (`http://whmm.localhost` in WebView2, `whmm://localhost` in
+ * WebKitGTK; `SHELL_BASE` in `asset_url.rs`), and the host becomes the first path segment (`<base>/<host>/<path>`). `test/fixtures/assetUrlVectors.json` holds
  * the URLs both shells must build and parse the same way (the Rust side reads the same file).
  */
 export const assetUrl = (host: string, path: string) => {
@@ -17,7 +17,7 @@ export const assetUrl = (host: string, path: string) => {
   return base ? `${base}/${host}/${path}` : `${ASSET_SCHEME}://${host}/${path}`;
 };
 
-/** Set only by the Tauri shell, whose page is served over http and may not load `file://` resources. */
+/** Set only by the Tauri shell, whose page may not load `file://` resources. */
 export const httpAssetBase = () => (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
 
 /** An image out of a pack: the bytes as read, and what to serve them as. */
