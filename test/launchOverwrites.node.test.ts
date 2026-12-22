@@ -75,12 +75,7 @@ const setup = async (specs: Record<string, ModSpec>) => {
   // Version 1, matching the version marker `versioned` writes.
   registerSchema("main_units_tables", { ...twoColumnSchema(), version: 1 });
   registerSchema("other_tables", { ...twoColumnSchema(), version: 1 });
-  const [first, ...rest] = Object.entries(specs);
-  environment = await createEnvironment(
-    first[1].tables,
-    Object.fromEntries(rest.map(([name, spec]) => [name, spec.tables])),
-  );
-  // createEnvironment names its first pack source.pack; rebuild it under its own name.
+  environment = await createEnvironment([]);
   const packPaths: Record<string, string> = {};
   for (const [name, spec] of Object.entries(specs)) {
     packPaths[name] = path.join(path.dirname(environment.packPath), name);

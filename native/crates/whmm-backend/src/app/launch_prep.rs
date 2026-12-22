@@ -1122,19 +1122,9 @@ fn create_overwrite_pack(
     if replacements.is_empty() {
         return Ok((false, skipped));
     }
-    let sorted = entries
-        .windows(2)
-        .all(|pair| compare_packed_file_names(&pair[0].name, &pair[1].name).is_le());
-    let in_index_order = entries
-        .windows(2)
-        .all(|pair| pair[0].start_pos <= pair[1].start_pos);
-    if !sorted && !in_index_order {
-        return Err(OverwriteFailure::Failed(format!(
-            "Pack write could not run natively: the entries of {base_name} are neither sorted by name nor in index order"
-        )));
-    }
     drop(reader);
-    launch_packs::write_overwrite_copy_pack(source, target, replacements, sorted)
+    // Entries sorted by name, as `readPack` handed them to `createOverwritePack`, whatever the source's index order.
+    launch_packs::write_overwrite_copy_pack(source, target, replacements, true)
         .map_err(|error| OverwriteFailure::Failed(error.message))?;
     Ok((true, skipped))
 }
@@ -1385,3 +1375,7 @@ async fn overwrite_refused(launch: &mut Launch<'_>, message: &str) -> StartGameR
     launch.clean_staging_after_failed_launch().await;
     StartGameResult::failed(message)
 }
+
+#[cfg(test)]
+#[path = "launch_overwrite_tests.rs"]
+mod overwrite_tests;

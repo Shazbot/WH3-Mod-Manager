@@ -383,6 +383,9 @@ const render = async (input: CaseInput): Promise<Buffer | undefined> => {
         dependencies: input.dependencies ?? [],
       },
     );
+    // The Rust tests of the launch read these sources (`app/launch_overwrite_tests.rs`).
+    if (process.env.WHMM_WRITE_OVERWRITE_PACK_GOLDENS === "1" && input.mode === "overwrite")
+      await writeFile(path.join(FIXTURE_DIR, `${input.id}.source.pack`), await readFile(source));
     const output = path.join(directory, "out.pack");
     if (input.mode === "overwrite") {
       const result = await createOverwritePack(

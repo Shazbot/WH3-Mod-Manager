@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -50,7 +50,7 @@ const setup = async () => {
       ]),
     },
   ];
-  environment = await createEnvironment(tables, {});
+  environment = await createEnvironment(tables);
   const dir = path.dirname(environment.packPath);
   const mods = [
     { name: "a.pack", path: path.join(dir, "a.pack") },
@@ -93,6 +93,7 @@ describe("writeCopyPack failures", () => {
   });
 });
 
+// That a launch stops on this failure is Rust now: `a_refused_overwrite_stops_the_launch` (launch_prep_tests.rs).
 describe("prepareLaunchOverwritePacks write failures", () => {
   it("stops with a message, removes the packs it wrote and never returns a partial pack", async () => {
     const { mods, overwritesByPath, overwritesDirPath } = await setup();
@@ -102,13 +103,5 @@ describe("prepareLaunchOverwritePacks write failures", () => {
     expect((result as { message: string }).message).toMatch(/Could not write the data overwrite pack for b\.pack/);
     expect(existsSync(path.join(overwritesDirPath, "a.pack"))).toBe(false);
     expect((await stat(path.join(overwritesDirPath, "b.pack"))).isDirectory()).toBe(true);
-  });
-
-  it("reports an overwrite write failure through the launch error path", () => {
-    const handler = readFileSync(path.join(process.cwd(), "src", "ipcMainListeners.ts"), "utf8");
-    const start = handler.indexOf("await prepareLaunchOverwritePacks(");
-    const block = handler.slice(start, start + 800);
-    expect(block).toContain('"message" in overwriteResult');
-    expect(block).toContain("reportGameLaunchError(overwriteResult.message)");
   });
 });

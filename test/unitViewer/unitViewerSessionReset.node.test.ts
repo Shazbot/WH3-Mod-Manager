@@ -93,7 +93,6 @@ vi.mock("electron-log/main", () => {
   });
   return { default: log };
 });
-vi.mock("../../src/utility/githubWh3PatchHistory", () => ({ fetchGithubWh3PatchHistory: async () => [] }));
 // Both games have complete folders (set by the test), so Rust never goes looking in the registry or Steam.
 vi.mock("../../src/modFunctions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../src/modFunctions")>()),

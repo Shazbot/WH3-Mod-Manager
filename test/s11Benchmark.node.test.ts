@@ -97,7 +97,6 @@ vi.mock("electron", () => {
     safeStorage: stub(),
   };
 });
-vi.mock("../src/utility/githubWh3PatchHistory", () => ({ fetchGithubWh3PatchHistory: async () => [] }));
 vi.mock("electron-is-dev", () => ({ default: false }));
 vi.mock("electron-log/preload", () => ({}));
 vi.mock("../src/steamWorker", () => ({

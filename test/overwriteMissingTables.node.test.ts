@@ -51,7 +51,7 @@ const setup = async (targets: string[]) => {
       ]),
     },
   ];
-  environment = await createEnvironment(tables, {});
+  environment = await createEnvironment(tables);
   const modPath = path.join(path.dirname(environment.packPath), "mod.pack");
   await writeTestPack(modPath, tables);
   return {

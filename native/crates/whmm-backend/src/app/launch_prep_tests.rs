@@ -1175,6 +1175,27 @@ mod game {
         assert!(fixture.toasts().is_empty());
     }
 
+    #[tokio::test]
+    async fn a_refused_overwrite_stops_the_launch() {
+        let fixture = Fixture::new("overwrite-refused", true);
+        install_schema(&fixture);
+        let version = permissions_version(&schema_wh3());
+        let workshop = fixture.root.join("workshop/900000001");
+        let table = format!("{PERMISSIONS}t6_permissions");
+        let source = workshop.join("t6-permissions.pack");
+        let rows = permissions_table(&version, &[("f", "t6_fixture_unit_a", false)]);
+        write_pack(&source, vec![(&table, rows)]);
+        // A folder where the overwrite pack goes: the write fails.
+        std::fs::create_dir_all(fixture.game.join("whmm_overwrites/t6-permissions.pack")).unwrap();
+        let mods = vec![mod_at("t6-permissions.pack", &workshop, None)];
+        let options = json!({ "packDataOverwrites": {
+            source.to_string_lossy(): [rule(&table, "REMOVE", 2, "t6_fixture_unit_a")] } });
+        let (result, _) = fixture.launch(fixture.request(mods, options, None), env_of(&fixture)).await;
+        assert!(!result.started, "{result:?}");
+        let message = result.message.clone().unwrap_or_default();
+        assert!(message.starts_with("Could not write the data overwrite pack for t6-permissions.pack"), "{message}");
+    }
+
     fn two_tables_world(fixture: &Fixture, targets: Value) -> (PathBuf, Value) {
         let workshop = fixture.root.join("workshop/900000001");
         std::fs::create_dir_all(&workshop).unwrap();
