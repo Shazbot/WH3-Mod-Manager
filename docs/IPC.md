@@ -89,7 +89,7 @@ Legend:
 
 Renderer translations load from the bundled locale files and use the app’s current language, with English fallback. The locale picker uses the same bundle list in both shells. Electron's main process keeps its own translator for native messages. The Tauri shim forwards the file reveal, open, and copy-path actions to dedicated shell commands. Its browser file objects have no native path.
 
-With the addon loaded, `getUpdateData` checks the current app version and platform through the main-only `github_app_update_check` command. One latest-release response supplies the version, download asset and release notes. The WH3 mod scan reads patch metadata in the background through `github_wh3_patch_history` and emits `setDataModLastChangedLocal` only if WH3 is still current. The Node lookups remain available in addon-off mode. Download and installation use the existing handler.
+With the addon loaded, `getUpdateData` and `downloadAndInstallUpdate` run one Rust updater in both shells (`app_update_check`, `app_update_prepare`, `app_update_apply`, `app_update_cancel`; see `NATIVE.md`, "App updater (T10a)"). The shell only asks the question and exits. The WH3 mod scan reads patch metadata in the background through `github_wh3_patch_history` and emits `setDataModLastChangedLocal` only if WH3 is still current. The Node patch history lookup remains available in addon-off mode.
 
 Both game-switch paths send a `setCurrentGame` object with the destination game, presets, mod metadata, and all three saved load-order rule fields. Main installs those fields before scanning the destination, and the renderer replaces its rule preferences before it resolves load order. Startup without a config sends only the game.
 

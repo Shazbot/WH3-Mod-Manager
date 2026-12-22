@@ -19,6 +19,8 @@ path = "src/lib.rs"
 default = []
 # Serve the bundled frontend (release). `tauri build` sets it; a plain `cargo build` binary would load `devUrl`.
 custom-protocol = ["tauri/custom-protocol"]
+# T10e only, see whmm-backend.
+update-test-endpoint = ["whmm-backend/update-test-endpoint"]
 
 [dependencies]
 whmm-backend = { path = "../whmm-backend" }

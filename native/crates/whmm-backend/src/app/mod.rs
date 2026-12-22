@@ -39,6 +39,7 @@ pub(crate) mod skills_save;
 pub mod state;
 pub(crate) mod tech_save;
 mod text_files;
+pub(crate) mod update;
 mod watchers;
 mod workshop;
 mod workshop_upload;
@@ -71,6 +72,7 @@ pub use game_logs::{
 };
 pub use launch_resources::staged_onnx_runtime;
 pub use readmods::ReadModArg;
+pub use update::{AppUpdateData, AppUpdatePrepared, UpdateTexts};
 pub use workshop_upload::WorkshopPublish;
 pub use state::{AppStateDelta, PlatformFacts, mirrored_field_names};
 

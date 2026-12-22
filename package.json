@@ -201,7 +201,6 @@
     "@types/react-dom": "^19.3.0",
     "@types/react-virtualized": "^9.22.0",
     "@types/three": "^0.187.0",
-    "@types/unzipper": "^0.10.11",
     "@types/winreg": "^1.2.31",
     "@typescript/native": "npm:typescript@7.0.2",
     "@vercel/webpack-asset-relocator-loader": "1.7.3",
@@ -283,7 +282,6 @@
     "flowbite": "^1.5.3",
     "flowbite-react": "^0.12.17",
     "fs-extra": "^10.1.0",
-    "gh-release-fetch": "^3.0.2",
     "glob": "^10.3.12",
     "https-browserify": "^1.0.0",
     "i18next": "^23.4.6",
@@ -319,7 +317,6 @@
     "tailwindcss-animate": "^1.0.7",
     "three": "^0.187.0",
     "three-mesh-bvh": "0.9.18",
-    "unzipper": "^0.12.3",
     "winreg": "^1.2.4",
     "zod": "4.6.5"
   },

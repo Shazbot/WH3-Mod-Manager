@@ -1,4 +1,4 @@
-//! Generates the launch translation table (`$OUT_DIR/launch_i18n.rs`) from `locales/*/translation.json`: the 16 keys the
+//! Generates the launch translation table (`$OUT_DIR/launch_i18n.rs`) from `locales/*/translation.json`: the keys the
 //! main process translates (`i18n.t` in `src/ipcMainListeners.ts`), with their plural forms, for every language.
 //! `src/app/launch_i18n.rs` includes it. The locale files are flat string maps; a tiny reader is enough and keeps the
 //! build script free of dependencies.
@@ -25,6 +25,13 @@ const KEYS: &[&str] = &[
     "workshopOptimizerCacheBusy",
     "workshopOptimizerCacheClearFailed",
     "workshopOptimizerReportMissing",
+    // The update question and error box (`src/index.ts`).
+    "cancel",
+    "updateFailed",
+    "updateFailedMessage",
+    "updateNow",
+    "updateReady",
+    "updateReadyMessage",
 ];
 
 struct Reader<'a> {

@@ -809,9 +809,9 @@ describe("tauri window.api shim", () => {
 
   it("rejects unported invokes with the standard message", async () => {
     const { api, unavailable } = makeApi();
-    await expect(api.getUpdateData()).rejects.toThrow(unavailableMessage("getUpdateData"));
-    expect(unavailable).toContain("invoke:getUpdateData");
-    await expect(api.getDataFolder()).rejects.toThrow("getDataFolder is not available in the Tauri build yet");
+    // Without a command layer every invoke member is unavailable.
+    await expect(api.getDataFolder()).rejects.toThrow(unavailableMessage("getDataFolder"));
+    expect(unavailable).toContain("invoke:getDataFolder");
   });
 
   it("warns once per unported send", () => {

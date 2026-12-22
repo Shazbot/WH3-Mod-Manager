@@ -162,9 +162,6 @@ describe("tauri asset host members", () => {
         "backendCancel",
         "backendCommand",
         "rendererMainMounted",
-        // The updater.
-        "downloadAndInstallUpdate",
-        "getUpdateData",
       ].sort(),
     );
   });

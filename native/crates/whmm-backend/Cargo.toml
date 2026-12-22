@@ -32,6 +32,11 @@ semver = "=1.0.28"
 # The JavaScript regex engine of the other crates (WH3 patch rules are JavaScript regexes), same pin.
 regress = { version = "=0.12.0", features = ["utf16"] }
 
+# The app updater (T10a): read-only zip (stored and deflated entries), the SHA-256 of the release asset.
+zip = { version = "=9.10.0", default-features = false, features = ["deflate-flate2"] }
+flate2 = "=1.1.11"
+sha2 = { version = "=0.11.1", default-features = false }
+
 [target.'cfg(unix)'.dependencies]
 # Already in Cargo.lock (locked 0.2.x); `statfs` for the free-space command.
 libc = "0.2"
@@ -39,7 +44,11 @@ libc = "0.2"
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
 # Shell opens (S19-1): ShellExecuteExW, SHOpenWithDialog, SHOpenFolderAndSelectItems and COM. Already in Cargo.lock (0.61.2).
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Registry", "Win32_UI_Shell", "Win32_System_Time", "Win32_Globalization", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_System_WindowsProgramming"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Registry", "Win32_UI_Shell", "Win32_System_Time", "Win32_Globalization", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_System_WindowsProgramming", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Threading", "Win32_Security"] }
+
+[features]
+# T10e only: the updater reads the release URL from an environment variable and allows http on 127.0.0.1. Never in a release.
+update-test-endpoint = []
 
 [dev-dependencies]
 whmm-features = { path = "../whmm-features", features = ["test-support"] }

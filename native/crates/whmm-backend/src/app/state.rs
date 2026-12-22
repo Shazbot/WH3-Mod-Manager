@@ -196,6 +196,8 @@ pub(crate) struct AppState {
     pub(crate) hooks: super::hooks::Hooks,
     /// Trusted startup-configured Steam sidecar. Set only by the Tauri host, never from renderer input.
     pub(crate) steam_sidecar: OnceLock<std::path::PathBuf>,
+    /// The app update in progress (at most one).
+    pub(crate) update: Arc<super::update::UpdateSlot>,
     /// Workshop actions run natively (Tauri): download waits, the resubscribe queue and the running repair.
     pub(crate) workshop: super::workshop::WorkshopHost,
     /// The game launch in progress (T6a1), cancelled on quit.
@@ -333,6 +335,7 @@ impl AppState {
             config_io: Default::default(),
             hooks: Default::default(),
             steam_sidecar: OnceLock::new(),
+            update: Arc::default(),
             workshop: Default::default(),
             launch: Default::default(),
             control: OnceLock::new(),

@@ -1,5 +1,4 @@
 //! Bounded HTTPS lookups used only by main-process adapters.
-use semver::Version;
 use serde_json::Value;
 use std::{sync::OnceLock, time::Duration};
 
@@ -213,7 +212,6 @@ pub(crate) fn commands() -> Vec<Command> {
     collect_commands![
         steam_collection_lookup,
         steam_legacy_pack_name,
-        github_app_update_check,
         github_wh3_patch_history
     ]
 }
@@ -292,146 +290,6 @@ fn safe_pack_name(filename: &str) -> Option<String> {
     } else {
         None
     }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct GithubAppUpdateCheckArgs {
-    pub current_version: String,
-    pub platform: String,
-}
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct GithubAppUpdateCheckResult {
-    pub update_exists: bool,
-    #[serde(rename = "downloadURL", skip_serializing_if = "Option::is_none")]
-    pub download_url: Option<String>,
-    #[serde(rename = "releaseNotesURL", skip_serializing_if = "Option::is_none")]
-    pub release_notes_url: Option<String>,
-}
-
-fn parse_version(raw: &str) -> Option<Version> {
-    Version::parse(raw.trim().strip_prefix('v').unwrap_or(raw.trim())).ok()
-}
-
-#[specta::specta]
-pub async fn github_app_update_check(
-    ctx: CommandContext,
-    args: GithubAppUpdateCheckArgs,
-) -> Result<GithubAppUpdateCheckResult, CommandError> {
-    let current = parse_version(&args.current_version)
-        .ok_or_else(|| CommandError::invalid_args("Current application version is invalid"))?;
-    let url = fixed_https("https://api.github.com/repos/Shazbot/WH3-Mod-Manager/releases/latest")?;
-    let (status, bytes) = request_body(
-        &ctx,
-        Method::GET,
-        url,
-        None,
-        4 * 1024 * 1024,
-        Duration::from_secs(15),
-    )
-    .await?;
-    if status.as_u16() == 404 {
-        return Ok(GithubAppUpdateCheckResult {
-            update_exists: false,
-            download_url: None,
-            release_notes_url: None,
-        });
-    }
-    if !status.is_success() {
-        return Err(CommandError::new(
-            "HTTP_STATUS",
-            format!("GitHub returned HTTP {status}"),
-        ));
-    }
-    let release: Value = serde_json::from_slice(&bytes)
-        .map_err(|e| CommandError::new("HTTP_JSON_INVALID", e.to_string()))?;
-    let Some(tag_value) = release.get("tag_name").filter(|tag| !tag.is_null()) else {
-        return Ok(GithubAppUpdateCheckResult {
-            update_exists: false,
-            download_url: None,
-            release_notes_url: None,
-        });
-    };
-    let tag = tag_value.as_str().ok_or_else(|| {
-        CommandError::new("HTTP_RESPONSE_INVALID", "GitHub release tag is invalid")
-    })?;
-    if tag.trim().is_empty() {
-        return Ok(GithubAppUpdateCheckResult {
-            update_exists: false,
-            download_url: None,
-            release_notes_url: None,
-        });
-    }
-    let version = parse_version(tag).ok_or_else(|| {
-        CommandError::new(
-            "HTTP_RESPONSE_INVALID",
-            "GitHub release tag is not a valid version",
-        )
-    })?;
-    if version.cmp_precedence(&current).is_le() {
-        return Ok(GithubAppUpdateCheckResult {
-            update_exists: false,
-            download_url: None,
-            release_notes_url: None,
-        });
-    }
-    let assets = match release.get("assets") {
-        None | Some(Value::Null) => &[][..],
-        Some(Value::Array(assets)) => assets.as_slice(),
-        _ => {
-            return Err(CommandError::new(
-                "HTTP_RESPONSE_INVALID",
-                "GitHub release assets are invalid",
-            ))
-        }
-    };
-    let zips: Vec<&Value> = assets
-        .iter()
-        .filter(|a| {
-            let name = a.get("name").and_then(Value::as_str).unwrap_or("");
-            a.get("content_type")
-                .and_then(Value::as_str)
-                .is_some_and(|t| t == "application/x-zip-compressed" || t == "application/zip")
-                || name.to_ascii_lowercase().ends_with(".zip")
-        })
-        .collect();
-    let pattern: &[&str] = match args.platform.as_str() {
-        "win32" => &["windows", "window", "win32", "win64"],
-        "darwin" => &["darwin", "mac", "osx"],
-        _ => &["linux"],
-    };
-    let asset = zips
-        .iter()
-        .rev()
-        .find(|a| {
-            let name = a.get("name").and_then(Value::as_str).unwrap_or("");
-            let lower = name.to_ascii_lowercase();
-            lower
-                .split(['-', '_', '.'])
-                .any(|part| pattern.contains(&part))
-        })
-        .copied()
-        .or_else(|| {
-            if zips.len() == 1 {
-                zips.first().copied()
-            } else {
-                None
-            }
-        });
-    let update_exists = asset.is_some();
-    Ok(GithubAppUpdateCheckResult {
-        update_exists,
-        download_url: asset.and_then(|a| {
-            a.get("browser_download_url")
-                .and_then(Value::as_str)
-                .map(str::to_owned)
-        }),
-        release_notes_url: release
-            .get("html_url")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
-    })
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]

@@ -1,13 +1,9 @@
 import { cancelActiveEsfRequests } from "./backend/esfRequests";
-import { spawn, spawnSync } from "child_process";
 import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu } from "electron";
 import { openExternalNative } from "./backend/shellOpen";
 import installExtension, { REACT_DEVELOPER_TOOLS, REDUX_DEVTOOLS } from "electron-devtools-installer";
 import electronIsDev from "electron-is-dev";
-import * as fs from "fs";
-import { version } from "../package.json";
 import windowStateKeeper from "electron-window-state";
-import * as nodePath from "path";
 import { isMainThread } from "worker_threads";
 import { formatNativeStatus, getNativeStatus } from "./native";
 import { createMainCommands, describeMainBackend } from "./backend/main";
@@ -15,19 +11,10 @@ import electronLog from "electron-log/main";
 import i18n from "./configs/i18next.config";
 import { startAppState } from "./appStateBridge";
 import { registerAppChannels } from "./appBridge";
-import {
-  cancelGameLaunchForQuit,
-  closeWatchersForQuit,
-  registerIpcMainListeners,
-} from "./ipcMainListeners";
+import { cancelGameLaunchForQuit, closeWatchersForQuit, registerIpcMainListeners } from "./ipcMainListeners";
 import { windows } from "./mainWindows";
-import * as https from "https";
-import { Extract } from "unzipper";
-import { checkGithubAppUpdate } from "./utility/githubAppUpdate";
 import { registerAssetSchemeAsPrivileged } from "./assetProtocol";
 import { closeDownloadWaitsForQuit } from "./steamDownloadWait";
-import { buildWindowsUpdateBootstrapScript, buildWindowsUpdateScript } from "./utility/updateScripts";
-import { buildUpdateTempDirPath, removeStaleUpdateTempDirs } from "./utility/updateTempDirs";
 import { startAppControlServer } from "./appControl/server";
 import { registerNativeWh3AssetHostIpc } from "./wh3AssetHostIpcNative";
 
@@ -266,262 +253,30 @@ if (!gotTheLock) {
 
     registerIpcMainListeners(windows.mainWindow, isDev);
 
+    // The updater is Rust's (`whmm-backend` `app/update`); this shell asks the question and exits.
     ipcMain.removeHandler("getUpdateData");
-    ipcMain.handle("getUpdateData", async () => {
-      // if (isDev) return;
+    ipcMain.handle("getUpdateData", () => createMainCommands().appUpdateCheck({}));
 
-      // Remove staging directories left behind by earlier update attempts. The helper script no
-      // longer deletes its own directory, so this is where they get cleaned up.
-      try {
-        const tempRoot = app.getPath("temp");
-        for (const entry of fs.readdirSync(tempRoot, { withFileTypes: true })) {
-          if (entry.isDirectory() && entry.name.startsWith("wh3mm-update")) {
-            fs.rmSync(nodePath.join(tempRoot, entry.name), { force: true, recursive: true });
-          }
-        }
-      } catch (e) {
-        console.log(e);
-      }
-
-      return checkGithubAppUpdate(version, process.platform);
-    });
-
-    // Handle auto-update download and installation
     ipcMain.handle("downloadAndInstallUpdate", async (event, downloadURL: string) => {
       console.log("downloadAndInstallUpdate:", downloadURL);
-      if (isDev) {
-        return { success: false, error: "Updates not available in development mode" };
-      }
-
       try {
-        const appPath = app.getAppPath();
-        if (process.platform === "linux" && process.env.APPIMAGE) {
-          return { success: false, error: "AppImage updates are not supported yet." };
-        }
+        const commands = createMainCommands();
+        const { refused } = await commands.appUpdatePrepare({ url: downloadURL });
+        if (refused) return { success: false, error: refused };
 
-        if (process.platform !== "win32" && process.platform !== "linux" && process.platform !== "darwin") {
-          return { success: false, error: `Updates are not supported on ${process.platform}.` };
-        }
-
-        // The helper script runs as this user, so check up front that it will be able to replace the
-        // installed files. Packaged Linux builds commonly live below a root-owned /opt or /usr, and
-        // discovering that only after the application has exited leaves it closed and not updated.
-        const appDir = nodePath.dirname(nodePath.join(appPath, ".."));
-        const writeProbePath = nodePath.join(appDir, `.wh3mm-write-probe-${process.pid}`);
-        try {
-          fs.writeFileSync(writeProbePath, "");
-        } catch {
-          return {
-            success: false,
-            error: `Cannot write to the installation directory ${appDir}, so the update cannot be applied. Reinstall somewhere writable or update through your package manager.`,
-          };
-        } finally {
-          fs.rmSync(writeProbePath, { force: true });
-        }
-
-        const tempDir = buildUpdateTempDirPath(app.getPath("temp"), process.pid);
-        const zipPath = nodePath.join(tempDir, "update.zip");
-
-        // Create a clean, user-writable temporary directory.
-        if (fs.existsSync(tempDir)) fs.rmSync(tempDir, { recursive: true, force: true });
-        fs.mkdirSync(tempDir, { recursive: true });
-
-        // Download the update file
-        const downloadFile = (url: string, dest: string, fileOut?: fs.WriteStream): Promise<void> => {
-          return new Promise((resolve, reject) => {
-            const file = fileOut || fs.createWriteStream(dest);
-            https
-              .get(url, (response) => {
-                if (response.statusCode === 302 || response.statusCode === 301) {
-                  // Handle redirect
-                  return downloadFile(response.headers.location!, dest, file).then(resolve).catch(reject);
-                }
-
-                response.on("end", () => {
-                  file.close();
-                  resolve();
-                });
-                response.pipe(file);
-              })
-              .on("error", (err) => {
-                fs.unlink(dest, () => {}); // Delete the file async
-                reject(err);
-              });
-          });
-        };
-
-        if (fs.existsSync(zipPath)) {
-          fs.rmSync(zipPath);
-        }
-        await downloadFile(downloadURL, zipPath);
-
-        // Extract the zip file to a staging directory
-        const stagingDir = nodePath.join(tempDir, "staging");
-        await new Promise<void>((resolve, reject) => {
-          fs.createReadStream(zipPath)
-            .pipe(Extract({ path: stagingDir }))
-            .on("close", resolve)
-            .on("error", reject);
-        });
-
-        // Release archives may contain either the application files directly or one top-level
-        // directory. Normalize both layouts before the helper script starts copying files.
-        const stagingEntries = fs.readdirSync(stagingDir, { withFileTypes: true });
-        const updateSourceDir =
-          stagingEntries.length === 1 && stagingEntries[0].isDirectory()
-            ? nodePath.join(stagingDir, stagingEntries[0].name)
-            : stagingDir;
-
-        // Create an external updater because the running application cannot replace itself. It has
-        // no console attached, so failures go to a log file rather than to a prompt nobody can see.
-        const updateLogPath = nodePath.join(app.getPath("userData"), "update.log");
-        const updateReadyPath = nodePath.join(tempDir, "update-ready");
-        const updateCancelPath = nodePath.join(tempDir, "update-cancelled");
-        const processId = process.pid;
-        let updateScript: string;
-        let windowsUpdateBootstrapScript: string | undefined;
-        let scriptContent: string;
-
-        if (process.platform === "win32") {
-          updateScript = nodePath.join(tempDir, "update.ps1");
-          windowsUpdateBootstrapScript = nodePath.join(tempDir, "update.cmd");
-          const appExeName = nodePath.basename(process.execPath);
-          scriptContent = buildWindowsUpdateScript({
-            processId,
-            updateSourceDir,
-            appDir,
-            updateLogPath,
-            appExecutablePath: nodePath.join(appDir, appExeName),
-            readyPath: updateReadyPath,
-            cancelPath: updateCancelPath,
-            tempDirPath: tempDir,
-          });
-        } else {
-          const quoteForShell = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
-          updateScript = nodePath.join(tempDir, "update.sh");
-          scriptContent = `#!/bin/sh
-set -u
-while kill -0 ${processId} 2>/dev/null; do
-  sleep 1
-done
-if ! cp -a ${quoteForShell(nodePath.join(updateSourceDir, "."))} ${quoteForShell(appDir)}; then
-  echo "$(date): copying the update into "${quoteForShell(appDir)}" failed, starting the previous version." >> ${quoteForShell(updateLogPath)}
-fi
-exec ${quoteForShell(process.execPath)}
-`;
-        }
-
-        // Windows PowerShell reads a .ps1 without a byte order mark in the ANSI code page, which
-        // mangles every path baked into the script for anyone whose user name is not pure ASCII.
-        fs.writeFileSync(updateScript, process.platform === "win32" ? `\uFEFF${scriptContent}` : scriptContent);
-        if (windowsUpdateBootstrapScript) {
-          fs.writeFileSync(windowsUpdateBootstrapScript, buildWindowsUpdateBootstrapScript(updateScript));
-        }
-        if (process.platform !== "win32") fs.chmodSync(updateScript, 0o755);
-
-        // Show dialog and execute update
         const result = await dialog.showMessageBox(windows.mainWindow!, {
           type: "info",
           title: i18n.t("updateReady"),
           message: i18n.t("updateReadyMessage"),
           buttons: [i18n.t("updateNow"), i18n.t("cancel")],
         });
-
-        if (result.response === 0) {
-          // Keep the Windows helper console-free. Invoke Unix helpers through the shell so a noexec
-          // temporary mount does not prevent the update. Do not close the application until the
-          // helper has actually spawned.
-          let subprocess: ReturnType<typeof spawn>;
-          if (process.platform === "win32") {
-            if (!windowsUpdateBootstrapScript) throw new Error("Windows update bootstrap script was not created.");
-            const helperLogFd = fs.openSync(updateLogPath, "a");
-            try {
-              subprocess = spawn("cmd.exe", ["/d", "/c", windowsUpdateBootstrapScript], {
-                cwd: app.getPath("temp"),
-                detached: true,
-                windowsHide: true,
-                stdio: ["ignore", helperLogFd, helperLogFd],
-              });
-            } finally {
-              fs.closeSync(helperLogFd);
-            }
-          } else {
-            subprocess = spawn("/bin/sh", [updateScript], {
-              cwd: app.getPath("temp"),
-              detached: true,
-              stdio: "ignore",
-            });
-          }
-
-          if (process.platform === "win32") {
-            // Generous because a cold Windows PowerShell start under antivirus scanning can take well
-            // over ten seconds on slower machines.
-            const helperReadyTimeoutSeconds = 30;
-            await new Promise<void>((resolve, reject) => {
-              let isSettled = false;
-              const finish = (error?: Error) => {
-                if (isSettled) return;
-                isSettled = true;
-                clearInterval(readyPoll);
-                clearTimeout(readyTimeout);
-                subprocess.removeListener("error", onError);
-                subprocess.removeListener("exit", onExit);
-                if (error) reject(error);
-                else resolve();
-              };
-              const onError = (error: Error) => finish(error);
-              const onExit = (code: number | null, signal: NodeJS.Signals | null) =>
-                finish(new Error(`Update helper exited before becoming ready (code=${code}, signal=${signal}).`));
-              const checkReady = () => {
-                if (fs.existsSync(updateReadyPath)) finish();
-              };
-              const readyPoll = setInterval(checkReady, 50);
-              const readyTimeout = setTimeout(() => {
-                // Killing only cmd.exe would orphan the PowerShell helper it launched, which is
-                // still waiting for this process to exit - it would apply the update whenever the
-                // user next closes the app, long after being told the update failed. Take the whole
-                // tree down, and leave a marker for a helper that somehow survives it anyway.
-                try {
-                  fs.writeFileSync(updateCancelPath, new Date().toISOString());
-                } catch (error) {
-                  console.error("Could not write the update cancellation marker:", error);
-                }
-                if (subprocess.pid !== undefined) {
-                  const kill = spawnSync("taskkill", ["/pid", String(subprocess.pid), "/t", "/f"], {
-                    windowsHide: true,
-                  });
-                  if (kill.error) console.error("Could not terminate the update helper:", kill.error);
-                }
-                subprocess.kill();
-                // The helper was killed mid-start, so it cannot record why it stopped. Say so in its
-                // log, otherwise the log ends at "Updater started" with no error to explain the failure.
-                try {
-                  fs.appendFileSync(
-                    updateLogPath,
-                    `[${new Date().toISOString()}] The application gave up after ${helperReadyTimeoutSeconds} seconds waiting for the updater to become ready and stopped it.\r\n`,
-                  );
-                } catch (error) {
-                  console.error("Could not write the update timeout to the update log:", error);
-                }
-                finish(new Error(`Update helper did not become ready. See ${updateLogPath} for details.`));
-              }, helperReadyTimeoutSeconds * 1000);
-              subprocess.once("error", onError);
-              subprocess.once("exit", onExit);
-              checkReady();
-            });
-          } else {
-            await new Promise<void>((resolve, reject) => {
-              subprocess.once("spawn", resolve);
-              subprocess.once("error", reject);
-            });
-          }
-          subprocess.unref();
-          terminateForExternalUpdate();
-        } else {
-          // Cleanup if user cancels
-          fs.rmSync(tempDir, { recursive: true, force: true });
+        if (result.response !== 0) {
+          await commands.appUpdateCancel({});
+          return { success: true };
         }
 
+        await commands.appUpdateApply({});
+        terminateForExternalUpdate();
         return { success: true };
       } catch (error) {
         console.error("Update download/install failed:", error);
@@ -602,26 +357,6 @@ exec ${quoteForShell(process.execPath)}
 
     createWindow();
     startAppControlServer(() => windows.mainWindow);
-
-    // Applied updates clean up after themselves, so this is for the ones that did not get that far:
-    // cancelled updates, failed copies, and folders left by versions that shipped before the helper
-    // deleted its own. Off the startup path because a leftover holds hundreds of megabytes.
-    const sweepStaleUpdateTempDirs = (retriesLeft: number) => {
-      void removeStaleUpdateTempDirs(app.getPath("temp"), process.pid).then(({ removed, failed }) => {
-        if (removed.length > 0) console.log(`[update] Removed ${removed.length} leftover update folder(s).`);
-        if (failed.length === 0) return;
-        if (retriesLeft > 0) {
-          // Most likely the helper from the update this launch came out of: it holds the scripts it
-          // is running until it exits. Give it time rather than leaving the folder for a whole run.
-          setTimeout(() => sweepStaleUpdateTempDirs(retriesLeft - 1), 60_000);
-          return;
-        }
-        for (const { path, error } of failed) {
-          console.log(`[update] Left ${path} in place for a later run:`, error.message);
-        }
-      });
-    };
-    sweepStaleUpdateTempDirs(1);
   });
 
   // Quit when all windows are closed, except on macOS. There, it's common

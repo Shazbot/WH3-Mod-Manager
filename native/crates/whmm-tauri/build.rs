@@ -66,6 +66,8 @@ const WEBVIEW_COMMANDS: &[&str] = &[
     "app_workshop_download",
     "app_workshop_force_resubscribe",
     "app_workshop_repair",
+    "app_get_update_data",
+    "app_download_and_install_update",
     "app_workshop_cancel_repair",
     "app_workshop_publish",
     "app_copy_to_data",

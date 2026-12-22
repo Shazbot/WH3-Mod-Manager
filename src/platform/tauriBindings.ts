@@ -118,6 +118,8 @@ export const commands = {
 	appWorkshopForceResubscribe: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_force_resubscribe", { ids }, options),
 	/**  `repairOutdatedWorkshopMods`: `[workshop id, remote timestamp in ms]` per mod. */
 	appWorkshopRepair: (requests: ([string, number | null])[], options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_repair", { requests }, options),
+	appGetUpdateData: (options?: InvokeOptions) => __TAURI_INVOKE<AppUpdateData_Serialize>("app_get_update_data", undefined, options),
+	appDownloadAndInstallUpdate: (url: string, options?: InvokeOptions) => __TAURI_INVOKE<UpdateInstallResult_Serialize>("app_download_and_install_update", { url }, options),
 	/**  `cancelWorkshopRepairAndResubscribeMods`. */
 	appWorkshopCancelRepair: (ids: string[], options?: InvokeOptions) => __TAURI_INVOKE<null>("app_workshop_cancel_repair", { ids }, options),
 	/**  `uploadMod` (no `workshop_id`) and `updateMod`. */
@@ -487,6 +489,23 @@ export type AppTechTreeArgs_Serialize = {
 	mods?: ModArg_Serialize[] | null,
 };
 
+/**  What the renderer gets from `getUpdateData`. */
+export type AppUpdateData = AppUpdateData_Serialize | AppUpdateData_Deserialize;
+
+/**  What the renderer gets from `getUpdateData`. */
+export type AppUpdateData_Deserialize = {
+	updateExists: boolean,
+	downloadURL?: string | null,
+	releaseNotesURL?: string | null,
+};
+
+/**  What the renderer gets from `getUpdateData`. */
+export type AppUpdateData_Serialize = {
+	updateExists: boolean,
+	downloadURL?: string,
+	releaseNotesURL?: string,
+};
+
 export type AssetHostOperation = "start" | "stop" | "exportModel" | "exportAnimations" | "exportBatch" | "animationCatalog" | "releasePreview" | "reportTiming" | "respondDecision" | "factionMaskBindings";
 
 export type BackgroundStatus = BackgroundStatus_Serialize | BackgroundStatus_Deserialize;
@@ -840,6 +859,18 @@ export type StatusResult_Deserialize = {
 
 export type StatusResult_Serialize = {
 	status: BackgroundStatus_Serialize,
+};
+
+export type UpdateInstallResult = UpdateInstallResult_Serialize | UpdateInstallResult_Deserialize;
+
+export type UpdateInstallResult_Deserialize = {
+	success: boolean,
+	error?: string | null,
+};
+
+export type UpdateInstallResult_Serialize = {
+	success: boolean,
+	error?: string,
 };
 
 /**  Process-wide viewer state shared by the Electron and Tauri shell adapters. */

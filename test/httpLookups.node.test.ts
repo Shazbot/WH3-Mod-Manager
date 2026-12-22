@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { boundedHttpsRequest } from "../src/utility/boundedHttp";
-import { checkGithubAppUpdate, githubAppUpdateNative } from "../src/utility/githubAppUpdate";
+
 import { lookupSteamCollection, steamCollectionId, steamCollectionNative } from "../src/utility/steamCollectionLookup";
 
 const response = (body: string, status = 200, headers?: HeadersInit) => new Response(body, { status, headers });
@@ -78,56 +78,5 @@ describe("bounded HTTP policy", () => {
     await expect(
       boundedHttpsRequest("https://example.test/", {}, 2, 1000, (async () => response("long")) as typeof fetch),
     ).rejects.toThrow("size limit");
-  });
-});
-
-describe("GitHub HTTP adapters", () => {
-  it("checks one release response and carries notes without a platform asset", async () => {
-    vi.spyOn(githubAppUpdateNative, "commands").mockReturnValue(undefined);
-    const fetchImpl = (async () =>
-      response(
-        JSON.stringify({
-          tag_name: "v2.0.0+build.2",
-          html_url: "https://github.com/release",
-          assets: [
-            {
-              name: "other.zip",
-              content_type: "application/zip",
-              browser_download_url: "https://github.com/other.zip",
-            },
-            {
-              name: "another.zip",
-              content_type: "application/zip",
-              browser_download_url: "https://github.com/another.zip",
-            },
-          ],
-        }),
-      )) as typeof fetch;
-    await expect(checkGithubAppUpdate("1.0.0+build.1", "win32", fetchImpl)).resolves.toEqual({
-      updateExists: false,
-      releaseNotesURL: "https://github.com/release",
-    });
-  });
-
-  it("uses a sole ZIP as fallback and never retries a native failure through Node", async () => {
-    vi.spyOn(githubAppUpdateNative, "commands").mockReturnValue(undefined);
-    const fetchImpl = (async () =>
-      response(
-        JSON.stringify({
-          tag_name: "2.0.0",
-          assets: [{ name: "release.zip", browser_download_url: "https://github.com/release.zip" }],
-        }),
-      )) as typeof fetch;
-    await expect(checkGithubAppUpdate("1.0.0", "win32", fetchImpl)).resolves.toEqual({
-      updateExists: true,
-      downloadURL: "https://github.com/release.zip",
-    });
-    const nativeError = new Error("native HTTP failed");
-    vi.spyOn(githubAppUpdateNative, "commands").mockReturnValue({
-      githubAppUpdateCheck: vi.fn().mockRejectedValue(nativeError),
-    });
-    const nodeFetch = vi.fn(fetchImpl);
-    await expect(checkGithubAppUpdate("1.0.0", "win32", nodeFetch)).rejects.toBe(nativeError);
-    expect(nodeFetch).not.toHaveBeenCalled();
   });
 });

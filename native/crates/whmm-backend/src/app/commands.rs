@@ -769,6 +769,45 @@ pub async fn app_flush_config_writes(
         .await
 }
 
+/// `getUpdateData`.
+#[specta::specta]
+pub async fn app_update_check(
+    ctx: CommandContext,
+    _args: AppNoArgs,
+) -> Result<super::AppUpdateData, CommandError> {
+    ctx.backend().app().update_check().await
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppUpdatePrepareArgs {
+    pub url: String,
+}
+
+/// Downloads and stages the update; the caller then asks the user and calls apply or cancel.
+#[specta::specta]
+pub async fn app_update_prepare(
+    ctx: CommandContext,
+    args: AppUpdatePrepareArgs,
+) -> Result<super::AppUpdatePrepared, CommandError> {
+    ctx.backend().app().update_prepare(&args.url).await
+}
+
+/// Starts the update helper. The caller exits when this succeeds.
+#[specta::specta]
+pub async fn app_update_apply(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+    let backend = ctx.backend().clone();
+    ctx.backend()
+        .spawn_cpu(move || backend.app().update_apply())
+        .await?
+}
+
+#[specta::specta]
+pub async fn app_update_cancel(ctx: CommandContext, _args: AppNoArgs) -> Result<(), CommandError> {
+    ctx.backend().app().update_cancel();
+    Ok(())
+}
+
 // ---- Steam discovery and config reading for the headless tools (CLI/MCP) ---------------------------------------------
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -1333,6 +1372,10 @@ pub fn commands() -> Vec<Command> {
         app_discover_game_folders,
         app_hook_done,
         app_flush_config_writes,
+        app_update_check,
+        app_update_prepare,
+        app_update_apply,
+        app_update_cancel,
         steam_install_candidates,
         steam_parse_library_folders,
         steam_find_app_location,

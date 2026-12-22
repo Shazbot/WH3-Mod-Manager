@@ -188,8 +188,8 @@ mod tests {
     fn the_table_covers_every_key_in_every_language_and_uses_plain_placeholders() {
         assert_eq!(LAUNCH_I18N.len(), 11);
         for (language, entries) in LAUNCH_I18N {
-            // 15 plain keys plus the one/other pair of the plural key.
-            assert_eq!(entries.len(), 17, "{language}");
+            // 21 plain keys plus the one/other pair of the plural key.
+            assert_eq!(entries.len(), 23, "{language}");
             for (key, text) in *entries {
                 let mut rest = *text;
                 while let Some(start) = rest.find("{{") {

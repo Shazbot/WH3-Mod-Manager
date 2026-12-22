@@ -137,6 +137,8 @@ export const WINDOW_CHANNEL_MEMBERS = {
  */
 export interface TauriAppCommands extends Pick<
   typeof generatedCommands,
+  | "appGetUpdateData"
+  | "appDownloadAndInstallUpdate"
   | "appGetVisualsUnitsData"
   | "appGetVisualsUnitParts"
   | "appGetUnitViewerCatalog"
@@ -1114,6 +1116,10 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     getAllModData: (ids: string[]) => afterListeners("getAllModData", (commands) => commands.appFetchModData(ids)),
     openDiagnosticPath: invoke("openDiagnosticPath", (commands, target: DiagnosticPathTarget, copyPath: boolean) =>
       commands.appOpenDiagnosticPath(target, copyPath),
+    ),
+    getUpdateData: invoke("getUpdateData", (commands) => commands.appGetUpdateData()),
+    downloadAndInstallUpdate: invoke("downloadAndInstallUpdate", (commands, downloadURL: string) =>
+      commands.appDownloadAndInstallUpdate(downloadURL),
     ),
     compareModsByteForByte: invoke("compareModsByteForByte", (commands, first: string, second: string) =>
       commands.appCompareFiles(first, second),

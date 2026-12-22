@@ -713,6 +713,22 @@ export type AppUnitViewerDetailsArgs = {
 	unitKey: string,
 };
 
+/**  What the renderer gets from `getUpdateData`. */
+export type AppUpdateData = {
+	updateExists: boolean,
+	downloadURL?: string | null,
+	releaseNotesURL?: string | null,
+};
+
+export type AppUpdatePrepareArgs = {
+	url: string,
+};
+
+export type AppUpdatePrepared = {
+	/**  Why this installation cannot be updated (shown to the caller only, no error box). `None`: ready, ask the user. */
+	refused?: string | null,
+};
+
 export type AppValidateFoldersArgs = {
 	game: string,
 	foldersJson: string,
@@ -2401,17 +2417,6 @@ export type GameProcessIds = {
 export type GeneratedPackFile = {
 	name: string,
 	bytesBase64: string,
-};
-
-export type GithubAppUpdateCheckArgs = {
-	currentVersion: string,
-	platform: string,
-};
-
-export type GithubAppUpdateCheckResult = {
-	updateExists: boolean,
-	downloadURL?: string | null,
-	releaseNotesURL?: string | null,
 };
 
 export type GithubWh3PatchFile = {
@@ -6685,7 +6690,11 @@ export const COMMAND_NAMES = [
   "app_tech_tree",
   "app_terminate_game",
   "app_test_boot",
+  "app_update_apply",
+  "app_update_cancel",
+  "app_update_check",
   "app_update_custom_mod_sources",
+  "app_update_prepare",
   "app_validate_custom_mod_folders",
   "app_vanilla_db_cache_ensure",
   "app_vanilla_index_resolve",
@@ -6754,7 +6763,6 @@ export const COMMAND_NAMES = [
   "game_log_find_latest_script",
   "game_log_is_file_name",
   "game_log_list",
-  "github_app_update_check",
   "github_wh3_patch_history",
   "global_search",
   "launch_encode_overwrite_rows",
@@ -7077,7 +7085,11 @@ export interface Commands {
   appTechTree(args: AppTechTreeArgs, requestId?: string): Promise<JsonText>;
   appTerminateGame(args: AppNoArgs, requestId?: string): Promise<null>;
   appTestBoot(args: AppTestBootArgs, requestId?: string): Promise<string>;
+  appUpdateApply(args: AppNoArgs, requestId?: string): Promise<null>;
+  appUpdateCancel(args: AppNoArgs, requestId?: string): Promise<null>;
+  appUpdateCheck(args: AppNoArgs, requestId?: string): Promise<AppUpdateData>;
   appUpdateCustomModSources(args: AppJsonArgs, requestId?: string): Promise<string>;
+  appUpdatePrepare(args: AppUpdatePrepareArgs, requestId?: string): Promise<AppUpdatePrepared>;
   appValidateCustomModFolders(args: AppValidateFoldersArgs, requestId?: string): Promise<string | null>;
   appVanillaDbCacheEnsure(args: AppVanillaDbCacheArgs, requestId?: string): Promise<AppVanillaDbCacheEnsure>;
   appVanillaIndexResolve(args: AppVanillaIndexResolveArgs, requestId?: string): Promise<IndexResolution>;
@@ -7144,7 +7156,6 @@ export interface Commands {
   gameLogFindLatestScript(args: GameLogFindLatestArgs, requestId?: string): Promise<GameLogFindLatestResult>;
   gameLogIsFileName(args: GameLogFileNameArgs, requestId?: string): Promise<GameLogFileNameResult>;
   gameLogList(args: GameLogListArgs, requestId?: string): Promise<GameLogInfo[]>;
-  githubAppUpdateCheck(args: GithubAppUpdateCheckArgs, requestId?: string): Promise<GithubAppUpdateCheckResult>;
   githubWh3PatchHistory(args: GithubWh3PatchHistoryArgs, requestId?: string): Promise<GithubWh3PatchRecord[]>;
   globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
   launchEncodeOverwriteRows(args: EncodeOverwriteRowsArgs, requestId?: string): Promise<EncodeOverwriteRowsResult>;
@@ -7583,8 +7594,16 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("app_terminate_game", JSON.stringify(args), requestId)) as null,
   appTestBoot: async (args, requestId) =>
     JSON.parse(await transport("app_test_boot", JSON.stringify(args), requestId)) as string,
+  appUpdateApply: async (args, requestId) =>
+    JSON.parse(await transport("app_update_apply", JSON.stringify(args), requestId)) as null,
+  appUpdateCancel: async (args, requestId) =>
+    JSON.parse(await transport("app_update_cancel", JSON.stringify(args), requestId)) as null,
+  appUpdateCheck: async (args, requestId) =>
+    JSON.parse(await transport("app_update_check", JSON.stringify(args), requestId)) as AppUpdateData,
   appUpdateCustomModSources: async (args, requestId) =>
     JSON.parse(await transport("app_update_custom_mod_sources", JSON.stringify(args), requestId)) as string,
+  appUpdatePrepare: async (args, requestId) =>
+    JSON.parse(await transport("app_update_prepare", JSON.stringify(args), requestId)) as AppUpdatePrepared,
   appValidateCustomModFolders: async (args, requestId) =>
     JSON.parse(await transport("app_validate_custom_mod_folders", JSON.stringify(args), requestId)) as string | null,
   appVanillaDbCacheEnsure: async (args, requestId) =>
@@ -7717,8 +7736,6 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("game_log_is_file_name", JSON.stringify(args), requestId)) as GameLogFileNameResult,
   gameLogList: async (args, requestId) =>
     JSON.parse(await transport("game_log_list", JSON.stringify(args), requestId)) as GameLogInfo[],
-  githubAppUpdateCheck: async (args, requestId) =>
-    JSON.parse(await transport("github_app_update_check", JSON.stringify(args), requestId)) as GithubAppUpdateCheckResult,
   githubWh3PatchHistory: async (args, requestId) =>
     JSON.parse(await transport("github_wh3_patch_history", JSON.stringify(args), requestId)) as GithubWh3PatchRecord[],
   globalSearch: async (args, requestId) =>

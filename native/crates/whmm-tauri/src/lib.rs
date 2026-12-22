@@ -6,6 +6,7 @@ mod asset_host;
 pub mod dialogs;
 pub mod platform;
 pub mod sink;
+mod update;
 pub mod user_data;
 
 use std::sync::Arc;
@@ -149,6 +150,8 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_workshop_download,
             commands::app_workshop_force_resubscribe,
             commands::app_workshop_repair,
+            update::app_get_update_data,
+            update::app_download_and_install_update,
             commands::app_workshop_cancel_repair,
             commands::app_workshop_publish,
             commands::app_copy_to_data,
@@ -590,6 +593,9 @@ pub fn run() {
                         if let Some(backend) = backend {
                             asset_host::stop_for_exit(&backend).await;
                             backend.cancel_launch_and_wait(std::time::Duration::from_secs(5)).await;
+                            // A config write still queued would be lost with the process (an update restarts the app).
+                            let flushed = tauri::async_runtime::spawn_blocking(move || backend.app().flush_config_writes());
+                            let _ = tokio::time::timeout(std::time::Duration::from_secs(5), flushed).await;
                         }
                         if let Some(exit) = handle.try_state::<ExitState>() {
                             exit.allowed.store(true, Ordering::SeqCst);
