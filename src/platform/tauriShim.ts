@@ -402,8 +402,8 @@ const openClickedLink = (event: MouseEvent) => {
 document.addEventListener("click", openClickedLink);
 document.addEventListener("auxclick", openClickedLink);
 
-// Every window is undecorated on Windows: the top bar draws its buttons.
-if (navigator.userAgent.includes("Windows")) {
+// Every window is undecorated on Windows and Linux: the top bar draws its buttons.
+if (/Windows|Linux/.test(navigator.userAgent)) {
   const appWindow = getCurrentWindow();
   window.whmmWindowControls = {
     minimize: () => void appWindow.minimize().catch((error) => logRendererError(String(error))),

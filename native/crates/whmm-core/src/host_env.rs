@@ -9,6 +9,24 @@ pub const MARKER_PREFIX: &str = "WHMM_HOST_ENV_";
 /// Variables between the launcher and the app; no other program gets them.
 pub const INTERNAL: [&str; 3] = ["WHMM_BUNDLE", "WHMM_LAUNCHER", "WHMM_READY_FILE"];
 
+/// Starts `command` detached on Unix, as Node's `detached: true` does: a session of its own, so it has no controlling
+/// terminal and nothing sent to the app's session or process group reaches it. (macOS: its own process group.)
+#[cfg(unix)]
+pub fn detach(command: &mut Command) {
+    use std::os::unix::process::CommandExt;
+    #[cfg(target_os = "linux")]
+    // SAFETY: `setsid` is async-signal-safe, and nothing else runs between fork and exec.
+    #[allow(unsafe_code)]
+    unsafe {
+        command.pre_exec(|| match libc::setsid() {
+            -1 => Err(std::io::Error::last_os_error()),
+            _ => Ok(()),
+        });
+    }
+    #[cfg(not(target_os = "linux"))]
+    command.process_group(0);
+}
+
 /// Gives `command` the user's environment back. Call it before setting variables of its own.
 pub fn restore(command: &mut Command) {
     restore_from(command, std::env::vars_os());

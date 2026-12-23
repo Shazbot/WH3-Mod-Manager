@@ -385,6 +385,8 @@ const api = {
     ipcRenderer.on("appControlRequest", callback),
   sendAppControlResponse: (response: AppControlResponse) => ipcRenderer.send("appControlResponse", response),
   sendAppControlReady: () => ipcRenderer.send("appControlReady"),
+  // Only the Tauri build listens: the Linux package needs it with or without a game folder.
+  sendMainPageReady: () => ipcRenderer.send("mainPageReady"),
   addMod: (callback: (event: Electron.IpcRendererEvent, mod: Mod) => void) => ipcRenderer.on("addMod", callback),
   removeMod: (callback: (event: Electron.IpcRendererEvent, modPath: string) => void) =>
     ipcRenderer.on("removeMod", callback),

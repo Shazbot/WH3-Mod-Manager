@@ -941,16 +941,19 @@ describe("tauri app control members (T2c)", () => {
   it("passes the renderer's answer as JSON text and its ready report to the commands", async () => {
     const appControlResponse = vi.fn(async () => undefined);
     const appControlReady = vi.fn(async () => undefined);
+    const appMainPageReady = vi.fn(async () => undefined);
     const api = createTauriApi({
       subscribeBackendEvents: () => () => {},
-      commands: fakeCommands({ appControlResponse, appControlReady }),
+      commands: fakeCommands({ appControlResponse, appControlReady, appMainPageReady }),
     }) as unknown as Record<string, (...args: unknown[]) => unknown>;
     api.sendAppControlResponse({ v: 1, id: "x", ok: true, result: { b: 1, a: 2 } });
     api.sendAppControlReady();
+    api.sendMainPageReady();
     await Promise.resolve();
     // The text keeps the member order the renderer built; Rust matches the id and hands it on unchanged.
     expect(appControlResponse).toHaveBeenCalledWith('{"v":1,"id":"x","ok":true,"result":{"b":1,"a":2}}');
     expect(appControlReady).toHaveBeenCalledTimes(1);
+    expect(appMainPageReady).toHaveBeenCalledTimes(1);
   });
 
   it("delivers a request of the control pipe with the placeholder event first", () => {

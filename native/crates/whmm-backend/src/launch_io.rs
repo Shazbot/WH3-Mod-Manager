@@ -344,6 +344,8 @@ pub fn parse_windows_running(output: &str, image_name: &str) -> bool {
 fn run_tool(program: &str, args: &[String], max_buffer: usize) -> Result<String, CommandError> {
     let mut process = Process::new(program);
     process.args(args).stdin(Stdio::null());
+    // `ps`, `pkill` and `renice` are the user's programs: none of the Linux package's variables.
+    whmm_core::host_env::restore(&mut process);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -609,11 +611,7 @@ pub(crate) fn start_process(command: &str, args: &[String], cwd: &Path, early_ex
         process.creation_flags(DETACHED_LAUNCH_FLAGS);
     }
     #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        // Node's `detached` is setsid(); std offers setpgid only (own process group, same session).
-        process.process_group(0);
-    }
+    whmm_core::host_env::detach(&mut process);
     let mut child = match process.spawn() {
         Ok(child) => child,
         Err(error) => {
@@ -820,6 +818,27 @@ mod tests {
     #[cfg(not(windows))]
     fn exit_with(code: u32) -> (String, Vec<String>) {
         ("sh".to_owned(), vec!["-c".into(), format!("exit {code}")])
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_started_program_has_a_session_of_its_own() {
+        let dir = temp_dir("session");
+        // The shell's pid and its session id (field 6 of its stat line), with the quoting the game's arguments need.
+        let script = "echo \"$$ $(cut -d' ' -f6 /proc/$$/stat)\" > session; printf '%s\\n' \"$0\" \"$@\" > args";
+        let args: Vec<String> = ["-c", script, "Räum \"2\".save", ";", "used_mods.txt;"]
+            .iter()
+            .map(|part| (*part).to_owned())
+            .collect();
+        assert_eq!(start_process("/bin/sh", &args, &dir, 5_000), StartProcessResult::Started);
+        let session = fs::read_to_string(dir.join("session")).unwrap();
+        let (pid, sid) = session.trim().split_once(' ').unwrap();
+        assert_eq!(pid, sid, "the child must lead a new session");
+        assert_eq!(
+            fs::read_to_string(dir.join("args")).unwrap(),
+            "Räum \"2\".save\n;\nused_mods.txt;\n"
+        );
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

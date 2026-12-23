@@ -59,11 +59,7 @@ pub fn spawn_detached(command: &str, args: &[String], cwd: &str) -> std::io::Res
         process.creation_flags(DETACHED_FLAGS);
     }
     #[cfg(unix)]
-    {
-        use std::os::unix::process::CommandExt;
-        // Node's `detached` is setsid(); std offers setpgid only (own process group), as `start_process` does.
-        process.process_group(0);
-    }
+    whmm_core::host_env::detach(&mut process);
     process.spawn()
 }
 

@@ -9,6 +9,7 @@ import { selectConfigSavePayload } from "./config/configSavePayload";
 import hash from "object-hash";
 
 import store from "./store";
+import { reportMainPageReady } from "./appControl/mainPageReady";
 import { registerAppControlHandler } from "./appControl/rendererHandler";
 import { renderMainWindow } from "./appMain";
 import { setupRendererLogging } from "./rendererCommon";
@@ -395,6 +396,7 @@ window.api?.setPackSearchResults((event, packNames) => {
   store.dispatch(setPackSearchResults(packNames));
 });
 
+reportMainPageReady(store, () => window.api?.sendMainPageReady());
 window.api?.sendApiExists();
 window.api?.readAppConfig();
 

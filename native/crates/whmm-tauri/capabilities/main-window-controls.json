@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-window-controls",
-  "description": "Windows title bar actions of the undecorated windows.",
-  "platforms": ["windows"],
+  "description": "Title bar actions of the undecorated windows.",
+  "platforms": ["windows", "linux"],
   "windows": ["main", "viewer", "skills", "tech_trees"],
   "permissions": [
     "core:window:allow-start-dragging",

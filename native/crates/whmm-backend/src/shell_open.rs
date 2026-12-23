@@ -11,7 +11,7 @@
 //! like Electron. `reveal` is `SHParseDisplayName` + `SHOpenFolderAndSelectItems`, and the parent folder when that
 //! fails. Failures read `Failed to open path` / `Failed to open: <url>` (Electron's texts).
 //!
-//! **Unix.** `path` and `url` spawn `xdg-open <target>` detached (null stdio, own process group, reaped by a thread)
+//! **Unix.** `path` and `url` spawn `xdg-open <target>` detached (null stdio, own session, reaped by a thread)
 //! and do not wait for it; a spawn failure is reported. `reveal` calls `org.freedesktop.FileManager1.ShowItems`
 //! through `gdbus` (waiting at most [`GDBUS_WAIT`]) and falls back to `xdg-open <parent>` when that fails or
 //! `gdbus` is missing.
@@ -236,14 +236,13 @@ pub(crate) fn reveal_unix(proc: &dyn Proc, path: &str) -> Result<(), String> {
 #[cfg(unix)]
 mod unix {
     use super::*;
-    use std::os::unix::process::CommandExt;
     use std::process::{Command as Process, Stdio};
     use std::time::Instant;
 
     fn command(argv: &Argv) -> Process {
         let mut process = Process::new(argv.program);
         process.args(&argv.args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
-        process.process_group(0);
+        whmm_core::host_env::detach(&mut process);
         whmm_core::host_env::restore(&mut process);
         process
     }

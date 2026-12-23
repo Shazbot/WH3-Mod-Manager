@@ -139,6 +139,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_game_log_stop_watching,
             commands::app_game_log_search,
             commands::app_control_ready,
+            commands::app_main_page_ready,
             commands::app_control_response,
             commands::app_read_config,
             commands::app_save_config,
@@ -557,7 +558,10 @@ pub fn run() {
                 WebviewWindowBuilder::new(app, MAIN_WINDOW, WebviewUrl::App(MAIN_PAGE.into()))
                     .title("WH3 Mod Manager")
                     .inner_size(1280.0, 900.0)
-                    .decorations(!cfg!(windows))
+                    .decorations(cfg!(target_os = "macos"))
+                    // Linux: shown once built. GTK resizes a window already shown when its title bar is taken away,
+                    // and on Wayland the remembered size then shrinks or grows at every start.
+                    .visible(!cfg!(target_os = "linux"))
                     .on_new_window(move |url, _| {
                         if matches!(url.scheme(), "http" | "https") {
                             let backend = backend.clone();
@@ -593,7 +597,12 @@ pub fn run() {
             if let Some(icon) = app.default_window_icon() {
                 window = window.icon(icon.clone())?;
             }
-            if let Err(error) = window.build() {
+            let built = window.build();
+            #[cfg(target_os = "linux")]
+            if let Ok(window) = &built {
+                window.show()?;
+            }
+            if let Err(error) = built {
                 // Tauri panics on a failed setup, which shows nothing in a release build.
                 #[cfg(windows)]
                 if webview2::is_webview_error(&error) {
@@ -953,6 +962,7 @@ mod tests {
                 "app_game_log_stop_watching",
                 "app_game_log_search",
                 "app_control_ready",
+                "app_main_page_ready",
                 "app_control_response",
             ])
             .chain([

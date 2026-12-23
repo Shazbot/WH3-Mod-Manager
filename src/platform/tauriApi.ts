@@ -300,6 +300,7 @@ export interface TauriAppCommands extends Pick<
   appGameLogStopWatching(): Promise<unknown>;
   appGameLogSearch(request: { query?: string | null; isRegex?: boolean | null; caseSensitive?: boolean | null }): Promise<unknown>;
   appControlReady(): Promise<unknown>;
+  appMainPageReady(): Promise<unknown>;
   appControlResponse(responseJson: string): Promise<unknown>;
   appAssetHostOrdinal: TauriAssetHostCommands["appAssetHostOrdinal"];
   appAssetHostRequest: TauriAssetHostCommands["appAssetHostRequest"];
@@ -1389,6 +1390,7 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       commands.appControlResponse(JSON.stringify(response ?? null)),
     ),
     sendAppControlReady: send("sendAppControlReady", (commands) => commands.appControlReady()),
+    sendMainPageReady: send("sendMainPageReady", (commands) => commands.appMainPageReady()),
     // The Unit Viewer and Visuals (T3c). Mods are sorted here (the load order rules are TypeScript's until T6); every answer is
     // the member's JSON text, parsed here; a command that rejects answers the failure shape the Electron adapters do.
     getVisualsUnitsData: invoke("getVisualsUnitsData", (commands, mods: Mod[]) =>

@@ -260,3 +260,88 @@ mod tests {
         assert_eq!(steam_install_candidates("darwin", home).len(), 1);
     }
 }
+
+#[cfg(all(test, target_os = "linux"))]
+mod linux_tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    const WH3: &str = "1142710";
+
+    fn home(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("whmm-steam-roots-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// A Steam install at `root`, with the game in `library` (which `libraryfolders.vdf` names unless it is the root).
+    fn steam(root: &Path, library: &Path) {
+        std::fs::create_dir_all(root.join("steamapps")).unwrap();
+        std::fs::create_dir_all(library.join("steamapps")).unwrap();
+        std::fs::write(
+            root.join("steamapps/libraryfolders.vdf"),
+            format!(
+                "\"libraryfolders\"\n{{\n\t\"0\"\n\t{{\n\t\t\"path\"\t\t\"{}\"\n\t}}\n\t\"1\"\n\t{{\n\t\t\"path\"\t\t\"{}\"\n\t}}\n}}\n",
+                root.display(),
+                library.display()
+            ),
+        )
+        .unwrap();
+        std::fs::write(library.join(format!("steamapps/appmanifest_{WH3}.acf")), "\"AppState\" {}").unwrap();
+    }
+
+    fn found(home: &Path) -> SteamAppLocation {
+        find_steam_app_location(WH3, None, "linux", home).expect("the game is found")
+    }
+
+    #[test]
+    fn native_flatpak_and_snap_installs_with_the_game_in_a_second_library() {
+        for (tag, install) in [
+            ("native", ".local/share/Steam"),
+            ("flatpak", ".var/app/com.valvesoftware.Steam/.local/share/Steam"),
+            ("snap", "snap/steam/common/.local/share/Steam"),
+        ] {
+            let home = home(tag);
+            // Accents, a space and a quote-like character in the library's name.
+            let library = home.join("Spiele Bibliothek é'");
+            steam(&home.join(install), &library);
+            let location = found(&home);
+            assert_eq!(Path::new(&location.steam_install_path), home.join(install), "{tag}");
+            assert_eq!(Path::new(&location.steam_apps_folder), library.join("steamapps"), "{tag}");
+            std::fs::remove_dir_all(home).unwrap();
+        }
+    }
+
+    #[test]
+    fn the_usual_link_to_the_install_and_libraries_that_differ_only_in_case() {
+        let home = home("link");
+        let install = home.join(".local/share/Steam");
+        let library = home.join("Games");
+        // Only one of the two folders holds the game.
+        std::fs::create_dir_all(home.join("games/steamapps")).unwrap();
+        steam(&install, &library);
+        std::fs::create_dir_all(home.join(".steam")).unwrap();
+        symlink(&install, home.join(".steam/steam")).unwrap();
+        let location = found(&home);
+        assert_eq!(Path::new(&location.steam_install_path), home.join(".steam/steam"));
+        assert_eq!(Path::new(&location.steam_apps_folder), library.join("steamapps"));
+        std::fs::remove_dir_all(home).unwrap();
+    }
+
+    #[test]
+    fn saves_are_in_the_compatdata_of_the_games_library() {
+        let home = home("saves");
+        let library = home.join("Games");
+        steam(&home.join(".local/share/Steam"), &library);
+        let apps = found(&home).steam_apps_folder;
+        let folder = super::super::saves::saves_folder_in_for_test("wh3", Path::new("unused"), Some(&home), Some(&apps));
+        assert_eq!(
+            folder,
+            library.join(
+                "steamapps/compatdata/1142710/pfx/drive_c/users/steamuser/AppData/Roaming/The Creative Assembly/Warhammer3/save_games"
+            )
+        );
+        std::fs::remove_dir_all(home).unwrap();
+    }
+}

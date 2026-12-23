@@ -1428,13 +1428,16 @@ pub async fn app_request_open_viewer(
     .title(&title)
     .data_directory(crate::user_data::webview_data_dir(&user_data.0))
     .inner_size(1280.0, 900.0)
-    .decorations(!cfg!(windows))
+    .decorations(cfg!(target_os = "macos"))
+    .visible(!cfg!(target_os = "linux"))
     .initialization_script(crate::asset_base_script());
     let window = match crate::browser_args() {
         Some(args) => window.additional_browser_args(args),
         None => window,
     };
     let window = window.build().map_err(|error| error.to_string())?;
+    #[cfg(target_os = "linux")]
+    window.show().map_err(|error| error.to_string())?;
     let _ = window.emit_to(window.label(), "openModInViewer", path);
     Ok(())
 }
@@ -1641,6 +1644,13 @@ pub async fn app_game_log_close(
 #[specta::specta]
 pub fn app_control_ready(backend: Backends<'_>) {
     backend.app().app_control_ready(crate::MAIN_PAGE_SOURCE);
+}
+
+/// The main page has its first state (`sendMainPageReady`), with or without a game folder. Only Linux acts on it: the
+/// launcher takes the start for good, and a later web process death reloads the window.
+#[tauri::command]
+#[specta::specta]
+pub fn app_main_page_ready() {
     #[cfg(target_os = "linux")]
     crate::linux::main_page_ready();
 }
@@ -2188,7 +2198,8 @@ fn tree_window(
         .title(title)
         .data_directory(crate::user_data::webview_data_dir(user_data))
         .inner_size(1280.0, 900.0)
-        .decorations(!cfg!(windows))
+        .decorations(cfg!(target_os = "macos"))
+        .visible(!cfg!(target_os = "linux"))
         // The skill and technology trees drag their nodes with HTML5 drag and drop.
         .disable_drag_drop_handler()
         .initialization_script(crate::asset_base_script())
@@ -2213,7 +2224,12 @@ fn tree_window(
     if let Some(icon) = app.default_window_icon() {
         window = window.icon(icon.clone()).map_err(|error| error.to_string())?;
     }
-    window.build().map(|_| ()).map_err(|error| error.to_string())
+    let window = window.build().map_err(|error| error.to_string())?;
+    #[cfg(target_os = "linux")]
+    window.show().map_err(|error| error.to_string())?;
+    #[cfg(not(target_os = "linux"))]
+    let _ = window;
+    Ok(())
 }
 
 /// `skillsAreReady` and `techTreesAreReady`: the calling window listens.
