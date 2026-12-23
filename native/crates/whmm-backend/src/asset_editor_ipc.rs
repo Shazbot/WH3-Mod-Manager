@@ -308,6 +308,10 @@ where
 /// `openInAssetEditor`'s work: the editor opens `fileName` of the pack that holds it, in a new or the existing tab.
 #[specta::specta]
 pub async fn asset_editor_open(ctx: CommandContext, args: AssetEditorOpenArgs) -> Result<AssetEditorOpenResult, CommandError> {
+    // AssetEditor is a Windows program: nothing is resolved or contacted elsewhere.
+    if !cfg!(windows) {
+        return Ok(failure(ctx.backend().app().windows_only_text()));
+    }
     let resolve_ctx = ctx.clone();
     Ok(run(
         args,

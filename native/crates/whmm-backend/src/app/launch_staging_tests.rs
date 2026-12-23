@@ -686,7 +686,7 @@ mod optimizer {
             ..env_of(&fixture)
         };
         // Neither the environment nor the repository has a host in the test: the explicit path is the only candidate.
-        if crate::app::launch_resources::asset_host(env.asset_host.as_deref(), "").is_some() {
+        if crate::app::launch_resources::asset_host(env.asset_host.as_deref(), "", false).is_some() {
             return;
         }
         let result = launch_optimized(&fixture, env, json!({}), false).await;

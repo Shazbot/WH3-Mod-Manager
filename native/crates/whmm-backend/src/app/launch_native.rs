@@ -101,10 +101,10 @@ fn helper_candidates(launch: &Launch<'_>) -> (String, Option<String>) {
         .unwrap_or(&packaged[0])
         .to_string_lossy()
         .into_owned();
-    let development = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../tools/nativePatchHelper")
-        .join(HELPER_FILE);
-    (resource, Some(development.to_string_lossy().into_owned()))
+    let is_packaged = launch.state.facts().is_some_and(|facts| facts.is_packaged);
+    let development = super::super::launch_resources::development_root(is_packaged)
+        .map(|root| root.join("tools").join("nativePatchHelper").join(HELPER_FILE));
+    (resource, development.map(|path| path.to_string_lossy().into_owned()))
 }
 
 pub(super) async fn launch_wh3(launch: &mut Launch<'_>, input: &NativeInput<'_>) -> NativeResult {

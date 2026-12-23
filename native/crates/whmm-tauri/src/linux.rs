@@ -36,6 +36,11 @@ extern "C" {
     fn gtk_widget_destroy(widget: *mut c_void);
 }
 
+#[link(name = "glib-2.0")]
+extern "C" {
+    fn g_unix_signal_add(signum: c_int, handler: unsafe extern "C" fn(*mut c_void) -> c_int, data: *mut c_void) -> u32;
+}
+
 extern "C" {
     fn dup3(old: c_int, new: c_int, flags: c_int) -> c_int;
 }
@@ -131,6 +136,21 @@ fn web_process_gone(view: &WebView, reason: WebProcessTerminationReason, label: 
              the application. Restart it with 'wh3mm --safe-graphics' if this keeps happening.",
         ),
     }
+}
+
+/// SIGTERM ends the app the way quitting does (`ExitRequested`, then `Exit`, where the window state is saved). The
+/// handler stays, so a second SIGTERM during a slow quit does not cut it off.
+pub(crate) fn quit_on_sigterm(app: tauri::AppHandle) {
+    const SIGTERM: c_int = 15;
+    /// Runs on the main loop, not in the signal handler. 1: the handler stays.
+    unsafe extern "C" fn quit(app: *mut c_void) -> c_int {
+        // SAFETY: the pointer is the box leaked below, which lives as long as the process.
+        unsafe { (*app.cast::<tauri::AppHandle>()).exit(0) };
+        1
+    }
+    let app = Box::into_raw(Box::new(app));
+    // SAFETY: `quit` matches `GSourceFunc`, and its data is never freed.
+    unsafe { g_unix_signal_add(SIGTERM, quit, app.cast()) };
 }
 
 /// Watches the web process of every window. Staged edits live in Rust, so a reloaded window still has them.

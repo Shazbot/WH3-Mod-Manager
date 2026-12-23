@@ -2327,6 +2327,7 @@
   "visualCheckCategoryLods": "LOD'lar",
   "visualCheckCategoryAudit": "Kapsamı kontrol edin",
   "automaticWorkshopStagingOptimizeFailed": "{{mod}} optimize edilemedi; optimize edilmeden kopyalandı. {{error}}",
+  "windowsOnlyFeature": "Bu özellik yalnızca Windows'ta kullanılabilir.",
   "automaticWorkshopStagingOptimizeUnavailable": "Mod iyileştirici kullanılamıyor; modlar optimizasyon yapılmadan kopyalanır.",
   "modListWidth": "Mod Listesi Genişliği",
   "modListWidthDefault": "Varsayılan (1600 piksel)",

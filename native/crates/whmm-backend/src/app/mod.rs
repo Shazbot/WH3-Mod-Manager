@@ -128,6 +128,12 @@ fn invalid(message: impl Into<String>) -> CommandError {
 }
 
 impl AppApi<'_> {
+    /// Quitting: a Steam sidecar that is still running after `grace` is killed, unless it publishes to the Workshop.
+    pub async fn end_sidecars(&self, grace: std::time::Duration) {
+        let sidecars = state(self.backend).sidecars.clone();
+        sidecars.end(grace).await;
+    }
+
     /// Configure the trusted Steam worker during shell startup.
     pub fn configure_steam_sidecar(&self, executable: std::path::PathBuf) {
         let _ = state(self.backend).steam_sidecar.set(executable);

@@ -237,6 +237,8 @@ const failureText = (
   localized: Record<string, string>,
 ): string => {
   switch (state.code) {
+    case "WINDOWS_ONLY":
+      return localized.windowsOnlyFeature || "This feature is available only on Windows.";
     case "HOST_MISSING":
       return (
         localized.visualCheckHostMissing ||

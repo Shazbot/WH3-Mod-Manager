@@ -1,3 +1,4 @@
+import * as nodePath from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { StageReply } from "../src/backend/bindings";
 
@@ -107,7 +108,8 @@ describe("native Workshop staging adapter", () => {
     canceled.abort();
     await expect(stageWorkshopMods(options({ signal: canceled.signal }))).rejects.toMatchObject({
       code: "CANCELED",
-      destinationPath: "C:\\game\\whmm_copied_mods",
+      // Built as the adapter builds it: the separator is the platform's.
+      destinationPath: nodePath.join("C:\\game", "whmm_copied_mods"),
     });
     expect(fake.run).toHaveBeenCalledOnce();
   });

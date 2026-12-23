@@ -2327,6 +2327,7 @@
   "visualCheckCategoryLods": "LOD",
   "visualCheckCategoryAudit": "Consultar cobertura",
   "automaticWorkshopStagingOptimizeFailed": "No se pudo optimizar {{mod}}; fue copiado sin optimizar. {{error}}",
+  "windowsOnlyFeature": "Esta función solo está disponible en Windows.",
   "automaticWorkshopStagingOptimizeUnavailable": "El optimizador de mods no está disponible; Los mods se copian sin optimización.",
   "modListWidth": "Ancho de la lista de modificaciones",
   "modListWidthDefault": "Predeterminado (1600 px)",

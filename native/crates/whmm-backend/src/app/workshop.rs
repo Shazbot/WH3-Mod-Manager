@@ -88,6 +88,11 @@ fn request_failed_items(ids: &[String], error: Option<&str>) -> Vec<Value> {
         .collect()
 }
 
+/// Whether these sidecar arguments (`<app id> <command> ...`) create or update a Workshop item.
+fn publishes(args: &[String]) -> bool {
+    matches!(args.get(1).map(String::as_str), Some("upload" | "update"))
+}
+
 impl AppState {
     pub(crate) fn steam_available(&self) -> bool {
         self.steam_sidecar.get().is_some()
@@ -108,7 +113,8 @@ impl AppState {
         self.workshop_toast("warning", vec![message]);
     }
 
-    /// Runs the sidecar for `game` and hands each message to `on_message`; `cancel` resolving kills it.
+    /// Runs the sidecar for `game` and hands each message to `on_message`; `cancel` resolving kills it. Quitting ends one
+    /// that hangs, but never one that publishes to the Workshop: a long upload looks the same as a hang.
     pub(super) async fn steam_stream(
         &self,
         game: &str,
@@ -122,19 +128,18 @@ impl AppState {
         let mut full = vec![games::game(game).map_or("", |info| info.steam_id).to_owned()];
         full.extend(args);
         let command = steam_worker::sidecar_command(executable, &full);
-        steam_worker::run_process(
-            command,
-            executable,
-            |line| match line {
-                SidecarLine::Message(raw) => match serde_json::from_str::<Value>(&raw) {
-                    Ok(message) => on_message(message),
-                    Err(error) => log::warn!("Steam worker sent unreadable data: {error}"),
-                },
-                SidecarLine::Invalid { error, .. } => log::warn!("Steam worker protocol error: {error}"),
+        let on_line = |line| match line {
+            SidecarLine::Message(raw) => match serde_json::from_str::<Value>(&raw) {
+                Ok(message) => on_message(message),
+                Err(error) => log::warn!("Steam worker sent unreadable data: {error}"),
             },
-            cancel,
-        )
-        .await
+            SidecarLine::Invalid { error, .. } => log::warn!("Steam worker protocol error: {error}"),
+        };
+        if publishes(&full) {
+            steam_worker::run_process(command, executable, on_line, cancel).await
+        } else {
+            self.sidecars.run(command, executable, on_line, cancel).await
+        }
     }
 
     /// A request nobody waits for (Electron forks and forgets it).
@@ -277,6 +282,7 @@ impl AppState {
             let stop = Arc::new(Notify::new());
             waits.insert(game.to_owned(), DownloadWait { content_folder: content.clone(), ids: set.clone(), stop: stop.clone() });
             let state = self.clone();
+            let sidecars = self.sidecars.clone();
             let key = game.to_owned();
             tokio::spawn(async move {
                 let finished_set = set.clone();
@@ -287,7 +293,7 @@ impl AppState {
                     app_id,
                     DOWNLOAD_WAIT_INTERVAL,
                     backend,
-                    steam_worker::real_runner(executable),
+                    steam_worker::real_runner(executable, sidecars),
                     move |_ready, pending| {
                         if !pending.is_empty() {
                             return;
@@ -698,6 +704,7 @@ case "$2" in
     esac ;;
   upload) printf '%s\n' '{"msg":{"type":"success","workshopId":"555","needsToAcceptAgreement":true}}' ;;
   update)
+    if [ "$3" = 888 ]; then sleep 1; fi
     ls "$4" > "$(dirname "$0")/uploaded.log"
     printf '%s\n' '{"msg":{"type":"progress","progress":1,"total":4}}'
     printf '%s\n' '{"msg":{"type":"success","needsToAcceptAgreement":false}}' ;;
@@ -847,6 +854,23 @@ esac
             tags: vec!["mod".into(), "units".into()],
             workshop_id: workshop_id.map(str::to_owned),
         }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn quitting_ends_a_hung_check_but_not_a_workshop_update() {
+        let f = Fixture::new("workshop-quit");
+        let run = |command: &str, id: &str| {
+            let args = vec![command.to_owned(), id.to_owned(), f.dir.to_string_lossy().into_owned()];
+            f.state.steam_stream("wh3", args, |_| {}, std::future::pending::<()>())
+        };
+        let quit = async {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            f.state.sidecars.end(Duration::from_millis(100)).await;
+        };
+        let (check, update, ()) = tokio::join!(run("checkState", "777"), run("update", "888"), quit);
+        assert_eq!(check.unwrap_err().code, "CANCELLED");
+        assert_eq!(update.unwrap().code, Some(0));
+        std::fs::remove_dir_all(&f.dir).unwrap();
     }
 
     #[tokio::test]

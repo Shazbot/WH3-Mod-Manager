@@ -17,6 +17,22 @@ Features not present in the CA launcher:
 
 ![App image](https://i.imgur.com/tRpqhWN.png)
 
+## Linux (experimental)
+
+The Linux version is a self-contained x86-64 folder. It needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12,
+Fedora 36, SteamOS 3.5 or newer) and a graphical session. It has been developed and tested under WSL only, so treat it
+as experimental and keep a backup of your saves and mod lists.
+
+1. Download `wh3mm-linux-x64-<version>.zip` from the release.
+2. Unpack it into a new folder of its own, for example `unzip wh3mm-linux-x64-<version>.zip -d ~/wh3mm`.
+3. Start `~/wh3mm/wh3mm`. If your unpacking tool dropped the permissions, run `chmod +x wh3mm wh3mm-app whmm-cli node resources/whmm-steam lib/webkit2gtk-4.1/WebKit*Process` in that folder.
+
+- **Blank or broken window:** start `./wh3mm --safe-graphics` (or `--system-webkit` to use the system's WebKitGTK).
+- **After an interrupted update:** `./wh3mm --repair-update` restores the previous version.
+- **Only on Windows:** 3D previews, the Unit Painter, the mod optimizer, "Check visual assets" and opening files in AssetEditor. Each says so.
+- Native Steam, Flatpak Steam and Snap Steam are supported for starting the game, with protontricks as a fallback.
+- `./whmm-cli --help` lists the [headless pack tools](docs/HEADLESS.md).
+
 ## Run in development
 
 ```bash
@@ -29,11 +45,12 @@ yarn start
 yarn make
 ```
 
+`yarn package:tauri` builds the Tauri package of the system it runs on (see [docs/NATIVE.md](docs/NATIVE.md)).
+
 For the Node-only pack CLI and MCP server, see [Headless pack tools](docs/HEADLESS.md).
 
-On Linux, build from an x86-64 desktop with Steam installed. Steam should be running when the manager
-uses Workshop features. Native Steam, Flatpak Steam, and Snap Steam are supported for game launching;
-Protontricks is an optional fallback. The Linux build currently does not include an ARM64 Steamworks addon.
+On Linux, build from an x86-64 desktop. Steam should be running when the manager uses Workshop features.
+The Linux build currently does not include an ARM64 Steamworks addon.
 Source builds also need rustup, which installs the toolchain pinned in `native/rust-toolchain.toml`. For a checkout on a Windows drive, use native Windows Node, Yarn, and Cargo from PowerShell or Windows Terminal. `yarn start` builds the development addon if it is missing. After editing Rust, stop Electron, run `yarn build:native:dev`, and restart it. Use `yarn build:native` for the release addon.
 
 I build with yarn 1.22.22 and node v20.18.1. You can try using `yarn install --frozen-lockfile --ignore-engines` if you end up with dependency errors.

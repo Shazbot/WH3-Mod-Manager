@@ -83,6 +83,8 @@ pub(super) fn spawn_helper(context: &UpdateContext, temp_dir: &Path) -> std::io:
         .stdin(Stdio::null())
         .stdout(log.try_clone()?)
         .stderr(log);
+    #[cfg(test)]
+    command.envs(context.helper_env.iter().map(|(name, value)| (name, value)));
     command.spawn()
 }
 

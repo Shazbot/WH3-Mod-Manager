@@ -90,7 +90,7 @@ pub(crate) fn is_release_build() -> bool {
 }
 
 /// The folder with the bundled `schema_<game>.json.zst` files: `WHMM_SCHEMA_DIR`, else `<exe>/schema`, else the nearest
-/// `schema/` above the executable that has them (a dev run from `native/target`). Packaging the folder is T10.
+/// `schema/` above the executable that has them (development only: a dev run from `native/target`).
 pub(crate) fn schema_dir() -> String {
     if let Some(dir) = std::env::var_os("WHMM_SCHEMA_DIR").filter(|dir| !dir.is_empty()) {
         return std::path::PathBuf::from(dir).to_string_lossy().into_owned();
@@ -100,7 +100,8 @@ pub(crate) fn schema_dir() -> String {
         .and_then(|exe| exe.parent().map(std::path::Path::to_path_buf))
         .unwrap_or_default();
     let beside = exe_dir.join("schema");
-    if beside.is_dir() {
+    // A packaged app looks only inside its own folder.
+    if beside.is_dir() || !tauri::is_dev() {
         return beside.to_string_lossy().into_owned();
     }
     exe_dir
@@ -397,6 +398,13 @@ async fn asset_response(
     response.unwrap_or_else(|_| tauri::http::Response::new(Vec::new()))
 }
 
+/// GTK takes Wayland when a compositor is named and `GDK_BACKEND` does not ask for X11 first.
+#[cfg(any(target_os = "linux", test))]
+fn is_wayland_session(display: Option<&std::ffi::OsStr>, gdk_backend: Option<&std::ffi::OsStr>) -> bool {
+    display.is_some_and(|display| !display.is_empty())
+        && !gdk_backend.is_some_and(|backend| backend.to_string_lossy().starts_with("x11"))
+}
+
 /// The windows whose size, position and maximized state are kept (there is one of each).
 fn remembers_window_state(label: &str) -> bool {
     [MAIN_WINDOW, commands::VIEWER_WINDOW, commands::SKILLS_WINDOW, commands::TECH_TREES_WINDOW].contains(&label)
@@ -419,12 +427,18 @@ pub fn run() {
         }
     }
     let builder = specta_builder();
+    let state_flags = tauri_plugin_window_state::StateFlags::all()
+        - tauri_plugin_window_state::StateFlags::DECORATIONS;
+    // Wayland does not tell a window where it is (always 0,0), so the saved position of another session is kept.
+    #[cfg(target_os = "linux")]
+    let state_flags = if is_wayland_session(std::env::var_os("WAYLAND_DISPLAY").as_deref(), std::env::var_os("GDK_BACKEND").as_deref()) {
+        state_flags - tauri_plugin_window_state::StateFlags::POSITION
+    } else {
+        state_flags
+    };
     let mut window_state = tauri_plugin_window_state::Builder::default()
         .with_filter(remembers_window_state)
-        .with_state_flags(
-            tauri_plugin_window_state::StateFlags::all()
-                - tauri_plugin_window_state::StateFlags::DECORATIONS,
-        );
+        .with_state_flags(state_flags);
     if std::env::var_os("WHMM_USER_DATA").is_some() {
         let path = user_data::resolve_current(tauri::is_dev()).join(".window-state.json");
         window_state = window_state.with_filename(path.to_string_lossy());
@@ -480,6 +494,9 @@ pub fn run() {
             }
         })
         .setup(move |app| {
+            // SIGTERM (session end, `kill`) quits like closing the window, so the window state and config are saved.
+            #[cfg(target_os = "linux")]
+            linux::quit_on_sigterm(app.handle().clone());
             builder.mount_events(app);
             let smoke = commands::manage(app.handle());
             let user_data = user_data::resolve_current(tauri::is_dev());
@@ -655,6 +672,9 @@ pub fn run() {
                         if let Some(backend) = backend {
                             asset_host::stop_for_exit(&backend).await;
                             backend.cancel_launch_and_wait(std::time::Duration::from_secs(5)).await;
+                            // A hung Steam sidecar would outlive the app.
+                            #[cfg(target_os = "linux")]
+                            backend.app().end_sidecars(std::time::Duration::from_secs(3)).await;
                             // A config write still queued would be lost with the process (an update restarts the app).
                             let flushed = tauri::async_runtime::spawn_blocking(move || backend.app().flush_config_writes());
                             let _ = tokio::time::timeout(std::time::Duration::from_secs(5), flushed).await;
@@ -768,6 +788,18 @@ mod tests {
             assert_eq!(read(other), FileRead::Whole(b"0123456789".to_vec()), "{other:?}");
         }
         std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn a_wayland_session_is_recognised() {
+        let is = |display: Option<&str>, backend: Option<&str>| {
+            super::is_wayland_session(display.map(std::ffi::OsStr::new), backend.map(std::ffi::OsStr::new))
+        };
+        assert!(is(Some("wayland-0"), None));
+        assert!(is(Some("wayland-0"), Some("wayland,x11")));
+        assert!(!is(Some("wayland-0"), Some("x11")));
+        assert!(!is(Some(""), None));
+        assert!(!is(None, None));
     }
 
     /// The commands that change mod files are for the main window only.

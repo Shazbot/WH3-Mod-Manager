@@ -1,4 +1,10 @@
-export type VisualCheckFailureCode = "HOST_MISSING" | "HOST_TOO_OLD" | "INDEX_FAILED" | "HOST_FAILED";
+export type VisualCheckFailureCode =
+  | "HOST_MISSING"
+  | "HOST_TOO_OLD"
+  | "INDEX_FAILED"
+  | "HOST_FAILED"
+  /** The host is a Windows program; reported on the other systems. */
+  | "WINDOWS_ONLY";
 
 export interface VisualCheckMod {
   name: string;

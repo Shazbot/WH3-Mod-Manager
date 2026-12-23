@@ -275,6 +275,14 @@ impl AppApi<'_> {
         }
     }
 
+    /// What every feature that needs a Windows program says on the other systems, in the app's language.
+    pub(crate) fn windows_only_text(&self) -> String {
+        let language = self.state().read(|inner| {
+            inner.fields.get("currentLanguage").and_then(Json::as_str).unwrap_or("en").to_owned()
+        });
+        super::launch_i18n::translate(&language, "windowsOnlyFeature", None, &[])
+    }
+
     pub async fn asset_host_start(&self, ordinal: u32) -> Result<AssetHostManagerResult, CommandError> {
         let executable = self
             .state()
@@ -282,7 +290,10 @@ impl AppApi<'_> {
             .ok_or_else(|| "The app state is not initialised".to_string())
             .and_then(|facts| {
                 let configured = std::env::var("WH3_ASSET_HOST_PATH").ok();
-                resolve_executable(&facts, configured, &super::launch_resources::repository_root())
+                // Without a host (the Windows package's program) the other systems get the one "Windows only" text.
+                let repository = super::launch_resources::development_root(facts.is_packaged).unwrap_or_default();
+                resolve_executable(&facts, configured, &repository)
+                    .map_err(|error| if cfg!(windows) { error } else { self.windows_only_text() })
             });
         let output_root = self.state().facts().map(|facts| node_join(&[&facts.user_data_dir, MODEL_PREVIEW_DIR]));
         Ok(self

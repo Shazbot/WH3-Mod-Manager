@@ -310,6 +310,13 @@ pub async fn workshop_visual_check_run(
     args: WorkshopVisualCheckRunArgs,
 ) -> Result<WorkshopVisualCheckResult, CommandError> {
     let args = resolve_app_context(&ctx, args);
+    // WH3AssetHost is a Windows program.
+    if !cfg!(windows) && !path(&args.host_exe_units)?.is_file() {
+        return Ok(WorkshopVisualCheckResult::Failed {
+            code: "WINDOWS_ONLY".into(),
+            message: ctx.backend().app().windows_only_text(),
+        });
+    }
     run_visual_check(&ctx, &args, &ProcessHostRunner, None, current_time_ms).await
 }
 
@@ -412,7 +419,7 @@ fn resolve_app_context(ctx: &CommandContext, mut args: WorkshopVisualCheckRunArg
     }
     args.game = game.clone();
     args.user_data_units = user_data.encode_utf16().collect();
-    if let Some(host) = crate::app::launch_resources::asset_host(None, exe_dir) {
+    if let Some(host) = crate::app::launch_resources::asset_host(None, exe_dir, facts.as_ref().is_some_and(|facts| facts.is_packaged)) {
         args.host_exe_units = host.to_string_lossy().encode_utf16().collect();
     }
     if let Some(facts) = facts.as_ref() {

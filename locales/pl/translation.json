@@ -2327,6 +2327,7 @@
   "visualCheckCategoryLods": "LOD",
   "visualCheckCategoryAudit": "Sprawdź zasięg",
   "automaticWorkshopStagingOptimizeFailed": "Nie można zoptymalizować {{mod}}; został skopiowany niezoptymalizowany. {{error}}",
+  "windowsOnlyFeature": "Ta funkcja jest dostępna tylko w systemie Windows.",
   "automaticWorkshopStagingOptimizeUnavailable": "Optymalizator modów jest niedostępny; mody są kopiowane bez optymalizacji.",
   "modListWidth": "Szerokość listy modów",
   "modListWidthDefault": "Domyślny (1600 pikseli)",

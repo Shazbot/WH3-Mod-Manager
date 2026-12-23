@@ -281,6 +281,59 @@ pub(crate) async fn run_process(
     }
 }
 
+/// The sidecars this app has running, so that quitting can end one that hangs. Each is ended through its own child
+/// handle, never by name.
+#[derive(Clone, Default)]
+pub(crate) struct Sidecars {
+    /// The grace period, once the app is quitting.
+    ending: Arc<tokio::sync::watch::Sender<Option<Duration>>>,
+    running: Arc<tokio::sync::watch::Sender<usize>>,
+}
+
+struct Running(Arc<tokio::sync::watch::Sender<usize>>);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.0.send_modify(|count| *count -= 1);
+    }
+}
+
+impl Sidecars {
+    /// [`run_process`], with the child also killed when it outlives the grace period of [`Sidecars::end`].
+    pub(crate) async fn run(
+        &self,
+        command: ProcessCommand,
+        executable: &Path,
+        on_line: impl FnMut(SidecarLine),
+        cancel: impl Future<Output = ()>,
+    ) -> Result<SteamWorkerExit, CommandError> {
+        self.running.send_modify(|count| *count += 1);
+        let _running = Running(self.running.clone());
+        let mut ending = self.ending.subscribe();
+        let overdue = async move {
+            let grace = ending.wait_for(Option::is_some).await.ok().and_then(|grace| *grace);
+            match grace {
+                Some(grace) => tokio::time::sleep(grace).await,
+                None => std::future::pending().await,
+            }
+        };
+        let stop = async {
+            tokio::select! {
+                () = cancel => {}
+                () = overdue => {}
+            }
+        };
+        run_process(command, executable, on_line, stop).await
+    }
+
+    /// The app is quitting: running sidecars get `grace` to finish, then they are killed. Returns when none is left.
+    pub(crate) async fn end(&self, grace: Duration) {
+        self.ending.send_replace(Some(grace));
+        let mut running = self.running.subscribe();
+        let _ = tokio::time::timeout(grace + Duration::from_secs(1), running.wait_for(|count| *count == 0)).await;
+    }
+}
+
 /// The path must be absolute and name the sidecar, so this main-only command never runs another program.
 pub(crate) fn sidecar_path(units: &[u16]) -> Result<PathBuf, CommandError> {
     let path = path_from_units(units)
@@ -328,7 +381,8 @@ pub async fn steam_worker_run(
     let executable = sidecar_path(&args.executable_units)?;
     let command = sidecar_command(&executable, &args.args);
     let emit_ctx = ctx.clone();
-    run_process(
+    let sidecars = ctx.backend().shared.app.sidecars.clone();
+    sidecars.run(
         command,
         &executable,
         move |line| match line {
@@ -418,13 +472,12 @@ pub(crate) type DownloadFuture = Pin<Box<dyn Future<Output = ()> + Send>>;
 /// Runs one `download` sidecar for the given argument list; dropping the future kills it.
 pub(crate) type DownloadRunner = Arc<dyn Fn(Vec<String>) -> DownloadFuture + Send + Sync>;
 
-pub(crate) fn real_runner(executable: PathBuf) -> DownloadRunner {
+pub(crate) fn real_runner(executable: PathBuf, sidecars: Sidecars) -> DownloadRunner {
     Arc::new(move |args: Vec<String>| {
-        let executable = executable.clone();
+        let (executable, sidecars) = (executable.clone(), sidecars.clone());
         Box::pin(async move {
             let command = sidecar_command(&executable, &args);
-            let result =
-                run_process(command, &executable, |_| {}, std::future::pending::<()>()).await;
+            let result = sidecars.run(command, &executable, |_| {}, std::future::pending::<()>()).await;
             match result {
                 Ok(SteamWorkerExit { code: Some(0), .. }) => {}
                 Ok(exit) => log::warn!("Steam download worker exited unexpectedly ({exit:?})"),
@@ -532,7 +585,7 @@ pub async fn steam_download_wait_start(
         args.app_id,
         Duration::from_millis(u64::from(args.interval_ms.max(100))),
         backend.clone(),
-        real_runner(executable),
+        real_runner(executable, ctx.backend().shared.app.sidecars.clone()),
         move |ready_ids, pending_ids| {
             emit_ctx.emit(&SteamDownloadWaitUpdate {
                 request_id: update_id.clone(),

@@ -367,7 +367,7 @@ pub async fn workshop_optimizer_background_context(
             dependency_packs: mod_.dependency_packs,
         })
         .collect();
-    if let Some(host) = crate::app::launch_resources::asset_host(None, exe_dir) {
+    if let Some(host) = crate::app::launch_resources::asset_host(None, exe_dir, facts.as_ref().is_some_and(|facts| facts.is_packaged)) {
         open_args.host_exe_units = host.to_string_lossy().encode_utf16().collect();
     }
     if let Some(schema_dir) = facts.as_ref().map(|facts| &facts.schema_dir) {

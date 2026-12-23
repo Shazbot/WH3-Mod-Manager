@@ -534,3 +534,27 @@ async fn sidecar_keeps_stderr_when_the_parent_marks_it_close_on_exec() {
         "{lines:?}"
     );
 }
+
+/// Quitting: a sidecar that hangs is ended after the grace period, and the wait returns once it is gone.
+#[cfg(unix)]
+#[tokio::test]
+async fn quitting_ends_a_hung_sidecar_after_the_grace_period() {
+    let sidecars = Sidecars::default();
+    let exe = PathBuf::from("/bin/sleep");
+    let command = sidecar_command(&exe, &["30".to_string()]);
+    let started = std::time::Instant::now();
+    let run = sidecars.run(command, &exe, |_| {}, std::future::pending::<()>());
+    let quit = async {
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        sidecars.end(Duration::from_millis(300)).await;
+        started.elapsed()
+    };
+    let (result, quit_after) = tokio::join!(run, quit);
+    assert_eq!(result.unwrap_err().code, "CANCELLED");
+    assert!(quit_after >= Duration::from_millis(400), "{quit_after:?}");
+    assert!(quit_after < Duration::from_secs(10), "{quit_after:?}");
+    // With nothing running there is nothing to wait for.
+    let idle = std::time::Instant::now();
+    sidecars.end(Duration::from_secs(5)).await;
+    assert!(idle.elapsed() < Duration::from_secs(1));
+}

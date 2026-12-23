@@ -57,6 +57,9 @@ pub(crate) struct UpdateContext {
     pub(crate) process_wait_seconds: u32,
     pub(crate) retry_seconds: u32,
     pub(crate) show_window: bool,
+    /// The environment of the helper in tests, so that it and the app it restarts stay out of the user's folders.
+    #[cfg(all(test, target_os = "linux"))]
+    pub(crate) helper_env: Vec<(&'static str, PathBuf)>,
 }
 
 impl UpdateContext {
@@ -87,6 +90,8 @@ impl UpdateContext {
             process_wait_seconds: 30,
             retry_seconds: 15,
             show_window: true,
+            #[cfg(all(test, target_os = "linux"))]
+            helper_env: Vec::new(),
         }
     }
 

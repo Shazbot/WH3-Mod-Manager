@@ -17,6 +17,7 @@ const KEYS: &[&str] = &[
     "automaticWorkshopStagingInsufficientSpace",
     "automaticWorkshopStagingOptimizeFailed",
     "automaticWorkshopStagingOptimizeUnavailable",
+    "windowsOnlyFeature",
     "automaticWorkshopStagingSymlinkUnavailable",
     "automaticWorkshopStagingWarning",
     "compressModsOnUploadFailed",

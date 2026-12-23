@@ -1028,11 +1028,18 @@ pub(super) async fn stage_mods(
     // The optimizer needs WH3AssetHost; without it the launch says so and goes on with plain copies.
     let host = if optimize {
         let exe_dir = state.facts().map(|facts| facts.exe_dir).unwrap_or_default();
-        let found =
-            super::super::launch_resources::asset_host(launch.env.asset_host.as_deref(), &exe_dir);
+        let is_packaged = state.facts().is_some_and(|facts| facts.is_packaged);
+        // WH3AssetHost is a Windows program: elsewhere only a path given by the shell is looked at.
+        let explicit = launch.env.asset_host.as_deref();
+        let found = (cfg!(windows) || explicit.is_some())
+            .then(|| super::super::launch_resources::asset_host(explicit, &exe_dir, is_packaged))
+            .flatten();
         if found.is_none() {
-            let message =
+            let mut message =
                 launch.translate("automaticWorkshopStagingOptimizeUnavailable", None, &[]);
+            if !cfg!(windows) {
+                message = format!("{message} {}", launch.translate("windowsOnlyFeature", None, &[]));
+            }
             launch.toast("warning", &message);
         }
         found
@@ -1119,9 +1126,11 @@ pub(super) async fn stage_mods(
         .map(|item| json!({ "name": text_of(item, "name"), "path": text_of(item, "path"), "isEnabled": true }))
         .collect();
     let exe_dir = state.facts().map(|facts| facts.exe_dir).unwrap_or_default();
+    let is_packaged = launch.state.facts().is_some_and(|facts| facts.is_packaged);
     let csv = super::super::launch_resources::compression_csv(
         launch.env.compression_csv.as_deref(),
         &exe_dir,
+        is_packaged,
     );
     let (can_symlink, rigid_default) = state.read(|inner| {
         (

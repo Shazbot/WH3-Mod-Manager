@@ -502,7 +502,7 @@ pub(super) fn ensure_lua_socket_dll(user_data: &Path, source: &Path) -> Result<P
 }
 
 /// `luaSocketDllResourcePath`: the packaged copy beside the executable, else the repository's `tools/luaSocket`.
-fn lua_socket_dll_source(env: &LaunchEnv, exe_dir: &str) -> PathBuf {
+fn lua_socket_dll_source(env: &LaunchEnv, exe_dir: &str, is_packaged: bool) -> PathBuf {
     if let Some(path) = &env.lua_socket_dll {
         return path.clone();
     }
@@ -516,9 +516,10 @@ fn lua_socket_dll_source(env: &LaunchEnv, exe_dir: &str) -> PathBuf {
     if let Some(found) = packaged.iter().find(|path| path.exists()) {
         return found.clone();
     }
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../../tools/luaSocket")
-        .join(LUA_SOCKET_DLL)
+    match super::super::launch_resources::development_root(is_packaged) {
+        Some(root) => root.join("tools").join("luaSocket").join(LUA_SOCKET_DLL),
+        None => packaged[0].clone(),
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -791,10 +792,11 @@ async fn option_pack(
     }
     let user_data = launch.user_data();
     let exe_dir = launch.state.facts().map(|f| f.exe_dir).unwrap_or_default();
+    let is_packaged = launch.state.facts().is_some_and(|f| f.is_packaged);
 
     let mut lua_loader: Option<String> = None;
     if option(options, "isLuaSocketEnabled") {
-        let source = lua_socket_dll_source(launch.env, &exe_dir);
+        let source = lua_socket_dll_source(launch.env, &exe_dir, is_packaged);
         let (data, platform) = (user_data.clone(), launch.env.platform);
         let prepared = launch
             .backend

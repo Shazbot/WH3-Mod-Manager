@@ -1,7 +1,8 @@
 name: native
 
-# Builds and tests the Rust addon on Windows and Linux.
-# Packaging (`yarn package` / `yarn make`) is not run here: it needs local MSVC/CMake/asset-host pieces and stays manual.
+# Builds and tests the Rust backend on Windows and Linux, and builds the two Tauri packages. Nothing is released or
+# published: the zips are kept for a few days as workflow artifacts.
+# The Electron packaging (`yarn package` / `yarn make`) is not run here and stays manual.
 
 on:
   push:
@@ -17,6 +18,10 @@ on:
       - "test/steamWorkerProtocol.node.test.ts"
       - "test/fixtures/steamWorker/child.js"
       - "webpack.main.config.js"
+      - "scripts/*tauri*"
+      - "scripts/package-*.cjs"
+      - "scripts/third-party-notices.cjs"
+      - "test/packageTauri.node.test.ts"
       - "package.json"
       - "yarn.lock"
       - ".github/workflows/native.yml"
@@ -33,9 +38,16 @@ on:
       - "test/steamWorkerProtocol.node.test.ts"
       - "test/fixtures/steamWorker/child.js"
       - "webpack.main.config.js"
+      - "scripts/*tauri*"
+      - "scripts/package-*.cjs"
+      - "scripts/third-party-notices.cjs"
+      - "test/packageTauri.node.test.ts"
       - "package.json"
       - "yarn.lock"
       - ".github/workflows/native.yml"
+
+permissions:
+  contents: read
 
 jobs:
   native:
@@ -44,7 +56,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-22.04]
     steps:
       - uses: actions/checkout@v4
 
@@ -104,3 +116,124 @@ jobs:
           test/packCore/dbCodec.native.node.test.ts
           test/compressionAnalysis/nativeCompressPack.node.test.ts
           test/modCompat/nativeXmlCheck.node.test.ts
+          test/packageTauri.node.test.ts
+          test/tauriApi.node.test.ts
+          test/tauriAssetHost.node.test.ts
+          test/tauriListen.node.test.ts
+          test/assetUrls.node.test.ts
+          test/fetchInRanges.node.test.ts
+          test/mainPageReady.node.test.ts
+          test/workshopStagingBackend.node.test.ts
+
+  # The oldest target: the package takes WebKitGTK, GTK and their data from this system.
+  package-linux:
+    name: package (ubuntu-22.04)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.14"
+          cache: yarn
+
+      - name: Install pinned Rust toolchain
+        working-directory: native
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustc --version | grep -q "rustc 1.100" || { echo "pinned toolchain is not active"; exit 1; }
+
+      - name: Install build and package requirements
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev patchelf shared-mime-info adwaita-icon-theme hicolor-icon-theme librsvg2-common unzip xvfb xauth dbus
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
+      - run: yarn install --frozen-lockfile
+
+      - name: Build the Steam sidecar
+        run: yarn build:steam-worker
+
+      # Reads the finished zip back against its manifest and fails on any difference.
+      - name: Build and verify the package
+        run: yarn package:tauri
+
+      # Unpacks the zip and starts the app with an own HOME until its main page reports ready, then ends it.
+      - name: Smoke test
+        timeout-minutes: 5
+        shell: bash
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          unzip -q out/make/zip/linux/x64/wh3mm-linux-x64-*.zip -d "$work/app"
+          mkdir "$work/home"
+          export HOME="$work/home"
+          unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME WHMM_USER_DATA
+          started="$HOME/.config/wh3mm/linux-start.txt"
+          dbus-run-session -- xvfb-run -a bash -c '
+            "$1/wh3mm" &
+            pid=$!
+            for _ in $(seq 1 120); do
+              [ -f "$2" ] && break
+              kill -0 "$pid" 2>/dev/null || break
+              sleep 1
+            done
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" || true
+          ' smoke "$work/app" "$started"
+          if [ ! -f "$started" ]; then
+            cat "$HOME/.config/wh3mm/linux-start.log" || true
+            echo "the main page never reported ready"
+            exit 1
+          fi
+          cat "$started"
+          "$work/app/whmm-cli" --help > /dev/null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wh3mm-linux-x64
+          path: out/make/zip/linux/x64/wh3mm-linux-x64-*.zip
+          retention-days: 5
+          if-no-files-found: error
+
+  # Everything the package needs beside the toolchains is tracked in the repository (asset host, patch helper,
+  # LuaSocket, Steam libraries, schemas); Node.js and the WebView2 bootstrapper are downloaded and checked.
+  package-windows:
+    name: package (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24.14"
+          cache: yarn
+
+      - name: Install pinned Rust toolchain
+        working-directory: native
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustc --version | grep -q "rustc 1.100" || { echo "pinned toolchain is not active"; exit 1; }
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: native
+
+      - run: yarn install --frozen-lockfile
+
+      - name: Build and verify the package
+        run: yarn package:tauri
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wh3mm-win32-x64
+          path: out/make/zip/win32/x64/wh3mm-win32-x64-*.zip
+          retention-days: 5
+          if-no-files-found: error

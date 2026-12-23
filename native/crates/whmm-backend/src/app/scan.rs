@@ -104,7 +104,7 @@ impl AppState {
             if let Some(executable) = state.steam_sidecar.get() {
                 let mut first = None;
                 let command = crate::steam_worker::sidecar_command(executable, &full);
-                let result = crate::steam_worker::run_process(
+                let result = state.sidecars.run(
                     command,
                     executable,
                     |line| match line {

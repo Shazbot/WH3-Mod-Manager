@@ -319,3 +319,19 @@ fn windows_reveal_selects_then_opens_the_parent() {
     let api = FakeWin::new(&[ExecuteOutcome::Failed], false, false);
     assert_eq!(reveal_windows(&api, "C:\\mods\\a.pack").unwrap_err(), "Failed to reveal path");
 }
+
+/// Real processes: `xdg-open` that fails at once or is missing is an error, one that keeps running is not waited for.
+#[cfg(unix)]
+#[test]
+fn an_opener_that_fails_at_once_is_reported_and_a_running_one_is_not_waited_for() {
+    let run = |program: &'static str, args: &[&str]| {
+        let args = args.iter().map(|arg| (*arg).to_owned()).collect();
+        super::unix_processes().spawn_detached(&Argv { program, args })
+    };
+    assert!(run("false", &[]).is_err());
+    assert!(run("whmm-no-such-program", &[]).is_err());
+    assert!(run("true", &[]).is_ok());
+    let started = std::time::Instant::now();
+    assert!(run("sleep", &["3"]).is_ok());
+    assert!(started.elapsed() < std::time::Duration::from_secs(2), "{:?}", started.elapsed());
+}

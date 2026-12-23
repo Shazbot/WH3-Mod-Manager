@@ -137,6 +137,7 @@ fn setup() -> Setup {
     put(&install, "mine/notes.txt", b"the user's", 0o600);
     std::os::unix::fs::symlink(&install, root.join("link")).unwrap();
     context.windows = false;
+    context.helper_env = vec![("HOME", root.join("home")), ("WHMM_USER_DATA", root.join("userData"))];
     context.install_dir = root.join("link");
     context.exe_name = "wh3mm-app".into();
     context.launcher = Some(root.join("link/wh3mm"));

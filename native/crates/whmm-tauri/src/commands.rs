@@ -906,7 +906,7 @@ pub async fn app_steam_collection_lookup(
 fn staged_onnx_runtime() -> Option<String> {
     let exe = std::env::current_exe().ok()?;
     #[cfg(target_os = "linux")]
-    return whmm_backend::app::staged_onnx_runtime(&exe.parent()?.to_string_lossy());
+    return whmm_backend::app::staged_onnx_runtime(&exe.parent()?.to_string_lossy(), !tauri::is_dev());
     #[cfg(not(target_os = "linux"))]
     {
         let path = exe.parent()?.join("onnxruntime.dll");

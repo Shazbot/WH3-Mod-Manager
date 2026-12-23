@@ -248,7 +248,7 @@ pub(super) async fn run_flows(
             vanilla_db_cache_path: db_cache.clone(),
             vanilla_pack_index: vanilla_index,
             onnx_runtime_path: state.facts().and_then(|facts| {
-                super::super::launch_resources::staged_onnx_runtime(&facts.exe_dir)
+                super::super::launch_resources::staged_onnx_runtime(&facts.exe_dir, facts.is_packaged)
             }),
             utc_offset_minutes: launch.env.utc_offset_minutes,
             include_node_data: None,

@@ -12,7 +12,8 @@
 //! fails. Failures read `Failed to open path` / `Failed to open: <url>` (Electron's texts).
 //!
 //! **Unix.** `path` and `url` spawn `xdg-open <target>` detached (null stdio, own session, reaped by a thread)
-//! and do not wait for it; a spawn failure is reported. `reveal` calls `org.freedesktop.FileManager1.ShowItems`
+//! and watch it for [`XDG_WAIT`]: a spawn failure or a failing exit within that time is reported, a program that
+//! still runs is not waited for. `reveal` calls `org.freedesktop.FileManager1.ShowItems`
 //! through `gdbus` (waiting at most [`GDBUS_WAIT`]) and falls back to `xdg-open <parent>` when that fails or
 //! `gdbus` is missing.
 //!
@@ -27,6 +28,9 @@ use crate::collect_commands;
 use crate::error::CommandError;
 use crate::registry::Command;
 
+/// How long `xdg-open` is watched for an immediate failure; a program that still runs then is left alone.
+#[cfg_attr(windows, allow(dead_code))]
+const XDG_WAIT: Duration = Duration::from_secs(1);
 /// How long `gdbus` may take before the reveal falls back to `xdg-open <parent>`.
 #[cfg_attr(windows, allow(dead_code))]
 const GDBUS_WAIT: Duration = Duration::from_secs(2);
@@ -212,7 +216,8 @@ pub(crate) fn gdbus_show_items_argv(path: &str) -> Argv {
 /// Process spawning, faked in the tests.
 #[cfg_attr(windows, allow(dead_code))]
 pub(crate) trait Proc {
-    /// Starts `argv` detached and does not wait for it; only a spawn failure is an error.
+    /// Starts `argv` detached. A spawn failure or a failing exit within [`XDG_WAIT`] is an error; a program that
+    /// still runs after that is not waited for.
     fn spawn_detached(&self, argv: &Argv) -> std::io::Result<()>;
     /// Runs `argv` and waits at most `limit`; `Ok(true)` only for a normal exit with status 0.
     fn run_waiting(&self, argv: &Argv, limit: Duration) -> std::io::Result<bool>;
@@ -252,6 +257,16 @@ mod unix {
     impl Proc for SystemProc {
         fn spawn_detached(&self, argv: &Argv) -> std::io::Result<()> {
             let mut child = command(argv).spawn()?;
+            let deadline = Instant::now() + XDG_WAIT;
+            while Instant::now() < deadline {
+                if let Some(status) = child.try_wait()? {
+                    if status.success() {
+                        return Ok(());
+                    }
+                    return Err(std::io::Error::other(format!("{} failed: {status}", argv.program)));
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            }
             // reap it when it ends, so no zombie stays
             std::thread::spawn(move || {
                 let _ = child.wait();
