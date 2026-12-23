@@ -5548,6 +5548,7 @@ version = "3.0.0"
 dependencies = [
  "flate2",
  "full_moon",
+ "libc",
  "lz4_flex",
  "proptest",
  "rayon",

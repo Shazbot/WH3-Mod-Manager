@@ -547,17 +547,21 @@ impl AppState {
             return;
         }
         let overwrites = folders::node_join(&[&game_path, "whmm_overwrites"]);
+        let roots = self.delete_roots_of(&snapshot.folders);
         let cleared = tokio::task::spawn_blocking(move || {
             if std::fs::metadata(&overwrites).is_err() {
-                return Ok(());
+                return Ok(None);
             }
             log::info!("DELETING whmm_overwrites directory: {overwrites}");
             let args = RemoveFolderArgs { path_units: overwrites.encode_utf16().collect() };
-            mod_files::remove_helper_folder(&args).map(|_| log::info!("Successfully cleared whmm_overwrites"))
+            mod_files::remove_helper_folder_protecting(&args, Some(&roots)).map(Some)
         })
         .await;
-        if let Ok(Err(error)) = cleared {
-            log::warn!("Error clearing whmm_overwrites: {error}");
+        match cleared {
+            Ok(Ok(Some(ModFilesResult::Removed))) => log::info!("Successfully cleared whmm_overwrites"),
+            Ok(Ok(Some(ModFilesResult::Refused { reason }))) => self.report_refused(CLEAN_DATA, "whmm_overwrites", &reason),
+            Ok(Err(error)) => log::warn!("Error clearing whmm_overwrites: {error}"),
+            Ok(Ok(None)) | Err(_) => {}
         }
     }
 

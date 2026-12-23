@@ -20,3 +20,7 @@ flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
 
 [dev-dependencies]
 proptest = "1"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Already in Cargo.lock; `openat` / `unlinkat` for the checked deletes.
+libc = "0.2"

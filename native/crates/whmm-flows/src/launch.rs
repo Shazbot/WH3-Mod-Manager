@@ -610,8 +610,25 @@ fn is_link(metadata: &fs::Metadata) -> bool {
     metadata.file_type().is_symlink()
 }
 
+/// A folder inside the flow output. Elsewhere than on Windows a mount inside it, or the home folder, stops the delete.
+fn remove_subfolder(path: &Path) -> io::Result<()> {
+    #[cfg(target_os = "linux")]
+    {
+        whmm_core::safe_delete::remove_tree(path, &[]).map_err(|error| error.into_io())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        fs::remove_dir_all(path)
+    }
+}
+
 fn clear(path: &str, faults: &LaunchTestFailures) -> Result<(), String> {
     let dir = Path::new(path);
+    // The listing below follows a link: the files of the folder it leads to are not ours to delete.
+    #[cfg(not(windows))]
+    if fs::symlink_metadata(dir).is_ok_and(|metadata| is_link(&metadata)) {
+        return Err(format!("{path} is a symbolic link; WHMM does not empty the folder it points to"));
+    }
     let entries = match fs::read_dir(dir) {
         Ok(entries) => entries
             .collect::<Result<Vec<_>, _>>()
@@ -649,7 +666,7 @@ fn clear(path: &str, faults: &LaunchTestFailures) -> Result<(), String> {
             #[cfg(not(windows))]
             fs::remove_file(&path)
         } else if metadata.is_dir() {
-            fs::remove_dir_all(&path)
+            remove_subfolder(&path)
         } else {
             fs::remove_file(&path)
         };
@@ -809,4 +826,31 @@ pub fn run_launch(
         .collect();
     launch.vanilla_db_cache_corrupt_reason = ctx.vanilla_db_cache_corrupt;
     Ok((launch, contributions))
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod clear_tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    #[test]
+    fn a_linked_flow_folder_is_not_emptied_and_links_in_it_are_not_followed() {
+        let root = std::env::temp_dir().join(format!("whmm-flows-clear-{}", std::process::id()));
+        let (outside, flows) = (root.join("outside"), root.join("whmm_flows"));
+        fs::create_dir_all(outside.join("sub")).unwrap();
+        fs::write(outside.join("sub/keep"), "x").unwrap();
+        let faults = LaunchTestFailures::default();
+        symlink(&outside, &flows).unwrap();
+        let error = clear(&flows.to_string_lossy(), &faults).unwrap_err();
+        assert!(error.contains("is a symbolic link"), "{error}");
+        assert!(outside.join("sub/keep").exists());
+        fs::remove_file(&flows).unwrap();
+        fs::create_dir_all(flows.join("old")).unwrap();
+        symlink(&outside, flows.join("old/linked")).unwrap();
+        symlink(&outside, flows.join("linked")).unwrap();
+        clear(&flows.to_string_lossy(), &faults).unwrap();
+        assert_eq!(fs::read_dir(&flows).unwrap().count(), 0);
+        assert!(outside.join("sub/keep").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
 }

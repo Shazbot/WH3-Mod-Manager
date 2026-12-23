@@ -10,6 +10,10 @@
 //! plain function the Node addon exports as a sync call, S11-3: it must have no await between it and the scope check).
 //! Paths travel as UTF-16 units like the other commands. A relative path or root is a command error (Node resolves
 //! it against the cwd).
+//!
+//! On Unix (`mod_files/posix.rs`) comparison is by exact bytes, names that are not UTF-8 are refused, `/`, the home
+//! folders, the configured folders and whatever holds one are protected (also by device and inode), folders are removed
+//! by [`whmm_core::safe_delete`], and no permission is changed.
 
 use std::fs;
 use std::io;
@@ -81,17 +85,17 @@ fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, message.to_owned())
 }
 
-// ---- lexical path rules: Node's path.win32 for absolute paths, on UTF-16 units ----
+// ---- lexical path rules, one layer per system, on UTF-16 units ----
 
-const SEP: u16 = b'\\' as u16;
+#[cfg(not(windows))]
+mod posix;
+#[cfg(windows)]
+mod win32;
 
-fn is_sep(unit: u16) -> bool {
-    unit == SEP || unit == b'/' as u16
-}
-
-fn is_drive_letter(unit: u16) -> bool {
-    u8::try_from(unit).is_ok_and(|b| b.is_ascii_alphabetic())
-}
+#[cfg(not(windows))]
+use posix::{basename, dirname, is_root, join_name, norm, resolve_absolute, resolve_against, unusable_name};
+#[cfg(windows)]
+use win32::{basename, dirname, is_root, join_name, norm, resolve_absolute, resolve_against, unusable_name};
 
 fn units(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
@@ -118,202 +122,8 @@ fn js_lower(input: &[u16]) -> Vec<u16> {
     out
 }
 
-/// `(device, root end, absolute)` exactly as `path.win32.resolve` reads the start of a path.
-fn parse_root(p: &[u16]) -> (Vec<u16>, usize, bool) {
-    let len = p.len();
-    let mut device = Vec::new();
-    let mut root_end = 0;
-    let mut absolute = false;
-    if len == 0 {
-        return (device, 0, false);
-    }
-    let first = p[0];
-    if len == 1 {
-        if is_sep(first) {
-            root_end = 1;
-            absolute = true;
-        }
-    } else if is_sep(first) {
-        absolute = true;
-        if is_sep(p[1]) {
-            let mut j = 2;
-            let mut last = j;
-            while j < len && !is_sep(p[j]) {
-                j += 1;
-            }
-            if j < len && j != last {
-                let first_part = &p[last..j];
-                last = j;
-                while j < len && is_sep(p[j]) {
-                    j += 1;
-                }
-                if j < len && j != last {
-                    last = j;
-                    while j < len && !is_sep(p[j]) {
-                        j += 1;
-                    }
-                    if j == len || j != last {
-                        device.extend([SEP, SEP]);
-                        device.extend_from_slice(first_part);
-                        device.push(SEP);
-                        device.extend_from_slice(&p[last..j]);
-                        root_end = j;
-                    }
-                }
-            }
-        } else {
-            root_end = 1;
-        }
-    } else if is_drive_letter(first) && p[1] == b':' as u16 {
-        device.extend_from_slice(&p[..2]);
-        root_end = 2;
-        if len > 2 && is_sep(p[2]) {
-            absolute = true;
-            root_end = 3;
-        }
-    }
-    (device, root_end, absolute)
-}
-
-/// `path.win32.resolve(p)` for an absolute `p` (`C:\...` or `\\server\share\...`), case kept; `None` when `p` would be
-/// resolved against the cwd or a drive's cwd.
-fn resolve_absolute(p: &[u16]) -> Option<Vec<u16>> {
-    let (device, root_end, absolute) = parse_root(p);
-    if device.is_empty() || !absolute {
-        return None;
-    }
-    let mut stack: Vec<&[u16]> = Vec::new();
-    for segment in p[root_end..].split(|&unit| is_sep(unit)) {
-        if segment.is_empty() || segment == [b'.' as u16] {
-            continue;
-        }
-        if segment == [b'.' as u16, b'.' as u16] {
-            stack.pop();
-        } else {
-            stack.push(segment);
-        }
-    }
-    let mut out = device;
-    out.push(SEP);
-    for (index, segment) in stack.iter().enumerate() {
-        if index > 0 {
-            out.push(SEP);
-        }
-        out.extend_from_slice(segment);
-    }
-    Some(out)
-}
-
 fn absolute(p: &[u16]) -> io::Result<Vec<u16>> {
     resolve_absolute(p).ok_or_else(|| invalid("the path is not absolute"))
-}
-
-/// `normalizePathForCompare`: `\\?\` and `\\?\UNC\` stripped, resolved, lower case. A resolved path only ends with a
-/// separator when it is a root.
-fn norm(p: &[u16]) -> io::Result<Vec<u16>> {
-    let unc_prefix = units("\\\\?\\UNC\\");
-    let verbatim_prefix = units("\\\\?\\");
-    let stripped: Vec<u16> = if p.starts_with(&unc_prefix) {
-        let mut text = vec![SEP, SEP];
-        text.extend_from_slice(&p[unc_prefix.len()..]);
-        text
-    } else if p.starts_with(&verbatim_prefix) {
-        p[verbatim_prefix.len()..].to_vec()
-    } else {
-        p.to_vec()
-    };
-    Ok(js_lower(&absolute(&stripped)?))
-}
-
-fn is_root(normalized: &[u16]) -> bool {
-    normalized.last() == Some(&SEP)
-}
-
-/// `path.win32.dirname`.
-fn dirname(p: &[u16]) -> Vec<u16> {
-    let len = p.len();
-    let dot = vec![b'.' as u16];
-    if len == 0 {
-        return dot;
-    }
-    let first = p[0];
-    if len == 1 {
-        return if is_sep(first) { p.to_vec() } else { dot };
-    }
-    let mut root_end: Option<usize> = None;
-    let mut offset = 0;
-    if is_sep(first) {
-        root_end = Some(1);
-        offset = 1;
-        if is_sep(p[1]) {
-            let mut j = 2;
-            let mut last = j;
-            while j < len && !is_sep(p[j]) {
-                j += 1;
-            }
-            if j < len && j != last {
-                last = j;
-                while j < len && is_sep(p[j]) {
-                    j += 1;
-                }
-                if j < len && j != last {
-                    last = j;
-                    while j < len && !is_sep(p[j]) {
-                        j += 1;
-                    }
-                    if j == len {
-                        return p.to_vec();
-                    }
-                    if j != last {
-                        root_end = Some(j + 1);
-                        offset = j + 1;
-                    }
-                }
-            }
-        }
-    } else if is_drive_letter(first) && p[1] == b':' as u16 {
-        let end = if len > 2 && is_sep(p[2]) { 3 } else { 2 };
-        root_end = Some(end);
-        offset = end;
-    }
-    let mut end: Option<usize> = None;
-    let mut matched_slash = true;
-    for index in (offset..len).rev() {
-        if is_sep(p[index]) {
-            if !matched_slash {
-                end = Some(index);
-                break;
-            }
-        } else {
-            matched_slash = false;
-        }
-    }
-    match end.or(root_end) {
-        Some(end) => p[..end].to_vec(),
-        None => dot,
-    }
-}
-
-/// `path.win32.basename`.
-fn basename(p: &[u16]) -> Vec<u16> {
-    let mut start = 0;
-    if p.len() >= 2 && is_drive_letter(p[0]) && p[1] == b':' as u16 {
-        start = 2;
-    }
-    let mut end = p.len();
-    while end > start && is_sep(p[end - 1]) {
-        end -= 1;
-    }
-    let begin = p[start..end].iter().rposition(|&unit| is_sep(unit)).map_or(start, |index| start + index + 1);
-    p[begin..end].to_vec()
-}
-
-/// `path.join(base, name)` for an absolute `base` and a plain `name`, case kept.
-fn join_name(base: &[u16], name: &[u16]) -> io::Result<Vec<u16>> {
-    let mut text = base.to_vec();
-    text.push(SEP);
-    text.extend_from_slice(name);
-    absolute(&text)
 }
 
 /// `normalized child` sits exactly one level below `normalized parent` (never a prefix match).
@@ -397,17 +207,29 @@ impl Roots {
         })
     }
 
-    /// A drive or UNC root, or exactly one of the configured folders.
-    fn is_root_path(&self, target: &[u16]) -> bool {
-        if is_root(target) {
-            return true;
-        }
+    fn folders(&self) -> impl Iterator<Item = &Vec<u16>> {
         [&self.game, &self.data, &self.modding, &self.content]
             .into_iter()
             .flatten()
             .chain(self.custom.iter())
             .chain(self.protected.iter())
-            .any(|root| root.as_slice() == target)
+    }
+
+    /// A drive or UNC root, or exactly one of the configured folders.
+    #[cfg(windows)]
+    fn is_root_path(&self, target: &[u16]) -> bool {
+        is_root(target) || self.folders().any(|root| root.as_slice() == target)
+    }
+
+    /// `/`, the home folder, a configured folder or anything holding one, by name or by device and inode.
+    #[cfg(not(windows))]
+    fn is_root_path(&self, target: &[u16]) -> bool {
+        is_root(target) || posix::is_protected(target, &self.protected_paths())
+    }
+
+    #[cfg(not(windows))]
+    fn protected_paths(&self) -> Vec<PathBuf> {
+        self.folders().filter_map(|root| String::from_utf16(root).ok().map(PathBuf::from)).collect()
     }
 }
 
@@ -498,6 +320,7 @@ fn libuv_target_len(target: &std::path::Path) -> u64 {
     text.len() as u64
 }
 
+#[cfg(windows)]
 fn clear_readonly(path: &std::path::Path) -> io::Result<()> {
     let mut permissions = fs::symlink_metadata(path)?.permissions();
     #[allow(clippy::permissions_set_readonly_false)]
@@ -505,7 +328,14 @@ fn clear_readonly(path: &std::path::Path) -> io::Result<()> {
     fs::set_permissions(path, permissions)
 }
 
+/// On Unix a removal needs no write permission on the entry itself, and no permission is ever changed.
+#[cfg(not(windows))]
+fn with_readonly_retry(path: &std::path::Path, op: impl Fn(&std::path::Path) -> io::Result<()>) -> io::Result<()> {
+    op(path)
+}
+
 /// What Node's rimraf (and libuv's unlink) do on Windows: a read-only entry is made writable and retried once.
+#[cfg(windows)]
 fn with_readonly_retry(path: &std::path::Path, op: impl Fn(&std::path::Path) -> io::Result<()>) -> io::Result<()> {
     match op(path) {
         Err(error) if error.kind() == io::ErrorKind::PermissionDenied && clear_readonly(path).is_ok() => op(path),
@@ -523,7 +353,20 @@ pub(crate) fn remove_link(path: &std::path::Path, dir: bool) -> io::Result<()> {
     }
 }
 
+/// `fs.rm(path, { recursive: true, force: true })` that never follows a link. A folder goes through
+/// [`whmm_core::safe_delete`], which also refuses mounts and protected folders.
+#[cfg(not(windows))]
+pub(crate) fn remove_entry(path: &std::path::Path) -> io::Result<()> {
+    match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_dir() => posix::remove_tree(path, Vec::new()).map_err(|error| error.into_io()),
+        Ok(_) => fs::remove_file(path),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error),
+    }
+}
+
 /// `fs.rm(path, { recursive: true, force: true })` that never descends into a reparse point.
+#[cfg(windows)]
 pub(crate) fn remove_entry(path: &std::path::Path) -> io::Result<()> {
     let metadata = match fs::symlink_metadata(path) {
         Ok(metadata) => metadata,
@@ -550,6 +393,38 @@ fn remove_file_entry(path: &std::path::Path, kind: Kind) -> io::Result<()> {
     }
 }
 
+/// The folder of a checked delete with everything in it.
+#[cfg(windows)]
+fn remove_folder(path: &std::path::Path, _roots: Option<&Roots>) -> io::Result<ModFilesResult> {
+    remove_entry(path)?;
+    Ok(ModFilesResult::Removed)
+}
+
+/// The folder of a checked delete with everything in it. A refusal means nothing was deleted.
+#[cfg(not(windows))]
+fn remove_folder(path: &std::path::Path, roots: Option<&Roots>) -> io::Result<ModFilesResult> {
+    use whmm_core::safe_delete::RemoveError;
+    match posix::remove_tree(path, roots.map(Roots::protected_paths).unwrap_or_default()) {
+        Ok(()) => Ok(ModFilesResult::Removed),
+        Err(RemoveError::Refused(reason)) => refused(reason),
+        Err(RemoveError::Failed(error)) => Err(error),
+    }
+}
+
+/// Sockets, pipes and devices are no packs.
+fn is_special(metadata: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        let _ = metadata;
+        false
+    }
+    #[cfg(not(windows))]
+    {
+        let file_type = metadata.file_type();
+        !(file_type.is_file() || file_type.is_dir() || file_type.is_symlink())
+    }
+}
+
 // ---- the checks (1:1 with src/utility/userModDelete.ts) ----
 
 fn ends_with_pack(path: &[u16]) -> bool {
@@ -559,6 +434,9 @@ fn ends_with_pack(path: &[u16]) -> bool {
 pub(crate) fn remove_user_pack(args: &RemoveUserPackArgs) -> io::Result<ModFilesResult> {
     if args.path_units.is_empty() {
         return refused("the mod is not in the current mod list");
+    }
+    if let Some(reason) = unusable_name(&args.path_units) {
+        return refused(reason);
     }
     let roots = Roots::new(&args.roots)?;
     let (Some(data), modding) = (&roots.data, &roots.modding) else {
@@ -579,7 +457,7 @@ pub(crate) fn remove_user_pack(args: &RemoveUserPackArgs) -> io::Result<ModFiles
         return refused("the pack no longer exists");
     };
     let kind = kind_of(&metadata);
-    if kind == Kind::Dir {
+    if kind == Kind::Dir || is_special(&metadata) {
         return refused("the entry is not a pack file");
     }
     if let Some(size) = args.size {
@@ -598,6 +476,9 @@ pub(crate) fn remove_user_pack(args: &RemoveUserPackArgs) -> io::Result<ModFiles
 }
 
 pub(crate) fn remove_data_entry(args: &RemoveDataEntryArgs) -> io::Result<ModFilesResult> {
+    if let Some(reason) = unusable_name(&args.path_units) {
+        return refused(reason);
+    }
     let roots = Roots::new(&args.roots)?;
     let (Some(data), modding) = (&roots.data, &roots.modding) else {
         return refused("no data folder is configured");
@@ -619,7 +500,7 @@ pub(crate) fn remove_data_entry(args: &RemoveDataEntryArgs) -> io::Result<ModFil
         return refused("the entry no longer exists");
     };
     let kind = kind_of(&metadata);
-    if kind == Kind::Dir {
+    if kind == Kind::Dir || is_special(&metadata) {
         return refused("the entry is not a file or link");
     }
     remove_file_entry(&path, kind)?;
@@ -627,6 +508,9 @@ pub(crate) fn remove_data_entry(args: &RemoveDataEntryArgs) -> io::Result<ModFil
 }
 
 pub(crate) fn remove_workshop_folder(args: &RemoveWorkshopFolderArgs) -> io::Result<ModFilesResult> {
+    if let Some(reason) = unusable_name(&args.mod_path_units) {
+        return refused(reason);
+    }
     let roots = Roots::new(&args.roots)?;
     let (Some(content), Some(content_raw)) = (&roots.content, &roots.content_raw) else {
         return refused("no content folder is configured");
@@ -654,7 +538,7 @@ pub(crate) fn remove_workshop_folder(args: &RemoveWorkshopFolderArgs) -> io::Res
     };
     match kind_of(&metadata) {
         Kind::Link { dir } => remove_link(&target, dir)?,
-        Kind::Dir => remove_entry(&target)?,
+        Kind::Dir => return remove_folder(&target, Some(&roots)),
         Kind::File => return refused("the entry is not a folder"),
     }
     Ok(ModFilesResult::Removed)
@@ -662,14 +546,37 @@ pub(crate) fn remove_workshop_folder(args: &RemoveWorkshopFolderArgs) -> io::Res
 
 /// A fixed helper folder (or a link of that name) main built itself. A missing entry and a plain file are left alone.
 pub(crate) fn remove_helper_folder(args: &RemoveFolderArgs) -> io::Result<ModFilesResult> {
+    remove_helper_folder_protecting(args, None)
+}
+
+/// [`remove_helper_folder`] that also keeps the configured folders safe (Unix; Windows is as in TypeScript).
+pub(crate) fn remove_helper_folder_protecting(
+    args: &RemoveFolderArgs,
+    roots: Option<&DeleteRootsArgs>,
+) -> io::Result<ModFilesResult> {
     if args.path_units.is_empty() {
         return Ok(ModFilesResult::Removed);
     }
+    if let Some(reason) = unusable_name(&args.path_units) {
+        return refused(reason);
+    }
     let path = to_path(&absolute(&args.path_units)?)?;
+    #[cfg(windows)]
+    let roots: Option<Roots> = {
+        let _ = roots;
+        None
+    };
+    #[cfg(not(windows))]
+    let roots = {
+        if !basename(&absolute(&args.path_units)?).starts_with(&units("whmm_")) {
+            return refused("only a whmm_ helper folder can be removed");
+        }
+        roots.map(Roots::new).transpose()?
+    };
     if let Some(metadata) = lstat(&path) {
         match kind_of(&metadata) {
             Kind::Link { dir } => remove_link(&path, dir)?,
-            Kind::Dir => remove_entry(&path)?,
+            Kind::Dir => return remove_folder(&path, roots.as_ref()),
             Kind::File => {}
         }
     }
@@ -678,12 +585,19 @@ pub(crate) fn remove_helper_folder(args: &RemoveFolderArgs) -> io::Result<ModFil
 
 /// The `updateMod` reset of `<folder>\whmm_uploads_<digits>`: only that exact name (or a link of that name).
 pub(crate) fn remove_upload_folder(args: &RemoveFolderArgs) -> io::Result<ModFilesResult> {
+    remove_upload_folder_protecting(args, None)
+}
+
+pub(crate) fn remove_upload_folder_protecting(
+    args: &RemoveFolderArgs,
+    roots: Option<&DeleteRootsArgs>,
+) -> io::Result<ModFilesResult> {
     let name = basename(&args.path_units);
     let prefix = units("whmm_uploads_");
     if !name.starts_with(&prefix) || !all_ascii_digits(&name[prefix.len()..]) {
         return refused("only a whmm_uploads_<id> folder can be reset");
     }
-    remove_helper_folder(args)
+    remove_helper_folder_protecting(args, roots)
 }
 
 fn io_error(error: io::Error) -> CommandError {
@@ -748,34 +662,6 @@ pub enum DataLinkOutcome {
     Refused(&'static str),
     /// The unlink (or a relative / invalid input) failed; `code` is the Node-style OS code when there is one.
     Failed { code: Option<String>, message: String },
-}
-
-/// `path.win32.resolve(base, target)` for an absolute `base`; `None` when the answer would depend on a drive's cwd.
-fn resolve_against(base: &[u16], target: &[u16]) -> Option<Vec<u16>> {
-    let (device, _, rooted) = parse_root(target);
-    if !device.is_empty() && rooted {
-        return resolve_absolute(target);
-    }
-    let (base_device, _, _) = parse_root(base);
-    let mut text = Vec::new();
-    if !device.is_empty() {
-        // `C:foo`: relative to that drive's cwd, which is only known when it is the base's own drive.
-        if js_lower(&device) != js_lower(&base_device) {
-            return None;
-        }
-        text.extend_from_slice(base);
-        text.push(SEP);
-        text.extend_from_slice(&target[device.len()..]);
-    } else if rooted {
-        // a rooted path without a drive: the base's drive (or share) with a new root.
-        text.extend_from_slice(&base_device);
-        text.extend_from_slice(target);
-    } else {
-        text.extend_from_slice(base);
-        text.push(SEP);
-        text.extend_from_slice(target);
-    }
-    resolve_absolute(&text)
 }
 
 /// `removeDataLinkPointingAt(dataFolder, deletedPackPath)`: removes `<dataFolder>\<basename>` only when it is a link

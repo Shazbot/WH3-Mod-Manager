@@ -11,6 +11,7 @@ use whmm_core::json::{Json, JsonObject};
 
 use super::scan::text;
 use super::state::AppState;
+use crate::mod_files::{self, DeleteRootsArgs, ModFilesResult, RemoveFolderArgs};
 
 const THUMBNAIL_LIMIT: u64 = 1024 * 1024;
 
@@ -40,24 +41,11 @@ fn parent_key(path: &str) -> Option<String> {
 }
 
 /// Removes only an earlier upload folder (or a link of that name); a plain file is left alone.
-fn reset_upload_folder(folder: &Path) -> io::Result<()> {
-    #[cfg(windows)]
-    {
-        let args = crate::mod_files::RemoveFolderArgs { path_units: folder.to_string_lossy().encode_utf16().collect() };
-        match crate::mod_files::remove_upload_folder(&args)? {
-            crate::mod_files::ModFilesResult::Removed => Ok(()),
-            crate::mod_files::ModFilesResult::Refused { reason } => Err(io::Error::other(reason)),
-        }
-    }
-    #[cfg(not(windows))]
-    {
-        match std::fs::symlink_metadata(folder) {
-            Ok(metadata) if metadata.is_symlink() => std::fs::remove_file(folder),
-            Ok(metadata) if metadata.is_dir() => std::fs::remove_dir_all(folder),
-            Ok(_) => Ok(()),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-            Err(error) => Err(error),
-        }
+fn reset_upload_folder(folder: &Path, roots: &DeleteRootsArgs) -> io::Result<()> {
+    let args = RemoveFolderArgs { path_units: folder.to_string_lossy().encode_utf16().collect() };
+    match mod_files::remove_upload_folder_protecting(&args, Some(roots))? {
+        ModFilesResult::Removed => Ok(()),
+        ModFilesResult::Refused { reason } => Err(io::Error::other(reason)),
     }
 }
 
@@ -223,7 +211,8 @@ impl AppState {
         if !self.thumbnail_is_valid(&thumbnail) || !self.compress_before_upload(game, &pack.to_string_lossy(), &request.name).await {
             return;
         }
-        if let Err(error) = reset_upload_folder(&folder) {
+        let roots = self.delete_roots_of(&self.folders_of(game));
+        if let Err(error) = reset_upload_folder(&folder, &roots) {
             self.report_refused("Upload folder", &request.name, &error.to_string());
             return;
         }
@@ -280,7 +269,7 @@ impl AppState {
             log::warn!("Steam worker failed: {}", error.message);
         }
         let Some(updated) = finished else { return };
-        if let Err(error) = reset_upload_folder(&folder) {
+        if let Err(error) = reset_upload_folder(&folder, &roots) {
             log::warn!("upload folder cleanup failed: {error}");
         }
         if updated && title.is_some() {

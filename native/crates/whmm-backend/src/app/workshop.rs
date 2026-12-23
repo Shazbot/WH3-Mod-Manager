@@ -720,12 +720,16 @@ esac
             std::fs::write(&executable, WORKER).unwrap();
             std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o755)).unwrap();
             state.steam_sidecar.set(executable).unwrap();
+            // A content folder that does not exist, written as this system writes paths.
+            let content = if cfg!(windows) { PathBuf::from(r"C:\Content") } else { dir.join("Content") };
             let listed = |id: &str| {
-                format!(r#"{{"workshopId":"{id}","name":"{id}.pack","humanName":"Mod {id}","path":"C:\\Content\\{id}\\{id}.pack","sourceKind":"workshop"}}"#)
+                let path = Json::from(content.join(id).join(format!("{id}.pack")).to_string_lossy().as_ref()).to_json_string();
+                format!(r#"{{"workshopId":"{id}","name":"{id}.pack","humanName":"Mod {id}","path":{path},"sourceKind":"workshop"}}"#)
             };
+            let folders = Json::from(content.to_string_lossy().as_ref()).to_json_string();
             state.txn(|tx| {
                 tx.inner.main_ready = true;
-                tx.set("gamesToGameFolderPaths", Json::parse(r#"{"wh3":{"contentFolder":"C:\\Content"}}"#).unwrap());
+                tx.set("gamesToGameFolderPaths", Json::parse(&format!(r#"{{"wh3":{{"contentFolder":{folders}}}}}"#)).unwrap());
                 let mods = format!("[{},{}]", listed("234"), listed("777"));
                 tx.set("allMods", Json::parse(&mods).unwrap());
             });

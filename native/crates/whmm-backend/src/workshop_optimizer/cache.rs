@@ -154,7 +154,8 @@ fn clear_read_only_tree(path: &Path) {
                 clear_read_only_tree(&child.path());
             }
         }
-    } else {
+    } else if cfg!(windows) || !metadata.is_symlink() {
+        // Elsewhere than on Windows the change would reach what a link points at.
         let _ = clear_read_only(path);
     }
 }

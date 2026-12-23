@@ -16,6 +16,7 @@ fn text(p: &[u16]) -> String {
 
 // ---- lexical rules, expected values taken from Node's path.win32 ----
 
+#[cfg(windows)]
 #[test]
 fn normalisation_matches_node() {
     let n = |s: &str| text(&norm(&u(s)).unwrap());
@@ -37,6 +38,7 @@ fn normalisation_matches_node() {
     }
 }
 
+#[cfg(windows)]
 #[test]
 fn dirname_and_basename_match_node() {
     let d = |s: &str| text(&dirname(&u(s)));
@@ -52,6 +54,7 @@ fn dirname_and_basename_match_node() {
     assert_eq!((b("C:\\a\\b"), b("C:\\"), b("\\\\s\\h"), b("C:\\a\\b\\"), b("C:\\a\\b\\\\c\\..")), ("b".into(), "".into(), "h".into(), "b".into(), "..".into()));
 }
 
+#[cfg(windows)]
 #[test]
 fn direct_child_is_exact_never_a_prefix() {
     let c = |parent: &str, child: &str| is_direct_child(&norm(&u(parent)).unwrap(), &norm(&u(child)).unwrap());
@@ -209,6 +212,7 @@ fn user_pack_refusals() {
     assert!(in_data.exists());
 }
 
+#[cfg(windows)]
 #[test]
 fn user_pack_removed_from_data_and_modding_with_lexical_variants() {
     let sb = Sandbox::new("pack-ok");
@@ -328,9 +332,14 @@ fn workshop_folder_refusals() {
 fn drive_roots_and_configured_folders_are_protected() {
     let sb = Sandbox::new("roots");
     let roots = Roots::new(&sb.roots()).unwrap();
+    #[cfg(windows)]
+    let system_roots = ["C:\\", "\\\\srv\\share"];
+    #[cfg(not(windows))]
+    let system_roots = ["/"];
+    for root in system_roots {
+        assert!(roots.is_root_path(&norm(&u(root)).unwrap()), "{root}");
+    }
     for protected in [
-        norm(&u("C:\\")).unwrap(),
-        norm(&u("\\\\srv\\share")).unwrap(),
         norm(&pu(&sb.p("game"))).unwrap(),
         norm(&pu(&sb.p("game/data"))).unwrap(),
         norm(&pu(&sb.p("game/data/modding"))).unwrap(),
@@ -702,6 +711,7 @@ mod data_links {
     }
 }
 
+#[cfg(windows)]
 #[test]
 fn resolve_against_matches_node_resolve() {
     let r = |base: &str, target: &str| resolve_against(&u(base), &u(target)).map(|p| text(&p));
@@ -713,3 +723,6 @@ fn resolve_against_matches_node_resolve() {
     assert_eq!(r("C:\\g\\data", "").as_deref(), Some("C:\\g\\data"));
     assert_eq!(r("\\\\s\\h\\data", "\\x").as_deref(), Some("\\\\s\\h\\x"));
 }
+
+#[cfg(not(windows))]
+mod unix;
