@@ -69,10 +69,12 @@ child.on("exit", (code, signal) => {
   let result = "(no result file)";
   let t5Verified = false;
   let treesVerified = false;
+  let viewerVerified = false;
   try {
     result = fs.readFileSync(resultFile, "utf8");
     t5Verified = JSON.parse(result).report?.t5Verified === true;
     treesVerified = JSON.parse(result).report?.treesVerified === true;
+    viewerVerified = JSON.parse(result).report?.viewerVerified === true;
   } catch {}
   console.log(result);
   console.log(`wh3mm exit code ${code}${signal ? ` (${signal})` : ""}`);
@@ -101,5 +103,5 @@ child.on("exit", (code, signal) => {
   try {
     fs.rmSync(root, { recursive: true, force: true });
   } catch {}
-  process.exit(code === 0 ? (logOk && t5Verified && treesVerified && modActionsOk ? 0 : 3) : code || 1);
+  process.exit(code === 0 ? (logOk && t5Verified && treesVerified && viewerVerified && modActionsOk ? 0 : 3) : code || 1);
 });

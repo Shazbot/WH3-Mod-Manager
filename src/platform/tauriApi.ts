@@ -490,6 +490,19 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       deps.onError?.(`${getLocs ? "getPackDataWithLocs" : "getPackData"}: ${String(error)}`);
     }
   };
+  // Rust only names the pack the viewer is to open; Electron's main process also pushes its data, so ask for it here. Once
+  // per pack this page holds open: a reselected pack is not read again, a new or reloaded page reads all of them.
+  const openViewerPacks = new Set<string>();
+  const subscribeOpenModInViewer = channelMembers.openModInViewer as (
+    callback: (event: never, path: string) => void,
+  ) => unknown;
+  channelMembers.openModInViewer = (callback: (event: never, path: string) => void) =>
+    subscribeOpenModInViewer((event, path) => {
+      callback(event, path);
+      if (openViewerPacks.has(path)) return;
+      openViewerPacks.add(path);
+      void requestPackView(path, undefined, false);
+    });
   /**
    * The answer of a member: Rust sends its JSON text as the response body unchanged, so `invoke` already resolves to the parsed
    * value. A command that rejects answers `{ success: false, error }` as the Electron handlers do.
@@ -795,7 +808,10 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
         )) as Awaited<ReturnType<WhmmApi["syncWorkshopModsToCustomFolder"]>>,
     ),
     requestOpenModInViewer: send("requestOpenModInViewer", (commands, path: string) => commands.appRequestOpenViewer(path)),
-    viewerClosedPack: send("viewerClosedPack", (commands, path: string) => commands.appViewerClosePack(path)),
+    viewerClosedPack: send("viewerClosedPack", (commands, path: string) => {
+      openViewerPacks.delete(path);
+      return commands.appViewerClosePack(path);
+    }),
     setViewerActivePack: send("setViewerActivePack", (commands, path: string) => commands.appViewerOpenPack(path)),
     getPackData: (path: string, table?: Parameters<WhmmApi["getPackData"]>[1]) => requestPackView(path, table, false),
     getPackDataWithLocs: (path: string, table?: Parameters<WhmmApi["getPackDataWithLocs"]>[1]) => requestPackView(path, table, true),

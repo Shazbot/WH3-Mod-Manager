@@ -776,3 +776,29 @@ mod extractors {
         );
     }
 }
+
+#[test]
+fn a_large_png_is_written_in_several_idat_chunks() {
+    // Noise, so that the compressed data stays larger than one chunk.
+    let (width, height) = (800, 600);
+    let mut seed = 0x2545_f491_4f6c_dd1du64;
+    let pixels: Vec<u8> = (0..width * height * 4)
+        .map(|_| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed as u8
+        })
+        .collect();
+    let png = encode_png(&pixels, width, height);
+    let (mut at, mut chunks) = (8, Vec::new());
+    while at < png.len() {
+        let length = u32::from_be_bytes(png[at..at + 4].try_into().unwrap()) as usize;
+        if &png[at + 4..at + 8] == b"IDAT" {
+            chunks.push(length);
+        }
+        at += 12 + length;
+    }
+    assert!(chunks.len() > 1 && chunks.iter().all(|&length| length <= 1 << 20), "{chunks:?}");
+    assert_eq!(decode_png_rgba(&png).unwrap(), (width, height, pixels));
+}

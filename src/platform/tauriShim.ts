@@ -138,6 +138,37 @@ const reportTreeWindow = () => {
   }
 };
 
+/** A viewer window in a smoke run tells the main window once its tree shows DB tables. */
+const reportViewerWindow = async () => {
+  if (!(await smokeInfo)?.smoke) return;
+  const timer = setInterval(() => {
+    const shown = document.querySelector('[data-testid="pack-tables-tree"]')?.textContent ?? "";
+    if (!shown.includes("_tables")) return;
+    clearInterval(timer);
+    commands.smokeWindowReport(JSON.stringify({ channels: [], errors: errors.slice(0, 20), shown })).catch(() => {});
+  }, 100);
+};
+
+/** Opens a fixture pack in the viewer, whose tree must show its tables: the pack's data has to reach the window. */
+const verifyViewer = async (packPath: string) => {
+  const api = window.api;
+  if (!api) throw new Error("Missing app API");
+  let shown = false;
+  const off = await listen<{ label: string; detail?: string }>("smoke_window", ({ payload }) => {
+    if (payload.label === "viewer" && payload.detail?.includes("_tables")) shown = true;
+  });
+  try {
+    api.requestOpenModInViewer(packPath);
+    const deadline = Date.now() + 20_000;
+    while (!shown) {
+      if (Date.now() >= deadline) throw new Error("The viewer window did not show the pack's tables");
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  } finally {
+    off();
+  }
+};
+
 /**
  * One copy to data and one clean on the smoke run's own folders. The content folder is the game's
  * `..\..\workshop\content\<id>`; nothing runs unless the app reports both folders inside the smoke folder.
@@ -282,6 +313,7 @@ const startSmoke = async () => {
     pathname: window.location.pathname,
     verifyShell: () => verifyWindowShell(info.platform),
     ...(smokeOnnxPack ? { verifyT5: () => verifyT5(smokeOnnxPack, info.platform) } : {}),
+    ...(smokeOnnxPack ? { verifyViewer: () => verifyViewer(smokeOnnxPack) } : {}),
     ...(info.smokeGameDir ? { verifyTrees: () => verifyTreeWindows(info.smokeGameDir as string) } : {}),
     settle: () => new Promise((resolve) => setTimeout(resolve, 1500)),
   });
@@ -299,6 +331,8 @@ window.addEventListener("unhandledrejection", (e) => {
   // The "not available" rejections are expected (and listed separately).
   if (!message.includes("is not available in the Tauri build yet")) logRendererError(`unhandledrejection: ${message}`);
 });
+
+if (window.location.pathname.includes("/viewer/")) void reportViewerWindow();
 
 window.api = createTauriApi(
   {

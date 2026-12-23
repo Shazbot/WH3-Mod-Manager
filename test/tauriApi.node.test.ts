@@ -754,6 +754,53 @@ describe("tauri Unit Viewer and Visuals members (T3c)", () => {
   });
 });
 
+describe("tauri pack viewer data", () => {
+  const makeViewer = () => {
+    const channels = new Map<string, (payload: unknown) => void>();
+    const appViewerPackView = vi.fn(async (path: string) => ({ packPath: path }) as never);
+    const appViewerClosePack = vi.fn(async () => null as never);
+    const api = createTauriApi({
+      subscribeBackendEvents: () => () => {},
+      listenChannel: (channel, callback) => {
+        channels.set(channel, callback);
+        return () => {};
+      },
+      commands: fakeCommands({ appViewerPackView, appViewerClosePack }),
+    });
+    const opened: string[] = [];
+    const data: unknown[] = [];
+    api.openModInViewer((_event, path) => opened.push(path));
+    api.setPacksData((_event, packsData) => data.push(...packsData));
+    const open = (path: string) => channels.get("openModInViewer")?.(path);
+    return { api, open, opened, data, appViewerPackView };
+  };
+
+  it("asks for the data of each pack it is told to open, once while the pack stays open", async () => {
+    const { api, open, opened, data, appViewerPackView } = makeViewer();
+    open("a.pack");
+    open("b.pack");
+    open("a.pack");
+    await vi.waitFor(() => expect(data).toEqual([{ packPath: "a.pack" }, { packPath: "b.pack" }]));
+    expect(opened).toEqual(["a.pack", "b.pack", "a.pack"]);
+    expect(appViewerPackView.mock.calls).toEqual([
+      ["a.pack", null, false],
+      ["b.pack", null, false],
+    ]);
+
+    api.viewerClosedPack?.("a.pack");
+    open("a.pack");
+    await vi.waitFor(() => expect(appViewerPackView).toHaveBeenCalledTimes(3));
+  });
+
+  it("asks again in a new or reloaded page", async () => {
+    const first = makeViewer();
+    first.open("a.pack");
+    const second = makeViewer();
+    second.open("a.pack");
+    await vi.waitFor(() => expect(second.data).toEqual([{ packPath: "a.pack" }]));
+  });
+});
+
 describe("tauri window.api shim", () => {
   it("routes launch and staging controls through the shared Rust launch commands", async () => {
     const appStartGame = vi.fn(async () => null);

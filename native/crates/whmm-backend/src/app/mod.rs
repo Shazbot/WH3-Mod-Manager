@@ -90,6 +90,15 @@ pub struct ViewerSessionSnapshot {
     pub active_pack_path: Option<String>,
 }
 
+impl ViewerSessionSnapshot {
+    /// The tabs in the order a new page is told of them: the active one last, as the page activates the last it hears of.
+    pub fn replay_order(&self) -> Vec<String> {
+        let mut paths = self.open_pack_paths.clone();
+        paths.sort_by_key(|path| Some(path) == self.active_pack_path.as_ref());
+        paths
+    }
+}
+
 #[derive(Debug, Default)]
 pub(crate) struct ViewerSession(ViewerSessionSnapshot);
 
@@ -264,6 +273,27 @@ impl AppApi<'_> {
             .unwrap_or_else(|p| p.into_inner());
         viewer.0.ready = true;
         viewer.0.clone()
+    }
+
+    /// The pack a viewer request names: a bare name such as `db.pack` is a pack of the current game's data folder.
+    pub fn viewer_pack_path(&self, path: &str) -> String {
+        match self.data_folder() {
+            Some(folder) if !path.starts_with("memory://") && !path.contains(['/', '\\']) => {
+                std::path::Path::new(&folder).join(path).to_string_lossy().into_owned()
+            }
+            _ => path.to_owned(),
+        }
+    }
+
+    /// Puts a pack opened in the viewer at the head of the recent packs, which keep no vanilla pack.
+    pub fn viewer_record_recent_pack(&self, path: &str) {
+        let vanilla = self.state().read(|inner| inner.all_vanilla_pack_names.clone());
+        self.state().add_recent_pack_path(path, &vanilla);
+    }
+
+    pub fn viewer_has_pack(&self, path: &str) -> bool {
+        let viewer = self.state().viewer.lock().unwrap_or_else(|p| p.into_inner());
+        viewer.0.open_pack_paths.iter().any(|open| open == path)
     }
 
     /// Tracks an opened/activated pack and returns the resulting session for shell title updates.
@@ -868,6 +898,7 @@ impl AppApi<'_> {
     ) -> Result<String, CommandError> {
         let game = self.state().current_game();
         crate::packs::game_of(&game)?;
+        let path = self.viewer_pack_path(&path);
         let selector = selector_json
             .map(|json| {
                 serde_json::from_str::<serde_json::Value>(&json)

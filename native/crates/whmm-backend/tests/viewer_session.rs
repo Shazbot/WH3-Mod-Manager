@@ -25,3 +25,18 @@ fn viewer_ready_retains_tabs_until_the_window_closes() {
     assert!(!reopened.ready);
     assert_eq!(reopened.open_pack_paths, ["third.pack"]);
 }
+
+#[test]
+fn a_new_page_is_told_the_active_tab_last() {
+    let backend = Backend::new("test", Arc::new(NullSink));
+    let app = backend.app();
+    for path in ["first.pack", "second.pack", "third.pack", "first.pack"] {
+        app.viewer_open_pack(path);
+    }
+    assert!(app.viewer_has_pack("second.pack"));
+    assert!(!app.viewer_has_pack("fourth.pack"));
+    assert_eq!(app.viewer_ready().replay_order(), ["second.pack", "third.pack", "first.pack"]);
+    // Without a data folder a bare name stays as it is; a path is never rewritten.
+    assert_eq!(app.viewer_pack_path("db.pack"), "db.pack");
+    assert_eq!(app.viewer_pack_path("memory://flow"), "memory://flow");
+}

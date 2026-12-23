@@ -834,6 +834,7 @@ export type SmokeReport_Deserialize = {
 	handshakeEvents: string[],
 	t5Verified?: boolean | null,
 	treesVerified?: boolean | null,
+	viewerVerified?: boolean | null,
 };
 
 /**  What the main window's shim reports once it has mounted, called `app_info` and received the pong. */
@@ -849,6 +850,7 @@ export type SmokeReport_Serialize = {
 	handshakeEvents: string[],
 	t5Verified?: boolean,
 	treesVerified?: boolean,
+	viewerVerified?: boolean,
 };
 
 export type StatusResult = StatusResult_Serialize | StatusResult_Deserialize;

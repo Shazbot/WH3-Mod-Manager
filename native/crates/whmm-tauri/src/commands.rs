@@ -1273,10 +1273,27 @@ pub async fn app_viewer_ready(
             let _ = app.emit_to("viewer", channel, value);
         }
     }
-    for path in &session.open_pack_paths {
-        let _ = app.emit_to("viewer", "openModInViewer", path);
+    for path in session.replay_order() {
+        let _ = app.emit_to("viewer", "openModInViewer", &path);
+        emit_viewer_staging(&app, &backend, &path).await;
     }
     Ok(session)
+}
+
+/// The staged edits Rust holds for a pack, for a viewer page that does not have the pack open.
+async fn emit_viewer_staging(app: &AppHandle, backend: &Backend, path: &str) {
+    let args = serde_json::json!({"path": path}).to_string();
+    let Ok(text) = backend.call("pack_staging", &args, None).await else { return };
+    let Ok(staging) = serde_json::from_str::<serde_json::Value>(&text) else { return };
+    let unsaved: Vec<serde_json::Value> = staging["upserts"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default()
+        .iter()
+        .map(|file| serde_json::json!({"name": file["name"], "file_size": file["size"], "start_pos": -1}))
+        .collect();
+    let _ = app.emit_to("viewer", "setUnsavedPacksData", (path, unsaved));
+    let _ = app.emit_to("viewer", "setDeletedPackFilePaths", (path, &staging["deleted"]));
 }
 
 /// Record the selected tab and return the session used to derive the native window title.
@@ -1367,6 +1384,9 @@ pub async fn app_request_open_viewer(
     // Creating a WebView2 window must let the main thread service its callbacks.
     static OPEN_VIEWER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _opening = OPEN_VIEWER.lock().await;
+    let path = backend.app().viewer_pack_path(&path);
+    backend.app().viewer_record_recent_pack(&path);
+    let was_open = backend.app().viewer_has_pack(&path);
     let session = backend.app().viewer_open_pack(&path);
     let name = session
         .active_pack_path
@@ -1386,7 +1406,11 @@ pub async fn app_request_open_viewer(
             .set_title(&title)
             .map_err(|error| error.to_string())?;
         window.set_focus().map_err(|error| error.to_string())?;
-        let _ = window.emit_to(window.label(), "openModInViewer", path);
+        let _ = window.emit_to(window.label(), "openModInViewer", &path);
+        // A page that is not listening yet is told all of this again by `app_viewer_ready`.
+        if session.ready && !was_open {
+            emit_viewer_staging(&app, &backend, &path).await;
+        }
         return Ok(());
     }
     let window = tauri::WebviewWindowBuilder::new(
@@ -2347,6 +2371,9 @@ pub struct SmokeReport {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub trees_verified: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub viewer_verified: Option<bool>,
 }
 
 /// Smoke only: makes the backend emit one `smoke_pong` event through the Tauri `EventSink`.

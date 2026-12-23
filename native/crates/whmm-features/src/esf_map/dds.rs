@@ -768,7 +768,10 @@ fn png_chunk(out: &mut Vec<u8>, kind: &[u8; 4], data: &[u8]) {
     out.extend_from_slice(&crc.sum().to_be_bytes());
 }
 
-/// `encodePng`: 8 bit RGBA, filter 0, one IDAT.
+/// The largest `IDAT` chunk written. WebKitGTK refuses to decode a PNG with a single chunk of about 100 MB.
+const IDAT_CHUNK_BYTES: usize = 1 << 20;
+
+/// `encodePng`: 8 bit RGBA, filter 0. TypeScript writes one `IDAT`; the same bytes follow here up to one chunk's size.
 pub fn encode_png(pixels: &[u8], width: usize, height: usize) -> Vec<u8> {
     let stride = width * 4 + 1;
     let mut scanlines = vec![0u8; stride * height];
@@ -784,7 +787,9 @@ pub fn encode_png(pixels: &[u8], width: usize, height: usize) -> Vec<u8> {
     header.extend_from_slice(&[8, 6, 0, 0, 0]);
     let mut out = vec![137, 80, 78, 71, 13, 10, 26, 10];
     png_chunk(&mut out, b"IHDR", &header);
-    png_chunk(&mut out, b"IDAT", &compressed);
+    for part in compressed.chunks(IDAT_CHUNK_BYTES) {
+        png_chunk(&mut out, b"IDAT", part);
+    }
     png_chunk(&mut out, b"IEND", &[]);
     out
 }
