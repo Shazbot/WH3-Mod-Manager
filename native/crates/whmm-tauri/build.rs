@@ -44,6 +44,8 @@ const WEBVIEW_COMMANDS: &[&str] = &[
     "app_get_schema_db_versions",
     "app_write_text_files",
     "app_viewer_pack_files",
+    "app_viewer_pack_staging",
+    "app_viewer_staged_view",
     "app_viewer_bulk_rename",
     "app_viewer_pack_view",
     "app_viewer_reload_pack",

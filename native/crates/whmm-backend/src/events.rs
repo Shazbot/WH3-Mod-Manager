@@ -12,6 +12,12 @@ pub trait EventSink: Send + Sync {
         self.emit(channel, payload_json);
     }
 
+    /// A pack's staged edits changed (`packs::PackStagingReport`, names and sizes only). Shells whose pages hold a
+    /// copy of the staging (Tauri) pass it to every window; Electron's main process tracks this itself.
+    fn pack_staging_changed(&self, report_json: String) {
+        let _ = report_json;
+    }
+
     /// Hands a versioned `AppState` delta to the Electron main process (its `appData` mirror). Shells without a mirror
     /// (Tauri) override it with a no-op, so they pay nothing for it.
     fn emit_state_delta(&self, delta_json: String) {

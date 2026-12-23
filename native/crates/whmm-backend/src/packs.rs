@@ -11,6 +11,7 @@
 //! reopen, because staged edits do not depend on the bytes on disk.
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::SystemTime;
 
@@ -346,7 +347,11 @@ struct Staging {
 struct StagedFile {
     name: String,
     bytes: Arc<[u8]>,
+    /// Changes with every new content, so a page knows whether what it holds is still the staged file.
+    revision: u32,
 }
+
+static NEXT_REVISION: AtomicU32 = AtomicU32::new(1);
 
 #[derive(Default)]
 pub(crate) struct PackRegistry {
@@ -2164,6 +2169,43 @@ pub struct StagedPackState {
 pub struct StagedPackFile {
     pub name: String,
     pub size: u32,
+    pub revision: u32,
+}
+
+/// What every page is told when a pack's staged edits change: names and sizes, never file contents.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackStagingReport {
+    pub path: String,
+    pub files: Vec<StagedPackFile>,
+    pub deleted: Vec<String>,
+    /// Set when the edits left the staging because they were written to a pack.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saved: Option<SavedStaging>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedStaging {
+    pub files: Vec<StagedPackFile>,
+    pub deleted: Vec<String>,
+    pub replaced_original: bool,
+}
+
+/// The one place that reports a staging change. Call it while the pack's operation lock is held, so reports
+/// arrive in the order of the changes.
+fn report_staging(backend: &crate::Backend, path: &str, staging: &Staging, saved: Option<SavedStaging>) {
+    let state = staged_state(staging);
+    let report = PackStagingReport {
+        path: path.to_owned(),
+        files: state.upserts,
+        deleted: state.deleted,
+        saved,
+    };
+    match serde_json::to_string(&report) {
+        Ok(json) => backend.shared.sink.pack_staging_changed(json),
+        Err(error) => log::error!("staging report failed to serialise: {error}"),
+    }
 }
 
 fn staged_state(staging: &Staging) -> StagedPackState {
@@ -2174,6 +2216,7 @@ fn staged_state(staging: &Staging) -> StagedPackState {
             .map(|f| StagedPackFile {
                 name: f.name.clone(),
                 size: f.bytes.len() as u32,
+                revision: f.revision,
             })
             .collect(),
         deleted: staging.deleted.clone(),
@@ -2183,16 +2226,18 @@ fn staged_state(staging: &Staging) -> StagedPackState {
 fn stage_upsert(staging: &mut Staging, name: String, bytes: Vec<u8>) {
     let key = normalize_pack_file_path_key(&name);
     let bytes: Arc<[u8]> = bytes.into();
+    let revision = NEXT_REVISION.fetch_add(1, Ordering::Relaxed);
     if let Some(index) = staging
         .upserts
         .iter()
         .position(|f| normalize_pack_file_path_key(&f.name) == key)
     {
-        staging.upserts[index] = StagedFile { name, bytes };
+        staging.upserts[index] = StagedFile { name, bytes, revision };
     } else {
         staging.upserts.push(StagedFile {
             name: name.clone(),
             bytes,
+            revision,
         });
     }
     staging
@@ -2690,7 +2735,10 @@ pub async fn pack_stage(
                 next.source_replaced = false;
             }
             state.staging = next;
-            Ok(staged_state(&state.staging))
+            let staging = state.staging.clone();
+            drop(state);
+            report_staging(&backend, &path, &staging, None);
+            Ok(staged_state(&staging))
         })
         .await?
 }
@@ -2714,6 +2762,104 @@ pub async fn pack_staging(
     ))
 }
 
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct PackStagedViewArgs {
+    pub path: String,
+    pub schema_path: String,
+    pub names: Vec<String>,
+}
+
+/// The staged DB and LOC files among `names`, in the shape `pack_view` gives a file, for a page that did not stage
+/// them itself. Other files are left out: their readers ask for the content with `pack_read_file`.
+#[specta::specta]
+pub async fn pack_staged_view(
+    ctx: CommandContext,
+    args: PackStagedViewArgs,
+) -> Result<PackViewJson, CommandError> {
+    let backend = ctx.backend().clone();
+    backend
+        .clone()
+        .spawn_cpu(move || {
+            let schema = view_schema(&args.schema_path)?;
+            let staging = backend.shared.packs.staging(&args.path)?;
+            let wanted: HashSet<_> = args
+                .names
+                .iter()
+                .map(|name| normalize_pack_file_path_key(name))
+                .collect();
+            let packed = staging
+                .upserts
+                .iter()
+                .filter(|file| wanted.contains(&normalize_pack_file_path_key(&file.name)))
+                .filter_map(|file| {
+                    staged_table_view(file, &schema)
+                        .map(|view| (file.name.clone(), PackedFileEntry::Pack(view)))
+                })
+                .collect();
+            let view = PackViewData {
+                pack_name: base_name(&args.path),
+                pack_path: args.path,
+                tables: Vec::new(),
+                packed_files: PackedFilesMap(packed),
+            };
+            let text = serde_json::to_string(&view).map_err(|e| {
+                CommandError::internal(format!("staged view failed to serialise: {e}"))
+            })?;
+            let raw =
+                RawValue::from_string(text).map_err(|e| CommandError::internal(e.to_string()))?;
+            Ok(PackViewJson(raw))
+        })
+        .await?
+}
+
+fn staged_table_view(file: &StagedFile, schema: &Arc<ViewSchema>) -> Option<PackedFileView> {
+    let (data, columns, table_schema) = if is_loc_name(&file.name) {
+        let data = read_loc_table_bytes(file.bytes.to_vec());
+        (data, loc_columns(), RawText(Arc::from(LOC_VERSION_JSON)))
+    } else {
+        let (_, db_name, _) = parse_db_table_path(&file.name)?;
+        let versions = schema.tables.get(db_name)?;
+        let data = read_db_table_bytes(file.bytes.to_vec(), db_name, schema);
+        let view_index = view_version_index(versions, data.version)?;
+        let columns = db_columns(schema, db_name, view_index);
+        (data, columns, RawText(versions[view_index].json()))
+    };
+    let is_loc = is_loc_name(&file.name);
+    let data = Arc::new(data);
+    let rows = match &data.table {
+        Some(_) if is_loc => Rows::Parsed(data.clone()),
+        Some(_) => {
+            let (_, db_name, _) = parse_db_table_path(&file.name)?;
+            let view_index = view_version_index(schema.tables.get(db_name)?, data.version);
+            if data.parse_version == view_index {
+                Rows::Parsed(data.clone())
+            } else {
+                Rows::Empty
+            }
+        }
+        None => Rows::Empty,
+    };
+    Some(PackedFileView {
+        name: file.name.clone(),
+        file_size: file.bytes.len() as u32,
+        start_pos: 0,
+        is_compressed: false,
+        file_name_hash: None,
+        guid: (!is_loc).then(|| data.guid.clone()).flatten(),
+        version: (!is_loc).then_some(data.version).flatten(),
+        db_preamble: (!is_loc).then(|| data.preamble.clone()).flatten(),
+        schema_fields: CellsView {
+            cols: columns,
+            rows,
+            tsv_export: false,
+        },
+        table_schema,
+        parse_error: data.error.clone(),
+        read_only: data.error.is_some().then_some(true),
+    })
+}
+
 #[specta::specta]
 pub async fn pack_discard(
     ctx: CommandContext,
@@ -2732,9 +2878,15 @@ pub async fn pack_discard(
                 let _operation = operation
                     .lock()
                     .map_err(|_| CommandError::internal("pack operation poisoned"))?;
-                slot.lock()
-                    .map_err(|_| CommandError::internal("pack slot poisoned"))?
-                    .staging = Staging::default();
+                let previous = std::mem::take(
+                    &mut slot
+                        .lock()
+                        .map_err(|_| CommandError::internal("pack slot poisoned"))?
+                        .staging,
+                );
+                if !previous.upserts.is_empty() || !previous.deleted.is_empty() {
+                    report_staging(&backend, &args.path, &Staging::default(), None);
+                }
                 backend.shared.packs.forget_empty_slot(&args.path, &slot);
             }
             Ok(staged_state(&Staging::default()))
@@ -3264,6 +3416,14 @@ pub async fn pack_save(
                 slot.reader = Arc::default();
             }
             drop(slot);
+            if !no_edits {
+                let saved = SavedStaging {
+                    files: staged_state(&staging).upserts,
+                    deleted: staging.deleted.clone(),
+                    replaced_original: !save_as,
+                };
+                report_staging(&backend, &args.path, &Staging::default(), Some(saved));
+            }
             if save_as {
                 backend.shared.packs.invalidate(&destination);
             }
@@ -3289,9 +3449,13 @@ pub async fn pack_close(
     ctx: CommandContext,
     args: PackPathArgs,
 ) -> Result<PackClosed, CommandError> {
-    Ok(PackClosed {
-        closed: ctx.backend().shared.packs.remove(&args.path),
-    })
+    let backend = ctx.backend();
+    let staging = backend.shared.packs.staging(&args.path)?;
+    let closed = backend.shared.packs.remove(&args.path);
+    if !staging.upserts.is_empty() || !staging.deleted.is_empty() {
+        report_staging(backend, &args.path, &Staging::default(), None);
+    }
+    Ok(PackClosed { closed })
 }
 
 /// Drops the parsed tables and reopens the file on the next command (the staging area is kept). For the caller that
@@ -3316,6 +3480,7 @@ pub fn commands() -> Vec<Command> {
         pack_rows_for_save,
         pack_stage,
         pack_staging,
+        pack_staged_view,
         pack_discard,
         pack_save,
         pack_create_empty,
@@ -3331,6 +3496,68 @@ pub(crate) mod tests {
     use super::*;
     use crate::{Backend, NullSink};
     use serde_json::{json, Value};
+
+    #[derive(Default)]
+    struct StagingReports(Mutex<Vec<Value>>);
+    impl crate::EventSink for StagingReports {
+        fn emit(&self, _name: &str, _payload_json: String) {}
+        fn pack_staging_changed(&self, report_json: String) {
+            self.0.lock().unwrap().push(serde_json::from_str(&report_json).unwrap());
+        }
+    }
+
+    #[tokio::test]
+    async fn every_staging_change_is_reported_without_contents_and_staged_tables_can_be_read() {
+        let dir = temp_dir("reports");
+        let schema = schema_file(&dir);
+        let path = write_pack(&dir, &sample_entries(0));
+        let reports = Arc::new(StagingReports::default());
+        let b = Backend::new("t", reports.clone());
+        let take = || std::mem::take(&mut *reports.0.lock().unwrap());
+        let table = "db\\things_tables\\data__";
+        let stage = |operations: Value| json!({"path": path, "game": "wh3", "operations": operations});
+        let bytes = base64(&things(&[("staged", 7, 1.0, None)], 0));
+        let upserts = json!([{"kind": "upsertBytes", "name": table, "bytesBase64": bytes}, {"kind": "upsertText", "name": "script\\a.lua", "text": "secret"}]);
+
+        call(&b, "pack_stage", stage(upserts.clone())).await.unwrap();
+        let first = take();
+        assert_eq!(first.len(), 1);
+        assert_eq!(first[0]["path"], json!(path));
+        assert_eq!(first[0]["files"].as_array().unwrap().len(), 2);
+        assert!(!first[0].to_string().contains("secret") && !first[0].to_string().contains(&bytes));
+
+        // the same name with new content is a new revision
+        call(&b, "pack_stage", stage(upserts)).await.unwrap();
+        assert_ne!(take()[0]["files"][0]["revision"], first[0]["files"][0]["revision"]);
+
+        let view = call(&b, "pack_staged_view", json!({"path": path, "schemaPath": schema, "names": [table, "script\\a.lua"]}))
+            .await
+            .unwrap();
+        let file = &view["packedFiles"][table];
+        assert!(file["schemaFields"].to_string().contains("staged"), "{file}");
+        assert!(file.get("tableSchema").is_some());
+        assert_eq!(view["packedFiles"].as_object().unwrap().len(), 1);
+
+        call(&b, "pack_stage", stage(json!([{"kind": "delete", "name": "script\\a.lua"}]))).await.unwrap();
+        assert_eq!(take()[0]["deleted"], json!(["script\\a.lua"]));
+
+        call(&b, "pack_save", json!({"path": path, "game": "wh3"})).await.unwrap();
+        let saved = take();
+        assert_eq!(saved[0]["files"], json!([]));
+        assert_eq!(saved[0]["saved"]["replacedOriginal"], true);
+        assert_eq!(saved[0]["saved"]["files"][0]["name"], json!(table));
+        assert_eq!(saved[0]["saved"]["deleted"], json!(["script\\a.lua"]));
+
+        for command in ["pack_discard", "pack_close"] {
+            call(&b, "pack_stage", stage(json!([{"kind": "upsertText", "name": "script\\b.lua", "text": "x"}]))).await.unwrap();
+            take();
+            call(&b, command, json!({"path": path})).await.unwrap();
+            let after = take();
+            assert_eq!((after.len(), &after[0]["files"]), (1, &json!([])), "{command}");
+            call(&b, command, json!({"path": path})).await.unwrap();
+            assert!(take().is_empty(), "{command} with nothing staged");
+        }
+    }
 
     #[test]
     fn bulk_rename_uses_global_javascript_replacement_tokens() {

@@ -73,6 +73,8 @@
     "allow-app-visual-check-report-text",
     "allow-app-write-text-files",
     "allow-app-viewer-pack-files",
+    "allow-app-viewer-pack-staging",
+    "allow-app-viewer-staged-view",
     "allow-app-viewer-bulk-rename",
     "allow-app-viewer-pack-view",
     "allow-app-viewer-reload-pack",

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-viewer-pack-staging"
+description = "Enables the app_viewer_pack_staging command without any pre-configured scope."
+commands.allow = ["app_viewer_pack_staging"]
+
+[[permission]]
+identifier = "deny-app-viewer-pack-staging"
+description = "Denies the app_viewer_pack_staging command without any pre-configured scope."
+commands.deny = ["app_viewer_pack_staging"]

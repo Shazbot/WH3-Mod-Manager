@@ -1183,3 +1183,148 @@ describe("tauri skills and technology members (T8c)", () => {
     expect(unavailable).toEqual([]);
   });
 });
+
+describe("Tauri staged pack edits in every window", () => {
+  const PACK = "C:\\mods\\a.pack";
+  const TABLE = "db\\units_tables\\mine";
+  type Staged = { content: string; revision: number };
+
+  /** Rust's staging: one copy, a report of names and sizes to every page after each change, content on demand. */
+  const rust = () => {
+    const staged = new Map<string, Staged>();
+    let deleted: string[] = [];
+    let revision = 0;
+    const pages: Array<(payload: unknown) => void> = [];
+    const state = () => ({
+      upserts: [...staged].map(([name, file]) => ({ name, size: file.content.length, revision: file.revision })),
+      deleted: [...deleted],
+    });
+    const report = (saved?: unknown) => {
+      const { upserts, deleted: gone } = state();
+      const payload = JSON.parse(JSON.stringify({ path: PACK, files: upserts, deleted: gone, saved }));
+      for (const page of pages) setTimeout(() => page(payload), 0);
+    };
+    const commands: Partial<TauriAppCommands> = {
+      appViewerPackStage: async (_path, json) => {
+        for (const op of JSON.parse(json) as Array<Record<string, string>>) {
+          if (op.kind === "delete") {
+            staged.delete(op.name);
+            deleted.push(op.name);
+          } else {
+            const content = op.text ?? op.bytesBase64 ?? JSON.stringify(op.schemaFields);
+            staged.set(op.name, { content, revision: ++revision });
+            deleted = deleted.filter((name) => name !== op.name);
+          }
+        }
+        report();
+        return state();
+      },
+      appViewerPackStaging: async () => state(),
+      appViewerStagedView: async (_path, names) => ({
+        packedFiles: Object.fromEntries(
+          (JSON.parse(names) as string[]).map((name) => [
+            name,
+            { name, schemaFields: JSON.parse(staged.get(name)!.content), tableSchema: { version: 1, fields: [] } },
+          ]),
+        ),
+      }),
+      appViewerPackSave: async () => {
+        const { upserts, deleted: gone } = state();
+        staged.clear();
+        deleted = [];
+        report({ files: upserts, deleted: gone, replacedOriginal: true });
+        return { success: true, savedPath: PACK, replacedOriginal: true };
+      },
+      appViewerPackFiles: async () => ["script\\old.lua"],
+      appViewerReadFile: async (_path, name) => ({ found: true, text: staged.get(name)?.content ?? "disk", bytesBase64: staged.get(name)?.content ?? "disk" }),
+      appViewerPackView: async () => ({ packPath: PACK, tables: [TABLE], packedFiles: {} }),
+    };
+    const page = () => {
+      const api = createTauriApi({
+        subscribeBackendEvents: () => () => {},
+        commands: fakeCommands(commands),
+        listenChannel: (channel, callback) => {
+          if (channel === "packStagingChanged") pages.push(callback);
+          return () => {};
+        },
+      });
+      const seen = { unsaved: [] as any[], deleted: [] as string[], saved: [] as any[], log: [] as string[] };
+      api.setUnsavedPacksData((_event, _path, files) => {
+        seen.unsaved = files;
+        seen.log.push("staged");
+      });
+      api.setDeletedPackFilePaths((_event, _path, files) => (seen.deleted = files));
+      api.applySavedPackData((_event, payload) => seen.saved.push(payload));
+      api.setPacksData(() => seen.log.push("packData"));
+      return { api, seen };
+    };
+    return { page, staged, report };
+  };
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
+  const table = (value: string) =>
+    ({ name: TABLE, schemaFields: [value], tableSchema: { version: 1, fields: [] }, file_size: 0, start_pos: 0 }) as never;
+
+  it("shows what one window stages, deletes and saves in the other", async () => {
+    const { page } = rust();
+    const viewer = page();
+    const main = page();
+
+    await viewer.api.saveDBTableEdits(PACK, table("one"));
+    await viewer.api.saveTextPackedFileEdits(PACK, "script\\new.lua", "text");
+    await settle();
+    expect(main.seen.unsaved.map((file) => file.name)).toEqual([TABLE, "script\\new.lua"]);
+    expect(main.seen.unsaved[0].schemaFields).toEqual(["one"]);
+    expect(main.seen.unsaved[1].text).toBeUndefined();
+
+    await main.api.saveDBTableEdits(PACK, table("two"));
+    await settle();
+    expect(viewer.seen.unsaved[0].schemaFields).toEqual(["two"]);
+
+    await main.api.deletePackedFiles(PACK, ["script\\new.lua"]);
+    await settle();
+    expect(viewer.seen.unsaved.map((file) => file.name)).toEqual([TABLE]);
+    expect(viewer.seen.deleted).toEqual(["script\\new.lua"]);
+
+    await viewer.api.savePackWithUnsavedFiles(PACK);
+    await settle();
+    for (const window of [viewer, main]) {
+      expect(window.seen.saved).toHaveLength(1);
+      expect(window.seen.saved[0].savedFileData[0].schemaFields).toEqual(["two"]);
+      expect(window.seen.saved[0].deletedFilePaths).toEqual(["script\\new.lua"]);
+      expect(window.seen.unsaved).toEqual([]);
+      expect(window.seen.deleted).toEqual([]);
+    }
+  });
+
+  it("reads the staging when a page opens a pack it was never told about", async () => {
+    const { page, staged } = rust();
+    staged.set(TABLE, { content: JSON.stringify(["staged"]), revision: 50 });
+    const reopened = page();
+
+    reopened.api.getPackData(PACK);
+    await settle();
+    expect(reopened.seen.log).toEqual(["staged", "packData"]);
+    expect(reopened.seen.unsaved[0].schemaFields).toEqual(["staged"]);
+  });
+
+  it("gives a reloaded page the staged content before the pack, and renames that content", async () => {
+    const { page, staged, report } = rust();
+    staged.set(TABLE, { content: JSON.stringify(["staged"]), revision: 50 });
+    staged.set("script\\old.lua", { content: "staged text", revision: 51 });
+    const reloaded = page();
+
+    report();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    reloaded.api.getPackData(PACK);
+    await settle();
+    expect(reloaded.seen.log).toEqual(["staged", "packData"]);
+    expect(reloaded.seen.unsaved[0].schemaFields).toEqual(["staged"]);
+    await expect(reloaded.api.readFileFromPack(PACK, "script\\old.lua")).resolves.toEqual({ success: true, text: "staged text" });
+
+    await reloaded.api.saveDBTableEdits(PACK, reloaded.seen.unsaved[0]);
+    expect(staged.get(TABLE)!.content).toBe(JSON.stringify(["staged"]));
+
+    await reloaded.api.renamePackedFilesInPack(PACK, [{ originalPath: "script\\old.lua", newPath: "script\\renamed.lua" }]);
+    expect(staged.get("script\\renamed.lua")!.content).toBe("staged text");
+  });
+});

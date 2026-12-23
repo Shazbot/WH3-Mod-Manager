@@ -86,6 +86,10 @@ export const commands = {
 	appViewerRowsForSave: (path: string, tables: string[], includeLocs: boolean, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_rows_for_save", { path, tables, includeLocs }, options),
 	/**  Stage JSON operations in the shared pack overlay; only the named operations are deserialized by Rust's pack API. */
 	appViewerPackStage: (path: string, operationsJson: string, rebaseSource: boolean, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_pack_stage", { path, operationsJson, rebaseSource }, options),
+	/**  The names, sizes and revisions of a pack's staged edits. */
+	appViewerPackStaging: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_pack_staging", { path }, options),
+	/**  The rows of staged DB and LOC files, for a page that was only told their names. */
+	appViewerStagedView: (path: string, namesJson: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_staged_view", { path, namesJson }, options),
 	/**  Commit a staged viewer pack, preserving staged edits on failure and falling back to `_modified.pack` when locked. */
 	appViewerPackSave: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_viewer_pack_save", { path }, options),
 	/**  Create a new empty viewer pack using the shared atomic Rust pack writer. */

@@ -9,6 +9,9 @@ use whmm_backend::{EventSink, WindowTarget};
 /// Name of the Tauri event all backend events travel on.
 pub const BACKEND_EVENT: &str = "backend_event";
 
+/// Name of the event that tells every page a pack's staged edits changed (`tauriApi.ts`).
+pub const PACK_STAGING_CHANNEL: &str = "packStagingChanged";
+
 #[derive(Debug, Clone, Serialize)]
 pub struct BackendEventMessage {
     pub name: String,
@@ -51,6 +54,10 @@ impl<R: Runtime> EventSink for TauriEventSink<R> {
 
     fn emit_window(&self, target: WindowTarget, channel: &str, payload_json: String) {
         self.send_channel(target, channel, payload_json);
+    }
+
+    fn pack_staging_changed(&self, report_json: String) {
+        self.send_channel(WindowTarget::All, PACK_STAGING_CHANNEL, report_json);
     }
 
     /// There is no TypeScript `appData` mirror in this shell.

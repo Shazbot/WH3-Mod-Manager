@@ -3600,6 +3600,12 @@ export type PackStageArgs = {
 
 export type PackStageOperation = { kind: "upsertBytes"; name: string; bytesBase64: string } | { kind: "upsertText"; name: string; text: string } | { kind: "upsertDb"; name: string; schemaFields: AmendedSchemaField[]; tableSchema: DbVersionView; version?: number | null; dbPreamble?: number[] | null } | { kind: "upsertLoc"; name: string; schemaFields: AmendedSchemaField[]; tableSchema?: DbVersionView | null } | { kind: "delete"; name: string };
 
+export type PackStagedViewArgs = {
+	path: string,
+	schemaPath: string,
+	names: string[],
+};
+
 export type PackTableCollision = {
 	firstPackName: string,
 	secondPackName: string,
@@ -4286,6 +4292,7 @@ export type StageResult = {
 export type StagedPackFile = {
 	name: string,
 	size: number,
+	revision: number,
 };
 
 export type StagedPackState = {
@@ -6818,6 +6825,7 @@ export const COMMAND_NAMES = [
   "pack_search",
   "pack_signature_stat",
   "pack_stage",
+  "pack_staged_view",
   "pack_staging",
   "pack_view",
   "pack_write_committed_flow",
@@ -7211,6 +7219,7 @@ export interface Commands {
   packSearch(args: PackSearchArgs, requestId?: string): Promise<string[]>;
   packSignatureStat(args: PackSignatureStatArgs, requestId?: string): Promise<PackSignatureStat[]>;
   packStage(args: PackStageArgs, requestId?: string): Promise<StagedPackState>;
+  packStagedView(args: PackStagedViewArgs, requestId?: string): Promise<PackViewJson>;
   packStaging(args: PackPathArgs, requestId?: string): Promise<StagedPackState>;
   packView(args: PackViewArgs, requestId?: string): Promise<PackViewJson>;
   packWriteCommittedFlow(args: PackWriteCommittedFlowArgs, requestId?: string): Promise<PackWriteCommittedFlowResult>;
@@ -7851,6 +7860,8 @@ export const createCommands = (transport: CommandTransport): Commands => ({
     JSON.parse(await transport("pack_signature_stat", JSON.stringify(args), requestId)) as PackSignatureStat[],
   packStage: async (args, requestId) =>
     JSON.parse(await transport("pack_stage", JSON.stringify(args), requestId)) as StagedPackState,
+  packStagedView: async (args, requestId) =>
+    JSON.parse(await transport("pack_staged_view", JSON.stringify(args), requestId)) as PackViewJson,
   packStaging: async (args, requestId) =>
     JSON.parse(await transport("pack_staging", JSON.stringify(args), requestId)) as StagedPackState,
   packView: async (args, requestId) =>

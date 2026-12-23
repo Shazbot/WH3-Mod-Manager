@@ -147,6 +147,8 @@ const dbTableBytes = (count: number, amount: number) => {
 const makeViewer = async (dir: string, rowCount: number) => {
   state.userData = dir;
   state.schemaPath = path.join(dir, "schema_wh3.json.zst");
+  // Rust finds the schema file by itself.
+  vi.stubEnv("WHMM_SCHEMA_DIR", dir);
   const source = path.join(dir, "viewer.pack");
   await fs.writeFile(
     state.schemaPath,
@@ -206,6 +208,7 @@ const makeViewer = async (dir: string, rowCount: number) => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.resetModules();
   for (const map of [state.handlers, state.listeners, state.rendererListeners, state.sent]) map.clear();
 });

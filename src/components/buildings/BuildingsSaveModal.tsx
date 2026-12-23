@@ -105,18 +105,18 @@ const BuildingsSaveModal = memo(({ state, tableSchemas, moddersPrefix, onClose, 
             existingFileNames = packData.fileNames;
             existingRowsByTable = packData.rowsByTable;
           } else {
-            // The target can be in the preset without ever having been opened in the renderer. Inspect
-            // the pack on disk instead of treating a missing packsData entry as an empty pack, and also
-            // include files another editor has staged but not written yet.
-            const diskFileNames = await window.api?.getPackFilesList(destination);
-            if (!diskFileNames) {
+            // The target can be in the preset without ever having been opened in the renderer. Inspect the pack
+            // instead of treating a missing packsData entry as an empty pack. The list comes with the files staged
+            // in Rust, so it does not depend on this window having heard of them.
+            const staged = await window.api?.getPackRowsForSave(destination, [], false);
+            if (!staged) {
               setResult({
                 kind: "error",
                 message: localized.buildingsSaveInspectFailed || "Could not inspect the target pack before saving.",
               });
               return;
             }
-            existingFileNames = [...diskFileNames, ...(unsavedPacksData[destination] ?? []).map((file) => file.name)];
+            existingFileNames = [...staged.fileNames, ...(unsavedPacksData[destination] ?? []).map((file) => file.name)];
           }
         }
         const { files, skippedTables } = buildPackedFilesFromNewRows({

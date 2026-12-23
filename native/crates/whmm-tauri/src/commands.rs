@@ -328,7 +328,6 @@ pub async fn app_viewer_pack_view(
 #[tauri::command]
 #[specta::specta]
 pub async fn app_viewer_reload_pack(
-    window: WebviewWindow,
     backend: Backends<'_>,
     path: String,
 ) -> MemberAnswer {
@@ -358,16 +357,6 @@ pub async fn app_viewer_reload_pack(
         .call("pack_discard", &path_json, None)
         .await
         .map_err(|error| error.message)?;
-    let _ = window.emit_to(
-        window.label(),
-        "setUnsavedPacksData",
-        (path.clone(), Vec::<serde_json::Value>::new()),
-    );
-    let _ = window.emit_to(
-        window.label(),
-        "setDeletedPackFilePaths",
-        (path.clone(), Vec::<String>::new()),
-    );
     Ok(member_answer(format!(
         "{{\"success\":true,\"packData\":{pack_data}}}"
     )))
@@ -1274,8 +1263,9 @@ pub async fn app_viewer_ready(
         }
     }
     for path in session.replay_order() {
-        let _ = app.emit_to("viewer", "openModInViewer", &path);
+        // Staging first: the page holds pack data back until it has the staged files.
         emit_viewer_staging(&app, &backend, &path).await;
+        let _ = app.emit_to("viewer", "openModInViewer", &path);
     }
     Ok(session)
 }
@@ -1285,15 +1275,39 @@ async fn emit_viewer_staging(app: &AppHandle, backend: &Backend, path: &str) {
     let args = serde_json::json!({"path": path}).to_string();
     let Ok(text) = backend.call("pack_staging", &args, None).await else { return };
     let Ok(staging) = serde_json::from_str::<serde_json::Value>(&text) else { return };
-    let unsaved: Vec<serde_json::Value> = staging["upserts"]
-        .as_array()
-        .map(Vec::as_slice)
-        .unwrap_or_default()
-        .iter()
-        .map(|file| serde_json::json!({"name": file["name"], "file_size": file["size"], "start_pos": -1}))
-        .collect();
-    let _ = app.emit_to("viewer", "setUnsavedPacksData", (path, unsaved));
-    let _ = app.emit_to("viewer", "setDeletedPackFilePaths", (path, &staging["deleted"]));
+    let report = serde_json::json!({"path": path, "files": staging["upserts"], "deleted": staging["deleted"]});
+    let _ = app.emit_to("viewer", crate::sink::PACK_STAGING_CHANNEL, report);
+}
+
+/// The names, sizes and revisions of a pack's staged edits.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_pack_staging(backend: Backends<'_>, path: String) -> MemberAnswer {
+    let args = serde_json::json!({"path": path}).to_string();
+    let result = backend
+        .call("pack_staging", &args, None)
+        .await
+        .map_err(|error| error.message)?;
+    Ok(member_answer(result))
+}
+
+/// The rows of staged DB and LOC files, for a page that was only told their names.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_viewer_staged_view(backend: Backends<'_>, path: String, names_json: String) -> MemberAnswer {
+    let names = serde_json::from_str::<Vec<String>>(&names_json).map_err(|error| error.to_string())?;
+    let game = backend.app().current_game_name();
+    let schema = crate::schema_dir();
+    let schema_path = std::path::Path::new(&schema)
+        .join(format!("schema_{game}.json.zst"))
+        .to_string_lossy()
+        .into_owned();
+    let args = serde_json::json!({"path": path, "schemaPath": schema_path, "names": names}).to_string();
+    let result = backend
+        .call("pack_staged_view", &args, None)
+        .await
+        .map_err(|error| error.message)?;
+    Ok(member_answer(result))
 }
 
 /// Record the selected tab and return the session used to derive the native window title.
@@ -1335,18 +1349,6 @@ pub async fn app_viewer_close_pack(
         .await
         .map_err(|error| error.message)?;
     let session = backend.app().viewer_close_pack(&path);
-    if let Some(window) = app.get_webview_window("viewer") {
-        let _ = window.emit_to(
-            window.label(),
-            "setUnsavedPacksData",
-            (path.clone(), Vec::<serde_json::Value>::new()),
-        );
-        let _ = window.emit_to(
-            window.label(),
-            "setDeletedPackFilePaths",
-            (path.clone(), Vec::<String>::new()),
-        );
-    }
     if let Some(window) = app.get_webview_window("viewer") {
         let name = session
             .active_pack_path
@@ -1406,11 +1408,11 @@ pub async fn app_request_open_viewer(
             .set_title(&title)
             .map_err(|error| error.to_string())?;
         window.set_focus().map_err(|error| error.to_string())?;
-        let _ = window.emit_to(window.label(), "openModInViewer", &path);
         // A page that is not listening yet is told all of this again by `app_viewer_ready`.
         if session.ready && !was_open {
             emit_viewer_staging(&app, &backend, &path).await;
         }
+        let _ = window.emit_to(window.label(), "openModInViewer", &path);
         return Ok(());
     }
     let window = tauri::WebviewWindowBuilder::new(
