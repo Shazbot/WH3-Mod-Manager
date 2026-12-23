@@ -90,6 +90,8 @@ mod os {
     }
 }
 
+const SETTLE_LIMIT: Duration = Duration::from_secs(60);
+
 fn normalize(text: &str, endpoint: &str, info: &Path) -> String {
     let flat = |value: &str| value.replace('\\', "/");
     flat(text).replace(&flat(endpoint), "<EP>").replace(&flat(&info.to_string_lossy()), "<INFO>")
@@ -131,7 +133,9 @@ async fn run_case(case: &Value) {
         let _ = stopped.await;
     }));
 
-    let deadline = Instant::now() + Duration::from_secs(3);
+    // The loop ends as soon as the start has settled. Creating the socket can stall for seconds behind the `fsync`s of
+    // other tests.
+    let deadline = Instant::now() + SETTLE_LIMIT;
     let settled = |logs: &Mutex<Vec<(String, Option<String>)>>| {
         let logs = logs.lock().unwrap();
         let listened = logs.iter().any(|(text, _)| text.contains("Listening"));
@@ -231,7 +235,7 @@ fn startup_and_shutdown_cases_match_the_fixture() {
 #[test]
 fn the_socket_is_created_owner_only() {
     use std::os::unix::fs::PermissionsExt;
-    let root = TempRoot::new("umask");
+    let root = TempRoot::new("socket-mode");
     let endpoint = root.join("s.sock").to_string_lossy().into_owned();
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap();
     runtime.block_on(async {
@@ -241,12 +245,12 @@ fn the_socket_is_created_owner_only() {
         let server = tokio::spawn(run(core, ServeConfig { endpoint: endpoint.clone(), info_file: None }, async {
             let _ = stopped.await;
         }));
-        let deadline = Instant::now() + Duration::from_secs(3);
+        let deadline = Instant::now() + SETTLE_LIMIT;
         while !Path::new(&endpoint).exists() && Instant::now() < deadline {
             tokio::time::sleep(Duration::from_millis(5)).await;
         }
         let mode = std::fs::metadata(&endpoint).unwrap().permissions().mode() & 0o777;
-        assert_eq!(mode, 0o600, "D-SOCKET-UMASK: bound under a 0177 umask");
+        assert_eq!(mode, 0o600, "D-SOCKET-UMASK: owner-only from the start");
         let _ = stop.send(());
         assert!(server.await.unwrap());
     });

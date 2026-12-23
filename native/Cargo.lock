@@ -5663,6 +5663,7 @@ dependencies = [
  "tauri-plugin-window-state",
  "tauri-specta",
  "tokio",
+ "webkit2gtk",
  "whmm-backend",
  "windows-sys 0.61.2",
 ]

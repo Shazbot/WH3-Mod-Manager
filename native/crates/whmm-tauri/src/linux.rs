@@ -1,9 +1,12 @@
 //! The app's side of the Linux package (docs/NATIVE.md, "Tauri package for Linux"): what `whmm-launcher` asks for at
 //! start, the report that the main page is ready, and what happens when a web process dies.
-use std::ffi::{c_char, c_int, c_ulong, c_void, CString};
+use std::cell::Cell;
+use std::ffi::{c_char, c_int, c_void, CString};
 use std::os::fd::AsRawFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
+
+use webkit2gtk::{WebProcessTerminationReason, WebView, WebViewExt};
 
 /// The launcher takes both codes as they are written here.
 const EXIT_WEB_PROCESS: i32 = 70;
@@ -31,23 +34,6 @@ extern "C" {
     fn gtk_window_set_title(window: *mut c_void, title: *const c_char);
     fn gtk_dialog_run(dialog: *mut c_void) -> c_int;
     fn gtk_widget_destroy(widget: *mut c_void);
-}
-
-#[link(name = "gobject-2.0")]
-extern "C" {
-    fn g_signal_connect_data(
-        instance: *mut c_void,
-        signal: *const c_char,
-        handler: unsafe extern "C" fn(*mut c_void, c_int, *mut c_void),
-        data: *mut c_void,
-        destroy: *const c_void,
-        flags: c_int,
-    ) -> c_ulong;
-}
-
-#[link(name = "webkit2gtk-4.1")]
-extern "C" {
-    fn webkit_web_view_reload(view: *mut c_void);
 }
 
 extern "C" {
@@ -127,27 +113,19 @@ fn after_death(last: &mut Option<Instant>, now: Instant) -> AfterDeath {
     }
 }
 
-struct Watched {
-    label: String,
-    last_death: Option<Instant>,
-}
-
-unsafe extern "C" fn web_process_gone(view: *mut c_void, reason: c_int, data: *mut c_void) {
-    // SAFETY: the box `watch` leaked for this view, used on the main thread only.
-    let watched = unsafe { &mut *data.cast::<Watched>() };
-    let message = format!(
-        "The web process of window '{}' ended (reason {reason})",
-        watched.label
-    );
+fn web_process_gone(view: &WebView, reason: WebProcessTerminationReason, label: &str, last_death: &Cell<Option<Instant>>) {
+    let message = format!("The web process of window '{label}' ended (reason {reason:?})");
     eprintln!("whmm-tauri: {message}");
     log::error!("{message}");
     if !MAIN_PAGE_READY.load(Ordering::SeqCst) {
         // The start failed: the launcher tries safer settings. Nothing has been written yet.
         std::process::exit(EXIT_WEB_PROCESS);
     }
-    match after_death(&mut watched.last_death, Instant::now()) {
-        // SAFETY: the view that raised the signal.
-        AfterDeath::Reload => unsafe { webkit_web_view_reload(view) },
+    let mut last = last_death.get();
+    let next = after_death(&mut last, Instant::now());
+    last_death.set(last);
+    match next {
+        AfterDeath::Reload => view.reload(),
         AfterDeath::Tell => dialog(
             "The window stopped working twice within a minute.\n\nYour unsaved pack changes are still held by \
              the application. Restart it with 'wh3mm --safe-graphics' if this keeps happening.",
@@ -161,29 +139,10 @@ pub fn plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
         .on_webview_ready(|webview| {
             let label = webview.label().to_owned();
             let watch = webview.with_webview(move |platform| {
-                let view = platform.inner();
-                // A gtk-rs object is one pointer to the GObject; a direct `webkit2gtk` dependency is not needed for it.
-                assert_eq!(
-                    std::mem::size_of_val(&view),
-                    std::mem::size_of::<*mut c_void>()
-                );
-                // SAFETY: the size is checked above; the pointer is used while the view is alive.
-                let raw: *mut c_void = unsafe { std::mem::transmute_copy(&view) };
-                let data = Box::into_raw(Box::new(Watched {
-                    label,
-                    last_death: None,
-                }));
-                // SAFETY: a live WebKitWebView, a handler of the signal's signature, data that is never freed.
-                unsafe {
-                    g_signal_connect_data(
-                        raw,
-                        c"web-process-terminated".as_ptr(),
-                        web_process_gone,
-                        data.cast(),
-                        std::ptr::null(),
-                        0,
-                    );
-                }
+                let last_death = Cell::new(None);
+                platform.inner().connect_web_process_terminated(move |view, reason| {
+                    web_process_gone(view, reason, &label, &last_death);
+                });
             });
             if let Err(error) = watch {
                 log::warn!("The web process of a window is not watched: {error}");

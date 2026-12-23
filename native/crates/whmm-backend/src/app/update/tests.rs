@@ -269,7 +269,10 @@ fn the_download_checks_status_size_digest_and_redirects() {
         loopback: true,
     };
     let target = temp("download").join("update.zip");
+    // The short limit is only for the request that must stall: a loaded machine can pause longer than that in one that
+    // must succeed.
     let get = |path: &str, size: Option<u64>, digest: Option<String>, max: u64| {
+        let stall = Duration::from_secs(if path == "/stall" { 1 } else { 60 });
         let asset = Asset {
             url: format!("{base}{path}"),
             size,
@@ -281,7 +284,7 @@ fn the_download_checks_status_size_digest_and_redirects() {
             &asset,
             &target,
             max,
-            Duration::from_secs(1),
+            stall,
         ))
     };
     let size = body.len() as u64;

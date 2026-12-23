@@ -8,7 +8,10 @@ use whmm_core::json::Json;
 use super::state::test_support::*;
 use super::state::AppState;
 
-const TIMEOUT: Duration = Duration::from_secs(15);
+/// `until` returns as soon as its condition holds, so this only catches an event that never arrives. It is this long
+/// because a new pack is listed only after the pack header cache is written with `fsync`, under one process-wide lock:
+/// with the whole suite writing, one such write of a few hundred bytes has taken 19 s on a WSL2 disk.
+const TIMEOUT: Duration = Duration::from_secs(120);
 
 struct Fixture {
     state: Arc<AppState>,

@@ -756,7 +756,9 @@ esac
         }
 
         async fn until(&self, what: &str, check: impl Fn(&Self) -> bool) {
-            let deadline = tokio::time::Instant::now() + Duration::from_secs(8);
+            // Only catches what never happens: staging an upload and listing a pack wait for `fsync`, which takes many
+            // seconds while the whole suite writes to a slow disk.
+            let deadline = tokio::time::Instant::now() + Duration::from_secs(120);
             while !check(self) {
                 assert!(tokio::time::Instant::now() < deadline, "timed out waiting for {what}");
                 tokio::time::sleep(Duration::from_millis(20)).await;
