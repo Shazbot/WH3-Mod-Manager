@@ -1,0 +1,14 @@
+[package]
+name = "whmm-launcher"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Starts the Tauri app of the Linux package and explains a failed start"
+
+[[bin]]
+name = "wh3mm-launcher"
+path = "src/main.rs"
+
+# Deliberately none: the launcher must start when GTK, WebKitGTK or another library of the app cannot be loaded.
+[dependencies]

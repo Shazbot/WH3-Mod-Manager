@@ -14,7 +14,7 @@ const root = path.resolve(__dirname, "..");
 
 /** The programs of the zip that are built from Rust. */
 const SHIPPED_CRATES = ["whmm-tauri", "whmm-node", "whmm-steam"];
-const TARGET = "x86_64-pc-windows-msvc";
+const TARGETS = { win32: "x86_64-pc-windows-msvc", linux: "x86_64-unknown-linux-gnu" };
 
 const LICENCE_FILE = /^(licen[cs]es?|copying|copyright|notice|unlicense)([-._].*)?$/i;
 const ALLOWED = /^(MIT(-0)?|Apache-2\.0|0BSD|BSD-[1-4]-Clause|ISC|Zlib|Unicode-(3\.0|DFS-2016)|CC0-1\.0|MPL-2\.0)$/;
@@ -69,6 +69,8 @@ const REVIEWED = {
   "crate:alloc-stdlib": sameTextAs("crate:alloc-no-stdlib"),
   "crate:clipboard-win": sameTextAs("crate:error-code"),
   "crate:full_moon": sameTextAs("crate:cssparser"),
+  "crate:dlopen2": mit("Szymon Wieloch, Ahmed Masud, OpenByte"),
+  "crate:libappindicator-sys": mit("Tauri Programme within The Commons Conservancy"),
   "crate:selectors": sameTextAs("crate:cssparser"),
   "crate:fxhash": mit("cbreeden"),
   "crate:mac": mit("Jonathan Reem"),
@@ -180,10 +182,10 @@ function linkedCrates(metadata, roots = SHIPPED_CRATES) {
   return [...seen].filter((id) => !members.has(id)).map((id) => packages.get(id));
 }
 
-function cargoMetadata() {
+function cargoMetadata(platform) {
   const result = spawnSync(
     "cargo",
-    ["metadata", "--format-version", "1", "--offline", "--locked", "--filter-platform", TARGET],
+    ["metadata", "--format-version", "1", "--offline", "--locked", "--filter-platform", TARGETS[platform]],
     { cwd: path.join(root, "native"), encoding: "utf8", maxBuffer: 1 << 28, windowsHide: true },
   );
   if (result.status !== 0) fail(`cargo metadata failed: ${result.error?.message ?? result.stderr}`);
@@ -299,13 +301,13 @@ function render(components, reviewed = REVIEWED) {
 }
 
 /** `inputs`: the files the renderer and headless bundles were made from. Returns the text and the unusual licences. */
-function thirdPartyNotices(inputs) {
+function thirdPartyNotices(inputs, platform = "win32") {
   const styles = stylePackages().map((name) => path.join(root, "node_modules", name, "package.json"));
   const components = [
-    ...crateComponents(cargoMetadata()),
+    ...crateComponents(cargoMetadata(platform)),
     ...npmComponents([...inputs, ...styles]),
     onnxRuntimeComponent(),
-    webview2Component(),
+    ...(platform === "win32" ? [webview2Component()] : []),
   ];
   const unusual = components
     .filter((component) => !isAllowed(component.licence))

@@ -112,6 +112,7 @@ pub(crate) fn host_command(executable: &Path, args: &[String], low_priority: boo
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .kill_on_drop(true);
+    whmm_core::host_env::restore(command.as_std_mut());
     #[cfg(windows)]
     {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;

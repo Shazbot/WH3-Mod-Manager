@@ -150,7 +150,9 @@ pub(crate) async fn serve(
     };
     let info_file = if packaged {
         let user_data = backend.app().user_data_dir();
-        match (user_data, std::env::current_exe()) {
+        // The Linux package is started through its launcher, not the program that is running.
+        let launcher = std::env::var_os("WHMM_LAUNCHER").map(PathBuf::from);
+        match (user_data, launcher.map_or_else(std::env::current_exe, Ok)) {
             (Some(dir), Ok(exe)) => Some(InfoFile {
                 path: PathBuf::from(dir).join(INFO_FILE_NAME),
                 exe_path: exe.to_string_lossy().into_owned(),

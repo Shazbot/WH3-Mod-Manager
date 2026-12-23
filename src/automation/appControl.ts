@@ -221,7 +221,8 @@ const userDataDirectory = async (signal?: AbortSignal): Promise<string | undefin
 export const packagedAppExecutable = async (bundleDirectory: string): Promise<string | undefined> => {
   const resources = path.resolve(bundleDirectory, "..", "..");
   if (path.basename(resources) !== "resources" || path.basename(path.dirname(bundleDirectory)) !== "headless") return;
-  const executable = path.join(path.dirname(resources), "wh3mm.exe");
+  // On Linux `wh3mm` is the launcher of the package, which starts the app beside it.
+  const executable = path.join(path.dirname(resources), process.platform === "win32" ? "wh3mm.exe" : "wh3mm");
   try {
     await fs.access(executable);
     return executable;

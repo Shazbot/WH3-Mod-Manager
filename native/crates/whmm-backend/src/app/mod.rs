@@ -22,6 +22,8 @@ mod global_search;
 mod hooks;
 pub mod lang;
 mod launch;
+#[cfg(all(test, unix))]
+pub(crate) use launch::launcher_available;
 mod launch_i18n;
 mod leftovers;
 pub(crate) mod launch_resources;

@@ -1165,19 +1165,16 @@ fn is_executable(_path: &Path) -> bool {
 
 /// `isLinuxLauncherAvailable`: steam and protontricks always; flatpak and snap only when Steam is installed beneath
 /// them (`flatpak info com.valvesoftware.Steam`, `snap list steam`), within `timeout`.
-fn launcher_available(launcher: &str, executable: &Path, timeout: Duration) -> bool {
+pub(crate) fn launcher_available(launcher: &str, executable: &Path, timeout: Duration) -> bool {
     let args: &[&str] = match launcher {
         "flatpak" => &["info", "com.valvesoftware.Steam"],
         "snap" => &["list", "steam"],
         _ => return true,
     };
-    let Ok(mut child) = std::process::Command::new(executable)
-        .args(args)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn()
-    else {
+    let mut probe = std::process::Command::new(executable);
+    probe.args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    whmm_core::host_env::restore(&mut probe);
+    let Ok(mut child) = probe.spawn() else {
         return false;
     };
     let deadline = Instant::now() + timeout;

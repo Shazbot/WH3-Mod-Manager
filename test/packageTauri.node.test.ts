@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { packagedAppExecutable } from "../src/automation/appControl";
 
 const require = createRequire(import.meta.url);
-const { manifest, checkManifest, appVersion, checkReleaseExe, checkSignature, preflight, WEBVIEW2 } =
+const { manifest, checkManifest, appVersion, checkReleaseExe, checkSignature, preflight, verifyZip, WEBVIEW2 } =
   require("../scripts/package-tauri.cjs") as {
     manifest: () => string[];
     checkManifest: (expected: string[], entries: { name: string; size: number }[]) => string[];
@@ -15,6 +15,7 @@ const { manifest, checkManifest, appVersion, checkReleaseExe, checkSignature, pr
     checkReleaseExe: (bytes: Buffer) => void;
     checkSignature: (file: string, publisher?: string) => string;
     preflight: () => void;
+    verifyZip: (zip: string, stage: string, expected: string[]) => Promise<void>;
     WEBVIEW2: { file: string };
   };
 const { launcherConfigureArguments } = require("../scripts/package-cli.cjs") as {
@@ -29,6 +30,22 @@ const { render, isAllowed, packageFolder, stylePackages } = require("../scripts/
 const { SCHEMA_FILES, runtimeFiles } = require("../scripts/tauri-runtime-files.cjs") as {
   SCHEMA_FILES: string[];
   runtimeFiles: (platform: string, arch: string) => { source: string; target: string }[];
+};
+
+const linux = require("../scripts/package-tauri-linux.cjs") as {
+  fixedManifest: () => string[];
+  writeZip: (target: string, stage: string, names: string[]) => void;
+  checkModes: (zip: string, executables?: string[]) => Promise<void>;
+  checkWindowsInputs: (root?: string) => void;
+  relocateWebKit: (bytes: Buffer) => Buffer;
+  neededGlibc: (bytes: Buffer) => [number, number];
+  aboveFloor: (version: [number, number]) => boolean;
+  HOST_LIBRARIES: string[];
+  BUNDLED_LIBRARIES: string[];
+  EXECUTABLES: string[];
+  WEBKIT_FOLDER: string;
+  WEBKIT_RELOCATED: string;
+  CLI_SCRIPT: string;
 };
 
 const temporary: string[] = [];
@@ -240,8 +257,86 @@ describe("whmm-cli launcher", () => {
     const bundle = path.join(app, "resources", "headless", "cli");
     await fs.mkdir(bundle, { recursive: true });
     await expect(packagedAppExecutable(bundle)).resolves.toBeUndefined();
-    await fs.writeFile(path.join(app, "wh3mm.exe"), "x");
-    await expect(packagedAppExecutable(bundle)).resolves.toBe(path.join(app, "wh3mm.exe"));
+    // `wh3mm` is the launcher of the Linux package.
+    const name = process.platform === "win32" ? "wh3mm.exe" : "wh3mm";
+    await fs.writeFile(path.join(app, name), "x");
+    await expect(packagedAppExecutable(bundle)).resolves.toBe(path.join(app, name));
     await expect(packagedAppExecutable(path.join(app, "dist", "cli"))).resolves.toBeUndefined();
+  });
+});
+
+describe("Tauri package for Linux", () => {
+  it("names the launcher, the app, the libraries and the runtime files, and no system library", () => {
+    const names = linux.fixedManifest();
+    for (const name of [...linux.EXECUTABLES, "licenses/THIRD-PARTY-NOTICES.txt", "libonnxruntime.so.1"]) {
+      expect(names).toContain(name);
+    }
+    for (const file of runtimeFiles("linux", "x64")) expect(names).toContain(file.target);
+    expect(names).toContain("resources/WH3NativePatchHelper.exe");
+    expect(names).toContain("resources/luaSocket/WH3LuaSocketLate.dll");
+    for (const library of linux.BUNDLED_LIBRARIES) expect(linux.HOST_LIBRARIES).not.toContain(library);
+    for (const library of ["libwebkit2gtk-4.1.so.0", "libgtk-3.so.0", "libselinux.so.1"]) {
+      expect(linux.BUNDLED_LIBRARIES).toContain(library);
+    }
+    for (const library of ["libstdc++.so.6", "libGL.so.1", "libwayland-client.so.0", "libc.so.6"]) {
+      expect(linux.HOST_LIBRARIES).toContain(library);
+    }
+  });
+
+  it("writes permissions into the zip, which is read back like the Windows one", async () => {
+    const stage = await temporaryFolder();
+    await fs.mkdir(path.join(stage, "lib"));
+    await fs.writeFile(path.join(stage, "wh3mm"), "program ".repeat(100), { mode: 0o755 });
+    await fs.writeFile(path.join(stage, "lib", "ünicode.txt"), "x", { mode: 0o644 });
+    const zip = path.join(await temporaryFolder(), "a.zip");
+    const names = ["lib/ünicode.txt", "wh3mm"];
+    linux.writeZip(zip, stage, names);
+    await verifyZip(zip, stage, names);
+    // Windows file systems have no execute bit to read.
+    if (process.platform !== "win32") {
+      await linux.checkModes(zip, ["wh3mm"]);
+      await expect(linux.checkModes(zip, ["lib/ünicode.txt"])).rejects.toThrow("not executable");
+    }
+    await expect(verifyZip(zip, stage, [...names, "other"])).rejects.toThrow("missing: other");
+  });
+
+  it.runIf(process.platform !== "win32")("refuses a symbolic link", async () => {
+    const stage = await temporaryFolder();
+    await fs.symlink("/etc/hostname", path.join(stage, "link"));
+    const zip = path.join(await temporaryFolder(), "a.zip");
+    expect(() => linux.writeZip(zip, stage, ["link"])).toThrow("only regular files");
+  });
+
+  it("relocates the WebKit folder without moving a byte", () => {
+    const original = Buffer.from(`a\0${linux.WEBKIT_FOLDER}\0b\0${linux.WEBKIT_FOLDER}/injected-bundle/\0`);
+    const moved = linux.relocateWebKit(Buffer.from(original));
+    expect(moved.length).toBe(original.length);
+    expect(moved.toString()).toContain(`${linux.WEBKIT_RELOCATED}/injected-bundle/`);
+    expect(moved.toString()).not.toContain(linux.WEBKIT_FOLDER);
+    expect(() => linux.relocateWebKit(Buffer.from(linux.WEBKIT_FOLDER))).toThrow("expected 2");
+  });
+
+  it("finds a program that needs a newer glibc than the oldest target has", () => {
+    const newest = linux.neededGlibc(Buffer.from("GLIBC_2.2.5\0GLIBC_2.34\0GLIBC_2.4\0"));
+    expect(newest).toEqual([2, 34]);
+    expect(linux.aboveFloor(newest)).toBe(false);
+    expect(linux.aboveFloor(linux.neededGlibc(Buffer.from("GLIBC_2.36")))).toBe(true);
+  });
+
+  it("stops with the missing Windows build output named", async () => {
+    const empty = await temporaryFolder();
+    expect(() => linux.checkWindowsInputs(empty)).toThrow("tools/luaSocket/WH3LuaSocketLate.dll is missing");
+  });
+
+  it.runIf(process.platform === "linux")("has a CLI script that works through a symbolic link", async () => {
+    const app = path.join(await temporaryFolder(), "app é");
+    await fs.mkdir(app, { recursive: true });
+    await fs.writeFile(path.join(app, "whmm-cli"), linux.CLI_SCRIPT, { mode: 0o755 });
+    await fs.writeFile(path.join(app, "node"), '#!/bin/sh\necho "$@:$NODE_OPTIONS"\n', { mode: 0o755 });
+    const link = path.join(await temporaryFolder(), "cli");
+    await fs.symlink(path.join(app, "whmm-cli"), link);
+    const { execFileSync } = require("node:child_process") as typeof import("node:child_process");
+    const output = execFileSync(link, ["a b"], { encoding: "utf8", env: { ...process.env, NODE_OPTIONS: "--x" } });
+    expect(output).toBe(`${path.join(app, "resources/headless/cli/main.js")} a b:\n`);
   });
 });

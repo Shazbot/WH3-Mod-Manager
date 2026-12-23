@@ -52,6 +52,7 @@ const DETACHED_FLAGS: u32 = 0x0000_0008 | 0x0000_0200 | 0x0800_0000;
 pub fn spawn_detached(command: &str, args: &[String], cwd: &str) -> std::io::Result<Child> {
     let mut process = Command::new(command);
     process.args(args).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    whmm_core::host_env::restore(&mut process);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -167,7 +168,10 @@ pub fn find_executable_on_path(command: &str) -> Option<String> {
 
 /// `execFileSync(flatpak, ["info", "com.github.Matoking.protontricks"], { stdio: "ignore", timeout: 3000 })`.
 pub fn probe_flatpak_protontricks(flatpak: &str) -> bool {
-    let Ok(mut child) = Command::new(flatpak).args(["info", "com.github.Matoking.protontricks"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn() else {
+    let mut probe = Command::new(flatpak);
+    probe.args(["info", "com.github.Matoking.protontricks"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    whmm_core::host_env::restore(&mut probe);
+    let Ok(mut child) = probe.spawn() else {
         return false;
     };
     let deadline = Instant::now() + Duration::from_millis(3000);

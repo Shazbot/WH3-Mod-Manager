@@ -206,6 +206,7 @@ pub(crate) fn sidecar_command(executable: &Path, args: &[String]) -> ProcessComm
         .stdout(Stdio::piped())
         .stderr(inherited_stderr())
         .kill_on_drop(true);
+    whmm_core::host_env::restore(command.as_std_mut());
     #[cfg(windows)]
     {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;

@@ -5594,6 +5594,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "whmm-launcher"
+version = "3.0.0"
+
+[[package]]
 name = "whmm-native-patches"
 version = "3.0.0"
 dependencies = [

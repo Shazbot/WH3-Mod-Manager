@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * `yarn package:tauri` (Windows x64): builds everything and writes
+ * `yarn package:tauri` (Windows x64; Linux x64 continues in `package-tauri-linux.cjs`): builds everything and writes
  * `out/make/zip/win32/x64/wh3mm-win32-x64-<version>.zip`. Every file of the zip is required and named in the manifest;
  * the finished zip is read back and compared with what was staged. See docs/NATIVE.md, "Tauri package".
  */
@@ -320,7 +320,8 @@ async function verifyZip(zipPath, stage, expected = manifest()) {
 }
 
 async function main() {
-  if (process.platform !== "win32" || process.arch !== "x64") fail("only Windows x64 can be packaged");
+  if (process.platform === "linux" && process.arch === "x64") return require("./package-tauri-linux.cjs").main();
+  if (process.platform !== "win32" || process.arch !== "x64") fail("only Windows x64 and Linux x64 can be packaged");
   const version = appVersion();
   preflight();
   const archive = await nodeArchive();
@@ -410,6 +411,13 @@ module.exports = {
   checkSignature,
   preflight,
   verifyZip,
+  requireInput,
+  run,
+  runScript,
+  sha256,
+  listFiles,
+  copy,
+  fail,
   NODE,
   WEBVIEW2,
 };

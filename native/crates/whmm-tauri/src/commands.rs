@@ -905,8 +905,13 @@ pub async fn app_steam_collection_lookup(
 
 fn staged_onnx_runtime() -> Option<String> {
     let exe = std::env::current_exe().ok()?;
-    let path = exe.parent()?.join("onnxruntime.dll");
-    path.is_file().then(|| path.to_string_lossy().into_owned())
+    #[cfg(target_os = "linux")]
+    return whmm_backend::app::staged_onnx_runtime(&exe.parent()?.to_string_lossy());
+    #[cfg(not(target_os = "linux"))]
+    {
+        let path = exe.parent()?.join("onnxruntime.dll");
+        path.is_file().then(|| path.to_string_lossy().into_owned())
+    }
 }
 
 /// List, stage, or save flows and read flow templates using the shared pack registry.
@@ -1636,6 +1641,8 @@ pub async fn app_game_log_close(
 #[specta::specta]
 pub fn app_control_ready(backend: Backends<'_>) {
     backend.app().app_control_ready(crate::MAIN_PAGE_SOURCE);
+    #[cfg(target_os = "linux")]
+    crate::linux::main_page_ready();
 }
 
 /// An `appControlResponse` of the renderer: its JSON text, so the member order the CLI sees stays the renderer's.

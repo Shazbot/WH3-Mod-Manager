@@ -35,6 +35,8 @@ mod game_log_list;
 pub mod game_logs;
 pub mod game_paths;
 mod http_lookup;
+#[cfg(all(test, unix))]
+mod host_env_tests;
 mod launch_io;
 mod launch_packs;
 pub mod log_bridge;
@@ -75,6 +77,7 @@ pub mod workshop_optimizer;
 mod workshop_staging;
 
 pub use backend::{Backend, CancelToken, CommandContext};
+pub use whmm_core::host_env;
 pub use error::{
     CommandError, CACHE_INTEGRITY, CACHE_INVALID, CACHE_MISS, CANCELLED, INTERNAL, INVALID_ARGS,
     UNKNOWN_COMMAND,

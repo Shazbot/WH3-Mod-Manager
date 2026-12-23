@@ -602,6 +602,7 @@ fn signal_name(signal: i32) -> String {
 pub(crate) fn start_process(command: &str, args: &[String], cwd: &Path, early_exit_ms: u32) -> StartProcessResult {
     let mut process = Process::new(command);
     process.args(args).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    whmm_core::host_env::restore(&mut process);
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;

@@ -4,6 +4,8 @@ pub mod commands;
 mod asset_frame;
 mod asset_host;
 pub mod dialogs;
+#[cfg(target_os = "linux")]
+mod linux;
 pub mod platform;
 pub mod sink;
 mod update;
@@ -401,6 +403,8 @@ fn remembers_window_state(label: &str) -> bool {
 
 /// Starts the app. Exits the process itself when the machine cannot run it (no WebView2).
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    linux::prepare();
     // Set for the one restart after a WebView2 installation; programs started from here must not inherit it.
     #[cfg(windows)]
     let webview2_retried = std::env::var_os(webview2::RETRIED_ENV).is_some();
@@ -424,7 +428,10 @@ pub fn run() {
         let path = user_data::resolve_current(tauri::is_dev()).join(".window-state.json");
         window_state = window_state.with_filename(path.to_string_lossy());
     }
-    let result = tauri::Builder::default()
+    let app_builder = tauri::Builder::default();
+    #[cfg(target_os = "linux")]
+    let app_builder = app_builder.plugin(linux::plugin());
+    let result = app_builder
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
                 let _ = window.unminimize();

@@ -244,6 +244,7 @@ mod unix {
         let mut process = Process::new(argv.program);
         process.args(&argv.args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
         process.process_group(0);
+        whmm_core::host_env::restore(&mut process);
         process
     }
 
@@ -464,6 +465,11 @@ pub async fn shell_open(_ctx: CommandContext, args: ShellOpenArgs) -> Result<She
 
 pub fn commands() -> Vec<Command> {
     collect_commands![shell_open]
+}
+
+#[cfg(all(test, unix))]
+pub(crate) fn unix_processes() -> impl Proc {
+    unix::SystemProc
 }
 
 #[cfg(test)]
