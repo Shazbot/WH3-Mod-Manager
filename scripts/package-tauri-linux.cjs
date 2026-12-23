@@ -20,6 +20,8 @@ const { nativeFileName } = require("../native/whmm-node-pkg/platform.cjs");
 const root = path.resolve(__dirname, "..");
 const MULTIARCH = "/usr/lib/x86_64-linux-gnu";
 const GLIBC_FLOOR = [2, 35];
+/** The package's own files, for the updater: it removes old libraries only if the installed list names them. */
+const FILE_LIST = "package-files.txt";
 
 /** Hash: nodejs.org/dist/v<version>/SHASUMS256.txt. */
 const NODE_ARCHIVE = {
@@ -467,6 +469,7 @@ function fixedManifest() {
     "whmm-cli",
     "node",
     "LICENSE",
+    FILE_LIST,
     "licenses/Node.js-LICENSE.txt",
     "licenses/THIRD-PARTY-NOTICES.txt",
     "resources/headless/cli/main.js",
@@ -717,6 +720,7 @@ async function main() {
     for (const [name, content] of licences) put(stage, name, content);
 
     const expected = [...fixedManifest(), ...iconFiles().keys(), ...licences.keys()].sort();
+    put(stage, FILE_LIST, `${expected.join("\n")}\n`);
     checkStage(stage, version, expected);
 
     const outputDirectory = path.join(root, "out", "make", "zip", "linux", "x64");

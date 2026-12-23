@@ -7,6 +7,8 @@ use std::process::{Command, ExitStatus};
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::time::Duration;
 
+use crate::update::{self, APPLY_FLAG, REPAIR_FLAG};
+
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const TITLE: &str = "WH3 Mod Manager";
 const APP: &str = "wh3mm-app";
@@ -367,6 +369,55 @@ impl Launcher {
         }
     }
 
+    fn tell(&self, message: &str) {
+        self.log(message);
+        self.show(message);
+    }
+
+    /// Ends the launcher while an update is being installed, or after one was interrupted.
+    fn require_whole_installation(&self) {
+        // Released at once: the lock only tells whether a helper is at work.
+        if update::lock(&self.root, false).is_none() {
+            self.tell("An update of WH3 Mod Manager is being installed. Start it again in a moment.");
+            std::process::exit(1);
+        }
+        if let Some(backup) = update::interrupted(&self.root) {
+            self.tell(&update::broken_message(&self.root, &backup));
+            std::process::exit(1);
+        }
+    }
+
+    /// `--repair-update`: puts the previous version back after an interrupted update.
+    fn repair(&self) -> i32 {
+        let Some(_lock) = update::lock(&self.root, true) else {
+            self.tell("An update of WH3 Mod Manager is being installed.");
+            return 1;
+        };
+        let Some(backup) = update::interrupted(&self.root) else {
+            self.log("there is no interrupted update to repair");
+            return 0;
+        };
+        let _ = std::fs::create_dir_all(&self.user_data);
+        let log = update::Log {
+            path: self.user_data.join("update.log"),
+            home: std::env::var_os("HOME"),
+        };
+        match update::repair(&self.root, &backup, &log) {
+            Ok(()) => {
+                self.log("the previous version was restored");
+                0
+            }
+            Err(error) => {
+                self.tell(&format!(
+                    "The previous version could not be restored: {error}. Its files are in {}; see {}.",
+                    backup.join("files").display(),
+                    log.path.display()
+                ));
+                1
+            }
+        }
+    }
+
     /// One start. `Err` when the app cannot even be executed.
     fn attempt(&self, mode: Mode, args: &[OsString], remember: bool) -> Result<Attempt, String> {
         let ready_file = self
@@ -452,6 +503,18 @@ pub fn run() {
         root,
         user_data: user_data_dir(|name| std::env::var_os(name)),
     };
+    // The updater's helper: this program in another role (`update.rs`).
+    let mut given = std::env::args_os().skip(1);
+    match given.next().as_deref().and_then(OsStr::to_str) {
+        Some(APPLY_FLAG) => {
+            let plan = PathBuf::from(given.next().unwrap_or_default());
+            let code = update::run_helper(&plan, |message| launcher.tell(message));
+            std::process::exit(code);
+        }
+        Some(REPAIR_FLAG) => std::process::exit(launcher.repair()),
+        _ => {}
+    }
+    launcher.require_whole_installation();
 
     let mut chosen = std::env::var(START_VARIABLE)
         .ok()

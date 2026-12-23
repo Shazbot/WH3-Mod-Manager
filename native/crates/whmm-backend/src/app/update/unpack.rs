@@ -63,7 +63,7 @@ pub(crate) fn unpack(zip: &Path, staging: &Path, limits: UnpackLimits) -> Result
 
     // Every name is checked before anything is written.
     let mut names: HashMap<String, bool> = HashMap::new();
-    let mut entries: Vec<(PathBuf, bool)> = Vec::new();
+    let mut entries: Vec<(PathBuf, bool, Option<u32>)> = Vec::new();
     let mut declared = 0u64;
     for index in 0..archive.len() {
         let entry = archive.by_index_raw(index).map_err(|e| broken(&e))?;
@@ -73,6 +73,10 @@ pub(crate) fn unpack(zip: &Path, staging: &Path, limits: UnpackLimits) -> Result
         if is_link {
             return Err(format!("The update archive contains a link: {name:?}"));
         }
+        // Sockets, pipes and device files; the type is 0 where the archive was made without Unix permissions.
+        if !matches!(entry.unix_mode().unwrap_or(0) & 0o170000, 0 | 0o040000 | 0o100000) {
+            return Err(format!("The update archive contains a special file: {name:?}"));
+        }
         let components = entry_components(&name)?;
         declared = declared.saturating_add(entry.size());
         if declared > limits.bytes {
@@ -81,7 +85,7 @@ pub(crate) fn unpack(zip: &Path, staging: &Path, limits: UnpackLimits) -> Result
         if names.insert(components.join("/").to_lowercase(), is_dir).is_some() {
             return Err(format!("The update archive names a file twice: {name:?}"));
         }
-        entries.push((components.iter().collect(), is_dir));
+        entries.push((components.iter().collect(), is_dir, entry.unix_mode()));
     }
     let mut parents = HashSet::new();
     for name in names.keys() {
@@ -98,7 +102,7 @@ pub(crate) fn unpack(zip: &Path, staging: &Path, limits: UnpackLimits) -> Result
     fs::create_dir(staging).map_err(|e| e.to_string())?;
     let mut total = 0u64;
     let mut buffer = vec![0u8; 256 * 1024];
-    for (index, (relative, is_dir)) in entries.iter().enumerate() {
+    for (index, (relative, is_dir, mode)) in entries.iter().enumerate() {
         let target = staging.join(relative);
         if *is_dir {
             fs::create_dir_all(&target).map_err(|e| e.to_string())?;
@@ -126,13 +130,53 @@ pub(crate) fn unpack(zip: &Path, staging: &Path, limits: UnpackLimits) -> Result
         if written != size {
             return Err("The update archive is cut off".to_owned());
         }
+        set_permissions(&output, *mode).map_err(|e| e.to_string())?;
         total += written;
     }
     Ok(total)
 }
 
-/// The folder to copy from: the staging folder, or its single top folder. `wh3mm.exe` must be in it.
-pub(crate) fn update_source_dir(staging: &Path) -> Result<PathBuf, String> {
+/// Of the archive's permissions only "executable" counts: 0755 or 0644, never anything else.
+#[cfg(unix)]
+fn set_permissions(file: &fs::File, mode: Option<u32>) -> std::io::Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = if mode.unwrap_or(0) & 0o111 != 0 { 0o755 } else { 0o644 };
+    file.set_permissions(fs::Permissions::from_mode(mode))
+}
+
+#[cfg(not(unix))]
+fn set_permissions(_: &fs::File, _: Option<u32>) -> std::io::Result<()> {
+    Ok(())
+}
+
+/// The programs a Linux package cannot run without.
+const LINUX_PROGRAMS: [&str; 5] = [
+    "wh3mm",
+    "wh3mm-app",
+    "node",
+    "lib/webkit2gtk-4.1/WebKitWebProcess",
+    "lib/webkit2gtk-4.1/WebKitNetworkProcess",
+];
+
+/// An executable x86-64 ELF file.
+fn is_linux_program(path: &Path) -> bool {
+    let mut header = [0u8; 20];
+    let Ok(mut file) = fs::File::open(path) else {
+        return false;
+    };
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if !file.metadata().is_ok_and(|meta| meta.permissions().mode() & 0o111 != 0) {
+            return false;
+        }
+    }
+    // Magic, 64 bit, little endian, machine EM_X86_64.
+    file.read_exact(&mut header).is_ok() && header.starts_with(b"\x7fELF\x02\x01") && header[18..] == [62, 0]
+}
+
+/// The folder to copy from: the staging folder, or its single top folder. It must hold this system's program.
+pub(crate) fn update_source_dir(staging: &Path, windows: bool) -> Result<PathBuf, String> {
     let entries: Vec<_> = fs::read_dir(staging)
         .and_then(Iterator::collect)
         .map_err(|e: std::io::Error| e.to_string())?;
@@ -140,6 +184,17 @@ pub(crate) fn update_source_dir(staging: &Path) -> Result<PathBuf, String> {
         [only] if only.path().is_dir() => only.path(),
         _ => staging.to_path_buf(),
     };
+    if !windows {
+        if let Some(name) = LINUX_PROGRAMS.iter().find(|name| !is_linux_program(&source.join(name))) {
+            return Err(format!("The update archive does not contain a Linux x64 program {name}"));
+        }
+        let list = fs::read_to_string(source.join(super::FILE_LIST))
+            .map_err(|_| format!("The update archive does not contain {}", super::FILE_LIST))?;
+        if let Some(name) = list.lines().find(|name| !source.join(name).is_file()) {
+            return Err(format!("The update archive is incomplete: {name} is missing"));
+        }
+        return Ok(source);
+    }
     let mut magic = [0u8; 2];
     let is_program = fs::File::open(source.join("wh3mm.exe"))
         .and_then(|mut file| file.read_exact(&mut magic))

@@ -2,7 +2,10 @@
 use std::path::{Path, PathBuf};
 
 /// Children of the app that its exit path stops.
+#[cfg(windows)]
 const OWN_HELPERS: [&str; 3] = ["whmm-steam.exe", "WH3AssetHost.exe", "WH3NativePatchHelper.exe"];
+#[cfg(not(windows))]
+const OWN_HELPERS: [&str; 4] = ["whmm-steam", "WebKitWebProcess", "WebKitNetworkProcess", "WebKitGPUProcess"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Running {
@@ -92,21 +95,54 @@ mod system {
     }
 }
 
-/// The updater is refused off Windows, so nothing is ever listed there.
+/// `/proc`. Another user's processes cannot be read: they have no program path here, so they are not counted.
 #[cfg(not(windows))]
 mod system {
+    use std::os::unix::ffi::OsStringExt;
     use std::path::PathBuf;
+
+    /// The fields of `/proc/<pid>/stat` after the name: state, parent, ..., start time (the 20th).
+    fn stat(pid: u32) -> Option<Vec<String>> {
+        let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+        Some(stat.rsplit_once(')')?.1.split_whitespace().map(str::to_owned).collect())
+    }
+
     pub(super) fn list() -> std::io::Result<Vec<(u32, u32)>> {
-        Ok(Vec::new())
+        let mut processes = Vec::new();
+        for entry in std::fs::read_dir("/proc")? {
+            let Some(pid) = entry?.file_name().to_str().and_then(|name| name.parse().ok()) else {
+                continue;
+            };
+            if let Some(parent) = stat(pid).and_then(|fields| fields.get(1)?.parse().ok()) {
+                processes.push((pid, parent));
+            }
+        }
+        Ok(processes)
     }
-    pub(super) fn image_path(_: u32) -> Option<PathBuf> {
-        None
+
+    /// The file the process runs, as the kernel resolves it; a replaced or deleted file keeps its former name.
+    pub(super) fn image_path(pid: u32) -> Option<PathBuf> {
+        let mut bytes = std::fs::read_link(format!("/proc/{pid}/exe"))
+            .ok()?
+            .into_os_string()
+            .into_vec();
+        if bytes.ends_with(b" (deleted)") {
+            bytes.truncate(bytes.len() - b" (deleted)".len());
+        }
+        Some(std::ffi::OsString::from_vec(bytes).into())
     }
-    pub(super) fn created_at(_: u32) -> Option<u64> {
-        None
+
+    /// Clock ticks since boot; `None` for a process that has ended.
+    pub(super) fn created_at(pid: u32) -> Option<u64> {
+        let fields = stat(pid)?;
+        if matches!(fields.first()?.as_str(), "Z" | "X") {
+            return None;
+        }
+        fields.get(19)?.parse().ok()
     }
-    pub(super) fn is_running(_: u32) -> bool {
-        true
+
+    pub(super) fn is_running(pid: u32) -> bool {
+        created_at(pid).is_some()
     }
 }
 
@@ -114,20 +150,32 @@ pub(crate) fn is_running(pid: u32) -> bool {
     system::is_running(pid)
 }
 
-fn lower(path: &Path) -> String {
+/// When the process started, in the system's own unit.
+#[cfg(unix)]
+pub(crate) fn created_at(pid: u32) -> Option<u64> {
+    system::created_at(pid)
+}
+
+/// Resolved through links, and without case on Windows.
+fn comparable(path: &Path) -> String {
     let resolved = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    resolved.to_string_lossy().to_lowercase()
+    let text = resolved.to_string_lossy();
+    if cfg!(windows) {
+        text.to_lowercase()
+    } else {
+        text.into_owned()
+    }
 }
 
 /// The processes whose program lies inside `folder`, without this process and the children its exit stops.
 pub(crate) fn blocking_processes(folder: &Path) -> std::io::Result<Vec<Running>> {
     let prefix = format!(
         "{}{}",
-        lower(folder).trim_end_matches(['\\', '/']),
+        comparable(folder).trim_end_matches(['\\', '/']),
         std::path::MAIN_SEPARATOR
     );
     let own_pid = std::process::id();
-    let own_exe = std::env::current_exe().map(|path| lower(&path)).ok();
+    let own_exe = std::env::current_exe().map(|path| comparable(&path)).ok();
     let all = system::list()?;
     // A child is younger than its parent; otherwise the parent pid was reused.
     let descends = |pid: u32| {
@@ -155,8 +203,13 @@ pub(crate) fn blocking_processes(folder: &Path) -> std::io::Result<Vec<Running>>
         let Some(path) = system::image_path(pid) else {
             continue;
         };
-        let text = lower(&path);
+        let text = comparable(&path);
         if !text.starts_with(&prefix) {
+            continue;
+        }
+        // The Linux package's launcher is the app's parent and ends with it.
+        #[cfg(unix)]
+        if pid == std::os::unix::process::parent_id() && text == format!("{prefix}wh3mm") {
             continue;
         }
         let own_kind = own_exe.as_deref() == Some(text.as_str())

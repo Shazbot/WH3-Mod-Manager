@@ -268,7 +268,12 @@ describe("whmm-cli launcher", () => {
 describe("Tauri package for Linux", () => {
   it("names the launcher, the app, the libraries and the runtime files, and no system library", () => {
     const names = linux.fixedManifest();
-    for (const name of [...linux.EXECUTABLES, "licenses/THIRD-PARTY-NOTICES.txt", "libonnxruntime.so.1"]) {
+    for (const name of [
+      ...linux.EXECUTABLES,
+      "licenses/THIRD-PARTY-NOTICES.txt",
+      "libonnxruntime.so.1",
+      "package-files.txt",
+    ]) {
       expect(names).toContain(name);
     }
     for (const file of runtimeFiles("linux", "x64")) expect(names).toContain(file.target);

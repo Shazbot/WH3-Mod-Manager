@@ -167,12 +167,15 @@ pub(crate) fn wait_until_ready(
     if let Err(error) = fs::write(temp_dir.join(CANCEL_NAME), "cancelled") {
         log::error!("Could not write the update cancellation marker: {error}");
     }
-    let mut kill = Command::new(system32("taskkill.exe"));
-    kill.args(["/pid", &helper.id().to_string(), "/t", "/f"])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    if let Err(error) = kill.status() {
-        log::error!("Could not terminate the update helper: {error}");
+    // The Linux helper is one process.
+    if cfg!(windows) {
+        let mut kill = Command::new(system32("taskkill.exe"));
+        kill.args(["/pid", &helper.id().to_string(), "/t", "/f"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        if let Err(error) = kill.status() {
+            log::error!("Could not terminate the update helper: {error}");
+        }
     }
     let _ = helper.kill();
     let _ = helper.wait();

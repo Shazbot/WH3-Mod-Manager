@@ -1,4 +1,5 @@
-//! Every run uses folders under `%TEMP%\t10a-*` and a fake release server on 127.0.0.1.
+//! Every run uses folders under `<temp>/t10a-*` and a fake release server on 127.0.0.1.
+#[cfg(windows)]
 use std::collections::BTreeMap;
 use std::fs;
 use std::io::{Cursor, Read, Write};
@@ -314,7 +315,7 @@ fn unpack_bytes(bytes: &[u8], limits: UnpackLimits) -> (PathBuf, Result<PathBuf,
     let zip = root.join("u.zip");
     fs::write(&zip, bytes).unwrap();
     let staging = root.join("staging");
-    let result = unpack::unpack(&zip, &staging, limits).and_then(|_| unpack::update_source_dir(&staging));
+    let result = unpack::unpack(&zip, &staging, limits).and_then(|_| unpack::update_source_dir(&staging, true));
     (root, result)
 }
 
@@ -432,7 +433,13 @@ fn prepare_refuses_development_other_systems_and_no_write_access() {
     assert_eq!(refusal(&dev), "Updates not available in development mode");
     let mut other = base.clone();
     other.windows = false;
-    assert!(refusal(&other).contains("only supported on Windows"));
+    // Linux takes only the packaged app, and these folders are not one.
+    let expected = if cfg!(target_os = "linux") {
+        "only for the packaged Linux app"
+    } else {
+        "not supported on this system"
+    };
+    assert!(refusal(&other).contains(expected));
     let mut unwritable = base.clone();
     unwritable.install_dir = root.join("missing");
     assert!(refusal(&unwritable).starts_with("Cannot write to the installation directory"));
@@ -571,6 +578,10 @@ fn only_abandoned_update_folders_are_removed() {
 }
 
 // ---- The real helper, run with PowerShell on temporary folders ---------------------------------------------------
+
+#[cfg(target_os = "linux")]
+#[path = "tests_linux.rs"]
+mod linux_app;
 
 #[cfg(windows)]
 mod helper {

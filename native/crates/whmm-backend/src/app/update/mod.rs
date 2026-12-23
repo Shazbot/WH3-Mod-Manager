@@ -1,5 +1,8 @@
 //! The app updater: check, prepare (download, verify, unpack, write the helper), apply (start the helper, then the shell
-//! exits) or cancel. Shells ask the user between prepare and apply. Windows only; Linux is a later step.
+//! exits) or cancel. Shells ask the user between prepare and apply. Windows (a PowerShell helper, `script.rs`) and the
+//! packaged Linux app (the launcher is the helper, `linux.rs`).
+#[cfg(unix)]
+pub(crate) mod linux;
 pub(crate) mod processes;
 pub(crate) mod release;
 pub(crate) mod script;
@@ -19,6 +22,8 @@ pub use release::AppUpdateData;
 use release::Endpoint;
 
 const TEMP_PREFIX: &str = "wh3mm-update-";
+/// The list of its own files in the Linux package.
+const FILE_LIST: &str = "package-files.txt";
 
 /// The texts of the question and of the error box, in the current language.
 #[derive(Debug, Clone)]
@@ -38,6 +43,9 @@ pub(crate) struct UpdateContext {
     pub(crate) version: String,
     pub(crate) install_dir: PathBuf,
     pub(crate) exe_name: String,
+    /// `wh3mm` of the Linux package that started this app.
+    #[cfg_attr(windows, allow(dead_code))]
+    pub(crate) launcher: Option<PathBuf>,
     pub(crate) temp_root: PathBuf,
     pub(crate) log_path: PathBuf,
     pub(crate) pid: u32,
@@ -63,6 +71,7 @@ impl UpdateContext {
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_else(|| "wh3mm.exe".to_owned()),
+            launcher: std::env::var_os("WHMM_LAUNCHER").map(PathBuf::from),
             temp_root: std::env::temp_dir(),
             log_path: Path::new(user_data_dir).join("update.log"),
             pid: std::process::id(),
@@ -136,6 +145,19 @@ pub(crate) fn hold(slot: &Arc<UpdateSlot>) -> Option<impl Drop + use<>> {
     })
 }
 
+#[cfg(unix)]
+fn check_linux(context: &UpdateContext) -> Result<(), CommandError> {
+    if !cfg!(target_os = "linux") {
+        return Err(failed("In-app updates are not supported on this system."));
+    }
+    linux::check_install(context).map_err(failed)
+}
+
+#[cfg(not(unix))]
+fn check_linux(_: &UpdateContext) -> Result<(), CommandError> {
+    Err(failed("In-app updates are not supported on this system."))
+}
+
 fn failed(message: impl Into<String>) -> CommandError {
     CommandError::new("UPDATE_FAILED", message)
 }
@@ -182,7 +204,7 @@ pub(crate) async fn prepare(
         return Err(failed("Updates not available in development mode"));
     }
     if !context.windows {
-        return Err(failed("In-app updates are only supported on Windows for now."));
+        check_linux(context)?;
     }
     {
         let mut state = slot.lock();
@@ -202,7 +224,8 @@ pub(crate) async fn prepare(
         )));
     }
 
-    let (_, asset) = release::fetch_update(cancel, &context.endpoint, &context.version, "win32").await?;
+    let platform = if context.windows { "win32" } else { "linux" };
+    let (_, asset) = release::fetch_update(cancel, &context.endpoint, &context.version, platform).await?;
     let asset = asset
         .filter(|asset| asset.url == url)
         .ok_or_else(|| failed("The download address is not the one of the latest release."))?;
@@ -211,7 +234,7 @@ pub(crate) async fn prepare(
 
     let temp_dir = context.temp_dir();
     remove_folder(&temp_dir);
-    fs::create_dir_all(&temp_dir).map_err(|e| failed(e.to_string()))?;
+    create_temp_dir(&temp_dir).map_err(|e| failed(format!("Cannot create {}: {e}", temp_dir.display())))?;
     let result = stage(context, &asset, &temp_dir, cancel).await;
     if let Err(error) = result {
         remove_folder(&temp_dir);
@@ -242,15 +265,20 @@ async fn stage(
 
     let staging = temp_dir.join("staging");
     let limits = context.unpack_limits;
+    let windows = context.windows;
     let (source_dir, unpacked) = tokio::task::spawn_blocking(move || {
         let unpacked = unpack::unpack(&zip, &staging, limits)?;
-        Ok::<_, String>((unpack::update_source_dir(&staging)?, unpacked))
+        Ok::<_, String>((unpack::update_source_dir(&staging, windows)?, unpacked))
     })
     .await
     .map_err(|e| failed(e.to_string()))?
     .map_err(failed)?;
     // The new files are copied before the old ones go.
     require_space(&context.install_dir, unpacked)?;
+    #[cfg(unix)]
+    if !context.windows {
+        return linux::write_plan(context, &source_dir, temp_dir).map_err(|e| failed(e.to_string()));
+    }
 
     let options = script::ScriptOptions {
         app_pid: context.pid,
@@ -275,6 +303,26 @@ pub(crate) fn cancel(slot: &UpdateSlot) {
         remove_folder(temp_dir);
         *state = Slot::Idle;
     }
+}
+
+fn spawn_helper(context: &UpdateContext, temp_dir: &Path) -> std::io::Result<std::process::Child> {
+    #[cfg(unix)]
+    if !context.windows {
+        return linux::spawn_helper(context, temp_dir);
+    }
+    script::spawn_helper(temp_dir, &context.log_path)
+}
+
+/// A new folder. On Linux the temporary folder is everybody's: only this user may see into ours, and one that
+/// somebody else made under our name is not used.
+fn create_temp_dir(path: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o700).create(path)
+    }
+    #[cfg(not(unix))]
+    fs::create_dir_all(path)
 }
 
 /// Starts the helper and waits until it is ready. On success the shell must exit; the slot stays taken. Blocking.
@@ -308,7 +356,7 @@ pub(crate) fn apply(slot: &Arc<UpdateSlot>, context: &UpdateContext) -> Result<(
             names.join(", ")
         )));
     }
-    let mut helper = script::spawn_helper(&temp_dir, &context.log_path).map_err(|e| failed(e.to_string()))?;
+    let mut helper = spawn_helper(context, &temp_dir).map_err(|e| failed(e.to_string()))?;
     script::wait_until_ready(&mut helper, &temp_dir, &context.log_path, context.ready_timeout).map_err(failed)?;
     claim.keep = true;
     Ok(())
@@ -416,6 +464,9 @@ fn helper_at_work(folder: &Path) -> bool {
         options.share_mode(0);
     }
     match options.open(folder.join(script::LOCK_NAME)) {
+        #[cfg(unix)]
+        Ok(file) => linux::is_locked(&file),
+        #[cfg(not(unix))]
         Ok(_) => false,
         Err(error) => error.kind() != std::io::ErrorKind::NotFound,
     }

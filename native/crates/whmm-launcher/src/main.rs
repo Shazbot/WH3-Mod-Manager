@@ -3,6 +3,8 @@
 //! without needing GTK or WebKit. It links neither.
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "linux")]
+mod update;
 
 #[cfg(target_os = "linux")]
 fn main() {
