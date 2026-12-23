@@ -26,7 +26,8 @@ import {
   type UnitPainterUnitVariantContext,
 } from "../visuals/modelPreviewApi";
 import type { VisualsModelPreviewAnimationReference } from "../visuals/modelPreviewApi";
-import { AnimationClipCache, DEFAULT_CLIP_CHUNK_SIZE } from "../visuals/animationClipCache";
+import { AnimationClipCache } from "../visuals/animationClipCache";
+import { createTimeSlicer, hashGeometry } from "../visuals/previewScheduling";
 import { filterVisualsModelPreviewWarnings } from "../visuals/modelPreviewWarnings";
 import UnitPainterTextureEditor from "./UnitPainterTextureEditor";
 import { selectDefaultAnimation, type AnimationSelectionProfile } from "../visuals/animationSelection";
@@ -536,7 +537,8 @@ type ClipFetchContext = {
 };
 
 /** Clips per background host request. */
-const CLIP_PREFETCH_CHUNK_SIZE = DEFAULT_CLIP_CHUNK_SIZE;
+// Each chunk is parsed in one go on the UI thread: about 100 ms for 20 clips, which stopped scrolling.
+const CLIP_PREFETCH_CHUNK_SIZE = 6;
 
 const createPreviewClipCache = (
   contextRef: { current: ClipFetchContext | null },
@@ -719,42 +721,6 @@ const createPainterIsolationSurface = (surface: UnitPainterSurfaceHighlight) => 
   return createPainterSurfaceMesh(surface, material, "__whmm_unit_painter_isolation_surface", 2001);
 };
 
-const hashGeometry = (geometry: THREE.BufferGeometry) => {
-  const cached = geometry.userData[PREVIEW_GEOMETRY_KEY];
-  if (typeof cached === "string") return cached;
-
-  let first = 0x811c9dc5;
-  let second = 0x9e3779b9;
-  let totalBytes = 0;
-  const hashArray = (array: { buffer: ArrayBufferLike; byteOffset: number; byteLength: number }) => {
-    const bytes = new Uint8Array(array.buffer, array.byteOffset, array.byteLength);
-    totalBytes += bytes.byteLength;
-    for (let index = 0; index < bytes.length; index += 1) {
-      const value = bytes[index];
-      first = Math.imul(first ^ value, 0x01000193);
-      second = Math.imul(second ^ (value + index), 0x85ebca6b);
-      second = (second << 13) | (second >>> 19);
-    }
-  };
-
-  const attributeMetadata: string[] = [];
-  for (const [name, attribute] of Object.entries(geometry.attributes).sort(([firstName], [secondName]) =>
-    firstName.localeCompare(secondName),
-  )) {
-    attributeMetadata.push(`${name}:${attribute.itemSize}:${attribute.count}:${attribute.normalized ? 1 : 0}`);
-    const array = attribute instanceof THREE.InterleavedBufferAttribute ? attribute.data.array : attribute.array;
-    hashArray(array);
-  }
-  if (geometry.index) {
-    attributeMetadata.push(`index:${geometry.index.itemSize}:${geometry.index.count}`);
-    hashArray(geometry.index.array);
-  }
-
-  const key = `${totalBytes}:${first >>> 0}:${second >>> 0}:${attributeMetadata.join("|")}`;
-  geometry.userData[PREVIEW_GEOMETRY_KEY] = key;
-  return key;
-};
-
 const texturePoolKey = (texture: THREE.Texture) => {
   const rawKey = texture.userData.wh3RawKtx2CacheKey ?? texture.userData.wh3DdsCacheKey;
   if (typeof rawKey !== "string") return undefined;
@@ -785,12 +751,23 @@ const texturePoolKey = (texture: THREE.Texture) => {
   ].join("|");
 };
 
-const internObjectResources = (object: THREE.Object3D, pool: PreviewResourcePool) => {
+const meshesOf = (object: THREE.Object3D) => {
+  const meshes: THREE.Mesh[] = [];
   object.traverse((child) => {
-    if (!(child instanceof THREE.Mesh)) return;
+    if (child instanceof THREE.Mesh) meshes.push(child);
+  });
+  return meshes;
+};
+
+/** Stops early when `isCancelled`: the pool may already belong to the next load. */
+const internObjectResources = async (object: THREE.Object3D, pool: PreviewResourcePool, isCancelled: () => boolean) => {
+  const nextSlice = createTimeSlicer();
+  for (const child of meshesOf(object)) {
+    await nextSlice();
+    if (isCancelled()) return;
 
     if (child.geometry) {
-      const key = hashGeometry(child.geometry);
+      const key = (child.geometry.userData[PREVIEW_GEOMETRY_KEY] ??= hashGeometry(child.geometry)) as string;
       const shared = pool.geometries.get(key);
       if (shared && shared !== child.geometry) {
         child.geometry.dispose();
@@ -817,7 +794,7 @@ const internObjectResources = (object: THREE.Object3D, pool: PreviewResourcePool
         }
       }
     }
-  });
+  }
 };
 
 const getComparisonActiveVariantMeshSlots = (
@@ -882,7 +859,12 @@ const disposeGrid = (grid: THREE.GridHelper) => {
   else disposeMaterial(grid.material);
 };
 
-const preloadObjectTextures = (context: ThreePreviewContext, object: THREE.Object3D, pool: PreviewResourcePool) => {
+const preloadObjectTextures = async (
+  context: ThreePreviewContext,
+  object: THREE.Object3D,
+  pool: PreviewResourcePool,
+  isCancelled: () => boolean,
+) => {
   const textures = new Set<THREE.Texture>();
 
   object.traverse((child) => {
@@ -896,7 +878,11 @@ const preloadObjectTextures = (context: ThreePreviewContext, object: THREE.Objec
     }
   });
 
+  // One upload after another, so that several large textures do not add up to one long task.
+  const nextSlice = createTimeSlicer();
   for (const texture of textures) {
+    await nextSlice();
+    if (isCancelled()) return;
     if (pool.preloadedTextures.has(texture)) continue;
     if (!context.ddsLoader.preloadTexture(context.renderer, texture)) context.ktx2Loader.preloadTexture(texture);
     pool.preloadedTextures.add(texture);
@@ -2909,8 +2895,12 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
           }
 
           installWh3TextureEncodingPatches(gltf.scene);
-          internObjectResources(gltf.scene, resourcePool);
-          preloadObjectTextures(context, gltf.scene, resourcePool);
+          await internObjectResources(gltf.scene, resourcePool, () => isCancelled);
+          await preloadObjectTextures(context, gltf.scene, resourcePool, () => isCancelled);
+          if (isCancelled) {
+            disposeObject(gltf.scene, resourcePool);
+            return;
+          }
           const companion = exportItem.companion;
           if (
             companion &&
@@ -3019,6 +3009,10 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
         if (companionScenes.length === 0) {
           layoutComparisonModels(ownedModels, comparisonColumnCount, comparisonRowCount, comparisonLayerCount);
         }
+        // The first frame with a new material waits for its shader to link. Compiled beforehand, in the driver's own
+        // threads, the models join the scene without stopping the UI.
+        await context.renderer.compileAsync(ownedGroup, context.camera, context.scene);
+        if (isCancelled) return;
         paintRootRef.current = comparisonVariants.length === 1 ? (ownedModels[0] ?? null) : null;
         context.scene.add(ownedGroup);
         applyComponentVisibility(ownedModels, hiddenComponentBindingsRef.current);

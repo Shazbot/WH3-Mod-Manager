@@ -258,6 +258,7 @@ const ModsViewer = memo(() => {
   const unsavedPacksDataByPath = useAppSelector((state) => state.app.unsavedPacksData);
   const deletedPackFilePathsByPath = useAppSelector((state) => state.app.deletedPackFilePaths);
   const staleViewerPackPaths = useAppSelector((state) => state.app.staleViewerPackPaths);
+  const viewerPackLoadErrors = useAppSelector((state) => state.app.viewerPackLoadErrors);
   const recentPackPaths = useAppSelector((state) => state.app.recentPackPaths);
   const dbPackName = gameToPackWithDBTablesName[currentGame] || "db.pack";
   const selectCurrentPackData = useMemo(() => makeSelectCurrentPackData(), []);
@@ -2973,6 +2974,16 @@ const ModsViewer = memo(() => {
                   {!activePackPath ? (
                     <div className="h-full flex items-center justify-center text-sm text-gray-400">
                       {localized.viewerSelectPack || "Select a pack to view"}
+                    </div>
+                  ) : !currentPackData && viewerPackLoadErrors[activePackPath] ? (
+                    <div role="alert" className="h-full flex flex-col items-center justify-center gap-1 px-4 text-sm">
+                      <span className="text-red-400">
+                        {localized.viewerPackLoadFailed || "This pack could not be loaded:"}
+                      </span>
+                      <span className="break-all text-center text-gray-200">{activePackPath}</span>
+                      <span className="break-all text-center text-xs text-gray-400">
+                        {viewerPackLoadErrors[activePackPath]}
+                      </span>
                     </div>
                   ) : !currentPackData ? (
                     <div className="h-full flex items-center justify-center text-sm text-gray-400">

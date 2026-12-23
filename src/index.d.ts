@@ -310,6 +310,8 @@ declare global {
     deletedPackFilePaths: Record<string, string[]>;
     /** Open viewer packs whose files changed on disk after they were loaded. */
     staleViewerPackPaths: Record<string, boolean>;
+    /** Why a pack the viewer asked for could not be read, by pack path. */
+    viewerPackLoadErrors: Record<string, string>;
     /** Physical packs most recently opened in the mod viewer, newest first. */
     recentPackPaths: string[];
     packCollisions: PackCollisions;

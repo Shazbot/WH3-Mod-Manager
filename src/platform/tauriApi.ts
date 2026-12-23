@@ -81,6 +81,7 @@ export type ImplementedMembers = Partial<{ [K in WhmmApiMember]: WhmmApi[K] }>;
 export const WINDOW_CHANNEL_MEMBERS = {
   openModInViewer: "openModInViewer",
   viewerPackChangedOnDisk: "viewerPackChangedOnDisk",
+  viewerPackLoadFailed: "viewerPackLoadFailed",
   setPackSearchResults: "setPackSearchResults",
   setPackCollisions: "setPackCollisions",
   setPackCollisionsCheckProgress: "setPackCollisionsCheckProgress",
@@ -560,6 +561,7 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     packViewGeneration.set(key, generation);
     try {
       await deps.listenersReady?.();
+      emitWindowChannel("viewerPackLoadFailed", { packPath: path });
       const result = await commands.appViewerPackView(path, selector, getLocs);
       // The staged files come first, so no reader shows the disk file in their place. Asked for here too, because a
       // page can open a pack whose edits it was never told about (a viewer window opened again).
@@ -569,6 +571,10 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       if (packViewGeneration.get(key) === generation && result !== null) emitPackData([result]);
     } catch (error) {
       deps.onError?.(`${getLocs ? "getPackDataWithLocs" : "getPackData"}: ${String(error)}`);
+      if (packViewGeneration.get(key) !== generation) return;
+      // Not held after all: opening it again reads it again.
+      if (!table) openViewerPacks.delete(path);
+      emitWindowChannel("viewerPackLoadFailed", { packPath: path, error: error instanceof Error ? error.message : String(error) });
     }
   };
   // Rust only names the pack the viewer is to open; Electron's main process also pushes its data, so ask for it here. Once

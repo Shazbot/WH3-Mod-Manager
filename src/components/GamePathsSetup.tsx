@@ -2,8 +2,9 @@ import { Modal } from "../flowbite/components/Modal/index";
 import React, { memo, useContext } from "react";
 import { useAppDispatch, useAppSelector } from "../hooks";
 import localizationContext from "../localizationContext";
-import { SupportedGames } from "../supportedGames";
+import { SupportedGames, gameToGameName } from "../supportedGames";
 import { requestGameFolderPaths } from "../appSlice";
+import { rendererTranslator } from "../rendererLocalization";
 
 export interface GamePathsSetupProps {
   isOpen: boolean;
@@ -104,6 +105,14 @@ const GamePathsSetup = memo(({ isOpen, setIsOpen }: GamePathsSetupProps) => {
 
   console.log("requestFolderPathsForGame:", requestFolderPathsForGame);
 
+  const currentLanguage = useAppSelector((state) => state.app.currentLanguage);
+  // Linux has no Windows Registry: the folders are searched for in the Steam libraries.
+  const isLinux = navigator.userAgent.includes("Linux");
+  const introText = (linuxKey: string, keys: Record<SupportedGames, string>) =>
+    isLinux
+      ? rendererTranslator(currentLanguage)(linuxKey, { game: gameToGameName[currentGame] })
+      : localized[keys[currentGame]];
+
   return (
     <>
       {(isOpen || (isSetAppFolderPathsDone && isAnyPathEmpty) || requestFolderPathsForGame) && (
@@ -123,11 +132,14 @@ const GamePathsSetup = memo(({ isOpen, setIsOpen }: GamePathsSetupProps) => {
               <div>
                 {((isAnyPathEmpty || requestFolderPathsForGame) && (
                   <p className="m-auto text-center">
-                    {localized[supportedGameToSetFolderPathsManuallyLocalization[currentGame]]}
+                    {introText("setFolderPathsManuallyLinux", supportedGameToSetFolderPathsManuallyLocalization)}
                   </p>
                 )) || (
                   <p className="m-auto text-center">
-                    {localized[supportedGameToSetFolderPathsManuallyOptionallyLocalization[currentGame]]}
+                    {introText(
+                      "setFolderPathsManuallyOptionallyLinux",
+                      supportedGameToSetFolderPathsManuallyOptionallyLocalization,
+                    )}
                   </p>
                 )}
               </div>

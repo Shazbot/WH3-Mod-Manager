@@ -1095,6 +1095,7 @@ const appSlice = createSlice({
       const packsData = action.payload;
 
       for (const packData of packsData) {
+        delete state.viewerPackLoadErrors[packData.packPath];
         if (!state.packsData[packData.packPath]) {
           state.packsData[packData.packPath] = packData;
         } else if (packData.packedFiles) {
@@ -1147,12 +1148,18 @@ const appSlice = createSlice({
       delete state.unsavedPacksData[packPath];
       delete state.deletedPackFilePaths[packPath];
       delete state.staleViewerPackPaths[packPath];
+      delete state.viewerPackLoadErrors[packPath];
       if (state.currentDBTableSelection?.packPath === packPath) state.currentDBTableSelection = undefined;
       if (state.currentFlowFilePackPath === packPath) {
         state.currentFlowFileSelection = undefined;
         state.currentFlowFilePackPath = undefined;
       }
       if (state.packOpenRequest?.packPath === packPath) state.packOpenRequest = undefined;
+    },
+    setViewerPackLoadError: (state: AppState, action: PayloadAction<{ packPath: string; error?: string }>) => {
+      const { packPath, error } = action.payload;
+      if (error === undefined) delete state.viewerPackLoadErrors[packPath];
+      else state.viewerPackLoadErrors[packPath] = error;
     },
     markViewerPackStale: (state: AppState, action: PayloadAction<string>) => {
       state.staleViewerPackPaths[action.payload] = true;
@@ -2279,6 +2286,7 @@ export const {
   setPacksData,
   applySavedPackData,
   removePackData,
+  setViewerPackLoadError,
   markViewerPackStale,
   clearViewerPackStale,
   setUnsavedPacksData,

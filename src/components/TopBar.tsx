@@ -13,7 +13,13 @@ const TopBarFrame = memo(({ title }: { title: string }) => {
   const controls = window.whmmWindowControls;
   return (
     <>
-      <div id="top-bar" draggable="true" className="h-[28px] bg-gray-700 w-full fixed top-0 flex items-center z-1000">
+      {/* Electron drags the strip with CSS (`electron-title-drag`). Tauri drags through `data-tauri-drag-region` only:
+          WebView2 takes a CSS drag area for the window caption, which would cover the buttons and their hover. */}
+      <div
+        id="top-bar"
+        draggable="true"
+        className={`h-[28px] bg-gray-700 w-full fixed top-0 flex items-center z-1000${controls ? "" : " electron-title-drag"}`}
+      >
         {controls ? (
           <div className="flex min-w-0 flex-1 items-center self-stretch" data-tauri-drag-region>
             <img className="pointer-events-none ml-1 h-[24px]" src={require("../assets/modmanager.ico")} />
@@ -54,7 +60,7 @@ const TopBarFrame = memo(({ title }: { title: string }) => {
           </div>
         )}
       </div>
-      <div id="top-bar" className="h-[28px] w-full"></div>
+      <div id="top-bar" className={`h-[28px] w-full${controls ? "" : " electron-title-drag"}`}></div>
     </>
   );
 });

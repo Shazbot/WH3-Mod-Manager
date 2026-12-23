@@ -66,6 +66,7 @@ const initialState = {
   unsavedPacksData: {},
   deletedPackFilePaths: {},
   staleViewerPackPaths: {},
+  viewerPackLoadErrors: {},
   recentPackPaths: [],
   packCollisions: {
     packTableCollisions: [],

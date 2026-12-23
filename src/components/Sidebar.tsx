@@ -865,21 +865,21 @@ const Sidebar = memo(() => {
 
         <div className="mt-5 static">
           <span className="text-slate-100 select-none">{localized.filter}</span>
-          <span className="relative">
+          <div className="relative">
             <input
               id="filterInput"
               type="text"
               onChange={(e) => onFilterChange(e)}
               value={filter}
-              className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
+              className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 pr-9 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
             ></input>
 
-            <span className="absolute right-[0.65rem] top-8 text-gray-400 scale-150">
-              <button onClick={() => clearFilter()}>
+            <span className="absolute right-[0.65rem] top-1/2 -translate-y-1/2 flex text-gray-400">
+              <button className="scale-150" onClick={() => clearFilter()}>
                 <FontAwesomeIcon icon={faXmark} />
               </button>
             </span>
-          </span>
+          </div>
         </div>
 
         <div className="order-last mt-auto pt-3 w-0 min-w-full z-10">

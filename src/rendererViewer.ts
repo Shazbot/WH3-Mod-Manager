@@ -19,6 +19,7 @@ import {
   setUnsavedPacksData,
   applySavedPackData,
   markViewerPackStale,
+  setViewerPackLoadError,
 } from "./appSlice";
 import { DBFieldName, DBFileName, DBVersion, PackedFile } from "./packFileTypes";
 import { dataFromBackend } from "./components/viewer/packDataStore";
@@ -59,6 +60,10 @@ window.api?.openModInViewer((event, modPath: string) => {
 
 window.api?.viewerPackChangedOnDisk((event, packPath: string) => {
   store.dispatch(markViewerPackStale(packPath));
+});
+
+window.api?.viewerPackLoadFailed((event, failure: { packPath: string; error?: string }) => {
+  store.dispatch(setViewerPackLoadError(failure));
 });
 
 window.api?.setPacksData((event, packsData: PackViewData[]) => {

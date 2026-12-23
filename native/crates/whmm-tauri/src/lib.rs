@@ -60,6 +60,22 @@ pub const MAIN_WINDOW: &str = "main";
 /// Page of the main window inside `frontendDist` (must keep `/main_window` in the path: `TopBar.tsx` routes on it).
 pub const MAIN_PAGE: &str = "main_window/index.html";
 
+/// Painted behind every window before and while its page draws: the body colour of `src/index.css`. Without it the area a
+/// window grows into shows whatever was on screen there, and a new window can flash white.
+pub(crate) const BACKGROUND: tauri::window::Color = tauri::window::Color(38, 38, 38, 255);
+
+/// Windows are built hidden and shown here, so the first visible frame has the place, size and maximized state the
+/// window-state plugin restored (it restores while building and shows a remembered window itself; this covers the rest).
+pub(crate) fn show_built<R: tauri::Runtime>(window: &tauri::WebviewWindow<R>) {
+    if let Err(error) = window.show() {
+        log::warn!("Could not show the {} window: {error}", window.label());
+    }
+    #[cfg(windows)]
+    if let Err(error) = window.set_focus() {
+        log::warn!("Could not focus the {} window: {error}", window.label());
+    }
+}
+
 /// Run in every window before its page: where `assetUrls.ts` finds the asset protocol.
 pub(crate) fn asset_base_script() -> String {
     format!("window.__WHMM_ASSET_BASE__ = '{}';", whmm_backend::app::asset_url::SHELL_BASE)
@@ -576,9 +592,10 @@ pub fn run() {
                     .title("WH3 Mod Manager")
                     .inner_size(1280.0, 900.0)
                     .decorations(cfg!(target_os = "macos"))
-                    // Linux: shown once built. GTK resizes a window already shown when its title bar is taken away,
-                    // and on Wayland the remembered size then shrinks or grows at every start.
-                    .visible(!cfg!(target_os = "linux"))
+                    // Shown once built (`show_built`). On Linux this also matters for the size: GTK resizes a window already
+                    // shown when its title bar is taken away, and on Wayland the remembered size then drifts every start.
+                    .visible(false)
+                    .background_color(BACKGROUND)
                     .on_new_window(move |url, _| {
                         if matches!(url.scheme(), "http" | "https") {
                             let backend = backend.clone();
@@ -615,9 +632,8 @@ pub fn run() {
                 window = window.icon(icon.clone())?;
             }
             let built = window.build();
-            #[cfg(target_os = "linux")]
             if let Ok(window) = &built {
-                window.show()?;
+                show_built(window);
             }
             if let Err(error) = built {
                 // Tauri panics on a failed setup, which shows nothing in a release build.

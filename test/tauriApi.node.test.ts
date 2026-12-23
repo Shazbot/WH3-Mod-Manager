@@ -792,6 +792,25 @@ describe("tauri pack viewer data", () => {
     await vi.waitFor(() => expect(appViewerPackView).toHaveBeenCalledTimes(3));
   });
 
+  it("reports a pack that cannot be read and reads it again when asked", async () => {
+    const { api, open, data, appViewerPackView } = makeViewer();
+    appViewerPackView.mockRejectedValueOnce(new Error("The system cannot find the file specified."));
+    const failures: unknown[] = [];
+    api.viewerPackLoadFailed?.((_event, failure) => failures.push(failure));
+    open("db.pack");
+    await vi.waitFor(() =>
+      expect(failures).toEqual([
+        { packPath: "db.pack" },
+        { packPath: "db.pack", error: "The system cannot find the file specified." },
+      ]),
+    );
+    expect(data).toEqual([]);
+
+    open("db.pack");
+    await vi.waitFor(() => expect(data).toEqual([{ packPath: "db.pack" }]));
+    expect(failures).toHaveLength(3);
+  });
+
   it("asks again in a new or reloaded page", async () => {
     const first = makeViewer();
     first.open("a.pack");

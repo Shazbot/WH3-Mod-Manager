@@ -3764,6 +3764,21 @@ pub(crate) mod tests {
         assert_eq!(stale_save.code, "PACK_SOURCE_CHANGED");
     }
 
+    /// The viewer shows the failure and reads the pack again when it is opened again, so nothing may remember it.
+    #[tokio::test]
+    async fn view_of_a_missing_pack_fails_until_the_pack_is_back() {
+        let dir = temp_dir("view-missing");
+        let schema = schema_file(&dir);
+        let pack = write_pack(&dir, &sample_entries(0));
+        let away = format!("{pack}.away");
+        std::fs::rename(&pack, &away).unwrap();
+        let b = backend();
+        let args = json!({"path": pack, "game": "wh3", "schemaPath": schema});
+        assert!(call(&b, "pack_view", args.clone()).await.is_err());
+        std::fs::rename(&away, &pack).unwrap();
+        assert_eq!(call(&b, "pack_view", args).await.unwrap()["packName"], "m.pack");
+    }
+
     #[tokio::test]
     async fn view_selectors_and_shape() {
         let dir = temp_dir("view");

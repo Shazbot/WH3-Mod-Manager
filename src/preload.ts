@@ -174,6 +174,10 @@ const api = {
     ipcRenderer.on("openModInViewer", callback),
   viewerPackChangedOnDisk: (callback: (event: Electron.IpcRendererEvent, packPath: string) => void) =>
     ipcRenderer.on("viewerPackChangedOnDisk", callback),
+  /** Only the Tauri shim sends this: reading a pack for the viewer failed (or, without `error`, is being read). */
+  viewerPackLoadFailed: (
+    callback: (event: Electron.IpcRendererEvent, failure: { packPath: string; error?: string }) => void,
+  ) => ipcRenderer.on("viewerPackLoadFailed", callback),
   onSkillsViewOptions: (callback: (event: Electron.IpcRendererEvent, skillsViewOptions: SkillsViewOptions) => void) =>
     ipcRenderer.on("setSkillsViewOptions", callback),
   readAppConfig: () => ipcRenderer.send("readAppConfig"),

@@ -1429,15 +1429,15 @@ pub async fn app_request_open_viewer(
     .data_directory(crate::user_data::webview_data_dir(&user_data.0))
     .inner_size(1280.0, 900.0)
     .decorations(cfg!(target_os = "macos"))
-    .visible(!cfg!(target_os = "linux"))
+    .visible(false)
+    .background_color(crate::BACKGROUND)
     .initialization_script(crate::asset_base_script());
     let window = match crate::browser_args() {
         Some(args) => window.additional_browser_args(args),
         None => window,
     };
     let window = window.build().map_err(|error| error.to_string())?;
-    #[cfg(target_os = "linux")]
-    window.show().map_err(|error| error.to_string())?;
+    crate::show_built(&window);
     let _ = window.emit_to(window.label(), "openModInViewer", path);
     Ok(())
 }
@@ -2199,7 +2199,8 @@ fn tree_window(
         .data_directory(crate::user_data::webview_data_dir(user_data))
         .inner_size(1280.0, 900.0)
         .decorations(cfg!(target_os = "macos"))
-        .visible(!cfg!(target_os = "linux"))
+        .visible(false)
+        .background_color(crate::BACKGROUND)
         // The skill and technology trees drag their nodes with HTML5 drag and drop.
         .disable_drag_drop_handler()
         .initialization_script(crate::asset_base_script())
@@ -2225,10 +2226,7 @@ fn tree_window(
         window = window.icon(icon.clone()).map_err(|error| error.to_string())?;
     }
     let window = window.build().map_err(|error| error.to_string())?;
-    #[cfg(target_os = "linux")]
-    window.show().map_err(|error| error.to_string())?;
-    #[cfg(not(target_os = "linux"))]
-    let _ = window;
+    crate::show_built(&window);
     Ok(())
 }
 

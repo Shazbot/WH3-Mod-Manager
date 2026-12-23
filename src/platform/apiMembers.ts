@@ -68,6 +68,7 @@ export const API_MEMBER_KINDS: Record<keyof WhmmApi, ApiMemberKind> = {
   setSkillsViewOptions: "send",
   openModInViewer: "on",
   viewerPackChangedOnDisk: "on",
+  viewerPackLoadFailed: "on",
   onSkillsViewOptions: "on",
   readAppConfig: "send",
   copyToData: "send",
