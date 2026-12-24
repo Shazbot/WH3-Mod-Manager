@@ -1,5 +1,9 @@
 //! `tables.ts` `loadPackedTable` and `tableRowsToJson`, for reading.
+use std::collections::HashMap;
 use std::sync::OnceLock;
+
+use serde::Deserialize;
+use serde_json::value::RawValue;
 
 use whmm_core::db::{
     parse_db_table_ctx, parse_loc_table, read_preamble, CellValue, DbVersion, FieldType,
@@ -11,13 +15,60 @@ use crate::object;
 use crate::policy::normalize_internal_pack_path;
 use crate::value::Value;
 
+fn schema_json() -> &'static [u8] {
+    static JSON: OnceLock<Vec<u8>> = OnceLock::new();
+    JSON.get_or_init(|| {
+        whmm_core::zstd_codec::decompress(include_bytes!("../../../../schema/schema_wh3.json.zst"))
+            .unwrap_or_default()
+    })
+}
+
 /// The bundled WH3 schema, part of the program.
 pub fn bundled_schema() -> &'static Schema {
     static SCHEMA: OnceLock<Schema> = OnceLock::new();
-    SCHEMA.get_or_init(|| {
-        Schema::from_zst_bytes(include_bytes!("../../../../schema/schema_wh3.json.zst"))
+    SCHEMA.get_or_init(|| Schema::from_json_bytes(schema_json()).unwrap_or_default())
+}
+
+/// What writing and exporting a table need of a field beyond what decoding it does.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct FieldExtra {
+    /// `null` for most columns of the bundled schema.
+    #[serde(default)]
+    pub default_value: Option<String>,
+    #[serde(default)]
+    pub ca_order: f64,
+    /// The colour group of one channel of an RGB value.
+    #[serde(default)]
+    pub is_part_of_colour: Option<f64>,
+}
+
+#[derive(Deserialize)]
+struct ExtraVersion {
+    version: i32,
+    #[serde(default)]
+    fields: Vec<FieldExtra>,
+}
+
+#[derive(Deserialize)]
+struct ExtraTop<'a> {
+    #[serde(default, borrow)]
+    definitions: HashMap<String, &'a RawValue>,
+}
+
+/// The extra data of the fields of one table version, in the order of its fields.
+pub fn field_extras(table: &str, version: i32) -> Vec<FieldExtra> {
+    static TABLES: OnceLock<HashMap<String, &'static RawValue>> = OnceLock::new();
+    let tables = TABLES.get_or_init(|| {
+        serde_json::from_slice::<ExtraTop<'static>>(schema_json())
+            .map(|top| top.definitions)
             .unwrap_or_default()
-    })
+    });
+    tables
+        .get(table)
+        .and_then(|raw| serde_json::from_str::<Vec<ExtraVersion>>(raw.get()).ok())
+        .and_then(|versions| versions.into_iter().find(|v| v.version == version))
+        .map(|v| v.fields)
+        .unwrap_or_default()
 }
 
 pub struct DbPath<'a> {
@@ -56,6 +107,8 @@ pub fn parse_db_table_path(name: &str) -> Option<DbPath<'_>> {
 }
 
 pub struct LoadedTable {
+    /// The table's name in the schema; empty for a loc file.
+    pub table: String,
     pub parsed: ParsedTable,
     pub version: DbVersion,
     pub is_loc: bool,
@@ -68,6 +121,7 @@ pub fn load_packed_table(path: &str, buffer: &[u8]) -> Result<LoadedTable> {
             AutomationError::new(Code::Validation, format!("Invalid LOC table {packed}: {e}"))
         })?;
         return Ok(LoadedTable {
+            table: String::new(),
             parsed,
             version: whmm_core::db::loc_version(),
             is_loc: true,
@@ -114,6 +168,7 @@ pub fn load_packed_table(path: &str, buffer: &[u8]) -> Result<LoadedTable> {
         AutomationError::new(Code::Validation, format!("Invalid DB table {packed}: {e}"))
     })?;
     Ok(LoadedTable {
+        table: table.to_string(),
         parsed,
         version: version.clone(),
         is_loc: false,

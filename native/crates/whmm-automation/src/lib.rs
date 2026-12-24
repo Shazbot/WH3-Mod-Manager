@@ -16,6 +16,7 @@ pub mod registry;
 pub mod requests;
 pub mod schema;
 pub mod tables;
+pub mod tsv;
 pub mod value;
 
 pub use context::{CancelToken, Context, Progress};

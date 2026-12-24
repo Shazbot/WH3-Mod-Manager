@@ -9,7 +9,10 @@ license.workspace = true
 whmm-core = { path = "../whmm-core" }
 whmm-search = { path = "../whmm-search" }
 whmm-backend = { path = "../whmm-backend" }
+whmm-flows = { path = "../whmm-flows" }
 rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "raw_value"] }
 # Glob matching generates the same JavaScript regexes as minimatch (same pin as the other crates).
 regress = { version = "=0.12.0", features = ["utf16"] }
 

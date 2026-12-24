@@ -1,6 +1,9 @@
 //! The operations that have been ported.
+mod extract;
 mod pack;
 mod search;
+mod table;
+mod write;
 
 use whmm_core::json::{Json, JsonObject};
 
@@ -23,6 +26,13 @@ pub fn handler(operation: &str) -> Option<Handler> {
         "pack_list_files" => pack::list_files,
         "pack_read_file" => pack::read_file,
         "pack_search" => search::search,
+        "pack_read_table" => table::read_table,
+        "pack_query_table" => table::query_table,
+        "pack_patch_table" => table::patch_table,
+        "pack_create" => write::create,
+        "pack_write_files" => write::write_files,
+        "pack_clone" => write::clone,
+        "pack_extract" => extract::extract,
         _ => return None,
     })
 }

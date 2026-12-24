@@ -5504,9 +5504,11 @@ version = "3.0.0"
 dependencies = [
  "rayon",
  "regress",
+ "serde",
  "serde_json",
  "whmm-backend",
  "whmm-core",
+ "whmm-flows",
  "whmm-search",
 ]
 

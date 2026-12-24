@@ -22,13 +22,23 @@ pub struct Pack {
 }
 
 pub fn open_pack(context: &Context, requested: &str) -> Result<Pack> {
+    open(context, requested, context.use_cache, context.use_cache)
+}
+
+/// The source pack of an operation that writes. Such operations bypass the cache service, but the file is still pinned,
+/// so that nothing is published from a source that changed while it was being read.
+pub fn open_source_pack(context: &Context, requested: &str) -> Result<Pack> {
+    open(context, requested, false, true)
+}
+
+fn open(context: &Context, requested: &str, cached: bool, pin: bool) -> Result<Pack> {
     let canonical = context.policy.assert_read_path(requested)?;
     let meta = std::fs::metadata(&canonical).map_err(|e| fs_error(&e, "stat", &canonical))?;
     let invalid = |message: String| {
         AutomationError::with(Code::Validation, message, object!("packPath" => requested))
     };
     if !meta.is_file() {
-        return Err(if context.use_cache {
+        return Err(if cached {
             AutomationError::new(
                 Code::IoAccess,
                 format!("Path is not a regular file: {canonical}"),
@@ -40,8 +50,10 @@ pub fn open_pack(context: &Context, requested: &str) -> Result<Pack> {
         });
     }
     let file = File::open(&canonical).map_err(|e| fs_error(&e, "open", &canonical))?;
-    let identity = if context.use_cache {
+    if cached {
         context.pack_index_misses.fetch_add(1, Ordering::Relaxed);
+    }
+    let identity = if pin {
         Some(
             file_identity::stat(Path::new(&canonical))
                 .map_err(|e| fs_error(&e, "stat", &canonical))?,
@@ -132,22 +144,30 @@ impl Pack {
 
     /// `readAutomationPayload` without the snapshot checks, which the caller makes around its reads.
     pub fn read_payload(&self, context: &Context, index: usize) -> Result<Vec<u8>> {
-        context.cancel.check()?;
-        self.reader
-            .read_payload(index, context.max_payload_bytes)
-            .map_err(|error| {
-                let lower = error.0.to_lowercase();
-                let code = if lower.contains("not available") || lower.contains("unsupported codec")
-                {
-                    Code::Unsupported
-                } else {
-                    Code::Validation
-                };
-                AutomationError::with(
-                    code,
-                    error.0,
-                    object!("filePath" => &self.entry(index).name),
-                )
-            })
+        read_payload(context, &self.reader, index)
     }
+
+    pub fn reader(&self) -> &PackReader {
+        &self.reader
+    }
+}
+
+/// `readAutomationPayload` on any open pack.
+pub fn read_payload(context: &Context, reader: &PackReader, index: usize) -> Result<Vec<u8>> {
+    context.cancel.check()?;
+    reader
+        .read_payload(index, context.max_payload_bytes)
+        .map_err(|error| {
+            let lower = error.0.to_lowercase();
+            let code = if lower.contains("not available") || lower.contains("unsupported codec") {
+                Code::Unsupported
+            } else {
+                Code::Validation
+            };
+            AutomationError::with(
+                code,
+                error.0,
+                object!("filePath" => &reader.index().entries[index].name),
+            )
+        })
 }
