@@ -1,0 +1,25 @@
+{
+  "cases": [
+    {"id": "asset_materials.vmd", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "assetPaths": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"]}},
+    {"id": "asset_materials.wsmodel", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "assetPaths": ["variantmeshes/wh_variantmodels/hu1/emp/body.wsmodel"]}},
+    {"id": "asset_materials.direct_model", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "assetPaths": ["variantmeshes/wh_variantmodels/hu1/emp/body.rigid_model_v2"]}},
+    {"id": "asset_materials.unit_key", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "unitKey": "emp_swords"}},
+    {"id": "asset_materials.unit_cavalry", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "unitKey": "emp_cavalry"}},
+    {"id": "asset_materials.unit_unknown", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "unitKey": "nobody"}},
+    {"id": "asset_materials.both", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "unitKey": "emp_swords", "assetPaths": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"]}},
+    {"id": "asset_materials.neither", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"]}},
+    {"id": "asset_materials.bad_root", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "assetPaths": ["text/notes.txt"]}},
+    {"id": "asset_materials.missing_root", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "assetPaths": ["nope.wsmodel"]}},
+    {"id": "asset_materials.broken", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/broken/payloads.pack"], "assetPaths": ["models/broken.wsmodel", "models/broken.rigid_model_v2"]}},
+    {"id": "asset_materials.overrides", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack", "corpus/mod.pack"], "assetPaths": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"]}},
+    {"id": "asset_materials.with_vanilla", "argv": ["asset", "materials", "--with-vanilla"], "input": {"packPaths": ["corpus/mod.pack"], "assetPaths": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"]}},
+    {"id": "asset_materials.budgets", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "assetPaths": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"], "maxDepth": 1, "maxNodes": 2, "maxEdges": 1}},
+    {"id": "asset_materials.bindings_budget", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "assetPaths": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"], "maxBindings": 1}},
+    {"id": "asset_materials.page", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "assetPaths": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"], "offset": 1, "limit": 2}},
+    {"id": "asset_materials.report", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "assetPaths": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"], "limit": 1, "reportPath": "out/materials.json"}},
+    {"id": "asset_materials.limit_zero", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "assetPaths": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"], "limit": 0}},
+    {"id": "asset_materials.missing_pack", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/x/none.pack"], "assetPaths": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"]}},
+    {"id": "asset_materials.corrupt_pack", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/broken/bad_index.pack"], "assetPaths": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"]}},
+    {"id": "asset_materials.empty_manifest", "argv": ["asset", "materials"], "input": {"packPaths": ["corpus/base.pack"], "assetPaths": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"], "withVanilla": true, "gameDataPath": "corpus/emptydata"}}
+  ]
+}

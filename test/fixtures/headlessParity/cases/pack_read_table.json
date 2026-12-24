@@ -1,0 +1,33 @@
+{
+  "cases": [
+    {"id": "pack_read_table.kv", "argv": ["pack", "table", "read", "corpus/base.pack", "db/_kv_rules_tables/data"]},
+    {"id": "pack_read_table.main_units", "argv": ["pack", "table", "read", "corpus/base.pack", "db/main_units_tables/data"]},
+    {"id": "pack_read_table.land_units", "argv": ["pack", "table", "read", "corpus/base.pack", "db/land_units_tables/data"]},
+    {"id": "pack_read_table.older_version", "argv": ["pack", "table", "read", "corpus/base.pack", "db/main_units_tables/old"]},
+    {"id": "pack_read_table.unmarked", "argv": ["pack", "table", "read", "corpus/base.pack", "db/_kv_rules_tables/unmarked"]},
+    {"id": "pack_read_table.string_u16", "argv": ["pack", "table", "read", "corpus/base.pack", "db/advisors_tables/data"]},
+    {"id": "pack_read_table.colour", "argv": ["pack", "table", "read", "corpus/base.pack", "db/ui_main_theme_options_tables/data"]},
+    {"id": "pack_read_table.optional_i32", "argv": ["pack", "table", "read", "corpus/base.pack", "db/start_pos_characters_tables/data"]},
+    {"id": "pack_read_table.i16", "argv": ["pack", "table", "read", "corpus/base.pack", "db/start_pos_regions_tables/data"]},
+    {"id": "pack_read_table.f64", "argv": ["pack", "table", "read", "corpus/base.pack", "db/audio_ui_cooldowns_tables/data"]},
+    {"id": "pack_read_table.loc", "argv": ["pack", "table", "read", "corpus/base.pack", "text/db/names.loc"]},
+    {"id": "pack_read_table.short_command", "argv": ["table", "read", "corpus/base.pack", "db/_kv_rules_tables/data"]},
+    {"id": "pack_read_table.columns", "argv": ["pack", "table", "read", "corpus/base.pack", "db/main_units_tables/data"], "input": {"columns": ["unit", "num_men", "unique_index"]}},
+    {"id": "pack_read_table.unknown_column", "argv": ["pack", "table", "read", "corpus/base.pack", "db/main_units_tables/data"], "input": {"columns": ["nope"]}},
+    {"id": "pack_read_table.page", "argv": ["pack", "table", "read", "corpus/base.pack", "db/main_units_tables/data", "--offset", "1", "--limit", "2"]},
+    {"id": "pack_read_table.page_beyond", "argv": ["pack", "table", "read", "corpus/base.pack", "db/main_units_tables/data", "--offset", "50"]},
+    {"id": "pack_read_table.limit_zero", "argv": ["pack", "table", "read", "corpus/base.pack", "db/main_units_tables/data", "--limit", "0"]},
+    {"id": "pack_read_table.report", "argv": ["pack", "table", "read", "corpus/base.pack", "db/main_units_tables/data", "--limit", "1", "--report", "out/table.json"]},
+    {"id": "pack_read_table.compressed_db", "argv": ["pack", "table", "read", "corpus/compressed.pack", "db/_kv_rules_tables/data"]},
+    {"id": "pack_read_table.compressed_loc", "argv": ["pack", "table", "read", "corpus/compressed.pack", "text/db/packed.loc"]},
+    {"id": "pack_read_table.unknown_table", "argv": ["pack", "table", "read", "corpus/broken/payloads.pack", "db/not_a_real_table_tables/data"]},
+    {"id": "pack_read_table.unknown_version", "argv": ["pack", "table", "read", "corpus/broken/payloads.pack", "db/_kv_rules_tables/future"]},
+    {"id": "pack_read_table.truncated", "argv": ["pack", "table", "read", "corpus/broken/payloads.pack", "db/_kv_rules_tables/truncated"]},
+    {"id": "pack_read_table.bad_loc", "argv": ["pack", "table", "read", "corpus/broken/payloads.pack", "text/db/broken.loc"]},
+    {"id": "pack_read_table.not_a_table", "argv": ["pack", "table", "read", "corpus/base.pack", "text/notes.txt"]},
+    {"id": "pack_read_table.missing_table", "argv": ["pack", "table", "read", "corpus/base.pack", "db/_kv_rules_tables/nope"]},
+    {"id": "pack_read_table.ambiguous", "argv": ["pack", "table", "read", "corpus/broken/duplicate.pack", "db/_kv_rules_tables/data"]},
+    {"id": "pack_read_table.missing_pack", "argv": ["pack", "table", "read", "corpus/x/none.pack", "db/_kv_rules_tables/data"]},
+    {"id": "pack_read_table.bad_action", "argv": ["pack", "table", "drop", "corpus/base.pack", "db/_kv_rules_tables/data"]}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "cases": [
+    {"id": "app_status.not_running", "argv": ["app", "status"], "platforms": ["linux"]},
+    {"id": "app_status.running", "argv": ["app", "status"], "platforms": ["linux"], "app": {"replies": [{"ok": true, "result": {"appVersion": "3.0.0", "ready": true, "controlEnabled": true, "game": "wh3", "isGameRunning": false, "launchInProgress": false, "enabledModCount": 2}}]}},
+    {"id": "app_status.error", "argv": ["app", "status"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "INTERNAL", "message": "app says INTERNAL"}}]}},
+    {"id": "app_status.not_ready", "argv": ["app", "status"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "NOT_READY", "message": "app says NOT_READY"}}]}},
+    {"id": "app_status.hangs_up", "argv": ["app", "status"], "platforms": ["linux"], "app": {"replies": ["close"]}},
+    {"id": "app_status.garbage", "argv": ["app", "status"], "platforms": ["linux"], "app": {"replies": ["garbage"]}},
+    {"id": "app_status.flag_not_used", "argv": ["app", "status", "--no-start-app"], "platforms": ["linux"]},
+    {"id": "app_status.text_report", "argv": ["app", "status"], "platforms": ["linux"], "app": {"replies": [{"ok": true, "result": {"appVersion": "3.0.0", "ready": true, "controlEnabled": true, "game": "wh3", "isGameRunning": false, "launchInProgress": false, "enabledModCount": 2}}]}, "input": {"reportPath": "x"}},
+    {"id": "app_status.unknown_action", "argv": ["app", "restart"], "platforms": ["linux"]}
+  ]
+}

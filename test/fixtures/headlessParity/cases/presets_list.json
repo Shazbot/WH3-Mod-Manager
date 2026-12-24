@@ -1,0 +1,8 @@
+{
+  "cases": [
+    {"id": "presets_list.list", "argv": ["presets", "list"], "platforms": ["linux"], "app": {"replies": [{"ok": true, "result": {"game": "wh3", "presets": [{"name": "P", "modCount": 2, "enabledCount": 1, "missingCount": 0, "isLastSelected": true}]}}]}},
+    {"id": "presets_list.no_start", "argv": ["presets", "list", "--no-start-app"], "platforms": ["linux"]},
+    {"id": "presets_list.conflict", "argv": ["presets", "list"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "CONFLICT", "message": "app says CONFLICT"}}]}},
+    {"id": "presets_list.flag_not_used", "argv": ["presets", "list", "--enable", "x"], "platforms": ["linux"]}
+  ]
+}

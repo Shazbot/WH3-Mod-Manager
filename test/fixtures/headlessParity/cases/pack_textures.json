@@ -1,0 +1,19 @@
+{
+  "cases": [
+    {"id": "pack_textures.all", "argv": ["pack", "textures", "corpus/base.pack"]},
+    {"id": "pack_textures.glob", "argv": ["pack", "textures", "corpus/base.pack", "--glob", "**/*spec*"]},
+    {"id": "pack_textures.effective", "argv": ["pack", "textures", "corpus/mod.pack", "--effective"], "input": {"packPaths": ["corpus/base.pack"]}},
+    {"id": "pack_textures.with_vanilla", "argv": ["pack", "textures", "corpus/mod.pack", "--effective", "--with-vanilla"]},
+    {"id": "pack_textures.vanilla_paths", "argv": ["pack", "textures", "corpus/mod.pack", "--effective"], "input": {"vanillaPackPaths": ["corpus/base.pack"]}},
+    {"id": "pack_textures.support_without_effective", "argv": ["pack", "textures", "corpus/mod.pack"], "input": {"packPaths": ["corpus/base.pack"]}},
+    {"id": "pack_textures.page", "argv": ["pack", "textures", "corpus/base.pack", "--offset", "1", "--limit", "2"]},
+    {"id": "pack_textures.report", "argv": ["pack", "textures", "corpus/base.pack", "--limit", "1", "--report", "out/textures.json"]},
+    {"id": "pack_textures.compressed", "argv": ["pack", "textures", "corpus/compressed.pack"]},
+    {"id": "pack_textures.none", "argv": ["pack", "textures", "corpus/hashed.pack"]},
+    {"id": "pack_textures.limit_zero", "argv": ["pack", "textures", "corpus/base.pack", "--limit", "0"]},
+    {"id": "pack_textures.missing_pack", "argv": ["pack", "textures", "corpus/x/none.pack"]},
+    {"id": "pack_textures.corrupt_pack", "argv": ["pack", "textures", "corpus/broken/bad_magic.pack"]},
+    {"id": "pack_textures.truncated_data", "argv": ["pack", "textures", "corpus/broken/truncated_data.pack"]},
+    {"id": "pack_textures.empty_manifest", "argv": ["pack", "textures", "corpus/base.pack", "--effective", "--with-vanilla", "--game-data", "corpus/emptydata"]}
+  ]
+}

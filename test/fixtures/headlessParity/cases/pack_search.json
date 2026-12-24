@@ -1,0 +1,31 @@
+{
+  "cases": [
+    {"id": "pack_search.text", "argv": ["pack", "search", "corpus/base.pack", "findme"]},
+    {"id": "pack_search.case_sensitive", "argv": ["pack", "search", "corpus/base.pack", "FindMe", "--case-sensitive"]},
+    {"id": "pack_search.regex", "argv": ["pack", "search", "corpus/base.pack", "emp_(swords|cav)\\w*", "--regex"]},
+    {"id": "pack_search.regex_invalid", "argv": ["pack", "search", "corpus/base.pack", "(", "--regex"]},
+    {"id": "pack_search.query_flag", "argv": ["pack", "search", "corpus/base.pack", "--query", "parity"]},
+    {"id": "pack_search.query_twice", "argv": ["pack", "search", "corpus/base.pack", "a", "--query", "b"]},
+    {"id": "pack_search.no_query", "argv": ["pack", "search", "corpus/base.pack"]},
+    {"id": "pack_search.queries", "argv": ["pack", "search", "corpus/base.pack"], "input": {"queries": ["findme", "emp_swords", "zzz"]}},
+    {"id": "pack_search.query_and_queries", "argv": ["pack", "search", "corpus/base.pack", "a"], "input": {"queries": ["b"]}},
+    {"id": "pack_search.queries_empty", "argv": ["pack", "search", "corpus/base.pack"], "input": {"queries": []}},
+    {"id": "pack_search.glob", "argv": ["pack", "search", "corpus/base.pack", "emp", "--glob", "db/**"]},
+    {"id": "pack_search.file_glob", "argv": ["pack", "search", "corpus/base.pack", "emp", "--file-glob", "**/*.lua"]},
+    {"id": "pack_search.globs_agree", "argv": ["pack", "search", "corpus/base.pack", "emp", "--glob", "**/*.lua", "--file-glob", "**/*.lua"]},
+    {"id": "pack_search.globs_disagree", "argv": ["pack", "search", "corpus/base.pack", "emp", "--glob", "a", "--file-glob", "b"]},
+    {"id": "pack_search.no_content", "argv": ["pack", "search", "corpus/base.pack", "emp", "--no-content"]},
+    {"id": "pack_search.max_results", "argv": ["pack", "search", "corpus/base.pack", "emp", "--max-results", "3"]},
+    {"id": "pack_search.max_results_zero", "argv": ["pack", "search", "corpus/base.pack", "emp", "--max-results", "0"]},
+    {"id": "pack_search.many_matches_in_file", "argv": ["pack", "search", "corpus/base.pack", "[a-j]", "--regex", "--glob", "text/notes.txt"]},
+    {"id": "pack_search.typed_values", "argv": ["pack", "search", "corpus/base.pack", "9223372036854775807"]},
+    {"id": "pack_search.boolean_value", "argv": ["pack", "search", "corpus/base.pack", "^true$", "--regex", "--glob", "db/start_pos_regions_tables/*"]},
+    {"id": "pack_search.unicode", "argv": ["pack", "search", "corpus/base.pack", "Grüße"]},
+    {"id": "pack_search.compressed", "argv": ["pack", "search", "corpus/compressed.pack", "Grüße"]},
+    {"id": "pack_search.broken", "argv": ["pack", "search", "corpus/broken/payloads.pack", "e"]},
+    {"id": "pack_search.report", "argv": ["pack", "search", "corpus/base.pack", "parity", "--report", "out/search.json"]},
+    {"id": "pack_search.missing_pack", "argv": ["pack", "search", "corpus/x/none.pack", "a"]},
+    {"id": "pack_search.corrupt_pack", "argv": ["pack", "search", "corpus/broken/bad_magic.pack", "a"]},
+    {"id": "pack_search.unreadable", "argv": ["pack", "search", "corpus/broken/unreadable.pack", "e"]}
+  ]
+}

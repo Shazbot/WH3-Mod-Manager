@@ -16,3 +16,6 @@
 *.png   binary
 *.woff2 binary
 *.zst   binary
+
+# Input bytes of the headless parity cases: their hashes are recorded.
+test/fixtures/headlessParity/corpus/** binary

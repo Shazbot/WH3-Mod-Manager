@@ -1,0 +1,33 @@
+{
+  "cases": [
+    {"id": "pack_write_files.add", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "add", "path": "text/added.txt", "text": "Added Grüße"}]}},
+    {"id": "pack_write_files.replace", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "replace", "path": "Script/Campaign/mod/parity.lua", "sourcePath": "corpus/loose/setup.lua"}]}},
+    {"id": "pack_write_files.remove", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "remove", "path": "data/opaque.bin"}]}},
+    {"id": "pack_write_files.all_three", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "add", "path": "text/added.txt", "text": "Added Grüße"}, {"op": "replace", "path": "Script/Campaign/mod/parity.lua", "sourcePath": "corpus/loose/setup.lua"}, {"op": "remove", "path": "data/opaque.bin"}]}},
+    {"id": "pack_write_files.compressed", "argv": ["pack", "write", "corpus/compressed.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "add", "path": "text/added.txt", "text": "Added Grüße"}, {"op": "remove", "path": "text/zstd.txt"}]}},
+    {"id": "pack_write_files.replace_compressed", "argv": ["pack", "write", "corpus/compressed.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "replace", "path": "text/lz4.txt", "text": "plain"}]}},
+    {"id": "pack_write_files.trailing", "argv": ["pack", "write", "corpus/trailing.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "add", "path": "text/added.txt", "text": "Added Grüße"}]}},
+    {"id": "pack_write_files.hashed_replace", "argv": ["pack", "write", "corpus/hashed.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "replace", "path": "text/one.txt", "text": "1"}]}},
+    {"id": "pack_write_files.hashed_remove", "argv": ["pack", "write", "corpus/hashed.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "remove", "path": "text/one.txt"}]}},
+    {"id": "pack_write_files.hashed_add", "argv": ["pack", "write", "corpus/hashed.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "add", "path": "text/added.txt", "text": "Added Grüße"}]}},
+    {"id": "pack_write_files.add_existing", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "add", "path": "data/opaque.bin", "text": "x"}]}},
+    {"id": "pack_write_files.replace_missing", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "replace", "path": "nope", "text": "x"}]}},
+    {"id": "pack_write_files.remove_missing", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "remove", "path": "nope"}]}},
+    {"id": "pack_write_files.remove_ambiguous", "argv": ["pack", "write", "corpus/broken/duplicate.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "remove", "path": "a.txt"}]}},
+    {"id": "pack_write_files.duplicate_change", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "add", "path": "text/added.txt", "text": "Added Grüße"}, {"op": "add", "path": "text/added.txt", "text": "Added Grüße"}]}},
+    {"id": "pack_write_files.invalid_xml", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "add", "path": "ui/x.xml", "text": "<a>"}]}},
+    {"id": "pack_write_files.unsupported_table", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "add", "path": "db/fake_tables/x", "text": "junk"}]}},
+    {"id": "pack_write_files.empty_changes", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack"], "input": {"files": []}},
+    {"id": "pack_write_files.bad_op", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "move", "path": "a"}]}},
+    {"id": "pack_write_files.remove_with_text", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "remove", "path": "a", "text": "x"}]}},
+    {"id": "pack_write_files.missing_source", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "add", "path": "a", "sourcePath": "corpus/loose/none"}]}},
+    {"id": "pack_write_files.exists", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/exists.json"], "input": {"files": [{"op": "add", "path": "text/added.txt", "text": "Added Grüße"}]}, "files": {"out/exists.json": "{}"}},
+    {"id": "pack_write_files.overwrite", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/exists.json", "--overwrite"], "input": {"files": [{"op": "add", "path": "text/added.txt", "text": "Added Grüße"}]}, "files": {"out/exists.json": "{}"}},
+    {"id": "pack_write_files.output_is_source", "argv": ["pack", "write", "corpus/base.pack", "--output", "corpus/base.pack", "--overwrite"], "input": {"files": [{"op": "add", "path": "text/added.txt", "text": "Added Grüße"}]}},
+    {"id": "pack_write_files.report", "argv": ["pack", "write", "corpus/base.pack", "--output", "out/edited.pack", "--report", "out/report.json"], "input": {"files": [{"op": "add", "path": "text/added.txt", "text": "Added Grüße"}]}},
+    {"id": "pack_write_files.no_output", "argv": ["pack", "write", "corpus/base.pack"], "input": {"files": [{"op": "add", "path": "text/added.txt", "text": "Added Grüße"}]}},
+    {"id": "pack_write_files.output_in_input", "argv": ["pack", "write", "corpus/base.pack"], "input": {"files": [{"op": "add", "path": "text/added.txt", "text": "Added Grüße"}], "outputPath": "out/i.pack"}},
+    {"id": "pack_write_files.missing_pack", "argv": ["pack", "write", "corpus/x/none.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "add", "path": "text/added.txt", "text": "Added Grüße"}]}},
+    {"id": "pack_write_files.corrupt_pack", "argv": ["pack", "write", "corpus/broken/bad_magic.pack", "--output", "out/edited.pack"], "input": {"files": [{"op": "add", "path": "text/added.txt", "text": "Added Grüße"}]}}
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {"id": "pack_create.empty", "argv": ["pack", "create", "out/new.pack"]},
+    {"id": "pack_create.files", "argv": ["pack", "create", "out/new.pack"], "input": {"files": [{"path": "text/intro.txt", "text": "A new pack file Grüße"}, {"path": "scripts\\setup.lua", "sourcePath": "corpus/loose/setup.lua"}, {"path": "data/blob.bin", "sourcePath": "{root}/corpus/loose/blob.bin"}]}},
+    {"id": "pack_create.movie", "argv": ["pack", "create", "out/new.pack"], "input": {"packType": "movie", "files": [{"path": "text/intro.txt", "text": "A new pack file Grüße"}]}},
+    {"id": "pack_create.pack_type_flag", "argv": ["pack", "create", "out/new.pack", "--pack-type", "movie"], "input": {}},
+    {"id": "pack_create.bad_pack_type_flag", "argv": ["pack", "create", "out/new.pack", "--pack-type", "boot"], "input": {}},
+    {"id": "pack_create.dependencies", "argv": ["pack", "create", "out/new.pack"], "input": {"dependencies": ["a.pack", "b ü.pack"]}},
+    {"id": "pack_create.output_flag", "argv": ["pack", "create", "ignored", "--output", "out/flag.pack"], "input": {"files": [{"path": "text/intro.txt", "text": "A new pack file Grüße"}]}},
+    {"id": "pack_create.output_flag_only", "argv": ["pack", "create", "--output", "out/flag.pack"]},
+    {"id": "pack_create.output_in_input", "argv": ["pack", "create"], "input": {"outputPath": "out/from_input.pack"}},
+    {"id": "pack_create.exists", "argv": ["pack", "create", "out/exists.json"], "input": {}, "files": {"out/exists.json": "{}"}},
+    {"id": "pack_create.overwrite", "argv": ["pack", "create", "out/exists.json", "--overwrite"], "input": {"files": [{"path": "text/intro.txt", "text": "A new pack file Grüße"}]}, "files": {"out/exists.json": "{}"}},
+    {"id": "pack_create.source_is_output", "argv": ["pack", "create", "corpus/loose/setup.lua", "--overwrite"], "input": {"files": [{"path": "a.txt", "sourcePath": "corpus/loose/setup.lua"}]}},
+    {"id": "pack_create.report", "argv": ["pack", "create", "out/new.pack", "--report", "out/report.json"], "input": {"files": [{"path": "text/intro.txt", "text": "A new pack file Grüße"}, {"path": "scripts\\setup.lua", "sourcePath": "corpus/loose/setup.lua"}, {"path": "data/blob.bin", "sourcePath": "{root}/corpus/loose/blob.bin"}]}},
+    {"id": "pack_create.duplicate_path", "argv": ["pack", "create", "out/new.pack"], "input": {"files": [{"path": "a/b.txt", "text": "1"}, {"path": "A\\B.txt", "text": "2"}]}},
+    {"id": "pack_create.both_sources", "argv": ["pack", "create", "out/new.pack"], "input": {"files": [{"path": "a", "text": "1", "sourcePath": "x"}]}},
+    {"id": "pack_create.no_source", "argv": ["pack", "create", "out/new.pack"], "input": {"files": [{"path": "a"}]}},
+    {"id": "pack_create.parent_path", "argv": ["pack", "create", "out/new.pack"], "input": {"files": [{"path": "../a", "text": "1"}]}},
+    {"id": "pack_create.absolute_path", "argv": ["pack", "create", "out/new.pack"], "input": {"files": [{"path": "C:/a", "text": "1"}]}},
+    {"id": "pack_create.missing_source", "argv": ["pack", "create", "out/new.pack"], "input": {"files": [{"path": "a", "sourcePath": "corpus/loose/none"}]}},
+    {"id": "pack_create.invalid_xml", "argv": ["pack", "create", "out/new.pack"], "input": {"files": [{"path": "ui/a.xml", "text": "<a>"}]}},
+    {"id": "pack_create.invalid_table", "argv": ["pack", "create", "out/new.pack"], "input": {"files": [{"path": "db/_kv_rules_tables/x", "text": "junk"}]}},
+    {"id": "pack_create.unsupported_table", "argv": ["pack", "create", "out/new.pack"], "input": {"files": [{"path": "db/fake_tables/x", "text": "junk"}]}},
+    {"id": "pack_create.unknown_field", "argv": ["pack", "create", "out/new.pack"], "input": {"files": [], "extra": 1}},
+    {"id": "pack_create.no_output", "argv": ["pack", "create"]}
+  ]
+}

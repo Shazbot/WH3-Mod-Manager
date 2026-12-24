@@ -8,6 +8,7 @@ import { getNativeBinding } from "../../src/native/loader";
 import { inspectDdsLayout } from "../../src/utility/ddsLayout";
 import { encodeDdsMipAsPng } from "../../src/esfMap/dds";
 import { readPackIndex, readRawPayloadPrefix, writeRawPack } from "../../src/packCore";
+import { buildDds as dds } from "../helpers/assetBuilders";
 
 const root = mkdtempSync(path.join(os.tmpdir(), "whmm-textures-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
@@ -17,37 +18,6 @@ const metadata = {
   refFileCount: 0,
   headerBuffer: Buffer.from([255, 255, 255, 127]),
   dependencies: [] as string[],
-};
-const dds = (width = 8, height = 4, mipCount = 4, dxgi?: number, surfaces = 1) => {
-  const header = Buffer.alloc(dxgi === undefined ? 128 : 148);
-  header.write("DDS ");
-  header.writeUInt32LE(124, 4);
-  header.writeUInt32LE(0x21007, 8);
-  header.writeUInt32LE(height, 12);
-  header.writeUInt32LE(width, 16);
-  header.writeUInt32LE(mipCount, 28);
-  header.writeUInt32LE(32, 76);
-  header.writeUInt32LE(4, 80);
-  header.write(dxgi === undefined ? "DXT1" : "DX10", 84);
-  if (dxgi !== undefined) {
-    header.writeUInt32LE(dxgi, 128);
-    header.writeUInt32LE(3, 132);
-    header.writeUInt32LE(surfaces, 140);
-  }
-  const chunks = [header];
-  for (let surface = 0; surface < surfaces; surface++) {
-    for (let level = 0; level < mipCount; level++) {
-      const bytes =
-        Math.max(1, Math.ceil(Math.max(1, Math.floor(width / 2 ** level)) / 4)) *
-        Math.max(1, Math.ceil(Math.max(1, Math.floor(height / 2 ** level)) / 4)) *
-        8;
-      const chunk = Buffer.alloc(bytes);
-      for (let index = 0; index < bytes; index += 8)
-        chunk.writeUInt16LE([0xf800, 0x07e0, 0x001f, 0xffff][(level + surface) % 4], index);
-      chunks.push(chunk);
-    }
-  }
-  return Buffer.concat(chunks);
 };
 const pixels = (png: Buffer) => {
   const idat = 33;

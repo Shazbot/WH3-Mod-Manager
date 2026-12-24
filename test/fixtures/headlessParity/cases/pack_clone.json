@@ -1,0 +1,18 @@
+{
+  "cases": [
+    {"id": "pack_clone.basic", "argv": ["pack", "clone", "corpus/base.pack", "--output", "out/clone.pack"]},
+    {"id": "pack_clone.verify", "argv": ["pack", "clone", "corpus/base.pack", "--output", "out/clone.pack", "--verify-sha256"]},
+    {"id": "pack_clone.compressed", "argv": ["pack", "clone", "corpus/compressed.pack", "--output", "out/clone.pack"]},
+    {"id": "pack_clone.report", "argv": ["pack", "clone", "corpus/base.pack", "--output", "out/clone.pack", "--report", "out/report.json", "--verify-sha256"]},
+    {"id": "pack_clone.exists", "argv": ["pack", "clone", "corpus/base.pack", "--output", "out/exists.json"], "files": {"out/exists.json": "{}"}},
+    {"id": "pack_clone.overwrite", "argv": ["pack", "clone", "corpus/base.pack", "--output", "out/exists.json", "--overwrite"], "files": {"out/exists.json": "{}"}},
+    {"id": "pack_clone.same_path", "argv": ["pack", "clone", "corpus/base.pack", "--output", "corpus/base.pack", "--overwrite"]},
+    {"id": "pack_clone.hard_link", "argv": ["pack", "clone", "corpus/base.pack", "--output", "out/link.pack", "--overwrite"], "setup": [["hardlink", "corpus/base.pack", "out/link.pack"]]},
+    {"id": "pack_clone.symlink_output", "argv": ["pack", "clone", "corpus/base.pack", "--output", "out/sym.pack", "--overwrite"], "setup": [["symlink", "{root}/corpus/mod.pack", "out/sym.pack"]], "platforms": ["linux"]},
+    {"id": "pack_clone.corrupt", "argv": ["pack", "clone", "corpus/broken/bad_magic.pack", "--output", "out/clone.pack"]},
+    {"id": "pack_clone.missing", "argv": ["pack", "clone", "corpus/x/none.pack", "--output", "out/clone.pack"]},
+    {"id": "pack_clone.no_output", "argv": ["pack", "clone", "corpus/base.pack"]},
+    {"id": "pack_clone.output_in_input", "argv": ["pack", "clone", "corpus/base.pack"], "input": {"outputPath": "out/i.pack"}},
+    {"id": "pack_clone.output_parent_is_file", "argv": ["pack", "clone", "corpus/base.pack", "--output", "corpus/loose/setup.lua/x.pack"]}
+  ]
+}

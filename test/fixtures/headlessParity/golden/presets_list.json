@@ -1,0 +1,6 @@
+{
+"presets_list.list": {"exit":0,"stdout":{"json":{"ok":true,"data":{"game":"wh3","presets":[{"name":"P","modCount":2,"enabledCount":1,"missingCount":0,"isLastSelected":true}],"startedApp":false},"diagnostics":[]}},"appRequests":[{"v":1,"id":"<UUID>","method":"listPresets","params":{}}]},
+"presets_list.no_start": {"exit":3,"stdout":{"json":{"ok":false,"error":{"code":"IO_ACCESS","message":"WHMM is not running. Start it, or run without --no-start-app."}}},"stderr":["IO_ACCESS: WHMM is not running. Start it, or run without --no-start-app."]},
+"presets_list.conflict": {"exit":5,"stdout":{"json":{"ok":false,"error":{"code":"CONFLICT","message":"app says CONFLICT","details":{"appCode":"CONFLICT"}}}},"stderr":["CONFLICT: app says CONFLICT"],"appRequests":[{"v":1,"id":"<UUID>","method":"listPresets","params":{}}]},
+"presets_list.flag_not_used": {"exit":2,"stdout":{"json":{"ok":false,"error":{"code":"INVALID_ARGUMENT","message":"--enable is not used by presets list"}}},"stderr":["INVALID_ARGUMENT: --enable is not used by presets list"]}
+}

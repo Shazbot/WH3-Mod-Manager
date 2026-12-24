@@ -1,0 +1,22 @@
+{
+  "cases": [
+    {"id": "asset_find_references.texture", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/base.pack"], "targetPath": "variantmeshes/_textures/diffuse.dds"}},
+    {"id": "asset_find_references.model", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/base.pack"], "targetPath": "variantmeshes/wh_variantmodels/hu1/emp/body.rigid_model_v2"}},
+    {"id": "asset_find_references.vmd", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/base.pack"], "targetPath": "variantmeshes/variantmeshdefinitions/sword.variantmeshdefinition"}},
+    {"id": "asset_find_references.db_table", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/base.pack"], "targetPath": "db/variants_tables/data"}},
+    {"id": "asset_find_references.db_table_name", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/base.pack"], "targetPath": "db/mounts_tables/data"}},
+    {"id": "asset_find_references.nothing", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/base.pack"], "targetPath": "nope/none.dds"}},
+    {"id": "asset_find_references.overrides", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/base.pack", "corpus/mod.pack"], "targetPath": "variantmeshes/_textures/diffuse.dds"}},
+    {"id": "asset_find_references.alias_command", "argv": ["asset", "find-references"], "input": {"packPaths": ["corpus/base.pack"], "targetPath": "variantmeshes/_textures/diffuse.dds"}},
+    {"id": "asset_find_references.with_vanilla", "argv": ["asset", "references", "--with-vanilla"], "input": {"packPaths": ["corpus/mod.pack"], "targetPath": "variantmeshes/_textures/diffuse.dds"}},
+    {"id": "asset_find_references.budgets", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/base.pack"], "targetPath": "variantmeshes/_textures/diffuse.dds", "maxNodes": 1, "maxEdges": 1}},
+    {"id": "asset_find_references.page", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/base.pack"], "targetPath": "variantmeshes/_textures/diffuse.dds", "offset": 1, "limit": 2}},
+    {"id": "asset_find_references.report", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/base.pack"], "targetPath": "variantmeshes/_textures/diffuse.dds", "limit": 1, "reportPath": "out/refs.json"}},
+    {"id": "asset_find_references.broken", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/broken/payloads.pack"], "targetPath": "variantmeshes/_textures/diffuse.dds"}},
+    {"id": "asset_find_references.bad_target", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/base.pack"], "targetPath": "../x"}},
+    {"id": "asset_find_references.no_target", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/base.pack"]}},
+    {"id": "asset_find_references.max_nodes_too_big", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/base.pack"], "targetPath": "variantmeshes/_textures/diffuse.dds", "maxNodes": 10001}},
+    {"id": "asset_find_references.missing_pack", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/x/none.pack"], "targetPath": "variantmeshes/_textures/diffuse.dds"}},
+    {"id": "asset_find_references.corrupt_pack", "argv": ["asset", "references"], "input": {"packPaths": ["corpus/broken/bad_magic.pack"], "targetPath": "variantmeshes/_textures/diffuse.dds"}}
+  ]
+}

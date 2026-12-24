@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {"id": "mods_list.all", "argv": ["mods", "list", "--no-start-app"], "platforms": ["linux"], "app": {"replies": [{"ok": true, "result": {"game": "wh3", "enabledCount": 1, "enabledMods": ["b.pack"], "presets": ["P"], "mods": [{"name": "a.pack", "humanName": "Ä mod", "workshopId": "1", "isEnabled": false, "hasManualLoadOrder": false, "isAlwaysEnabled": false}, {"name": "b.pack", "humanName": "B", "workshopId": "2", "isEnabled": true, "loadOrder": 0, "hasManualLoadOrder": true, "isAlwaysEnabled": false}]}}]}},
+    {"id": "mods_list.enabled_only", "argv": ["mods", "list", "--enabled-only"], "platforms": ["linux"], "app": {"replies": [{"ok": true, "result": {"game": "wh3", "enabledCount": 1, "enabledMods": ["b.pack"], "presets": ["P"], "mods": [{"name": "a.pack", "humanName": "Ä mod", "workshopId": "1", "isEnabled": false, "hasManualLoadOrder": false, "isAlwaysEnabled": false}, {"name": "b.pack", "humanName": "B", "workshopId": "2", "isEnabled": true, "loadOrder": 0, "hasManualLoadOrder": true, "isAlwaysEnabled": false}]}}]}},
+    {"id": "mods_list.waits_for_ready", "argv": ["mods", "list"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "NOT_READY", "message": "app says NOT_READY"}}, {"ok": true, "result": {"game": "wh3", "enabledCount": 1, "enabledMods": ["b.pack"], "presets": ["P"], "mods": [{"name": "a.pack", "humanName": "Ä mod", "workshopId": "1", "isEnabled": false, "hasManualLoadOrder": false, "isAlwaysEnabled": false}, {"name": "b.pack", "humanName": "B", "workshopId": "2", "isEnabled": true, "loadOrder": 0, "hasManualLoadOrder": true, "isAlwaysEnabled": false}]}}]}},
+    {"id": "mods_list.not_ready_timeout", "argv": ["mods", "list", "--start-timeout", "1"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "NOT_READY", "message": "app says NOT_READY"}}]}},
+    {"id": "mods_list.not_running", "argv": ["mods", "list", "--no-start-app"], "platforms": ["linux"]},
+    {"id": "mods_list.app_path_missing", "argv": ["mods", "list", "--app-path", "nowhere/wh3mm"], "platforms": ["linux"]},
+    {"id": "mods_list.app_exits", "argv": ["mods", "list", "--app-path", "./fake_app.sh", "--start-timeout", "1"], "platforms": ["linux"], "files": {"fake_app.sh": "#!/bin/sh\nexit 0\n"}},
+    {"id": "mods_list.app_unknown", "argv": ["mods", "list"], "platforms": ["linux"]},
+    {"id": "mods_list.app_path_env", "argv": ["mods", "list"], "platforms": ["linux"], "env": {"WHMM_APP_PATH": "{root}/nowhere"}},
+    {"id": "mods_list.app_from_info_file", "argv": ["mods", "list", "--start-timeout", "1"], "platforms": ["linux"], "files": {"fake_app.sh": "#!/bin/sh\nexit 0\n", "home/.config/wh3mm/app-control.json": {"exePath": "{root}/fake_app.sh"}}},
+    {"id": "mods_list.disabled", "argv": ["mods", "list"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "DISABLED", "message": "app says DISABLED"}}]}},
+    {"id": "mods_list.app_invalid_argument", "argv": ["mods", "list"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "INVALID_ARGUMENT", "message": "app says INVALID_ARGUMENT"}}]}},
+    {"id": "mods_list.app_conflict", "argv": ["mods", "list"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "CONFLICT", "message": "app says CONFLICT"}}]}},
+    {"id": "mods_list.app_validation", "argv": ["mods", "list"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "VALIDATION", "message": "app says VALIDATION"}}]}},
+    {"id": "mods_list.app_internal", "argv": ["mods", "list"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "INTERNAL", "message": "app says INTERNAL"}}]}},
+    {"id": "mods_list.app_launch_failed", "argv": ["mods", "list"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "LAUNCH_FAILED", "message": "app says LAUNCH_FAILED"}}]}},
+    {"id": "mods_list.app_stop_failed", "argv": ["mods", "list"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "STOP_FAILED", "message": "app says STOP_FAILED"}}]}},
+    {"id": "mods_list.app_details", "argv": ["mods", "list"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "CONFLICT", "message": "app says CONFLICT", "details": {"mods": ["a"]}}}]}},
+    {"id": "mods_list.app_unknown_code", "argv": ["mods", "list"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "WHAT", "message": "app says WHAT"}}]}},
+    {"id": "mods_list.hangs_up", "argv": ["mods", "list"], "platforms": ["linux"], "app": {"replies": ["close"]}},
+    {"id": "mods_list.garbage", "argv": ["mods", "list"], "platforms": ["linux"], "app": {"replies": ["garbage"]}},
+    {"id": "mods_list.start_timeout_range", "argv": ["mods", "list", "--start-timeout", "0"], "platforms": ["linux"]},
+    {"id": "mods_list.start_timeout_text", "argv": ["mods", "list", "--start-timeout", "x"], "platforms": ["linux"]},
+    {"id": "mods_list.flag_not_used", "argv": ["mods", "list", "--temporary"], "platforms": ["linux"]}
+  ]
+}

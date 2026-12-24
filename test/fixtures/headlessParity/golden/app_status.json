@@ -1,0 +1,11 @@
+{
+"app_status.not_running": {"exit":0,"stdout":{"json":{"ok":true,"data":{"running":false},"diagnostics":[]}}},
+"app_status.running": {"exit":0,"stdout":{"json":{"ok":true,"data":{"running":true,"appVersion":"3.0.0","ready":true,"controlEnabled":true,"game":"wh3","isGameRunning":false,"launchInProgress":false,"enabledModCount":2},"diagnostics":[]}},"appRequests":[{"v":1,"id":"<UUID>","method":"status"}]},
+"app_status.error": {"exit":1,"stdout":{"json":{"ok":false,"error":{"code":"INTERNAL","message":"app says INTERNAL"}}},"stderr":["INTERNAL: app says INTERNAL"],"appRequests":[{"v":1,"id":"<UUID>","method":"status"}]},
+"app_status.not_ready": {"exit":1,"stdout":{"json":{"ok":false,"error":{"code":"INTERNAL","message":"app says NOT_READY"}}},"stderr":["INTERNAL: app says NOT_READY"],"appRequests":[{"v":1,"id":"<UUID>","method":"status"}]},
+"app_status.hangs_up": {"exit":1,"stdout":{"json":{"ok":false,"error":{"code":"INTERNAL","message":"WHMM closed the connection without answering"}}},"stderr":["INTERNAL: WHMM closed the connection without answering"],"appRequests":[{"v":1,"id":"<UUID>","method":"status"}]},
+"app_status.garbage": {"exit":1,"stdout":{"json":{"ok":false,"error":{"code":"INTERNAL","message":"WHMM sent an unreadable response"}}},"stderr":["INTERNAL: WHMM sent an unreadable response"],"appRequests":[{"v":1,"id":"<UUID>","method":"status"}]},
+"app_status.flag_not_used": {"exit":2,"stdout":{"json":{"ok":false,"error":{"code":"INVALID_ARGUMENT","message":"--no-start-app is not used by app status"}}},"stderr":["INVALID_ARGUMENT: --no-start-app is not used by app status"]},
+"app_status.text_report": {"exit":2,"stdout":{"json":{"ok":false,"error":{"code":"INVALID_ARGUMENT","message":"Request validation failed","details":[{"code":"unrecognized_keys","keys":["reportPath"],"path":[],"message":"Unrecognized key: \"reportPath\""}]}}},"stderr":["INVALID_ARGUMENT: Request validation failed"]},
+"app_status.unknown_action": {"exit":2,"stdout":{"json":{"ok":false,"error":{"code":"INVALID_ARGUMENT","message":"Unknown command: app restart"}}},"stderr":["INVALID_ARGUMENT: Unknown command: app restart"]}
+}

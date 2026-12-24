@@ -1,0 +1,6 @@
+{
+"presets_get.show": {"exit":0,"stdout":{"json":{"ok":true,"data":{"game":"wh3","name":"P","isLastSelected":false,"enabledMods":["b.pack"],"mods":[],"startedApp":false},"diagnostics":[]}},"appRequests":[{"v":1,"id":"<UUID>","method":"listPresets","params":{"preset":"P"}}]},
+"presets_get.no_preset": {"exit":2,"stdout":{"json":{"ok":false,"error":{"code":"INVALID_ARGUMENT","message":"Request validation failed","details":[{"expected":"string","code":"invalid_type","path":["preset"],"message":"Invalid input: expected string, received undefined"}]}}},"stderr":["INVALID_ARGUMENT: Request validation failed"]},
+"presets_get.unknown": {"exit":2,"stdout":{"json":{"ok":false,"error":{"code":"INVALID_ARGUMENT","message":"app says INVALID_ARGUMENT","details":{"appCode":"INVALID_ARGUMENT"}}}},"stderr":["INVALID_ARGUMENT: app says INVALID_ARGUMENT"],"appRequests":[{"v":1,"id":"<UUID>","method":"listPresets","params":{"preset":"Z"}}]},
+"presets_get.not_running": {"exit":3,"stdout":{"json":{"ok":false,"error":{"code":"IO_ACCESS","message":"WHMM is not running. Start it, or run without --no-start-app."}}},"stderr":["IO_ACCESS: WHMM is not running. Start it, or run without --no-start-app."]}
+}

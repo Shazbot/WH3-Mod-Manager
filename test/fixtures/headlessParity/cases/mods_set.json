@@ -1,0 +1,14 @@
+{
+  "cases": [
+    {"id": "mods_set.all_flags", "argv": ["mods", "set", "--preset", "P", "--only", "b", "--only", "c", "--enable", "d", "--disable", "e", "--order", "c", "--order", "b", "--no-start-app"], "platforms": ["linux"], "app": {"replies": [{"ok": true, "result": {"game": "wh3", "dryRun": false, "changed": {"enabled": ["b.pack"], "disabled": [], "loadOrder": true}, "enabledMods": ["b.pack"], "warnings": ["kept"]}}]}},
+    {"id": "mods_set.dry_run", "argv": ["mods", "set", "--enable", "b", "--dry-run"], "platforms": ["linux"], "app": {"replies": [{"ok": true, "result": {"game": "wh3", "dryRun": true, "changed": {"enabled": ["b.pack"], "disabled": [], "loadOrder": true}, "enabledMods": ["b.pack"], "warnings": []}}]}},
+    {"id": "mods_set.preset", "argv": ["mods", "set", "--preset", "P"], "platforms": ["linux"], "app": {"replies": [{"ok": true, "result": {"game": "wh3", "dryRun": false, "changed": {"enabled": ["b.pack"], "disabled": [], "loadOrder": true}, "enabledMods": ["b.pack"], "warnings": ["kept"]}}]}},
+    {"id": "mods_set.waits", "argv": ["mods", "set", "--disable", "a"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "NOT_READY", "message": "app says NOT_READY"}}, {"ok": true, "result": {"game": "wh3", "dryRun": false, "changed": {"enabled": ["b.pack"], "disabled": [], "loadOrder": true}, "enabledMods": ["b.pack"], "warnings": ["kept"]}}]}},
+    {"id": "mods_set.nothing_selected", "argv": ["mods", "set"], "platforms": ["linux"], "app": {"replies": [{"ok": true, "result": {"game": "wh3", "dryRun": false, "changed": {"enabled": ["b.pack"], "disabled": [], "loadOrder": true}, "enabledMods": ["b.pack"], "warnings": ["kept"]}}]}},
+    {"id": "mods_set.empty_only", "argv": ["mods", "set"], "platforms": ["linux"], "app": {"replies": [{"ok": true, "result": {"game": "wh3", "dryRun": false, "changed": {"enabled": ["b.pack"], "disabled": [], "loadOrder": true}, "enabledMods": ["b.pack"], "warnings": ["kept"]}}]}, "input": {"only": []}},
+    {"id": "mods_set.conflict", "argv": ["mods", "set", "--enable", "a"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "CONFLICT", "message": "app says CONFLICT"}}]}},
+    {"id": "mods_set.validation", "argv": ["mods", "set", "--enable", "a"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "VALIDATION", "message": "app says VALIDATION"}}]}},
+    {"id": "mods_set.not_running", "argv": ["mods", "set", "--enable", "a", "--no-start-app"], "platforms": ["linux"]},
+    {"id": "mods_set.flag_not_used", "argv": ["mods", "set", "--enable", "a", "--continue"], "platforms": ["linux"]}
+  ]
+}

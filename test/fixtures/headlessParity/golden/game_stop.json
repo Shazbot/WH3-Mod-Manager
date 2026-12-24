@@ -1,0 +1,9 @@
+{
+"game_stop.stop": {"exit":0,"stdout":{"json":{"ok":true,"data":{"game":"wh3","wasRunning":true,"startedApp":false},"diagnostics":[]}},"appRequests":[{"v":1,"id":"<UUID>","method":"stopGame","params":{"timeoutSeconds":30}}]},
+"game_stop.timeout": {"exit":0,"stdout":{"json":{"ok":true,"data":{"game":"wh3","wasRunning":false,"startedApp":false},"diagnostics":[]}},"appRequests":[{"v":1,"id":"<UUID>","method":"stopGame","params":{"timeoutSeconds":5}}]},
+"game_stop.failed": {"exit":1,"stdout":{"json":{"ok":false,"error":{"code":"INTERNAL","message":"app says STOP_FAILED","details":{"appCode":"STOP_FAILED"}}}},"stderr":["INTERNAL: app says STOP_FAILED"],"appRequests":[{"v":1,"id":"<UUID>","method":"stopGame","params":{"timeoutSeconds":30}}]},
+"game_stop.not_running": {"exit":3,"stdout":{"json":{"ok":false,"error":{"code":"IO_ACCESS","message":"WHMM is not running. Start it, or run without --no-start-app."}}},"stderr":["IO_ACCESS: WHMM is not running. Start it, or run without --no-start-app."]},
+"game_stop.range": {"exit":2,"stdout":{"json":{"ok":false,"error":{"code":"INVALID_ARGUMENT","message":"Request validation failed","details":[{"origin":"number","code":"too_big","maximum":600,"inclusive":true,"path":["stopTimeoutSeconds"],"message":"Too big: expected number to be <=600"}]}}},"stderr":["INVALID_ARGUMENT: Request validation failed"]},
+"game_stop.flag_not_used": {"exit":2,"stdout":{"json":{"ok":false,"error":{"code":"INVALID_ARGUMENT","message":"--restart is not used by game stop"}}},"stderr":["INVALID_ARGUMENT: --restart is not used by game stop"]},
+"game_stop.lua_socket": {"exit":2,"stdout":{"json":{"ok":false,"error":{"code":"INVALID_ARGUMENT","message":"--lua-socket is not used by game stop"}}},"stderr":["INVALID_ARGUMENT: --lua-socket is not used by game stop"]}
+}

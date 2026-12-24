@@ -1,0 +1,8 @@
+{
+  "cases": [
+    {"id": "presets_get.show", "argv": ["presets", "show", "--preset", "P"], "platforms": ["linux"], "app": {"replies": [{"ok": true, "result": {"game": "wh3", "name": "P", "isLastSelected": false, "enabledMods": ["b.pack"], "mods": []}}]}},
+    {"id": "presets_get.no_preset", "argv": ["presets", "show"], "platforms": ["linux"], "app": {"replies": [{"ok": true, "result": {"game": "wh3", "name": "P", "isLastSelected": false, "enabledMods": ["b.pack"], "mods": []}}]}},
+    {"id": "presets_get.unknown", "argv": ["presets", "show", "--preset", "Z"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "INVALID_ARGUMENT", "message": "app says INVALID_ARGUMENT"}}]}},
+    {"id": "presets_get.not_running", "argv": ["presets", "show", "--preset", "P", "--no-start-app"], "platforms": ["linux"]}
+  ]
+}

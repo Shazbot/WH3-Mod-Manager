@@ -1,0 +1,27 @@
+{
+  "cases": [
+    {"id": "localization_lookup.text", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "大砲"}},
+    {"id": "localization_lookup.text_placeholder", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "Жёлтый Капитан"}},
+    {"id": "localization_lookup.contains", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "reik", "match": "contains"}},
+    {"id": "localization_lookup.case_sensitive", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "reik", "match": "contains", "caseSensitive": true}},
+    {"id": "localization_lookup.loc_key", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "land_units_onscreen_name_emp_lord_land", "searchBy": "locKey"}},
+    {"id": "localization_lookup.loc_key_contains", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "onscreen", "searchBy": "locKey", "match": "contains"}},
+    {"id": "localization_lookup.db_key", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "emp_swords_land", "searchBy": "dbKey"}},
+    {"id": "localization_lookup.db_key_tables", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "emp_reikland", "searchBy": "dbKey", "tables": ["factions_tables"]}},
+    {"id": "localization_lookup.unknown_tables", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "x", "tables": ["nope_tables"]}},
+    {"id": "localization_lookup.overrides", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack", "corpus/mod.pack"], "query": "Épées de l'Empire"}},
+    {"id": "localization_lookup.reference_limit", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "e", "match": "contains", "referenceLimit": 1}},
+    {"id": "localization_lookup.page", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "e", "match": "contains", "offset": 1, "limit": 2}},
+    {"id": "localization_lookup.report", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "e", "match": "contains", "limit": 1, "reportPath": "out/loc.json"}},
+    {"id": "localization_lookup.no_match", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "nothing here"}},
+    {"id": "localization_lookup.with_vanilla", "argv": ["loc", "lookup", "--with-vanilla"], "input": {"packPaths": ["corpus/mod.pack"], "query": "Reikland"}},
+    {"id": "localization_lookup.compressed", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/compressed.pack"], "query": "Grüße 皇"}},
+    {"id": "localization_lookup.broken", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/broken/payloads.pack"], "query": "x"}},
+    {"id": "localization_lookup.no_query", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"]}},
+    {"id": "localization_lookup.bad_search_by", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "x", "searchBy": "x"}},
+    {"id": "localization_lookup.missing_pack", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/x/none.pack"], "query": "x"}},
+    {"id": "localization_lookup.corrupt_pack", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/broken/bad_magic.pack"], "query": "x"}},
+    {"id": "localization_lookup.empty_manifest", "argv": ["loc", "lookup"], "input": {"packPaths": ["corpus/base.pack"], "query": "x", "withVanilla": true, "gameDataPath": "corpus/emptydata"}},
+    {"id": "localization_lookup.no_input", "argv": ["loc", "lookup"]}
+  ]
+}

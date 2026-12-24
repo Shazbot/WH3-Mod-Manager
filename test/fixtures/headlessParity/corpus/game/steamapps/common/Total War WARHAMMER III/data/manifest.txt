@@ -1,0 +1,5 @@
+vanilla_db.pack	1
+vanilla_assets.pack	2
+local_en.pack	3
+local_fr.pack	4
+text/build_info

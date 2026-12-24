@@ -1,0 +1,11 @@
+{
+  "cases": [
+    {"id": "game_stop.stop", "argv": ["game", "stop"], "platforms": ["linux"], "app": {"replies": [{"ok": true, "result": {"game": "wh3", "wasRunning": true}}]}},
+    {"id": "game_stop.timeout", "argv": ["game", "stop", "--stop-timeout", "5", "--no-start-app"], "platforms": ["linux"], "app": {"replies": [{"ok": true, "result": {"game": "wh3", "wasRunning": false}}]}},
+    {"id": "game_stop.failed", "argv": ["game", "stop"], "platforms": ["linux"], "app": {"replies": [{"ok": false, "error": {"code": "STOP_FAILED", "message": "app says STOP_FAILED"}}]}},
+    {"id": "game_stop.not_running", "argv": ["game", "stop", "--no-start-app"], "platforms": ["linux"]},
+    {"id": "game_stop.range", "argv": ["game", "stop", "--stop-timeout", "601"], "platforms": ["linux"]},
+    {"id": "game_stop.flag_not_used", "argv": ["game", "stop", "--restart"], "platforms": ["linux"]},
+    {"id": "game_stop.lua_socket", "argv": ["game", "stop", "--lua-socket"], "platforms": ["linux"]}
+  ]
+}

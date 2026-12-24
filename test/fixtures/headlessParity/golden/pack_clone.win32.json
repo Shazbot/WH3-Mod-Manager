@@ -1,0 +1,3 @@
+{
+"pack_clone.output_parent_is_file": {"exit":5,"stdout":{"json":{"ok":false,"error":{"code":"CONFLICT","message":"EEXIST: file already exists, mkdir '<ROOT>/corpus/loose/setup.lua'"}}},"stderr":["CONFLICT: EEXIST: file already exists, mkdir '<ROOT>/corpus/loose/setup.lua'"]}
+}

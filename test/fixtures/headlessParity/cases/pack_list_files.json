@@ -1,0 +1,29 @@
+{
+  "cases": [
+    {"id": "pack_list_files.all", "argv": ["pack", "list", "corpus/base.pack"]},
+    {"id": "pack_list_files.prefix", "argv": ["pack", "list", "corpus/base.pack", "--path-prefix", "DB/"]},
+    {"id": "pack_list_files.prefix_backslash", "argv": ["pack", "list", "corpus/base.pack", "--path-prefix", "variantmeshes\\_textures\\"]},
+    {"id": "pack_list_files.glob_recursive", "argv": ["pack", "list", "corpus/base.pack", "--glob", "**/*.dds"]},
+    {"id": "pack_list_files.glob_root_only", "argv": ["pack", "list", "corpus/base.pack", "--glob", "*.dds"]},
+    {"id": "pack_list_files.glob_braces", "argv": ["pack", "list", "corpus/base.pack", "--glob", "**/*.{lua,xml}"]},
+    {"id": "pack_list_files.glob_class", "argv": ["pack", "list", "corpus/base.pack", "--glob", "db/[mu]*_tables/*"]},
+    {"id": "pack_list_files.prefix_and_glob", "argv": ["pack", "list", "corpus/base.pack", "--path-prefix", "script/", "--glob", "**/*.lua"]},
+    {"id": "pack_list_files.page_first", "argv": ["pack", "list", "corpus/base.pack", "--limit", "3"]},
+    {"id": "pack_list_files.page_middle", "argv": ["pack", "list", "corpus/base.pack", "--offset", "3", "--limit", "3"]},
+    {"id": "pack_list_files.page_beyond", "argv": ["pack", "list", "corpus/base.pack", "--offset", "10000"]},
+    {"id": "pack_list_files.page_max", "argv": ["pack", "list", "corpus/base.pack", "--limit", "1000"]},
+    {"id": "pack_list_files.hashed", "argv": ["pack", "list", "corpus/hashed.pack"]},
+    {"id": "pack_list_files.compressed", "argv": ["pack", "list", "corpus/compressed.pack"]},
+    {"id": "pack_list_files.duplicates", "argv": ["pack", "list", "corpus/broken/duplicate.pack"]},
+    {"id": "pack_list_files.empty", "argv": ["pack", "list", "corpus/empty.pack"]},
+    {"id": "pack_list_files.report", "argv": ["pack", "list", "corpus/base.pack", "--limit", "2", "--report", "out/list.json"]},
+    {"id": "pack_list_files.report_overwrite", "argv": ["pack", "list", "corpus/base.pack", "--limit", "2", "--report", "out/exists.json"], "files": {"out/exists.json": "{}"}, "input": {"overwrite": true}},
+    {"id": "pack_list_files.limit_zero", "argv": ["pack", "list", "corpus/base.pack", "--limit", "0"]},
+    {"id": "pack_list_files.limit_too_big", "argv": ["pack", "list", "corpus/base.pack", "--limit", "1001"]},
+    {"id": "pack_list_files.offset_not_number", "argv": ["pack", "list", "corpus/base.pack", "--offset", "-1"]},
+    {"id": "pack_list_files.offset_huge", "argv": ["pack", "list", "corpus/base.pack", "--offset", "99999999999999999999"]},
+    {"id": "pack_list_files.bad_prefix", "argv": ["pack", "list", "corpus/base.pack", "--path-prefix", "../x"]},
+    {"id": "pack_list_files.missing", "argv": ["pack", "list", "corpus/x/none.pack"]},
+    {"id": "pack_list_files.corrupt", "argv": ["pack", "list", "corpus/broken/bad_index.pack"]}
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "cases": [
+    {"id": "pack_texture_inspect.bc1", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/diffuse.dds"]},
+    {"id": "pack_texture_inspect.bc3", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/spec.dds"]},
+    {"id": "pack_texture_inspect.bc4", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/gloss.dds"]},
+    {"id": "pack_texture_inspect.bc7", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/base_colour.dds"]},
+    {"id": "pack_texture_inspect.bc5", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/normal.dds"]},
+    {"id": "pack_texture_inspect.rgba8", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/mask.dds"]},
+    {"id": "pack_texture_inspect.mip", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/diffuse.dds", "--mip", "2"]},
+    {"id": "pack_texture_inspect.preview", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/diffuse.dds", "--output", "out/preview.png"]},
+    {"id": "pack_texture_inspect.preview_mip", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/spec.dds", "--mip", "1", "--output", "out/preview.png"]},
+    {"id": "pack_texture_inspect.preview_rgba", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/mask.dds", "--output", "out/preview.png"]},
+    {"id": "pack_texture_inspect.preview_bc7", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/base_colour.dds", "--output", "out/preview.png"]},
+    {"id": "pack_texture_inspect.preview_exists", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/diffuse.dds", "--output", "out/exists.json"], "files": {"out/exists.json": "{}"}},
+    {"id": "pack_texture_inspect.preview_overwrite", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/diffuse.dds", "--output", "out/exists.json", "--overwrite"], "files": {"out/exists.json": "{}"}},
+    {"id": "pack_texture_inspect.preview_is_source", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/diffuse.dds", "--output", "corpus/base.pack", "--overwrite"]},
+    {"id": "pack_texture_inspect.report", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/diffuse.dds", "--report", "out/tex.json", "--surface", "0"]},
+    {"id": "pack_texture_inspect.compressed", "argv": ["pack", "texture", "inspect", "corpus/compressed.pack", "variantmeshes/_textures/packed.dds", "--output", "out/preview.png"]},
+    {"id": "pack_texture_inspect.mip_range", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/diffuse.dds", "--mip", "9"]},
+    {"id": "pack_texture_inspect.mip_too_big", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/diffuse.dds", "--mip", "32"]},
+    {"id": "pack_texture_inspect.surface_range", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "variantmeshes/_textures/diffuse.dds", "--surface", "1"]},
+    {"id": "pack_texture_inspect.not_dds", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "data/opaque.bin"]},
+    {"id": "pack_texture_inspect.missing_entry", "argv": ["pack", "texture", "inspect", "corpus/base.pack", "nope.dds"]},
+    {"id": "pack_texture_inspect.missing_pack", "argv": ["pack", "texture", "inspect", "corpus/x/none.pack", "variantmeshes/_textures/diffuse.dds"]},
+    {"id": "pack_texture_inspect.bad_subcommand", "argv": ["pack", "texture", "list", "corpus/base.pack", "x"]}
+  ]
+}

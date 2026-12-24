@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {"id": "asset_resolve_references.recursive", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack"], "roots": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"]}},
+    {"id": "asset_resolve_references.direct", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack"], "roots": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"], "traversal": "direct"}},
+    {"id": "asset_resolve_references.several_roots", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack"], "roots": ["variantmeshes/wh_variantmodels/hu1/emp/body.wsmodel", "variantmeshes/wh_variantmodels/hu1/emp/horse.rigid_model_v2", "nope.dds", "variantmeshes/_textures/diffuse.dds"]}},
+    {"id": "asset_resolve_references.db_row", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack"], "roots": [{"filePath": "db/variants_tables/data", "where": [{"field": "variant_name", "op": "eq", "value": "emp_swords_var"}]}]}},
+    {"id": "asset_resolve_references.db_row_all", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack"], "roots": [{"filePath": "db/mounts_tables/data", "where": []}]}},
+    {"id": "asset_resolve_references.overrides", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack", "corpus/mod.pack"], "roots": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"]}},
+    {"id": "asset_resolve_references.compressed", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/compressed.pack"], "roots": ["variantmeshes/wh_variantmodels/hu1/emp/packed.rigid_model_v2"]}},
+    {"id": "asset_resolve_references.broken", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/broken/payloads.pack"], "roots": ["variantmeshes/variantmeshdefinitions/broken.variantmeshdefinition", "models/broken.wsmodel", "models/broken.rigid_model_v2"]}},
+    {"id": "asset_resolve_references.with_vanilla", "argv": ["asset", "resolve", "--with-vanilla"], "input": {"packPaths": ["corpus/mod.pack"], "roots": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"]}},
+    {"id": "asset_resolve_references.vanilla_paths", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/mod.pack"], "vanillaPackPaths": ["corpus/base.pack"], "roots": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"]}},
+    {"id": "asset_resolve_references.game_data_field", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/mod.pack"], "roots": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"], "withVanilla": true, "gameDataPath": "corpus/game/steamapps/common/Total War WARHAMMER III/data"}},
+    {"id": "asset_resolve_references.budgets", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack"], "roots": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"], "maxDepth": 1, "maxNodes": 3, "maxEdges": 2}},
+    {"id": "asset_resolve_references.depth_zero", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack"], "roots": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"], "maxDepth": 0}},
+    {"id": "asset_resolve_references.page", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack"], "roots": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"], "offset": 2, "limit": 3}},
+    {"id": "asset_resolve_references.report", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack"], "roots": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"], "limit": 1, "reportPath": "out/refs.json"}},
+    {"id": "asset_resolve_references.not_table", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack"], "roots": [{"filePath": "text/notes.txt", "where": []}]}},
+    {"id": "asset_resolve_references.table_absent", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack"], "roots": [{"filePath": "db/mounts_tables/nope", "where": []}]}},
+    {"id": "asset_resolve_references.table_duplicated", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/broken/duplicate.pack"], "roots": [{"filePath": "db/_kv_rules_tables/data", "where": []}]}},
+    {"id": "asset_resolve_references.unknown_where_field", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack"], "roots": [{"filePath": "db/mounts_tables/data", "where": [{"field": "nope", "op": "eq", "value": 1}]}]}},
+    {"id": "asset_resolve_references.no_roots", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack"], "roots": []}},
+    {"id": "asset_resolve_references.missing_pack", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/x/none.pack"], "roots": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"]}},
+    {"id": "asset_resolve_references.corrupt_pack", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/broken/bad_index.pack"], "roots": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"]}},
+    {"id": "asset_resolve_references.empty_manifest", "argv": ["asset", "resolve"], "input": {"packPaths": ["corpus/base.pack"], "roots": ["variantmeshes/variantmeshdefinitions/emp_sword.variantmeshdefinition"], "withVanilla": true, "gameDataPath": "corpus/emptydata"}},
+    {"id": "asset_resolve_references.no_input", "argv": ["asset", "resolve"]}
+  ]
+}
