@@ -5508,6 +5508,7 @@ dependencies = [
  "serde_json",
  "whmm-backend",
  "whmm-core",
+ "whmm-features",
  "whmm-flows",
  "whmm-search",
 ]

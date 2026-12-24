@@ -204,11 +204,55 @@ const listFiles = (root, directory = "", found = new Map()) => {
   return found;
 };
 
+const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+/** An 8-bit RGBA PNG by its size and decoded pixels: encoders compress the same pixels into different bytes. */
+const describePng = (bytes) => {
+  if (!bytes.subarray(0, 8).equals(pngSignature)) return undefined;
+  const data = [];
+  let width;
+  let height;
+  for (let at = 8; at + 12 <= bytes.length; at += 12 + bytes.readUInt32BE(at)) {
+    const type = bytes.toString("latin1", at + 4, at + 8);
+    const body = bytes.subarray(at + 8, at + 8 + bytes.readUInt32BE(at));
+    if (zlib.crc32(bytes.subarray(at + 4, at + 8 + body.length)) !== bytes.readUInt32BE(at + 8 + body.length))
+      return undefined;
+    if (type === "IHDR") {
+      [width, height] = [body.readUInt32BE(0), body.readUInt32BE(4)];
+      if (body[8] !== 8 || body[9] !== 6 || body[12] !== 0) return undefined;
+    } else if (type === "IDAT") data.push(body);
+  }
+  if (!width || !height || !data.length) return undefined;
+  const scanlines = zlib.inflateSync(Buffer.concat(data));
+  const stride = width * 4;
+  if (scanlines.length !== (stride + 1) * height) return undefined;
+  const pixels = Buffer.alloc(stride * height);
+  for (let y = 0; y < height; y++) {
+    const filter = scanlines[y * (stride + 1)];
+    for (let x = 0; x < stride; x++) {
+      const at = y * stride + x;
+      const left = x >= 4 ? pixels[at - 4] : 0;
+      const up = y ? pixels[at - stride] : 0;
+      const corner = x >= 4 && y ? pixels[at - stride - 4] : 0;
+      const guess = left + up - corner;
+      const nearest = [left, up, corner].reduce((best, value) =>
+        Math.abs(guess - value) < Math.abs(guess - best) ? value : best,
+      );
+      const predicted = [0, left, up, (left + up) >> 1, nearest][filter];
+      if (predicted === undefined) return undefined;
+      pixels[at] = scanlines[y * (stride + 1) + 1 + x] + predicted;
+    }
+  }
+  return { width, height, pixelsSha256: sha256(pixels) };
+};
+
 const describeFile = (root, relative, hash, normalize) => {
   if (hash === "link") return { link: true };
   const bytes = fs.readFileSync(path.join(root, relative));
   const pack = relative.endsWith(".pack") ? listPack(bytes) : undefined;
   if (pack) return { sha256: hash, pack };
+  const png = describePng(bytes);
+  if (png) return { png };
   const content = bytes.toString("utf8");
   if (bytes.length < 256 * 1024 && /^[[{]/.test(content)) {
     try {

@@ -16,6 +16,8 @@ pub enum Value {
     Utf16(Vec<u16>),
     Arr(Vec<Value>),
     Obj(Vec<(String, Value)>),
+    /// `undefined`: a property that `JSON.stringify` leaves out and `util.inspect` shows.
+    Undefined,
 }
 
 impl Value {
@@ -74,7 +76,7 @@ impl Value {
             }
         };
         match self {
-            Value::Null => out.push_str("null"),
+            Value::Null | Value::Undefined => out.push_str("null"),
             Value::Bool(value) => out.push_str(if *value { "true" } else { "false" }),
             Value::Num(value) if value.is_finite() => out.push_str(&number_to_string(*value)),
             Value::Num(_) => out.push_str("null"),
@@ -96,7 +98,8 @@ impl Value {
             }
             Value::Obj(entries) => {
                 out.push('{');
-                for (index, (key, value)) in entries.iter().enumerate() {
+                let defined = entries.iter().filter(|(_, v)| *v != Value::Undefined);
+                for (index, (key, value)) in defined.enumerate() {
                     if index > 0 {
                         out.push(',');
                     }
@@ -108,7 +111,7 @@ impl Value {
                     }
                     value.write(out, indent, depth + 1);
                 }
-                if !entries.is_empty() {
+                if entries.iter().any(|(_, v)| *v != Value::Undefined) {
                     newline(out, depth);
                 }
                 out.push('}');

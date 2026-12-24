@@ -11,6 +11,7 @@ pub mod json;
 pub mod lua_check;
 pub mod pack;
 pub mod pack_write;
+pub mod rmv2;
 #[cfg(target_os = "linux")]
 #[allow(unsafe_code)] // `openat`, `unlinkat` and friends
 pub mod safe_delete;

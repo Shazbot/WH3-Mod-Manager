@@ -1,8 +1,11 @@
 //! The operations that have been ported.
 mod extract;
 mod pack;
+pub mod rigid;
+mod rigid_patch;
 mod search;
 mod table;
+mod textures;
 mod write;
 
 use whmm_core::json::{Json, JsonObject};
@@ -33,6 +36,10 @@ pub fn handler(operation: &str) -> Option<Handler> {
         "pack_write_files" => write::write_files,
         "pack_clone" => write::clone,
         "pack_extract" => extract::extract,
+        "pack_textures" => textures::textures,
+        "pack_texture_inspect" => textures::inspect,
+        "rigid_inspect" => rigid::inspect,
+        "rigid_patch" => rigid_patch::patch,
         _ => return None,
     })
 }

@@ -29,15 +29,35 @@ pub struct DdsMip {
     pub level: usize,
     pub width: usize,
     pub height: usize,
+    pub depth: usize,
     pub offset: u128,
     pub byte_length: u128,
+    pub row_pitch: u128,
     /// `offset + byte_length <= the file's length`: the mip's data is stored in full.
     pub present: bool,
 }
 
-/// The parts of `DdsLayout` the decoder and the hover preview use.
+/// `DdsLayout`.
 #[derive(Debug, Clone)]
 pub struct DdsLayout {
+    pub width: u32,
+    pub height: u32,
+    pub depth: u32,
+    /// The header's mip count, which may be 0 where `mip_count` is 1.
+    pub declared_mip_count: u32,
+    pub four_cc: Option<String>,
+    pub dxgi_format: Option<u32>,
+    pub resource_dimension: &'static str,
+    pub array_size: u32,
+    pub is_cubemap: bool,
+    pub data_offset: usize,
+    pub block_bytes: Option<u32>,
+    pub bits_per_pixel: Option<u32>,
+    /// False when the mip offsets cannot be known; `chain_bytes` is then 0 and `expected_bytes` is `None`.
+    pub layout_supported: bool,
+    pub expected_bytes: Option<u128>,
+    /// The file's logical length.
+    pub actual_bytes: u64,
     pub mip_count: usize,
     pub surface_count: usize,
     pub format: String,
@@ -103,6 +123,15 @@ fn dxgi_rgb(format: u32) -> Option<(&'static str, u32)> {
 
 /// `inspectDdsLayout` (same checks, same messages).
 pub fn inspect_dds_layout(buf: &[u8]) -> Result<DdsLayout, String> {
+    inspect_dds_header(buf, buf.len() as u64)
+}
+
+/// `inspectDdsLayout(buffer, logicalLength)`: `buf` is the start of a file of `logical_length` bytes (148 bytes hold
+/// any header).
+pub fn inspect_dds_header(buf: &[u8], logical_length: u64) -> Result<DdsLayout, String> {
+    if logical_length > MAX_SAFE as u64 || logical_length < buf.len() as u64 {
+        return Err(format!("Invalid DDS logical length: {logical_length}"));
+    }
     if buf.len() < 128 || &buf[0..4] != b"DDS " {
         return Err("Invalid DDS file: missing or truncated header".to_string());
     }
@@ -117,6 +146,8 @@ pub fn inspect_dds_layout(buf: &[u8]) -> Result<DdsLayout, String> {
     let pixel_flags = u32_at(buf, 80);
     let four_cc = (pixel_flags & 4 != 0).then(|| ascii_at(buf, 84, 88));
     let mut data_offset = 128usize;
+    let mut dxgi_format = None;
+    let mut array_size = 1u32;
     let caps2 = u32_at(buf, 112);
     let mut is_cubemap = caps2 & 0x200 != 0;
     let mut resource_dimension = if caps2 & 0x200000 != 0 { "3D" } else { "2D" };
@@ -141,7 +172,8 @@ pub fn inspect_dds_layout(buf: &[u8]) -> Result<DdsLayout, String> {
         }
         resource_dimension = if dimension == 2 { "1D" } else if dimension == 3 { "2D" } else { "3D" };
         is_cubemap = u32_at(buf, 136) & 4 != 0;
-        let array_size = u32_at(buf, 140);
+        array_size = u32_at(buf, 140);
+        dxgi_format = Some(dxgi);
         if array_size == 0
             || (dimension == 4 && array_size != 1)
             || (is_cubemap && dimension != 3)
@@ -210,9 +242,11 @@ pub fn inspect_dds_layout(buf: &[u8]) -> Result<DdsLayout, String> {
                 level,
                 width: w as usize,
                 height: h as usize,
+                depth: d as usize,
                 offset,
                 byte_length,
-                present: offset + byte_length <= buf.len() as u128,
+                row_pitch,
+                present: offset + byte_length <= u128::from(logical_length),
             });
             offset += byte_length;
         }
@@ -230,7 +264,9 @@ pub fn inspect_dds_layout(buf: &[u8]) -> Result<DdsLayout, String> {
         preview_supported = false;
         reason = Some("Mip layout is unsupported (unknown format or padded RGB rows)".to_string());
     }
-    Ok(DdsLayout { mip_count, surface_count, format, preview_supported, preview_unsupported_reason: reason, chain_bytes, mips })
+    let expected_bytes =
+        layout_supported.then(|| data_offset as u128 + chain_bytes * surface_count as u128);
+    Ok(DdsLayout { width, height, depth, declared_mip_count, four_cc, dxgi_format, resource_dimension, array_size, is_cubemap, data_offset, block_bytes, bits_per_pixel, layout_supported, expected_bytes, actual_bytes: logical_length, mip_count, surface_count, format, preview_supported, preview_unsupported_reason: reason, chain_bytes, mips })
 }
 
 fn js_round(value: f64) -> f64 {
@@ -946,5 +982,55 @@ mod hover_tests {
             dds[84..88].copy_from_slice(cc);
             assert_eq!(dds_hover_png(&dds).unwrap_err(), reason);
         }
+    }
+}
+
+#[cfg(test)]
+mod layout_tests {
+    use super::*;
+
+    /// A DX10 header: BC1 sRGB, resource dimension 3 (2D) or 4 (volume).
+    fn dx10(width: u32, height: u32, mips: u32, dimension: u32, depth: u32, array: u32) -> Vec<u8> {
+        let mut bytes = vec![0u8; 148];
+        bytes[..4].copy_from_slice(b"DDS ");
+        for (at, value) in [
+            (4, 124),
+            (12, height),
+            (16, width),
+            (24, depth),
+            (28, mips),
+            (76, 32),
+            (80, 4),
+            (128, 72),
+            (132, dimension),
+            (140, array),
+        ] {
+            bytes[at..at + 4].copy_from_slice(&u32::to_le_bytes(value));
+        }
+        bytes[84..88].copy_from_slice(b"DX10");
+        bytes
+    }
+
+    #[test]
+    fn arrays_cubemaps_volumes_and_logical_lengths() {
+        let header = dx10(9, 5, 4, 3, 1, 2);
+        let layout = inspect_dds_header(&header, 148 + 144).expect("array");
+        assert_eq!((layout.format.as_str(), layout.data_offset), ("BC1_UNORM_SRGB", 148));
+        assert_eq!((layout.surface_count, layout.chain_bytes), (2, 72));
+        assert_eq!(layout.expected_bytes, Some(148 + 144));
+        let truncated = inspect_dds_header(&header, 148 + 50).expect("truncated");
+        assert_eq!(truncated.expected_bytes, Some(148 + 144));
+        assert!(truncated.mips[0].present && !truncated.mips[1].present);
+
+        let mut cube = dx10(4, 4, 1, 3, 1, 1);
+        cube[136] = 4;
+        let layout = inspect_dds_layout(&cube).expect("cube");
+        assert_eq!((layout.is_cubemap, layout.array_size, layout.surface_count), (true, 1, 6));
+
+        let layout = inspect_dds_layout(&dx10(4, 4, 1, 4, 3, 1)).expect("volume");
+        assert_eq!((layout.depth, layout.resource_dimension), (3, "3D"));
+        assert_eq!(layout.mips[0].byte_length, 24);
+        assert!(!layout.preview_supported);
+        assert!(inspect_dds_header(&header, 100).is_err());
     }
 }

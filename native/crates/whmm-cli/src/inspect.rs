@@ -29,6 +29,7 @@ impl Inspector {
     fn value(&self, out: &mut String, value: &Value, indent: usize) {
         match value {
             Value::Null => self.styled(out, "null", (1, 22)),
+            Value::Undefined => self.styled(out, "undefined", (90, 39)),
             Value::Bool(flag) => self.styled(out, if *flag { "true" } else { "false" }, (33, 39)),
             Value::Num(number) => {
                 let text = if *number == 0.0 && number.is_sign_negative() {

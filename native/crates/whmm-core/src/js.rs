@@ -23,7 +23,18 @@ pub fn number_to_string(v: f64) -> String {
     }
     let (neg, a) = if v < 0.0 { (true, -v) } else { (false, v) };
     // Shortest round-trip digits, like `{:e}`: "d.ddde<exp>".
-    let sci = format!("{a:e}");
+    let mut sci = format!("{a:e}");
+    // Of two shortest forms equally close to the value, V8 takes the even one and `{:e}` the upper one. Formatting
+    // to the same length rounds ties to even.
+    let length = sci.find('e').expect("exponent");
+    let precision = length.saturating_sub(2);
+    // Such a tie has one digit more than the shortest form, which a double only leaves out from 16 digits on.
+    if precision >= 14 {
+        let even = format!("{a:.precision$e}");
+        if even != sci && even.parse() == Ok(a) {
+            sci = even;
+        }
+    }
     let (mantissa, exp) = sci.split_once('e').expect("exponent");
     let exp10: i32 = exp.parse().expect("exponent digits");
     let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
@@ -215,5 +226,20 @@ mod tests {
         // U+FF61 sorts after an astral character in UTF-16 order (surrogates are 0xD800..).
         assert_eq!(cmp_utf16("\u{1F600}", "\u{FF61}"), Ordering::Less);
         assert_eq!("\u{1F600}".cmp("\u{FF61}"), Ordering::Greater);
+    }
+}
+
+#[cfg(test)]
+mod tie_tests {
+    use super::number_to_string;
+
+    #[test]
+    fn ties_round_to_even_as_in_v8() {
+        assert_eq!(number_to_string(-574.90264892578125), "-574.9026489257812");
+        assert_eq!(number_to_string(2.5), "2.5");
+        assert_eq!(number_to_string(100.0), "100");
+        assert_eq!(number_to_string(0.1), "0.1");
+        assert_eq!(number_to_string(5e-324), "5e-324");
+        assert_eq!(number_to_string(1e21), "1e+21");
     }
 }

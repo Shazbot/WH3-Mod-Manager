@@ -5,7 +5,8 @@ use std::sync::atomic::Ordering;
 
 use whmm_backend::file_identity::{self, RawStat};
 use whmm_core::pack::{
-    read_pack_index_from, PackEntry, PackGame, PackIndex, PackReader, DEFAULT_MAX_INDEX_BYTES,
+    read_pack_index_from, PackEntry, PackError, PackGame, PackIndex, PackReader,
+    DEFAULT_MAX_INDEX_BYTES,
 };
 
 use crate::context::Context;
@@ -94,25 +95,7 @@ impl Pack {
 
     /// Fails when the file at the pack's path is no longer the one that was read.
     pub fn check_unchanged(&self, message: &str) -> Result<()> {
-        let Some(expected) = &self.identity else {
-            return Ok(());
-        };
-        let current = file_identity::stat(Path::new(self.path()))
-            .map_err(|e| fs_error(&e, "stat", self.path()))?;
-        let same = current.dev == expected.dev
-            && current.ino == expected.ino
-            && current.size == expected.size
-            && current.mtime_ns == expected.mtime_ns
-            && current.ctime_ns == expected.ctime_ns;
-        if same {
-            Ok(())
-        } else {
-            Err(AutomationError::with(
-                Code::Conflict,
-                message,
-                object!("packPath" => &self.requested),
-            ))
-        }
+        check_identity(&self.identity, self.path(), &self.requested, message)
     }
 
     /// `findAutomationPackEntry`: the index of the entry.
@@ -147,6 +130,16 @@ impl Pack {
         read_payload(context, &self.reader, index)
     }
 
+    /// Closes the file and keeps what is needed to read it again.
+    pub fn close(self) -> ClosedPack {
+        let (_, index) = self.reader.into_parts();
+        ClosedPack {
+            index,
+            requested: self.requested,
+            identity: self.identity,
+        }
+    }
+
     pub fn reader(&self) -> &PackReader {
         &self.reader
     }
@@ -157,17 +150,62 @@ pub fn read_payload(context: &Context, reader: &PackReader, index: usize) -> Res
     context.cancel.check()?;
     reader
         .read_payload(index, context.max_payload_bytes)
-        .map_err(|error| {
-            let lower = error.0.to_lowercase();
-            let code = if lower.contains("not available") || lower.contains("unsupported codec") {
-                Code::Unsupported
-            } else {
-                Code::Validation
-            };
-            AutomationError::with(
-                code,
-                error.0,
-                object!("filePath" => &reader.index().entries[index].name),
-            )
-        })
+        .map_err(|error| payload_error(error, &reader.index().entries[index].name))
+}
+
+pub fn payload_error(error: PackError, name: &str) -> AutomationError {
+    let lower = error.0.to_lowercase();
+    let code = if lower.contains("not available") || lower.contains("unsupported codec") {
+        Code::Unsupported
+    } else {
+        Code::Validation
+    };
+    AutomationError::with(code, error.0, object!("filePath" => name))
+}
+
+fn check_identity(
+    expected: &Option<RawStat>,
+    path: &str,
+    requested: &str,
+    message: &str,
+) -> Result<()> {
+    let Some(expected) = expected else {
+        return Ok(());
+    };
+    let current = file_identity::stat(Path::new(path)).map_err(|e| fs_error(&e, "stat", path))?;
+    let same = current.dev == expected.dev
+        && current.ino == expected.ino
+        && current.size == expected.size
+        && current.mtime_ns == expected.mtime_ns
+        && current.ctime_ns == expected.ctime_ns;
+    if same {
+        Ok(())
+    } else {
+        Err(AutomationError::with(
+            Code::Conflict,
+            message,
+            object!("packPath" => requested),
+        ))
+    }
+}
+
+/// An opened pack whose file is closed again, for operations over more packs than should be open at once.
+pub struct ClosedPack {
+    index: PackIndex,
+    requested: String,
+    identity: Option<RawStat>,
+}
+
+impl ClosedPack {
+    pub fn index(&self) -> &PackIndex {
+        &self.index
+    }
+
+    pub fn path(&self) -> &str {
+        &self.index.path
+    }
+
+    pub fn check_unchanged(&self, message: &str) -> Result<()> {
+        check_identity(&self.identity, self.path(), &self.requested, message)
+    }
 }

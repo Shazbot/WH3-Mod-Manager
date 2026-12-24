@@ -9,6 +9,7 @@ license.workspace = true
 whmm-core = { path = "../whmm-core" }
 whmm-search = { path = "../whmm-search" }
 whmm-backend = { path = "../whmm-backend" }
+whmm-features = { path = "../whmm-features" }
 whmm-flows = { path = "../whmm-flows" }
 rayon = "1"
 serde = { version = "1", features = ["derive"] }

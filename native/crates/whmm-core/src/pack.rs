@@ -447,51 +447,83 @@ impl PackReader {
         &self.index
     }
 
-    fn entry(&self, i: usize) -> Result<&PackEntry, PackError> {
-        self.index
-            .entries
-            .get(i)
-            .ok_or_else(|| PackError(format!("Invalid entry index {i} (pack has {} entries)", self.index.entries.len())))
+    /// The file and the index, for a caller that keeps the index and reopens the file as it needs it.
+    pub fn into_parts(self) -> (File, PackIndex) {
+        (self.file, self.index)
     }
 
     /// Stored bytes exactly as in the pack (still compressed if the entry is).
     pub fn read_raw(&self, i: usize) -> Result<Vec<u8>, PackError> {
-        let entry = self.entry(i)?;
-        let end = entry.start_pos + u64::from(entry.file_size);
-        if end > self.index.file_size {
-            return Err(PackError(format!(
-                "Payload {} ends at {end}, beyond file size {}",
-                entry.name, self.index.file_size
-            )));
-        }
-        read_exactly(&self.file, u64::from(entry.file_size), entry.start_pos, &self.index.path)
+        read_raw_from(&self.file, &self.index, i)
     }
 
     /// Logical payload, decompressed when the index marks it so (TS `readPayload`).
     pub fn read_payload(&self, i: usize, max_logical: u64) -> Result<Vec<u8>, PackError> {
-        let entry = self.entry(i)?;
-        if u64::from(entry.file_size) > max_logical {
-            return Err(PackError(format!(
-                "Stored payload {} exceeds configured {max_logical} byte limit",
-                entry.name
-            )));
-        }
-        let raw = self.read_raw(i)?;
-        if !entry.is_compressed {
-            return Ok(raw);
-        }
-        let max = usize::try_from(max_logical).unwrap_or(usize::MAX);
-        let logical = decompress_packed_payload(&raw, max).map_err(|e| {
-            PackError(format!("Failed to decompress packed payload ({}): {}", entry.name, e.0))
-        })?;
-        if logical.len() as u64 > max_logical {
-            return Err(PackError(format!(
-                "Logical payload {} exceeds configured {max_logical} byte limit",
-                entry.name
-            )));
-        }
-        Ok(logical)
+        read_payload_from(&self.file, &self.index, i, max_logical)
     }
+}
+
+fn entry_at(index: &PackIndex, i: usize) -> Result<&PackEntry, PackError> {
+    index
+        .entries
+        .get(i)
+        .ok_or_else(|| PackError(format!("Invalid entry index {i} (pack has {} entries)", index.entries.len())))
+}
+
+/// `PackReader::read_raw` over any handle on the file the index was read from.
+pub fn read_raw_from<R: ReadAt + ?Sized>(src: &R, index: &PackIndex, i: usize) -> Result<Vec<u8>, PackError> {
+    let entry = entry_at(index, i)?;
+    let end = entry.start_pos + u64::from(entry.file_size);
+    if end > index.file_size {
+        return Err(PackError(format!(
+            "Payload {} ends at {end}, beyond file size {}",
+            entry.name, index.file_size
+        )));
+    }
+    read_exactly(src, u64::from(entry.file_size), entry.start_pos, &index.path)
+}
+
+/// The first `max_bytes` stored bytes of an entry (`readRawPayloadPrefix`).
+pub fn read_prefix_from<R: ReadAt + ?Sized>(
+    src: &R,
+    index: &PackIndex,
+    i: usize,
+    max_bytes: u64,
+) -> Result<Vec<u8>, PackError> {
+    let entry = entry_at(index, i)?;
+    let length = u64::from(entry.file_size).min(max_bytes);
+    read_exactly(src, length, entry.start_pos, &index.path)
+}
+
+/// `PackReader::read_payload` over any handle on the file the index was read from.
+pub fn read_payload_from<R: ReadAt + ?Sized>(
+    src: &R,
+    index: &PackIndex,
+    i: usize,
+    max_logical: u64,
+) -> Result<Vec<u8>, PackError> {
+    let entry = entry_at(index, i)?;
+    if u64::from(entry.file_size) > max_logical {
+        return Err(PackError(format!(
+            "Stored payload {} exceeds configured {max_logical} byte limit",
+            entry.name
+        )));
+    }
+    let raw = read_raw_from(src, index, i)?;
+    if !entry.is_compressed {
+        return Ok(raw);
+    }
+    let max = usize::try_from(max_logical).unwrap_or(usize::MAX);
+    let logical = decompress_packed_payload(&raw, max).map_err(|e| {
+        PackError(format!("Failed to decompress packed payload ({}): {}", entry.name, e.0))
+    })?;
+    if logical.len() as u64 > max_logical {
+        return Err(PackError(format!(
+            "Logical payload {} exceeds configured {max_logical} byte limit",
+            entry.name
+        )));
+    }
+    Ok(logical)
 }
 
 #[cfg(test)]

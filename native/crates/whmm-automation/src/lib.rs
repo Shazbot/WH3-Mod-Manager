@@ -12,6 +12,7 @@ pub mod ops;
 pub mod pack_access;
 pub mod pack_names;
 pub mod policy;
+pub mod references;
 pub mod registry;
 pub mod requests;
 pub mod schema;
