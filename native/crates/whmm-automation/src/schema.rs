@@ -122,6 +122,22 @@ impl Issue {
         }
     }
 
+    /// `path: message`, as the MCP SDK words an issue.
+    pub fn text(&self) -> String {
+        let path: Vec<String> = self
+            .path
+            .iter()
+            .map(|segment| match segment {
+                Segment::Key(key) => key.clone(),
+                Segment::Index(index) => index.to_string(),
+            })
+            .collect();
+        match path.is_empty() {
+            true => self.message.clone(),
+            false => format!("{}: {}", path.join("."), self.message),
+        }
+    }
+
     pub fn to_value(&self) -> Value {
         let mut entries: Vec<(String, Value)> = self
             .head

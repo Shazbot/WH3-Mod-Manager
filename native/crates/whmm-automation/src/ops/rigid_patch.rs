@@ -731,7 +731,7 @@ pub(super) fn patch(context: &Context, request: &JsonObject) -> Result<Outcome> 
         "validationComplete" => preflight.validation_complete,
     );
     if optional_text(request, "reportPath").is_some() {
-        let sources = [pack.path().to_string(), published];
+        let sources = [pack.path().to_string()];
         if let Some(path) = report(context, request, &sources, &data)? {
             data.set("reportPath", path);
         }

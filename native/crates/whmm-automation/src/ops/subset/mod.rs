@@ -764,12 +764,17 @@ pub(super) fn subset(context: &Context, request: &JsonObject) -> Result<Outcome>
         "selfContained" => self_contained,
         "manifest" => full.clone(),
     );
-    let mut output_sources = store.env.source_paths.clone();
-    output_sources.push(output.clone());
     let write_json = |path: Option<&str>, value: &Value| -> Result<Option<String>> {
         let Some(path) = path else { return Ok(None) };
         let body = format!("{}\n", value.to_json_pretty());
-        publish(context, path, false, &output_sources, body.as_bytes()).map(Some)
+        publish(
+            context,
+            path,
+            false,
+            &store.env.source_paths,
+            body.as_bytes(),
+        )
+        .map(Some)
     };
     let manifest_path = write_json(optional_text(request, "manifestPath"), &full)?;
     let report_path = write_json(optional_text(request, "reportPath"), &report)?;

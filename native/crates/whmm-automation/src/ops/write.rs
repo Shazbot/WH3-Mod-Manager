@@ -237,7 +237,7 @@ pub(super) fn create(context: &Context, request: &JsonObject) -> Result<Outcome>
         "dependencies" => Value::strings(&dependencies),
         "validationComplete" => complete(&diagnostics),
     );
-    sources.push(published);
+    // The published pack is left out: the report need not read it, and the write root need not be a read root.
     if let Some(path) = report(context, request, &sources, &data)? {
         data.set("reportPath", path);
     }
@@ -362,7 +362,7 @@ pub(super) fn write_files(context: &Context, request: &JsonObject) -> Result<Out
         "removed" => counted("remove"),
         "validationComplete" => complete(&diagnostics),
     );
-    sources.push(published);
+    // The published pack is left out: the report need not read it, and the write root need not be a read root.
     if let Some(path) = report(context, request, &sources, &data)? {
         data.set("reportPath", path);
     }
@@ -426,7 +426,7 @@ pub(super) fn clone(context: &Context, request: &JsonObject) -> Result<Outcome> 
     if let Some(hash) = &source_hash {
         data.set("sha256", hash);
     }
-    if let Some(path) = report(context, request, &[source.clone(), published], &data)? {
+    if let Some(path) = report(context, request, std::slice::from_ref(&source), &data)? {
         data.set("reportPath", path);
     }
     Ok(Outcome {

@@ -188,7 +188,7 @@ pub(super) fn inspect(context: &Context, request: &JsonObject) -> Result<Outcome
         "texture" => layout_value(&texture),
         "selectedMip" => selected_value,
     );
-    let mut sources = source.to_vec();
+    let sources = source.to_vec();
     if let Some((width, height, written)) = preview {
         data.set("outputPath", &written);
         data.set(
@@ -201,7 +201,6 @@ pub(super) fn inspect(context: &Context, request: &JsonObject) -> Result<Outcome
                 "surface" => surface,
             ),
         );
-        sources.push(written);
     }
     if optional_text(request, "reportPath").is_some() {
         let mut full = data.clone();

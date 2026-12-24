@@ -19,10 +19,10 @@ affected-units full-payloads verify-sha256 details no-moves strict no-strict wit
 cache-stats progress no-progress dry-run enabled-only temporary continue skip-intros script-logging lua-socket \
 time-campaign-load auto-start-battle auto-start-campaign restart no-start-app help";
 
-fn kind(name: &str) -> Option<Kind> {
-    if TEXT_OPTIONS.split_whitespace().any(|option| option == name) {
+fn kind(name: &str, texts: &str, flags: &str) -> Option<Kind> {
+    if texts.split_whitespace().any(|option| option == name) {
         Some(Kind::Text)
-    } else if FLAG_OPTIONS.split_whitespace().any(|option| option == name) {
+    } else if flags.split_whitespace().any(|option| option == name) {
         Some(Kind::Flag)
     } else {
         None
@@ -53,6 +53,11 @@ impl Args {
 }
 
 pub fn parse(arguments: &[String]) -> Result<Args> {
+    parse_with(arguments, TEXT_OPTIONS, FLAG_OPTIONS)
+}
+
+/// The same for a program with its own options: `texts` take a value, `flags` do not.
+pub fn parse_with(arguments: &[String], texts: &str, flags: &str) -> Result<Args> {
     let mut args = Args::default();
     let mut rest = arguments.iter();
     while let Some(argument) = rest.next() {
@@ -74,7 +79,7 @@ pub fn parse(arguments: &[String]) -> Result<Args> {
             None => (long, None),
         };
         let raw = format!("--{name}");
-        let Some(kind) = kind(name) else {
+        let Some(kind) = kind(name, texts, flags) else {
             return Err(unknown(&raw));
         };
         let value = match kind {

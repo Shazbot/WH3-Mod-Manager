@@ -5,6 +5,7 @@
 mod args;
 mod checklist;
 mod inspect;
+mod mcp;
 mod progress;
 mod request;
 mod signals;
@@ -212,6 +213,10 @@ fn main() {
         .skip(1)
         .map(|a| a.to_string_lossy().into_owned())
         .collect();
+    // The server has its own arguments, output and shutdown.
+    if arguments.first().is_some_and(|first| first == "mcp") {
+        std::process::exit(mcp::run(&arguments[1..]));
+    }
     let cancel = CancelToken::default();
     signals::install(cancel.clone());
     let mut cache = CacheState::default();

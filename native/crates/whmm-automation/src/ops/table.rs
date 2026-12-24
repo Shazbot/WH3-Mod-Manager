@@ -795,7 +795,8 @@ pub(super) fn patch_table(context: &Context, request: &JsonObject) -> Result<Out
         "tablePath" => &entry.name,
         "rowCount" => row_count,
     );
-    let sources = [pack.path().to_string(), published];
+    // The published pack is left out: the report need not read it, and the write root need not be a read root.
+    let sources = [pack.path().to_string()];
     if let Some(path) = report(context, request, &sources, &data)? {
         data.set("reportPath", path);
     }
