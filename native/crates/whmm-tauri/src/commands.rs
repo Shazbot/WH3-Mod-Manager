@@ -173,12 +173,18 @@ pub async fn app_read_config(backend: Backends<'_>) -> Result<(), String> {
 /// order survives into `config.json`.
 #[tauri::command]
 #[specta::specta]
-pub async fn app_save_config(backend: Backends<'_>, payload_json: String) -> Result<(), String> {
+pub async fn app_save_config(app: AppHandle, backend: Backends<'_>, payload_json: String) -> Result<(), String> {
     backend
         .app()
         .save_config_sync(&payload_json, 0)
-        .map(|_| ())
-        .map_err(|e| e.message)
+        .map_err(|e| e.message)?;
+    if let Some(window) = app.get_webview_window(crate::MAIN_WINDOW) {
+        let title = backend.app().main_window_title(&payload_json, &app.package_info().version.to_string());
+        if let Err(error) = window.set_title(&title) {
+            log::warn!("Could not set the window title: {error}");
+        }
+    }
+    Ok(())
 }
 
 /// `requestGameChange`.
@@ -438,6 +444,10 @@ pub async fn app_viewer_pack_stage(
 pub async fn app_viewer_pack_save(backend: Backends<'_>, path: String) -> MemberAnswer {
     let game = backend.app().current_game_name();
     let args = serde_json::json!({"path": path, "game": game}).to_string();
+    let staged = backend
+        .call("pack_staging", &serde_json::json!({"path": path}).to_string(), None)
+        .await
+        .map_err(|error| error.message)?;
     let (result, warning) = match backend.call("pack_save", &args, None).await {
         Ok(result) => (result, None),
         Err(error) if error.code == "PACK_TARGET_LOCKED" => {
@@ -464,6 +474,10 @@ pub async fn app_viewer_pack_save(backend: Backends<'_>, path: String) -> Member
     if let Some(saved_path) = result.get("savedPath").and_then(serde_json::Value::as_str) {
         // The atomic writer replaced the on-disk identity; drop retained analysis/customizable state immediately.
         backend.app().forget_pack(saved_path).await;
+        if result["replacedOriginal"] == true {
+            let stem = std::path::Path::new(&path).file_stem().and_then(std::ffi::OsStr::to_str);
+            backend.app().update_saved_pack_load_order_rules(saved_path, &staged, stem);
+        }
     }
     let mut response = serde_json::json!({"success": true, "savedPath": result["savedPath"], "replacedOriginal": result["replacedOriginal"]});
     if let Some(warning) = warning {
@@ -548,6 +562,7 @@ pub async fn app_viewer_pack_save_as(
             let saved: serde_json::Value = serde_json::from_str(&result).map_err(|error| error.to_string())?;
             if let Some(saved_path) = saved.get("savedPath").and_then(serde_json::Value::as_str) {
                 backend.app().forget_pack(saved_path).await;
+                backend.app().update_saved_pack_load_order_rules(saved_path, &staging.to_string(), None);
             }
             Ok(member_answer(serde_json::json!({"success": true, "savedPath": saved["savedPath"]}).to_string()))
         }
@@ -588,17 +603,9 @@ pub async fn app_viewer_import_plan(
     target_folder: String,
     unsaved_paths_json: String,
 ) -> MemberAnswer {
-    let files = backend
-        .app()
-        .viewer_pack_files(path)
-        .await
-        .map_err(|error| error.message)?;
-    let unsaved: Vec<String> =
-        serde_json::from_str(&unsaved_paths_json).map_err(|error| error.to_string())?;
-    let existing = serde_json::json!({"pack": files, "unsaved": unsaved}).to_string();
     let result = backend
         .app()
-        .viewer_import_plan_text(&sources_json, &target_folder, &existing)
+        .viewer_import_plan_for_pack(path, &sources_json, &target_folder, &unsaved_paths_json)
         .await
         .map_err(|error| error.message)?;
     Ok(member_answer(result))
@@ -976,14 +983,13 @@ pub async fn app_skip_workshop_optimization(backend: Backends<'_>, request_json:
 #[tauri::command]
 #[specta::specta]
 pub async fn app_get_workshop_staging_info(backend: Backends<'_>) -> MemberAnswer {
-    serde_json::to_string(&backend.app().workshop_staging_cleanup_info()).map(member_answer).map_err(|error| error.to_string())
+    Ok(member_answer(backend.app().workshop_staging_folder_info().await.to_string()))
 }
 
 #[tauri::command]
 #[specta::specta]
-pub async fn app_clear_workshop_staging(backend: Backends<'_>) -> Result<(), String> {
-    backend.app().clear_workshop_staging_cleanup();
-    Ok(())
+pub async fn app_clear_workshop_staging(backend: Backends<'_>) -> MemberAnswer {
+    Ok(member_answer(backend.app().clear_workshop_staging_folder().await.to_string()))
 }
 
 #[tauri::command]
@@ -1043,8 +1049,9 @@ pub async fn app_workshop_optimizer_cancel(backend: Backends<'_>) -> Result<(), 
 #[tauri::command]
 #[specta::specta]
 pub async fn app_workshop_optimizer_run_now(backend: Backends<'_>) -> Result<whmm_backend::workshop_optimizer::background::scheduler::RunResult, String> {
-    backend.app().workshop_optimizer_background_run_now(whmm_backend::workshop_optimizer::background::scheduler::RunArgs { foreground: false }).await
-        .map_err(|error| error.message)
+    Ok(whmm_backend::workshop_optimizer::background::scheduler::RunResult {
+        result: backend.app().optimize_workshop_now("tauri-main").await,
+    })
 }
 
 #[tauri::command]
@@ -1056,18 +1063,7 @@ pub async fn app_workshop_optimizer_stop(backend: Backends<'_>) -> Result<(), St
 #[tauri::command]
 #[specta::specta]
 pub async fn app_workshop_optimizer_cache_info(backend: Backends<'_>) -> MemberAnswer {
-    let Some(game_path) = backend.app().current_game_folder_path() else {
-        return Ok(member_answer(r#"{"success":true,"size":0,"entryCount":0,"hasContents":false}"#.into()));
-    };
-    let args = serde_json::json!({"gameFolderUnits": game_path.encode_utf16().collect::<Vec<_>>(), "cacheRootUnits": null}).to_string();
-    let result = backend.call("workshop_optimizer_cache_info", &args, None).await.map_err(|error| error.message)?;
-    let mut result: serde_json::Value = serde_json::from_str(&result).map_err(|error| error.to_string())?;
-    if let Some(object) = result.as_object_mut() {
-        if let Some(last_run) = backend.app().last_optimizer_run_text() {
-            object.insert("lastRun".into(), serde_json::Value::String(last_run));
-        }
-    }
-    Ok(member_answer(result.to_string()))
+    Ok(member_answer(backend.app().optimizer_cache_info().await.to_string()))
 }
 
 #[tauri::command]
@@ -1081,35 +1077,28 @@ pub async fn app_workshop_optimizer_report(backend: Backends<'_>) -> Result<Opti
 
 #[tauri::command]
 #[specta::specta]
-pub async fn app_workshop_optimizer_report_path(backend: Backends<'_>, mod_name: String) -> Result<Option<String>, String> {
-    let Some(game_path) = backend.app().current_game_folder_path() else { return Ok(None) };
-    let name = std::path::Path::new(&mod_name).file_name().and_then(|name| name.to_str()).unwrap_or_default();
-    let path = std::path::Path::new(&game_path).join("whmm_optimized_mods").join("reports").join(format!("{name}.report.txt"));
-    Ok(path.is_file().then(|| path.to_string_lossy().into_owned()))
+pub async fn app_open_workshop_optimizer_report(backend: Backends<'_>, mod_name: String) -> MemberAnswer {
+    let failure = match backend.app().optimizer_report_path(&mod_name) {
+        Ok(path) => match open_shell_target(backend.inner(), "path", &path).await {
+            Ok(()) => None,
+            Err(error) => {
+                backend.app().info_toast(&error);
+                Some(error)
+            }
+        },
+        Err(message) => Some(message),
+    };
+    let answer = match failure {
+        None => serde_json::json!({"success": true}),
+        Some(error) => serde_json::json!({"success": false, "error": error}),
+    };
+    Ok(member_answer(answer.to_string()))
 }
 
 #[tauri::command]
 #[specta::specta]
 pub async fn app_workshop_optimizer_clear_cache(backend: Backends<'_>, stop_background: bool) -> MemberAnswer {
-    if stop_background {
-        let _ = backend.app().workshop_optimizer_background_stop().await;
-    }
-    let active_background = backend.app().workshop_optimizer_background_status().await
-        .is_ok_and(|status| status.status.state == "running");
-    if backend.app().game_is_running() || backend.app().workshop_staging_is_active() || active_background {
-        return Ok(member_answer(r#"{"success":false,"code":"STAGING_ACTIVE","error":"The optimizer cache is in use."}"#.into()));
-    }
-    let Some(game_path) = backend.app().current_game_folder_path() else {
-        return Ok(member_answer(r#"{"success":true}"#.into()));
-    };
-    let args = serde_json::json!({"gameFolderUnits": game_path.encode_utf16().collect::<Vec<_>>(), "cacheRootUnits": null}).to_string();
-    match backend.call("workshop_optimizer_cache_clear", &args, None).await {
-        Ok(_) => {
-            let _ = backend.app().workshop_optimizer_background_mark_stale().await;
-            Ok(member_answer(r#"{"success":true}"#.into()))
-        }
-        Err(error) => Ok(member_answer(serde_json::json!({"success":false,"error":error.message}).to_string())),
-    }
+    Ok(member_answer(backend.app().clear_optimizer_cache(stop_background).await.to_string()))
 }
 
 #[tauri::command]
@@ -1432,11 +1421,8 @@ pub async fn app_request_open_viewer(
     .visible(false)
     .background_color(crate::BACKGROUND)
     .initialization_script(crate::asset_base_script());
-    let window = match crate::browser_args() {
-        Some(args) => window.additional_browser_args(args),
-        None => window,
-    };
-    let window = window.build().map_err(|error| error.to_string())?;
+    // Not the builder of the tree windows: the viewer keeps Tauri's native file drops.
+    let window = finish_window(&app, window)?.build().map_err(|error| error.to_string())?;
     crate::show_built(&window);
     let _ = window.emit_to(window.label(), "openModInViewer", path);
     Ok(())
@@ -1969,7 +1955,12 @@ pub async fn app_db_clone_execute(
     args_json: String,
     request_id: Option<String>,
 ) -> Result<String, String> {
-    backend.app().db_clone_execute(&args_json, request_id.as_deref()).await.map_err(|error| error.message)
+    match backend.app().db_clone_execute(&args_json, request_id.as_deref()).await {
+        Ok(result) => Ok(result),
+        // The shim sees only a message, so the wording of `describeDBCloneSaveError` for a full disk is made here.
+        Err(error) if error.code == "PACK_DISK_FULL" => Ok(serde_json::json!({"status": "error", "error": "Not enough free disk space to write the DB Clone pack. Free some space and try again."}).to_string()),
+        Err(error) => Err(error.message),
+    }
 }
 
 /// Cancels one in-flight DB Clone request.
@@ -2185,6 +2176,24 @@ pub async fn app_request_open_tech_trees_window(
     tree_window(&app, &backend, &user_data.0, TECH_TREES_WINDOW, "tech_trees/index.html", "WH3 Mod Manager Tech Trees")
 }
 
+/// What every secondary window has: the browser arguments, no browser context menu (release) and the app's icon.
+fn finish_window<'a>(
+    app: &'a AppHandle,
+    mut window: tauri::WebviewWindowBuilder<'a, tauri::Wry, AppHandle>,
+) -> Result<tauri::WebviewWindowBuilder<'a, tauri::Wry, AppHandle>, String> {
+    // WebView2 windows that share a data folder must be made with the same browser arguments.
+    if let Some(args) = crate::browser_args() {
+        window = window.additional_browser_args(args);
+    }
+    if !tauri::is_dev() {
+        window = window.initialization_script(crate::NO_CONTEXT_MENU);
+    }
+    if let Some(icon) = app.default_window_icon() {
+        window = window.icon(icon.clone()).map_err(|error| error.to_string())?;
+    }
+    Ok(window)
+}
+
 fn tree_window(
     app: &AppHandle,
     backend: &Backend,
@@ -2215,16 +2224,7 @@ fn tree_window(
             }
             tauri::webview::NewWindowResponse::Deny
         });
-    // WebView2 windows that share a data folder must be made with the same browser arguments.
-    if let Some(args) = crate::browser_args() {
-        window = window.additional_browser_args(args);
-    }
-    if !tauri::is_dev() {
-        window = window.initialization_script(crate::NO_CONTEXT_MENU);
-    }
-    if let Some(icon) = app.default_window_icon() {
-        window = window.icon(icon.clone()).map_err(|error| error.to_string())?;
-    }
+    window = finish_window(app, window)?;
     let window = window.build().map_err(|error| error.to_string())?;
     crate::show_built(&window);
     Ok(())

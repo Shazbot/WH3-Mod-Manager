@@ -228,7 +228,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_workshop_optimizer_stop,
             commands::app_workshop_optimizer_cache_info,
             commands::app_workshop_optimizer_report,
-            commands::app_workshop_optimizer_report_path,
+            commands::app_open_workshop_optimizer_report,
             commands::app_workshop_optimizer_clear_cache,
             commands::app_visual_check_start,
             commands::app_visual_check_cancel,

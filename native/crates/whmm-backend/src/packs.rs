@@ -3497,6 +3497,23 @@ pub(crate) mod tests {
     use crate::{Backend, NullSink};
     use serde_json::{json, Value};
 
+    /// `test/stringU8Encoding.node.test.ts`: the length a cell carries is never trusted, the text decides it.
+    #[test]
+    fn edited_u8_string_cells_ignore_the_stored_length() {
+        let fields = |json: &str| serde_json::from_str::<Vec<IncomingFieldValue>>(json).unwrap();
+        for (ty, stored) in [
+            (FieldType::StringU8, r#"[{"val":1},{"val":"Éé日"}]"#),
+            (FieldType::OptionalStringU8, r#"[{"val":1},{"val":1},{"val":"Éé日"}]"#),
+        ] {
+            let value = view_field_value(&fields(stored), &ty).unwrap();
+            let mut out = Vec::new();
+            whmm_core::db::serialize_cell(&ty, &value, &mut out).unwrap();
+            let text = "Éé日".as_bytes();
+            let flag: &[u8] = if ty == FieldType::OptionalStringU8 { &[1] } else { &[] };
+            assert_eq!(out, [flag, &[text.len() as u8, 0], text].concat());
+        }
+    }
+
     #[derive(Default)]
     struct StagingReports(Mutex<Vec<Value>>);
     impl crate::EventSink for StagingReports {

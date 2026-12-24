@@ -38,6 +38,7 @@ mod poll;
 mod readmods;
 mod saves;
 mod scan;
+mod shell_actions;
 pub(crate) mod skills_save;
 pub mod state;
 pub(crate) mod tech_save;
@@ -53,6 +54,8 @@ mod config_golden_tests;
 mod game_tests;
 #[cfg(test)]
 mod readmods_tests;
+#[cfg(test)]
+mod shell_actions_tests;
 #[cfg(test)]
 mod saves_tests;
 #[cfg(test)]
@@ -179,6 +182,10 @@ impl AppApi<'_> {
     ) -> Result<String, CommandError> {
         let mut args: crate::db_clone::DbCloneTreeArgs =
             serde_json::from_str(args_json).map_err(|error| invalid(error.to_string()))?;
+        // Electron answers nothing here before it captures anything.
+        if capture_json.is_none() && self.data_folder().is_none_or(|folder| folder.is_empty()) {
+            return Ok("null".to_owned());
+        }
         let capture = self.db_clone_capture_from_json(capture_json)?;
         let request = capture.request.clone();
         args.game = capture.game.clone();
@@ -205,6 +212,9 @@ impl AppApi<'_> {
     ) -> Result<String, CommandError> {
         let mut args: crate::db_clone::DbCloneIndirectRefsArgs =
             serde_json::from_str(args_json).map_err(|error| invalid(error.to_string()))?;
+        if capture_json.is_none() && self.data_folder().is_none_or(|folder| folder.is_empty()) {
+            return Ok("[]".to_owned());
+        }
         let capture = self.db_clone_capture_from_json(capture_json)?;
         let request = capture.request.clone();
         args.game = capture.game.clone();
@@ -408,6 +418,7 @@ impl AppApi<'_> {
 
     pub async fn read_config(&self) {
         self.state().read_app_config().await;
+        self.check_staging_cleanup_after_config_read().await;
     }
 
     pub async fn request_game_change(
@@ -1045,6 +1056,7 @@ impl AppApi<'_> {
             return Ok(serde_json::json!({"success": false, "writtenCount": 0, "skipped": [], "error": "No output directory selected"}).to_string());
         }
         let mut skipped = Vec::new();
+        let mut write_errors: Vec<String> = Vec::new();
         let mut written_count = 0usize;
         let game = self.state().current_game();
         let root = std::path::PathBuf::from(output_directory);
@@ -1058,7 +1070,8 @@ impl AppApi<'_> {
                 table_names.push(name);
                 continue;
             }
-            let relative = std::path::Path::new(&name);
+            let slashed = name.replace('\\', "/");
+            let relative = std::path::Path::new(slashed.trim_start_matches('/'));
             if relative.is_absolute()
                 || relative
                     .components()
@@ -1070,8 +1083,8 @@ impl AppApi<'_> {
             let args = serde_json::json!({"path": path, "game": game, "fileName": name, "wantBytes": true}).to_string();
             let result = match self.backend.call("pack_read_file", &args, None).await {
                 Ok(result) => result,
-                Err(error) => {
-                    skipped.push(serde_json::json!({"name": name, "reason": error.message}));
+                Err(_) => {
+                    skipped.push(serde_json::json!({"name": name, "reason": "Could not read payload"}));
                     continue;
                 }
             };
@@ -1082,6 +1095,10 @@ impl AppApi<'_> {
                     continue;
                 }
             };
+            if value.get("found") == Some(&serde_json::Value::Bool(false)) {
+                skipped.push(serde_json::json!({"name": name, "reason": "File was not found in the pack"}));
+                continue;
+            }
             let Some(encoded) = value.get("bytesBase64").and_then(serde_json::Value::as_str) else {
                 skipped.push(serde_json::json!({"name": name, "reason": "Packed-file bytes are unavailable"}));
                 continue;
@@ -1103,9 +1120,7 @@ impl AppApi<'_> {
             .await;
             match result {
                 Ok(()) => written_count += 1,
-                Err(error) => {
-                    skipped.push(serde_json::json!({"name": name, "reason": error.to_string()}))
-                }
+                Err(error) => write_errors.push(format!("{name}: {error}")),
             }
         }
         for chunk in table_names.chunks(50) {
@@ -1184,13 +1199,15 @@ impl AppApi<'_> {
                 })();
                 match result {
                     Ok(()) => written_count += 1,
-                    Err(error) => {
-                        skipped.push(serde_json::json!({"name": name, "reason": error.to_string()}))
-                    }
+                    Err(error) => write_errors.push(format!("{name}: {error}")),
                 }
             }
         }
-        Ok(serde_json::json!({"success": skipped.is_empty(), "writtenCount": written_count, "skipped": skipped}).to_string())
+        let mut result = serde_json::json!({"success": write_errors.is_empty(), "writtenCount": written_count, "skipped": skipped});
+        if !write_errors.is_empty() {
+            result["error"] = write_errors.join("\n").into();
+        }
+        Ok(result.to_string())
     }
 
     /// Plan disk imports with Rust's shared path and conflict validation.
@@ -1206,6 +1223,34 @@ impl AppApi<'_> {
             serde_json::from_str(existing_json).map_err(|error| invalid(error.to_string()))?;
         let args = serde_json::json!({"sources": sources, "targetFolder": target_folder, "existingPackFilePaths": existing}).to_string();
         self.backend.call("pack_import_plan", &args, None).await
+    }
+
+    /// `planPackImportFromDisk`: the names already taken are those of the pack, without the staged deletions, and the
+    /// ones the viewer holds unsaved.
+    pub async fn viewer_import_plan_for_pack(
+        &self,
+        path: String,
+        sources_json: &str,
+        target_folder: &str,
+        unsaved_paths_json: &str,
+    ) -> Result<String, CommandError> {
+        let mut files = self.viewer_pack_files(path.clone()).await?;
+        let staging = self
+            .backend
+            .call("pack_staging", &serde_json::json!({"path": path}).to_string(), None)
+            .await?;
+        let staging: serde_json::Value = serde_json::from_str(&staging).map_err(|error| invalid(error.to_string()))?;
+        let deleted: std::collections::HashSet<String> = staging["deleted"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(serde_json::Value::as_str)
+            .map(whmm_core::pack_write::normalize_pack_file_path_key)
+            .collect();
+        files.retain(|name| !deleted.contains(&whmm_core::pack_write::normalize_pack_file_path_key(name)));
+        let unsaved: Vec<String> = serde_json::from_str(unsaved_paths_json).map_err(|error| invalid(error.to_string()))?;
+        let existing = serde_json::json!({"pack": files, "unsaved": unsaved}).to_string();
+        self.viewer_import_plan_text(sources_json, target_folder, &existing).await
     }
 
     /// Catalog the current Rust mod snapshot for the viewer's open-pack picker.
@@ -1305,19 +1350,12 @@ impl AppApi<'_> {
             }))
         }).collect();
         packs.sort_by(|a, b| {
-            let a_label = a
-                .get("humanName")
-                .and_then(serde_json::Value::as_str)
-                .filter(|s| !s.trim().is_empty())
-                .or_else(|| a.get("name").and_then(serde_json::Value::as_str))
-                .unwrap_or("");
-            let b_label = b
-                .get("humanName")
-                .and_then(serde_json::Value::as_str)
-                .filter(|s| !s.trim().is_empty())
-                .or_else(|| b.get("name").and_then(serde_json::Value::as_str))
-                .unwrap_or("");
-            a_label.to_lowercase().cmp(&b_label.to_lowercase())
+            let name = |pack: &serde_json::Value| pack["name"].as_str().unwrap_or_default().to_owned();
+            let label = |pack: &serde_json::Value| {
+                pack["humanName"].as_str().map(str::trim).filter(|s| !s.is_empty()).map_or_else(|| name(pack), str::to_owned)
+            };
+            whmm_core::collation::compare(&label(a), &label(b))
+                .then_with(|| whmm_core::collation::compare(&name(a), &name(b)))
         });
         serde_json::json!({"success": true, "packs": packs}).to_string()
     }
@@ -1404,7 +1442,10 @@ impl AppApi<'_> {
                             }
                         }
                     }
-                    Some(serde_json::Value::Null) => contents,
+                    Some(serde_json::Value::Null) => {
+                        errors.push(serde_json::json!({"diskPath": disk_path, "message": "The TSV did not contain an RPFM table metadata line"}));
+                        continue;
+                    }
                     _ => {
                         errors.push(serde_json::json!({"diskPath": disk_path, "message": "RPFM TSV conversion returned an invalid result"}));
                         continue;

@@ -66,7 +66,7 @@
     "allow-app-workshop-optimizer-stop",
     "allow-app-workshop-optimizer-cache-info",
     "allow-app-workshop-optimizer-report",
-    "allow-app-workshop-optimizer-report-path",
+    "allow-app-open-workshop-optimizer-report",
     "allow-app-workshop-optimizer-clear-cache",
     "allow-app-visual-check-start",
     "allow-app-visual-check-cancel",

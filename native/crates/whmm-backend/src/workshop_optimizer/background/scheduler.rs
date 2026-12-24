@@ -303,6 +303,11 @@ fn publish(ctx: &CommandContext, status: BackgroundStatus) {
         .publish(status.clone());
     ctx.emit(&status);
 }
+/// The enabled mods as JSON text in the order the game loads them, which is the order Electron hands the optimizer.
+fn in_load_order(ctx: &CommandContext, mods: &whmm_core::json::Json) -> String {
+    let mods = mods.as_arr().cloned().unwrap_or_default();
+    whmm_core::json::Json::Arr(ctx.backend().shared.app.sort_by_name_and_load_order(mods)).to_json_string()
+}
 #[specta::specta]
 pub async fn workshop_optimizer_background_context(
     ctx: CommandContext,
@@ -344,7 +349,7 @@ pub async fn workshop_optimizer_background_context(
         .collect();
     let enabled_mods = fields
         .get("enabledMods")
-        .map(whmm_core::json::Json::to_json_string)
+        .map(|mods| in_load_order(&ctx, mods))
         .and_then(|json| serde_json::from_str::<Vec<super::selection::SelectionMod>>(&json).ok())
         .unwrap_or_default();
 
@@ -410,7 +415,7 @@ pub async fn workshop_optimizer_background_update(
         .app
         .fields_snapshot()
         .get("enabledMods")
-        .map(whmm_core::json::Json::to_json_string)
+        .map(|mods| in_load_order(&ctx, mods))
         .and_then(|json| serde_json::from_str::<Vec<super::selection::SelectionMod>>(&json).ok());
     s.update(state_mods);
     publish(
@@ -731,6 +736,18 @@ mod tests {
                 .collect();
             assert_eq!(*sink.0.lock().unwrap(), expected, "{scenario}");
         }
+    }
+
+    #[test]
+    fn the_enabled_mods_reach_the_optimizer_in_load_order() {
+        let mods = whmm_core::json::Json::parse(r#"[{"name":"c.pack"},{"name":"a.pack"},{"name":"b.pack","loadOrder":0}]"#).unwrap();
+        let sorted = in_load_order(&CommandContext::for_test(), &mods);
+        let names: Vec<_> = serde_json::from_str::<Vec<serde_json::Value>>(&sorted)
+            .unwrap()
+            .into_iter()
+            .map(|mod_| mod_["name"].as_str().unwrap().to_owned())
+            .collect();
+        assert_eq!(names, ["b.pack", "a.pack", "c.pack"]);
     }
 
     fn ready_scheduler() -> (Arc<Scheduler>, CommandContext) {

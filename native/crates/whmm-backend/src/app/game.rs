@@ -360,6 +360,11 @@ impl AppState {
             }
             tx.inner.has_read_config = true;
         });
+        if !self.hooks.is_enabled() {
+            let game_path = text(app_paths.get("gamePath"));
+            let check = (cleanup.is_truthy(), Some(game_path).filter(|path| !path.is_empty()));
+            self.txn(|tx| tx.inner.staging_cleanup_check = Some(check));
+        }
         self.hooks
             .run(
                 &self.sink,

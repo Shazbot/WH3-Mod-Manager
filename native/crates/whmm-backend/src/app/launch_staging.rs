@@ -39,6 +39,10 @@ pub(crate) struct StagingRun {
     token: CancelToken,
     skip: AtomicBool,
     canceled: AtomicBool,
+    /// The foreground "Optimize now" run, not a launch: it does not touch the staging folder in the game folder.
+    optimizer: bool,
+    /// A launch that optimizes took the run over.
+    preempted: AtomicBool,
     last_progress: Mutex<Value>,
     /// The request id of the optimizer part of the staging command, once it runs (the skip cancels it).
     skip_request_id: Mutex<Option<String>>,
@@ -52,6 +56,8 @@ impl StagingRun {
             token: CancelToken::new(),
             skip: AtomicBool::new(false),
             canceled: AtomicBool::new(false),
+            optimizer: false,
+            preempted: AtomicBool::new(false),
             last_progress: Mutex::new(json!({ "phase": "planning", "current": 0, "total": 0 })),
             skip_request_id: Mutex::new(None),
         }
@@ -105,6 +111,9 @@ pub(crate) struct StagingHost {
     /// `lastOptimizerRunText`.
     last_run_text: Mutex<Option<String>>,
     legacy_cache_checked: AtomicBool,
+    /// Test seam for "is the game process running": the real process list is never read when set.
+    #[cfg(test)]
+    game_process_probe: Mutex<Option<bool>>,
 }
 
 impl StagingHost {
@@ -118,6 +127,53 @@ impl StagingHost {
     #[cfg(test)]
     pub(crate) fn active_for_test(&self) -> Option<Arc<StagingRun>> {
         self.active()
+    }
+
+    /// Whether the active run stops a launch that stages. A foreground optimizer run that the launch takes over is
+    /// marked instead, and the launch records its own run in its place.
+    fn refuses_launch(&self, takes_over: bool) -> bool {
+        self.active().is_some_and(|active| {
+            if !(takes_over && active.optimizer) {
+                return true;
+            }
+            active.preempted.store(true, Ordering::SeqCst);
+            active.canceled.store(true, Ordering::SeqCst);
+            false
+        })
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_optimizer_run_for_test(&self, sender: &str) -> Arc<StagingRun> {
+        let mut run = StagingRun::new("optimizer-run".into(), Some(sender.to_owned()));
+        run.optimizer = true;
+        let run = Arc::new(run);
+        self.set_active(Some(run.clone()));
+        run
+    }
+
+    #[cfg(test)]
+    pub(crate) fn refuses_launch_for_test(&self, takes_over: bool) -> bool {
+        self.refuses_launch(takes_over)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn clear_for_test(&self) {
+        self.set_active(None);
+    }
+
+    /// A launch is staging into the game folder (the foreground optimizer run does not).
+    fn launch_is_staging(&self) -> bool {
+        self.active().is_some_and(|run| !run.optimizer)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_game_process_for_test(&self, running: bool) {
+        *self.game_process_probe.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(running);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_launch_staging_for_test(&self) {
+        self.set_active(Some(Arc::new(StagingRun::new("launch-run".into(), None))));
     }
 
     fn set_active(&self, run: Option<Arc<StagingRun>>) {
@@ -507,7 +563,12 @@ pub(super) fn begin_run(
         return Ok(());
     }
     let run_id = run_id_for(run_id);
-    if external_run_active || launch.state.launch.staging.active().is_some() {
+    // A launch that optimizes takes over a foreground optimizer run: its open command preempts the pass, so the run is
+    // only marked here (cancelling it would cancel the scheduler's job, which the launch joins).
+    let takes_over = requested_mode(options) == "copy"
+        && launch.state.current_game() == "wh3"
+        && matches!(options.get("optimizeWorkshopModsOnStart"), Some(Json::Bool(true)));
+    if external_run_active || launch.state.launch.staging.refuses_launch(takes_over) {
         send_already_running(launch.state, &run_id);
         return Err(StartGameResult::failed(ALREADY_STAGING_MESSAGE));
     }
@@ -702,27 +763,217 @@ impl AppApi<'_> {
         self.backend.shared.app.launch.staging.set_cleanup_game_path(None);
     }
 
+    /// `getWorkshopModStagingInfo`: the size of the current game's staging folder. The walk runs on the CPU pool.
+    pub async fn workshop_staging_folder_info(&self) -> Value {
+        let Some(game_path) = self.current_game_folder_path().filter(|path| !path.is_empty()) else {
+            return json!({ "success": true, "size": 0, "hasContents": false });
+        };
+        let destination = Path::new(&game_path).join(WORKSHOP_MOD_STAGING_FOLDER);
+        let args = json!({ "pathUnits": units(&destination.to_string_lossy()) });
+        match call_json(self.backend, "workshop_staging_folder_info", &args).await {
+            Ok(info) => json!({
+                "success": true,
+                "size": info.get("size").cloned().unwrap_or_else(|| json!(0)),
+                "hasContents": info.get("hasContents") == Some(&Value::Bool(true)),
+            }),
+            Err(error) => {
+                let message = self.translated("automaticWorkshopStagingFolderSizeFailed", &[("error", error.message)]);
+                log::error!("{message}");
+                json!({ "success": false, "size": 0, "hasContents": false, "error": message })
+            }
+        }
+    }
+
+    /// `clearWorkshopModStaging`: removes the current game's staging folder. Refused while the game runs or a launch is
+    /// staging. The cleanup owed to the game's exit stays as it is, whatever happens here.
+    pub async fn clear_workshop_staging_folder(&self) -> Value {
+        let failed = |code: &str, message: String| {
+            self.state().report_config_problem(std::slice::from_ref(&message));
+            json!({ "success": false, "code": code, "error": message })
+        };
+        let clear_failed = |detail: String| {
+            failed("CLEANUP_FAILED", self.translated("automaticWorkshopStagingClearFailed", &[("error", detail)]))
+        };
+        let game_running =
+            || failed("GAME_RUNNING", self.translated("automaticWorkshopStagingGameRunning", &[]));
+        let Some(game_path) = self.current_game_folder_path().filter(|path| !path.is_empty()) else {
+            return clear_failed("No game folder is configured.".to_owned());
+        };
+        let _cleanup = self.backend.shared.app.launch.staging.cleanup_lock.lock().await;
+        if self.backend.shared.app.launch.staging.launch_is_staging() {
+            return clear_failed(ALREADY_STAGING_MESSAGE.to_owned());
+        }
+        if self.game_runs_now().await {
+            return game_running();
+        }
+        match cleanup_staging_folder(self.backend, &game_path).await {
+            Ok(removed) => json!({ "success": true, "removed": removed }),
+            Err(error) => {
+                log::error!("Could not clear the Workshop staging folder: {}", error.message);
+                if self.game_runs_now().await {
+                    game_running()
+                } else {
+                    clear_failed(error.message)
+                }
+            }
+        }
+    }
+
+    /// The state flag, or the process list. A process list that cannot be read counts as not running.
+    async fn game_runs_now(&self) -> bool {
+        if self.state().is_game_running() {
+            return true;
+        }
+        self.game_process_running().await.unwrap_or_else(|error| {
+            log::warn!("Could not check whether the game is running before Workshop staging cleanup: {}", error.message);
+            false
+        })
+    }
+
+    async fn game_process_running(&self) -> Result<bool, CommandError> {
+        #[cfg(test)]
+        if let Some(running) = *self
+            .backend
+            .shared
+            .app
+            .launch
+            .staging
+            .game_process_probe
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        {
+            return Ok(running);
+        }
+        let Some(process_name) = super::games::process_name(&self.state().current_game()) else {
+            return Ok(false);
+        };
+        let name = process_name.to_owned();
+        let platform = if cfg!(windows) { "win32" } else if cfg!(target_os = "macos") { "darwin" } else { "linux" };
+        Ok(!self.backend.spawn_cpu(move || crate::launch_io::find_game_processes(&name, platform)).await??.is_empty())
+    }
+
+    /// `i18n.t` in the language of the app.
+    pub(in crate::app) fn translated(&self, key: &str, vars: &[(&str, String)]) -> String {
+        let language = self.state().read(|inner| {
+            inner.fields.get("currentLanguage").and_then(Json::as_str).unwrap_or("en").to_owned()
+        });
+        super::super::launch_i18n::translate(&language, key, None, vars)
+    }
+
+    pub fn clear_last_optimizer_run_text(&self) {
+        *self
+            .backend
+            .shared
+            .app
+            .launch
+            .staging
+            .last_run_text
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+    }
+
+    /// `runWorkshopOptimizerBackgroundNow`: the background pass at normal priority, shown on the launch progress card,
+    /// which can cancel it. Returns the pass result, `notStarted` while another staging run is active.
+    pub async fn optimize_workshop_now(&self, sender: &str) -> String {
+        use crate::events::BackendEvent;
+        use crate::workshop_optimizer::background::scheduler::{BackgroundStatus, ContextArgs, RunArgs};
+        let state = &self.backend.shared.app;
+        let run = {
+            let mut slot = state.launch.staging.run.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if slot.is_some() {
+                return "notStarted".to_owned();
+            }
+            let mut run = StagingRun::new(new_id(), Some(sender.to_owned()));
+            run.optimizer = true;
+            let run = Arc::new(run);
+            *slot = Some(run.clone());
+            run
+        };
+        state.send_to_main(
+            "workshopModStagingProgress",
+            &json!({ "runId": run.run_id, "status": "running", "stage": "preparing", "completedMods": 0, "totalMods": 0, "detail": "Preparing…" }),
+        );
+        // The folders, the game and the optimizer's host as they are now, with the options last sent.
+        if let Some(open_args) = self.backend.shared.workshop_optimizer_background.context() {
+            let args = ContextArgs { open_args, data_pack_names: Vec::new() };
+            if let Err(error) = self.workshop_optimizer_background_context(args).await {
+                log::warn!("Could not refresh the optimizer context: {}", error.message);
+            }
+        }
+        let tap: EventTap = {
+            let run = run.clone();
+            let backend = self.backend.clone();
+            Arc::new(move |name, payload| {
+                if name != BackgroundStatus::NAME || run.canceled() {
+                    return;
+                }
+                let status: Value = serde_json::from_str(payload).unwrap_or_default();
+                if status["state"] != "running" {
+                    return;
+                }
+                let total = number(&status, "total").unwrap_or(0.0);
+                let done = number(&status, "done").unwrap_or(0.0);
+                let fraction = number(&status, "fraction").unwrap_or(0.0);
+                let percent = if total > 0.0 { round_half_up((done + fraction) / total * 100.0) } else { 0.0 };
+                let mut event = json!({
+                    "runId": run.run_id, "status": "running", "stage": "optimizing",
+                    "percent": js_number(percent), "completedMods": status["done"], "totalMods": status["total"],
+                });
+                if status["currentMod"].is_string() {
+                    event["currentMod"] = status["currentMod"].clone();
+                }
+                backend.shared.app.send_to_main("workshopModStagingProgress", &event);
+            })
+        };
+        let ctx = self.backend.tapped_context(run.token.clone(), &format!("optimize-now-{}", run.run_id), tap);
+        let outcome = crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_run_now(
+            ctx,
+            RunArgs { foreground: true },
+        )
+        .await
+        .map_or_else(|_| "unavailable".to_owned(), |result| result.result);
+        state.launch.staging.clear_if(&run);
+        let canceled = run.canceled.load(Ordering::SeqCst) || run.token.is_cancelled();
+        let preempted = run.preempted.load(Ordering::SeqCst);
+        if canceled && !preempted {
+            let _ = self.workshop_optimizer_background_cancel().await;
+        }
+        state.send_to_main(
+            "workshopModStagingProgress",
+            &json!({
+                "runId": run.run_id,
+                "status": if canceled { "cancelled" } else { "complete" },
+                "stage": if canceled { "cleaning" } else { "complete" },
+                "percent": 100,
+            }),
+        );
+        if !preempted && outcome == "nothingToDo" {
+            let message = self.translated("optimizeNowUpToDate", &[]);
+            state.send_to_main(
+                "addToast",
+                &json!({ "type": "info", "messages": [message], "startTime": super::super::log::now_ms() }),
+            );
+        }
+        outcome
+    }
+
     /// Rehydrates cleanup state at config load and cleans stale staging if the game is stopped.
     pub async fn check_workshop_staging_cleanup_on_startup(
         &self,
         enabled: bool,
         game_path: Option<&str>,
     ) -> Result<(), CommandError> {
+        // A launch that stages owns the folder and the pending cleanup.
+        if self.backend.shared.app.launch.staging.launch_is_staging() {
+            return Ok(());
+        }
         if !enabled || game_path.is_none_or(str::is_empty) {
             self.clear_workshop_staging_cleanup();
             return Ok(());
         }
         let game_path = game_path.unwrap().to_owned();
         self.backend.shared.app.launch.staging.set_cleanup_game_path(Some(game_path.clone()));
-        let game = self.state().current_game();
-        let running = if let Some(process_name) = super::games::process_name(&game) {
-            let name = process_name.to_owned();
-            let platform = if cfg!(windows) { "win32" } else if cfg!(target_os = "macos") { "darwin" } else { "linux" };
-            !self.backend.spawn_cpu(move || crate::launch_io::find_game_processes(&name, platform)).await??.is_empty()
-        } else {
-            false
-        };
-        if running {
+        if self.game_process_running().await? {
             self.log_write_now("info", "Workshop staging cleanup is waiting for the running game to exit.");
         } else {
             self.cleanup_workshop_staging_after_game_exit().await?;
@@ -733,20 +984,14 @@ impl AppApi<'_> {
     /// Cleanup after process detection checks both the state flag and the real process list to avoid deleting live staging.
     pub async fn cleanup_workshop_staging_after_game_exit(&self) -> Result<(), CommandError> {
         let _cleanup = self.backend.shared.app.launch.staging.cleanup_lock.lock().await;
-        let state = self.state();
-        if state.is_game_running() {
+        if self.state().is_game_running() || self.backend.shared.app.launch.staging.launch_is_staging() {
             return Ok(());
         }
         let Some(game_path) = self.workshop_staging_cleanup_game_path() else {
             return Ok(());
         };
-        let game = state.current_game();
-        if let Some(process_name) = super::games::process_name(&game) {
-            let name = process_name.to_owned();
-            let platform = if cfg!(windows) { "win32" } else if cfg!(target_os = "macos") { "darwin" } else { "linux" };
-            if !self.backend.spawn_cpu(move || crate::launch_io::find_game_processes(&name, platform)).await??.is_empty() {
-                return Ok(());
-            }
+        if self.game_process_running().await? {
+            return Ok(());
         }
         cleanup_staging_folder(self.backend, &game_path).await?;
         self.clear_workshop_staging_cleanup();
@@ -1007,6 +1252,10 @@ pub(super) async fn stage_mods(
     options: &Json,
     sorted: &[Json],
 ) -> Result<(), StartGameResult> {
+    // The run is recorded, so no cleanup starts any more; one that is under way finishes first.
+    if launch.staging.run.is_some() {
+        drop(launch.state.launch.staging.cleanup_lock.lock().await);
+    }
     let mode = requested_mode(options);
     let game = captured.game.as_str();
     let optimize = game == "wh3"

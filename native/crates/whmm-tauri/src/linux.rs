@@ -45,6 +45,25 @@ extern "C" {
     fn dup3(old: c_int, new: c_int, flags: c_int) -> c_int;
 }
 
+/// `-nogpu`: the WebKitGTK switches for software rendering. The user's own values are recorded as the launcher records
+/// them, so programs the app starts get those back.
+fn disable_gpu() {
+    for name in ["WEBKIT_DISABLE_DMABUF_RENDERER", "WEBKIT_DISABLE_COMPOSITING_MODE"] {
+        let record = format!("{}{name}", whmm_backend::host_env::MARKER_PREFIX);
+        if std::env::var_os(&record).is_none() {
+            match std::env::var_os(name) {
+                Some(value) => {
+                    let mut original = std::ffi::OsString::from("=");
+                    original.push(value);
+                    std::env::set_var(record, original);
+                }
+                None => std::env::set_var(record, "-"),
+            }
+        }
+        std::env::set_var(name, "1");
+    }
+}
+
 /// Before anything else, while the process has one thread. Ends the process without a display.
 pub fn prepare() {
     if let Some(lib) = std::env::var_os("WHMM_BUNDLE") {
@@ -68,6 +87,9 @@ pub fn prepare() {
             None => std::env::remove_var("LD_LIBRARY_PATH"),
         }
         std::env::remove_var(record);
+    }
+    if std::env::args_os().any(|arg| arg == "-nogpu") {
+        disable_gpu();
     }
     // SAFETY: both arguments may be null.
     if unsafe { gtk_init_check(std::ptr::null_mut(), std::ptr::null_mut()) } == 0 {

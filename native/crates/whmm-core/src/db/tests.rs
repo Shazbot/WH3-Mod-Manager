@@ -517,6 +517,28 @@ fn gui_parse_falls_back_to_latin1_and_keeps_original_bytes() {
     assert_eq!(decode_legacy_gui_string_u8(&[0xef, 0xbb, 0xbf, b'a']), "\u{feff}a");
 }
 
+/// The cases of `test/stringU8Encoding.node.test.ts` the tests above do not cover.
+#[test]
+fn string_u8_cells_round_trip_byte_identically_and_encode_utf8() {
+    let text = "caf\u{e9} \u{fc}n\u{ef} \u{65e5}\u{672c}";
+    let cell = |bytes: &[u8]| [&[bytes.len() as u8, 0][..], bytes].concat();
+    for (ty, bytes) in [
+        (FieldType::StringU8, cell(text.as_bytes())),
+        (FieldType::OptionalStringU8, [vec![1], cell(text.as_bytes())].concat()),
+        (FieldType::StringU8, cell(b"plain_key")),
+        (FieldType::OptionalStringU8, vec![0]),
+    ] {
+        let (value, next) = parse_field_mode(&bytes, 0, &ty, ParseMode::Gui).unwrap();
+        assert_eq!(next, bytes.len());
+        let mut out = Vec::new();
+        serialize_cell(&ty, &value, &mut out).unwrap();
+        assert_eq!(out, bytes, "{value:?}");
+    }
+    let mut out = Vec::new();
+    serialize_cell(&FieldType::StringU8, &CellValue::StringU8("\u{e9}".into()), &mut out).unwrap();
+    assert_eq!(out, [2, 0, 0xc3, 0xa9]);
+}
+
 #[test]
 fn encode_json_bridge() {
     let json = r#"{"schema":{"version":3,"fields":[{"name":"a","field_type":"I32","is_key":true},{"name":"b","field_type":"OptionalStringU8","is_key":false}]},

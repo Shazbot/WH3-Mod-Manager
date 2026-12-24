@@ -474,6 +474,11 @@ fn read_rules(path: &str, game: PackGame, file_name: &str) -> Vec<PackHeaderLoad
     parse_load_order_rules(&decode_rules_payload(&payload), own_name, path)
 }
 
+/// The load order rules the pack at `path` carries now, read from the file itself.
+pub(crate) fn saved_pack_load_order_rules(path: &str, game: PackGame) -> Vec<PackHeaderLoadOrderRule> {
+    read_rules(path, game, "whmm\\load_order.whmm")
+}
+
 pub(crate) fn scan(args: PackHeadersScanArgs) -> Result<PackHeadersScanResult, CommandError> {
     let game = PackGame::from_id(&args.game)
         .ok_or_else(|| CommandError::invalid_args("unknown pack game"))?;

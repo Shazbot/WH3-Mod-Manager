@@ -675,8 +675,15 @@ impl AppApi<'_> {
         set_key: &str,
         mods: Option<Vec<ModArg>>,
     ) -> Result<Option<String>, CommandError> {
+        if !self.has_data_folder() {
+            return Ok(None);
+        }
         let env = self.uv_env();
         tech::Tech { state: self.state(), env: &env }.tree(&self.mods_or_enabled(mods), set_key).await
+    }
+
+    fn has_data_folder(&self) -> bool {
+        self.state().read(|inner| capture::folder_of(inner, &capture::game_of(inner)).is_some())
     }
 
     /// `getTechnologyModelKey`.
@@ -686,6 +693,9 @@ impl AppApi<'_> {
     }
 
     pub async fn tech_catalog_text(&self, mods: Option<Vec<ModArg>>) -> Result<Option<String>, CommandError> {
+        if !self.has_data_folder() {
+            return Ok(None);
+        }
         let env = self.uv_env();
         tech::Tech { state: self.state(), env: &env }.catalog(&self.mods_or_enabled(mods)).await
     }
@@ -699,10 +709,7 @@ impl AppApi<'_> {
         mods: Option<Vec<ModArg>>,
     ) -> SaveResult {
         // before anything is built for a game without a data folder
-        let has_folder = self.state().read(|inner| {
-            capture::folder_of(inner, &capture::game_of(inner)).is_some()
-        });
-        if !has_folder {
+        if !self.has_data_folder() {
             return SaveResult::failed("Data folder not found");
         }
         let env = self.uv_env();

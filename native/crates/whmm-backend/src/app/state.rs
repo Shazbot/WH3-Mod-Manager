@@ -121,6 +121,9 @@ pub(crate) struct Inner {
     pub(crate) mod_thumbnails: std::collections::HashSet<String>,
     /// Set by the test seam: nothing goes online.
     pub(crate) offline: bool,
+    /// What the config read last asked of the Workshop staging cleanup (`enabled`, game folder), until the shell-less
+    /// (Tauri) config read has run it.
+    pub(crate) staging_cleanup_check: Option<(bool, Option<String>)>,
 }
 
 /// One state transaction: field changes plus queued window events.
@@ -329,6 +332,7 @@ impl AppState {
                 scan_finished: Default::default(),
                 mod_thumbnails: Default::default(),
                 offline: false,
+                staging_cleanup_check: None,
             }),
             log: OnceLock::new(),
             poll_started: AtomicBool::new(false),

@@ -320,11 +320,13 @@ pub struct CompatReportExport {
     pub error: Option<String>,
 }
 
-/// The save dialog's filter: HTML for `.html`, JSON for anything else.
+/// The save dialog's filter: HTML for `.html`, text for `.txt`, JSON for anything else.
 fn report_filter(suggested_name: &str) -> (&'static str, &'static [&'static str]) {
     let extension = Path::new(suggested_name).extension().map(|e| e.to_string_lossy().to_lowercase());
     if extension.as_deref() == Some("html") {
         ("HTML", &["html"])
+    } else if extension.as_deref() == Some("txt") {
+        ("Text", &["txt"])
     } else {
         ("JSON", &["json"])
     }

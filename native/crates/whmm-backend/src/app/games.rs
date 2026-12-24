@@ -54,6 +54,23 @@ pub fn vanilla_packs(id: &str) -> &'static [&'static str] {
     GAME_VANILLA_PACKS.iter().find(|(game, _)| *game == id).map_or(&[], |(_, packs)| packs)
 }
 
+/// `gameToGameName`.
+pub fn display_name(id: &str) -> &'static str {
+    match id {
+        "wh2" => "Warhammer 2",
+        "wh3" => "Warhammer 3",
+        "threeKingdoms" => "Three Kingdoms",
+        "attila" => "Attila",
+        "troy" => "Troy",
+        "pharaoh" => "Pharaoh",
+        "dynasties" => "Pharaoh Dynasties",
+        "rome2" => "Rome 2",
+        "shogun2" => "Shogun 2",
+        "thrones" => "Thrones of Britannia",
+        _ => "",
+    }
+}
+
 pub fn game(id: &str) -> Option<&'static GameInfo> {
     GAMES.iter().find(|game| game.id == id)
 }

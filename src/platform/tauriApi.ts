@@ -23,6 +23,7 @@ import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "
 import { hasParentSegment, normalizePackFilePath, normalizePackFilePathKey } from "../utility/packFilePathUtils";
 import { getPackedFileMimeType, getPackedFileViewerKind } from "../utility/packFileViewing";
 import { describeDBCloneSaveError } from "../utility/dbCloneSave";
+import { DEFAULT_DB_TABLE_ROOT, parseDBTablePath, UNUSED_DB_TABLE_ROOT } from "../utility/packFileHelpers";
 import { steamCollectionId } from "../utility/steamCollectionId";
 import steamCollectionScript from "../utility/steamCollectionScript";
 import type { SteamCollectionLookupResult } from "../backend/bindings";
@@ -234,7 +235,7 @@ export interface TauriAppCommands extends Pick<
   | "appWorkshopOptimizerStop"
   | "appWorkshopOptimizerCacheInfo"
   | "appWorkshopOptimizerReport"
-  | "appWorkshopOptimizerReportPath"
+  | "appOpenWorkshopOptimizerReport"
   | "appWorkshopOptimizerClearCache"
   | "appVisualCheckStart"
   | "appVisualCheckCancel"
@@ -773,10 +774,9 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     getWorkshopModStagingInfo: invoke("getWorkshopModStagingInfo", async (commands) =>
       await parseMember(() => commands.appGetWorkshopStagingInfo()) as Awaited<ReturnType<WhmmApi["getWorkshopModStagingInfo"]>>,
     ),
-    clearWorkshopModStaging: invoke("clearWorkshopModStaging", async (commands) => {
-      try { await commands.appClearWorkshopStaging(); return { success: true }; }
-      catch (error) { return { success: false, error: String(error) }; }
-    }),
+    clearWorkshopModStaging: invoke("clearWorkshopModStaging", async (commands) =>
+      await parseMember(() => commands.appClearWorkshopStaging()) as Awaited<ReturnType<WhmmApi["clearWorkshopModStaging"]>>,
+    ),
     cancelWorkshopModStaging: send("cancelWorkshopModStaging", (commands, runId?: string) =>
       commands.appCancelWorkshopStaging(JSON.stringify({ runId, senderId: "tauri-main" })),
     ),
@@ -832,14 +832,9 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       callback(placeholderIpcEvent, payload.state);
     }),
     onWorkshopModStagingProgress: (callback) => subscribeChannel("onWorkshopModStagingProgress", "workshopModStagingProgress", (payload) => callback(placeholderIpcEvent, payload as Parameters<Parameters<WhmmApi["onWorkshopModStagingProgress"]>[0]>[1])),
-    openWorkshopOptimizerReport: invoke("openWorkshopOptimizerReport", async (commands, modName: string) => {
-      try {
-        const path = await commands.appWorkshopOptimizerReportPath(modName);
-        if (!path) return { success: false, error: "The report file no longer exists." };
-        await commands.appOpenPath(path, false);
-        return { success: true };
-      } catch (error) { return { success: false, error: String(error) }; }
-    }),
+    openWorkshopOptimizerReport: invoke("openWorkshopOptimizerReport", async (commands, modName: string) =>
+      await parseMember(() => commands.appOpenWorkshopOptimizerReport(modName)) as Awaited<ReturnType<WhmmApi["openWorkshopOptimizerReport"]>>,
+    ),
     openVisualAssetCheckReport: invoke("openVisualAssetCheckReport", async (commands) => {
       try {
         const state = (await commands.appVisualCheckState()).state as { state: string; report?: { reportPath?: string } };
@@ -860,7 +855,10 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       try {
         const reportText = await commands.appVisualCheckReportText();
         if (!reportText) return { success: false, error: "The report file no longer exists." };
-        const result = await commands.appExportCompatReport(reportText, "visual-asset-check.txt");
+        // Offered under the report's own name, as Electron does.
+        const state = (await commands.appVisualCheckState()).state as { report?: { reportPath?: string } };
+        const fileName = state.report?.reportPath?.split(/[\\/]/).pop() || "visual-asset-check.txt";
+        const result = await commands.appExportCompatReport(reportText, fileName);
         return result;
       } catch (error) { return { success: false, error: String(error) }; }
     }),
@@ -946,38 +944,60 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
         return { success: true };
       } catch (error) { return { success: false, error: String(error) }; }
     }),
-    deletePackedFiles: invoke("deletePackedFiles", async (commands, path: string, filePaths: string[]) => {
+    deletePackedFiles: invoke("deletePackedFiles", async (commands, path: string, filePaths: string[]) => inStagingOrder(path, async () => {
       try {
-        await inStagingOrder(path, () => stageOperations(commands, path, filePaths.map((name) => ({ kind: "delete", name }))));
-        return { success: true, removedPaths: filePaths };
+        if (!path || !Array.isArray(filePaths)) return { success: false, error: "A pack and file path list are required" };
+        const names = [...new Set(filePaths.map(normalizePackFilePath).filter(Boolean))];
+        // The answer names what the pack and the staging call these files, so the tree drops the right entries.
+        const existing = await commands.appViewerPackFiles(path).catch(() => [] as string[]);
+        const staged = (await readStaging(commands, path)).upserts.map((file) => file.name);
+        const known = new Map([...staged, ...existing].map((name) => [normalizePackFilePathKey(name), name]));
+        const removedPaths = [...new Set(names.map(normalizePackFilePathKey))]
+          .map((key) => known.get(key))
+          .filter((name): name is string => name !== undefined);
+        await stageOperations(commands, path, names.map((name) => ({ kind: "delete", name })));
+        return { success: true, removedPaths };
       } catch (error) { return { success: false, error: String(error) }; }
-    }),
+    })),
     renamePackedFilesInPack: invoke("renamePackedFilesInPack", async (commands, path: string, entries: Parameters<WhmmApi["renamePackedFilesInPack"]>[1]) => inStagingOrder(path, async () => {
       try {
-        if (!entries.length) return { success: true, removedPaths: [] };
-        const sources = entries.map((entry) => normalizePackFilePath(entry.originalPath));
-        const destinations = entries.map((entry) => normalizePackFilePath(entry.newPath));
-        if (sources.some((value, i) => !value || !destinations[i] || hasParentSegment(destinations[i]))) {
-          return { success: false, error: "Invalid rename path" };
-        }
-        if (new Set(sources.map(normalizePackFilePathKey)).size !== sources.length) {
-          return { success: false, error: "A source file is listed more than once" };
-        }
-        if (new Set(destinations.map(normalizePackFilePathKey)).size !== destinations.length) {
-          return { success: false, error: "Multiple files would be written to the same destination" };
+        if (!path || !Array.isArray(entries) || entries.length === 0) {
+          return { success: false, error: "A pack and at least one rename entry are required" };
         }
         const existing = await commands.appViewerPackFiles(path);
         const staging = await readStaging(commands, path);
         const stagedFiles = staging.upserts;
         const deletedKeys = new Set(staging.deleted.map(normalizePackFilePathKey));
-        const visibleExisting = existing.filter((name) => !deletedKeys.has(normalizePackFilePathKey(name)));
-        const existingKeys = new Set([...visibleExisting, ...stagedFiles.map((file) => file.name)].map(normalizePackFilePathKey));
-        const sourceKeys = new Set(sources.map(normalizePackFilePathKey));
-        for (let i = 0; i < entries.length; i++) {
-          if (!existingKeys.has(normalizePackFilePathKey(sources[i]))) return { success: false, error: `Could not find "${sources[i]}" in the pack` };
-          const destKey = normalizePackFilePathKey(destinations[i]);
-          if (existingKeys.has(destKey) && !sourceKeys.has(destKey)) return { success: false, error: `The destination already exists: ${destinations[i]}` };
+        const packNames = new Map(existing
+          .filter((name) => !deletedKeys.has(normalizePackFilePathKey(name)))
+          .map((name) => [normalizePackFilePathKey(name), name]));
+        const stagedNames = new Map(stagedFiles.map((file) => [normalizePackFilePathKey(file.name), file.name]));
+        const sourceKeys = new Set<string>();
+        const destinationKeys = new Set<string>();
+        for (const entry of entries) {
+          const originalPath = normalizePackFilePath(entry.originalPath);
+          const newPath = normalizePackFilePath(entry.newPath);
+          const originalKey = normalizePackFilePathKey(originalPath);
+          const destinationKey = normalizePackFilePathKey(newPath);
+          if (!originalPath || !newPath || hasParentSegment(newPath)) {
+            return { success: false, error: `Invalid rename path: ${entry.originalPath} → ${entry.newPath}` };
+          }
+          if (sourceKeys.has(originalKey)) return { success: false, error: `The source file is listed more than once: ${originalPath}` };
+          if (destinationKeys.has(destinationKey)) return { success: false, error: `Multiple files would be written to ${newPath}` };
+          if (!stagedNames.has(originalKey) && !packNames.has(originalKey)) {
+            return { success: false, error: `Could not find "${originalPath}" in the pack` };
+          }
+          // A destination occupied by another selected source is allowed: that source is removed in the same operation.
+          if ((packNames.has(destinationKey) || stagedNames.has(destinationKey)) &&
+              !entries.some((candidate) => normalizePackFilePathKey(candidate.originalPath) === destinationKey)) {
+            return { success: false, error: `The destination already exists: ${newPath}` };
+          }
+          sourceKeys.add(originalKey);
+          destinationKeys.add(destinationKey);
         }
+        const storedName = (key: string) => stagedNames.get(key) ?? packNames.get(key) ?? key;
+        const sources = entries.map((entry) => storedName(normalizePackFilePathKey(entry.originalPath)));
+        const destinations = entries.map((entry) => normalizePackFilePath(entry.newPath));
         // The content is read from the staging (or the pack), so it is the current one whatever this page holds.
         const operationsForDestinations: Array<Record<string, unknown>> = [];
         const outputSnapshots: Array<Record<string, unknown>> = [];
@@ -1007,21 +1027,22 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
         const sourceName = normalizePackFilePath(filePath);
         const targetName = normalizePackFilePath(destinationFilePath || sourceName);
         if (!sourceName || !targetName || hasParentSegment(targetName)) return { success: false, error: "Invalid packed-file path" };
-        const dbMatch = /^(?:db|unusedtables)\\([^\\]+)\\/i.exec(sourceName);
-        if (dbMatch && !destinationFilePath) return { success: false, tableNameRequired: true, targetPackPath, filePath: sourceName, tableName: dbMatch[1] };
         const names = await commands.appViewerPackFiles(targetPackPath);
         const targetStaging = await readStaging(commands, targetPackPath);
         const targetDeletedKeys = new Set(targetStaging.deleted.map(normalizePackFilePathKey));
         const visibleNames = [...names, ...targetStaging.upserts.map((file) => file.name)]
           .filter((name) => !targetDeletedKeys.has(normalizePackFilePathKey(name)));
         const targetExists = visibleNames.some((name) => normalizePackFilePathKey(name) === normalizePackFilePathKey(targetName));
-        const destinationDbMatch = /^(?:db|unusedtables)\\([^\\]+)\\/i.exec(targetName);
-        if (dbMatch && destinationDbMatch && destinationFilePath && !overwriteExisting &&
-            visibleNames.some((name) => {
-              const match = /^(?:db|unusedtables)\\([^\\]+)\\/i.exec(name);
-              return match?.[1].toLowerCase() === destinationDbMatch[1].toLowerCase();
-            })) {
-          return { success: false, targetPackPath, filePath: targetName, error: `The destination already contains a table named "${destinationDbMatch[1]}"` };
+        const sourceTable = parseDBTablePath(sourceName);
+        if (sourceTable && !overwriteExisting &&
+            (sourceTable.dbFolder === DEFAULT_DB_TABLE_ROOT || sourceTable.dbFolder === UNUSED_DB_TABLE_ROOT)) {
+          // The table the copy would sit beside: the chosen destination's, else the source's own.
+          const tableName = destinationFilePath ? parseDBTablePath(targetName)?.dbName : sourceTable.dbName;
+          if (tableName && visibleNames.some((name) => parseDBTablePath(name)?.dbName.toLowerCase() === tableName.toLowerCase())) {
+            return destinationFilePath
+              ? { success: false, targetPackPath, filePath: targetName, error: `The destination already contains a table named "${tableName}"` }
+              : { success: false, tableNameRequired: true, targetPackPath, filePath: sourceName, tableName };
+          }
         }
         if (targetExists && !overwriteExisting) return { success: false, overwriteRequired: true, targetPackPath, filePath: targetName };
         const read = await commands.appViewerReadFile(sourcePackPath, sourceName, true, false) as { found?: boolean; bytesBase64?: string };
@@ -1055,8 +1076,10 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       (await commands.appViewerExportFiles(path, directory, JSON.stringify(files))) as Awaited<ReturnType<WhmmApi["exportPackedFilesToDirectory"]>>,
     ),
     planPackImportFromDisk: invoke("planPackImportFromDisk", async (commands, path: string, sources: Parameters<WhmmApi["planPackImportFromDisk"]>[1], targetFolder: string) => {
-      const unsaved = (await readStaging(commands, path)).upserts.map((file) => file.name);
-      return (await commands.appViewerImportPlan(path, JSON.stringify(sources), targetFolder, JSON.stringify(unsaved))) as Awaited<ReturnType<WhmmApi["planPackImportFromDisk"]>>;
+      try {
+        const unsaved = (await readStaging(commands, path)).upserts.map((file) => file.name);
+        return (await commands.appViewerImportPlan(path, JSON.stringify(sources), targetFolder, JSON.stringify(unsaved))) as Awaited<ReturnType<WhmmApi["planPackImportFromDisk"]>>;
+      } catch (error) { return { items: [], errors: [{ diskPath: "", message: String(error) }] }; }
     }),
     applyPackImportFromDisk: invoke("applyPackImportFromDisk", async (commands, path: string, items: Parameters<WhmmApi["applyPackImportFromDisk"]>[1]) => inStagingOrder(path, async () => {
       try {

@@ -105,7 +105,7 @@ const WEBVIEW_COMMANDS: &[&str] = &[
     "app_workshop_optimizer_stop",
     "app_workshop_optimizer_cache_info",
     "app_workshop_optimizer_report",
-    "app_workshop_optimizer_report_path",
+    "app_open_workshop_optimizer_report",
     "app_workshop_optimizer_clear_cache",
     "app_visual_check_start",
     "app_visual_check_cancel",

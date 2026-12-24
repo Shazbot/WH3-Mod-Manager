@@ -418,6 +418,101 @@ describe("tauri dialog, clipboard and shell members (T2a)", () => {
   });
 });
 
+describe("tauri members that answer as the Electron handlers do", () => {
+  const make = (overrides: Partial<TauriAppCommands> = {}) =>
+    createTauriApi({ subscribeBackendEvents: () => () => {}, commands: fakeCommands(overrides) }) as unknown as Record<
+      string,
+      (...args: unknown[]) => Promise<unknown>
+    >;
+  const stagingOf = (deleted: string[] = [], names: string[] = []) => ({
+    upserts: names.map((name) => ({ name, size: 1, revision: 1 })),
+    deleted,
+  });
+
+  it("hands the staging, cache and report answers of Rust over unchanged", async () => {
+    const info = { success: true, size: 5, hasContents: true };
+    const refused = { success: false, code: "GAME_RUNNING", error: "running" };
+    const missing = { success: false, error: "gone" };
+    const api = make({
+      appGetWorkshopStagingInfo: vi.fn(async () => info),
+      appClearWorkshopStaging: vi.fn(async () => refused),
+      appOpenWorkshopOptimizerReport: vi.fn(async () => missing),
+    });
+    await expect(api.getWorkshopModStagingInfo()).resolves.toEqual(info);
+    await expect(api.clearWorkshopModStaging()).resolves.toEqual(refused);
+    await expect(api.openWorkshopOptimizerReport("a.pack")).resolves.toEqual(missing);
+  });
+
+  it("reports the stored names of deleted files", async () => {
+    const appViewerPackStage = vi.fn(async () => stagingOf());
+    const api = make({
+      appViewerPackFiles: vi.fn(async () => ["Script\\A.lua"]),
+      appViewerPackStaging: vi.fn(async () => stagingOf([], ["text\\New.txt"])),
+      appViewerPackStage,
+    });
+    await expect(
+      api.deletePackedFiles("p.pack", ["script/a.lua", "SCRIPT\\a.lua", "text\\new.txt", "none.txt"]),
+    ).resolves.toEqual({ success: true, removedPaths: ["Script\\A.lua", "text\\New.txt"] });
+  });
+
+  it("validates a rename with the paths in the message", async () => {
+    const api = make({
+      appViewerPackFiles: vi.fn(async () => ["a.txt", "b.txt"]),
+      appViewerPackStaging: vi.fn(async () => stagingOf()),
+    });
+    await expect(api.renamePackedFilesInPack("p.pack", [])).resolves.toMatchObject({
+      success: false,
+      error: "A pack and at least one rename entry are required",
+    });
+    await expect(api.renamePackedFilesInPack("p.pack", [{ originalPath: "no.txt", newPath: "c.txt" }])).resolves.toEqual({
+      success: false,
+      error: 'Could not find "no.txt" in the pack',
+    });
+    await expect(api.renamePackedFilesInPack("p.pack", [{ originalPath: "a.txt", newPath: "b.txt" }])).resolves.toEqual({
+      success: false,
+      error: "The destination already exists: b.txt",
+    });
+  });
+
+  it("asks for a table name only when the target has that table and may not be overwritten", async () => {
+    const source = "db\\units_tables\\mine";
+    const appViewerPackFiles = vi.fn(async () => ["db\\units_tables\\theirs"]);
+    const api = make({
+      appViewerPackFiles,
+      appViewerPackStaging: vi.fn(async () => stagingOf()),
+      appViewerReadFile: vi.fn(async () => ({ found: true, bytesBase64: "" })),
+      appViewerPackStage: vi.fn(async () => stagingOf()),
+    });
+    await expect(api.copyPackedFileToPack("a.pack", source, "b.pack")).resolves.toMatchObject({
+      success: false,
+      tableNameRequired: true,
+      tableName: "units_tables",
+    });
+    await expect(api.copyPackedFileToPack("a.pack", source, "b.pack", true)).resolves.toMatchObject({ success: true });
+    appViewerPackFiles.mockResolvedValue([]);
+    await expect(api.copyPackedFileToPack("a.pack", source, "b.pack")).resolves.toMatchObject({ success: true });
+  });
+
+  it("offers the visual check report under its own name and fails an import plan softly", async () => {
+    const appExportCompatReport = vi.fn(async () => ({ success: true }));
+    const api = make({
+      appVisualCheckReportText: vi.fn(async () => "text"),
+      appVisualCheckState: vi.fn(async () => ({ state: { state: "done", report: { reportPath: "C:\\r\\mod.visual.txt" } } })),
+      appExportCompatReport,
+      appViewerPackStaging: vi.fn(async () => stagingOf()),
+      appViewerImportPlan: vi.fn(async () => {
+        throw "no pack";
+      }),
+    });
+    await api.saveVisualAssetCheckReport();
+    expect(appExportCompatReport).toHaveBeenCalledWith("text", "mod.visual.txt");
+    await expect(api.planPackImportFromDisk("p.pack", [], "")).resolves.toEqual({
+      items: [],
+      errors: [{ diskPath: "", message: "no pack" }],
+    });
+  });
+});
+
 describe("Tauri Workshop members", () => {
   it("sends the subscription, download and repair requests to the native Workshop commands", async () => {
     const calls = {
