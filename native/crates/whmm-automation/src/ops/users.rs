@@ -415,7 +415,7 @@ pub(super) fn users(context: &Context, request: &JsonObject) -> Result<Outcome> 
         // The metadata pass shares what was read, with its own completeness and diagnostics.
         let usage_diagnostics = std::mem::take(&mut session.diagnostics);
         let usage_state = std::mem::replace(&mut session.complete, true);
-        let detailed = visual_index(&mut session, Some(&matched))?;
+        let detailed = visual_index(&mut session, Some(&matched), None)?;
         let found_diagnostics = std::mem::replace(&mut session.diagnostics, usage_diagnostics);
         let found_complete = std::mem::replace(&mut session.complete, usage_state);
         missing_tables = detailed.missing_tables.clone();

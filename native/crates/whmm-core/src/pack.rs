@@ -6,7 +6,7 @@ use std::fmt;
 use std::fs::File;
 use std::io;
 
-use crate::compression::decompress_packed_payload;
+use crate::compression::{decompress_packed_payload, decompress_packed_payload_head, PayloadHead};
 
 pub const PFH_HEADER_SIZE: usize = 28;
 pub const PFH_FILENAME_HASH_MASK: i32 = 0x40;
@@ -166,8 +166,13 @@ pub enum ReadFailure {
 /// Fills a `length` byte buffer from `position`, looping over partial reads.
 pub fn read_full<R: ReadAt + ?Sized>(src: &R, length: usize, position: u64) -> Result<Vec<u8>, ReadFailure> {
     let mut out = vec![0u8; length];
+    fill(src, &mut out, position)?;
+    Ok(out)
+}
+
+fn fill<R: ReadAt + ?Sized>(src: &R, out: &mut [u8], position: u64) -> Result<(), ReadFailure> {
     let mut done = 0usize;
-    while done < length {
+    while done < out.len() {
         let count = loop {
             match src.read_at(&mut out[done..], position + done as u64) {
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
@@ -179,19 +184,23 @@ pub fn read_full<R: ReadAt + ?Sized>(src: &R, length: usize, position: u64) -> R
         }
         done += count;
     }
-    Ok(out)
+    Ok(())
 }
 
 /// `readExactly`: loops until `length` bytes or a zero-byte read (`short read at offset N`).
 fn read_exactly<R: ReadAt + ?Sized>(src: &R, length: u64, position: u64, label: &str) -> Result<Vec<u8>, PackError> {
     let len = usize::try_from(length).map_err(|_| PackError(format!("Invalid pack {label}: payload too large")))?;
-    read_full(src, len, position).map_err(|e| match e {
+    read_full(src, len, position).map_err(|e| exact_error(e, position, label))
+}
+
+fn exact_error(error: ReadFailure, position: u64, label: &str) -> PackError {
+    match error {
         ReadFailure::Io(message) => PackError(message),
         ReadFailure::Short { done } => PackError(format!(
             "Invalid pack {label}: short read at offset {}",
             position + done as u64
         )),
-    })
+    }
 }
 
 fn i32_at(b: &[u8], at: usize) -> i32 {
@@ -472,6 +481,12 @@ fn entry_at(index: &PackIndex, i: usize) -> Result<&PackEntry, PackError> {
 
 /// `PackReader::read_raw` over any handle on the file the index was read from.
 pub fn read_raw_from<R: ReadAt + ?Sized>(src: &R, index: &PackIndex, i: usize) -> Result<Vec<u8>, PackError> {
+    let entry = stored_entry(index, i)?;
+    read_exactly(src, u64::from(entry.file_size), entry.start_pos, &index.path)
+}
+
+/// An entry whose stored bytes lie inside the file.
+fn stored_entry(index: &PackIndex, i: usize) -> Result<&PackEntry, PackError> {
     let entry = entry_at(index, i)?;
     let end = entry.start_pos + u64::from(entry.file_size);
     if end > index.file_size {
@@ -480,7 +495,19 @@ pub fn read_raw_from<R: ReadAt + ?Sized>(src: &R, index: &PackIndex, i: usize) -
             entry.name, index.file_size
         )));
     }
-    read_exactly(src, u64::from(entry.file_size), entry.start_pos, &index.path)
+    Ok(entry)
+}
+
+/// [`read_raw_from`] into a buffer of the caller.
+fn read_raw_into<R: ReadAt + ?Sized>(
+    src: &R,
+    index: &PackIndex,
+    i: usize,
+    out: &mut Vec<u8>,
+) -> Result<(), PackError> {
+    let entry = stored_entry(index, i)?;
+    out.resize(entry.file_size as usize, 0);
+    fill(src, out, entry.start_pos).map_err(|e| exact_error(e, entry.start_pos, &index.path))
 }
 
 /// The first `max_bytes` stored bytes of an entry (`readRawPayloadPrefix`).
@@ -493,6 +520,34 @@ pub fn read_prefix_from<R: ReadAt + ?Sized>(
     let entry = entry_at(index, i)?;
     let length = u64::from(entry.file_size).min(max_bytes);
     read_exactly(src, length, entry.start_pos, &index.path)
+}
+
+thread_local! {
+    /// The stored bytes of the last compressed payload whose start was read, reused for the next.
+    static STORED: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The first `N` bytes of a compressed entry and its logical length, with the errors of [`read_payload_from`].
+pub fn read_payload_head_from<const N: usize, R: ReadAt + ?Sized>(
+    src: &R,
+    index: &PackIndex,
+    i: usize,
+    max_logical: u64,
+) -> Result<PayloadHead<N>, PackError> {
+    let entry = entry_at(index, i)?;
+    if u64::from(entry.file_size) > max_logical {
+        return Err(PackError(format!(
+            "Stored payload {} exceeds configured {max_logical} byte limit",
+            entry.name
+        )));
+    }
+    let max = usize::try_from(max_logical).unwrap_or(usize::MAX);
+    STORED.with_borrow_mut(|raw| {
+        read_raw_into(src, index, i, raw)?;
+        decompress_packed_payload_head(raw, max).map_err(|e| {
+            PackError(format!("Failed to decompress packed payload ({}): {}", entry.name, e.0))
+        })
+    })
 }
 
 /// `PackReader::read_payload` over any handle on the file the index was read from.

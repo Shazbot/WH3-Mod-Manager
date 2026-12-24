@@ -160,6 +160,8 @@ pub struct Builder<'b, 's, 'a> {
     pub edges: Vec<Edge>,
     pub roots: Vec<String>,
     pub diagnostics: Vec<Value>,
+    /// The rows of the row nodes by node id (`environment.rowById`).
+    rows: HashMap<String, RowRef>,
     queue: VecDeque<(Item, String, usize)>,
     processed: HashSet<String>,
     hit_limit: bool,
@@ -174,6 +176,7 @@ pub struct Graph {
     pub complete: bool,
     pub hit_limit: bool,
     pub coverage: Value,
+    pub rows: HashMap<String, RowRef>,
 }
 
 impl<'b, 's, 'a> Builder<'b, 's, 'a> {
@@ -188,6 +191,7 @@ impl<'b, 's, 'a> Builder<'b, 's, 'a> {
             edges: Vec::new(),
             roots: Vec::new(),
             diagnostics,
+            rows: HashMap::new(),
             queue: VecDeque::new(),
             processed: HashSet::new(),
             hit_limit: false,
@@ -757,6 +761,7 @@ impl<'b, 's, 'a> Builder<'b, 's, 'a> {
             nodes: self.nodes,
             edges: self.edges,
             diagnostics: self.diagnostics,
+            rows: self.rows,
             hit_limit: self.hit_limit,
             coverage,
         }

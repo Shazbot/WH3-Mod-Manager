@@ -1,4 +1,5 @@
 //! The operations that have been ported.
+mod diff;
 mod extract;
 mod localization;
 mod materials;
@@ -7,10 +8,12 @@ mod references;
 pub mod rigid;
 mod rigid_patch;
 mod search;
+mod subset;
 pub(crate) mod table;
 mod textures;
 mod units;
 mod users;
+mod validate;
 mod write;
 
 use whmm_core::json::{Json, JsonObject};
@@ -23,6 +26,66 @@ use crate::value::Value;
 pub struct Outcome {
     pub data: Value,
     pub diagnostics: Vec<Value>,
+}
+
+/// A map that keeps the order its keys were first added.
+pub(crate) struct Ordered<T> {
+    entries: Vec<(String, Option<T>)>,
+    index: std::collections::HashMap<String, usize>,
+}
+
+impl<T> Ordered<T> {
+    pub(crate) fn new() -> Self {
+        Self {
+            entries: Vec::new(),
+            index: Default::default(),
+        }
+    }
+    pub(crate) fn contains(&self, key: &str) -> bool {
+        self.index.contains_key(key)
+    }
+    pub(crate) fn get(&self, key: &str) -> Option<&T> {
+        self.entries.get(*self.index.get(key)?)?.1.as_ref()
+    }
+    pub(crate) fn entry(&mut self, key: &str, make: impl FnOnce() -> T) -> &mut T {
+        let at = match self.index.get(key) {
+            Some(&at) => at,
+            None => {
+                self.index.insert(key.to_string(), self.entries.len());
+                self.entries.push((key.to_string(), None));
+                self.entries.len() - 1
+            }
+        };
+        self.entries[at].1.get_or_insert_with(make)
+    }
+    pub(crate) fn remove(&mut self, key: &str) {
+        if let Some(at) = self.index.remove(key) {
+            self.entries[at].1 = None;
+        }
+    }
+    pub(crate) fn values(&self) -> impl Iterator<Item = &T> {
+        self.iter().map(|(_, value)| value)
+    }
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (&str, &T)> {
+        self.entries
+            .iter()
+            .filter_map(|(key, value)| value.as_ref().map(|value| (key.as_str(), value)))
+    }
+    pub(crate) fn is_empty(&self) -> bool {
+        self.index.is_empty()
+    }
+}
+
+impl<T> Ordered<T> {
+    pub(crate) fn get_mut(&mut self, key: &str) -> Option<&mut T> {
+        let at = *self.index.get(key)?;
+        self.entries[at].1.as_mut()
+    }
+    pub(crate) fn values_mut(&mut self) -> impl Iterator<Item = (&str, &mut T)> {
+        self.entries
+            .iter_mut()
+            .filter_map(|(key, value)| value.as_mut().map(|value| (key.as_str(), value)))
+    }
 }
 
 pub type Handler = fn(&Context, &JsonObject) -> Result<Outcome>;
@@ -40,6 +103,9 @@ pub fn handler(operation: &str) -> Option<Handler> {
         "pack_create" => write::create,
         "pack_write_files" => write::write_files,
         "pack_clone" => write::clone,
+        "pack_subset" => subset::subset,
+        "pack_validate" => validate::validate,
+        "pack_diff" => diff::diff,
         "pack_extract" => extract::extract,
         "pack_textures" => textures::textures,
         "pack_texture_inspect" => textures::inspect,

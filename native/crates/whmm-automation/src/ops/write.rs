@@ -76,7 +76,7 @@ fn diagnostic(code: &str, message: &str, path: &str) -> Value {
     object!("code" => code, "message" => message, "severity" => "warning", "path" => path)
 }
 
-fn is_xml(name: &str) -> bool {
+pub(super) fn is_xml(name: &str) -> bool {
     [
         ".xml",
         ".variantmeshdefinition",
@@ -90,6 +90,23 @@ fn is_xml(name: &str) -> bool {
 fn is_db_table_path(name: &str) -> bool {
     normalize_internal_pack_path(name)
         .is_ok_and(|path| parse_db_table_path(&path.to_lowercase()).is_some())
+}
+
+/// `XMLValidator.validate`'s result for a document that is not valid XML.
+pub(super) fn xml_error(bytes: &[u8]) -> Option<Value> {
+    let units = whmm_search::units::decode_packed_text(bytes);
+    let ValidateOutcome::Invalid(error) = validate(&units, false) else {
+        return None;
+    };
+    let mut details = object!(
+        "code" => error.code,
+        "msg" => Value::utf16(&error.msg),
+        "line" => error.line,
+    );
+    if let Some(column) = error.col {
+        details.set("col", column);
+    }
+    Some(object!("err" => details))
 }
 
 /// `parseChangedPayloads`: the written entries are read back and checked. The result is the warnings.
@@ -106,20 +123,11 @@ fn check_payloads(context: &Context, path: &str, changed: &[String]) -> Result<V
         let bytes = read_payload(context, &written, index)?;
         let lower = entry.name.to_lowercase();
         if is_xml(&lower) {
-            let units = whmm_search::units::decode_packed_text(&bytes);
-            if let ValidateOutcome::Invalid(error) = validate(&units, false) {
-                let mut details = object!(
-                    "code" => error.code,
-                    "msg" => Value::utf16(&error.msg),
-                    "line" => error.line,
-                );
-                if let Some(column) = error.col {
-                    details.set("col", column);
-                }
+            if let Some(details) = xml_error(&bytes) {
                 return Err(AutomationError::with(
                     Code::Validation,
                     format!("Invalid XML in {}", entry.name),
-                    object!("err" => details),
+                    details,
                 ));
             }
         }

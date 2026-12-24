@@ -3,6 +3,7 @@
 #![deny(unsafe_code)]
 
 mod args;
+mod checklist;
 mod inspect;
 mod progress;
 mod request;
@@ -197,6 +198,7 @@ fn run(arguments: &[String], cache: &mut CacheState, cancel: CancelToken) -> Res
     let invalid_pack = validating && outcome.data.get("valid") == Some(&Value::Bool(false));
     match format {
         "json" => out(&format!("{}\n", success(outcome).to_json())),
+        "checklist" => out(&checklist::format(&outcome.data)),
         _ => out(&format!(
             "{}\n",
             inspect::inspect(&outcome.data, std::io::stdout().is_terminal())

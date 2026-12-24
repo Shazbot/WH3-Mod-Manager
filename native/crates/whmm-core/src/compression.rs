@@ -1,5 +1,6 @@
 //! Port of `decompressPackedPayload` (src/packCore/compression.ts). The search order, offsets and cap
 //! semantics mirror the TypeScript implementation exactly; keep them in sync.
+use std::cell::RefCell;
 use std::fmt;
 use std::io::Read;
 
@@ -29,19 +30,79 @@ fn oversize_message(max: usize) -> String {
     format!("decompressed payload exceeds {max} bytes")
 }
 
-/// Reads at most `max + 1` bytes; more than `max` is an oversize error.
-fn read_capped(mut reader: impl Read, max: usize) -> Result<Vec<u8>, CodecError> {
-    let mut out = Vec::new();
-    let limit = (max as u64).saturating_add(1);
-    reader
-        .by_ref()
-        .take(limit)
-        .read_to_end(&mut out)
-        .map_err(|e| CodecError::Other(e.to_string()))?;
-    if out.len() > max {
-        return Err(CodecError::Oversize);
+/// Where a codec puts what it decodes: all of it, or only its start and its length.
+trait Output: Default {
+    /// Whether the thread keeps its zstd context afterwards. Only for scans of many payloads: the context holds a window
+    /// of up to several MiB, which the long-lived threads of the app should not hold on to.
+    const KEEP_CONTEXT: bool = false;
+    fn push(&mut self, bytes: &[u8]);
+    fn len(&self) -> usize;
+}
+
+impl Output for Vec<u8> {
+    fn push(&mut self, bytes: &[u8]) {
+        self.extend_from_slice(bytes);
     }
-    Ok(out)
+    fn len(&self) -> usize {
+        Vec::len(self)
+    }
+}
+
+/// The first bytes of a payload and how long all of it is.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct PayloadHead<const N: usize> {
+    pub head: Vec<u8>,
+    pub length: usize,
+}
+
+impl<const N: usize> Output for PayloadHead<N> {
+    const KEEP_CONTEXT: bool = true;
+    fn push(&mut self, bytes: &[u8]) {
+        let wanted = N.saturating_sub(self.head.len()).min(bytes.len());
+        self.head.extend_from_slice(&bytes[..wanted]);
+        self.length += bytes.len();
+    }
+    fn len(&self) -> usize {
+        self.length
+    }
+}
+
+/// What the codecs need besides their output, kept per thread. The zstd context holds the window of the last payload;
+/// reusing it saves allocating and faulting in that memory for every file (see [`Output::KEEP_CONTEXT`]).
+struct Scratch {
+    zstd: Option<zstd::stream::raw::Decoder<'static>>,
+    chunk: Vec<u8>,
+}
+
+thread_local! {
+    static SCRATCH: RefCell<Scratch> = const {
+        RefCell::new(Scratch { zstd: None, chunk: Vec::new() })
+    };
+}
+
+fn with_chunk<T>(run: impl FnOnce(&mut Scratch) -> T) -> T {
+    SCRATCH.with_borrow_mut(|scratch| {
+        scratch.chunk.resize(64 * 1024, 0);
+        run(scratch)
+    })
+}
+
+/// Reads at most `max` bytes; more is an oversize error.
+fn read_capped<O: Output>(mut reader: impl Read, max: usize) -> Result<O, CodecError> {
+    with_chunk(|scratch| {
+        let mut out = O::default();
+        loop {
+            match reader.read(&mut scratch.chunk) {
+                Ok(0) => return Ok(out),
+                Ok(read) => out.push(&scratch.chunk[..read]),
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(CodecError::Other(e.to_string())),
+            }
+            if out.len() > max {
+                return Err(CodecError::Oversize);
+            }
+        }
+    })
 }
 
 /// Node's zlib output chunk size. Its sync loop only stops at the end of a frame when the last output
@@ -51,65 +112,78 @@ const NODE_CHUNK: usize = 16 * 1024;
 /// Mirrors Node's `zstdDecompressSync`: decodes the first frame (plus following frames only in the
 /// chunk-boundary quirk above), ignores other trailing bytes, and returns whatever was produced when the
 /// input ends mid-frame (no error for truncation). Node rejects `maxOutputLength` below 1.
-fn zstd_decode(payload: &[u8], max: usize) -> Result<Vec<u8>, CodecError> {
+fn zstd_decode<O: Output>(payload: &[u8], max: usize) -> Result<O, CodecError> {
     use zstd::stream::raw::{Decoder, Operation};
     if max == 0 {
         return Err(CodecError::Other("maxOutputLength must be >= 1".to_string()));
     }
-    let mut decoder = Decoder::new().map_err(|e| CodecError::Other(e.to_string()))?;
-    let mut out: Vec<u8> = Vec::new();
-    let mut chunk = vec![0u8; 64 * 1024];
-    let mut pos = 0usize;
-    loop {
-        let status = decoder
-            .run_on_buffers(&payload[pos..], &mut chunk)
-            .map_err(|e| CodecError::Other(e.to_string()))?;
-        pos += status.bytes_read;
-        out.extend_from_slice(&chunk[..status.bytes_written]);
-        if out.len() > max {
-            return Err(CodecError::Oversize);
-        }
-        if status.remaining == 0 {
-            if out.is_empty() || out.len() % NODE_CHUNK != 0 || pos >= payload.len() {
+    with_chunk(|scratch| {
+        let other = |e: std::io::Error| CodecError::Other(e.to_string());
+        let mut fresh = None;
+        let slot = if O::KEEP_CONTEXT { &mut scratch.zstd } else { &mut fresh };
+        let decoder = match slot {
+            Some(decoder) => {
+                decoder.reinit().map_err(other)?;
+                decoder
+            }
+            empty => empty.insert(Decoder::new().map_err(other)?),
+        };
+        let chunk = &mut scratch.chunk;
+        let mut out = O::default();
+        let mut pos = 0usize;
+        loop {
+            let status = decoder
+                .run_on_buffers(&payload[pos..], chunk)
+                .map_err(other)?;
+            pos += status.bytes_read;
+            out.push(&chunk[..status.bytes_written]);
+            if out.len() > max {
+                return Err(CodecError::Oversize);
+            }
+            if status.remaining == 0 {
+                if out.len() == 0 || out.len() % NODE_CHUNK != 0 || pos >= payload.len() {
+                    return Ok(out);
+                }
+                decoder.reinit().map_err(other)?;
+            } else if status.bytes_read == 0 && status.bytes_written == 0 {
                 return Ok(out);
             }
-            decoder.reinit().map_err(|e| CodecError::Other(e.to_string()))?;
-        } else if status.bytes_read == 0 && status.bytes_written == 0 {
-            return Ok(out);
         }
-    }
+    })
 }
 
-fn lz4_decode(payload: &[u8], max: usize) -> Result<Vec<u8>, CodecError> {
+fn lz4_decode<O: Output>(payload: &[u8], max: usize) -> Result<O, CodecError> {
     read_capped(lz4_flex::frame::FrameDecoder::new(payload), max)
 }
 
-fn inflate(payload: &[u8], zlib_header: bool, max: usize) -> Result<Vec<u8>, CodecError> {
+fn inflate<O: Output>(payload: &[u8], zlib_header: bool, max: usize) -> Result<O, CodecError> {
     if max == 0 {
         return Err(CodecError::Other("maxOutputLength must be >= 1".to_string()));
     }
     let mut d = Decompress::new(zlib_header);
-    let mut out: Vec<u8> = Vec::new();
-    let mut chunk = vec![0u8; 64 * 1024];
-    loop {
-        let in_before = d.total_in();
-        let out_before = d.total_out();
-        let status = d
-            .decompress(&payload[in_before as usize..], &mut chunk, FlushDecompress::None)
-            .map_err(|e| CodecError::Other(e.to_string()))?;
-        let consumed = d.total_in() - in_before;
-        let produced = (d.total_out() - out_before) as usize;
-        out.extend_from_slice(&chunk[..produced]);
-        if out.len() > max {
-            return Err(CodecError::Oversize);
+    with_chunk(|scratch| {
+        let chunk = &mut scratch.chunk;
+        let mut out = O::default();
+        loop {
+            let in_before = d.total_in();
+            let out_before = d.total_out();
+            let status = d
+                .decompress(&payload[in_before as usize..], chunk, FlushDecompress::None)
+                .map_err(|e| CodecError::Other(e.to_string()))?;
+            let consumed = d.total_in() - in_before;
+            let produced = (d.total_out() - out_before) as usize;
+            out.push(&chunk[..produced]);
+            if out.len() > max {
+                return Err(CodecError::Oversize);
+            }
+            if status == Status::StreamEnd {
+                return Ok(out);
+            }
+            if consumed == 0 && produced == 0 {
+                return Err(CodecError::Other("unexpected end of file".to_string()));
+            }
         }
-        if status == Status::StreamEnd {
-            return Ok(out);
-        }
-        if consumed == 0 && produced == 0 {
-            return Err(CodecError::Other("unexpected end of file".to_string()));
-        }
-    }
+    })
 }
 
 fn msg(e: CodecError, max: usize) -> String {
@@ -122,6 +196,19 @@ fn msg(e: CodecError, max: usize) -> String {
 /// Decompresses a CA pack payload, trying zstd, LZ4 frame, magicless zstd, then raw/zlib inflate at
 /// several offsets. Output longer than `max_output` is an error; output equal to it is allowed.
 pub fn decompress_packed_payload(input: &[u8], max_output: usize) -> Result<Vec<u8>, DecompressError> {
+    decompress(input, max_output)
+}
+
+/// [`decompress_packed_payload`] for a caller that wants the first `N` bytes and the length: the whole payload is still
+/// decoded, so it fails on exactly the same inputs, but it is not kept.
+pub fn decompress_packed_payload_head<const N: usize>(
+    input: &[u8],
+    max_output: usize,
+) -> Result<PayloadHead<N>, DecompressError> {
+    decompress(input, max_output)
+}
+
+fn decompress<O: Output>(input: &[u8], max_output: usize) -> Result<O, DecompressError> {
     let len = input.len();
     let mut offsets: Vec<usize> = Vec::new();
     let mut zstd_offsets: Vec<usize> = Vec::new();
@@ -199,7 +286,7 @@ pub fn decompress_packed_payload(input: &[u8], max_output: usize) -> Result<Vec<
         if let Ok(v) = inflate(payload, false, max_output) {
             return Ok(v);
         }
-        match inflate(payload, true, max_output) {
+        match inflate::<O>(payload, true, max_output) {
             Ok(v) => return Ok(v),
             Err(e) => last_error = Some(msg(e, max_output)),
         }
@@ -246,6 +333,26 @@ mod tests {
             payload.extend(compress(kind, &data));
             let out = decompress_packed_payload(&payload, data.len()).unwrap();
             prop_assert_eq!(out, data);
+        }
+
+        /// The head of a payload fails on the same inputs as the whole of it, damaged ones included.
+        #[test]
+        fn head_agrees_with_the_whole(data in proptest::collection::vec(any::<u8>(), 1..4096), kind in 0u8..4,
+                                      damage in any::<proptest::sample::Index>(), cap in 0usize..8192) {
+            let mut payload = vec![0u8; 4];
+            payload.extend(compress(kind, &data));
+            let at = damage.index(payload.len());
+            payload[at] ^= 0x5a;
+            let whole = decompress_packed_payload(&payload, cap);
+            let head = decompress_packed_payload_head::<148>(&payload, cap);
+            match (whole, head) {
+                (Ok(whole), Ok(head)) => {
+                    prop_assert_eq!(head.length, whole.len());
+                    prop_assert_eq!(&head.head[..], &whole[..whole.len().min(148)]);
+                }
+                (Err(whole), Err(head)) => prop_assert_eq!(whole, head),
+                (whole, head) => prop_assert!(false, "{whole:?} and {head:?}"),
+            }
         }
 
         #[test]

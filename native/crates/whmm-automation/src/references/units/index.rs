@@ -2,6 +2,7 @@
 use std::collections::HashSet;
 
 use super::*;
+use crate::policy::pack_file_path_key;
 
 /// `UnitVisualRecord`: what the asset users of a unit report about it.
 pub struct UnitRecord {
@@ -15,6 +16,10 @@ pub struct UnitRecord {
     pub custom_battle_permissions: Value,
     pub campaign_rules: Value,
     pub character_art_candidates: Value,
+    /// The castes of the `main_units` rows among the unit's evidence, lower case; filled for an evidence sink.
+    pub castes: Vec<String>,
+    /// Where `loc_key` was found; `Undefined` when it was not.
+    pub loc_evidence: Value,
 }
 
 pub struct VisualIndex {
@@ -70,10 +75,14 @@ fn string_of(value: &Value, key: &str) -> String {
     value.get(key).map_or_else(String::new, js_text)
 }
 
+/// Given each unit with the row evidence of it and its visuals, which is too large to keep for every unit.
+pub type EvidenceSink<'f> = &'f mut dyn FnMut(&UnitRecord, &[Value]);
+
 /// `collectUnitVisualIndex`.
 pub fn visual_index(
     session: &mut Session,
     unit_keys: Option<&HashSet<String>>,
+    mut sink: Option<EvidenceSink>,
 ) -> Result<VisualIndex> {
     let resolved = resolve_records(session, None, unit_keys)?;
     let mut seen_missing: HashSet<String> = HashSet::new();
@@ -102,6 +111,8 @@ pub fn visual_index(
         }
     }
 
+    // A sink reads each unit's evidence as it passes; keeping it for every root as well would take gigabytes.
+    let slim = sink.is_some();
     let context = session.store.context;
     let total = resolved.items.len();
     let report = |completed: usize, message: String| {
@@ -170,9 +181,42 @@ pub fn visual_index(
             unscoped,
             factions: faction_list,
             custom_battle_permissions: permission_list.clone(),
-            campaign_rules: Value::Arr(flattened(&campaign)),
-            character_art_candidates: Value::Arr(flattened(&art)),
+            campaign_rules: match slim {
+                true => Value::Undefined,
+                false => Value::Arr(flattened(&campaign)),
+            },
+            character_art_candidates: match slim {
+                true => Value::Undefined,
+                false => Value::Arr(flattened(&art)),
+            },
+            castes: Vec::new(),
+            loc_evidence: item.get("locEvidence").cloned().unwrap_or(Value::Undefined),
         });
+
+        if let (Some(sink), Some(unit)) = (sink.as_mut(), units.last_mut()) {
+            let mut evidence = vec![
+                path_of(item, &["mainUnit"]),
+                path_of(item, &["landUnit"]),
+                factions,
+                &permission_list,
+            ];
+            evidence.extend(&campaign);
+            evidence.extend(&art);
+            evidence.push(path_of(item, &["visuals"]));
+            let evidence = flattened(&evidence);
+            unit.castes = evidence
+                .iter()
+                .filter(|record| {
+                    matches!(record.get("table"), Some(Value::Str(table))
+                        if pack_file_path_key(table).ends_with("main_units_tables"))
+                })
+                .filter_map(|record| match record.get("row")?.get("caste") {
+                    Some(Value::Str(caste)) if !caste.is_empty() => Some(caste.to_lowercase()),
+                    _ => None,
+                })
+                .collect();
+            sink(unit, &evidence);
+        }
 
         // The evidence every root of the unit starts with.
         let mut shared = vec![
@@ -183,7 +227,10 @@ pub fn visual_index(
         ];
         shared.extend(&campaign);
         shared.extend(&art);
-        let shared = flattened(&shared);
+        let shared = match slim {
+            true => Vec::new(),
+            false => flattened(&shared),
+        };
         let mut add = |kind: &'static str, reason: &str, visual: &Value| {
             let asset = match (visual.get("path"), visual.get("modelPath")) {
                 (Some(Value::Str(path)), _) => path,
@@ -204,15 +251,17 @@ pub fn visual_index(
             if !seen.insert(identity) {
                 return;
             }
-            let mut evidence = shared.clone();
-            evidence_from(path_of(visual, &["evidence"]), &mut evidence);
-            evidence_from(visual, &mut evidence);
             let mut root =
                 UnitRoot::discovered(asset.clone(), &unit_key, &land_unit_key, kind, reason);
-            root.localized_name = localized_name.clone();
             root.scope_source = scope_source;
             root.unscoped = unscoped;
-            root.evidence = Value::Arr(evidence);
+            if !slim {
+                let mut evidence = shared.clone();
+                evidence_from(path_of(visual, &["evidence"]), &mut evidence);
+                evidence_from(visual, &mut evidence);
+                root.localized_name = localized_name.clone();
+                root.evidence = Value::Arr(evidence);
+            }
             roots.push(root);
         };
         let visuals = path_of(item, &["visuals"]);

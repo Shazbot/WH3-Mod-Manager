@@ -122,6 +122,7 @@ impl Builder<'_, '_, '_> {
         let id = node.id.clone();
         self.add_node(node);
         if self.has(&id) {
+            self.rows.insert(id.clone(), row.clone());
             self.roots.push(id.clone());
             self.enqueue(Item::Db(row), &id, 0);
         }
@@ -150,6 +151,7 @@ impl Builder<'_, '_, '_> {
         }
         self.add_edge(source, &id, relationship, details, None, "found");
         if self.has(&id) {
+            self.rows.insert(id.clone(), target.clone());
             self.enqueue(Item::Db(target.clone()), &id, depth + 1);
         }
     }

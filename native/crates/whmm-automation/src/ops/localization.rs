@@ -25,6 +25,7 @@ pub(super) fn environment_inputs<'a>(request: &'a JsonObject) -> Inputs<'a> {
         game_data: super::optional_text(request, "gameDataPath"),
         with_vanilla: flag(request, "withVanilla"),
         visuals_only: false,
+        reuse: None,
     }
 }
 

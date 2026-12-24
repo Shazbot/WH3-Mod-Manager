@@ -38,7 +38,7 @@ fn optional<T: Into<Value>>(value: Option<T>) -> Value {
     value.map_or(Value::Null, Into::into)
 }
 
-fn complete(layout: &DdsLayout) -> Option<bool> {
+pub(super) fn complete(layout: &DdsLayout) -> Option<bool> {
     layout
         .expected_bytes
         .map(|expected| expected <= u128::from(layout.actual_bytes))
@@ -337,11 +337,8 @@ fn read_header(context: &Context, files: &FilePool, item: &Selected) -> Header {
         let header = files.prefix(item.pack, item.entry, HEADER_BYTES)?;
         return Ok((header, u64::from(entry.file_size)));
     }
-    let mut payload = files.payload(context, item.pack, item.entry)?;
-    let length = payload.len() as u64;
-    payload.truncate(HEADER_BYTES as usize);
-    payload.shrink_to_fit();
-    Ok((payload, length))
+    let start = files.payload_head::<{ HEADER_BYTES as usize }>(context, item.pack, item.entry)?;
+    Ok((start.head, start.length as u64))
 }
 
 #[derive(Default)]
@@ -379,6 +376,7 @@ pub(super) fn textures(context: &Context, request: &JsonObject) -> Result<Outcom
                     game_data,
                     with_vanilla: flag(request, "withVanilla"),
                     visuals_only: false,
+                    reuse: None,
                 },
             )
         })

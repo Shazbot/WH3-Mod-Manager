@@ -2,6 +2,7 @@
 //! the walk from a changed path back to the unit visual roots. Sources are read in parallel and taken in Node's order.
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use rayon::prelude::*;
 
@@ -249,8 +250,8 @@ impl Builder {
 }
 
 enum Read {
-    Model(std::result::Result<ModelMeta, ModelError>),
-    Xml(Result<Extraction>),
+    Model(std::result::Result<Arc<ModelMeta>, ModelError>),
+    Xml(Result<Arc<Extraction>>),
 }
 
 pub fn create(
@@ -356,8 +357,8 @@ pub fn create(
         let read: Vec<Read> = batch[..batch.len().min(left)]
             .par_iter()
             .map(|&(_, extension, source)| match extension {
-                "rigid_model_v2" => Read::Model(store.read_model(source)),
-                _ => Read::Xml(store.read_extraction(source)),
+                "rigid_model_v2" => Read::Model(store.scan_model(source)),
+                _ => Read::Xml(store.scan_extraction(source)),
             })
             .collect();
         let mut read = read.into_iter();

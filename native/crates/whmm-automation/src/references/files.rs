@@ -2,7 +2,8 @@
 use std::fs::File;
 use std::sync::{Arc, Mutex};
 
-use whmm_core::pack::{read_payload_from, read_prefix_from};
+use whmm_core::compression::PayloadHead;
+use whmm_core::pack::{read_payload_from, read_payload_head_from, read_prefix_from};
 
 use crate::context::Context;
 use crate::error::{fs_error, AutomationError, Code, Result};
@@ -45,6 +46,19 @@ impl FilePool {
         context.cancel.check()?;
         let file = self.open(pack.path())?;
         read_payload_from(&*file, pack.index(), entry, context.max_payload_bytes)
+            .map_err(|error| payload_error(error, &pack.index().entries[entry].name))
+    }
+
+    /// The start and the length of a compressed entry, failing as [`FilePool::payload`] does.
+    pub fn payload_head<const N: usize>(
+        &self,
+        context: &Context,
+        pack: &ClosedPack,
+        entry: usize,
+    ) -> Result<PayloadHead<N>> {
+        context.cancel.check()?;
+        let file = self.open(pack.path())?;
+        read_payload_head_from(&*file, pack.index(), entry, context.max_payload_bytes)
             .map_err(|error| payload_error(error, &pack.index().entries[entry].name))
     }
 

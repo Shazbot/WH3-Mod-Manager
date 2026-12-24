@@ -16,6 +16,7 @@ use super::xml::Extraction;
 use super::{Candidate, Environment, Provider};
 use crate::context::Context;
 use crate::error::{AutomationError, Code, Result};
+use crate::pack_access::ClosedPack;
 use crate::tables::{load_packed_table, table_rows, version_extra, VersionExtra};
 use crate::value::Value;
 
@@ -71,8 +72,17 @@ pub enum ModelError {
 
 type Slot<T, E> = Arc<OnceLock<std::result::Result<Arc<T>, E>>>;
 
+/// A file of an open pack: the pack's address and the entry. The pack outlives the caches that name it.
+type FileKey = (usize, u32);
+
 /// Values computed once per file, whichever thread asks first.
-struct Cache<T, E>(Mutex<HashMap<Candidate, Slot<T, E>>>);
+struct Cache<T, E>(Mutex<HashMap<FileKey, Slot<T, E>>>);
+
+impl<T, E> Default for Cache<T, E> {
+    fn default() -> Self {
+        Self(Default::default())
+    }
+}
 
 impl<T, E: Clone> Cache<T, E> {
     fn new() -> Self {
@@ -81,7 +91,7 @@ impl<T, E: Clone> Cache<T, E> {
 
     fn get(
         &self,
-        key: Candidate,
+        key: FileKey,
         load: impl FnOnce() -> std::result::Result<T, E>,
     ) -> std::result::Result<Arc<T>, E> {
         let slot = self
@@ -95,12 +105,34 @@ impl<T, E: Clone> Cache<T, E> {
     }
 }
 
-pub struct Store<'a> {
-    pub context: &'a Context,
-    pub env: Environment,
+struct Caches {
     tables: Cache<TableData, AutomationError>,
     xml: Cache<Extraction, AutomationError>,
     models: Cache<ModelMeta, ModelError>,
+}
+
+/// After a scan of the game the caches hold millions of allocations, and freeing them takes over a second: that happens
+/// on its own thread, so that a result, or a cancellation, is not held up by it.
+impl Drop for Caches {
+    fn drop(&mut self) {
+        let caches = (
+            std::mem::take(&mut self.tables),
+            std::mem::take(&mut self.xml),
+            std::mem::take(&mut self.models),
+        );
+        // Without a thread the caches are freed here, when the closure is dropped.
+        let _ = std::thread::Builder::new().spawn(move || drop(caches));
+    }
+}
+
+pub struct Store<'a> {
+    pub context: &'a Context,
+    pub env: Environment,
+    caches: Arc<Caches>,
+    /// Keep what the incoming-reference scan reads: another environment of the request scans the same packs.
+    pub retain_scans: bool,
+    /// The packs of every store sharing the caches, which keeps their addresses from being reused.
+    _shared: Vec<Arc<ClosedPack>>,
 }
 
 /// Errors that end a request instead of becoming a diagnostic about one file.
@@ -152,10 +184,38 @@ impl<'a> Store<'a> {
         Self {
             context,
             env,
-            tables: Cache::new(),
-            xml: Cache::new(),
-            models: Cache::new(),
+            caches: Arc::new(Caches {
+                tables: Cache::new(),
+                xml: Cache::new(),
+                models: Cache::new(),
+            }),
+            retain_scans: false,
+            _shared: Vec::new(),
         }
+    }
+
+    /// A store over another load order that shares what was decoded from the packs both have; `env` must have been
+    /// prepared with `reuse` set to the other store's environment.
+    pub fn sharing(env: Environment, other: &Store<'a>) -> Self {
+        let _shared = other
+            .env
+            .providers
+            .iter()
+            .map(|provider| provider.pack.clone())
+            .chain(other._shared.iter().cloned())
+            .collect();
+        Self {
+            context: other.context,
+            env,
+            caches: other.caches.clone(),
+            retain_scans: other.retain_scans,
+            _shared,
+        }
+    }
+
+    fn file_key(&self, candidate: Candidate) -> FileKey {
+        let pack = Arc::as_ptr(&self.provider(candidate).pack);
+        (pack as usize, candidate.entry)
     }
 
     pub fn provider(&self, candidate: Candidate) -> &Provider {
@@ -189,7 +249,9 @@ impl<'a> Store<'a> {
 
     /// `readAutomationReadonlyTable`.
     pub fn table(&self, candidate: Candidate) -> Result<Arc<TableData>> {
-        self.tables.get(candidate, || self.read_table(candidate))
+        self.caches
+            .tables
+            .get(self.file_key(candidate), || self.read_table(candidate))
     }
 
     /// The same without keeping it, for a caller that has its own use for the rows.
@@ -217,7 +279,9 @@ impl<'a> Store<'a> {
 
     /// The references of an XML-backed asset.
     pub fn extraction(&self, candidate: Candidate) -> Result<Arc<Extraction>> {
-        self.xml.get(candidate, || self.read_extraction(candidate))
+        self.caches
+            .xml
+            .get(self.file_key(candidate), || self.read_extraction(candidate))
     }
 
     /// The same without keeping it, for scans that would otherwise retain every file.
@@ -225,8 +289,29 @@ impl<'a> Store<'a> {
         Ok(super::xml::extract(&decode_text(&self.payload(candidate)?)))
     }
 
+    /// An extraction for a scan of every asset.
+    pub fn scan_extraction(&self, candidate: Candidate) -> Result<Arc<Extraction>> {
+        match self.retain_scans {
+            true => self.extraction(candidate),
+            false => self.read_extraction(candidate).map(Arc::new),
+        }
+    }
+
+    /// A model for a scan of every asset.
+    pub fn scan_model(
+        &self,
+        candidate: Candidate,
+    ) -> std::result::Result<Arc<ModelMeta>, ModelError> {
+        match self.retain_scans {
+            true => self.model(candidate),
+            false => self.read_model(candidate).map(Arc::new),
+        }
+    }
+
     pub fn model(&self, candidate: Candidate) -> std::result::Result<Arc<ModelMeta>, ModelError> {
-        self.models.get(candidate, || self.read_model(candidate))
+        self.caches
+            .models
+            .get(self.file_key(candidate), || self.read_model(candidate))
     }
 
     pub fn read_model(&self, candidate: Candidate) -> std::result::Result<ModelMeta, ModelError> {

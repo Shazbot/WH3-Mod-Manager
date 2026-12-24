@@ -22,11 +22,10 @@ fn done(mut data: Value, report_path: Option<String>) -> Result<Outcome> {
     })
 }
 
-pub(super) fn info(context: &Context, request: &JsonObject) -> Result<Outcome> {
-    let pack = open_pack(context, text(request, "packPath"))?;
-    let index = pack.index();
+/// `packMetadata`.
+pub(super) fn metadata(index: &whmm_core::pack::PackIndex) -> Value {
     let header = &index.header;
-    let data = object!(
+    object!(
         "path" => &index.path,
         "game" => index.game.id(),
         "header" => header.signature.iter().map(|b| (b & 0x7f) as char).collect::<String>(),
@@ -40,7 +39,13 @@ pub(super) fn info(context: &Context, request: &JsonObject) -> Result<Outcome> {
         "dataStart" => index.data_start,
         "fileSize" => index.file_size,
         "trailingBytes" => index.trailing_bytes.len(),
-    );
+    )
+}
+
+pub(super) fn info(context: &Context, request: &JsonObject) -> Result<Outcome> {
+    let pack = open_pack(context, text(request, "packPath"))?;
+    let index = pack.index();
+    let data = metadata(index);
     let report_path = report(context, request, std::slice::from_ref(&index.path), &data)?;
     done(data, report_path)
 }

@@ -15,6 +15,7 @@ pub mod visual_roots;
 pub mod xml;
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use rayon::prelude::*;
 
@@ -49,7 +50,7 @@ impl ProviderKind {
 
 /// A pack of the load order; a provider's position in [`Environment::providers`] is its priority.
 pub struct Provider {
-    pub pack: ClosedPack,
+    pub pack: Arc<ClosedPack>,
     pub kind: ProviderKind,
 }
 
@@ -125,6 +126,9 @@ pub struct Inputs<'a> {
     pub game_data: Option<&'a str>,
     pub with_vanilla: bool,
     pub visuals_only: bool,
+    /// Packs another environment of the request has opened are taken from it, so that what was decoded from them is
+    /// shared by stores made with [`store::Store::sharing`].
+    pub reuse: Option<&'a Environment>,
 }
 
 /// The manifest lists a `local_*.pack` per language and the game loads one of them. The Node tools load them all, so the
@@ -159,12 +163,27 @@ fn escapes(directory: &str, child: &str) -> bool {
     !std::path::Path::new(child).starts_with(directory)
 }
 
-fn open_all(context: &Context, paths: &[String]) -> Result<Vec<ClosedPack>> {
-    let opened: Vec<Result<ClosedPack>> = paths
+fn open_all(
+    context: &Context,
+    paths: &[String],
+    reuse: Option<&Environment>,
+) -> Result<Vec<Arc<ClosedPack>>> {
+    let known: HashMap<&str, &Arc<ClosedPack>> = reuse
+        .iter()
+        .flat_map(|environment| &environment.providers)
+        .map(|provider| (provider.pack.path(), &provider.pack))
+        .collect();
+    let opened: Vec<Result<Arc<ClosedPack>>> = paths
         .par_iter()
         .map(|path| {
             context.cancel.check()?;
-            Ok(open_pack(context, path)?.close())
+            if !known.is_empty() {
+                let canonical = context.policy.assert_read_path(path)?;
+                if let Some(pack) = known.get(canonical.as_str()) {
+                    return Ok((*pack).clone());
+                }
+            }
+            Ok(Arc::new(open_pack(context, path)?.close()))
         })
         .collect();
     let mut seen = HashSet::new();
@@ -228,8 +247,8 @@ pub fn prepare(context: &Context, inputs: &Inputs) -> Result<Environment> {
     }
 
     let mod_paths: Vec<String> = inputs.mod_packs.iter().map(|p| p.to_string()).collect();
-    let vanilla = open_all(context, &vanilla)?;
-    let mods = open_all(context, &mod_paths)?;
+    let vanilla = open_all(context, &vanilla, inputs.reuse)?;
+    let mods = open_all(context, &mod_paths, inputs.reuse)?;
 
     let providers: Vec<Provider> = vanilla
         .into_iter()
