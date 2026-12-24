@@ -4,6 +4,7 @@
 // intentional differences (pinned in their own tests at the end), where the golden takes the Rust value. Small
 // responses are stored whole, larger ones as their counts, warnings, skips and the sha256 of the results JSON; the
 // seeded fuzz stores one digest per seed. Changing the packs, the generator or the requests invalidates the golden.
+import { freezeRustWorld } from "../helpers/rustGoldenInputs";
 import * as crypto from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import * as os from "node:os";
@@ -23,7 +24,7 @@ import { getNativeBinding } from "../../src/native/loader";
 import { compress } from "../../src/native/zstd";
 import { writeRawPack } from "../../src/packCore";
 import type { GlobalSearchRequest, GlobalSearchResponse } from "../../src/globalSearch/types";
-import { flatten, installSchema, runRust, wire, writeWorldFile, type SearchWorld } from "../helpers/globalSearchNative";
+import { flatten, installSchema, runRust as runRustCommand, rustArgs, wire, writeWorldFile, type SearchWorld } from "../helpers/globalSearchNative";
 import {
   bool,
   dbTable,
@@ -47,6 +48,9 @@ import { buildIndexBytes, indexIdentity } from "../helpers/vanillaPackCacheFixtu
 const binding = getNativeBinding();
 const root = mkdtempSync(path.join(os.tmpdir(), "whmm-search-parity-"));
 afterAll(() => rmSync(root, { recursive: true, force: true }));
+// the vanilla caches spelled with ROOT in place of this run's folder
+let frozenDbCache: Uint8Array;
+let frozenLocCache: Uint8Array;
 
 export const definitions = {
   kinds_tables: [
@@ -281,6 +285,7 @@ beforeAll(async () => {
     cacheTable("unusedtables\\ignored_tables\\data__", [field("name", "StringU8")], [["needle in unusedtables"]]),
   ];
   const wdbcBytes = buildTs(tables, { ...identity, dbPackPath: path.join(data, "db.pack") });
+  frozenDbCache = buildTs(tables, { ...identity, dbPackPath: "ROOT/data/db.pack" });
   const locEntries: Array<[string, string, string?, number?]> = [
     ["needle_key_vanilla", "plain", `${vanillaA}\0text\\db\\a.loc`, 0],
     ["other_vanilla", "has Needle value", `${vanillaB}\0text\\db\\b.loc`, 1],
@@ -296,6 +301,14 @@ beforeAll(async () => {
     ]),
   ];
   const wlccBytes = buildVanillaLocCacheBytes(locEntries);
+  frozenLocCache = buildVanillaLocCacheBytes(
+    locEntries.map(([key, value, source, row]): [string, string, string?, number?] => [
+      key,
+      value,
+      source?.replace(vanillaA, "ROOT/data/vanilla_a.pack").replace(vanillaB, "ROOT/data/vanilla_b.pack"),
+      row,
+    ]),
+  );
   const wvpiBytes = buildIndexBytes(
     [
       {
@@ -365,8 +378,16 @@ const snapshot = (response: ReturnType<typeof wire>) => {
   return { ...rest, resultCount: results.length, resultsSha256: sha256(JSON.stringify(results)) };
 };
 
+// every request of a golden case or a pinned difference, for the Rust replay
+const frozenCalls: { label?: string; args: unknown }[] = [];
+const runRust: typeof runRustCommand = (searched, req, options = {}) => {
+  frozenCalls.push({ args: rustArgs(searched, req, options.extra) });
+  return runRustCommand(searched, req, options);
+};
+
 /** Compares the golden of one case. */
 const checkGolden = (label: string, value: unknown) => {
+  frozenCalls[frozenCalls.length - 1] = { ...frozenCalls[frozenCalls.length - 1], label };
   expect(golden[label], `no golden for ${label}`).toBeDefined();
   expect(JSON.parse(JSON.stringify(value)), label).toEqual(golden[label]);
   // key order is part of the wire form
@@ -1000,4 +1021,17 @@ describe.skipIf(!binding)("seeded fuzz: random packs and requests", () => {
       }
     },
   );
+});
+
+describe.skipIf(!binding)("the inputs of the Rust replay", () => {
+  it("are frozen as built here", async () => {
+    // the DB cache names this run's folder, and one pack is large
+    const alphaName = path.relative(root, alpha).replace(/\\/g, "/");
+    freezeRustWorld("globalSearch", root, [""], { calls: frozenCalls }, {
+      "vanilla-db-cache-wh3.bin": frozenDbCache,
+      "vanilla-loc-cache-wh3.bin": frozenLocCache,
+      [alphaName]: undefined,
+      [`${alphaName}.zst`]: await compress(readFileSync(alpha)),
+    });
+  });
 });

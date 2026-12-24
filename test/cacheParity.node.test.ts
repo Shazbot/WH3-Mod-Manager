@@ -1,4 +1,5 @@
 import * as fs from "node:fs/promises";
+import { freezeRustFiles } from "./helpers/rustGoldenInputs";
 import * as fsSync from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -54,6 +55,10 @@ afterEach(async () => {
 beforeEach(() => {
   verifyFixtureManifest(path.join(process.cwd(), "test/fixtures/cacheParity/manifest.json"));
 });
+
+// the TypeScript-written caches and how to read them, for the Rust replay
+const frozenFiles: Record<string, Uint8Array> = {};
+const frozenReads: Record<string, Record<string, unknown>> = {};
 
 const makeTemp = async () => {
   temporaryDirectory = await fs.mkdtemp(path.join(os.tmpdir(), "whmm-cache-parity-"));
@@ -116,6 +121,9 @@ describe("S9 cache reader parity fixtures", () => {
       searches: [{ query: "bin", maxResults: 50 }],
       matchings: [{ suffixes: [".bin"] }],
     };
+    // uncompressed: the Rust replay compresses it
+    frozenFiles["wvpi.raw"] = raw;
+    frozenReads.wvpi = { identity, probes };
     const ts = await dumpTsIndex(raw, probes, identity);
     expect(ts.status).toBe("ready");
     expect(ts.summary).toMatchObject({
@@ -351,6 +359,8 @@ describe("S9 cache reader parity fixtures", () => {
     );
     const file = path.join(root, "vanilla-db-cache-wh3.bin");
     await fs.writeFile(file, built.bytes);
+    frozenFiles["wdbc.bin"] = built.bytes;
+    frozenReads.wdbc = { identity, table: wdbcInput.tablePath };
     const ts = dumpTsDb(file, identity);
     expect(ts.status).toBe("ready");
     expect(ts.summary).toMatchObject({ game: "wh3", dbPackPath: "<TMP>\\db.pack" });
@@ -509,8 +519,10 @@ describe("S9 cache reader parity fixtures", () => {
     );
     const file = path.join(root, "vanilla-loc-cache-wh3-0123456789abcdef.bin");
     await fs.writeFile(file, bytes);
+    frozenFiles["wlcc.bin"] = bytes;
     const ts = dumpTsLoc(file);
     expect(ts.status).toBe("ready");
+    frozenReads.wlcc = { keys: Object.keys(ts.gets ?? {}) };
     assertOrRegenerateGolden(path.join(process.cwd(), "test/fixtures/cacheParity/wlcc/ordered-overrides/golden.json"), {
       override: ts.gets?.shared_key && "ok" in ts.gets.shared_key ? ts.gets.shared_key.ok : null,
       entries: ts.entries?.map((entry) => [entry.key, entry.rank, entry.sourceLabel, entry.rowIndex]),
@@ -561,5 +573,71 @@ describe("S9 cache reader parity fixtures", () => {
       tsOtherGamePackNames: otherGame,
       tsOtherPathPackNames: otherPath.map((file) => path.basename(file)),
     });
+  });
+
+  // Records every reader call and its answer (the tests above compare these readers with the TypeScript ones).
+  it.skipIf(!addonEnabled)("freezes the caches and the reader answers for the Rust replay", async () => {
+    const root = await makeTemp();
+    const calls: { command: string; args: Record<string, unknown>; answer?: unknown; error?: boolean }[] = [];
+    const methods = commands() as unknown as Record<string, (args: unknown) => Promise<unknown>>;
+    const record = async <T>(method: string, args: Record<string, unknown>) => {
+      const command = method.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+      const file = typeof args.path === "string" ? args.path : undefined;
+      const call = { command, args: file ? { ...args, path: path.basename(file) } : args };
+      try {
+        const answer = await methods[method](args);
+        calls.push({ ...call, answer });
+        return answer as T;
+      } catch {
+        calls.push({ ...call, error: true });
+        return undefined;
+      }
+    };
+    const put = async (name: string, bytes: Uint8Array) => {
+      const file = path.join(root, name);
+      await fs.writeFile(file, bytes);
+      return file;
+    };
+
+    const wvpi = frozenReads.wvpi as { identity: VanillaPackIndexIdentity; probes: IndexProbes };
+    const index = await put("wvpi.raw", await compress(Buffer.from(frozenFiles["wvpi.raw"]), 1));
+    await record("vanillaPackIndexOpen", { path: index, identity: wvpi.identity });
+    await record("vanillaPackIndexFind", { path: index, files: wvpi.probes.files });
+    for (const prefix of wvpi.probes.prefixes) {
+      await record("vanillaPackIndexFilesUnderPrefix", { path: index, prefix });
+      await record("vanillaPackIndexPacksUnderPrefix", { path: index, prefix });
+    }
+    for (const { prefix, offset, limit } of wvpi.probes.trees) {
+      await record("vanillaPackIndexTreeChildren", { path: index, prefix, offset, limit });
+      await record("vanillaPackIndexTreeChildrenAll", { path: index, prefix });
+    }
+    for (const search of wvpi.probes.searches) await record("vanillaPackIndexSearch", { path: index, ...search });
+    for (const matching of wvpi.probes.matchings)
+      await record("vanillaPackIndexFilesMatching", { path: index, ...matching });
+    await record("vanillaCacheClose", { path: index });
+    const stale = { ...wvpi.identity, manifestSize: wvpi.identity.manifestSize + 1 };
+    await record("vanillaPackIndexOpen", { path: index, identity: stale });
+    await record("vanillaCacheClose", { path: index });
+
+    const wdbc = frozenReads.wdbc as { identity: Record<string, unknown>; table: string };
+    const db = await put("wdbc.bin", frozenFiles["wdbc.bin"]);
+    await record("vanillaDbCacheOpen", { path: db, identity: wdbc.identity });
+    await record("vanillaDbCacheTablePaths", { path: db });
+    await record("vanillaDbCacheTableMeta", { path: db, table: wdbc.table });
+    for (const column of ["id", "name"])
+      for (const kind of ["strings", "numbers", "i64Strings"])
+        await record("vanillaDbCacheColumn", { path: db, table: wdbc.table, column, kind });
+    await record("vanillaDbCacheTypedRows", { path: db, table: wdbc.table });
+    await record("vanillaCacheClose", { path: db });
+    await record("vanillaDbCacheOpen", { path: db, identity: { ...wdbc.identity, schemaHash: "stale-schema" } });
+    await record("vanillaCacheClose", { path: db });
+
+    const loc = await put("wlcc.bin", frozenFiles["wlcc.bin"]);
+    await record("vanillaLocCacheOpen", { path: loc });
+    await record("vanillaLocCacheEntries", { path: loc, offset: 0, limit: 20000 });
+    await record("vanillaLocCacheGet", { path: loc, keys: (frozenReads.wlcc as { keys: string[] }).keys });
+    await record("vanillaCacheClose", { path: loc });
+
+    freezeRustFiles("cacheParity", frozenFiles, { calls }, root);
   });
 });

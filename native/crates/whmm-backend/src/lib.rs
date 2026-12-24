@@ -111,6 +111,18 @@ mod mixer_startpos_tests;
 #[cfg(test)]
 mod native_patch_parity_tests;
 #[cfg(test)]
+mod golden_support;
+#[cfg(test)]
+mod compat_golden_tests;
+#[cfg(test)]
+mod cache_parity_golden_tests;
+#[cfg(test)]
+mod campaign_save_golden_tests;
+#[cfg(test)]
+mod db_clone_golden_tests;
+#[cfg(test)]
+mod global_search_golden_tests;
+#[cfg(test)]
 mod parity_support;
 #[cfg(test)]
 mod save_serialisation_tests;

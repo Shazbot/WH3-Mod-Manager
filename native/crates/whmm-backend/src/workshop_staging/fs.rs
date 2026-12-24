@@ -789,6 +789,18 @@ mod tests {
         );
         let _ = fs::remove_dir_all(root);
     }
+    #[test]
+    fn a_pack_hard_linked_from_the_optimizer_cache_is_not_counted_in_staging() {
+        let root = temp();
+        let (cache, staging) = (root.join("cache"), root.join("staging"));
+        fs::create_dir_all(&cache).unwrap();
+        fs::create_dir_all(&staging).unwrap();
+        fs::write(cache.join("entry.pack"), vec![0; 1000]).unwrap();
+        fs::hard_link(cache.join("entry.pack"), staging.join("linked.pack")).unwrap();
+        fs::write(staging.join("plain.pack"), vec![0; 300]).unwrap();
+        assert_eq!(folder_file_size(&staging).unwrap(), 300);
+        let _ = fs::remove_dir_all(root);
+    }
     #[tokio::test]
     async fn cached_pack_uses_a_real_hard_link_when_supported() {
         let root = temp();

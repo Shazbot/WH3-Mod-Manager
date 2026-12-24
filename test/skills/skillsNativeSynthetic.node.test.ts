@@ -5,6 +5,8 @@
 // compared with the retired TypeScript build on the same packs (the differences are listed in docs/NATIVE.md S3b-1).
 // With WHMM_SYNTH_DUMP=<dir> the test writes the answers it got instead of comparing them (that is how the TypeScript
 // build was dumped).
+import { freezeRustWorld } from "../helpers/rustGoldenInputs";
+import { toSortedModArgs } from "../../src/featureModArgs";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -313,6 +315,10 @@ describe.skipIf(!available)("skills data on a synthetic world", () => {
       JSON.parse(JSON.stringify(value).split(JSON.stringify(ROOT).slice(1, -1)).join("<root>").replace(/\\\\/g, "/"));
 
     const results: Record<string, unknown> = {};
+    freezeRustWorld("skillsSaves", ROOT, ["game", "mods"], {
+      mods: toSortedModArgs([a, b, c]),
+      cases: skillsSaveCases,
+    });
     try {
       for (const { name, channel, data, prefix, model } of skillsSaveCases) {
         asWritable(loaded.appData).moddersPrefix = prefix ?? "";
@@ -358,6 +364,9 @@ describe.skipIf(!available)("skills data on a synthetic world", () => {
       bOnly: [b],
       plainOnly: [c],
     };
+    freezeRustWorld("skills", ROOT, ["game", "mods"], {
+      scenarios: Object.fromEntries(Object.entries(scenarios).map(([name, mods]) => [name, toSortedModArgs(mods)])),
+    });
     const results: Record<string, unknown> = {};
     for (const [name, mods] of Object.entries(scenarios)) {
       const userData = path.join(ROOT, `userdata-${name}`);

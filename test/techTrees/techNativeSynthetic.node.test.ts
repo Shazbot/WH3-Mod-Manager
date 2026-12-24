@@ -6,6 +6,8 @@
 // The written packs are hashed per file: the save results were identical to the TypeScript build's.
 // With WHMM_SYNTH_DUMP=<dir> the test writes the answers it got instead of comparing them (that is how the TypeScript
 // build was dumped; its trees still carry the catalogs, which the dump splits off).
+import { freezeRustWorld } from "../helpers/rustGoldenInputs";
+import { toSortedModArgs } from "../../src/featureModArgs";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import { createHash } from "node:crypto";
@@ -488,6 +490,10 @@ describe.skipIf(!available)("technology data on a synthetic world", () => {
 
     const results: Record<string, unknown> = {};
     try {
+      freezeRustWorld("techSaves", ROOT, ["game", "mods"], {
+        mods: toSortedModArgs([a, b]),
+        cases: techSaveCases.map((c) => ({ ...c, data: typeof c.data === "function" ? c.data(tree) : c.data })),
+      });
       for (const { name, channel, data, prefix, uniqueIndexBase } of techSaveCases) {
         asWritable(loaded.appData).moddersPrefix = prefix ?? "";
         await syncRustAppState(userData);
@@ -533,6 +539,8 @@ describe.skipIf(!available)("technology data on a synthetic world", () => {
       french: { mods: [a, b], language: "fr" },
       frenchEnglish: { mods: [a, b], language: "fr", english: true },
     };
+    // the payloads of `saves`, filled as it runs
+    const sent: { channel: string; data: unknown }[] = [];
     const results: Record<string, unknown> = {};
     for (const [name, scenario] of Object.entries(scenarios)) {
       const userData = path.join(ROOT, `userdata-${name}`);
@@ -547,7 +555,23 @@ describe.skipIf(!available)("technology data on a synthetic world", () => {
     for (const name of ["userdata-saves", "userdata-saves2"]) fs.mkdirSync(path.join(ROOT, name), { recursive: true });
     const savesLoaded = await loadFresh(path.join(ROOT, "userdata-saves"), world.dataFolder);
     try {
+      const call = savesLoaded.call;
+      savesLoaded.call = (channel, ...args) => {
+        const data = args[0] as { packDirectory?: string } | undefined;
+        if (channel.startsWith("saveTechnology") && !data?.packDirectory?.endsWith("missing"))
+          sent.push({ channel, data: JSON.parse(JSON.stringify(data)) });
+        return call(channel, ...args);
+      };
       results.saves = await saves(savesLoaded, [a, b], path.join(ROOT, "out"));
+      freezeRustWorld("tech", ROOT, ["game", "mods"], {
+        scenarios: Object.fromEntries(
+          Object.entries(scenarios).map(([name, s]) => [
+            name,
+            { mods: toSortedModArgs(s.mods), language: s.language ?? "en", english: !!s.english },
+          ]),
+        ),
+        saves: sent,
+      });
     } finally {
       delete env.WHMM_TEST_TECH_UNIQUE_INDEX;
     }

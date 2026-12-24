@@ -42,6 +42,8 @@ mod asset_tests;
 #[cfg(test)]
 mod feature_tests;
 #[cfg(test)]
+mod golden_tests;
+#[cfg(test)]
 mod uv_tests;
 #[cfg(test)]
 mod skills_tests;

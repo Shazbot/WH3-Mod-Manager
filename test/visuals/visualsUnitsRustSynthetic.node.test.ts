@@ -4,6 +4,8 @@
 // The expected lists are frozen in test/fixtures/visualsUnitsSyntheticGolden.json. They were produced by the retired
 // TypeScript build on the same packs and, when frozen, Rust gave the identical lists. With WHMM_SYNTH_DUMP=<dir> the
 // test writes the lists it got instead of comparing them (that is how the TypeScript build was dumped).
+import { freezeRustWorld } from "../helpers/rustGoldenInputs";
+import { toSortedModArgs } from "../../src/featureModArgs";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -235,6 +237,9 @@ describe.skipIf(!available)("getVisualsUnitsData on a synthetic world", () => {
       plainOnly: [d],
       aAndB: [b, a],
     };
+    freezeRustWorld("visualsUnits", ROOT, ["game", "mods"], {
+      scenarios: Object.fromEntries(Object.entries(scenarios).map(([name, mods]) => [name, toSortedModArgs(mods as never)])),
+    });
     const results: Record<string, Unit[]> = {};
     for (const [name, mods] of Object.entries(scenarios)) {
       const userData = path.join(ROOT, `userdata-${name}`);

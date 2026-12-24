@@ -5,6 +5,8 @@
 // prefixes, then the mods sorted and reversed). The URL parsing stays in Electron; here it is reproduced for the shapes
 // the app builds, and the two malformed `%` escapes are skipped. Read counts (rustOnly D-PREWARM-COALESCE) cannot be seen
 // through the addon: the Rust unit tests count them. Gated on the addon: with WHMM_NATIVE=off the test is skipped.
+import { toSortedModArgs } from "../../src/featureModArgs";
+import { freezeRustWorld } from "../helpers/rustGoldenInputs";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -186,6 +188,13 @@ describe.skipIf(!binding)("Rust Unit Viewer asset commands against the S18-0 gol
   };
 
   const CLEAN = [ASSET_MOD_FILES.a2, ASSET_MOD_FILES.a1, ASSET_MOD_FILES.b];
+  const assetMod = (name: string) => ({
+    path: world.assetMods[name],
+    name,
+    humanName: name.replace(/\.pack$/i, ""),
+    loadOrder: undefined,
+    lastChangedLocal: 0,
+  });
 
   beforeAll(async () => {
     if (!binding) return;
@@ -198,6 +207,16 @@ describe.skipIf(!binding)("Rust Unit Viewer asset commands against the S18-0 gol
       return versions[0];
     });
     golden = JSON.parse(fs.readFileSync(GOLDEN_PATH, "utf8"));
+    const worldRoot = path.join(ROOT, "world");
+    freezeRustWorld("unitViewerAssets", worldRoot, ["game", "mods", "mods-assets"], {
+      scenarios: {
+        clean: toSortedModArgs(CLEAN.map((name) => assetMod(name))),
+        damaged: toSortedModArgs([...CLEAN, ASSET_MOD_FILES.damaged].map((name) => assetMod(name))),
+      },
+      vanillaPackNames: world.vanillaPackNames,
+      protocol: PROTOCOL_CASES.map((c) => ({ id: c.id, url: c.url ? c.url("SID") : unitAssetUrl("SID", c.path ?? "") })),
+      prewarm: PREWARM_LIST,
+    });
     backend = createNativeBackend(
       () => undefined,
       () => undefined,

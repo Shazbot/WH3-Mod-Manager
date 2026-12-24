@@ -571,7 +571,7 @@ fn vanilla_pack_mods(game: &str, data_folder: &str) -> Vec<Json> {
 }
 
 /// The auto-start Lua texts of `src/helperPackData.ts`.
-fn auto_start_scripts() -> AutoStartScripts {
+pub(super) fn auto_start_scripts() -> AutoStartScripts {
     AutoStartScripts {
         custom_battle: include_str!("launch_prep/pj_auto_custom_battles.lua").to_owned(),
         new_campaign: include_str!("launch_prep/pj_auto_new_campaign.lua").to_owned(),

@@ -5,6 +5,8 @@
 // build on the same packs (the differences are listed in docs/NATIVE.md S3c).
 // With WHMM_SYNTH_DUMP=<dir> the test writes the answers it got instead of comparing them (that is how the TypeScript
 // build was dumped).
+import { freezeRustWorld } from "../helpers/rustGoldenInputs";
+import { toSortedModArgs } from "../../src/featureModArgs";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -218,6 +220,9 @@ describe.skipIf(!available)("unit viewer data on a synthetic world", () => {
       damagedOnly: { mods: [c] },
       plainOnly: { mods: [d] },
     };
+    freezeRustWorld("unitViewer", ROOT, ["game", "mods"], {
+      scenarios: Object.fromEntries(Object.entries(scenarios).map(([name, s]) => [name, toSortedModArgs(s.mods)])),
+    });
     const results: Record<string, unknown> = {};
     for (const [name, scenario] of Object.entries(scenarios)) {
       const userData = path.join(ROOT, `userdata-${name}`);

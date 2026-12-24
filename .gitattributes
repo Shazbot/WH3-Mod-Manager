@@ -19,3 +19,6 @@
 
 # Input bytes of the headless parity cases: their hashes are recorded.
 test/fixtures/headlessParity/corpus/** binary
+
+# Frozen inputs of the Rust golden replays (test/helpers/rustGoldenInputs.ts): byte for byte.
+test/fixtures/goldenInputs/** -text

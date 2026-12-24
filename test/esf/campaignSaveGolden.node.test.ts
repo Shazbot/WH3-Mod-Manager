@@ -4,6 +4,7 @@
 // test/fixtures/s22CampaignSaveGolden.json from the TypeScript path the Rust commands replaced (S22-2 removed that path
 // and its napi calls, so the goldens can no longer be regenerated); the `campaign_save_read` / `campaign_save_write`
 // commands must reproduce them byte for byte.
+import { freezeRustFiles } from "../helpers/rustGoldenInputs";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -218,6 +219,42 @@ describe("S22 campaign save goldens", () => {
           const cases = await campaignEditCases();
           expect(cases.map((c) => c.id).sort()).toEqual(Object.keys(golden!.edits).sort());
           for (const c of cases) expect(await record.write(driver, c.bytes, c.edits), c.id).toEqual(golden!.edits[c.id]);
+        });
+        it("freezes the inputs of the Rust replay as built here", async () => {
+          const files: Record<string, Uint8Array> = {};
+          const sets: string[] = [];
+          const packOf = async (resources: Record<string, string> | undefined) => {
+            if (!resources) return undefined;
+            const key = JSON.stringify(resources);
+            if (!sets.includes(key)) {
+              sets.push(key);
+              const folder = path.join(dir, `frozen-model-${sets.length}`);
+              await buildSlotTemplateModel(folder, resources);
+              files[`resources${sets.length}/db.pack`] = fs.readFileSync(path.join(folder, "db.pack"));
+            }
+            return `resources${sets.indexOf(key) + 1}/db.pack`;
+          };
+          const base64 = (bytes: Buffer) => bytes.toString("base64");
+          const reads = [];
+          for (const input of await readInputs())
+            reads.push({ id: input.id, bytes: base64(input.bytes), resources: await packOf(input.resources) });
+          const edits = (await campaignEditCases()).map((c) => ({
+            id: c.id,
+            bytes: base64(c.bytes),
+            edits: campaignEditsToJson(c.edits as never),
+          }));
+          const { MINI_CAMPAIGN_SCENARIOS } = await import("../helpers/campaignSaveFixture");
+          freezeRustFiles(
+            "campaignSave",
+            files,
+            {
+              reads,
+              edits,
+              plain: base64(buildMiniCampaignSave()),
+              combined: campaignEditsToJson(MINI_CAMPAIGN_SCENARIOS.find((s) => s.name === "combined")!.edits as never),
+            },
+            "no root",
+          );
         });
         it("failure texts", async () => {
           expect(await failureCases(driver)).toEqual(golden!.failures);

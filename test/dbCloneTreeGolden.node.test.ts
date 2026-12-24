@@ -12,6 +12,7 @@
  *
  * Lone surrogates are written as U+E000 (a lead) and U+E001 (a trail) in the world definitions.
  */
+import { freezeRustFiles } from "./helpers/rustGoldenInputs";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -722,6 +723,9 @@ describeNative("DB Clone tree adapters and commands against the TypeScript golde
       };
 
       const recorded: Record<string, { call: unknown; ts: Result }[]> = {};
+      // the packs, schema and raw command arguments of every world, for the Rust replay
+      const frozenFiles: Record<string, Uint8Array> = {};
+      const frozenCalls: { world: string; command: string; args: string }[] = [];
       for (const world of worlds) {
         worldTables = new Map(world.tables);
         // The adapters take the schema from the Rust capture, so each world has its own schema folder.
@@ -745,6 +749,24 @@ describeNative("DB Clone tree adapters and commands against the TypeScript golde
           dbPackName: "db.pack",
           vanillaPackIndex: null,
         };
+
+        const vanillaPack = path.join(dataFolder, "db.pack");
+        const spellings: Record<string, string> = {
+          [modPack]: `ROOT/${world.name}/${world.name}-mod.pack`,
+          [dataFolder]: `ROOT/${world.name}`,
+          [vanillaPack]: `ROOT/${world.name}/db.pack`,
+          [spelledPack]: `SPELLED/${world.name}/db.pack`,
+          [state.schemaPath]: `ROOT/${world.name}/schema_wh3.json.zst`,
+        };
+        frozenFiles[`${world.name}/${world.name}-mod.pack`] = await fs.readFile(modPack);
+        frozenFiles[`${world.name}/db.pack`] = await fs.readFile(vanillaPack);
+        frozenFiles[`${world.name}/schema_wh3.json.zst`] = await fs.readFile(state.schemaPath);
+        const freeze = (command: string, args: unknown) =>
+          frozenCalls.push({
+            world: world.name,
+            command,
+            args: JSON.stringify(args, (_key, item) => (typeof item === "string" ? (spellings[item] ?? item) : item)),
+          });
 
         const results: { call: unknown; ts: Result }[] = [];
         for (const call of world.calls) {
@@ -771,7 +793,7 @@ describeNative("DB Clone tree adapters and commands against the TypeScript golde
             );
             if (built) expectNestedShape(built);
             viaAdapter = built ? flatten(built) : null;
-            raw = (await commands.dbCloneTree({
+            const treeArgs = {
               ...context,
               packPath,
               dbName: call.db,
@@ -781,18 +803,22 @@ describeNative("DB Clone tree adapters and commands against the TypeScript golde
               existingRefs: (call.refs ?? []).map(cellRef),
               selectedNodes: (call.sel ?? []).map(cellRef),
               existingTree: (existing ?? []).map(toWire),
-            })) as Result;
+            };
+            freeze("db_clone_tree", treeArgs);
+            raw = (await commands.dbCloneTree(treeArgs)) as Result;
           } else {
             const selected = cellNode(call.selected);
             const found = await dbClone.buildDBIndirectReferences(modPack, selected, (call.refs ?? []).map(cellTuple));
             found.forEach(expectNestedShape);
             viaAdapter = found.map((item) => ({ ...flatten(item)[0], parent: null }));
-            raw = (await commands.dbCloneIndirectRefs({
+            const indirectArgs = {
               ...context,
               packPath: modPack,
               selectedNode: cellRef(call.selected),
               existingRefs: (call.refs ?? []).map(cellRef),
-            })) as Result;
+            };
+            freeze("db_clone_indirect_refs", indirectArgs);
+            raw = (await commands.dbCloneIndirectRefs(indirectArgs)) as Result;
           }
           results.push({ call: JSON.parse(JSON.stringify(call)), ts: viaAdapter });
           // The whole result, including order, names, key sets and absent flags, must agree.
@@ -807,6 +833,8 @@ describeNative("DB Clone tree adapters and commands against the TypeScript golde
           world.name,
         ).toBe(true);
       }
+
+      freezeRustFiles("dbCloneTree", frozenFiles, { calls: frozenCalls }, dir);
 
       // The golden holds the TypeScript results and must stay that way (see the header).
       expect(

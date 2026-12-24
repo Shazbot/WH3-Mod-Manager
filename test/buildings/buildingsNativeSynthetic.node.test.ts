@@ -6,6 +6,9 @@
 // TypeScript build on the same packs (the differences are listed in docs/NATIVE.md S3d-2).
 // With WHMM_SYNTH_DUMP=<dir> the test writes the answers it got instead of comparing them (that is how the TypeScript
 // build was dumped).
+import { freezeRustWorld } from "../helpers/rustGoldenInputs";
+import { toSortedModArgs } from "../../src/featureModArgs";
+import { toBuildingsPendingRows } from "../../src/featurePendingRows";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -322,6 +325,10 @@ describe.skipIf(!available)("buildings data on a synthetic world", () => {
       bOnly: { mods: [b] },
       translationOnly: { mods: [c] },
     };
+    freezeRustWorld("buildings", ROOT, ["game", "mods"], {
+      scenarios: Object.fromEntries(Object.entries(scenarios).map(([name, s]) => [name, toSortedModArgs(s.mods)])),
+      pending: Object.fromEntries(Object.entries(PENDING).map(([name, edits]) => [name, toBuildingsPendingRows(edits)])),
+    });
     const results: Record<string, unknown> = {};
     for (const [name, scenario] of Object.entries(scenarios)) {
       const userData = path.join(ROOT, `userdata-${name}`);

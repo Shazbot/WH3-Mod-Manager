@@ -12,6 +12,8 @@ mod tree;
 mod validator;
 
 #[cfg(test)]
+mod golden_tests;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod tree_tests;

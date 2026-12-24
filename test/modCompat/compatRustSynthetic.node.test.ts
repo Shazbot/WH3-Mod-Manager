@@ -3,6 +3,7 @@
 // The expected values are frozen in test/fixtures/compatNativeGolden.json (S1b-3b). They were produced by Rust and,
 // when frozen, were identical to the retired TypeScript `getCompatData` on the same packs (the three hand-made
 // scenarios and 200 seeded sets) apart from the intentional differences pinned in the last blocks.
+import { freezeRustFiles } from "../helpers/rustGoldenInputs";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -128,10 +129,26 @@ const writePack = async (name: string, entries: { name: string; buffer: Buffer }
 };
 
 /** Runs the Rust command on the packs, with `data.pack` standing in for the vanilla pack set. */
-const runRust = (mods: string[], vanilla: string[] = []) =>
-  writeSchema().then((schemaPath) =>
-    createHeadlessCommands().compatCheck({ modPackPaths: mods, vanillaPackPaths: vanilla, game: "wh3", schemaPath }),
-  );
+const runRust = (mods: string[], vanilla: string[] = [], label?: string) =>
+  writeSchema().then((schemaPath) => {
+    if (label) freeze(label, mods, vanilla, schemaPath);
+    return createHeadlessCommands().compatCheck({ modPackPaths: mods, vanillaPackPaths: vanilla, game: "wh3", schemaPath });
+  });
+
+// the packs of every golden run, for the Rust replay (a later test writes packs of the same names)
+const frozenFiles: Record<string, Uint8Array> = {};
+const frozenCalls: { label: string; mods: string[]; vanilla: string[] }[] = [];
+const freeze = (label: string, mods: string[], vanilla: string[], schema: string) => {
+  // a folder per pack: some sets have names that differ only in case
+  let index = 0;
+  const keep = (pack: string) => {
+    const name = `${label.replace(/ /g, "")}/${index++}/${path.basename(pack)}`;
+    frozenFiles[name] = readFileSync(pack);
+    return name;
+  };
+  frozenFiles["schema_wh3.json.zst"] = readFileSync(schema);
+  frozenCalls.push({ label, mods: mods.map(keep), vanilla: vanilla.map(keep) });
+};
 
 describe.skipIf(!binding)("Rust compat_check on synthetic packs", () => {
   it("reports collisions, analysis errors and missing file references", async () => {
@@ -184,7 +201,7 @@ describe.skipIf(!binding)("Rust compat_check on synthetic packs", () => {
       text("script\\campaign\\mod\\a.lua", "x = 1\ncore:add_listener( \"Same\" , 'ev', true, f, true)"),
     ]);
     const vanilla = await writePack("data.pack", [text("same.txt", "v"), text("models\\vanilla.rigid", "v")]);
-    const rustResult = await runRust([a, b], [vanilla]);
+    const rustResult = await runRust([a, b], [vanilla], "collisions");
     expectGolden(rustResult, golden.scenarios.collisions);
     // Every section but the table references (their own test below) holds something, so the golden is not vacuous.
     for (const section of COMPAT_SECTIONS.filter((name) => name !== "missingTableReferences"))
@@ -249,7 +266,7 @@ describe.skipIf(!binding)("Rust compat_check on synthetic packs", () => {
       ],
       "refs",
     );
-    const rustResult = await runRust([a, b], [vanilla]);
+    const rustResult = await runRust([a, b], [vanilla], "tableReferences");
     expectGolden(rustResult, golden.scenarios.tableReferences);
     const refs = rustResult.missingTableReferences as unknown as Record<string, { value: string }[]>;
     expect(Object.keys(refs)).toEqual(["a.pack", "b.pack"]);
@@ -383,7 +400,7 @@ describe.skipIf(!binding)("Rust compat_check on seeded random packs (20 frozen s
         if (random() < 0.3) entries.push(text("ui\\bad.xml", "<a><b></a>"));
         paths.push(await writePack(name, entries, `seed${seed}`));
       }
-      const rustResult = await runRust(paths, [await writeVanilla()]);
+      const rustResult = await runRust(paths, [await writeVanilla()], seed <= 20 ? `seed ${seed}` : undefined);
       const digest = digestCompat(rustResult);
       if (env.WHMM_SYNTHETIC_VERBOSE) process.stdout.write(`seed ${seed}: ${JSON.stringify(digest.counts)}\n`);
       // Only the first 20 seeds are frozen; a larger WHMM_SYNTHETIC_SEEDS only checks that the run succeeds.
@@ -406,7 +423,7 @@ describe.skipIf(!binding)("Rust compat_check, intentional differences from the r
       db("units_tables", [{ key: "café", cost: 2 }]),
       db("big_tables", [{ key: "9007199254740993", note: "m" }]),
     ]);
-    const rustResult = await runRust([a, b]);
+    const rustResult = await runRust([a, b], [], "lexical");
     const byTable = (r: PackCollisions, table: string) =>
       r.packTableCollisions.filter((c) => c.fileName.includes(table) && c.firstPackName === "lex_a.pack");
     // The retired legacy GUI parser decoded StringU8 as ascii (high bit dropped: C3 A9 -> "C)"); the exact codec keeps
@@ -437,7 +454,7 @@ describe.skipIf(!binding)("Rust compat_check, XML with Object.prototype names (S
       "proto_a.pack",
       Object.entries(files).map(([name, content]) => text(name, content)),
     );
-    const rustResult = await runRust([a]);
+    const rustResult = await runRust([a], [], "protoXml");
     const rust = rustResult as unknown as PackCollisions;
     expectGolden(rustResult, golden.scenarios.protoXml);
     const errorsOf = (r: PackCollisions) =>
@@ -469,6 +486,12 @@ describe.skipIf(!binding)("Rust compat_check, XML with Object.prototype names (S
     // fast-xml-parser itself (frozen when the reference was retired): TypeError (a fallback) for ui\\own.xml and
     // ui\\dup.xml and for the wsmodel sibling case (no values), no duplicate error for `__proto__`; only the
     // ordinary files gave a verdict, the same one Rust gives.
+  });
+});
+
+describe.skipIf(!binding)("the inputs of the Rust replay", () => {
+  it("are frozen as built here", () => {
+    freezeRustFiles("compat", frozenFiles, { calls: frozenCalls }, root);
   });
 });
 

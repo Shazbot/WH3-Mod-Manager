@@ -1478,3 +1478,54 @@ mod game {
         );
     }
 }
+
+/// Replay of `test/fixtures/s22LaunchOptionPackStartposGolden.json` (`launchOptionPackStartpos.node.test.ts`): the
+/// option pack with a Mixer startpos, an empty one and none.
+#[test]
+fn option_packs_with_a_mixer_startpos_are_the_golden_ones() {
+    use whmm_core::json::Json;
+    let golden = crate::golden_support::golden("s22LaunchOptionPackStartposGolden.json");
+    // (id, skip intro movies, script logging, auto new campaign, startpos length)
+    let cases: [(&str, bool, bool, bool, Option<u32>); 9] = [
+        ("startpos-only", false, false, false, Some(4096)),
+        ("startpos-tiny", false, false, false, Some(1)),
+        ("startpos-large", false, false, false, Some(300_000)),
+        ("empty-startpos-only", false, false, false, Some(0)),
+        ("none-only", false, false, false, None),
+        ("startpos-with-intro-and-logging", true, true, false, Some(4096)),
+        ("empty-startpos-with-intro", true, false, false, Some(0)),
+        ("none-with-intro", true, false, false, None),
+        ("startpos-with-auto-new-campaign", false, false, true, Some(100)),
+    ];
+    assert_eq!(crate::golden_support::keys(&golden), cases.map(|case| case.0));
+    let folder = std::env::temp_dir().join(format!("whmm-startpos-golden-{}", std::process::id()));
+    std::fs::create_dir_all(&folder).unwrap();
+    for (id, skip_intro_movies, script_logging, auto_start_new_campaign, length) in cases {
+        let startpos = length.map(|length| {
+            let file = folder.join(format!("{id}.esf"));
+            std::fs::write(&file, (0..length).map(|i| ((i * 31 + 7) & 255) as u8).collect::<Vec<u8>>()).unwrap();
+            file.to_string_lossy().into_owned()
+        });
+        let args = launch_packs::WriteOptionPackArgs {
+            path_units: Vec::new(),
+            game: "wh3".into(),
+            flags: launch_packs::OptionPackFlags { skip_intro_movies, script_logging, auto_start_custom_battle: false, auto_start_new_campaign },
+            auto_start_scripts: auto_start_new_campaign.then(crate::app::launch::prep::auto_start_scripts),
+            mixer_startpos_path: startpos,
+            lua_socket_loader: None,
+            units_as_generals_base64: None,
+        };
+        let target = folder.join(format!("{id}.pack"));
+        let result = launch_packs::write_pack(&target, PackGame::Wh3, &args).unwrap();
+        assert_eq!(result.notice, None, "{id}");
+        let written = std::fs::read(&target).ok();
+        assert_eq!(result.written, written.is_some(), "{id}");
+        let record = crate::golden_support::object([
+            ("written", Json::Bool(result.written)),
+            ("size", written.as_ref().map_or(Json::Null, |bytes| Json::Num(bytes.len() as f64))),
+            ("sha256", written.as_ref().map_or(Json::Null, |bytes| Json::Str(sha256_hex(bytes)))),
+        ]);
+        crate::golden_support::assert_equal(&record, golden.get(id).unwrap(), id);
+    }
+    let _ = std::fs::remove_dir_all(folder);
+}

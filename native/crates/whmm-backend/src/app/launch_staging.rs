@@ -1978,3 +1978,13 @@ pub(super) fn note_launch_started(launch: &mut Launch<'_>, game_path: &str) {
         launch.staging.cleanup_change = Some(Some(game_path.to_owned()));
     }
 }
+
+#[cfg(test)]
+mod summary_tests {
+    #[test]
+    fn saved_sizes_are_binary_megabytes_then_gigabytes() {
+        const MB: f64 = 1024.0 * 1024.0;
+        assert_eq!(super::format_saved_bytes(336.0 * MB), "336 MB");
+        assert_eq!(super::format_saved_bytes(1536.0 * MB), "1.5 GB");
+    }
+}

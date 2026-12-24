@@ -6,6 +6,7 @@
 // retired JS reference `computeXmlCheckJs` is gone). Inputs mentioning `hasOwnProperty` or assigning `__proto__`
 // differ from fast-xml-parser by design (S1b-3a): there the golden is the native value and the explicit test below
 // pins the answers.
+import { freezeRustFiles } from "../helpers/rustGoldenInputs";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -264,6 +265,17 @@ const hand: string[] = [
   "<a>\r\n</b>",
   "<a>\r</b>",
 ];
+
+/** The corpus as hex of its UTF-16 code units: it holds lone surrogates. */
+const units = (text: string) =>
+  Array.from({ length: text.length }, (_, i) => text.charCodeAt(i).toString(16).padStart(4, "0")).join("");
+
+describe("the inputs of the Rust replay", () => {
+  it("are frozen as built here", () => {
+    const samples = [vmdSample, wsSample, matSample, xmlSample];
+    freezeRustFiles("xmlCheck", {}, { hand: hand.map(units), samples: samples.map(units) }, "no root");
+  });
+});
 
 const mutateSeed = (seed: number) => {
   let s = seed >>> 0;
