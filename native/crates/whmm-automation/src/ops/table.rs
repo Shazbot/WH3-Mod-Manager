@@ -318,6 +318,27 @@ fn query_rows(
     Ok(found)
 }
 
+/// `queryTableRows` without a sort, for the `where` of a reference root: the indices of the matching rows. The filters
+/// are those of a validated request.
+pub(crate) fn filter_table_rows(
+    fields: &[DbField],
+    rows: &[Vec<Value>],
+    where_filters: &[Json],
+) -> Result<Vec<usize>> {
+    let filters: Vec<Filter> = where_filters
+        .iter()
+        .filter_map(|filter| match filter {
+            Json::Obj(filter) => Some(Filter {
+                field: text(filter, "field").to_string(),
+                op: text(filter, "op").to_string(),
+                value: filter.get("value").cloned().unwrap_or_default(),
+            }),
+            _ => None,
+        })
+        .collect();
+    query_rows(fields, rows, &filters, &[])
+}
+
 /// `readAutomationReadonlyTable`.
 fn load_readonly(context: &Context, pack: &Pack, index: usize) -> Result<LoadedTable> {
     let changed = "Pack changed since its index was read";

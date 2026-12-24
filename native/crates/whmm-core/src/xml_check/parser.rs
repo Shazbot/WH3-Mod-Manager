@@ -43,12 +43,47 @@ pub fn parse_tree(text: &str, is_array: &dyn Fn(&str) -> bool) -> Result<XmlValu
     Ok(compress(&p.nodes, 0, is_array))
 }
 
+/// A node of `XMLParser.parse` with `preserveOrder: true`: a text node or an element, in document order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OrderedNode {
+    Text(String),
+    Element { name: String, attrs: Vec<(String, String)>, children: Vec<OrderedNode> },
+}
+
+/// [`parse_tree`]'s options with `preserveOrder: true`: the children of the document. Unlike the plain tree, a
+/// processing instruction has an empty text child and so does an empty CDATA section. Nesting is bounded by the
+/// parser's maximum number of nested tags.
+pub fn parse_ordered(text: &str) -> Result<Vec<OrderedNode>, String> {
+    let units: Vec<u16> = text.encode_utf16().collect();
+    let mut p = Parser::new(Kind::Xml, true);
+    p.ordered = true;
+    p.parse_xml(&units).map_err(|t| t.0)?;
+    Ok(ordered_children(&mut p.nodes, 0))
+}
+
+fn ordered_children(nodes: &mut [TNode], id: usize) -> Vec<OrderedNode> {
+    let s = |units: &[u16]| String::from_utf16_lossy(units);
+    std::mem::take(&mut nodes[id].children)
+        .into_iter()
+        .map(|child| match child {
+            Child::Text(text) => OrderedNode::Text(s(&text)),
+            Child::Node(c) => OrderedNode::Element {
+                name: s(&nodes[c].tagname),
+                attrs: nodes[c].attrs.iter().map(|(n, v)| (s(n), s(v))).collect(),
+                children: ordered_children(nodes, c),
+            },
+        })
+        .collect()
+}
+
 type Node = TNode;
 
 struct Parser {
     kind: Kind,
     /// Tree mode: nodes keep children and attributes, text goes into the node, entities are not processed.
     tree: bool,
+    /// Tree mode for [`parse_ordered`].
+    ordered: bool,
     out: Vec<Vec<u16>>,
     doc_entities: Vec<DocEntity>,
     expansions: usize,
@@ -186,6 +221,7 @@ impl Parser {
         Parser {
             kind,
             tree,
+            ordered: false,
             out: Vec::new(),
             doc_entities: Vec::new(),
             expansions: 0,
@@ -398,7 +434,10 @@ impl Parser {
                 if tag.tag_name != tag.tag_exp {
                     self.build_attributes(&tag.tag_exp, &tag.tag_name)?;
                 }
-                self.add_child(cur, tag.tag_name.clone())?;
+                let id = self.add_child(cur, tag.tag_name.clone())?;
+                if self.ordered {
+                    self.nodes[id].children.push(Child::Text(Vec::new()));
+                }
                 i = tag.close_index + 1;
             } else if starts_with_at(d, "!--", i + 1) {
                 i = find_closing(d, "-->", i + 4, "Comment is not closed.")?;
@@ -412,6 +451,9 @@ impl Parser {
                 self.save_text(&mut text, cur)?;
                 let c = cur.ok_or_else(|| Throw::new(NO_TAGNAME))?;
                 let tag = self.nodes[c].tagname.clone();
+                if self.ordered && exp.is_empty() {
+                    self.nodes[c].children.push(Child::Text(Vec::new()));
+                }
                 self.parse_text_data(c, &exp, &tag, true, true)?;
                 i = close + 2;
             } else {

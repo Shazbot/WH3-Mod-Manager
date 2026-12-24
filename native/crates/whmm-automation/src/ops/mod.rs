@@ -1,11 +1,16 @@
 //! The operations that have been ported.
 mod extract;
+mod localization;
+mod materials;
 mod pack;
+mod references;
 pub mod rigid;
 mod rigid_patch;
 mod search;
-mod table;
+pub(crate) mod table;
 mod textures;
+mod units;
+mod users;
 mod write;
 
 use whmm_core::json::{Json, JsonObject};
@@ -40,8 +45,21 @@ pub fn handler(operation: &str) -> Option<Handler> {
         "pack_texture_inspect" => textures::inspect,
         "rigid_inspect" => rigid::inspect,
         "rigid_patch" => rigid_patch::patch,
+        "asset_resolve_references" => references::resolve,
+        "asset_find_references" => references::find,
+        "asset_users" => users::users,
+        "asset_materials" => materials::materials,
+        "localization_lookup" => localization::lookup,
+        "unit_resolve" => units::resolve,
         _ => return None,
     })
+}
+
+fn strings<'a>(request: &'a JsonObject, key: &str) -> Vec<&'a str> {
+    match request.get(key) {
+        Some(Json::Arr(items)) => items.iter().filter_map(Json::as_str).collect(),
+        _ => Vec::new(),
+    }
 }
 
 // A validated request has every field its schema requires or defaults, with the right type.

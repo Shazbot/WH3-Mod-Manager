@@ -17,7 +17,7 @@ fn optional<T: Into<Value>>(value: Option<T>) -> Value {
     value.map_or(Value::Null, Into::into)
 }
 
-fn texture_value(texture: &Texture) -> Value {
+pub(crate) fn texture_value(texture: &Texture) -> Value {
     object!(
         "typeId" => optional(texture.type_id),
         "typeName" => optional(texture.type_name),

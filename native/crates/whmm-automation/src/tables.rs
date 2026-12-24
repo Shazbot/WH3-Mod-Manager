@@ -40,6 +40,10 @@ pub struct FieldExtra {
     /// The colour group of one channel of an RGB value.
     #[serde(default)]
     pub is_part_of_colour: Option<f64>,
+    #[serde(default)]
+    pub is_filename: bool,
+    #[serde(default)]
+    pub filename_relative_path: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -47,6 +51,24 @@ struct ExtraVersion {
     version: i32,
     #[serde(default)]
     fields: Vec<FieldExtra>,
+    #[serde(default)]
+    localised_fields: Option<Vec<LocalisedField>>,
+    #[serde(default)]
+    localised_key_order: Option<Vec<i64>>,
+}
+
+#[derive(Deserialize)]
+struct LocalisedField {
+    name: String,
+}
+
+/// What references and localization need of one table version beyond what decoding it does.
+#[derive(Debug, Default)]
+pub struct VersionExtra {
+    pub fields: Vec<FieldExtra>,
+    /// The names of the columns whose text is in loc files.
+    pub localised_fields: Vec<String>,
+    pub localised_key_order: Vec<i64>,
 }
 
 #[derive(Deserialize)]
@@ -55,8 +77,7 @@ struct ExtraTop<'a> {
     definitions: HashMap<String, &'a RawValue>,
 }
 
-/// The extra data of the fields of one table version, in the order of its fields.
-pub fn field_extras(table: &str, version: i32) -> Vec<FieldExtra> {
+fn extra_versions(table: &str) -> Vec<ExtraVersion> {
     static TABLES: OnceLock<HashMap<String, &'static RawValue>> = OnceLock::new();
     let tables = TABLES.get_or_init(|| {
         serde_json::from_slice::<ExtraTop<'static>>(schema_json())
@@ -66,9 +87,39 @@ pub fn field_extras(table: &str, version: i32) -> Vec<FieldExtra> {
     tables
         .get(table)
         .and_then(|raw| serde_json::from_str::<Vec<ExtraVersion>>(raw.get()).ok())
-        .and_then(|versions| versions.into_iter().find(|v| v.version == version))
-        .map(|v| v.fields)
         .unwrap_or_default()
+}
+
+/// The extra data of the fields of one table version, in the order of its fields.
+pub fn field_extras(table: &str, version: i32) -> Vec<FieldExtra> {
+    version_extra(table, version).fields
+}
+
+/// The extra data of one table version.
+pub fn version_extra(table: &str, version: i32) -> VersionExtra {
+    extra_versions(table)
+        .into_iter()
+        .find(|v| v.version == version)
+        .map(|v| VersionExtra {
+            fields: v.fields,
+            localised_fields: v
+                .localised_fields
+                .unwrap_or_default()
+                .into_iter()
+                .map(|field| field.name)
+                .collect(),
+            localised_key_order: v.localised_key_order.unwrap_or_default(),
+        })
+        .unwrap_or_default()
+}
+
+/// The localised columns of every version of the table.
+pub fn localised_field_names(table: &str) -> Vec<String> {
+    extra_versions(table)
+        .into_iter()
+        .flat_map(|v| v.localised_fields.unwrap_or_default())
+        .map(|field| field.name)
+        .collect()
 }
 
 pub struct DbPath<'a> {

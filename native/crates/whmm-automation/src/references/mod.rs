@@ -1,8 +1,18 @@
-//! `prepareReferenceEnvironment` and `resolveReferenceAsset` of `references.ts`: the packs a request looks things up
+//! `references.ts` and what is built on it. This module is `prepareReferenceEnvironment` and `resolveReferenceAsset`: the
+//! packs a request looks things up
 //! in, in load order, with the entries they provide for each path. Packs are opened once; their indexes are shared
 //! between threads and their files are reopened as needed, at most [`files::MAX_OPEN_FILES`] at a time.
 
 pub mod files;
+pub mod graph;
+pub mod incoming;
+pub mod localization;
+pub mod materials;
+pub mod rows;
+pub mod store;
+pub mod units;
+pub mod visual_roots;
+pub mod xml;
 
 use std::collections::{HashMap, HashSet};
 
@@ -44,7 +54,7 @@ pub struct Provider {
 }
 
 /// One entry that provides a path: `providers[provider].pack.index().entries[entry]`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Candidate {
     pub provider: u32,
     pub entry: u32,
@@ -301,7 +311,7 @@ fn is_visual(key: &str) -> bool {
 }
 
 /// `toVariantMeshDefinitionPath`.
-fn variant_mesh_definition_path(value: &str) -> String {
+pub(crate) fn variant_mesh_definition_path(value: &str) -> String {
     let mut path = normalize_pack_file_path(value);
     if path.is_empty() {
         return path;

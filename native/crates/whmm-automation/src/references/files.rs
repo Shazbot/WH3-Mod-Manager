@@ -48,6 +48,33 @@ impl FilePool {
             .map_err(|error| payload_error(error, &pack.index().entries[entry].name))
     }
 
+    /// `length` bytes at `offset` of an entry as it is stored, which the caller has checked to lie within it.
+    pub fn range(
+        &self,
+        pack: &ClosedPack,
+        entry: usize,
+        offset: u64,
+        length: usize,
+    ) -> Result<Vec<u8>> {
+        let file = self.open(pack.path())?;
+        let start = pack.index().entries[entry].start_pos.saturating_add(offset);
+        let mut bytes = vec![0; length];
+        let mut done = 0;
+        while done < length {
+            let read =
+                whmm_core::pack::ReadAt::read_at(&*file, &mut bytes[done..], start + done as u64)
+                    .map_err(|e| fs_error(&e, "read", pack.path()))?;
+            if read == 0 {
+                return Err(AutomationError::new(
+                    Code::Validation,
+                    "Unexpected end of pack file",
+                ));
+            }
+            done += read;
+        }
+        Ok(bytes)
+    }
+
     /// `readAutomationPayloadPrefix`: the first bytes of an uncompressed entry.
     pub fn prefix(&self, pack: &ClosedPack, entry: usize, max_bytes: u64) -> Result<Vec<u8>> {
         let file = self.open(pack.path())?;

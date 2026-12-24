@@ -16,7 +16,7 @@ mod tests;
 #[cfg(test)]
 mod tree_tests;
 
-pub use parser::{collect, parse_tree, CollectOutcome};
+pub use parser::{collect, parse_ordered, parse_tree, CollectOutcome, OrderedNode};
 pub use tree::{XmlObject, XmlValue};
 pub use validator::{validate, ValidateOutcome, XmlError};
 
