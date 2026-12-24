@@ -1137,17 +1137,25 @@ pub fn deep_clone(ctx: &mut FlowContext, call: &mut NodeCall<'_, FlowData>) -> R
         push_table("deepclone_loc".to_string(), schema, Some(1), rows, Some("text\\db\\".to_string()), Some(".loc".to_string()));
     }
 
-    // Art: the bytes of every key-addressed file, grouped by the pack that holds it.
+    tables.extend(file_copy_entries(engine.ctx, engine.art.as_ref(), &result.file_copies, &first.source_name, &first.source_path));
+
+    Ok(selection(tables))
+}
+
+/// The bytes of every key-addressed file as raw entries, grouped by the pack that holds it (`buildFileCopyOutputs`).
+/// A file no pack holds, a pack that does not open and a file that does not read are left out.
+fn file_copy_entries(ctx: &mut FlowContext, art: Option<&Art>, file_copies: &[(String, String)], source_name: &str, source_path: &str) -> Vec<Arc<TableEntry>> {
+    let mut tables: Vec<Arc<TableEntry>> = Vec::new();
     let mut by_pack: Vec<(String, Vec<(String, String)>)> = Vec::new();
-    for (source, target) in &result.file_copies {
-        let Some(pack_path) = engine.art.as_ref().and_then(|art| art.index.get(source).map(|at| art.names[*at].1.clone())) else { continue };
+    for (source, target) in file_copies {
+        let Some(pack_path) = art.and_then(|art| art.index.get(source).map(|at| art.names[*at].1.clone())) else { continue };
         match by_pack.iter_mut().find(|(path, _)| *path == pack_path) {
             Some(slot) => slot.1.push((source.clone(), target.clone())),
             None => by_pack.push((pack_path, vec![(source.clone(), target.clone())])),
         }
     }
     for (pack_path, copies) in by_pack {
-        let Ok(index) = pack_index(engine.ctx, &pack_path) else { continue };
+        let Ok(index) = pack_index(ctx, &pack_path) else { continue };
         let mut bytes: HashMap<&str, Arc<Vec<u8>>> = HashMap::new();
         let mut unreadable = false;
         for (source, _) in &copies {
@@ -1173,12 +1181,11 @@ pub fn deep_clone(ctx: &mut FlowContext, call: &mut NodeCall<'_, FlowData>) -> R
         }
         for (source, target) in &copies {
             let Some(content) = bytes.get(source.as_str()) else { continue };
-            let entry = crate::nodes::packops::raw_entry(target, &first.source_name, &first.source_path, Arc::clone(content), None);
+            let entry = crate::nodes::packops::raw_entry(target, source_name, source_path, Arc::clone(content), None);
             tables.push(entry);
         }
     }
-
-    Ok(selection(tables))
+    tables
 }
 
 struct PlanResult {
@@ -1303,6 +1310,10 @@ fn run_plan(engine: &mut Engine, root_files: &[Arc<LoadedFile>], plan: &Plan) ->
     let _ = schema_of;
     Ok(PlanResult { tables: output, loc, file_copies: std::mem::take(&mut engine.file_copies) })
 }
+
+#[cfg(test)]
+#[path = "deepclone_tests.rs"]
+mod ported_tests;
 
 #[cfg(test)]
 mod tests {

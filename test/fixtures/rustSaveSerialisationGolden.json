@@ -1,0 +1,1337 @@
+[
+ {
+  "name": "ancillaries",
+  "files": [
+   {
+    "name": "db\\ancillaries_tables\\!!!me_ancillaries",
+    "version": 4,
+    "tableSchema": {
+     "version": 4,
+     "fields": [
+      {
+       "name": "key",
+       "field_type": "StringU8",
+       "default_value": "",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "subcategory",
+       "field_type": "OptionalStringU8",
+       "default_value": "",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "uniqueness_score",
+       "field_type": "I32",
+       "default_value": "0",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "transferrable",
+       "field_type": "Boolean",
+       "default_value": "true",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "legendary_item",
+       "field_type": "Boolean",
+       "default_value": "false",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      }
+     ]
+    },
+    "schemaFields": [
+     {
+      "name": "key",
+      "type": "StringU8",
+      "isKey": true,
+      "resolvedKeyValue": "my_anc_1",
+      "fields": [
+       {
+        "type": "Int16",
+        "val": 8
+       },
+       {
+        "type": "String",
+        "val": "my_anc_1"
+       }
+      ]
+     },
+     {
+      "name": "subcategory",
+      "type": "OptionalStringU8",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "Int8",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "uniqueness_score",
+      "type": "I32",
+      "isKey": false,
+      "resolvedKeyValue": "80",
+      "fields": [
+       {
+        "type": "I32",
+        "val": 80
+       }
+      ]
+     },
+     {
+      "name": "transferrable",
+      "type": "Boolean",
+      "isKey": false,
+      "resolvedKeyValue": "1",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 1
+       }
+      ]
+     },
+     {
+      "name": "legendary_item",
+      "type": "Boolean",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "key",
+      "type": "StringU8",
+      "isKey": true,
+      "resolvedKeyValue": "x",
+      "fields": [
+       {
+        "type": "Int16",
+        "val": 1
+       },
+       {
+        "type": "String",
+        "val": "x"
+       }
+      ]
+     },
+     {
+      "name": "subcategory",
+      "type": "OptionalStringU8",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "Int8",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "uniqueness_score",
+      "type": "I32",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "I32",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "transferrable",
+      "type": "Boolean",
+      "isKey": false,
+      "resolvedKeyValue": "1",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 1
+       }
+      ]
+     },
+     {
+      "name": "legendary_item",
+      "type": "Boolean",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 0
+       }
+      ]
+     }
+    ],
+    "bytes": "/P3+/wQAAAABAgAAAAgAbXlfYW5jXzEAUAAAAAEAAQB4AAAAAAABAA=="
+   }
+  ]
+ },
+ {
+  "name": "effects",
+  "files": [
+   {
+    "name": "db\\ancillary_to_effects_tables\\!!!me_ancillaries",
+    "version": 0,
+    "tableSchema": {
+     "version": 0,
+     "fields": [
+      {
+       "name": "ancillary",
+       "field_type": "StringU8",
+       "default_value": "",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "effect",
+       "field_type": "StringU8",
+       "default_value": "",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "value",
+       "field_type": "F32",
+       "default_value": "0",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      }
+     ]
+    },
+    "schemaFields": [
+     {
+      "name": "ancillary",
+      "type": "StringU8",
+      "isKey": true,
+      "resolvedKeyValue": "my_anc_1",
+      "fields": [
+       {
+        "type": "Int16",
+        "val": 8
+       },
+       {
+        "type": "String",
+        "val": "my_anc_1"
+       }
+      ]
+     },
+     {
+      "name": "effect",
+      "type": "StringU8",
+      "isKey": true,
+      "resolvedKeyValue": "wh_main_effect_character_stat_weapon_strength",
+      "fields": [
+       {
+        "type": "Int16",
+        "val": 45
+       },
+       {
+        "type": "String",
+        "val": "wh_main_effect_character_stat_weapon_strength"
+       }
+      ]
+     },
+     {
+      "name": "value",
+      "type": "F32",
+      "isKey": false,
+      "resolvedKeyValue": "12.5",
+      "fields": [
+       {
+        "type": "F32",
+        "val": 12.5
+       }
+      ]
+     }
+    ],
+    "bytes": "/P3+/wAAAAABAQAAAAgAbXlfYW5jXzEtAHdoX21haW5fZWZmZWN0X2NoYXJhY3Rlcl9zdGF0X3dlYXBvbl9zdHJlbmd0aAAASEE="
+   }
+  ]
+ },
+ {
+  "name": "buildings",
+  "files": [
+   {
+    "name": "db\\building_levels_tables\\!!!me_buildings",
+    "version": 3,
+    "tableSchema": {
+     "version": 3,
+     "fields": [
+      {
+       "name": "level_name",
+       "field_type": "StringU8",
+       "default_value": "",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "optional_set",
+       "field_type": "OptionalStringU8",
+       "default_value": "",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "optional_empty",
+       "field_type": "OptionalStringU8",
+       "default_value": "",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "level",
+       "field_type": "I32",
+       "default_value": "0",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "cost",
+       "field_type": "I64",
+       "default_value": "0",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "weight",
+       "field_type": "F32",
+       "default_value": "0",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "visible_in_ui",
+       "field_type": "Boolean",
+       "default_value": "true",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "disabled",
+       "field_type": "Boolean",
+       "default_value": "false",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      }
+     ]
+    },
+    "schemaFields": [
+     {
+      "name": "level_name",
+      "type": "StringU8",
+      "isKey": true,
+      "resolvedKeyValue": "my_building_1",
+      "fields": [
+       {
+        "type": "Int16",
+        "val": 13
+       },
+       {
+        "type": "String",
+        "val": "my_building_1"
+       }
+      ]
+     },
+     {
+      "name": "optional_set",
+      "type": "OptionalStringU8",
+      "isKey": false,
+      "resolvedKeyValue": "something",
+      "fields": [
+       {
+        "type": "Int8",
+        "val": 1
+       },
+       {
+        "type": "Int16",
+        "val": 9
+       },
+       {
+        "type": "String",
+        "val": "something"
+       }
+      ]
+     },
+     {
+      "name": "optional_empty",
+      "type": "OptionalStringU8",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "Int8",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "level",
+      "type": "I32",
+      "isKey": false,
+      "resolvedKeyValue": "3",
+      "fields": [
+       {
+        "type": "I32",
+        "val": 3
+       }
+      ]
+     },
+     {
+      "name": "cost",
+      "type": "I64",
+      "isKey": false,
+      "resolvedKeyValue": "1500",
+      "fields": [
+       {
+        "type": "I64",
+        "val": 1500
+       }
+      ]
+     },
+     {
+      "name": "weight",
+      "type": "F32",
+      "isKey": false,
+      "resolvedKeyValue": "2.5",
+      "fields": [
+       {
+        "type": "F32",
+        "val": 2.5
+       }
+      ]
+     },
+     {
+      "name": "visible_in_ui",
+      "type": "Boolean",
+      "isKey": false,
+      "resolvedKeyValue": "1",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 1
+       }
+      ]
+     },
+     {
+      "name": "disabled",
+      "type": "Boolean",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "level_name",
+      "type": "StringU8",
+      "isKey": true,
+      "resolvedKeyValue": "second",
+      "fields": [
+       {
+        "type": "Int16",
+        "val": 6
+       },
+       {
+        "type": "String",
+        "val": "second"
+       }
+      ]
+     },
+     {
+      "name": "optional_set",
+      "type": "OptionalStringU8",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "Int8",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "optional_empty",
+      "type": "OptionalStringU8",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "Int8",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "level",
+      "type": "I32",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "I32",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "cost",
+      "type": "I64",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "I64",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "weight",
+      "type": "F32",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "F32",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "visible_in_ui",
+      "type": "Boolean",
+      "isKey": false,
+      "resolvedKeyValue": "1",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 1
+       }
+      ]
+     },
+     {
+      "name": "disabled",
+      "type": "Boolean",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 0
+       }
+      ]
+     }
+    ],
+    "bytes": "/P3+/wMAAAABAgAAAA0AbXlfYnVpbGRpbmdfMQEJAHNvbWV0aGluZwADAAAA3AUAAAAAAAAAACBAAQAGAHNlY29uZAAAAAAAAAAAAAAAAAAAAAAAAAEA"
+   }
+  ]
+ },
+ {
+  "name": "non-ascii string cells",
+  "files": [
+   {
+    "name": "db\\building_levels_tables\\!!!me_buildings",
+    "version": 3,
+    "tableSchema": {
+     "version": 3,
+     "fields": [
+      {
+       "name": "level_name",
+       "field_type": "StringU8",
+       "default_value": "",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "optional_set",
+       "field_type": "OptionalStringU8",
+       "default_value": "",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "optional_empty",
+       "field_type": "OptionalStringU8",
+       "default_value": "",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "level",
+       "field_type": "I32",
+       "default_value": "0",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "cost",
+       "field_type": "I64",
+       "default_value": "0",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "weight",
+       "field_type": "F32",
+       "default_value": "0",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "visible_in_ui",
+       "field_type": "Boolean",
+       "default_value": "true",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "disabled",
+       "field_type": "Boolean",
+       "default_value": "false",
+       "is_key": false,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      }
+     ]
+    },
+    "schemaFields": [
+     {
+      "name": "level_name",
+      "type": "StringU8",
+      "isKey": true,
+      "resolvedKeyValue": "Éé日",
+      "fields": [
+       {
+        "type": "Int16",
+        "val": 7
+       },
+       {
+        "type": "String",
+        "val": "Éé日"
+       }
+      ]
+     },
+     {
+      "name": "optional_set",
+      "type": "OptionalStringU8",
+      "isKey": false,
+      "resolvedKeyValue": "café ünï 日本",
+      "fields": [
+       {
+        "type": "Int8",
+        "val": 1
+       },
+       {
+        "type": "Int16",
+        "val": 18
+       },
+       {
+        "type": "String",
+        "val": "café ünï 日本"
+       }
+      ]
+     },
+     {
+      "name": "optional_empty",
+      "type": "OptionalStringU8",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "Int8",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "level",
+      "type": "I32",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "I32",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "cost",
+      "type": "I64",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "I64",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "weight",
+      "type": "F32",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "F32",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "visible_in_ui",
+      "type": "Boolean",
+      "isKey": false,
+      "resolvedKeyValue": "1",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 1
+       }
+      ]
+     },
+     {
+      "name": "disabled",
+      "type": "Boolean",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "level_name",
+      "type": "StringU8",
+      "isKey": true,
+      "resolvedKeyValue": "Éé日",
+      "fields": [
+       {
+        "type": "Int16",
+        "val": 7
+       },
+       {
+        "type": "String",
+        "val": "Éé日"
+       }
+      ]
+     },
+     {
+      "name": "optional_set",
+      "type": "OptionalStringU8",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "Int8",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "optional_empty",
+      "type": "OptionalStringU8",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "Int8",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "level",
+      "type": "I32",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "I32",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "cost",
+      "type": "I64",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "I64",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "weight",
+      "type": "F32",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "F32",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "visible_in_ui",
+      "type": "Boolean",
+      "isKey": false,
+      "resolvedKeyValue": "1",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 1
+       }
+      ]
+     },
+     {
+      "name": "disabled",
+      "type": "Boolean",
+      "isKey": false,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 0
+       }
+      ]
+     }
+    ],
+    "bytes": "/P3+/wMAAAABAgAAAAcAw4nDqeaXpQESAGNhZsOpIMO8bsOvIOaXpeacrAAAAAAAAAAAAAAAAAAAAAAAAQAHAMOJw6nml6UAAAAAAAAAAAAAAAAAAAAAAAABAA=="
+   }
+  ]
+ },
+ {
+  "name": "one loc row",
+  "files": [
+   {
+    "name": "text\\db\\my_mod.loc",
+    "version": null,
+    "tableSchema": {
+     "version": 1,
+     "fields": [
+      {
+       "name": "key",
+       "field_type": "StringU16",
+       "default_value": "",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "text",
+       "field_type": "StringU16",
+       "default_value": "",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "tooltip",
+       "field_type": "Boolean",
+       "default_value": "false",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      }
+     ]
+    },
+    "schemaFields": [
+     {
+      "name": "key",
+      "type": "StringU16",
+      "isKey": true,
+      "resolvedKeyValue": "land_units_onscreen_name_pj_unit",
+      "fields": [
+       {
+        "type": "String",
+        "val": "land_units_onscreen_name_pj_unit"
+       }
+      ]
+     },
+     {
+      "name": "text",
+      "type": "StringU16",
+      "isKey": true,
+      "resolvedKeyValue": "My Unit",
+      "fields": [
+       {
+        "type": "String",
+        "val": "My Unit"
+       }
+      ]
+     },
+     {
+      "name": "tooltip",
+      "type": "Boolean",
+      "isKey": true,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 0
+       }
+      ]
+     }
+    ],
+    "bytes": "//5MT0MAAQAAAAEAAAAgAGwAYQBuAGQAXwB1AG4AaQB0AHMAXwBvAG4AcwBjAHIAZQBlAG4AXwBuAGEAbQBlAF8AcABqAF8AdQBuAGkAdAAHAE0AeQAgAFUAbgBpAHQAAA=="
+   }
+  ]
+ },
+ {
+  "name": "non-ascii loc text",
+  "files": [
+   {
+    "name": "text\\db\\my_mod.loc",
+    "version": null,
+    "tableSchema": {
+     "version": 1,
+     "fields": [
+      {
+       "name": "key",
+       "field_type": "StringU16",
+       "default_value": "",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "text",
+       "field_type": "StringU16",
+       "default_value": "",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "tooltip",
+       "field_type": "Boolean",
+       "default_value": "false",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      }
+     ]
+    },
+    "schemaFields": [
+     {
+      "name": "key",
+      "type": "StringU16",
+      "isKey": true,
+      "resolvedKeyValue": "k",
+      "fields": [
+       {
+        "type": "String",
+        "val": "k"
+       }
+      ]
+     },
+     {
+      "name": "text",
+      "type": "StringU16",
+      "isKey": true,
+      "resolvedKeyValue": "Épée des Ténèbres — 剣",
+      "fields": [
+       {
+        "type": "String",
+        "val": "Épée des Ténèbres — 剣"
+       }
+      ]
+     },
+     {
+      "name": "tooltip",
+      "type": "Boolean",
+      "isKey": true,
+      "resolvedKeyValue": "1",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 1
+       }
+      ]
+     }
+    ],
+    "bytes": "//5MT0MAAQAAAAEAAAABAGsAFQDJAHAA6QBlACAAZABlAHMAIABUAOkAbgDoAGIAcgBlAHMAIAAUICAAY1IB"
+   }
+  ]
+ },
+ {
+  "name": "several loc rows",
+  "files": [
+   {
+    "name": "text\\db\\my_mod.loc",
+    "version": null,
+    "tableSchema": {
+     "version": 1,
+     "fields": [
+      {
+       "name": "key",
+       "field_type": "StringU16",
+       "default_value": "",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "text",
+       "field_type": "StringU16",
+       "default_value": "",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "tooltip",
+       "field_type": "Boolean",
+       "default_value": "false",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      }
+     ]
+    },
+    "schemaFields": [
+     {
+      "name": "key",
+      "type": "StringU16",
+      "isKey": true,
+      "resolvedKeyValue": "a",
+      "fields": [
+       {
+        "type": "String",
+        "val": "a"
+       }
+      ]
+     },
+     {
+      "name": "text",
+      "type": "StringU16",
+      "isKey": true,
+      "resolvedKeyValue": "first",
+      "fields": [
+       {
+        "type": "String",
+        "val": "first"
+       }
+      ]
+     },
+     {
+      "name": "tooltip",
+      "type": "Boolean",
+      "isKey": true,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 0
+       }
+      ]
+     },
+     {
+      "name": "key",
+      "type": "StringU16",
+      "isKey": true,
+      "resolvedKeyValue": "b",
+      "fields": [
+       {
+        "type": "String",
+        "val": "b"
+       }
+      ]
+     },
+     {
+      "name": "text",
+      "type": "StringU16",
+      "isKey": true,
+      "resolvedKeyValue": "second",
+      "fields": [
+       {
+        "type": "String",
+        "val": "second"
+       }
+      ]
+     },
+     {
+      "name": "tooltip",
+      "type": "Boolean",
+      "isKey": true,
+      "resolvedKeyValue": "1",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 1
+       }
+      ]
+     },
+     {
+      "name": "key",
+      "type": "StringU16",
+      "isKey": true,
+      "resolvedKeyValue": "c",
+      "fields": [
+       {
+        "type": "String",
+        "val": "c"
+       }
+      ]
+     },
+     {
+      "name": "text",
+      "type": "StringU16",
+      "isKey": true,
+      "resolvedKeyValue": "",
+      "fields": [
+       {
+        "type": "String",
+        "val": ""
+       }
+      ]
+     },
+     {
+      "name": "tooltip",
+      "type": "Boolean",
+      "isKey": true,
+      "resolvedKeyValue": "0",
+      "fields": [
+       {
+        "type": "UInt8",
+        "val": 0
+       }
+      ]
+     }
+    ],
+    "bytes": "//5MT0MAAQAAAAMAAAABAGEABQBmAGkAcgBzAHQAAAEAYgAGAHMAZQBjAG8AbgBkAAEBAGMAAAAA"
+   }
+  ]
+ },
+ {
+  "name": "empty loc",
+  "files": [
+   {
+    "name": "text\\db\\my_mod.loc",
+    "version": null,
+    "tableSchema": {
+     "version": 1,
+     "fields": [
+      {
+       "name": "key",
+       "field_type": "StringU16",
+       "default_value": "",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "text",
+       "field_type": "StringU16",
+       "default_value": "",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      },
+      {
+       "name": "tooltip",
+       "field_type": "Boolean",
+       "default_value": "false",
+       "is_key": true,
+       "is_filename": false,
+       "is_reference": [],
+       "description": "",
+       "ca_order": 0,
+       "is_bitwise": 0,
+       "enum_values": {}
+      }
+     ]
+    },
+    "schemaFields": [],
+    "bytes": "//5MT0MAAQAAAAAAAAA="
+   }
+  ]
+ }
+]

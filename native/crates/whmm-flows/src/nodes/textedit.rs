@@ -718,4 +718,242 @@ mod tests {
         assert_eq!(lua_function_name(&units("function  a.b:c")).as_deref(), Some("a.b:c"));
         assert_eq!(lua_function_name(&units("function a b")), None);
     }
+
+    // The cases of `test/nodeGraph/textFileEdits.node.test.ts` and `editTextFileVanillaTarget.node.test.ts`.
+
+    /// The test rule of the TypeScript suite (`id` r1, a name target `x.xml`, XML replace) with `fields` over it.
+    fn case_rule(fields: serde_json::Value) -> Rule {
+        let mut value = serde_json::json!({ "id": "r1", "targetMatch": "name", "target": "x.xml", "mode": "xml", "selector": "-", "operation": "replace" });
+        value.as_object_mut().unwrap().extend(fields.as_object().unwrap().clone());
+        rule(&value.to_string())
+    }
+
+    struct Applied {
+        text: String,
+        counts: HashMap<String, usize>,
+        skipped: Vec<String>,
+        errors: Vec<String>,
+    }
+
+    fn apply(path: &str, text: &str, rules: &[Rule], formatter: &str) -> Applied {
+        let refs: Vec<&Rule> = rules.iter().collect();
+        let result = apply_edits(path, &units(text), &refs, formatter).unwrap();
+        Applied { text: text_of(&result.text), counts: result.counts, skipped: result.skipped, errors: result.errors }
+    }
+
+    const MESH: &str = "<VARIANT_MESH>\n  <SLOT name=\"body\"   attach_point=\"root\">\n    <MESH model='emp_body.rigid_model_v2' />\n  </SLOT>\n  <SLOT name=\"head\">\n    <MESH model=\"emp_head.rigid_model_v2\"/>\n  </SLOT>\n</VARIANT_MESH>";
+
+    fn edit_mesh(fields: serde_json::Value) -> Applied {
+        apply("x.xml", MESH, &[case_rule(fields)], "none")
+    }
+
+    #[test]
+    fn targets_match_by_path_name_regex_and_input() {
+        const PATH: &str = "variantmeshes\\variantmeshdefinitions\\emp_spearmen.variantmeshdefinition";
+        let matches = |path: &str, kind: &str, target: &str| {
+            matches_target(path, &case_rule(serde_json::json!({ "targetMatch": kind, "target": target })))
+        };
+        assert!(matches(PATH, "path", PATH));
+        assert!(!matches(PATH, "path", "emp_spearmen.variantmeshdefinition"));
+        assert!(matches(PATH, "path", "variantmeshes/variantmeshdefinitions/emp_spearmen.variantmeshdefinition"));
+        assert!(matches(PATH, "name", "emp_spearmen.variantmeshdefinition"));
+        assert!(matches("somewhere\\else\\emp_spearmen.variantmeshdefinition", "name", "emp_spearmen.variantmeshdefinition"));
+        assert!(!matches("a\\emp_spearmen_other.variantmeshdefinition", "name", "emp_spearmen.variantmeshdefinition"));
+        assert!(matches(PATH, "regex", "emp_.*\\.variantmeshdefinition$"));
+        assert!(!matches(PATH, "regex", "^script\\\\"));
+        assert!(matches(PATH, "name", "EMP_SPEARMEN.VARIANTMESHDEFINITION"));
+        assert!(!matches(PATH, "name", "  "));
+        assert!(!matches(PATH, "regex", "[unclosed"));
+        // An input target needs no `target` at all (an empty string fails the rule filter only for other kinds).
+        assert!(matches(PATH, "input", ""));
+        // Name matching compares the last segment only, so a path typed there never matches.
+        const UI: &str = "ui\\campaign ui\\objectives.twui.xml";
+        assert!(!matches(UI, "name", UI));
+        assert!(matches(UI, "name", "objectives.twui.xml"));
+    }
+
+    #[test]
+    fn xml_rules_edit_elements_and_keep_the_rest_of_the_file() {
+        use serde_json::json;
+        let result = edit_mesh(json!({ "selector": "SLOT[name=\"head\"] MESH", "operation": "setAttribute", "attributeName": "model", "value": "new.rigid_model_v2" }));
+        assert!(result.text.contains("<MESH model=\"new.rigid_model_v2\"/>"), "{}", result.text);
+        assert!(result.text.contains("<SLOT name=\"body\"   attach_point=\"root\">"));
+        assert!(result.text.contains("<MESH model='emp_body.rigid_model_v2' />"));
+        assert_eq!(result.counts["r1"], 1);
+
+        let result = edit_mesh(json!({ "selector": "SLOT[name=\"head\"]", "value": "<SLOT name=\"head\"/>" }));
+        assert!(result.text.contains("<SLOT name=\"head\"/>"));
+        assert!(!result.text.contains("emp_head.rigid_model_v2"));
+
+        let result = edit_mesh(json!({ "selector": "SLOT[name=\"head\"]", "operation": "delete" }));
+        assert!(!result.text.contains("name=\"head\""));
+        assert!(result.text.contains("name=\"body\""));
+
+        let before = edit_mesh(json!({ "selector": "SLOT[name=\"body\"]", "operation": "insertBefore", "value": "<!--first-->" }));
+        assert!(before.text.find("<!--first-->").unwrap() < before.text.find("name=\"body\"").unwrap());
+        let after = edit_mesh(json!({ "selector": "SLOT[name=\"body\"]", "operation": "insertAfter", "value": "<!--last-->" }));
+        assert!(after.text.find("<!--last-->").unwrap() > after.text.find("name=\"body\"").unwrap());
+
+        let result = edit_mesh(json!({ "selector": "MESH", "operation": "setAttribute", "attributeName": "model", "value": "shared.rigid_model_v2" }));
+        assert_eq!(result.counts["r1"], 2);
+        assert_eq!(result.text.matches("shared.rigid_model_v2").count(), 2);
+
+        let result = edit_mesh(json!({ "selector": "SLOT:has(MESH[model^=\"emp_head\"])", "operation": "setAttribute", "attributeName": "marked", "value": "1" }));
+        assert!(result.text.contains("name=\"head\""));
+        assert_eq!(result.counts["r1"], 1);
+
+        let result = edit_mesh(json!({ "selector": "SLOT[name=\"tail\"]", "operation": "delete" }));
+        assert_eq!(result.counts["r1"], 0);
+        assert_eq!(result.text, MESH);
+
+        // A file it cannot parse does not fail the run.
+        apply("x.xml", "<a><b></a>", &[case_rule(json!({ "selector": "b", "operation": "delete" }))], "none");
+    }
+
+    #[test]
+    fn several_rules_apply_in_order_and_skip_other_files() {
+        use serde_json::json;
+        let rules = [
+            case_rule(json!({ "id": "a", "selector": "SLOT[name=\"head\"]", "operation": "delete" })),
+            case_rule(json!({ "id": "b", "selector": "SLOT", "operation": "setAttribute", "attributeName": "checked", "value": "1" })),
+        ];
+        let result = apply("x.xml", MESH, &rules, "none");
+        assert_eq!((result.counts["a"], result.counts["b"]), (1, 1));
+        let other = [case_rule(json!({ "id": "a", "target": "other.xml", "selector": "SLOT", "operation": "delete" }))];
+        let result = apply("x.xml", MESH, &other, "none");
+        assert_eq!(result.text, MESH);
+        assert!(!result.counts.contains_key("a"));
+    }
+
+    #[test]
+    fn lua_rules_find_functions_fall_back_to_text_and_report_a_broken_script() {
+        use serde_json::json;
+        const SCRIPT: &str = "local x = 1\n\nfunction my_mod.setup(context)\n  out(\"hello\")\nend\n\nfunction other()\n  return 2\nend";
+        let run = |text: &str, selector: &str, operation: &str, value: &str| {
+            let rule = case_rule(json!({ "mode": "lua", "target": "s.lua", "selector": selector, "operation": operation, "value": value }));
+            apply("s.lua", text, &[rule], "none")
+        };
+        let result = run(SCRIPT, "function my_mod.setup", "replace", "-- removed");
+        assert!(result.text.contains("-- removed") && !result.text.contains("out(\"hello\")") && result.text.contains("function other()"));
+        let result = run(SCRIPT, "function other", "insertBefore", "-- note\n");
+        assert!(result.text.find("-- note").unwrap() < result.text.find("function other").unwrap());
+        assert!(result.text.contains("out(\"hello\")"));
+        assert!(run(SCRIPT, "out(\"hello\")", "replace", "out(\"goodbye\")").text.contains("out(\"goodbye\")"));
+        let result = run("function broken(", "function broken", "delete", "");
+        assert!(result.errors[0].contains("could not be parsed as Lua"), "{:?}", result.errors);
+        assert_eq!(result.text, "function broken(");
+    }
+
+    #[test]
+    fn plain_text_rules_replace_literally_or_by_regex() {
+        use serde_json::json;
+        let run = |text: &str, selector: &str, operation: &str, value: &str| {
+            let rule = case_rule(json!({ "mode": "text", "target": "a.txt", "selector": selector, "operation": operation, "value": value }));
+            apply("a.txt", text, &[rule], "none")
+        };
+        let result = run("one two one", "one", "replace", "1");
+        assert_eq!((result.text.as_str(), result.counts["r1"]), ("1 two 1", 2));
+        let result = run("a.b axb", "a.b", "replace", "found");
+        assert_eq!((result.text.as_str(), result.counts["r1"]), ("found axb", 1));
+        let result = run("head_12 body_34", "([a-z]+)_(\\d+)", "regexReplace", "$2:$1");
+        assert_eq!((result.text.as_str(), result.counts["r1"]), ("12:head 34:body", 2));
+        let result = run("model=emp_head", "model=(?<model>[a-z_]+)", "regexReplace", "[$&][$<model>][$$]");
+        assert_eq!(result.text, "[model=emp_head][emp_head][$]");
+        let result = run("unchanged", "[", "regexReplace", "x");
+        assert_eq!((result.text.as_str(), result.counts["r1"]), ("unchanged", 0));
+        assert!(result.errors[0].contains("invalid regular expression"));
+    }
+
+    #[test]
+    fn insert_between_fills_the_gap_between_two_snippets() {
+        use serde_json::json;
+        const BOOT: &str = "-- mod bootstrap\nlocal function setup()\n  core:add_listener(\"a\", \"b\")\nend\n\n-- WHMM ANCHOR START\n-- WHMM ANCHOR END\n\nsetup()";
+        let run = |text: &str, open: &str, close: &str, value: &str| {
+            let rule = case_rule(json!({ "target": "boot.lua", "mode": "text", "operation": "insertBetween", "selector": open, "selectorEnd": close, "value": value }));
+            apply("boot.lua", text, &[rule], "none")
+        };
+        let anchors = ("-- WHMM ANCHOR START", "-- WHMM ANCHOR END");
+        let result = run(BOOT, anchors.0, anchors.1, "\nmy_mod.init()\n");
+        assert!(result.text.contains("-- WHMM ANCHOR START\nmy_mod.init()\n\n-- WHMM ANCHOR END"));
+        assert!(result.text.contains("core:add_listener(\"a\", \"b\")"));
+        assert_eq!(result.counts["r1"], 1);
+        assert_eq!(run("START\nexisting()\nEND", "START", "END", "\nadded()").text, "START\nadded()\nexisting()\nEND");
+        let result = run("A x B  A y B", "A", "B", "!");
+        assert_eq!((result.text.as_str(), result.counts["r1"]), ("A! x B  A! y B", 2));
+        let result = run("START only", "START", "END", "\nmy_mod.init()\n");
+        assert_eq!((result.text.as_str(), result.counts["r1"]), ("START only", 0));
+        let result = run(BOOT, anchors.0, "", "x");
+        assert_eq!(result.errors.len(), 1);
+        assert!(result.errors[0].contains("opening and a closing snippet"), "{}", result.errors[0]);
+        assert_eq!(result.text, BOOT);
+    }
+
+    #[test]
+    fn skip_guards_leave_a_file_that_already_has_the_text() {
+        use serde_json::json;
+        let insert = |fields: serde_json::Value| {
+            let mut value = json!({ "target": "boot.lua", "mode": "text", "operation": "insertAfter", "selector": "setup()", "value": "\nmy_mod.init()" });
+            value.as_object_mut().unwrap().extend(fields.as_object().unwrap().clone());
+            case_rule(value)
+        };
+        let guarded = [insert(json!({ "skipIfContains": "my_mod.init()" }))];
+        let already = "setup()\nmy_mod.init()";
+        let result = apply("boot.lua", already, &guarded, "none");
+        assert_eq!((result.text.as_str(), result.counts["r1"]), (already, 0));
+        assert_eq!(result.skipped, ["r1"]);
+        let first = apply("boot.lua", "setup()", &guarded, "none");
+        assert_eq!(first.text, already);
+        assert!(first.skipped.is_empty());
+        assert_eq!(apply("boot.lua", &first.text, &guarded, "none").text, first.text);
+
+        let unguarded = [insert(json!({}))];
+        let once = apply("boot.lua", "setup()", &unguarded, "none");
+        assert_ne!(apply("boot.lua", &once.text, &unguarded, "none").text, once.text);
+
+        let chain = [insert(json!({ "id": "first" })), insert(json!({ "id": "second", "skipIfContains": "my_mod.init()" }))];
+        let result = apply("boot.lua", "setup()", &chain, "none");
+        assert_eq!(result.skipped, ["second"]);
+        assert_eq!(result.text, already);
+
+        // A OR (B AND C)
+        let grouped = insert(json!({ "skipConditions": [{ "id": "a", "value": "A" }, { "id": "b", "value": "B", "operator": "or" }, { "id": "c", "value": "C", "operator": "and" }] }));
+        for (text, expected) in [("A", true), ("B", false), ("B C", true), ("C", false)] {
+            assert_eq!(matches_skip_conditions(&units(text), &grouped), expected, "{text}");
+        }
+        let listed = insert(json!({ "skipIfContains": "legacy", "skipConditions": [{ "id": "new", "value": "current" }] }));
+        assert!(!matches_skip_conditions(&units("legacy"), &listed));
+        assert!(matches_skip_conditions(&units("current"), &listed));
+    }
+
+    #[test]
+    fn a_vanilla_variant_mesh_gets_a_mesh_appended_to_its_slot() {
+        use serde_json::json;
+        const PACK_PATH: &str = "variantmeshes\\variantmeshdefinitions\\emp_state_troops_shields_set1.variantmeshdefinition";
+        const FILE: &str = "<VARIANT_MESH>\n\t<SLOT name=\"shield\">\n\t\t<VARIANT_MESH model=\"VariantMeshes/wh_variantmodels/hu1/emp/emp_props/emp_state_troops_shield_01.wsmodel\">\n\t\t\t<META_DATA>equipment</META_DATA>\n\t\t\t<META_DATA>audio_shield_type:metal</META_DATA>\n\t\t</VARIANT_MESH>\n\t\t<VARIANT_MESH model=\"VariantMeshes/wh_variantmodels/hu1/emp/emp_props/emp_state_troops_shield_05.wsmodel\">\n\t\t\t<META_DATA>equipment</META_DATA>\n\t\t\t<META_DATA>audio_shield_type:metal</META_DATA>\n\t\t</VARIANT_MESH>\n\t</SLOT>\n</VARIANT_MESH>";
+        let append = |selector: &str, target: &str| {
+            case_rule(json!({
+                "id": "append_shields",
+                "targetMatch": "path",
+                "target": target,
+                "selector": selector,
+                "operation": "insertAfter",
+                "value": "<VARIANT_MESH model=\"VariantMeshes/wh_variantmodels/hu1/emp/pj_emp_props/pj_shield_01.wsmodel\">\n\t\t\t<META_DATA>audio_shield_type:metal</META_DATA>\n\t\t</VARIANT_MESH>",
+            }))
+        };
+        // Written with forward slashes, the way the file appears in an extracted dump.
+        let forward = PACK_PATH.replace('\\', "/");
+        let slot = "SLOT[name=\"shield\"] > VARIANT_MESH:last-child";
+        assert!(matches_target(PACK_PATH, &append(slot, &forward)));
+        assert!(matches_target(PACK_PATH, &append(slot, PACK_PATH)));
+        let result = apply(PACK_PATH, FILE, &[append(slot, &forward)], "autoIndent");
+        assert!(result.errors.is_empty(), "{:?}", result.errors);
+        assert_eq!(result.counts["append_shields"], 1);
+        for expected in ["pj_emp_props/pj_shield_01.wsmodel", "emp_state_troops_shield_01.wsmodel", "emp_state_troops_shield_05.wsmodel"] {
+            assert!(result.text.contains(expected), "{expected}");
+        }
+        assert!(result.text.find("pj_shield_01.wsmodel").unwrap() < result.text.find("</SLOT>").unwrap());
+        let miss = apply(PACK_PATH, FILE, &[append("SLOT[name=\"cape\"] > VARIANT_MESH:last-child", &forward)], "autoIndent");
+        assert_eq!(miss.text, FILE);
+        assert_eq!(miss.counts.get("append_shields").copied().unwrap_or(0), 0);
+    }
 }

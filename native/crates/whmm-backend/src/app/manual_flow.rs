@@ -68,6 +68,19 @@ enum FlowPackRequest {
     },
 }
 
+/// The node types that read the vanilla DB cache and pack index, which are built before a run that has one.
+const VANILLA_CACHE_NODE_TYPES: &[&str] = &[
+    "tableselection",
+    "tableselectiondropdown",
+    "deduplicate",
+    "referencelookup",
+    "reversereferencelookup",
+    "deepclone",
+    "editxmlfile",
+    "edittextfile",
+    "onnx",
+];
+
 fn flow_name(name: &str) -> Result<String, CommandError> {
     let replaced = name.trim().replace('/', "\\");
     let mut name = if replaced.to_ascii_lowercase().starts_with("whmmflows\\") {
@@ -285,17 +298,7 @@ impl AppApi<'_> {
             Vec::new()
         };
         let ctx = self.backend.standalone_context();
-        let (db_cache, pack_index) = if uses(&[
-            "tableselection",
-            "tableselectiondropdown",
-            "deduplicate",
-            "referencelookup",
-            "reversereferencelookup",
-            "deepclone",
-            "editxmlfile",
-            "edittextfile",
-            "onnx",
-        ]) {
+        let (db_cache, pack_index) = if uses(VANILLA_CACHE_NODE_TYPES) {
             let ops = RealOps {
                 backend: self.backend.clone(),
                 token: Some(ctx.cancel_token()),
@@ -462,6 +465,55 @@ mod tests {
 
     use super::*;
     use crate::{Backend, events::NullSink, s24_test_support::TempRoot};
+
+    #[test]
+    fn the_node_types_that_need_the_vanilla_caches_are_all_run_by_rust() {
+        let mut types = VANILLA_CACHE_NODE_TYPES.to_vec();
+        types.sort_unstable();
+        assert_eq!(
+            types,
+            ["deduplicate", "deepclone", "edittextfile", "editxmlfile", "onnx", "referencelookup", "reversereferencelookup", "tableselection", "tableselectiondropdown"]
+        );
+        for node_type in types {
+            assert!(whmm_flows::COVERED_NODE_TYPES.contains(&node_type), "{node_type}");
+        }
+    }
+
+    /// `test/flowsNative.node.test.ts`: the result the renderer gets has one entry per node in execution order, the
+    /// files to open beside it, and the graph error of an empty run.
+    #[tokio::test]
+    async fn a_manual_flow_answers_with_the_slim_result_in_execution_order() {
+        let temp = TempRoot::new("flow-manual-slim");
+        let backend = Backend::new("test", Arc::new(NullSink));
+        let app = backend.app();
+        let Json::Obj(fields) = Json::parse(r#"{"currentGame":"wh3"}"#).unwrap() else { unreachable!() };
+        app.state().test_boot(temp.join("user").to_str().unwrap(), &fields).unwrap();
+        // The repository schema, as the app ships it.
+        app.state().lock().facts.as_mut().unwrap().schema_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../schema").to_string_lossy().into_owned();
+        let run = async |nodes: Value| -> Value {
+            let request = json!({"nodes": nodes, "connections": []});
+            let raw = app.execute_manual_flow(&request.to_string(), 0.0, None).await.unwrap();
+            serde_json::from_str(&raw).unwrap()
+        };
+
+        let empty = run(json!([])).await;
+        assert_eq!(empty["opens"], json!([]));
+        assert_eq!(
+            empty["result"],
+            json!({"success": false, "executionResults": [], "totalExecuted": 0, "successCount": 0, "failureCount": 0,
+                "skippedNodeIds": [], "error": "No starting nodes found in the graph"})
+        );
+
+        let node = |id: &str| json!({"id": id, "type": "packedfiles", "data": {"label": id, "type": "packedfiles"}});
+        let answer = run(json!([node("b"), node("a")])).await;
+        let result = &answer["result"];
+        let order: Vec<&str> = result["executionResults"].as_array().unwrap().iter().map(|entry| entry[0].as_str().unwrap()).collect();
+        assert_eq!(order, ["b", "a"], "{result}");
+        assert_eq!(result["totalExecuted"], 2);
+        for entry in result["executionResults"].as_array().unwrap() {
+            assert!(entry[1].as_object().unwrap().keys().all(|key| ["success", "error", "warnings"].contains(&key.as_str())), "{entry}");
+        }
+    }
 
     #[tokio::test]
     async fn listing_a_missing_pack_succeeds_with_no_flows() {

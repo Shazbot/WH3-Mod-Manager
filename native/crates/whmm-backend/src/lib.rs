@@ -97,6 +97,10 @@ mod campaign_save_tests;
 #[cfg(test)]
 mod esf_removal_golden_tests;
 #[cfg(test)]
+mod flow_corpus_tests;
+#[cfg(test)]
+mod flow_parity_tests;
+#[cfg(test)]
 mod http_lookup_tests;
 #[cfg(test)]
 mod index_test_support;
@@ -104,6 +108,12 @@ mod index_test_support;
 mod index_tests;
 #[cfg(test)]
 mod mixer_startpos_tests;
+#[cfg(test)]
+mod native_patch_parity_tests;
+#[cfg(test)]
+mod parity_support;
+#[cfg(test)]
+mod save_serialisation_tests;
 #[cfg(test)]
 mod s24_test_support;
 #[cfg(test)]

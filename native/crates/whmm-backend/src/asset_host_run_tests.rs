@@ -332,7 +332,10 @@ async fn low_priority_lowers_the_host() {
     if cfg!(windows) {
         assert_eq!(seen, 0x4000, "BELOW_NORMAL_PRIORITY_CLASS");
     } else {
-        assert_eq!(seen, 10, "nice value (own {own})");
+        // A test run started above nice 10 cannot raise its child back without privileges; the child then keeps its own.
+        let own = own as i32;
+        let seen = seen as i32;
+        assert!(seen == 10 || (own > 10 && seen == own), "nice value {seen} (own {own})");
     }
 }
 

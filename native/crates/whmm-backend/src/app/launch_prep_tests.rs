@@ -278,12 +278,15 @@ fn the_lua_socket_loader_script_matches_the_typescript() {
             case["script"].as_str().unwrap()
         );
     }
-    // Linux hands the game a Wine path (`test/luaSocket.node.test.ts`).
-    assert!(prep::lua_socket_loader_script(
-        "/home/u/luaSocket/x/WH3LuaSocketLate.dll",
-        LaunchPlatform::Linux
-    )
-    .contains(r#"local dll_path="Z:\\home\\u\\luaSocket\\x\\WH3LuaSocketLate.dll""#));
+    // Linux hands the game a Wine path (`test/luaSocket.node.test.ts`). The path is resolved first, as `path.resolve`
+    // does, so a Unix path only reads as one on Unix (the only place this platform occurs).
+    if cfg!(unix) {
+        assert!(prep::lua_socket_loader_script(
+            "/home/u/luaSocket/x/WH3LuaSocketLate.dll",
+            LaunchPlatform::Linux
+        )
+        .contains(r#"local dll_path="Z:\\home\\u\\luaSocket\\x\\WH3LuaSocketLate.dll""#));
+    }
 }
 
 #[test]

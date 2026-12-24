@@ -6,7 +6,7 @@ This document covers the saved format, the node catalogue, how options work, bot
 
 **Which engine runs a flow.** Manual and launch runs use the Rust flow engine (`native/crates/whmm-flows`, see [`NATIVE.md`](NATIVE.md)). If the native addon is unavailable or Rust refuses a graph, the error returns to the editor or launch flow; there is no TypeScript executor fallback.
 
-**Frozen parity fixtures.** `test/fixtures/flowParity` records the historical baseline. The parity test runs Rust against those committed goldens and does not regenerate them from a TypeScript executor. Updating a golden requires an intentional, reviewed fixture change.
+**Frozen parity fixtures.** `test/fixtures/flowParity` records the historical baseline. The parity test runs Rust against those committed goldens and does not regenerate them from a TypeScript executor. Updating a golden requires an intentional, reviewed fixture change. `native/crates/whmm-backend/src/flow_parity_tests.rs` replays the same fixtures without the addon or TypeScript; adding or removing one means updating its `CASES` count.
 
 ## Where the code is
 

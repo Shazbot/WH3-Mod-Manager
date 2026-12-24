@@ -248,3 +248,31 @@ fn lower_casing_matches_js() {
     // a lone surrogate stays and breaks the sigma context
     assert_eq!(lower_units(&[0xd800, 0x41]), [0xd800, 0x61]);
 }
+
+/// Port of `test/vanillaPackIndex/deepCloneArtLookup.node.test.ts`: Deep Clone finds art by folder, with no table of
+/// folders to packs.
+#[test]
+fn deep_clone_art_folders_resolve_without_a_declared_pack_table() {
+    let index = VanillaPackIndex::open_bytes(&assemble(
+        IDENTITY,
+        &[
+            ("ui\\skins\\default.twui.xml", 0),
+            ("ui\\units\\icons\\emp_spearmen.png", 1),
+            ("ui\\units\\mask\\emp_spearmen.png", 1),
+            ("ui\\units\\minspec_portholes\\emp_spearmen.png", 1),
+            ("ui\\battle ui\\ability_icons\\spell.png", 1),
+            ("variantmeshes\\variantmeshdefinitions\\emp_spearmen.variantmeshdefinition", 2),
+        ],
+        &["data.pack", "ui.pack", "variants.pack"],
+    ))
+    .expect("opens");
+    let found = |folder: &str| files_under_prefix(&index, folder).into_iter().map(|(path, pack)| (text(&path), pack)).collect::<Vec<_>>();
+    for folder in ["ui\\units\\icons\\", "ui\\units\\mask\\", "ui\\units\\minspec_portholes\\"] {
+        assert_eq!(packs_under_prefix(&index, folder), ["ui.pack"], "{folder}");
+    }
+    assert_eq!(packs_under_prefix(&index, "variantmeshes\\variantmeshdefinitions\\"), ["variants.pack"]);
+    assert_eq!(found("ui\\battle ui\\ability_icons\\"), [("ui\\battle ui\\ability_icons\\spell.png".to_string(), "ui.pack")]);
+    assert_eq!(found("ui\\units\\icons\\"), [("ui\\units\\icons\\emp_spearmen.png".to_string(), "ui.pack")]);
+    assert_eq!(found("ui\\units\\").len(), 3);
+    assert!(found("ui\\units\\nonexistent\\").is_empty());
+}

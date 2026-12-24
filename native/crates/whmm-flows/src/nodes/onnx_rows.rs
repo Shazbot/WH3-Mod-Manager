@@ -680,3 +680,7 @@ fn resolve_chain(tables: &[Arc<TableEntry>], index: &RowIndex, path: &[JoinStep]
     }
     Some(chain)
 }
+
+#[cfg(test)]
+#[path = "onnx_rows_tests.rs"]
+mod ported_tests;
