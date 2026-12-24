@@ -77,16 +77,20 @@ pub fn select(args: SelectionArgs) -> Result<SelectionResult, CommandError> {
             folders.push((dir, vec![m.clone()]));
         }
     }
-    let emitted: Vec<String> = {
-        let mut dirs = Vec::new();
+    // Each folder with its real spellings: the compared form is lowercased and cannot be listed on Linux.
+    let emitted: Vec<(String, Vec<String>)> = {
+        let mut dirs: Vec<(String, Vec<String>)> = Vec::new();
         for m in args
             .mods
             .iter()
             .filter(|m| m.source_kind == "custom" && !m.is_in_modding)
         {
             let d = comparable(&m.mod_directory);
-            if !dirs.contains(&d) {
-                dirs.push(d)
+            let real = crate::file_identity::node_resolve(&m.mod_directory);
+            match dirs.iter_mut().find(|(dir, _)| dir == &d) {
+                Some((_, spellings)) if spellings.contains(&real) => {}
+                Some((_, spellings)) => spellings.push(real),
+                None => dirs.push((d, vec![real])),
             }
         }
         dirs
@@ -110,11 +114,11 @@ pub fn select(args: SelectionArgs) -> Result<SelectionResult, CommandError> {
     }
     loop {
         let mut changed = false;
-        for dir in &emitted {
+        for (dir, spellings) in &emitted {
             if staged.contains(dir) {
                 continue;
             }
-            let clash = pack_names(dir).into_iter().find(|n| names.contains(n));
+            let clash = spellings.iter().flat_map(|real| pack_names(real)).find(|n| names.contains(n));
             if let Some(clash) = clash {
                 staged.push(dir.clone());
                 reasons.push((

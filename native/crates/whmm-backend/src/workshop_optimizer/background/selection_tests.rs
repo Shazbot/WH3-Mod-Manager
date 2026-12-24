@@ -81,13 +81,11 @@ fn a_custom_mod_that_is_also_in_data_is_never_staged() {
     std::fs::remove_dir_all(root).unwrap();
 }
 
-/// Windows only: folders are compared lowercased (as in Electron), so on Linux a folder with a capital letter in its
-/// path is never listed here and the clash goes unnoticed.
-#[cfg(windows)]
+/// The folder has capital letters: it is compared lowercased but listed under its real name, which matters on Linux.
 #[test]
 fn a_kept_folder_that_holds_a_staged_name_is_staged_too() {
     let root = root();
-    let two = root.join("two");
+    let two = root.join("My Mods").join("Two");
     let mods_two = pack(&two, "scripts.pack", SCRIPT);
     // A pack of the same name as the workshop mod, lying in the custom folder.
     pack(&two, "W.pack", SCRIPT);
