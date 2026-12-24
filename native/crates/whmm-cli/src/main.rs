@@ -13,6 +13,7 @@ use std::io::{IsTerminal as _, Write as _};
 use std::sync::Arc;
 
 use args::Args;
+use whmm_automation::app_client::AppHost;
 use whmm_automation::cache::{
     default_cache_directory, validate_configured_paths, MemoryCache, DEFAULT_MEMORY_MIB,
 };
@@ -130,6 +131,7 @@ fn run(arguments: &[String], cache: &mut CacheState, cancel: CancelToken) -> Res
     };
     let policy = FilesystemPolicy::new(None, None, cancel);
     let mut context = Context::new(policy);
+    context.app = Some(AppHost::current(&context));
     // One request per process: what scans read is not kept, so that the peak does not rise.
     if let Some(mib) = memory {
         let shared = Arc::new(MemoryCache::new(mib, false));

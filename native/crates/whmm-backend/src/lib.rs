@@ -76,6 +76,12 @@ mod watch;
 pub mod workshop_optimizer;
 mod workshop_staging;
 
+/// What a client of the control pipe shares with the app's server: the endpoint, the protocol version and the name of
+/// the file that records the app's path.
+pub use app_control::{
+    endpoint as control_endpoint, wire::PROTOCOL_VERSION as CONTROL_PROTOCOL_VERSION,
+    INFO_FILE_NAME as CONTROL_INFO_FILE_NAME,
+};
 pub use backend::{Backend, CancelToken, CommandContext};
 pub use whmm_core::host_env;
 pub use error::{

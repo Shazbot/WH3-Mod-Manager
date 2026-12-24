@@ -1,4 +1,5 @@
 //! The operations that have been ported.
+mod app;
 mod diff;
 mod extract;
 mod localization;
@@ -117,6 +118,13 @@ pub fn handler(operation: &str) -> Option<Handler> {
         "asset_materials" => materials::materials,
         "localization_lookup" => localization::lookup,
         "unit_resolve" => units::resolve,
+        "app_status" => app::status,
+        "mods_list" => app::mods_list,
+        "presets_list" => app::presets_list,
+        "presets_get" => app::presets_get,
+        "mods_set" => app::mods_set,
+        "game_launch" => app::game_launch,
+        "game_stop" => app::game_stop,
         _ => return None,
     })
 }

@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use whmm_backend::file_identity::{self, RawStat};
 use whmm_core::pack::DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES;
 
+use crate::app_client::AppHost;
 use crate::cache::MemoryCache;
 use crate::error::{fs_error, AutomationError, Code, Result};
 use crate::policy::FilesystemPolicy;
@@ -61,6 +62,9 @@ pub struct Context {
     pub max_payload_bytes: u64,
     /// The process environment, as discovery reads it (tests replace it).
     pub environment: HashMap<String, String>,
+    /// How the running app is reached. Only the program sets it ([`AppHost::current`]): without it the app
+    /// operations fail, so that nothing else (a test) reaches the user's app by accident.
+    pub app: Option<AppHost>,
     /// The memory cache, shared with the other requests of the process.
     cache: Option<Arc<MemoryCache>>,
     /// Set by `execute` for the operation of this request.
@@ -89,6 +93,7 @@ impl Context {
                     )
                 })
                 .collect(),
+            app: None,
             cache: None,
             cache_scope: AtomicU8::new(CACHE_INDEXES | CACHE_CONTENT),
             sources: Mutex::default(),

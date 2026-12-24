@@ -55,7 +55,7 @@ const PLATFORM: &str = "win32";
 const PLATFORM: &str = if cfg!(target_os = "macos") { "darwin" } else { "linux" };
 
 /// Name of the file that tells the CLI where to find the app (`APP_CONTROL_INFO_FILE_NAME` in `protocol.ts`).
-const INFO_FILE_NAME: &str = "app-control.json";
+pub const INFO_FILE_NAME: &str = "app-control.json";
 
 // ---------------------------------------------------------------------------------------------------------------
 // Production environment

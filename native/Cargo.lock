@@ -5502,15 +5502,18 @@ checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 name = "whmm-automation"
 version = "3.0.0"
 dependencies = [
+ "libc",
  "rayon",
  "regress",
  "serde",
  "serde_json",
+ "tokio",
  "whmm-backend",
  "whmm-core",
  "whmm-features",
  "whmm-flows",
  "whmm-search",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

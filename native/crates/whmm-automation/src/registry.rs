@@ -55,7 +55,9 @@ fn cache_scope(operation: &str, request: &JsonObject) -> u8 {
     match operation {
         "pack_diff" if request.get("affectedUnits").is_some_and(Json::is_truthy) => CACHE_CONTENT,
         "pack_extract" | "pack_create" | "pack_write_files" | "pack_patch_table"
-        | "pack_subset" | "pack_clone" | "pack_diff" | "pack_validate" | "rigid_patch" => 0,
+        | "pack_subset" | "pack_clone" | "pack_diff" | "pack_validate" | "rigid_patch"
+        | "app_status" | "mods_list" | "presets_list" | "presets_get" | "mods_set"
+        | "game_launch" | "game_stop" => 0,
         _ => CACHE_INDEXES | CACHE_CONTENT,
     }
 }

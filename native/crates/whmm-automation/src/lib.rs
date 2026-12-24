@@ -3,6 +3,7 @@
 //! `scripts/headless-parity.mjs` compares the two.
 #![deny(unsafe_code)]
 
+pub mod app_client;
 pub mod cache;
 pub mod context;
 pub mod discovery;
