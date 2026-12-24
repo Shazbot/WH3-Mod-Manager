@@ -1909,6 +1909,10 @@ One implementation for both shells, `whmm-backend/src/app/update/` (`release.rs`
 4. Try the Linux zip on a real Linux desktop or Steam Deck (it has only run under WSL): start, window move and resize with a real mouse, Steam, game launch, clipboard under Wayland.
 5. Licence points still open before the first public release: the notices for the Valve (Steamworks), Microsoft and .NET components, FontAwesome's CC BY attribution, the end-user terms and SmartScreen notice Microsoft asks for with WebView2, and whether the bundled LGPL libraries of the Linux zip (WebKitGTK, GTK and others) need a source offer beside their notices.
 
+## WebView2 process failures
+
+`whmm-tauri/src/web_process.rs`, Windows only. Every window logs WebView2's `ProcessFailed` event (page, browser, GPU or helper process ended, or the page does not respond) as an error in `main.log`. Nothing is reloaded: WebView2 shows its own error page. The event has no counterpart of Electron's "responsive again", and the exit code is not logged. `webview2-com` must stay on the release wry uses.
+
 ## WebView2 missing (T10d)
 
 `whmm-tauri/src/webview2.rs`. Windows only; it runs before the Tauri runtime is created.

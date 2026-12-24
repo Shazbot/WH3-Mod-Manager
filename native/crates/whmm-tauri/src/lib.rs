@@ -10,6 +10,8 @@ pub mod platform;
 pub mod sink;
 mod update;
 pub mod user_data;
+#[cfg(windows)]
+mod web_process;
 #[cfg(any(windows, test))]
 mod webview2;
 
@@ -462,6 +464,8 @@ pub fn run() {
     let app_builder = tauri::Builder::default();
     #[cfg(target_os = "linux")]
     let app_builder = app_builder.plugin(linux::plugin());
+    #[cfg(windows)]
+    let app_builder = app_builder.plugin(web_process::plugin());
     let result = app_builder
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
