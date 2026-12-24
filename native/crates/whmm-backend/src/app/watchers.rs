@@ -590,7 +590,7 @@ impl AppState {
             })
     }
 
-    async fn handle_watcher_event(self: &Arc<Self>, _set: &Arc<WatcherSet>, event: SetEvent) {
+    async fn handle_watcher_event(self: &Arc<Self>, set: &Arc<WatcherSet>, event: SetEvent) {
         let scope = self.capture_scope();
         let path = event.path.as_str();
         match (event.watched, event.kind) {
@@ -622,8 +622,11 @@ impl AppState {
                     self.pack_changed_on_disk(path, false, &scope).await;
                 }
             }
-            // Only logged: the Workshop copy in the content folder is what lists the mod.
-            (Watched::Downloads, Kind::Add) => log::info!("NEW DOWNLOADS ADD {path}"),
+            // A short connection to Steam, as Electron made; the Workshop copy in the content folder is what lists the mod.
+            (Watched::Downloads, Kind::Add) => {
+                log::info!("NEW DOWNLOADS ADD {path}");
+                self.spawn_steam(&set.game, vec!["justRun".to_owned()]);
+            }
             (Watched::Downloads, Kind::Unlink) => log::info!("NEW DOWNLOADS UNLINK {path}"),
             (Watched::Downloads, Kind::Change) => {}
             (Watched::Data, Kind::Add) => {

@@ -239,6 +239,39 @@ async fn tauri_watcher_marks_external_pack_changes_stale_but_consumes_the_matchi
 }
 
 #[tokio::test]
+async fn a_pack_in_the_downloads_folder_connects_to_steam_once_and_is_not_listed() {
+    let fixture = Fixture::new("watch-downloads");
+    // As Steam lays them out: `workshop/content/<app id>` and `workshop/downloads/<app id>`.
+    let workshop = fixture.dir.join("workshop");
+    let (content, downloads) = (workshop.join("content").join("1142710"), workshop.join("downloads").join("1142710"));
+    std::fs::create_dir_all(&content).unwrap();
+    std::fs::create_dir_all(&downloads).unwrap();
+    fixture.state.txn(|tx| {
+        let mut all = tx.get("gamesToGameFolderPaths").and_then(Json::as_obj).cloned().unwrap();
+        let mut paths = all.get("wh3").and_then(Json::as_obj).cloned().unwrap();
+        paths.insert("contentFolder", content.to_string_lossy().as_ref().into());
+        all.insert("wh3", Json::Obj(paths));
+        tx.set("gamesToGameFolderPaths", Json::Obj(all));
+    });
+    fixture.scan().await;
+    fixture.until("the watchers", |f| f.state.watchers.take_for_test_peek().is_some()).await;
+    let set = fixture.state.watchers.take_for_test_peek().unwrap();
+    assert!(fixture.state.watchers.when_ready(&set).await);
+    let worker = super::workshop::delete_tests::worker(&fixture.dir);
+    fixture.state.steam_sidecar.set(worker).unwrap();
+    let runs = |f: &Fixture| {
+        let calls = std::fs::read_to_string(f.dir.join("calls.log")).unwrap_or_default();
+        calls.lines().filter(|line| line.trim() == "1142710 justRun").count()
+    };
+    assert_eq!(runs(&fixture), 0);
+    write(&downloads.join("505").join("new.txt"), b"x");
+    write(&downloads.join("505").join("new.pack"), b"x");
+    fixture.until("the Steam run", |f| runs(f) == 1).await;
+    fixture.stays("one run, nothing listed", |f| runs(f) == 1 && f.listed().is_empty()).await;
+    fixture.finish().await;
+}
+
+#[tokio::test]
 async fn a_workshop_pack_in_the_content_folder_is_listed_and_unlisted() {
     let f = Fixture::new("watch-content");
     f.scan().await;

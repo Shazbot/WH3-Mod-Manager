@@ -922,4 +922,4 @@ esac
 
 #[cfg(test)]
 #[path = "workshop_delete_tests.rs"]
-mod delete_tests;
+pub(super) mod delete_tests;

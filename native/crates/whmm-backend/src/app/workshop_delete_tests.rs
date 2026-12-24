@@ -18,7 +18,7 @@ struct Fixture {
 }
 
 /// Records its arguments and answers every request with an empty message.
-fn worker(root: &Path) -> PathBuf {
+pub(in crate::app) fn worker(root: &Path) -> PathBuf {
     #[cfg(windows)]
     let (name, script) = (
         "worker.cmd",
