@@ -1,6 +1,9 @@
 import { Pack, PackCollisions, PackedFile } from "./packFileTypes";
 import { SupportedGames, supportedGames, SupportedLanguage } from "./supportedGames";
 import { emptyGameConfig } from "./config/emptyGameConfig";
+import type { GameFolderPaths } from "./gameFolderPaths";
+
+export type { GameFolderPaths };
 
 /**
  * The fields Rust owns (`native/crates/whmm-backend/src/app`). They are written ONLY by `applyAppStateDelta`
@@ -80,13 +83,6 @@ interface OwnedAppData {
   activeViewerPackPath?: string;
 }
 
-export type GameFolderPaths = {
-  gamePath: string | undefined;
-  contentFolder: string | undefined;
-  dataFolder: string | undefined;
-  customModFolders?: CustomModFolder[];
-  modSourceOrder?: string[];
-};
 
 const appData = {
   // gamePaths: {},

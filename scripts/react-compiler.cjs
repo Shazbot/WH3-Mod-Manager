@@ -1,4 +1,4 @@
-// Shared React Compiler settings for the renderer build (webpack.renderer.config.js) and the coverage check
+// Shared React Compiler settings for the renderer build (webpack.renderer.tauri.config.js) and the coverage check
 // (scripts/check-react-compiler.cjs). See docs/REACT_COMPILER.md.
 const path = require("path");
 

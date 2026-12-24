@@ -1,4 +1,5 @@
-import log from "electron-log/renderer";
+// electron-forge aliases this to `electron-log/renderer` (webpack.renderer.config.js).
+import log from "./platform/tauriLog";
 
 export function setupRendererLogging() {
   const originalConsoleLog = console.log.bind(console);

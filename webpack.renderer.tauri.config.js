@@ -1,13 +1,13 @@
-// Standalone renderer build for the Tauri shell (docs/NATIVE.md "Tauri shell (T0)"). Reuses the Electron renderer
-// config's rules/resolve/optimization; the Electron build (electron-forge) never loads this file.
+// The renderer webpack config (docs/NATIVE.md "Tauri shell (T0)"). electron-forge's `webpack.renderer.config.js` is a
+// wrapper that adds what only Electron needs.
 // Output: dist-tauri/renderer/{main_window,viewer,skills,tech_trees}/index.html + js/ + assets/.
 // The four HTML paths must keep `/main_window` and `/viewer` in them: TopBar.tsx and appSlice.ts route on
 // `window.location.pathname`.
 const fs = require("fs");
 const path = require("path");
 
-const webpack = require("webpack");
-const base = require("./webpack.renderer.config");
+const plugins = require("./webpack.plugins");
+const { createBuildLogger } = require("./scripts/react-compiler.cjs");
 const isProduction = process.argv[process.argv.indexOf("--mode") + 1] === "production";
 
 const PAGES = [
@@ -49,41 +49,131 @@ const entryRules = [
   { test: /src[\\/]platform[\\/]/, sideEffects: true },
   { test: /src[\\/]renderer(Main|Viewer|Skills|TechTrees)\.ts$/, sideEffects: true },
 ];
-const rules = [...base.module.rules, ...entryRules];
+const rules = [
+  // Keeps UMD packages on their CommonJS branch.
+  { test: /\.m?js$/, parser: { amd: false } },
+  {
+    test: /\.ts$/,
+    exclude: /(node_modules|\.webpack)/,
+    use: { loader: "esbuild-loader", options: {} },
+  },
+  {
+    // React Compiler (Babel) runs first, then esbuild strips TS/JSX.
+    test: /\.tsx$/,
+    exclude: /(node_modules|\.webpack)/,
+    use: [
+      { loader: "esbuild-loader", options: { jsx: "automatic" } },
+      {
+        loader: "babel-loader",
+        options: {
+          babelrc: false,
+          configFile: false,
+          cacheDirectory: true,
+          plugins: [
+            ["@babel/plugin-syntax-typescript", { isTSX: true }],
+            // The logger warns when a component outside the allowlist is skipped (docs/REACT_COMPILER.md).
+            ["babel-plugin-react-compiler", { target: "19", logger: createBuildLogger() }],
+          ],
+        },
+      },
+    ],
+  },
+  {
+    test: /\.css$/,
+    use: [{ loader: "style-loader" }, { loader: "css-loader" }, { loader: "postcss-loader" }],
+  },
+  {
+    test: /\.(png|svg|jpg|jpeg|gif|ico)$/i,
+    type: "asset/resource",
+  },
+  ...entryRules,
+];
 
 module.exports = {
-  ...base,
   mode: isProduction ? "production" : "development",
   target: "web",
   // The bundles are embedded in the exe; source maps would double their size.
-  devtool: isProduction ? false : base.devtool,
+  devtool: isProduction ? false : "eval-cheap-module-source-map",
   entry: Object.fromEntries(PAGES.map((page) => [page.name, page.entry])),
   module: { rules },
   plugins: [
     new StaticHtmlPlugin(),
-    // The asset relocator loader (shared rules) appends `__webpack_require__.ab = __dirname + "/native_modules"` to every
-    // runtime. Electron's renderer has `__dirname`; a browser page does not, and the first statement would throw before
-    // any entry code ran. An empty base makes it `/native_modules/`, where this build emits those assets.
-    new webpack.BannerPlugin({ banner: 'var __dirname = "";', raw: true, entryOnly: true }),
     // React Refresh only helps the dev server, and its runtime must not ship.
-    ...(isProduction ? [] : base.plugins),
+    ...(isProduction ? [] : plugins),
   ],
   // A one-off production build is not worth ~800 MB of disk cache; the dev server keeps its filesystem cache.
   cache: isProduction
     ? false
     : {
-        ...base.cache,
+        type: "filesystem",
         name: "tauri-development",
-        buildDependencies: { config: [__filename, ...base.cache.buildDependencies.config] },
+        buildDependencies: { config: [__filename, require.resolve("./webpack.plugins")] },
       },
   resolve: {
-    ...base.resolve,
+    extensions: [".js", ".ts", ".jsx", ".tsx", ".css"],
+    fallback: {
+      http: require.resolve("stream-http"),
+      os: require.resolve("os-browserify/browser"),
+      https: require.resolve("https-browserify"),
+      path: require.resolve("path-browserify"),
+    },
     alias: {
-      ...base.resolve.alias,
-      // electron-log/renderer needs the Electron preload; the Tauri bundles log through the `renderer_log` command.
-      "electron-log/renderer$": path.resolve(__dirname, "src/platform/tauriLog.ts"),
+      "@": path.resolve(__dirname, "./"),
     },
   },
+  optimization: isProduction
+    ? {
+        splitChunks: {
+          chunks: "all",
+          maxInitialRequests: 20,
+          maxAsyncRequests: 20,
+          cacheGroups: {
+            default: {
+              minChunks: 2,
+              priority: -20,
+              reuseExistingChunk: true,
+            },
+            vendor: {
+              test: /[\/]node_modules[\/]/,
+              name: "renderer-vendors",
+              // Keep dependencies that are only reachable from lazy feature tabs out of the
+              // startup vendor chunk. Shared async dependencies can still be split by the other
+              // groups/default async chunks when a feature is opened.
+              chunks: "initial",
+              priority: 10,
+              enforce: true,
+            },
+            reactIcons: {
+              test: /[\/]node_modules[\/]react-icons[\/]/,
+              name: "renderer-react-icons",
+              chunks: "async",
+              priority: 15,
+            },
+            flowbite: {
+              test: /[\/]src[\/]flowbite[\/]/,
+              name: "renderer-flowbite",
+              chunks: "async",
+              priority: 8,
+            },
+            viewer: {
+              test: /[\/]src[\/]components[\/]viewer[\/]/,
+              name: "renderer-viewer",
+              chunks: "async",
+              priority: 12,
+            },
+            skillsViewer: {
+              test: /[\/]src[\/]components[\/]skillsViewer[\/]/,
+              name: "renderer-skills-viewer",
+              chunks: "async",
+              priority: 12,
+            },
+          },
+        },
+        // Enable tree shaking
+        usedExports: true,
+        sideEffects: true,
+      }
+    : {},
   output: {
     path: path.resolve(__dirname, "dist-tauri", "renderer"),
     publicPath: "/",
@@ -98,5 +188,11 @@ module.exports = {
     hot: true,
     client: { overlay: false },
     devMiddleware: { writeToDisk: false },
+  },
+  // Performance optimizations
+  performance: {
+    hints: isProduction ? "warning" : false,
+    maxEntrypointSize: 1024000, // 1MB
+    maxAssetSize: 512000, // 512KB
   },
 };

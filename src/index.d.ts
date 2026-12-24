@@ -1,6 +1,6 @@
 import { AmendedSchemaField, NewPackedFile, Pack, PackedFile, PackCollisions } from "./packFileTypes";
-import { GameFolderPaths } from "./appData";
-import { api } from "./preload";
+import type { GameFolderPaths } from "./gameFolderPaths";
+import type { WhmmApi } from "./platform/apiContract";
 import { SupportedGames } from "./supportedGames";
 
 export {};
@@ -12,18 +12,18 @@ declare global {
       toggleMaximize: () => void;
       close: () => void;
     };
-    api?: api;
+    api?: WhmmApi;
   }
 
-  type VanillaDbCacheBuildProgress = import("./vanillaDbCache/progress").VanillaDbCacheBuildProgress;
+  type VanillaDbCacheBuildProgress = import("./vanillaDbCache/progressTypes").VanillaDbCacheBuildProgress;
   type CompressionAnalysisProgress = import("./compressionAnalysis").CompressionAnalysisProgress;
   type CompressionAnalysisRequest = import("./compressionAnalysis").CompressionAnalysisRequest;
   type CompressionAnalysisResult = import("./compressionAnalysis").CompressionAnalysisResult;
   type CompressionAnalysisStartResponse = import("./compressionAnalysis").CompressionAnalysisStartResponse;
   type CompressPackRequest = import("./compressionAnalysis").CompressPackRequest;
   type CompressPackResponse = import("./compressionAnalysis").CompressPackResponse;
-  type WorkshopStagingProgress = import("./utility/workshopModStaging").WorkshopStagingProgress;
-  type WorkshopStagingProgressPhase = import("./utility/workshopModStaging").WorkshopStagingProgressPhase;
+  type WorkshopStagingProgress = import("./utility/workshopStagingTypes").WorkshopStagingProgress;
+  type WorkshopStagingProgressPhase = import("./utility/workshopStagingTypes").WorkshopStagingProgressPhase;
 
   type WorkshopModStagingProgressStatus = "running" | "canceling" | "cancelled" | "complete" | "failed";
 
@@ -436,7 +436,7 @@ declare global {
 
   type UnitViewerMode = "visualize" | "compare";
 
-  type WorkshopModStagingMode = import("./utility/workshopModStaging").WorkshopModStagingMode;
+  type WorkshopModStagingMode = import("./utility/workshopStagingTypes").WorkshopModStagingMode;
   type WorkshopOptimizerOptions = import("./workshopModOptimizer/options").WorkshopOptimizerOptions;
 
   type SkillsViewOptions = Pick<
@@ -711,7 +711,7 @@ declare global {
 
   interface FlowExecutionContext {
     readPackCache: Map<string, Promise<Pack>>;
-    packIndexCache: Map<string, Promise<import("./utility/compactPackIndex").CompactPackIndex>>;
+    packIndexCache: Map<string, Promise<import("./utility/compactPackIndexTypes").CompactPackIndex>>;
     tableFilesByPackAndTable: Map<string, PackedFile[]>;
     rowsByPackedFile: WeakMap<PackedFile, AmendedSchemaField[][]>;
     columnIndexesByPackedFile: WeakMap<PackedFile, Map<string, number>>;

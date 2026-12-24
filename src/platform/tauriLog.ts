@@ -1,6 +1,6 @@
 /**
- * Replaces `electron-log/renderer` in the Tauri bundles (webpack alias in `webpack.renderer.tauri.config.js`):
- * every call goes to the `renderer_log` command, which prints to stderr in T0 (the main.log sink is T1).
+ * The renderer logger: every call goes to the `renderer_log` command. The Electron build aliases this module to
+ * `electron-log/renderer` (`webpack.renderer.config.js`).
  */
 import { commands } from "./tauriBindings";
 

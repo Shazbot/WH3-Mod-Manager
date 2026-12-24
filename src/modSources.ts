@@ -1,4 +1,4 @@
-import type { GameFolderPaths } from "./appData";
+import type { GameFolderPaths } from "./gameFolderPaths";
 
 export const DATA_MOD_SOURCE_ID = "data";
 export const WORKSHOP_MOD_SOURCE_ID = "workshop";

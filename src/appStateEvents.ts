@@ -1,7 +1,7 @@
 // Electron main only. The two main-only events Rust sends: `app_state_delta` (the `appData` mirror,
 // `src/appStateMirror.ts`) and `app_hook` (Rust asking unported TypeScript to do its part of a game switch and waiting
 // for `app_hook_done`). Light on purpose: `ipcMainListeners.ts` and the tests import it without electron-log or i18n.
-import type { GameFolderPaths } from "./appData";
+import type { GameFolderPaths } from "./gameFolderPaths";
 import { applyAppStateDeltaJson } from "./appStateMirror";
 import { createMainCommands, subscribeBackendEvents } from "./backend/main";
 

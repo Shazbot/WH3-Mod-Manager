@@ -217,7 +217,7 @@ function checkStage(stage, version) {
   const problems = checkManifest(manifest(), listFiles(stage));
   if (problems.length > 0) fail(`staged files differ from the manifest:\n  ${problems.join("\n  ")}`);
 
-  const { assertPeArchitecture } = require("./package-cli.cjs");
+  const { assertPeArchitecture } = require("./pe-architecture.cjs");
   for (const name of manifest()) {
     // The bootstrapper is Microsoft's 32-bit program, which installs the runtime of the machine's architecture.
     if (/\.(exe|dll|node)$/i.test(name)) {

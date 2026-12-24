@@ -19,7 +19,7 @@ import { campaignEditsToJson } from "../esfMap/campaignEdits";
 import { createTauriAssetHostMembers, type TauriAssetHostCommands } from "./tauriAssetHost";
 import type { CampaignSaveEdits } from "../esfMap/campaignSaveTypes";
 import type { commands as generatedCommands } from "./tauriBindings";
-import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "../gameLogIpc";
+import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "../utility/gameLogTypes";
 import { hasParentSegment, normalizePackFilePath, normalizePackFilePathKey } from "../utility/packFilePathUtils";
 import { getPackedFileMimeType, getPackedFileViewerKind } from "../utility/packFileViewing";
 import { describeDBCloneSaveError } from "../utility/dbCloneSave";
@@ -310,13 +310,8 @@ export interface TauriAppCommands extends Pick<
   appAssetHostPainterOpen: TauriAssetHostCommands["appAssetHostPainterOpen"];
 }
 
-/** A stand-in for the `ipcRenderer` that Electron's `on` members return. */
-const ipcRendererStub = new Proxy(
-  {},
-  {
-    get: () => () => ipcRendererStub,
-  },
-) as unknown as Electron.IpcRenderer;
+/** What the event members answer: the contract has no subscription object to hand back. */
+const ipcRendererStub: void = undefined;
 
 interface StagedEntry { name: string; size: number; revision: number }
 interface StagedState { upserts: StagedEntry[]; deleted: string[] }

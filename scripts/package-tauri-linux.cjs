@@ -469,7 +469,7 @@ function fixedManifest() {
 
 /** The Windows programs among the runtime files, which this build cannot make: present, and x64 programs. */
 function checkWindowsInputs(base = root) {
-  const { assertPeArchitecture } = require("./package-cli.cjs");
+  const { assertPeArchitecture } = require("./pe-architecture.cjs");
   for (const { source } of runtimeFiles("linux", "x64")) {
     if (!/\.(exe|dll)$/i.test(source)) continue;
     const file = path.join(base, source);

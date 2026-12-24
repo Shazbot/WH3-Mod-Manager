@@ -1,4 +1,5 @@
-import { Pack, PackedFile, PackHeader, PackSource } from "../packFileTypes";
+import { Pack, PackedFile, PackHeader } from "../packFileTypes";
+import type { CompactPackIndex } from "./compactPackIndexTypes";
 import {
   FrontCodedBlock,
   buildFrontCodedBlock,
@@ -8,20 +9,7 @@ import {
   readFrontCodedEntry,
 } from "../vanillaDbCache/frontCodedBlock";
 
-/**
- * A pack directory without one JS object and one filename string per embedded file.
- * Parallel arrays use the filename's front-coded rank as their key.
- */
-export interface CompactPackIndex extends PackSource {
-  size: number;
-  mtimeMs: number;
-  packHeader: PackHeader;
-  dependencyPacks: string[];
-  names: FrontCodedBlock;
-  fileSizes: Uint32Array;
-  startPositions: Float64Array;
-  compressionFlags: Uint8Array;
-}
+export type { CompactPackIndex };
 
 export const buildCompactPackIndex = (pack: Pack): CompactPackIndex => {
   const entries = pack.packedFiles

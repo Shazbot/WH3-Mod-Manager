@@ -1,6 +1,6 @@
 import { memo, useState } from "react";
 import { compileQuery, isCompileError } from "../../gameLog/parse";
-import type { GameLogSearchMatch } from "../../gameLogIpc";
+import type { GameLogSearchMatch } from "../../utility/gameLogTypes";
 
 export type GameLogSearchPanelProps = {
   onJump: (path: string, lineNumber: number) => void;

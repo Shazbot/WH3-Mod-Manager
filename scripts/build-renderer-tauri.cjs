@@ -1,6 +1,6 @@
 // Also writes dist-tauri/renderer-inputs.json, the bundled files, for the third-party notices of the package.
 // Builds (or serves, with --serve) the Tauri renderer bundles: `yarn build:renderer:tauri`, `yarn tauri:dev`.
-// Uses webpack's Node API (the repo has no webpack-cli); the dev server is the one electron-forge already installs.
+// Uses webpack's Node API (the repo has no webpack-cli); the dev server is webpack-dev-server.
 const fs = require("fs");
 const path = require("path");
 

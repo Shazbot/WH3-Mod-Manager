@@ -1,10 +1,11 @@
 import { ipcRenderer, webUtils } from "electron";
+import type { WhmmApi } from "./platform/apiContract";
 import type { VisualsUnitPartsInfo } from "./visuals/unitParts";
 import { DBFieldName, DBFileName, DBVersion, PackCollisions, PackedFile } from "./packFileTypes";
-import { GameFolderPaths } from "./appData";
+import type { GameFolderPaths } from "./gameFolderPaths";
 import { SupportedGames } from "./supportedGames";
 import debounce from "just-debounce-it";
-import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "./gameLogIpc";
+import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "./utility/gameLogTypes";
 import "electron-log/preload";
 import type {
   UnitViewerAssetsPrewarmResponse,
@@ -1250,7 +1251,11 @@ const api = {
     ipcRenderer.on("setRecentPackPaths", callback),
 };
 
-export type api = typeof api;
+// The renderer's contract is `WhmmApi`: a missing or mistyped member fails the assignment below, an extra one the assert.
+type Assert<T extends true> = T;
+export type _NoMemberOutsideTheContract = Assert<
+  Exclude<keyof typeof api, keyof WhmmApi> extends never ? true : false
+>;
 
 window.api = api;
 // contextBridge.exposeInMainWorld("api", api);

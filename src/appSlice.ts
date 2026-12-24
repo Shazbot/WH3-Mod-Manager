@@ -1,4 +1,4 @@
-import { GameFolderPaths } from "./appData";
+import type { GameFolderPaths } from "./gameFolderPaths";
 import { PackCollisions } from "./packFileTypes";
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import hash from "object-hash";

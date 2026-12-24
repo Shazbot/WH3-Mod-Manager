@@ -12,7 +12,7 @@ export type WorkshopGameStartProgressStatus = WorkshopModStagingProgressStatus;
 export type WorkshopGameStartProgress = WorkshopModStagingProgressEvent;
 
 type WorkshopGameStartProgressCallback = (
-  event: Electron.IpcRendererEvent,
+  event: unknown,
   progress: WorkshopGameStartProgress,
 ) => void;
 

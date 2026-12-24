@@ -1,3 +1,4 @@
+import type { WorkshopModStagingMode, WorkshopStagingProgressPhase, WorkshopStagingProgress, WorkshopStagingOptimizerSummary } from "./workshopStagingTypes";
 import * as nodePath from "node:path";
 import { randomUUID } from "node:crypto";
 
@@ -10,21 +11,13 @@ import {
   getWorkshopStagingFolderInfo as getNativeWorkshopStagingFolderInfo,
 } from "./workshopStagingNative";
 
+export type { WorkshopModStagingMode, WorkshopStagingProgressPhase, WorkshopStagingProgress, WorkshopStagingOptimizerSummary };
+
 export const WORKSHOP_MOD_STAGING_FOLDER = "whmm_copied_mods";
 export const WORKSHOP_OPTIMIZED_MODS_FOLDER = "whmm_optimized_mods";
 export const WORKSHOP_STAGING_PROGRESS_EVENT = "workshop_staging_progress";
 
-export type WorkshopModStagingMode = "disabled" | "copy" | "symlink";
 export type WorkshopStagingAction = "copy" | "symlink" | "unchanged";
-export type WorkshopStagingProgressPhase =
-  | "planning"
-  | "pruning"
-  | "copying"
-  | "optimizing"
-  | "compressing"
-  | "checkpointing"
-  | "completed"
-  | "canceled";
 export type WorkshopStagingCompressionStatus = "compressed" | "noEligibleFiles" | "failed";
 
 export const effectiveWorkshopModStagingMode = (
@@ -39,21 +32,6 @@ export interface WorkshopStagingMod {
   isEnabled: boolean;
 }
 
-export interface WorkshopStagingProgress {
-  phase: WorkshopStagingProgressPhase;
-  current: number;
-  total: number;
-  modName?: string;
-  fileIndex?: number;
-  fileCount?: number;
-  bytesCopied?: number;
-  totalBytes?: number;
-  message?: string;
-  fraction?: number;
-  modsDone?: number;
-  modsTotal?: number;
-  fromCache?: boolean;
-}
 
 export interface WorkshopStagingFingerprint {
   size: number;
@@ -94,13 +72,6 @@ export interface WorkshopStagingOptimizerContext {
   onProgress(progress: WorkshopStagingOptimizerProgress): void;
 }
 
-export interface WorkshopStagingOptimizerSummary {
-  sourceBytes: number;
-  outputBytes: number;
-  textureBytesSaved: number;
-  drawCallsEliminated: number;
-  mergedModelsGenerated: number;
-}
 
 export type WorkshopStagingOptimizerResult =
   | {
