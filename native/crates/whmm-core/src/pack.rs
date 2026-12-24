@@ -438,6 +438,11 @@ impl PackReader {
         Ok(Self { file, index })
     }
 
+    /// A reader over an already opened file and the index read from it.
+    pub fn from_parts(file: File, index: PackIndex) -> Self {
+        Self { file, index }
+    }
+
     pub fn index(&self) -> &PackIndex {
         &self.index
     }

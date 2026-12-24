@@ -97,6 +97,28 @@ fn clamp_i32(v: i64) -> i32 {
 
 /// `scanTextForMatches`. `max_matches` follows JS number semantics (`<= 0` finds nothing, infinity is unbounded).
 pub fn scan_text(text: &[u16], matcher: &Matcher, max_matches: f64, max_excerpt: i64) -> Scan<TextMatch> {
+    let found = scan_text_units(text, matcher, max_matches, max_excerpt);
+    Scan {
+        matches: found
+            .matches
+            .into_iter()
+            .map(|(mut found, excerpt)| {
+                found.excerpt = to_string(&excerpt);
+                found
+            })
+            .collect(),
+        truncated: found.truncated,
+    }
+}
+
+/// [`scan_text`] with each excerpt as UTF-16, which keeps a surrogate pair the excerpt cuts in half; the `excerpt`
+/// field of the match is left empty.
+pub fn scan_text_units(
+    text: &[u16],
+    matcher: &Matcher,
+    max_matches: f64,
+    max_excerpt: i64,
+) -> Scan<(TextMatch, Vec<u16>)> {
     let mut out = Scan::default();
     if matcher.is_empty() || !matcher.is_valid_regex() || max_matches <= 0.0 || max_matches.is_nan() {
         return out;
@@ -121,14 +143,14 @@ pub fn scan_text(text: &[u16], matcher: &Matcher, max_matches: f64, max_excerpt:
             end as i64 - line_start as i64,
             max_excerpt,
         );
-        out.matches.push(TextMatch {
+        out.matches.push((TextMatch {
             line: line_number,
             column: (start as i64 - line_start as i64 + 1).max(0) as u32,
             offset: start as u32,
-            excerpt: to_string(&excerpt.text),
+            excerpt: String::new(),
             match_start_in_excerpt: clamp_i32(excerpt.start),
             match_end_in_excerpt: clamp_i32(excerpt.end),
-        });
+        }, excerpt.text));
         let next_from = end.max(start + 1);
         if out.matches.len() as f64 >= max_matches {
             out.truncated = matcher.find(text, next_from).is_some();

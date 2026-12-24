@@ -66,6 +66,8 @@ use crate::backend::Backend;
 use crate::error::CommandError;
 use crate::log_bridge::LogSink;
 pub use diagnostics::FilesComparison;
+#[cfg(windows)]
+pub use folders::steam_path_from_registry;
 pub use folders::{
     SteamAppLocation, find_steam_app_location, find_steam_install_path, steam_install_candidates,
 };

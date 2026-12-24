@@ -664,6 +664,20 @@ pub fn parse_used_mods(text: &str) -> Vec<String> {
     names
 }
 
+/// The folders a game has in a stored `config.json` text, migrated like the app does (`{ dataFolder?, contentFolder? }`),
+/// or `None` when the text is not a valid config or has no folders for the game.
+pub fn game_folders_from_config(config_text: &str, game: &str) -> Option<Json> {
+    let migrated = migrate_app_config(Json::parse(config_text).ok()?).ok()?;
+    let paths = migrated.get("gameFolderPaths")?.get(game)?;
+    let mut out = whmm_core::json::JsonObject::new();
+    for key in ["dataFolder", "contentFolder"] {
+        if let Some(value) = paths.get(key) {
+            out.insert(key, value.clone());
+        }
+    }
+    Some(Json::Obj(out))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

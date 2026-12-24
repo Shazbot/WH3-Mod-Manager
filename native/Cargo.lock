@@ -5499,6 +5499,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 
 [[package]]
+name = "whmm-automation"
+version = "3.0.0"
+dependencies = [
+ "rayon",
+ "regress",
+ "serde_json",
+ "whmm-backend",
+ "whmm-core",
+ "whmm-search",
+]
+
+[[package]]
 name = "whmm-backend"
 version = "3.0.0"
 dependencies = [
@@ -5528,6 +5540,16 @@ dependencies = [
  "windows-sys 0.61.2",
  "winreg",
  "zip",
+]
+
+[[package]]
+name = "whmm-cli"
+version = "3.0.0"
+dependencies = [
+ "libc",
+ "whmm-automation",
+ "whmm-core",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

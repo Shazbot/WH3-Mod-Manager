@@ -1,0 +1,186 @@
+//! `tables.ts` `loadPackedTable` and `tableRowsToJson`, for reading.
+use std::sync::OnceLock;
+
+use whmm_core::db::{
+    parse_db_table_ctx, parse_loc_table, read_preamble, CellValue, DbVersion, FieldType,
+    ParsedTable, Schema,
+};
+
+use crate::error::{AutomationError, Code, Result};
+use crate::object;
+use crate::policy::normalize_internal_pack_path;
+use crate::value::Value;
+
+/// The bundled WH3 schema, part of the program.
+pub fn bundled_schema() -> &'static Schema {
+    static SCHEMA: OnceLock<Schema> = OnceLock::new();
+    SCHEMA.get_or_init(|| {
+        Schema::from_zst_bytes(include_bytes!("../../../../schema/schema_wh3.json.zst"))
+            .unwrap_or_default()
+    })
+}
+
+pub struct DbPath<'a> {
+    pub folder: &'a str,
+    pub name: &'a str,
+}
+
+/// `parseDBTablePath`: a table in one of the DB folders, else a loc file.
+pub fn parse_db_table_path(name: &str) -> Option<DbPath<'_>> {
+    for folder in ["db", "unusedtables"] {
+        let Some(rest) = name
+            .strip_prefix(folder)
+            .and_then(|rest| rest.strip_prefix('\\'))
+        else {
+            continue;
+        };
+        match rest.find('\\') {
+            Some(separator) if separator >= 1 && separator + 1 < rest.len() => {
+                return Some(DbPath {
+                    folder: &name[..folder.len()],
+                    name: &rest[..separator],
+                });
+            }
+            _ => break,
+        }
+    }
+    if !name.to_lowercase().ends_with(".loc") {
+        return None;
+    }
+    let last = name.rfind('\\').filter(|last| *last >= 1)?;
+    let previous = name[..last].rfind('\\');
+    Some(DbPath {
+        folder: previous.map_or("", |previous| &name[..previous]),
+        name: &name[previous.map_or(0, |previous| previous + 1)..last],
+    })
+}
+
+pub struct LoadedTable {
+    pub parsed: ParsedTable,
+    pub version: DbVersion,
+    pub is_loc: bool,
+}
+
+pub fn load_packed_table(path: &str, buffer: &[u8]) -> Result<LoadedTable> {
+    let packed = normalize_internal_pack_path(path)?;
+    if packed.to_lowercase().ends_with(".loc") {
+        let parsed = parse_loc_table(buffer).map_err(|e| {
+            AutomationError::new(Code::Validation, format!("Invalid LOC table {packed}: {e}"))
+        })?;
+        return Ok(LoadedTable {
+            parsed,
+            version: whmm_core::db::loc_version(),
+            is_loc: true,
+        });
+    }
+    let lower = packed.to_lowercase();
+    let table = parse_db_table_path(&lower)
+        .filter(|parsed| !parsed.name.is_empty() && parsed.name != "db")
+        .ok_or_else(|| {
+            AutomationError::invalid(format!(
+                "Packed path is not a DB table or LOC file: {packed}"
+            ))
+        })?
+        .name;
+    let unsupported = |message: String| AutomationError::new(Code::Unsupported, message);
+    let schema = bundled_schema();
+    if schema.table_names().is_empty() {
+        return Err(unsupported(
+            "Bundled WH3 DB schema is unavailable".to_string(),
+        ));
+    }
+    if schema.versions(table).is_none_or(<[DbVersion]>::is_empty) {
+        return Err(unsupported(format!(
+            "No bundled schema exists for table {table}"
+        )));
+    }
+    let preamble = read_preamble(buffer).map_err(|e| {
+        AutomationError::new(
+            Code::Validation,
+            format!("Invalid DB preamble {packed}: {e}"),
+        )
+    })?;
+    let version = schema
+        .select_version(table, preamble.version)
+        .ok_or_else(|| {
+            let message = whmm_core::db::selection_error(schema, table, preamble.version).0;
+            let mut details = object!("table" => table);
+            if let Some(version) = preamble.version {
+                details.set("version", version);
+            }
+            AutomationError::with(Code::Unsupported, message, details)
+        })?;
+    let parsed = parse_db_table_ctx(buffer, version, Some("wh3")).map_err(|e| {
+        AutomationError::new(Code::Validation, format!("Invalid DB table {packed}: {e}"))
+    })?;
+    Ok(LoadedTable {
+        parsed,
+        version: version.clone(),
+        is_loc: false,
+    })
+}
+
+/// `jsonValueFromCell`.
+pub fn cell_json(field_type: &FieldType, value: &CellValue) -> Result<Value> {
+    let number = |number: f64| {
+        if matches!(field_type, FieldType::F32 | FieldType::F64) && !number.is_finite() {
+            let text = whmm_core::js::number_to_string(number);
+            return Err(AutomationError::with(
+                Code::Unsupported,
+                format!(
+                    "Non-finite {} value cannot be represented in JSON",
+                    field_type.name()
+                ),
+                object!("fieldType" => field_type.name(), "value" => text),
+            ));
+        }
+        Ok(Value::Num(number))
+    };
+    Ok(match value {
+        CellValue::Boolean(flag) => Value::Bool(*flag == 1),
+        CellValue::I16(v) => number(f64::from(*v))?,
+        CellValue::I32(v) => number(f64::from(*v))?,
+        CellValue::I64(v) => Value::Str(v.to_string()),
+        CellValue::F32(v) => number(f64::from(*v))?,
+        CellValue::F64(v) => number(*v)?,
+        CellValue::StringU8(text) => Value::from(text),
+        CellValue::OptionalStringU8(text) => text.as_ref().map_or(Value::Null, Value::from),
+        CellValue::StringU16(units) => Value::utf16(units),
+    })
+}
+
+/// `tableRowsToJson`: each row as the values of the schema's fields, in order.
+pub fn table_rows(table: &LoadedTable) -> Result<Vec<Vec<Value>>> {
+    let fields = &table.version.fields;
+    for field in fields {
+        if fields
+            .iter()
+            .filter(|other| other.name == field.name)
+            .count()
+            != 1
+        {
+            return Err(AutomationError::invalid(format!(
+                "Ambiguous table field name: {}",
+                field.name
+            )));
+        }
+    }
+    table
+        .parsed
+        .rows
+        .iter()
+        .map(|row| {
+            fields
+                .iter()
+                .enumerate()
+                .map(|(index, field)| match row.get(index) {
+                    Some(cell) => cell_json(&field.field_type, &cell.value),
+                    None => Err(AutomationError::new(
+                        Code::Internal,
+                        "Table row is shorter than its schema",
+                    )),
+                })
+                .collect()
+        })
+        .collect()
+}

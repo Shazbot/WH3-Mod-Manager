@@ -909,16 +909,8 @@ pub async fn app_config_game_folders(
 ) -> Result<Option<String>, CommandError> {
     ctx.backend()
         .spawn_cpu(move || {
-            let parsed = whmm_core::json::Json::parse(&args.config_text).ok()?;
-            let migrated = super::config::migrate_app_config(parsed).ok()?;
-            let paths = migrated.get("gameFolderPaths")?.get(&args.game)?;
-            let mut out = whmm_core::json::JsonObject::new();
-            for key in ["dataFolder", "contentFolder"] {
-                if let Some(value) = paths.get(key) {
-                    out.insert(key, value.clone());
-                }
-            }
-            Some(whmm_core::json::Json::Obj(out).to_json_string())
+            super::config::game_folders_from_config(&args.config_text, &args.game)
+                .map(|folders| folders.to_json_string())
         })
         .await
 }

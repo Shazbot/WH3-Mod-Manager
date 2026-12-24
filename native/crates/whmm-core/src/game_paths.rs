@@ -392,6 +392,22 @@ fn is_js_array_index(key: &str) -> Option<u32> {
     (parsed != u32::MAX && parsed.to_string() == key).then_some(parsed)
 }
 
+/// `appid` as `String(AppState.appid)` would give it, and `installdir` when it is a string, of an `appmanifest_*.acf`.
+pub fn parse_app_manifest(contents: &str) -> Result<(Option<String>, Option<String>), String> {
+    let parsed = parse_vdf(contents)?;
+    let state = parsed.get("AppState");
+    let app_id = state.and_then(|state| state.get("appid")).and_then(|value| match value {
+        Value::String(text) => Some(text.clone()),
+        Value::Number(number) => Some(crate::js::number_to_string(*number)),
+        _ => None,
+    });
+    let install_dir = state.and_then(|state| state.get("installdir")).and_then(|value| match value {
+        Value::String(text) => Some(text.clone()),
+        _ => None,
+    });
+    Ok((app_id, install_dir))
+}
+
 /// Extracts Steam library paths in the same property order as `Object.entries`.
 /// The caller preserves the install root as the first search candidate.
 pub fn parse_library_folders(contents: &str) -> Result<Vec<String>, String> {

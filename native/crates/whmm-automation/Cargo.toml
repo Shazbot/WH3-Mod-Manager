@@ -1,0 +1,17 @@
+[package]
+name = "whmm-automation"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+whmm-core = { path = "../whmm-core" }
+whmm-search = { path = "../whmm-search" }
+whmm-backend = { path = "../whmm-backend" }
+rayon = "1"
+# Glob matching generates the same JavaScript regexes as minimatch (same pin as the other crates).
+regress = { version = "=0.12.0", features = ["utf16"] }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }

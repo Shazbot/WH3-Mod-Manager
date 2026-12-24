@@ -29,7 +29,7 @@ mod error;
 mod esf_common;
 mod esf_map;
 pub mod events;
-mod file_identity;
+pub mod file_identity;
 mod flows;
 mod game_log_list;
 pub mod game_logs;

@@ -155,6 +155,13 @@ impl Schema {
         Ok(schema)
     }
 
+    /// The bytes of a `schema_<game>.json.zst`.
+    pub fn from_zst_bytes(compressed: &[u8]) -> Result<Self, DbError> {
+        let json = zstd::stream::decode_all(compressed)
+            .map_err(|e| DbError(format!("Failed to decompress schema: {e}")))?;
+        Self::from_json_bytes(&json)
+    }
+
     /// Reads `schema_<game>.json.zst` (zstd + JSON).
     pub fn load_zst(path: impl AsRef<std::path::Path>) -> Result<Self, DbError> {
         let path = path.as_ref();

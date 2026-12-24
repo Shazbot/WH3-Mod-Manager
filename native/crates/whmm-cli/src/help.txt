@@ -1,0 +1,118 @@
+Usage:
+  whmm pack extract [<packPath> ...] [--with-vanilla] [--language en] [--folder <path> ...] [--loose-file <path> ...] --output <directory> [--table-format tsv|raw] [--keys-first]
+  whmm pack info <packPath>
+  whmm pack list <packPath> [--path-prefix <path>] [--glob <pattern>]
+  whmm pack read <packPath> <filePath> [--output <file>]
+  whmm pack texture inspect <packPath> <filePath> [--mip <level>] [--surface <index>] [--output <preview.png>]
+  whmm pack textures <packPath> [--effective] [--glob <pattern>] [--with-vanilla] [--game-data <directory>] [--input <jsonFile>]
+  whmm rigid inspect <packPath> <filePath> [--texture-slots-only]
+  whmm rigid patch <packPath> <filePath> --output <packPath> --input <jsonFile>
+  whmm pack search <packPath> [<query>] [--regex] [--glob <pattern>] [--input <jsonFile>]
+  whmm pack create <outputPath> [--input <jsonFile>]
+  whmm pack write <packPath> --output <outputPath> --input <jsonFile>
+  whmm pack validate <packPath> [--baseline <pack>] [--full-payloads] [--with-vanilla] [--game-data <directory>] [--input <jsonFile>]
+  whmm pack clone <packPath> --output <outputPath>
+  whmm pack diff <beforePath> <afterPath> [--details] [--no-moves] [--affected-units] [--with-vanilla] [--game-data <directory>] [--input <jsonFile>]
+  whmm asset users <packPath> [<assetPath>] [--paths-from <file>] [--unit <key> ...] [--root-glob <pattern>] [--with-vanilla] [--input <jsonFile>]
+  whmm pack subset <sourcePackPath> --include <glob> --output <outputPath> [--input <jsonFile>]
+  whmm pack table read <packPath> <tablePath>
+  whmm pack table query <packPath> <tablePath> --input <jsonFile>
+  whmm pack table patch <packPath> <tablePath> --output <outputPath> --input <jsonFile>
+  whmm asset resolve --input <jsonFile>
+  whmm asset references --input <jsonFile>
+  whmm asset materials --input <jsonFile>
+  whmm loc lookup --input <jsonFile>
+  whmm unit resolve <packPath> [<query>] [--paths-from <file>] [--search-by key|text|variant|mesh] [--match exact|contains]
+  whmm unit resolve --input <jsonFile>
+  whmm app status
+  whmm native status
+  whmm mods list [--enabled-only]
+  whmm presets list
+  whmm presets show --preset <name>
+  whmm mods set [--preset <name>] [--only <mod> ...] [--enable <mod> ...] [--disable <mod> ...] [--order <mod> ...] [--dry-run]
+  whmm game launch [--preset <name>] [--only <mod> ...] [--enable <mod> ...] [--disable <mod> ...] [--order <mod> ...] [--temporary]
+    [--continue | --save <name>] [--skip-intros] [--script-logging] [--lua-socket] [--auto-start-battle | --auto-start-campaign]
+    [--time-campaign-load [--campaign-load-timeout <s>]] [--game <game>] [--restart]
+  whmm game relaunch [same flags as game launch]
+  whmm game stop [--stop-timeout <s>]
+
+A <packPath> may be a bare name such as my_mod.pack: it is looked up in the working directory,
+then the game data folder, then the workshop folder. pack read accepts a glob such as '**/my_script.lua'
+for <filePath> when it matches exactly one file.
+
+Flags:
+  --format text|json|checklist  Output format; checklist requires diff --affected-units
+  --paths-from <file>  Newline-separated asset paths or unit queries (up to 1000)
+  --input <file>       JSON operation fields for extract, create, write, query, patch, subset, validate, and asset tools
+  --folder <path>      Recursively extract an internal folder (repeatable; default all files)
+  --loose-file <path>  Include a manifest-listed loose vanilla file (repeatable)
+  --table-format tsv|raw  DB/LOC extraction format (default tsv)
+  --keys-first        Export table key columns first
+  --language <code>   Vanilla extraction localization language (default en)
+  --output <path>      Output pack, extracted file, or extraction directory
+  --mip <level>        Zero-based stored DDS mip level for preview (default 0)
+  --surface <index>    Zero-based DDS array/cube surface (default 0)
+  --texture-slots-only Skip RMV2 geometry, UV, and parameter inspection
+  --report <path>      Write the full result as a JSON report
+  --include <glob>     Add a packed path glob to a subset selection (repeatable)
+  --closure <mode>     Subset closure: none, direct, or transitive
+  --mode <mode>        Subset mode: external or selfContained
+  --strict             Reject incomplete requested closure
+  --with-vanilla       Resolve against base game packs from manifest.txt
+  --effective          Inventory DDS files from effective providers
+  --game-data <dir>    Game data directory (otherwise WHMM_GAME_DATA_PATH, WHMM settings, or Steam discovery)
+  --baseline <pack>    Compare validate diagnostics with a baseline pack
+  --include-vanilla    Copy vanilla dependencies in selfContained mode
+  --details            Include bounded semantic file-diff details
+  --affected-units     Report unit users of changed visual files, DB rows, and LOC rows
+  --unit <key>         Select an exact main-unit or land-unit key for asset users (repeatable)
+  --root-glob <pattern> Filter asset-user roots by normalized full internal path (case-insensitive)
+  --max-depth <0..32>  Reverse traversal depth for asset users or affected diff
+  --max-nodes <number> Reverse traversal node budget
+  --max-edges <number> Reverse traversal edge budget (affected diff allows up to 5000000)
+  --max-roots <number> Unit visual root budget
+  --max-scan-sources <number> Incoming-reference source scan budget
+  --max-index-edges <number> Incoming-reference index edge budget
+  --max-work-nodes <1..1000000> Asset-user total nodes across batches (default 100000)
+  --max-work-edges <1..5000000> Asset-user total edges across batches (default 500000)
+  --search-by <field>  Unit lookup field: key, text, variant, or mesh
+  --match <mode>       Unit lookup match: exact or contains
+  --glob <pattern>     Filter packed paths or texture inventory
+  --file-glob <pattern> Alias for --glob on pack search
+  --regex              Treat pack search queries as regular expressions
+  --no-content         Search filenames without scanning file contents
+  --progress           Print throttled progress to stderr (default on interactive terminals)
+  --no-progress        Suppress progress output
+  --no-moves           Report identical renamed files as separate additions and removals
+  --semantic-offset    Semantic detail offset (default 0)
+  --semantic-limit     Semantic detail page size (default 100)
+  --overwrite          Atomically replace an existing output file
+  --offset <number>    Result offset (default 0)
+  --limit <number>     Result page size (default 100)
+  --cache-dir <dir>    Managed cache root (default: platform user cache/wh3mm)
+  --whmm-cache-dir <dir> Readonly GUI cache directory
+  --cache-memory-mib <1..1024> Cache memory budget (default 128)
+  --no-cache           Disable all automation caches
+  --cache-stats        Write cache statistics to stderr
+  --preset <name>      Apply a saved WHMM preset before other mod changes (presets show: the preset to describe)
+  --only <mod>         Enable exactly these mods, disabling the rest (repeatable)
+  --enable <mod>       Enable a mod (repeatable). Mods match pack name, Workshop ID, or display name
+  --disable <mod>      Disable a mod (repeatable)
+  --order <mod>        Enable and load these mods first, in the order given (repeatable); clears other manual positions
+  --dry-run            Report what mods set would change without changing it
+  --enabled-only       List only enabled mods
+  --temporary          Launch with the given mods without saving them to WHMM's mod list
+  --continue           Load the most recent save
+  --save <name>        Load this save
+  --skip-intros, --script-logging, --auto-start-battle, --auto-start-campaign  Turn on a launch option for this launch
+  --lua-socket         Load the bundled LuaSocket DLL for this launch (wh3 only; ports 23456/23457/23458)
+  --time-campaign-load Report how long a new auto-started campaign takes to load (implies --auto-start-campaign and --script-logging)
+  --campaign-load-timeout <s> Seconds to wait for the load time (default 600)
+  --game <game>        Refuse to launch unless WHMM is set to this game (for example wh3)
+  --launch-timeout <s> Seconds to wait for the game to start (default 900)
+  --restart            Stop a running game first instead of refusing (game relaunch implies it)
+  --stop-timeout <s>   Seconds to wait for a stopped game to exit (default 30)
+  --no-start-app       Fail instead of starting WHMM when it is not running
+  --start-timeout <s>  Seconds to wait for WHMM to start and load (default 60)
+  --app-path <path>    WHMM executable to start (otherwise WHMM_APP_PATH or the path WHMM records)
+  --help               Show help at any command level

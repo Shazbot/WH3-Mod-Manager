@@ -1,12 +1,14 @@
 // Records what the headless CLI and MCP server answer and compares another implementation with it.
 //
 //   node scripts/headless-parity.mjs --impl node [--filter <text>] [--record]
-//   node scripts/headless-parity.mjs --cli "<program> [args]" --mcp "<program> [args]" [--filter <text>]
+//   node scripts/headless-parity.mjs --cli "<program> [args]" --mcp "<program> [args]" [--filter <text>] [--groups <a,b>]
 //   node scripts/headless-parity.mjs --impl node --real --real-dir <directory> [--record]
 //
 // Cases:   test/fixtures/headlessParity/cases/*.json (one file per operation group)
 // Goldens: test/fixtures/headlessParity/golden/<group>.json, plus <group>.win32.json for the
 //          cases whose result differs on Windows.
+// Intended: test/fixtures/headlessParity/intended.json, { "<case id>": { reason, expected } }: where --cli and --mcp
+//           deliberately differ from the Node tools, the result they must give instead of the golden.
 //
 // A case is { id, argv, input?, files?, env?, setup?, app?, platforms?, raw?, note? }:
 //   argv    CLI arguments; "--format json" is added unless raw is true. {root} is the case folder,
@@ -35,6 +37,7 @@ const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 const fixtureRoot = path.join(projectRoot, "test", "fixtures", "headlessParity");
 const casesDirectory = path.join(fixtureRoot, "cases");
 const goldenDirectory = path.join(fixtureRoot, "golden");
+const intendedFile = path.join(fixtureRoot, "intended.json");
 const corpusDirectory = path.join(fixtureRoot, "corpus");
 const isWindows = process.platform === "win32";
 const DATA = "corpus/game/steamapps/common/Total War WARHAMMER III/data";
@@ -741,6 +744,7 @@ const main = async () => {
       cli: { type: "string" },
       mcp: { type: "string" },
       filter: { type: "string" },
+      groups: { type: "string" },
       record: { type: "boolean" },
       real: { type: "boolean" },
       "real-dir": { type: "string" },
@@ -768,7 +772,13 @@ const main = async () => {
     });
   }
 
-  const groups = loadGroups(values.filter).filter((group) => commands[group.kind]);
+  const only = values.groups?.split(",");
+  const unknown = only?.find((name) => !fs.existsSync(path.join(casesDirectory, `${name}.json`)));
+  if (unknown) throw new Error(`Unknown case group ${unknown}`);
+  const groups = loadGroups(values.filter).filter(
+    (group) => commands[group.kind] && (only?.includes(group.group) ?? true),
+  );
+  const intended = values.impl ? {} : readJson(intendedFile, {});
   const work = [];
   let skipped = 0;
   for (const group of groups)
@@ -821,7 +831,7 @@ const main = async () => {
         else delete windows[id];
         continue;
       }
-      const expected = (isWindows && windows[id]) || base[id];
+      const expected = intended[id]?.expected ?? ((isWindows && windows[id]) || base[id]);
       if (!expected) failures.push({ id, kind: "no golden", found: [] });
       else {
         const difference = compare(expected, actual);

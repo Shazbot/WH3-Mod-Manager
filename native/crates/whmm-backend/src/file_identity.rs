@@ -10,7 +10,7 @@ use std::path::Path;
 
 /// What `fs.statSync(path, {bigint: true})` reports for a path (symbolic links and junctions followed).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct RawStat {
+pub struct RawStat {
     pub dev: u64,
     pub ino: u64,
     pub size: u64,
@@ -20,7 +20,7 @@ pub(crate) struct RawStat {
 }
 
 #[cfg(windows)]
-pub(crate) fn stat(path: &Path) -> io::Result<RawStat> {
+pub fn stat(path: &Path) -> io::Result<RawStat> {
     use std::ffi::c_void;
     use std::os::windows::fs::OpenOptionsExt;
     use std::os::windows::io::AsRawHandle;
@@ -93,7 +93,7 @@ pub(crate) fn stat(path: &Path) -> io::Result<RawStat> {
 }
 
 #[cfg(not(windows))]
-pub(crate) fn stat(path: &Path) -> io::Result<RawStat> {
+pub fn stat(path: &Path) -> io::Result<RawStat> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
@@ -118,7 +118,7 @@ pub(crate) fn stat(path: &Path) -> io::Result<RawStat> {
 }
 
 /// `path.resolve(p)` for one argument: absolute, separators normalised, `.` and `..` folded, no trailing separator.
-pub(crate) fn node_resolve(path: &str) -> String {
+pub fn node_resolve(path: &str) -> String {
     let cwd = || std::env::current_dir().map(|dir| dir.to_string_lossy().into_owned()).unwrap_or_default();
     if cfg!(windows) {
         let text = path.replace('/', "\\");

@@ -41,6 +41,23 @@ pub fn steam_install_candidates(platform: &str, home: &Path) -> Vec<PathBuf> {
     }
 }
 
+/// Steam's folder as the registry records it: the user's `SteamPath`, else the machine's `InstallPath`.
+#[cfg(windows)]
+pub fn steam_path_from_registry() -> Option<String> {
+    use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+    use winreg::RegKey;
+    [
+        (HKEY_CURRENT_USER, "Software\\Valve\\Steam", "SteamPath"),
+        (HKEY_LOCAL_MACHINE, "SOFTWARE\\WOW6432Node\\Valve\\Steam", "InstallPath"),
+        (HKEY_LOCAL_MACHINE, "SOFTWARE\\Valve\\Steam", "InstallPath"),
+    ]
+    .into_iter()
+    .find_map(|(hive, key, value)| {
+        let found: String = RegKey::predef(hive).open_subkey(key).ok()?.get_value(value).ok()?;
+        (!found.is_empty()).then_some(found)
+    })
+}
+
 /// `findSteamInstallPath`: the first candidate that is a folder.
 pub fn find_steam_install_path(platform: &str, home: &Path) -> Option<PathBuf> {
     steam_install_candidates(platform, home).into_iter().find(|candidate| candidate.is_dir())
