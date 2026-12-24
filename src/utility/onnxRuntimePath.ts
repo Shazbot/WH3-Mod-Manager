@@ -18,8 +18,7 @@ export const onnxRuntimeLibrarySegments = (platform: string, arch: string): stri
 
 /**
  * The places to look, from the directory of the running bundle:
- * - packaged and `electron-forge start`: `.webpack/main` next to `.webpack/node_modules` (the CopyPlugin of
- *   `webpack.main.config.js` copies `onnxruntime-node` to `../node_modules/onnxruntime-node` of the main output);
+ * - a bundle with its own `node_modules` next to its folder;
  * - the headless tools (`dist/cli`, `dist/mcp`) and tests (`src/utility`): the repository's `node_modules`.
  */
 export const onnxRuntimeLibraryCandidates = (

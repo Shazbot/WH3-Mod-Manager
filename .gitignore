@@ -82,7 +82,7 @@ typings/
 # Webpack
 .webpack/
 
-# Electron-Forge
+# Release zips
 /out/
 
 .yarn/cache/
@@ -105,7 +105,7 @@ tools/nativePatchHelper/.build/
 
 script
 
-# Generated helper JavaScript rebuilt from src/sub.ts before Forge commands
+# Build outputs of the removed Electron app that old checkouts still have
 temp/*.js
 
 native-patches

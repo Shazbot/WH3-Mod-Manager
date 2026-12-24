@@ -16,8 +16,7 @@ module.exports = {
     {
       name: "not-to-unresolvable",
       severity: "error",
-      // Vendored steamworks.js requires per-platform binaries; only win64/linux64 are committed.
-      from: { pathNot: "^steamworks/" },
+      from: {},
       to: { couldNotResolve: true },
     },
     {
@@ -27,7 +26,8 @@ module.exports = {
         orphan: true,
         pathNot: [
           "\\.d\\.ts$",
-          "^src/(index|preload|rendererMain|rendererViewer|rendererSkills|rendererTechTrees|sub)\\.tsx?$",
+          "^src/(rendererMain|rendererViewer|rendererSkills|rendererTechTrees)\\.tsx?$",
+          "^src/platform/entries/",
         ],
       },
       to: {},
@@ -39,9 +39,6 @@ module.exports = {
       to: {
         dependencyTypes: ["npm-dev"],
         dependencyTypesNot: ["type-only"],
-        // electron is supplied by the runtime (Forge keeps it a devDependency); the devtools
-        // installer is bundled into main by webpack.
-        pathNot: "^node_modules/(electron|electron-devtools-installer)/",
       },
     },
     {

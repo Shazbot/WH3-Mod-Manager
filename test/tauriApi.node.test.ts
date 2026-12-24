@@ -14,19 +14,6 @@ import { runSmoke } from "../src/platform/tauriSmoke";
 import { sortByNameAndLoadOrder } from "../src/modSortingHelpers";
 import { serializeModNames, serializeSharedModList } from "../src/sharedModList";
 
-/** Member names of the preload `api` object: lines `  name:` at two-space indent inside `const api = {` ... `};`. */
-const preloadMembers = (): string[] => {
-  const lines = readFileSync(new URL("../src/preload.ts", import.meta.url), "utf8").split(/\r?\n/);
-  const start = lines.findIndex((line) => line.startsWith("const api = {"));
-  const end = lines.findIndex((line, i) => i > start && line === "};");
-  const names: string[] = [];
-  for (const line of lines.slice(start + 1, end)) {
-    const match = /^ {2}([A-Za-z0-9_]+):/.exec(line);
-    if (match) names.push(match[1]);
-  }
-  return names;
-};
-
 const makeApi = (extra?: Parameters<typeof createTauriApi>[1]) => {
   const unavailable: string[] = [];
   const warn = vi.fn();
@@ -1052,10 +1039,6 @@ describe("tauri window.api shim", () => {
     }
     expect(optimizer).toHaveBeenCalledWith(placeholderIpcEvent, { state: "running", total: 2, done: 1 });
     expect(visual).toHaveBeenCalledWith(placeholderIpcEvent, { state: "idle" });
-  });
-
-  it("lists exactly the members of the Electron preload api", () => {
-    expect(Object.keys(API_MEMBER_KINDS).sort()).toEqual(preloadMembers().sort());
   });
 
   it("installs every member as a function", () => {

@@ -84,7 +84,7 @@ Use native Windows Git for this repository, ideally from PowerShell or Windows T
 - Run `yarn typecheck` after app changes. It is incremental, with its cache in `.cache/`. Don't delete the cache before routine checks.
 - Webpack and `yarn start` don't check types, so a successful bundle doesn't replace a typecheck.
 - `yarn typecheck:watch` keeps running and is for live development. Use `yarn typecheck` for one-off checks.
-- `yarn typecheck:full` checks the app without the cache. Forge runs the same check before packaging, so otherwise run it only if an incremental result looks wrong. It doesn't cover the tests.
+- `yarn typecheck:full` checks the app without the cache. CI runs the same check, so otherwise run it only if an incremental result looks wrong. It doesn't cover the tests.
 
 ## Rust development
 
@@ -93,8 +93,8 @@ Use native Windows Git for this repository, ideally from PowerShell or Windows T
 - Prefer `cargo check -p <crate>` for compilation validation during implementation. It doesn't check crates that depend on `<crate>`. After changing a shared API, check those too or run `yarn check:rust` (whole workspace).
 - Run targeted Rust tests for affected crates (`cargo test -p <crate>`).
 - Avoid rebuilding the native addon when pure Rust validation is sufficient.
-- Use `yarn build:native:dev` when testing Rust changes through Electron or Vitest. First stop any process using the addon. The CLI and MCP server do not use the addon; build them with `yarn build:cli:dev`. `yarn start` builds the addon only if it is missing, so it doesn't pick up Rust changes.
-- Use `yarn build:native` only for packaging, performance benchmarks, and final parity checks. Both builds write the same `.node` file, so run it before benchmarks or parity checks if the last build was a dev build. `yarn package` and `yarn make` already run it.
+- Use `yarn build:native:dev` when testing Rust changes through Vitest. First stop any process using the addon. The CLI and MCP server do not use the addon; build them with `yarn build:cli:dev`. `yarn start` (`yarn tauri:dev`) doesn't use or build the addon.
+- Use `yarn build:native` only for packaging, performance benchmarks, and final parity checks. Both builds write the same `.node` file, so run it before benchmarks or parity checks if the last build was a dev build.
 
 ## Pack inspection and automation
 

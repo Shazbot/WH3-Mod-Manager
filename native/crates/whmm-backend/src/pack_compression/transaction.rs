@@ -323,7 +323,10 @@ async fn compress_with_progress_mode(
     let ctx2 = ctx.clone();
     let result = ctx
         .backend()
-        .spawn_cpu(move || transaction(&ctx2, &source, &target, same, &pack, args, callback))
+        .spawn_cpu(move || {
+            let codec = whmm_core::codec_bench::compress_frame;
+            transaction(&ctx2, &source, &target, same, &pack, args, callback, &codec)
+        })
         .await?;
     Ok(result)
 }
@@ -338,7 +341,12 @@ fn fail(error: &str) -> CompressResult {
         error: Some(error.into()),
     }
 }
-fn transaction(
+/// `compress_frame` as `transaction` calls it; a test passes one that fails for chosen entries.
+pub(super) type CompressFrame =
+    dyn Fn(&[u8], whmm_core::codec_bench::FrameCodec, i32) -> Result<Vec<u8>, String> + Sync;
+
+#[allow(clippy::too_many_arguments)]
+pub(super) fn transaction(
     ctx: &CommandContext,
     source: &Path,
     target: &Path,
@@ -346,6 +354,7 @@ fn transaction(
     analysis: &PackAnalysis,
     args: CompressArgs,
     callback: Option<std::sync::Arc<dyn Fn(super::policy::AnalysisProgress) + Send + Sync>>,
+    compress_frame: &CompressFrame,
 ) -> CompressResult {
     let stat = match fs::metadata(source) {
         Ok(s) => s,
@@ -475,7 +484,7 @@ fn transaction(
                         ix,
                         scope.spawn(move || {
                             let data = readat(&mut sf, e.offset, e.size as usize).map_err(ioerr)?;
-                            let c = whmm_core::codec_bench::compress_frame(
+                            let c = compress_frame(
                                 &data,
                                 if codec == "ZSTD" {
                                     whmm_core::codec_bench::FrameCodec::Zstd

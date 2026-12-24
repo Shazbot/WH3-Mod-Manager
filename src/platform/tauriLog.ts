@@ -1,6 +1,5 @@
 /**
- * The renderer logger: every call goes to the `renderer_log` command. The Electron build aliases this module to
- * `electron-log/renderer` (`webpack.renderer.config.js`).
+ * The renderer logger: every call goes to the `renderer_log` command.
  */
 import { commands } from "./tauriBindings";
 

@@ -1,5 +1,7 @@
 # Main ↔ renderer IPC
 
+> The Electron app has been removed (plan 26, step 4). The window API is now `src/platform/apiContract.ts`, implemented by `src/platform/tauriApi.ts`. Where this document names the preload, `ipcMain` handlers or `src/ipcMainListeners.ts`, it describes the removed app.
+
 This is a map of how WHMM's windows talk to the Electron main process: the mechanics, the conventions, and every channel grouped by feature. Use it to find where a feature's messages live, and to add new ones in the established style.
 
 Counts in this document come from the source as of 2026-10-26:

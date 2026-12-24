@@ -691,11 +691,13 @@ pub fn run() {
                     commands::smoke_window_closed(app, label);
                 }
                 // Quit: the control server stops first (it removes the Unix socket); `Exit` waits for it.
-                if let tauri::RunEvent::ExitRequested { api, .. } = &event {
+                if let tauri::RunEvent::ExitRequested { api, code, .. } = &event {
                     let Some(exit) = app.try_state::<ExitState>() else { return };
                     if exit.allowed.swap(false, Ordering::SeqCst) { return; }
                     api.prevent_exit();
                     if exit.pending.swap(true, Ordering::SeqCst) { return; }
+                    // The exit after the cleanup keeps the code asked for (a failed smoke run exits with 1).
+                    let code = code.unwrap_or(0);
                     let handle = app.clone();
                     let backend = app.try_state::<whmm_backend::Backend>().map(|backend| backend.inner().clone());
                     tauri::async_runtime::spawn(async move {
@@ -712,7 +714,7 @@ pub fn run() {
                         if let Some(exit) = handle.try_state::<ExitState>() {
                             exit.allowed.store(true, Ordering::SeqCst);
                         }
-                        handle.exit(0);
+                        handle.exit(code);
                     });
                     if let Some(backend) = app.try_state::<whmm_backend::Backend>() {
                         backend.app().cancel_esf_requests();

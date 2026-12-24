@@ -1,10 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
-vi.mock("electron", () => ({ BrowserWindow: { getAllWindows: () => [] }, ipcMain: {} }));
 import {
   createCompressionAnalysisEventListener,
   PACK_COMPRESSION_PROGRESS_EVENT,
 } from "../../src/backend/compressionAnalysis";
-import { MAIN_ONLY_EVENTS } from "../../src/backend/main";
 
 describe("Rust compression progress adapter", () => {
   it("filters by event and request id and maps nullable wire fields", () => {
@@ -70,9 +68,5 @@ describe("Rust compression progress adapter", () => {
       JSON.stringify({ requestId: "req", phase: "complete", packIndex: 2, packCount: 2 }),
     );
     expect(onProgress.mock.calls.map(([progress]) => progress.phase)).toEqual(["error", "complete"]);
-  });
-
-  it("keeps backend progress main-process only", () => {
-    expect(MAIN_ONLY_EVENTS.has(PACK_COMPRESSION_PROGRESS_EVENT)).toBe(true);
   });
 });

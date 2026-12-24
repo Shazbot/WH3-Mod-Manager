@@ -2,7 +2,6 @@ name: native
 
 # Builds and tests the Rust backend on Windows and Linux, and builds the two Tauri packages. Nothing is released or
 # published: the zips are kept for a few days as workflow artifacts.
-# The Electron packaging (`yarn package` / `yarn make`) is not run here and stays manual.
 
 on:
   push:
@@ -13,11 +12,7 @@ on:
       - "scripts/*native*"
       - "scripts/*steam-worker*"
       - "scripts/verify-steam-worker.cjs"
-      - "src/steamWorker.ts"
-      - "test/steamWorker.node.test.ts"
-      - "test/steamWorkerProtocol.node.test.ts"
-      - "test/fixtures/steamWorker/child.js"
-      - "webpack.main.config.js"
+      - "test/fixtures/steamWorker/**"
       - "scripts/*tauri*"
       - "scripts/package-*.cjs"
       - "scripts/third-party-notices.cjs"
@@ -33,11 +28,7 @@ on:
       - "scripts/*native*"
       - "scripts/*steam-worker*"
       - "scripts/verify-steam-worker.cjs"
-      - "src/steamWorker.ts"
-      - "test/steamWorker.node.test.ts"
-      - "test/steamWorkerProtocol.node.test.ts"
-      - "test/fixtures/steamWorker/child.js"
-      - "webpack.main.config.js"
+      - "test/fixtures/steamWorker/**"
       - "scripts/*tauri*"
       - "scripts/package-*.cjs"
       - "scripts/third-party-notices.cjs"
@@ -87,6 +78,8 @@ jobs:
 
       - run: yarn install --frozen-lockfile
 
+      - run: yarn typecheck:full
+
       - name: Build and verify Steam sidecar (Windows x64)
         if: runner.os == 'Windows'
         run: yarn build:steam-worker
@@ -108,8 +101,6 @@ jobs:
         run: >
           node node_modules/vitest/vitest.mjs run --config vitest.config.mjs --configLoader bundle
           test/native/nativeSmoke.node.test.ts
-          test/steamWorker.node.test.ts
-          test/steamWorkerProtocol.node.test.ts
           test/esfCampaignSaveNative.node.test.ts
           test/esfNative.node.test.ts
           test/mixerStartpos.node.test.ts
@@ -123,7 +114,6 @@ jobs:
           test/assetUrls.node.test.ts
           test/fetchInRanges.node.test.ts
           test/mainPageReady.node.test.ts
-          test/workshopStagingBackend.node.test.ts
 
   # The oldest target: the package takes WebKitGTK, GTK and their data from this system.
   package-linux:

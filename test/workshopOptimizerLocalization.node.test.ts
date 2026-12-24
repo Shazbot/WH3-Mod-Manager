@@ -6,7 +6,7 @@ import enTranslation from "../locales/en/translation.json";
 
 /**
  * The English file is the renderer’s reference key list and the
- * source other languages fall back to, so a key used by the optimizer UI or main-process messages
+ * source other languages fall back to, so a key used by the optimizer UI or backend messages
  * that is missing there shows up as the raw key.
  */
 const root = path.join(__dirname, "..", "src");
@@ -23,8 +23,10 @@ describe("optimizer localization keys", () => {
     ]) {
       for (const match of read(file).matchAll(/localized\.(\w+)/g)) if (isOptimizerKey(match[1])) keys.add(match[1]);
     }
-    for (const match of read("ipcMainListeners.ts").matchAll(/i18n\.t\(\s*"(\w+)"/g)) {
-      if (isOptimizerKey(match[1])) keys.add(match[1]);
+    for (const file of ["launch_staging.rs", "shell_actions.rs"]) {
+      for (const match of read(`../native/crates/whmm-backend/src/app/${file}`).matchAll(/translated\(\s*"(\w+)"/g)) {
+        if (isOptimizerKey(match[1])) keys.add(match[1]);
+      }
     }
     for (const match of read("components/WorkshopGameStartProgress.tsx").matchAll(/"(workshopGameStart\w+)"/g)) {
       keys.add(match[1]);

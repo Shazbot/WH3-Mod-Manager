@@ -10,7 +10,7 @@ module.exports = {
       severity: "error",
       from: {},
       to: {
-        path: "^node_modules/electron|^electron|^src/(preload|appData|mainWindows|index|appBridge|appStateBridge|appStateEvents|appStateSync|ipcMainListeners|gameLogIpc|steamWorker|packFileSerializer|packsDataLoader)\\.ts$|^src/native/|^src/backend/main\\.ts$|^src/utility/(workshopModStaging|compactPackIndex)\\.ts$|^src/vanilla(DbCache|LocCache|PackIndex)/(progress|main|store)\\.ts$",
+        path: "^node_modules/electron|^electron|^src/types/electronStub\\.ts$|^src/(appData|mainWindows|packFileSerializer|packsDataLoader)\\.ts$|^src/native/|^src/backend/main\\.ts$|^src/utility/(workshopModStaging|compactPackIndex)\\.ts$|^src/vanilla(DbCache|LocCache|PackIndex)/(progress|main|store)\\.ts$",
       },
     },
   ],

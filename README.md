@@ -42,17 +42,17 @@ yarn start
 ## Build
 
 ```bash
-yarn make
+yarn package
 ```
 
-`yarn package:tauri` builds the Tauri package of the system it runs on (see [docs/NATIVE.md](docs/NATIVE.md)).
+This (`yarn package:tauri`) builds the package of the system it runs on (see [docs/NATIVE.md](docs/NATIVE.md)).
 
 For the Node-only pack CLI and MCP server, see [Headless pack tools](docs/HEADLESS.md).
 
 On Linux, build from an x86-64 desktop. Steam should be running when the manager uses Workshop features.
 The Linux build currently does not include an ARM64 Steamworks addon.
-Source builds also need rustup, which installs the toolchain pinned in `native/rust-toolchain.toml`. For a checkout on a Windows drive, use native Windows Node, Yarn, and Cargo from PowerShell or Windows Terminal. `yarn start` builds the development addon if it is missing. After editing Rust, stop Electron, run `yarn build:native:dev`, and restart it. Use `yarn build:native` for the release addon.
+Source builds also need rustup, which installs the toolchain pinned in `native/rust-toolchain.toml`. For a checkout on a Windows drive, use native Windows Node, Yarn, and Cargo from PowerShell or Windows Terminal. The Vitest suites that use the native addon need it built first: `yarn build:native:dev`, or `yarn build:native` for the release addon.
 
 I build with yarn 1.22.22 and node v20.18.1. You can try using `yarn install --frozen-lockfile --ignore-engines` if you end up with dependency errors.
 
-Note that yarn start does hot-reloading, but hot-reloading files related to the main Electron process (basically index.ts, the stuff related to the OS and files) won't work but hot-reloading the renderer process works (basically everything user facing).
+`yarn start` (`yarn tauri:dev`) hot-reloads the renderer and rebuilds and restarts the app after a Rust change.

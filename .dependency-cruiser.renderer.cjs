@@ -17,10 +17,10 @@ module.exports = {
     },
     {
       name: "renderer-no-electron",
-      comment: "Windows must use the preload API, not electron directly.",
+      comment: "Windows use `window.api`; nothing imports electron.",
       severity: "error",
       from: {},
-      to: { path: "^electron$" },
+      to: { path: "^electron$|^src/types/electronStub\\.ts$" },
     },
     {
       name: "renderer-no-native",

@@ -161,7 +161,7 @@ If `isGraphEnabled` is set, players can switch the whole flow off (`graphEnabled
 
 1. `NodeEditor.tsx` calls `prepareGraphForExecution` (`graphSerialization.ts`). This applies option values and other runtime fills in the renderer.
 2. The editor invokes IPC `executeNodeGraph`.
-3. Electron and Tauri call the shared Rust `app_execute_manual_flow` host. It captures the current game, mod paths and vanilla catalogue, prepares the DB cache and pack index only for graphs that read them, and derives schema data for the nodes that need it. Electron supplies the enabled mod order from its existing sorter. Tauri gets the active rules and enabled paths from Rust and uses that same sorter. A missing or unconfirmed index falls back to scanning the captured vanilla packs. A native error is returned as the failed editor result.
+3. The app calls the Rust `app_execute_manual_flow` host. It captures the current game, mod paths and vanilla catalogue, prepares the DB cache and pack index only for graphs that read them, and derives schema data for the nodes that need it. The shell gets the active rules and enabled paths from Rust and sorts the mods with the renderer's sorter. A missing or unconfirmed index falls back to scanning the captured vanilla packs. A native error is returned as the failed editor result.
 4. The result carries, per node, only `success`, `error` and `warnings`, plus the totals and skipped ids: the editor reads nothing else, so node data is not sent back (there are no data previews). Save Changes uses the manual-run flag to allow Open in Windows/Viewer even though manual runs also have a caching context. Automatic launch contexts leave the flag unset and suppress those actions; a save that asks to open its file comes back as `opens` and main opens it through `openPathNative` (Rust `shell_open`, S19).
 
 The first Save Changes to a destination in a manual graph run regenerates that output pack instead of loading files left by previous runs. Later saves to the same destination within that run merge through the Rust execution context's output-pack map. This prevents repeated runs from accumulating duplicate DB rows under newly randomized output subfile names.
@@ -172,7 +172,7 @@ When the flow being edited is a `whmmflows\` file of an open pack, that pack is 
 
 ### Launch run (`startGame`)
 
-Electron's `startGame` calls Rust's `start_game` (see [IPC](IPC.md#game-launch-rust-start_game)). The launch host prepares data overwrites, then runs the Rust flow executor and its v17 cache before writing the mod list. Rust sends launch notices and toasts, applies replacements, and passes terminal Native Patch contributions to the planner.
+`startGame` calls Rust's `start_game` (see [IPC](IPC.md#game-launch-rust-start_game)). The launch host prepares data overwrites, then runs the Rust flow executor and its v17 cache before writing the mod list. Rust sends launch notices and toasts, applies replacements, and passes terminal Native Patch contributions to the planner.
 
 The steps below describe the launch behavior. TypeScript symbols refer to the former launch implementation retained for parity tests.
 

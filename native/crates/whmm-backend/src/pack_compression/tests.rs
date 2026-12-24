@@ -490,3 +490,173 @@ async fn a_large_incompressible_file_is_rejected_from_its_samples() {
     assert_eq!((pack["sampledRejectedCount"].as_u64(), pack["acceptedCount"].as_u64(), pack["bytesSaved"].as_u64()), (Some(1), Some(0), Some(0)), "{pack}");
     fs::remove_dir_all(root).unwrap();
 }
+
+// The inputs of test/helpers/compressionPacks.ts `compressEntries`: the pack goldens hash exactly these bytes.
+fn det_random(seed: u32, length: usize) -> Vec<u8> {
+    let mut seed = seed;
+    let mut out = Vec::with_capacity(length + 4);
+    while out.len() < length {
+        seed = seed.wrapping_add(0x6d2b_79f5);
+        let mut t = (seed ^ (seed >> 15)).wrapping_mul(1 | seed);
+        t = t.wrapping_add((t ^ (t >> 7)).wrapping_mul(61 | t)) ^ t;
+        out.extend_from_slice(&(t ^ (t >> 14)).to_le_bytes());
+    }
+    out.truncate(length);
+    out
+}
+fn textual(length: usize, salt: u64) -> Vec<u8> {
+    const WORDS: [&str; 8] = ["unit", "ability", "effect", "armour", "campaign", "faction", "agent", "ritual"];
+    let mut out = Vec::with_capacity(length + 16);
+    let mut n = salt;
+    while out.len() < length {
+        // The product is rounded to a double before the mask, as in the TypeScript.
+        n = (n as f64 * 1_103_515_245.0 + 12_345.0) as u64 & 0x7fff_ffff;
+        out.extend_from_slice(format!("{}_{} ", WORDS[(n % 8) as usize], n % 97).as_bytes());
+    }
+    out.truncate(length);
+    out
+}
+const COMPRESS_CSV: &str = "extension,total_files,NONE_count,NONE_percent\n.nonext,5,5,100";
+fn compress_entries_pack(path: &std::path::Path) {
+    const K: usize = 1024;
+    let mut half = textual(64 * K, 0);
+    half.extend(det_random(22, 64 * K));
+    let mut packed = vec![0x04, 0x22, 0x4d, 0x18];
+    packed.extend(det_random(24, 5000));
+    let rows: Vec<(&str, Vec<u8>)> = vec![
+        ("text/a.txt", textual(50 * K, 1)),
+        ("text/b.txt", textual(2048 * K, 2)),
+        ("random/c.bin", det_random(21, 300 * K)),
+        ("mixed/d.bin", half),
+        ("tiny/e.txt", textual(K, 3)),
+        ("models/good.rigid_model_v2", textual(300 * K, 4)),
+        ("models/bad.rigid_model_v2", det_random(23, 300 * K)),
+        ("sound/x.wem", textual(20 * K, 6)),
+        ("packed/z.txt", packed),
+        ("text/f.txt", textual(80 * K, 8)),
+        ("text/g.txt", textual(400 * K, 9)),
+        ("models/good2.rigid_model_v2", textual(200 * K, 10)),
+        ("text/h.txt", textual(60 * K, 11)),
+    ];
+    plain_pack(path, &rows);
+    // plain_pack writes every entry as uncompressed; mark the one that already is.
+    let mut bytes = fs::read(path).unwrap();
+    let name = bytes.windows(12).position(|window| window == b"packed/z.txt").unwrap();
+    bytes[name - 1] = 1;
+    fs::write(path, bytes).unwrap();
+}
+
+/// `compressAnalyzedPack` "writes byte-identical packs" and "in place without a backup", against the goldens the
+/// npm codecs produced (test/fixtures/nativeCodecGoldens.json).
+#[tokio::test]
+async fn compressed_packs_and_answers_are_the_golden_ones() {
+    let goldens: Value = serde_json::from_str(include_str!(
+        "../../../../../test/fixtures/nativeCodecGoldens.json"
+    ))
+    .unwrap();
+    let golden = |label: String| goldens["packs"][label.as_str()].as_str().unwrap().to_owned();
+    let backend = Backend::new("test", Arc::new(NullSink));
+    for (label, rigid, in_place) in [("rigid=true", true, false), ("rigid=false", false, false), ("in place", true, true)] {
+        let root = temp();
+        let folder = root.join("pack");
+        fs::create_dir_all(&folder).unwrap();
+        let input = folder.join("p.pack");
+        let output = root.join("out").join("p.pack");
+        let csv = root.join("guardrail.csv");
+        compress_entries_pack(&input);
+        fs::write(&csv, COMPRESS_CSV).unwrap();
+        let args = json!({"packPath":input.to_string_lossy(),"includeRigidModelV2":rigid,"allowNoEligible":false,"backup":null,"outputPath":(!in_place).then(|| output.to_string_lossy().into_owned()),"csvPath":csv.to_string_lossy()});
+        let reply: super::policy::CompressResult = serde_json::from_str(
+            &backend.call("pack_compression_compress", &args.to_string(), None).await.unwrap(),
+        )
+        .unwrap();
+        assert!(reply.success, "{label}: {reply:?}");
+        assert_eq!(reply.backup_path, None);
+        let written = if in_place { &input } else { &output };
+        assert_eq!(whmm_core::sha256::sha256_hex(&fs::read(written).unwrap()), golden(label.to_owned()), "{label}");
+        let response = format!(
+            "{{\"success\":true,\"originalSize\":{},\"compressedSize\":{},\"compressedFileCount\":{}}}",
+            reply.original_size.unwrap(),
+            reply.compressed_size.unwrap(),
+            reply.compressed_file_count.unwrap()
+        );
+        assert_eq!(whmm_core::sha256::sha256_hex(response.as_bytes()), golden(format!("{label} response")), "{label}");
+        // No temporary, rollback or backup file next to either pack.
+        let names = |dir: &std::path::Path| fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name()).collect::<Vec<_>>();
+        assert_eq!(names(&folder), ["p.pack"], "{label}");
+        if !in_place {
+            assert_eq!(names(output.parent().unwrap()), ["p.pack"], "{label}");
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+}
+
+/// `compressAnalyzedPack` "reports the earliest failing entry and leaves nothing behind": the later entry fails first.
+#[tokio::test]
+async fn the_earliest_failing_entry_is_reported_and_nothing_is_left() {
+    let root = temp();
+    let folder = root.join("pack");
+    fs::create_dir_all(&folder).unwrap();
+    let (input, csv) = (folder.join("err.pack"), root.join("guardrail.csv"));
+    let names = ["t/a.txt", "t/b.txt", "t/c.txt", "t/d.txt", "t/e.txt"];
+    let rows: Vec<(&str, Vec<u8>)> = names
+        .iter()
+        .enumerate()
+        .map(|(i, name)| (*name, textual((50 + i) * 1024, i as u64 + 1)))
+        .collect();
+    plain_pack(&input, &rows);
+    fs::write(&csv, COMPRESS_CSV).unwrap();
+    let original = fs::read(&input).unwrap();
+    let ctx = crate::backend::CommandContext::for_test();
+    let analysis = super::analyze::analyze_paths_with_callback(
+        &ctx,
+        vec![input.to_string_lossy().into_owned()],
+        csv.to_string_lossy().into_owned(),
+        false,
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(analysis.packs[0].accepted_count, 5);
+    let codec = |data: &[u8], codec, level| {
+        if data.len() == 51 * 1024 {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            return Err(whmm_core::codec_bench::ROUND_TRIP_MISMATCH.to_owned());
+        }
+        if data.len() == 53 * 1024 {
+            return Err(whmm_core::codec_bench::ROUND_TRIP_MISMATCH.to_owned());
+        }
+        whmm_core::codec_bench::compress_frame(data, codec, level)
+    };
+    for output in [Some(root.join("out").join("err.pack")), None] {
+        let target = output.clone().unwrap_or_else(|| input.clone());
+        let args = super::policy::CompressArgs {
+            pack_path: input.to_string_lossy().into_owned(),
+            include_rigid_model_v2: true,
+            allow_no_eligible: false,
+            backup: output.is_none().then(|| super::policy::BackupOptions {
+                dir: root.join("backups").to_string_lossy().into_owned(),
+            }),
+            output_path: output.as_ref().map(|p| p.to_string_lossy().into_owned()),
+            csv_path: csv.to_string_lossy().into_owned(),
+        };
+        let reply = super::transaction::transaction(
+            &ctx,
+            &input,
+            &target,
+            output.is_none(),
+            &analysis.packs[0],
+            args,
+            None,
+            &codec,
+        );
+        assert!(!reply.success);
+        assert_eq!(reply.error.as_deref(), Some("t/b.txt: compression round trip was not byte-identical"));
+        assert_eq!(reply.backup_path, None);
+    }
+    assert_eq!(fs::read(&input).unwrap(), original);
+    assert_eq!(fs::read_dir(root.join("out")).unwrap().count(), 0);
+    assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+    assert!(!root.join("backups").exists());
+    fs::remove_dir_all(root).unwrap();
+}

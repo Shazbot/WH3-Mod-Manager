@@ -8,11 +8,16 @@ import { transformSync } from "@babel/core";
 import { defineConfig } from "vitest/config";
 
 const projectRoot = fileURLToPath(new URL(".", import.meta.url));
-// Matches the renderer build: React Compiler runs on src .tsx files only (webpack.renderer.config.js).
+// Matches the renderer build: React Compiler runs on src .tsx files only (webpack.renderer.tauri.config.js).
 const reactCompilerFilePattern = /\/src\/.+\.tsx$/;
 
 const cacheDir = path.join(projectRoot, ".cache", "vitest-react-compiler");
 const require = createRequire(import.meta.url);
+const alias = {
+  "@": path.resolve(projectRoot),
+  // The TypeScript pack code still imports "electron"; the tests mock it (plan 26, step 5 removes both).
+  electron: path.resolve(projectRoot, "src/types/electronStub.ts"),
+};
 
 // Everything except `filename`; shared by the transform and the cache key so they cannot drift.
 const babelOptions = {
@@ -88,9 +93,7 @@ export default defineConfig({
   root: projectRoot,
   plugins: [reactCompiler],
   resolve: {
-    alias: {
-      "@": path.resolve(projectRoot),
-    },
+    alias,
   },
   test: {
     globals: true,
@@ -103,7 +106,7 @@ export default defineConfig({
       {
         plugins: [reactCompiler],
         // Projects do not inherit the root `resolve`, and src code imports through the "@" alias.
-        resolve: { alias: { "@": projectRoot } },
+        resolve: { alias },
         test: {
           name: "node",
           include: ["test/**/*.node.test.ts"],
@@ -113,7 +116,7 @@ export default defineConfig({
       },
       {
         plugins: [reactCompiler],
-        resolve: { alias: { "@": projectRoot } },
+        resolve: { alias },
         test: {
           name: "dom",
           include: ["test/**/*.dom.test.ts", "test/**/*.dom.test.tsx"],

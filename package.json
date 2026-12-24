@@ -3,20 +3,17 @@
   "productName": "wh3mm",
   "version": "3.0.0",
   "description": "WH3 Mod Manager",
-  "main": ".webpack/main",
   "sideEffects": [
     "*.css",
     "*.scss",
     "src/index.css",
-    "src/schema.ts",
-    "src/app.tsx"
+    "src/schema.ts"
   ],
   "scripts": {
     "build:cli": "node scripts/build-cli.cjs",
     "build:cli:dev": "node scripts/build-cli.cjs --profile fast-dev",
     "cli": "node scripts/build-cli.cjs --profile fast-dev --run",
     "mcp": "node scripts/build-cli.cjs --profile fast-dev --no-build --run mcp",
-    "build:sub": "tsc --ignoreConfig --module NodeNext --target ES2021 --types node --skipLibCheck --resolveJsonModule --rootDir src --outDir temp src/sub.ts",
     "verify:asset-host": "node scripts/verify-wh3-asset-host.cjs",
     "build:native": "node scripts/build-native.mjs",
     "build:native:dev": "node scripts/build-native.mjs --profile fast-dev",
@@ -31,11 +28,8 @@
     "check:rust": "cd native && cargo check --workspace",
     "lint:rust": "cd native && cargo clippy --workspace --all-targets",
     "test:rust": "cd native && cargo test --workspace",
-    "start": "node scripts/check-dev-ports.cjs && yarn build:native:dev --if-missing && yarn build:steam-worker:dev --if-missing && yarn build:sub && electron-forge start -- --mode development",
-    "dbclone": "node scripts/check-dev-ports.cjs && yarn build:steam-worker:dev --if-missing && yarn build:sub && electron-forge start -- --mode development -testDBClone",
-    "package": "yarn build:sub && yarn verify:asset-host && yarn build:native && yarn build:steam-worker && node scripts/verify-native.cjs && electron-forge package",
-    "make": "yarn build:sub && yarn verify:asset-host && yarn build:native && yarn build:steam-worker && node scripts/verify-native.cjs && electron-forge make -- --mode production",
-    "publish": "yarn build:sub && yarn verify:asset-host && yarn build:native && yarn build:steam-worker && node scripts/verify-native.cjs && electron-forge publish",
+    "start": "yarn tauri:dev",
+    "package": "yarn package:tauri",
     "lint": "oxlint src",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
@@ -56,7 +50,6 @@
     "test": "node node_modules/vitest/vitest.mjs run --config vitest.config.mjs --configLoader native",
     "test:watch": "node node_modules/vitest/vitest.mjs --config vitest.config.mjs --configLoader native",
     "test:coverage": "node node_modules/vitest/vitest.mjs run --config vitest.config.mjs --configLoader native --coverage",
-    "postinstall": "node scripts/apply-patches.cjs",
     "esf:remove-faction": "yarn esf:build && node --max-old-space-size=8192 tools/esf/dist/cli/removeFaction.js",
     "esf:remove-faction-pack": "yarn build:cli && yarn esf:build && node tools/esf/dist/cli/removeFactionPack.js"
   },
@@ -66,122 +59,9 @@
     "email": "tilic5@gmail.com"
   },
   "license": "MIT",
-  "config": {
-    "forge": {
-      "rebuildConfig": {
-        "useCache": true
-      },
-      "hooks": {
-        "prePackage": "require:./scripts/typecheck-full.cjs",
-        "postPackage": "require:./scripts/package-cli.cjs",
-        "postMake": "require:./scripts/normalize-zip-paths.cjs"
-      },
-      "packagerConfig": {
-        "icon": "./src/assets/modmanager.ico",
-        "extraResource": [
-          "./tools/WH3AssetHost",
-          "./tools/nativePatchHelper/WH3NativePatchHelper.exe",
-          "./tools/luaSocket"
-        ]
-      },
-      "publishers": [
-        {
-          "name": "@electron-forge/publisher-github",
-          "config": {
-            "repository": {
-              "owner": "Shazbot",
-              "name": "WH3-Mod-Manager"
-            }
-          }
-        }
-      ],
-      "makers": [
-        {
-          "name": "@electron-forge/maker-zip"
-        },
-        {
-          "name": "@electron-forge/maker-deb",
-          "config": {}
-        },
-        {
-          "name": "@electron-forge/maker-rpm",
-          "config": {
-            "options": {
-              "name": "wh3mm",
-              "productName": "Warhammer 3 Mod Manager",
-              "description": "Mod manager for the Steam versions of Total War titles: Warhammer 3, Pharaoh, Three Kingdoms, Warhammer 2, Attila, Rome II, Shogun 2.",
-              "productDescription": "Mod manager for the Steam versions of Total War titles: Warhammer 3, Pharaoh, Three Kingdoms, Warhammer 2, Attila, Rome II, Shogun 2.",
-              "icon": "./src/assets/modmanager.ico",
-              "categories": [
-                "Game",
-                "Utility"
-              ],
-              "homepage": "github.com/Shazbot/WH3-Mod-Manager"
-            }
-          }
-        }
-      ],
-      "plugins": [
-        {
-          "name": "@electron-forge/plugin-webpack",
-          "config": {
-            "mainConfig": "./webpack.main.config.js",
-            "devContentSecurityPolicy": "default-src 'self' 'unsafe-inline' data:; img-src 'self' data: blob: whmm:; connect-src 'self' blob: data: whmm:; script-src 'self' 'unsafe-eval' 'unsafe-inline' data:",
-            "renderer": {
-              "config": "./webpack.renderer.config.js",
-              "entryPoints": [
-                {
-                  "html": "./src/index.html",
-                  "js": "./src/rendererMain.ts",
-                  "name": "main_window",
-                  "preload": {
-                    "js": "./src/preload.ts",
-                    "config": "./webpack.preload.config.js"
-                  }
-                },
-                {
-                  "html": "./src/viewer/viewerIndex.html",
-                  "js": "./src/rendererViewer.ts",
-                  "name": "viewer",
-                  "preload": {
-                    "js": "./src/preload.ts",
-                    "config": "./webpack.preload.config.js"
-                  }
-                },
-                {
-                  "html": "./src/viewer/viewerIndex.html",
-                  "js": "./src/rendererSkills.ts",
-                  "name": "skills",
-                  "preload": {
-                    "js": "./src/preload.ts",
-                    "config": "./webpack.preload.config.js"
-                  }
-                },
-                {
-                  "html": "./src/viewer/viewerIndex.html",
-                  "js": "./src/rendererTechTrees.ts",
-                  "name": "tech_trees",
-                  "preload": {
-                    "js": "./src/preload.ts",
-                    "config": "./webpack.preload.config.js"
-                  }
-                }
-              ]
-            }
-          }
-        }
-      ]
-    }
-  },
   "devDependencies": {
     "@babel/core": "^7.18.5",
     "@babel/plugin-syntax-typescript": "^7.28.6",
-    "@electron-forge/cli": "7.11.1",
-    "@electron-forge/maker-deb": "7.11.1",
-    "@electron-forge/maker-rpm": "7.11.1",
-    "@electron-forge/maker-squirrel": "7.11.1",
-    "@electron-forge/maker-zip": "7.11.1",
-    "@electron-forge/plugin-webpack": "7.11.1",
     "@pmmmwh/react-refresh-webpack-plugin": "^0.6.3",
     "@tailwindcss/postcss": "^4.3.3",
     "@tauri-apps/cli": "2.13.1",
@@ -193,32 +73,24 @@
     "@types/clone-deep": "^4.0.3",
     "@types/fs-extra": "^9.0.13",
     "@types/luaparse": "^0.2.12",
-    "@types/nightmare": "^2.10.6",
     "@types/object-hash": "^3.0.2",
     "@types/object.groupby": "^1.0.4",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/react-virtualized": "^9.22.0",
     "@types/three": "^0.187.0",
-    "@types/winreg": "^1.2.31",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@vercel/webpack-asset-relocator-loader": "1.7.3",
     "@vitest/coverage-v8": "^4.0.18",
     "babel-loader": "^8.2.5",
     "babel-plugin-react-compiler": "^1.0.0",
     "browserslist": "^4.24.2",
-    "copy-webpack-plugin": "^11.0.0",
     "css-loader": "^7.1.2",
     "dependency-cruiser": "^18.8.0",
-    "electron": "45.3.4",
-    "electron-devtools-installer": "^4.0.0",
     "esbuild": "^0.27.3",
     "esbuild-loader": "^4.4.2",
     "jsdom": "26.1.0",
-    "node-loader": "^2.0.0",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
-    "patch-package": "^8.0.1",
     "postcss": "8.4.47",
     "postcss-loader": "7.0.1 ",
     "random-words": "^1.3.0",
@@ -236,7 +108,6 @@
   },
   "resolutions": {
     "@types/react": "19.3.0",
-    "node-abi": "^4.26.0",
     "rollup": "npm:@rollup/wasm-node@4.59.0"
   },
   "dependencies": {
@@ -272,11 +143,6 @@
     "clone-deep": "^4.0.1",
     "date-fns": "^2.29.3",
     "date-fns-tz": "^1.3.7",
-    "electron-fetch": "^1.9.1",
-    "electron-is-dev": "^2.0.0",
-    "electron-log": "^5.3.4",
-    "electron-squirrel-startup": "^1.0.0",
-    "electron-window-state": "^5.0.3",
     "entities": "^4.5.0",
     "fast-deep-equal": "^3.1.3",
     "fast-xml-parser": "^4.2.7",
@@ -286,13 +152,10 @@
     "glob": "^10.3.12",
     "https-browserify": "^1.0.0",
     "i18next": "^23.4.6",
-    "i18next-fs-backend": "^2.1.5",
     "iso-639-1": "^3.1.0",
     "just-clone": "^6.1.1",
     "just-debounce-it": "^3.1.1",
     "luaparse": "^0.3.1",
-    "node-abi": "^4.26.0",
-    "node-fetch": "^3.3.2",
     "object-hash": "^3.0.0",
     "object.groupby": "^1.0.3",
     "onnxruntime-node": "1.31.1",
@@ -317,8 +180,7 @@
     "tailwind-merge": "^3.7.0",
     "tailwindcss-animate": "^1.0.7",
     "three": "^0.187.0",
-    "three-mesh-bvh": "0.9.18",
-    "winreg": "^1.2.4"
+    "three-mesh-bvh": "0.9.18"
   },
   "packageManager": "yarn@1.22.22",
   "engines": {

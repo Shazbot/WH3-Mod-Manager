@@ -1,7 +1,6 @@
 /**
- * The one `window.api` type both shells satisfy, declared here so that neither the renderer nor its types need
- * Electron. The Tauri shim (`tauriApi.ts`) returns exactly this type, the Electron preload object (`src/preload.ts`)
- * is checked against it while it exists, and `apiMembers.ts` must list exactly its keys.
+ * The `window.api` type, declared apart so that neither the renderer nor its types need the shim. The Tauri shim
+ * (`tauriApi.ts`) returns exactly this type and `apiMembers.ts` must list exactly its keys.
  */
 import type { VisualsUnitPartsInfo } from "../visuals/unitParts";
 import type { DBFieldName, DBFileName, DBVersion, PackCollisions, PackedFile } from "../packFileTypes";

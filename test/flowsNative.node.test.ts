@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => ({
@@ -328,25 +326,6 @@ describe("buildManualGraphArgs", () => {
       },
     ]);
   });
-});
-
-describe("the executeNodeGraph handler", () => {
-  const source = readFileSync(path.resolve(__dirname, "../src/ipcMainListeners.ts"), "utf8");
-  const handlerOf = (channel: string) => {
-    const start = source.indexOf(`"${channel}",\n`);
-    expect(start).toBeGreaterThan(0);
-    const end = source.indexOf("\n  );\n", start);
-    return source.slice(start, end);
-  };
-
-  it("always calls the shared Rust app host without a TypeScript fallback", () => {
-    const handler = handlerOf("executeNodeGraph");
-    const call = handler.indexOf("createMainCommands().appExecuteManualFlow(");
-    expect(call).toBeGreaterThan(0);
-    expect(handler).toContain("appExecuteManualFlow");
-    expect(handler).not.toContain("if (getNativeBinding())");
-  });
-
 });
 
 describe("invalidateLaunchCache", () => {

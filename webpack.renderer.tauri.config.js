@@ -1,5 +1,4 @@
-// The renderer webpack config (docs/NATIVE.md "Tauri shell (T0)"). electron-forge's `webpack.renderer.config.js` is a
-// wrapper that adds what only Electron needs.
+// The renderer webpack config (docs/NATIVE.md "Tauri shell (T0)").
 // Output: dist-tauri/renderer/{main_window,viewer,skills,tech_trees}/index.html + js/ + assets/.
 // The four HTML paths must keep `/main_window` and `/viewer` in them: TopBar.tsx and appSlice.ts route on
 // `window.location.pathname`.
@@ -17,7 +16,7 @@ const PAGES = [
   { name: "tech_trees", entry: "./src/platform/entries/techTrees.ts", html: "./src/viewer/viewerIndex.html" },
 ];
 
-/** Emits `<name>/index.html` from the Electron HTML templates with the entry's script tags added (no html-webpack-plugin). */
+/** Emits `<name>/index.html` from the HTML templates with the entry's script tags added (no html-webpack-plugin). */
 class StaticHtmlPlugin {
   apply(compiler) {
     const { Compilation, sources } = compiler.webpack;
@@ -44,7 +43,7 @@ class StaticHtmlPlugin {
 }
 
 // package.json "sideEffects" lists only a few files, so a bare `import "../tauriShim"` or `import "../../rendererMain"`
-// in an entry would be pruned as side-effect free. Electron's entries are the renderer files themselves; ours wrap them.
+// in an entry would be pruned as side-effect free. The entries wrap the renderer files.
 const entryRules = [
   { test: /src[\\/]platform[\\/]/, sideEffects: true },
   { test: /src[\\/]renderer(Main|Viewer|Skills|TechTrees)\.ts$/, sideEffects: true },
