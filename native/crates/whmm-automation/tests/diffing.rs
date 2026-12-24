@@ -1,9 +1,12 @@
 //! Diff, validate and subset where the parity corpus does not reach, and cancellation. Ports the applicable cases of
 //! `test/automation/{diffValidate,advanced}.node.test.ts`.
 mod common;
+#[path = "../../whmm-core/src/rmv2/testmodel.rs"]
+mod testmodel;
 
 use common::{context, Workspace};
 use serde_json::{json, Value as J};
+use testmodel::{model, TestPart};
 use whmm_automation::registry::execute;
 use whmm_automation::{Code, Json};
 use whmm_core::pack::PackGame;
@@ -279,4 +282,189 @@ fn a_strict_self_contained_subset_is_not_published_with_an_unreadable_model() {
     }));
     assert_eq!(result.unwrap_err(), Code::Validation);
     assert!(!std::path::Path::new(&output).exists());
+}
+
+fn record<'a>(result: &'a J, path: &str) -> &'a J {
+    &semantic(result, path)["recordPreview"][0]["record"]
+}
+
+fn details(before: &str, after: &str) -> J {
+    run(json!({"operation": "pack_diff", "beforePath": before, "afterPath": after, "details": true}))
+        .unwrap()
+}
+
+#[test]
+fn unchanged_blocks_have_no_pixel_error_and_re_encoded_ones_are_partly_identical() {
+    let work = Workspace::new();
+    let base = dds(8, 4, 1, 1, false, 0);
+    let mut trailing = base.clone();
+    trailing.push(0xaa);
+    let mut recoloured = base.clone();
+    recoloured[128..130].copy_from_slice(&0xe800_u16.to_le_bytes());
+    let block = [
+        0xc0, 0xff, 0x1f, 0, 0, 0, 0xfe, 0x7f, 0, 0, 0, 0, 0, 0, 0, 0,
+    ];
+    let mut bc7 = dds(8, 4, 1, 1, true, 0);
+    bc7[128..132].copy_from_slice(&98_u32.to_le_bytes());
+    bc7[148..164].copy_from_slice(&block);
+    bc7[164..180].copy_from_slice(&block);
+    let mut bc7_changed = bc7.clone();
+    bc7_changed[149] ^= 0x10;
+
+    let before = pack(
+        &work.path("before.pack"),
+        &[("equal.dds", &base), ("bc1.dds", &base), ("bc7.dds", &bc7)],
+    );
+    let after = pack(
+        &work.path("after.pack"),
+        &[
+            ("equal.dds", &trailing),
+            ("bc1.dds", &recoloured),
+            ("bc7.dds", &bc7_changed),
+        ],
+    );
+    let result = details(&before, &after);
+    let equal = record(&result, "equal.dds");
+    assert_eq!(equal["differingTexels"], 0, "{equal}");
+    assert_eq!(equal["overall"]["maxError"], 0);
+    assert_eq!(equal["overall"]["rmse"], 0);
+    assert_eq!(equal["identicalBlocks"], 2);
+    assert_eq!(equal["totalBlocks"], 2);
+    for path in ["bc1.dds", "bc7.dds"] {
+        let changed = record(&result, path);
+        assert_eq!(changed["totalBlocks"], 2, "{changed}");
+        assert_eq!(changed["identicalBlocks"], 1);
+        assert!(changed["overall"]["maxError"].as_f64().unwrap() > 0.0);
+    }
+    let plain =
+        run(json!({"operation": "pack_diff", "beforePath": before, "afterPath": after})).unwrap();
+    assert!(plain["files"][0].get("semantic").is_none());
+}
+
+#[test]
+fn a_bare_reference_of_an_unknown_kind_is_reported_as_unsupported() {
+    let work = Workspace::new();
+    let file = "variantmeshes\\a.wsmodel";
+    let before = pack(
+        &work.path("before.pack"),
+        &[(file, b"<model><geometry>mesh.unknown</geometry></model>")],
+    );
+    let after = pack(
+        &work.path("after.pack"),
+        &[(file, b"<model><geometry>other.unknown</geometry></model>")],
+    );
+    let result = details(&before, &after);
+    let found = semantic(&result, file);
+    assert_eq!(found["unsupportedRemovedCount"], 1, "{found}");
+    assert_eq!(found["unsupportedAddedCount"], 1);
+    assert_eq!(found["recordPreview"][1]["record"]["path"], "mesh.unknown");
+}
+
+const LOADED: &str = "models\\loaded.rigid_model_v2";
+
+fn diagnostics(result: &J) -> &Vec<J> {
+    result["diagnostics"].as_array().unwrap()
+}
+
+#[test]
+fn invalid_loader_paths_are_warnings_and_do_not_end_a_validation() {
+    let work = Workspace::new();
+    let bad = [
+        "T:\\branches\\warhammer2\\working_data\\building.rigid_model_v2",
+        "../outside.rigid_model_v2",
+        "C:drive-relative.rigid_model_v2",
+    ];
+    let documents: Vec<(String, String)> = bad
+        .iter()
+        .enumerate()
+        .map(|(index, path)| {
+            (
+                format!("models\\invalid-{index}.wsmodel"),
+                format!("<model><geometry>{path}</geometry></model>"),
+            )
+        })
+        .collect();
+    let files: Vec<(&str, &[u8])> = documents
+        .iter()
+        .map(|(name, xml)| (name.as_str(), xml.as_bytes()))
+        .collect();
+    let vanilla = pack(&work.path("vanilla.pack"), &files);
+    let model = model(&[vec![TestPart::new()]], &[0], 0, &[], None);
+    let mesh = format!("<root><model>{LOADED}</model></root>");
+    let target = pack(
+        &work.path("target.pack"),
+        &[
+            (LOADED, &model),
+            (
+                "variantmeshes\\valid.variantmeshdefinition",
+                mesh.as_bytes(),
+            ),
+        ],
+    );
+    let result = run(json!({"operation": "pack_validate", "packPath": target,
+                            "vanillaPackPaths": [&vanilla]}))
+    .unwrap();
+    assert_eq!(result["valid"], true, "{result}");
+    assert_eq!(result["validationComplete"], false);
+    let invalid = diagnostics(&result)
+        .iter()
+        .filter(|d| d["code"] == "INVALID_RIGID_LOADER_REFERENCE")
+        .count();
+    assert_eq!(invalid, 3, "{result}");
+    assert!(diagnostics(&result)
+        .iter()
+        .all(|d| d["severity"] == "warning"));
+
+    let resolve = |root: &str| {
+        run(
+            json!({"operation": "asset_resolve_references", "packPaths": [&vanilla], "roots": [root]}),
+        )
+    };
+    let graph = resolve("models/invalid-0.wsmodel").unwrap();
+    assert_eq!(graph["complete"], false);
+    assert!(diagnostics(&graph)
+        .iter()
+        .any(|d| d["code"] == "INVALID_ASSET_REFERENCE"));
+    // A bad root that the caller names is a bad argument.
+    assert_eq!(resolve(bad[0]), Err(Code::InvalidArgument));
+}
+
+#[test]
+fn a_ws_material_is_warned_about_only_when_the_model_is_also_loaded_directly() {
+    let work = Workspace::new();
+    let model = model(&[vec![TestPart::new()]], &[0], 0, &[], None);
+    let mesh = format!("<root><model>{LOADED}</model></root>");
+    let ws = format!(
+        "<model><geometry>{LOADED}</geometry><materials><material lod_index=\"0\" part_index=\"0\">\
+         materials\\bound.xml.material</material></materials></model>"
+    );
+    let shared: [(&str, &[u8]); 3] = [
+        (LOADED, &model),
+        ("variantmeshes\\bound.wsmodel", ws.as_bytes()),
+        (
+            "materials\\bound.xml.material",
+            b"<material><name>bound</name></material>",
+        ),
+    ];
+    let validate = |name: &str, files: &[(&str, &[u8])]| {
+        let source = pack(&work.path(name), files);
+        run(json!({"operation": "pack_validate", "packPath": source})).unwrap()
+    };
+    let vmd = "variantmeshes\\direct.variantmeshdefinition";
+    let mut both = shared.to_vec();
+    both.push((vmd, mesh.as_bytes()));
+    let proven = validate("both.pack", &both);
+    let warning = diagnostics(&proven)
+        .iter()
+        .find(|d| d["code"] == "IGNORED_WSMODEL_BINDING")
+        .unwrap_or_else(|| panic!("{proven}"));
+    assert_eq!(warning["path"], LOADED);
+    assert!(
+        warning["message"].as_str().unwrap().contains(vmd),
+        "{warning}"
+    );
+    let same_name_only = validate("ws.pack", &shared);
+    assert!(!diagnostics(&same_name_only)
+        .iter()
+        .any(|d| d["code"] == "IGNORED_WSMODEL_BINDING"));
 }

@@ -208,11 +208,11 @@ fn another_program_at_the_root_keeps_the_root_files() {
     let root = scratch.app();
     install(&root);
     write(&root, "Other Tool.EXE", "x");
-    write(&root, "node.exe", "shipped");
+    write(&root, "whmm-cli.exe", "shipped");
     let (summary, events) = run(&root);
     assert_eq!(summary.unwrap().removed, 4);
     assert!(events.contains(&Event::RootLeftAlone("Other Tool.EXE".into())));
-    assert_eq!(remaining(&root), ["Other Tool.EXE", "ffmpeg.dll", "locales/de.pak", "node.exe", "version"]);
+    assert_eq!(remaining(&root), ["Other Tool.EXE", "ffmpeg.dll", "locales/de.pak", "version", "whmm-cli.exe"]);
 }
 
 fn mklink(arguments: &str) -> bool {

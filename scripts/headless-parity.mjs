@@ -1,14 +1,19 @@
-// Records what the headless CLI and MCP server answer and compares another implementation with it.
+// Compares the headless CLI and MCP server (`whmm-cli`) with the recorded results.
 //
-//   node scripts/headless-parity.mjs --impl node [--filter <text>] [--record]
 //   node scripts/headless-parity.mjs --cli "<program> [args]" --mcp "<program> [args]" [--filter <text>] [--groups <a,b>]
-//   node scripts/headless-parity.mjs --impl node --real --real-dir <directory> [--record]
+//   node scripts/headless-parity.mjs --cli "<program>" --real --real-dir <directory>
+//
+// The goldens are what the Node tools answered, recorded at commit 732f20cb, the last one that has them. Nothing
+// records them anew: a new or changed case gets its golden by hand, and a deliberate difference goes to intended.json.
+//
+// mcp.response_limit needs a short temporary folder: on Windows set TEMP and TMP to one of about 20 characters, or its
+// answer grows past the 1024 bytes of the case and the server rightly leaves out more of it.
 //
 // Cases:   test/fixtures/headlessParity/cases/*.json (one file per operation group)
 // Goldens: test/fixtures/headlessParity/golden/<group>.json, plus <group>.win32.json for the
 //          cases whose result differs on Windows.
-// Intended: test/fixtures/headlessParity/intended.json, { "<case id>": { reason, expected } }: where --cli and --mcp
-//           deliberately differ from the Node tools, the result they must give instead of the golden.
+// Intended: test/fixtures/headlessParity/intended.json, { "<case id>": { reason, expected } }: where `whmm-cli`
+//           deliberately differs from the Node tools, the result it must give instead of the golden.
 //
 // A case is { id, argv, input?, files?, env?, setup?, app?, platforms?, raw?, note? }:
 //   argv    CLI arguments; "--format json" is added unless raw is true. {root} is the case folder,
@@ -651,15 +656,6 @@ const goldenPaths = (group) => ({
   windows: path.join(goldenDirectory, `${group}.win32.json`),
 });
 
-/** One case per line keeps the files small and diffs readable. */
-const writeGolden = (file, entries) => {
-  if (!Object.keys(entries).length) return fs.rmSync(file, { force: true });
-  const body = Object.entries(entries)
-    .map(([id, result]) => `${JSON.stringify(id)}: ${JSON.stringify(result)}`)
-    .join(",\n");
-  fs.writeFileSync(file, `{\n${body}\n}\n`);
-};
-
 const pool = async (items, size, work) => {
   let next = 0;
   await Promise.all(
@@ -714,14 +710,12 @@ const watchMemory = (pid) => {
   };
 };
 
-const runReal = async ({ command, record, filter, directory, gameData }) => {
+const runReal = async ({ command, filter, directory, gameData }) => {
   const content = readJson(path.join(casesDirectory, "real.json"));
   const data = gameData ?? content.gameData[process.platform];
   const workshop = path.join(data, "..", "..", "..", "workshop", "content", "1142710");
   fs.mkdirSync(directory, { recursive: true });
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-parity-real-"));
-  const summaryPath = path.join(directory, `summary.${process.platform}.json`);
-  const summary = readJson(summaryPath, {});
   let failed = 0;
   try {
     let index = 0;
@@ -749,27 +743,20 @@ const runReal = async ({ command, record, filter, directory, gameData }) => {
         files: fileChanges(root, before, normalize),
       };
       const stored = path.join(directory, `${definition.id}.${process.platform}.json.gz`);
-      const metrics = {
-        exit: run.code,
-        milliseconds: run.milliseconds,
-        peakMemoryMiB: run.peakMemoryBytes ? Math.round(run.peakMemoryBytes / 1048576) : null,
-        stdoutBytes: Buffer.byteLength(run.stdout),
-      };
-      let verdict = "recorded";
-      if (record) {
-        fs.writeFileSync(stored, zlib.gzipSync(JSON.stringify(result)));
-        summary[definition.id] = metrics;
-        fs.writeFileSync(summaryPath, `${JSON.stringify(summary, null, 2)}\n`);
-      } else if (!fs.existsSync(stored)) {
+      let verdict = "ok";
+      if (!fs.existsSync(stored)) {
         verdict = "no golden";
         failed++;
       } else {
         const difference = compare(JSON.parse(zlib.gunzipSync(fs.readFileSync(stored))), result);
-        verdict = difference ? `FAIL (${difference.kind})\n    ${difference.found.join("\n    ")}` : "ok";
-        if (difference) failed++;
+        if (difference) {
+          verdict = `FAIL (${difference.kind})\n    ${difference.found.join("\n    ")}`;
+          failed++;
+        }
       }
+      const peak = run.peakMemoryBytes ? Math.round(run.peakMemoryBytes / 1048576) : "?";
       console.log(
-        `${definition.id}: exit ${run.code}, ${run.milliseconds} ms, ${metrics.peakMemoryMiB ?? "?"} MiB, ${metrics.stdoutBytes} B: ${verdict}`,
+        `${definition.id}: exit ${run.code}, ${run.milliseconds} ms, ${peak} MiB, ${Buffer.byteLength(run.stdout)} B: ${verdict}`,
       );
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -784,12 +771,10 @@ const runReal = async ({ command, record, filter, directory, gameData }) => {
 const main = async () => {
   const { values } = parseArgs({
     options: {
-      impl: { type: "string" },
       cli: { type: "string" },
       mcp: { type: "string" },
       filter: { type: "string" },
       groups: { type: "string" },
-      record: { type: "boolean" },
       real: { type: "boolean" },
       "real-dir": { type: "string" },
       "game-data": { type: "string" },
@@ -797,13 +782,10 @@ const main = async () => {
       keep: { type: "boolean" },
     },
   });
-  if (values.impl !== undefined && values.impl !== "node") throw new Error("--impl only knows node");
-  if (!values.impl && !values.cli && !values.mcp) throw new Error("Pass --impl node, or --cli and/or --mcp");
-  if (values.record && values.impl !== "node") throw new Error("--record requires --impl node");
-  const builtin = (name) => [process.execPath, path.join(projectRoot, "dist", name)];
+  if (!values.cli && !values.mcp) throw new Error("Pass --cli and/or --mcp");
   const commands = {
-    cli: values.cli ? splitCommand(values.cli) : values.impl ? builtin("cli/main.js") : undefined,
-    mcp: values.mcp ? splitCommand(values.mcp) : values.impl ? builtin("mcp/server.js") : undefined,
+    cli: values.cli ? splitCommand(values.cli) : undefined,
+    mcp: values.mcp ? splitCommand(values.mcp) : undefined,
   };
   // The tools start the app they find beside them, and some app cases let them look for it.
   for (const program of [commands.cli?.[0], commands.mcp?.[0]]) {
@@ -814,7 +796,6 @@ const main = async () => {
     if (!values["real-dir"]) throw new Error("--real requires --real-dir <directory outside the repository>");
     return runReal({
       command: commands.cli,
-      record: values.record,
       filter: values.filter,
       directory: path.resolve(values["real-dir"]),
       gameData: values["game-data"],
@@ -827,7 +808,7 @@ const main = async () => {
   const groups = loadGroups(values.filter).filter(
     (group) => commands[group.kind] && (only?.includes(group.group) ?? true),
   );
-  const intended = values.impl ? {} : readJson(intendedFile, {});
+  const intended = readJson(intendedFile, {});
   const work = [];
   let skipped = 0;
   for (const group of groups)
@@ -860,24 +841,15 @@ const main = async () => {
   }
 
   const failures = [];
-  fs.mkdirSync(goldenDirectory, { recursive: true });
   for (const group of groups) {
     const paths = goldenPaths(group.group);
     const base = readJson(paths.base, {});
     const windows = readJson(paths.windows, {});
-    const known = new Set(group.all.map((item) => item.id));
     for (const { id } of group.cases) {
       const actual = results.get(id);
       if (!actual) continue;
       if (actual.runnerError) {
         failures.push({ id, kind: "runner error", found: [actual.runnerError] });
-        continue;
-      }
-      if (values.record) {
-        if (!isWindows) base[id] = actual;
-        else if (!base[id]) failures.push({ id, kind: "record Linux first", found: [] });
-        else if (compare(base[id], actual)) windows[id] = actual;
-        else delete windows[id];
         continue;
       }
       const expected = intended[id]?.expected ?? ((isWindows && windows[id]) || base[id]);
@@ -886,13 +858,6 @@ const main = async () => {
         const difference = compare(expected, actual);
         if (difference) failures.push({ id, ...difference });
       }
-    }
-    if (values.record) {
-      const inOrder = (entries) =>
-        Object.fromEntries(group.all.filter((item) => entries[item.id]).map((item) => [item.id, entries[item.id]]));
-      for (const id of Object.keys(windows)) if (!known.has(id)) delete windows[id];
-      if (isWindows) writeGolden(paths.windows, inOrder(windows));
-      else writeGolden(paths.base, inOrder(base));
     }
   }
 
@@ -908,7 +873,7 @@ const main = async () => {
   const count = (kind) => failures.filter((item) => item.kind === kind).length;
   console.log(
     `${work.length} cases, ${skipped} skipped on ${process.platform}; ${failures.length} failed` +
-      ` (result: ${count("result")}, key order: ${count("key order")})${values.record ? "; recorded" : ""}`,
+      ` (result: ${count("result")}, key order: ${count("key order")})`,
   );
   return failures.length ? 1 : 0;
 };

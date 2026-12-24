@@ -3,7 +3,7 @@
 /**
  * The files that ship beside `wh3mm.exe` and are copied from the repository. One list for both users:
  * `stage-tauri-onnx.cjs` (development, skips what is not there) and `package-tauri.cjs` (release, every file required).
- * The built programs (wh3mm.exe, whmm-cli.exe, node.exe, resources/headless) are listed by the packaging script.
+ * The built programs (wh3mm.exe, whmm-cli.exe) are listed by the packaging script.
  */
 const ASSET_HOST_FILES = ["WH3AssetHost.exe", "host-build.txt", "readme.txt"];
 const LUA_SOCKET_FILES = ["WH3LuaSocketLate.dll", "LUA-LICENSE", "LUASOCKET-LICENSE", "readme.txt"];

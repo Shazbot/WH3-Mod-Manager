@@ -2,7 +2,7 @@
 
 /**
  * `licenses/THIRD-PARTY-NOTICES.txt` of the Tauri package: the Rust crates linked into the shipped programs (from
- * `cargo metadata`), the npm packages bundled into the renderer and headless bundles, and ONNX Runtime. Everything is
+ * `cargo metadata`), the npm packages bundled into the renderer, and ONNX Runtime. Everything is
  * read from what is installed; nothing is downloaded. A component without a licence text stops the build unless
  * `REVIEWED` names it.
  */
@@ -13,7 +13,7 @@ const { spawnSync } = require("node:child_process");
 const root = path.resolve(__dirname, "..");
 
 /** The programs of the zip that are built from Rust. */
-const SHIPPED_CRATES = ["whmm-tauri", "whmm-node", "whmm-steam"];
+const SHIPPED_CRATES = ["whmm-tauri", "whmm-cli", "whmm-steam"];
 const TARGETS = { win32: "x86_64-pc-windows-msvc", linux: "x86_64-unknown-linux-gnu" };
 
 const LICENCE_FILE = /^(licen[cs]es?|copying|copyright|notice|unlicense)([-._].*)?$/i;
@@ -74,8 +74,6 @@ const REVIEWED = {
   "crate:selectors": sameTextAs("crate:cssparser"),
   "crate:fxhash": mit("cbreeden"),
   "crate:mac": mit("Jonathan Reem"),
-  "crate:napi": mit("Nathan Sobo, Yinan Long"),
-  "crate:napi-sys": mit("LongYinan"),
   "crate:specta": mit("Oscar Beaumont"),
   "crate:specta-serde": mit("Oscar Beaumont"),
   "crate:specta-typescript": mit("Oscar Beaumont"),
@@ -293,14 +291,14 @@ function render(components, reviewed = REVIEWED) {
     "Third-party software in WH3 Mod Manager",
     "",
     "Each component names the licence texts that belong to it by number; the texts follow the list.",
-    "Node.js and LuaSocket have their licences in their own files.",
+    "LuaSocket has its licence in its own file.",
     "",
     ...lines,
     ...texts.flatMap((text, index) => [`${"=".repeat(20)} [${index + 1}] ${"=".repeat(20)}`, "", text, ""]),
   ].join("\n");
 }
 
-/** `inputs`: the files the renderer and headless bundles were made from. Returns the text and the unusual licences. */
+/** `inputs`: the files the renderer bundle was made from. Returns the text and the unusual licences. */
 function thirdPartyNotices(inputs, platform = "win32") {
   const styles = stylePackages().map((name) => path.join(root, "node_modules", name, "package.json"));
   const components = [

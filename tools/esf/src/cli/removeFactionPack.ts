@@ -10,6 +10,7 @@ interface Options {
   outputPackPath: string;
   transferTo?: string;
   overwrite: boolean;
+  whmmCli?: string;
 }
 
 interface CliResponse {
@@ -25,6 +26,7 @@ function parseArgs(argv: string[]): Options {
   let outputPackPath: string | undefined;
   let transferTo: string | undefined;
   let overwrite = false;
+  let whmmCli = process.env.WHMM_CLI || undefined;
 
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index];
@@ -42,6 +44,9 @@ function parseArgs(argv: string[]): Options {
       index += 1;
     } else if (flag === "--transfer-to") {
       transferTo = requireValue(flag, argv[index + 1]);
+      index += 1;
+    } else if (flag === "--whmm-cli") {
+      whmmCli = requireValue(flag, argv[index + 1]);
       index += 1;
     } else if (flag === "--overwrite") overwrite = true;
     else throw new Error(`Unknown argument: ${flag}`);
@@ -67,11 +72,12 @@ function parseArgs(argv: string[]): Options {
     outputPackPath: resolvedOutput,
     ...(transferTo ? { transferTo } : {}),
     overwrite,
+    ...(whmmCli ? { whmmCli: path.resolve(whmmCli) } : {}),
   };
 }
 
 function runWhmmCli(repoRoot: string, cliPath: string, args: string[], label: string): Record<string, unknown> {
-  const result = spawnSync(process.execPath, [cliPath, ...args], {
+  const result = spawnSync(cliPath, args, {
     cwd: repoRoot,
     encoding: "utf8",
     maxBuffer: 8 * 1024 * 1024,
@@ -107,9 +113,12 @@ function runFactionEditor(repoRoot: string, editorPath: string, args: string[]):
 async function main(): Promise<void> {
   const options = parseArgs(process.argv.slice(2));
   const repoRoot = path.resolve(__dirname, "../../../..");
-  const whmmCliPath = path.join(repoRoot, "dist", "cli", "main.js");
+  const program = process.platform === "win32" ? "whmm-cli.exe" : "whmm-cli";
+  const whmmCliPath = options.whmmCli ?? path.join(repoRoot, "native", "target", "release", program);
   const factionEditorPath = path.join(repoRoot, "tools", "esf", "dist", "cli", "removeFaction.js");
-  if (!fs.existsSync(whmmCliPath)) throw new Error("WHMM CLI is not built. Run yarn build:tools first.");
+  if (!fs.existsSync(whmmCliPath)) {
+    throw new Error(`whmm-cli is missing: ${whmmCliPath}. Run yarn build:cli, or pass --whmm-cli or WHMM_CLI.`);
+  }
   if (!fs.existsSync(factionEditorPath)) throw new Error("ESF editor is not built. Run yarn esf:build first.");
 
   const internalPath = `campaigns\\${options.campaign}\\startpos.esf`;

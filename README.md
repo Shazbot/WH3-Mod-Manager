@@ -25,7 +25,7 @@ as experimental and keep a backup of your saves and mod lists.
 
 1. Download `wh3mm-linux-x64-<version>.zip` from the release.
 2. Unpack it into a new folder of its own, for example `unzip wh3mm-linux-x64-<version>.zip -d ~/wh3mm`.
-3. Start `~/wh3mm/wh3mm`. If your unpacking tool dropped the permissions, run `chmod +x wh3mm wh3mm-app whmm-cli node resources/whmm-steam lib/webkit2gtk-4.1/WebKit*Process` in that folder.
+3. Start `~/wh3mm/wh3mm`. If your unpacking tool dropped the permissions, run `chmod +x wh3mm wh3mm-app whmm-cli resources/whmm-steam lib/webkit2gtk-4.1/WebKit*Process` in that folder.
 
 - **Blank or broken window:** start `./wh3mm --safe-graphics` (or `--system-webkit` to use the system's WebKitGTK).
 - **After an interrupted update:** `./wh3mm --repair-update` restores the previous version.

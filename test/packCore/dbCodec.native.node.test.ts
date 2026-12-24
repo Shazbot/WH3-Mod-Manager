@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getNativeBinding } from "../../src/native/loader";
-import { loadPackedTable } from "../../src/automation/tables";
+import { loadPackedTable } from "../helpers/packTables";
 import { getSchemaFileName, getSchemaFilePath, getSchemaForGame } from "../../src/schema";
 import { resolveParsedDBVersion } from "../../src/utility/packFileHelpers";
 import {

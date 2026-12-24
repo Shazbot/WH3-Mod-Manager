@@ -413,3 +413,36 @@ fn what_a_scan_reads_only_takes_free_room() {
     assert!(cache.get::<u32>(&key(0)).is_some() && cache.get::<u32>(&key(1)).is_some());
     assert!(cache.get::<u32>(&key(2)).is_none());
 }
+
+#[test]
+fn two_tables_of_one_pack_are_both_kept() {
+    let workspace = Workspace::new();
+    let path = workspace.path("a.pack");
+    let other = "db\\_kv_rules_tables\\other";
+    pack(&path, &[(TABLE, &table("one")), (other, &table("two"))]);
+    let cache = Arc::new(MemoryCache::new(8, false));
+    let second = json!({"operation": "pack_read_table", "packPath": path, "tablePath": other});
+    for _ in 0..2 {
+        run(&context(Some(&cache)), &read(&path)).unwrap();
+        run(&context(Some(&cache)), &second).unwrap();
+    }
+    assert_eq!(stat(&cache, &["entries", "typedTables"]), 2);
+    assert_eq!(stat(&cache, &["hits", "typedTables"]), 2);
+}
+
+#[test]
+fn a_cancelled_request_writes_no_reference_file() {
+    let workspace = Workspace::new();
+    let path = workspace.path("a.pack");
+    visual_pack(&path, "textures\\one.dds");
+    let cache_dir = workspace.path("cache");
+    let cancel = CancelToken::default();
+    cancel.cancel();
+    let mut context = Context::new(FilesystemPolicy::new(None, None, cancel));
+    context.set_cache(Arc::new(MemoryCache::new(8, false)));
+    context.disk = DiskReferences::new(Some(&cache_dir), None);
+    let request = json!({"operation": "asset_find_references", "packPaths": [path],
+                         "targetPath": "textures\\one.dds"});
+    assert_eq!(run(&context, &request), Err(Code::Cancelled));
+    assert!(reference_files(&cache_dir).is_empty());
+}

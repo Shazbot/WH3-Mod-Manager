@@ -18,7 +18,7 @@ try {
     platform: "node",
     format: "cjs",
     target: "node24",
-    tsconfig: path.join(root, "tsconfig.tools.json"),
+    tsconfig: path.join(root, "tsconfig.json"),
     logLevel: "warning",
   });
   const result = spawnSync(process.execPath, [bundle, output, root], { stdio: "inherit" });

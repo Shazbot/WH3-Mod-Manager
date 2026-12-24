@@ -12,11 +12,10 @@
     "src/app.tsx"
   ],
   "scripts": {
-    "build:tools": "node scripts/build-tools.mjs",
-    "build:tools:watch": "node scripts/build-tools.mjs --watch",
-    "typecheck:tools": "tsc -p tsconfig.tools.json --noEmit --incremental --tsBuildInfoFile .cache/tools.tsbuildinfo",
-    "cli": "yarn build:tools && node dist/cli/main.js",
-    "mcp": "node dist/mcp/server.js",
+    "build:cli": "node scripts/build-cli.cjs",
+    "build:cli:dev": "node scripts/build-cli.cjs --profile fast-dev",
+    "cli": "node scripts/build-cli.cjs --profile fast-dev --run",
+    "mcp": "node scripts/build-cli.cjs --profile fast-dev --no-build --run mcp",
     "build:sub": "tsc --ignoreConfig --module NodeNext --target ES2021 --types node --skipLibCheck --resolveJsonModule --rootDir src --outDir temp src/sub.ts",
     "verify:asset-host": "node scripts/verify-wh3-asset-host.cjs",
     "build:native": "node scripts/build-native.mjs",
@@ -45,7 +44,7 @@
     "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile .cache/app.tsbuildinfo",
     "typecheck:watch": "tsc --noEmit --watch",
     "typecheck:full": "node scripts/typecheck-full.cjs",
-    "check:deps": "depcruise src --config .dependency-cruiser.cjs --validate && depcruise src/rendererMain.ts src/rendererViewer.ts src/rendererSkills.ts src/rendererTechTrees.ts --config .dependency-cruiser.renderer.cjs && depcruise src/cli/main.ts src/mcp/server.ts --config .dependency-cruiser.tools.cjs",
+    "check:deps": "depcruise src --config .dependency-cruiser.cjs --validate && depcruise src/rendererMain.ts src/rendererViewer.ts src/rendererSkills.ts src/rendererTechTrees.ts --config .dependency-cruiser.renderer.cjs",
     "deps:baseline": "depcruise src --config .dependency-cruiser.cjs --output-type baseline --output-to .dependency-cruiser-known-violations.json",
     "deps:report": "node -e \"require('fs').mkdirSync('dependency-report',{recursive:true})\" && depcruise src --config .dependency-cruiser.cjs --output-type html --output-to dependency-report/index.html",
     "check:react-compiler": "node scripts/check-react-compiler.cjs",
@@ -59,7 +58,7 @@
     "test:coverage": "node node_modules/vitest/vitest.mjs run --config vitest.config.mjs --configLoader native --coverage",
     "postinstall": "node scripts/apply-patches.cjs",
     "esf:remove-faction": "yarn esf:build && node --max-old-space-size=8192 tools/esf/dist/cli/removeFaction.js",
-    "esf:remove-faction-pack": "yarn build:tools && yarn esf:build && node tools/esf/dist/cli/removeFactionPack.js"
+    "esf:remove-faction-pack": "yarn build:cli && yarn esf:build && node tools/esf/dist/cli/removeFactionPack.js"
   },
   "keywords": [],
   "author": {
@@ -183,7 +182,6 @@
     "@electron-forge/maker-squirrel": "7.11.1",
     "@electron-forge/maker-zip": "7.11.1",
     "@electron-forge/plugin-webpack": "7.11.1",
-    "@modelcontextprotocol/client": "2.4.0",
     "@pmmmwh/react-refresh-webpack-plugin": "^0.6.3",
     "@tailwindcss/postcss": "^4.3.3",
     "@tauri-apps/cli": "2.13.1",
@@ -251,7 +249,6 @@
     "@headless-tree/core": "^1.7.0",
     "@headless-tree/react": "^1.7.0",
     "@heroicons/react": "^2.0.13",
-    "@modelcontextprotocol/server": "2.4.0",
     "@napi-rs/lzma": "^1.5.3",
     "@node-steam/vdf": "^2.2.0",
     "@radix-ui/react-accordion": "^1.1.2",
@@ -318,8 +315,7 @@
     "tailwindcss-animate": "^1.0.7",
     "three": "^0.187.0",
     "three-mesh-bvh": "0.9.18",
-    "winreg": "^1.2.4",
-    "zod": "4.6.5"
+    "winreg": "^1.2.4"
   },
   "packageManager": "yarn@1.22.22",
   "engines": {

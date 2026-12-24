@@ -13,6 +13,10 @@ lto = "thin"
 codegen-units = 1
 panic = "unwind"
 
+# No debug info: faster builds, smaller output. For line numbers set CARGO_PROFILE_DEV_DEBUG=line-tables-only.
+[profile.dev]
+debug = 0
+
 [profile.fast-dev]
 inherits = "dev"
 opt-level = 1

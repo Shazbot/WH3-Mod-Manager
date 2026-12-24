@@ -6,7 +6,7 @@
 // test/fixtures/visualsUnitsSyntheticGolden.json and test/visuals/visualsUnitsRustSynthetic.node.test.ts).
 import { mkdirSync } from "node:fs";
 import * as path from "node:path";
-import { makeRowFields } from "../../src/automation/tables";
+import { makeRowFields } from "./packTables";
 import { serializeDbTable, writeRawPack } from "../../src/packCore";
 import type { DBVersion } from "../../src/packFileTypes";
 import { locTable } from "./vanillaCacheSynthetic";

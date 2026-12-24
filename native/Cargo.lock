@@ -5695,6 +5695,7 @@ dependencies = [
  "libc",
  "rmcp",
  "serde_json",
+ "tauri-winres",
  "tokio",
  "whmm-automation",
  "whmm-core",

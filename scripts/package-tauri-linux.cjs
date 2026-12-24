@@ -15,19 +15,12 @@ const { spawnSync } = require("node:child_process");
 const shared = require("./package-tauri.cjs");
 const { runtimeFiles, SCHEMA_FILES } = require("./tauri-runtime-files.cjs");
 const { thirdPartyNotices } = require("./third-party-notices.cjs");
-const { nativeFileName } = require("../native/whmm-node-pkg/platform.cjs");
 
 const root = path.resolve(__dirname, "..");
 const MULTIARCH = "/usr/lib/x86_64-linux-gnu";
 const GLIBC_FLOOR = [2, 35];
 /** The package's own files, for the updater: it removes old libraries only if the installed list names them. */
 const FILE_LIST = "package-files.txt";
-
-/** Hash: nodejs.org/dist/v<version>/SHASUMS256.txt. */
-const NODE_ARCHIVE = {
-  name: `node-v${shared.NODE.version}-linux-x64`,
-  sha256: "e18f625c59096773a08eabc889e41a9b44a265478ca3ad36441b66f8216dde17",
-};
 
 /** The compiled-in folder of WebKit's helper processes, and the same-length name the app makes valid (`linux.rs`). */
 const WEBKIT_FOLDER = `${MULTIARCH}/webkit2gtk-4.1`;
@@ -208,20 +201,10 @@ const ICON_SIZES = /^\/usr\/share\/icons\/Adwaita\/(16x16|22x22|24x24|32x32|48x4
 /** Packages whose files are copied as data, not found through a library. */
 const DATA_PACKAGES = ["adwaita-icon-theme", "hicolor-icon-theme", "libgtk-3-common", "shared-mime-info"];
 
-const CLI_SCRIPT = `#!/bin/sh
-# The CLI with the bundled Node.js, from any folder and through a symbolic link.
-self=$(readlink -f -- "$0") || exit 1
-folder=\${self%/*}
-# The user's Node.js settings must not change or inject code into the bundled CLI.
-unset NODE_OPTIONS NODE_PATH
-exec "$folder/node" "$folder/resources/headless/cli/main.js" "$@"
-`;
-
 const EXECUTABLES = [
   "wh3mm",
   "wh3mm-app",
   "whmm-cli",
-  "node",
   "resources/whmm-steam",
   ...WEBKIT_HELPERS.map((name) => `lib/webkit2gtk-4.1/${name}`),
 ];
@@ -467,15 +450,9 @@ function fixedManifest() {
     "wh3mm",
     "wh3mm-app",
     "whmm-cli",
-    "node",
     "LICENSE",
     FILE_LIST,
-    "licenses/Node.js-LICENSE.txt",
     "licenses/THIRD-PARTY-NOTICES.txt",
-    "resources/headless/cli/main.js",
-    "resources/headless/mcp/server.js",
-    "resources/headless/schema/schema_wh3.json.zst",
-    `resources/headless/native/${nativeFileName("linux", "x64")}`,
     ...BUNDLED_LIBRARIES.map((name) => `lib/${name}`),
     ...WEBKIT_HELPERS.map((name) => `lib/webkit2gtk-4.1/${name}`),
     INJECTED_BUNDLE,
@@ -501,23 +478,6 @@ function checkWindowsInputs(base = root) {
     }
     assertPeArchitecture(file, 0x8664, source);
   }
-}
-
-async function nodeArchive() {
-  const cache = path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"), "whmm-build-cache", "node");
-  const archive = path.join(cache, `${NODE_ARCHIVE.name}.tar.xz`);
-  if (fs.existsSync(archive) && shared.sha256(archive) === NODE_ARCHIVE.sha256) return archive;
-  const url = `https://nodejs.org/dist/v${shared.NODE.version}/${NODE_ARCHIVE.name}.tar.xz`;
-  console.log(`[package:tauri] downloading ${url}`);
-  const response = await fetch(url);
-  if (!response.ok) fail(`download of ${url} failed with HTTP ${response.status}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  const hash = crypto.createHash("sha256").update(bytes).digest("hex");
-  if (hash !== NODE_ARCHIVE.sha256) fail(`${url} has SHA-256 ${hash}, expected ${NODE_ARCHIVE.sha256}`);
-  fs.mkdirSync(cache, { recursive: true });
-  fs.writeFileSync(`${archive}.tmp`, bytes);
-  fs.renameSync(`${archive}.tmp`, archive);
-  return archive;
 }
 
 function put(stage, target, content, mode = 0o644) {
@@ -629,7 +589,7 @@ function checkStage(stage, version, expected) {
     if (!isElf(bytes)) continue;
     const glibc = neededGlibc(bytes);
     if (aboveFloor(glibc)) fail(`${name} needs GLIBC_${glibc.join(".")}, newer than ${GLIBC_FLOOR.join(".")}`);
-    // Every library is either in the package or on the list of those the system must have. (Node asks for no other.)
+    // Every library is either in the package or on the list of those the system must have.
     for (const library of needed(file)) {
       if (!ownLibraries.has(library) && !HOST_LIBRARIES.includes(library)) {
         fail(`${name} needs ${library}, which is neither bundled nor a system library`);
@@ -642,14 +602,8 @@ function checkStage(stage, version, expected) {
   }
   shared.checkReleaseExe(fs.readFileSync(path.join(stage, "wh3mm-app")));
 
-  const addon = path.join(stage, "resources", "headless", "native", nativeFileName("linux", "x64"));
-  const probe = capture(path.join(stage, "node"), [
-    "-e",
-    "process.stdout.write(process.version + ' ' + require(process.argv[1]).nativeVersion())",
-    addon,
-  ]);
-  if (probe !== `v${shared.NODE.version} ${version}`) fail(`bundled node with whmm-node answered ${probe}`);
-  capture(path.join(stage, "whmm-cli"), ["--help"], { cwd: os.tmpdir() });
+  // From another folder: the program carries what it needs (the schema is built in).
+  for (const args of [["--help"], ["mcp", "--help"]]) capture(path.join(stage, "whmm-cli"), args, { cwd: os.tmpdir() });
 }
 
 async function main() {
@@ -660,11 +614,8 @@ async function main() {
   checkWindowsInputs();
   for (const name of SCHEMA_FILES) shared.requireInput(`schema/${name}`);
   shared.requireInput("LICENSE");
-  const archive = await nodeArchive();
 
   shared.runScript("typecheck-full.cjs");
-  shared.runScript("build-native.mjs");
-  shared.runScript("verify-native.cjs");
   shared.runScript("build-steam-worker.mjs");
   shared.run(
     process.execPath,
@@ -678,15 +629,11 @@ async function main() {
     "tauri build",
   );
   shared.run("cargo", ["build", "--release", "-p", "whmm-launcher"], "launcher", { cwd: path.join(root, "native") });
+  shared.run("cargo", ["build", "--release", "-p", "whmm-cli"], "whmm-cli", { cwd: path.join(root, "native") });
 
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-package-tauri-"));
   try {
     const stage = path.join(work, "stage");
-    const { buildHeadlessBundle, stageWhmmNative } = require("./package-cli.cjs");
-    const headless = path.join(stage, "resources", "headless");
-    const headlessInputs = await buildHeadlessBundle(headless, { mcp: true });
-    await stageWhmmNative(headless);
-
     const target = path.resolve(root, process.env.CARGO_TARGET_DIR || "native/target", "release");
     copyInto(stage, path.join(target, "wh3mm-launcher"), "wh3mm", 0o755);
     copyInto(stage, path.join(target, "wh3mm"), "wh3mm-app", 0o755);
@@ -701,18 +648,12 @@ async function main() {
     }
     for (const name of SCHEMA_FILES) copyInto(stage, path.join(root, "schema", name), `schema/${name}`);
     copyInto(stage, path.join(root, "LICENSE"), "LICENSE");
-    put(stage, "whmm-cli", CLI_SCRIPT, 0o755);
-    const unpacked = path.join(work, "node");
-    fs.mkdirSync(unpacked);
-    const inArchive = [`${NODE_ARCHIVE.name}/bin/node`, `${NODE_ARCHIVE.name}/LICENSE`];
-    capture("tar", ["-xJf", archive, "-C", unpacked, ...inArchive]);
-    copyInto(stage, path.join(unpacked, inArchive[0]), "node", 0o755);
-    copyInto(stage, path.join(unpacked, inArchive[1]), "licenses/Node.js-LICENSE.txt");
+    copyInto(stage, path.join(target, "whmm-cli"), "whmm-cli", 0o755);
 
     const rendererInputs = JSON.parse(fs.readFileSync(path.join(root, "dist-tauri", "renderer-inputs.json"), "utf8"));
     // `cargo metadata --offline` wants every locked crate of every platform, which a Linux build does not download.
     shared.run("cargo", ["fetch", "--locked"], "cargo fetch", { cwd: path.join(root, "native") });
-    const notices = thirdPartyNotices([...rendererInputs, ...headlessInputs], "linux");
+    const notices = thirdPartyNotices(rendererInputs, "linux");
     put(stage, "licenses/THIRD-PARTY-NOTICES.txt", notices.text);
 
     const { bundled, host } = stageSystemFiles(stage, work);
@@ -755,5 +696,4 @@ module.exports = {
   EXECUTABLES,
   WEBKIT_FOLDER,
   WEBKIT_RELOCATED,
-  CLI_SCRIPT,
 };

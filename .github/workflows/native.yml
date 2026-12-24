@@ -193,6 +193,7 @@ jobs:
           fi
           cat "$started"
           "$work/app/whmm-cli" --help > /dev/null
+          "$work/app/whmm-cli" mcp --help > /dev/null
 
       - uses: actions/upload-artifact@v4
         with:
@@ -202,7 +203,7 @@ jobs:
           if-no-files-found: error
 
   # Everything the package needs beside the toolchains is tracked in the repository (asset host, patch helper,
-  # LuaSocket, Steam libraries, schemas); Node.js and the WebView2 bootstrapper are downloaded and checked.
+  # LuaSocket, Steam libraries, schemas); the WebView2 bootstrapper is downloaded and checked.
   package-windows:
     name: package (windows-latest)
     runs-on: windows-latest

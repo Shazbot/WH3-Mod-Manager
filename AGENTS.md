@@ -81,11 +81,10 @@ Use native Windows Git for this repository, ideally from PowerShell or Windows T
 
 ## TypeScript checks
 
-- Run `yarn typecheck` after app changes. Also run `yarn typecheck:tools` when the change affects code covered by `tsconfig.tools.json` (such as `src/automation`, `src/cli`, `src/mcp`, `src/native`, or `src/packCore`).
-- Both are incremental, with separate caches in `.cache/`. Don't delete the caches before routine checks.
+- Run `yarn typecheck` after app changes. It is incremental, with its cache in `.cache/`. Don't delete the cache before routine checks.
 - Webpack and `yarn start` don't check types, so a successful bundle doesn't replace a typecheck.
 - `yarn typecheck:watch` keeps running and is for live development. Use `yarn typecheck` for one-off checks.
-- `yarn typecheck:full` checks the app without the cache. Forge runs the same check before packaging, so otherwise run it only if an incremental result looks wrong. It doesn't cover the tools config or tests.
+- `yarn typecheck:full` checks the app without the cache. Forge runs the same check before packaging, so otherwise run it only if an incremental result looks wrong. It doesn't cover the tests.
 
 ## Rust development
 
@@ -94,7 +93,7 @@ Use native Windows Git for this repository, ideally from PowerShell or Windows T
 - Prefer `cargo check -p <crate>` for compilation validation during implementation. It doesn't check crates that depend on `<crate>`. After changing a shared API, check those too or run `yarn check:rust` (whole workspace).
 - Run targeted Rust tests for affected crates (`cargo test -p <crate>`).
 - Avoid rebuilding the native addon when pure Rust validation is sufficient.
-- Use `yarn build:native:dev` when testing Rust changes through Electron, CLI, MCP, or Vitest. First stop any process using the addon. For CLI or MCP, then run `yarn build:tools` to refresh the copies in `dist/`. `yarn start` builds the addon only if it is missing, so it doesn't pick up Rust changes.
+- Use `yarn build:native:dev` when testing Rust changes through Electron or Vitest. First stop any process using the addon. The CLI and MCP server do not use the addon; build them with `yarn build:cli:dev`. `yarn start` builds the addon only if it is missing, so it doesn't pick up Rust changes.
 - Use `yarn build:native` only for packaging, performance benchmarks, and final parity checks. Both builds write the same `.node` file, so run it before benchmarks or parity checks if the last build was a dev build. `yarn package` and `yarn make` already run it.
 
 ## Pack inspection and automation
@@ -107,10 +106,10 @@ Documentation: `docs/HEADLESS.md` in the relevant WHMM checkout.
 Prefer the WHMM MCP tools when available and appropriate for the active checkout. Otherwise invoke the CLI from the repository root. From WSL on a Windows checkout:
 
 ```bash
-node.exe dist/cli/main.js --help
+native/target/release/whmm-cli.exe --help
 ```
 
-If the tooling is missing or its source changed, run `yarn build:tools` in that checkout using the platform-appropriate toolchain. From WSL on a Windows checkout, invoke Windows Yarn (e.g. `cmd.exe /d /c yarn build:tools`). For work outside WHMM, the usual checkout is `/mnt/k/projects/whmm`.
+If the program is missing or its source changed, run `yarn build:cli` in that checkout. From WSL on a Windows checkout, invoke Windows Yarn (e.g. `cmd.exe /d /c yarn build:cli`). For work outside WHMM, the usual checkout is `/mnt/k/projects/whmm`.
 
 - Use --format json for machine-readable CLI results.
 - Use explicit input packs and load order.
@@ -119,11 +118,10 @@ If the tooling is missing or its source changed, run `yarn build:tools` in that 
 - Use pagination or explicit reports for large results.
 - Inspect incomplete/unsupported coverage before relying on dependency graphs.
 - Do not write one-off pack parsers when these tools support the operation.
-- Use Node and native dependencies installed for the current platform.
 
-Reuse src/packCore and src/automation when implementing pack functionality.
+Reuse the Rust crates (`whmm-core`, `whmm-automation`) when implementing headless pack functionality.
 Keep CLI and MCP as adapters over the shared operation registry.
-Rebuild the tools after changing their source before testing through the CLI.
+Rebuild the program after changing its source before testing through the CLI.
 
 ## Development toolchain execution
 

@@ -1,31 +1,33 @@
 # Headless pack tools
 
-The headless tools read and write WH3 pack files without starting Electron. The shared core owns the existing pack index, payload and DB/LOC codecs, supported visual-reference extraction, and a Node-only RMV2 codec for versions 6–8 and registered layouts. Automation operations add explicit filesystem policy, schema context, and atomic publication; CLI and MCP are thin adapters over the same validated operation registry. The GUI serializer and index APIs remain compatibility wrappers around the extracted logic. The headless path does not import Electron, React, IPC, or GUI application data, and native codecs load only when needed. Unknown RMV2 versions or layouts remain explicitly unsupported rather than guessed.
+The headless tools read and write WH3 pack files without starting the app. They are one Rust program, `whmm-cli` (`native/crates/whmm-cli` over `whmm-automation`), which is the command line and, as `whmm-cli mcp`, the MCP server. It needs no Node.js and no other files: the WH3 schema and all codecs are part of the program, and it works from any folder. Unknown RMV2 versions or layouts remain explicitly unsupported rather than guessed.
 
-Development builds and direct `dist/cli/main.js` runs require Node.js `>=24.14.0 <25`. The Linux Tauri package brings a pinned Node.js for its `whmm-cli` script (run `<app folder>/whmm-cli`, also through a symbolic link; MCP command `<app folder>/node` with `<app folder>/resources/headless/mcp/server.js`). Windows packaged releases bring their own runtime for `whmm-cli.exe` (the Tauri package a pinned `node.exe`, the Electron package Electron in Node mode) and do not require a separate Node.js installation.
+The TypeScript tools this replaced (`src/cli`, `src/mcp`, `src/automation`) were last present in commit 732f20cb. `scripts/headless-parity.mjs` compares the program with the answers recorded from them.
 
 ## Build and run the CLI
 
 ```sh
-yarn install
-yarn build:tools
-node dist/cli/main.js --help
-node dist/cli/main.js pack info /absolute/path/to/example.pack --format json
-node dist/cli/main.js pack list /absolute/path/to/example.pack --path-prefix db/ --limit 100 --format json
-node dist/cli/main.js pack list /absolute/path/to/example.pack --glob '**/*.dds' --format json
-node dist/cli/main.js pack read /absolute/path/to/example.pack scripts/example.lua --output /absolute/path/to/example.lua
+yarn build:cli        # release build: native/target/release/whmm-cli(.exe)
+yarn build:cli:dev    # quicker development build in native/target/fast-dev (rust-lld on Windows)
+yarn cli --help       # builds the development profile and runs it
+whmm-cli pack info /absolute/path/to/example.pack --format json
+whmm-cli pack list /absolute/path/to/example.pack --path-prefix db/ --limit 100 --format json
+whmm-cli pack list /absolute/path/to/example.pack --glob '**/*.dds' --format json
+whmm-cli pack read /absolute/path/to/example.pack scripts/example.lua --output /absolute/path/to/example.lua
 ```
 
-Windows packaging (`yarn package:tauri` and `yarn make`) puts a small native console launcher, `whmm-cli.exe`, beside `wh3mm.exe`, carrying Windows version metadata and an application manifest. In the Tauri package it runs the `node.exe` beside it and clears `NODE_OPTIONS` and `NODE_PATH` for it (CMake option `WHMM_LAUNCHER_NODE`); in the Electron package it runs the bundled Electron runtime in Node mode. Users do not need to install Node.js separately. The CLI bundle and WH3 schema are under `resources/headless/`; the only staged runtime dependency is the Rust addon (`resources/headless/native/`), which also does all zstd and LZ4 coding; no npm codec packages are staged. The launcher forwards Unicode arguments and standard input/output/error, keeps the caller's working directory, waits for completion, and returns the CLI exit code. To invoke it from a packaged app directory:
+In the examples below `whmm-cli` stands for the program wherever it is: a packaged app folder or `native/target/release`.
+
+All packages ship it in the app folder, beside the app: `whmm-cli.exe` on Windows (Tauri and Electron packages, with version resources and a UTF-8 code page manifest), `whmm-cli` in the Linux Tauri package. The Electron Windows package gets it from the `postPackage` hook (`scripts/package-cli.cjs`, x64 only); macOS packaging stages none. From a packaged Windows folder:
 
 ```powershell
 .\whmm-cli.exe --help
 .\whmm-cli.exe pack info 'D:\mods\example.pack' --format json
 ```
 
-The packaged CLI also stages the optional Rust addon under `resources/headless/native/` (see `docs/NATIVE.md`); `whmm native status` reports whether it loaded. The persistent DB and LOC caches the headless cache service writes are built by the addon only (no TypeScript builder remains); without it (or with `WHMM_NATIVE=off`) the service treats them as misses, reads from the sources and persists no such caches. The compat check (`compat_check`, behind the app's `getCompatData`) is native-only too and requires the addon.
+A caller must read both standard output and standard error: the result is on standard output, while diagnostics (warnings, resolved pack names), progress and cache statistics are on standard error. Check the exit code as well.
 
-Windows packaging builds the launcher for the requested Windows architecture with CMake and Visual Studio 2022 C++ build tools. For `yarn make`, run `yarn build:native` for the target architecture before packaging so the staged addon matches it (`yarn package:tauri` builds it itself, and is x64 only). The Linux Tauri package has a `whmm-cli` shell script instead (`docs/NATIVE.md`); macOS packaging stages no launcher; `yarn build:tools`, `yarn cli`, and direct `node dist/cli/main.js` development use remain unchanged.
+`whmm native status` is still in the help text (it is part of the recorded help output) but fails as not available: the program has no separate addon to report.
 
 Globs match complete internal paths. `*.dds` matches only root-level files; use `**/*.dds` to find DDS files in nested folders too. Quote glob patterns so your shell passes them to the CLI unchanged. Use forward slashes in patterns even when the returned pack paths contain backslashes.
 
@@ -36,14 +38,14 @@ Any input pack (`packPath`, `packPaths`, `vanillaPackPaths`, `sourcePackPaths`, 
 `pack read` (`pack_read_file`) also accepts a glob as the file path when there is no exact match. The glob follows the `pack list --glob` rules and must match exactly one file. Several matches fail with `CONFLICT` and list up to 20 of them.
 
 ```sh
-node dist/cli/main.js pack read pj_console.pack '**/pj_console.lua'
+whmm-cli pack read pj_console.pack '**/pj_console.lua'
 ```
 
 Use `--with-vanilla` on commands that resolve supporting assets: `pack validate`, `pack subset`, `pack textures`, `pack diff --affected-units`, `asset users`, `asset resolve`, `asset references`, `asset materials`, `loc lookup`, and `unit resolve`. For example, validate a mod whose textures are supplied by the base game without writing an input JSON file:
 
 ```sh
-node dist/cli/main.js pack validate /mods/example.pack --with-vanilla --format json
-node dist/cli/main.js pack validate /mods/example.pack --with-vanilla --game-data '/games/Total War WARHAMMER III/data' --format json
+whmm-cli pack validate /mods/example.pack --with-vanilla --format json
+whmm-cli pack validate /mods/example.pack --with-vanilla --game-data '/games/Total War WARHAMMER III/data' --format json
 ```
 
 Game data discovery checks, in order, explicit `--game-data` (`gameDataPath` in JSON/MCP), `WHMM_GAME_DATA_PATH`, native WHMM settings (`wh3mm/config.json`), Windows WHMM settings under WSL, then Steam libraries. Under WSL, saved Windows paths are converted to WSL paths automatically. Steam discovery reads library metadata and `appmanifest_1142710.acf` to find the game install directory. Explicit overrides are authoritative; unavailable automatic candidates are skipped. If discovery cannot find readable data, pass `--game-data <directory>` or set `WHMM_GAME_DATA_PATH`.
@@ -64,14 +66,14 @@ Use `--input <json-file>` for complex requests. The file contains operation fiel
 }
 ```
 
-`pack table patch`, `pack write`, `pack create`, `pack subset`, and the `asset` commands also accept JSON operation fields. Inspect `node dist/cli/main.js --help` for all commands and flags. Outputs use copy-on-write publication, and existing destinations are rejected by default; pass `--overwrite` to replace an output atomically.
+`pack table patch`, `pack write`, `pack create`, `pack subset`, and the `asset` commands also accept JSON operation fields. Inspect `whmm-cli --help` for all commands and flags. Outputs use copy-on-write publication, and existing destinations are rejected by default; pass `--overwrite` to replace an output atomically.
 
 ## Extract folders
 
 `pack extract` accepts ordered pack paths and repeatable `--folder` options. Folders match recursively on directory boundaries, case-insensitively; omit them to extract every file. Internal paths are retained beneath `--output`. Later packs override earlier packs at the same internal path; table rows from different files are not merged.
 
 ```sh
-node dist/cli/main.js pack extract base.pack override.pack \
+whmm-cli pack extract base.pack override.pack \
   --folder script --folder ui --output /tmp/extracted --format json
 ```
 
@@ -82,7 +84,7 @@ Supported DB/LOC files default to RPFM TSV exports at `<internal-path>.tsv`. `--
 For the seven folders versioned in `wh3dump` (including its two loose text files):
 
 ```sh
-node dist/cli/main.js pack extract --with-vanilla --language en \
+whmm-cli pack extract --with-vanilla --language en \
   --folder db --folder documentation --folder script --folder script_data \
   --folder text --folder ui --folder variantmeshes \
   --loose-file text/build_info --loose-file text/default_keys.xml \
@@ -95,61 +97,25 @@ Destination collisions and source aliases are checked before writing. Files publ
 
 ## Automation caches
 
-The CLI and MCP server keep a 128 MiB retained-memory cache by default, with at most eight open cache readers. Set `--cache-memory-mib` to an integer from 1 through 1024. The reported memory limit bounds the cache's conservative retained-size estimate; it does not measure total Node.js heap use.
+The CLI and MCP server keep a 128 MiB retained-memory cache by default. Set `--cache-memory-mib` to an integer from 1 through 1024. The limit bounds the cache's own estimate of what it retains; it is not the process's total memory use. It holds pack indexes, decoded DB/LOC tables, XML references and model metadata; a one-request CLI process does not keep what a scan over every asset reads.
 
-CLI disk caching is enabled by default under `%LOCALAPPDATA%\wh3mm` on Windows, `$XDG_CACHE_HOME/wh3mm` (or `~/.cache/wh3mm`) on Linux, and `~/Library/Caches/wh3mm` on macOS. Managed files live in that root's `headless/` namespace. `--cache-dir` overrides the root; unavailable default persistence falls back to memory with a notice. MCP keeps a bounded memory cache across requests and requires an explicit, policy-authorized `--cache-dir` for persistence. It does not select a disk directory outside its configured roots. `--whmm-cache-dir` points to the WHMM app's user data folder (`%APPDATA%\wh3mm` on Windows; see `docs/CACHES.md`) and remains read-only. It can reuse proven v4 exact-source DB/LOC caches and the GUI's v7 Visuals catalog in `visuals/vanilla.bin`, the lazy `visuals/mods/index.bin` plus matching per-pack payload, and older `visuals/mods.bin` files. The headless reader never changes the GUI index or payloads. Catalog reuse checks source identity, schema hash, table version and row count; ambiguous subfile contributions fall back to source DB rows. Older, mismatched, unsupported, or corrupt caches are misses.
+The one disk cache is the per-pack visual reference files. The CLI writes them by default under `%LOCALAPPDATA%\wh3mm` on Windows, `$XDG_CACHE_HOME/wh3mm` (or `~/.cache/wh3mm`) on Linux, and `~/Library/Caches/wh3mm` on macOS, in that root's `headless/` namespace. `--cache-dir` overrides the root; an unusable default falls back to memory with a notice, an unusable explicit one fails. MCP keeps its memory cache across requests and needs an explicit, policy-authorized `--cache-dir` for persistence; it does not pick a disk folder outside its roots. `--whmm-cache-dir` is still accepted and checked (it must be a folder, and under MCP inside a read root), but nothing is read from it: unlike the TypeScript tools there are no DB/LOC disk caches and the app's DB/LOC and Visuals catalog caches are not used. With tables and localization in memory, `unit resolve`, `loc lookup` and `asset materials` would gain at most 0.3 s of 1.4-1.7 s from them on vanilla plus SFO.
 
-Visual reference metadata is stored in `headless/visuals/references/<pack-path-hash>.bin` under `--cache-dir`, with the shared format in `src/visuals/referenceCache.ts`. Each pack is independent: changing one mod preserves unchanged vanilla and other-mod metadata. The key includes canonical source identity (including ctime/device/inode), parser revision, and logical-payload limit. Stored data contains raw XML references and RMV2 material/texture slots, without geometry or payload buffers. Uncompressed RMV2 sources use bounded range reads for headers and material records, skipping vertex, index, and section-padding ranges; 1 MiB per-part and 32 MiB per-model metadata budgets report excess or unsupported metadata as incomplete. Compressed models retain the bounded full-payload decompression path. The raw per-pack extraction is query-independent. During incoming-index construction, DDS edges are resolved and counted only when their normalized path matches a requested DDS target; non-DDS XML references remain available to support mixed-seed traversal. Missing DDS targets do not trigger source scans because no effective texture provider can receive an incoming edge. Ownership, dependency graphs, unit matches, and load-order winners are rebuilt for each request, so reordering packs does not reuse a stale resolved answer. Completed source packs are snapshot-checked, flushed to the permitted cache, and released before scanning the next pack, avoiding request-long retention of every parsed model. Source snapshots are checked again before returning success. `--cache-stats` includes a `visuals` section with catalog hits, reference hits/misses, source parses, and persistent writes.
+Visual reference metadata is stored in `headless/visuals/references/<pack-path-hash>.bin`, in the same format as `src/visuals/referenceCache.ts`. Each pack is independent: changing one mod preserves unchanged vanilla and other-mod metadata. The key includes canonical source identity, parser revision and logical-payload limit. Stored data is raw XML references and RMV2 material/texture slots, without geometry or payload buffers. Uncompressed RMV2 sources use bounded range reads for headers and material records; 1 MiB per-part and 32 MiB per-model metadata budgets report excess or unsupported metadata as incomplete. Ownership, dependency graphs, unit matches and load-order winners are rebuilt for each request. A scan checks each pack's identity once, when the request ends. `--cache-stats` includes a `visuals` section with reference hits and misses, source parses and persistent writes; it reports no readers.
 
-For repeated unit-impact queries, use both cache flags:
-
-```sh
-node dist/cli/main.js asset users /mods/example.pack textures/unit.dds --with-vanilla --format json \
-  --cache-dir /tmp/whmm-headless-cache --whmm-cache-dir /path/to/wh3mm --cache-stats
-```
+For repeated unit-impact queries:
 
 ```sh
-node dist/cli/main.js pack table query /absolute/path/to/mod.pack db/main_units_tables/data --input query.json --format json \
-  --cache-dir /absolute/path/to/whmm-cache --cache-memory-mib 256 --cache-stats
-node dist/cli/main.js unit resolve --input unit.json --format json --whmm-cache-dir /absolute/path/to/wh3mm-user-data
-node dist/cli/main.js unit resolve --input unit.json --format json --no-cache
+whmm-cli asset users /mods/example.pack textures/unit.dds --with-vanilla --format json \
+  --cache-dir /tmp/whmm-headless-cache --cache-stats
+whmm-cli pack table query /absolute/path/to/mod.pack db/main_units_tables/data --input query.json --format json \
+  --cache-memory-mib 256 --cache-stats
+whmm-cli unit resolve --input unit.json --format json --no-cache
 ```
 
-`--no-cache` disables memory and disk caches, even if other cache flags are present. `--cache-stats` writes a JSON snapshot to stderr at CLI completion and after each MCP request. Cache status never changes operation JSON or diagnostics. Cache directories do not grant permission to read packs or write outputs: MCP still enforces its configured roots. MCP requires `--whmm-cache-dir` under a read root; `--cache-dir` must be under a read root, and persistence also requires it to be under a write root. A cache directory outside its required read roots is a startup configuration error. If the managed cache directory is readable but has no matching write root, the server can still use memory and readonly caches and reports the disabled persistence once on stderr.
+`--no-cache` disables memory and disk caches, even if other cache flags are present. `--cache-stats` writes a JSON snapshot to stderr at CLI completion and after each MCP request. Cache status never changes operation JSON or diagnostics. Cache folders do not grant permission to read packs or write outputs: MCP still enforces its roots, `--cache-dir` must be under a read root, and persistence also requires it under a write root. If the cache folder is readable but has no matching write root, the server uses memory and read-only reference files and says once on stderr that persistence is off.
 
-For MCP, point the cache options at paths visible to the same Node runtime as the server. A Windows configuration can use:
-
-```json
-"args": [
-  "C:\\Users\\Example\\src\\whmm\\dist\\mcp\\server.js",
-  "--read-root", "D:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data",
-  "--read-root", "C:\\Users\\Example\\AppData\\Roaming\\wh3mm",
-  "--read-root", "C:\\Users\\Example\\AppData\\Local\\WHMM\\headless-cache",
-  "--write-root", "C:\\Users\\Example\\Documents\\WH3ModOutput",
-  "--write-root", "C:\\Users\\Example\\AppData\\Local\\WHMM\\headless-cache",
-  "--cache-dir", "C:\\Users\\Example\\AppData\\Local\\WHMM\\headless-cache",
-  "--whmm-cache-dir", "C:\\Users\\Example\\AppData\\Roaming\\wh3mm",
-  "--cache-stats"
-]
-```
-
-Under WSL, use Linux paths and keep cache roots within the configured read/write roots:
-
-```sh
-node dist/mcp/server.js \
-  --read-root "/mnt/c/Program Files (x86)/Steam/steamapps/common/Total War WARHAMMER III/data" \
-  --read-root /mnt/c/Users/Example/AppData/Roaming/wh3mm \
-  --read-root /mnt/k/wh3mods/output \
-  --write-root /mnt/k/wh3mods/output \
-  --cache-dir /mnt/k/wh3mods/output/headless-cache \
-  --whmm-cache-dir /mnt/c/Users/Example/AppData/Roaming/wh3mm --cache-stats
-```
-
-Readonly queries, unit/localization lookups, and reference traversal can use typed cached rows. Byte-sensitive operations such as extract, patch, write, create, clone, diff hashing, validate, and subset continue to use original pack payloads. `pack diff --affected-units` may reuse source-identity-checked DB/LOC rows and raw reference metadata for its unit analysis; both target states keep fresh indexes and separate environments. Graph results, merged winners, and rendered localization are not retained in the cache.
-
-Fresh immutable pack indexes may be shared within a request after reauthorizing and checking the current file identity. This avoids duplicating vanilla indexes between diff states; affected diffs do not use retained indexes from earlier requests. Localization cache hydration opens only packs contributing LOC files.
-
-**Rust port (`native/crates/whmm-automation`, not shipped yet).** Same options. The memory cache keeps pack indexes, decoded DB/LOC tables, XML references and model metadata; a one-request CLI process does not keep what a scan over every asset reads. Of the disk caches it has only the per-pack visual reference files (same path and format, so both implementations read each other's). It has no DB/LOC disk caches and does not read the app's DB/LOC or Visuals catalog caches: on vanilla plus SFO, with tables and localization already in memory, `unit resolve`, `loc lookup` and `asset materials` get at most 0.3 s faster (of 1.4-1.7 s), so a disk copy would save less than that. `--cache-stats` therefore reports no readers, and `--cache-dir` only ever receives reference files. A scan checks each pack's identity once, when the request ends, rather than around every file it reads.
+Queries, lookups and reference traversal use decoded rows. Byte-sensitive operations (extract, patch, write, create, clone, diff hashing, validate, subset) use the original payloads. Fresh immutable pack indexes may be shared within a request after reauthorizing and checking the current file identity; graph results, merged winners and rendered localization are not cached.
 
 For example, create a pack with a text file and a source file using `create.json`:
 
@@ -165,7 +131,7 @@ For example, create a pack with a text file and a source file using `create.json
 ```
 
 ```sh
-node dist/cli/main.js pack create /absolute/path/to/new.pack --input create.json --format json
+whmm-cli pack create /absolute/path/to/new.pack --input create.json --format json
 ```
 
 Add or replace files with `write.json`; each change must specify exactly one of `text` and `sourcePath` (remove needs neither):
@@ -181,7 +147,7 @@ Add or replace files with `write.json`; each change must specify exactly one of 
 ```
 
 ```sh
-node dist/cli/main.js pack write /absolute/path/to/source.pack --output /absolute/path/to/edited.pack --input write.json --format json
+whmm-cli pack write /absolute/path/to/source.pack --output /absolute/path/to/edited.pack --input write.json --format json
 ```
 
 Patch a table by selecting exactly one row and setting typed fields. For example, `patch.json` can contain:
@@ -193,83 +159,89 @@ Patch a table by selecting exactly one row and setting typed fields. For example
 ```
 
 ```sh
-node dist/cli/main.js pack table patch /absolute/path/to/source.pack db/_kv_rules_tables/data___rlqre5 --output /absolute/path/to/patched.pack --input patch.json --format json
+whmm-cli pack table patch /absolute/path/to/source.pack db/_kv_rules_tables/data___rlqre5 --output /absolute/path/to/patched.pack --input patch.json --format json
 ```
 
 ## Run the MCP server
 
-Build before launching. The MCP script runs the already-built server directly so its stdout remains reserved for the stdio protocol:
+The server is `whmm-cli mcp`. It speaks JSON-RPC over stdin/stdout; startup and transport diagnostics go to stderr, so a client must keep stdout for the protocol and should keep the stderr log.
 
 ```sh
-yarn build:tools
-node dist/mcp/server.js --read-root /absolute/path/to/packs --write-root /absolute/path/to/output
+whmm-cli mcp --read-root /absolute/path/to/packs --write-root /absolute/path/to/output
 ```
 
-At least one existing `--read-root` is required. Add multiple roots by repeating the flag. Reads must remain within those roots. Writes are denied unless one or more `--write-root` directories are supplied. The server cannot expand its roots after startup. `--max-response-bytes` accepts `1024` through `1048576` and defaults to 1 MiB. `--help` prints startup usage. MCP uses JSON-RPC over stdin/stdout; startup and transport diagnostics are written to stderr.
+At least one existing `--read-root` is required; repeat the flag for more. Reads must remain within the roots. Writes are denied unless one or more `--write-root` folders are supplied. The server cannot expand its roots after startup. `--max-response-bytes` accepts `1024` through `1048576` (default 1 MiB). `--cache-dir`, `--cache-memory-mib`, `--no-cache` and `--cache-stats` are described under "Automation caches", `--allow-game-control` under "Control the running app". `whmm-cli mcp --help` prints the usage.
 
-The Tauri package also ships the MCP server: use `<app folder>\\node.exe` as the command and `<app folder>\\resources\\headless\\mcp\\server.js` as the first argument (an update is refused while it runs). Example MCP launch configuration for Windows (replace the user and directory names):
+Configuration for Windows (replace the user and folder names; a packaged app folder or a `yarn build:cli` output):
 
 ```json
 {
   "mcpServers": {
     "wh3mm-packs": {
-      "command": "C:\\Program Files\\nodejs\\node.exe",
+      "command": "C:\\Users\\Example\\wh3mm\\whmm-cli.exe",
       "args": [
-        "C:\\Users\\Example\\src\\whmm\\dist\\mcp\\server.js",
+        "mcp",
         "--read-root",
         "D:\\SteamLibrary\\steamapps\\common\\Total War WARHAMMER III\\data",
         "--read-root",
         "C:\\Users\\Example\\AppData\\Roaming\\The Creative Assembly\\Warhammer3\\scripts",
         "--write-root",
         "C:\\Users\\Example\\Documents\\WH3ModOutput"
-      ],
-      "cwd": "C:\\Users\\Example\\src\\whmm"
+      ]
     }
   }
 }
 ```
 
-Example MCP launch configuration under WSL (use the Linux Node installation and Linux paths):
+Under WSL, run a Linux build with Linux paths:
 
 ```json
 {
   "mcpServers": {
     "wh3mm-packs": {
-      "command": "/usr/bin/node",
+      "command": "/home/example/wh3mm/whmm-cli",
       "args": [
-        "/mnt/k/projects/whmm/dist/mcp/server.js",
+        "mcp",
         "--read-root",
         "/mnt/c/Program Files (x86)/Steam/steamapps/common/Total War WARHAMMER III/data",
         "--write-root",
         "/mnt/k/wh3mods/output"
-      ],
-      "cwd": "/mnt/k/projects/whmm"
+      ]
     }
   }
 }
 ```
 
-Point `cwd` at the project containing the built `dist` output. Build the native addon (`yarn build:native`) for the same Node platform used to run the server.
+An app update is refused while a server from the installation folder is running on Windows.
+
+## Differences from the TypeScript tools
+
+`test/fixtures/headlessParity/intended.json` lists, case by case, where the answers deliberately differ from the recorded ones:
+
+- With `--with-vanilla`, only the language pack the game would load (`local_en.pack`) is taken from the manifest, not every `local_*.pack`; `vanillaPackPaths`, `textureResolutionPacks` and localized names follow.
+- Cache statistics count what this program does: no DB or LOC disk caches or readers, the pack index opened once per request, and other size estimates.
+- A write report is published when the write root is outside the read roots; the Node server published the pack and then failed.
+- `native status` is not available (see above), and nothing reads `--whmm-cache-dir`.
 
 ## Control the running app
 
 The `app`, `mods` and `game` commands talk to the running WHMM app instead of reading packs. They change the same mod list you see in the app and launch the game the same way as the Play button, including Workshop staging, native patches, flows and launch options.
 
 ```sh
-node dist/cli/main.js app status --format json
-node dist/cli/main.js mods list --enabled-only --format json
-node dist/cli/main.js presets list --format json
-node dist/cli/main.js presets show --preset "Campaign" --format json
-node dist/cli/main.js mods set --preset "Campaign" --enable my_mod.pack --dry-run --format json
-node dist/cli/main.js mods set --only my_mod.pack --only 2789857593 --format json
-node dist/cli/main.js mods set --order framework.pack --order my_mod.pack --order my_submod.pack --format json
-node dist/cli/main.js game launch --format json
-node dist/cli/main.js game launch --temporary --only my_test_mod.pack --skip-intros --script-logging --format json
-node dist/cli/main.js game launch --temporary --only my_test_mod.pack --lua-socket --format json
-node dist/cli/main.js game launch --time-campaign-load --format json
-node dist/cli/main.js game launch --continue --format json
-node dist/cli/main.js game stop --format json
-node dist/cli/main.js game relaunch --continue --format json
+whmm-cli app status --format json
+whmm-cli mods list --enabled-only --format json
+whmm-cli presets list --format json
+whmm-cli presets show --preset "Campaign" --format json
+whmm-cli mods set --preset "Campaign" --enable my_mod.pack --dry-run --format json
+whmm-cli mods set --only my_mod.pack --only 2789857593 --format json
+whmm-cli mods set --order framework.pack --order my_mod.pack --order my_submod.pack --format json
+whmm-cli game launch --format json
+whmm-cli game launch --temporary --only my_test_mod.pack --skip-intros --script-logging --format json
+whmm-cli game launch --temporary --only my_test_mod.pack --lua-socket --format json
+whmm-cli game launch --time-campaign-load --format json
+whmm-cli game launch --continue --format json
+whmm-cli game stop --format json
+whmm-cli game relaunch --continue --format json
 ```
 
 - Mods are named by pack name (with or without `.pack`), Workshop ID, or display name. A name that matches nothing, or more than one mod, fails the whole request and lists every problem.
@@ -289,7 +261,7 @@ node dist/cli/main.js game relaunch --continue --format json
 
 **Transport.** The app listens on a per-user pipe: `\\.\pipe\wh3mm-control-<username>` on Windows, or a `0600` Unix socket named `wh3mm-control-<username>.sock` in `$XDG_RUNTIME_DIR` (or the temp directory) elsewhere. Only programs running as the same user can connect. Requests and replies are single JSON lines with a protocol version (`src/appControl/protocol.ts`); a CLI built for another protocol version gets a clear error. Under WSL, Linux sockets cannot reach the Windows pipe, so each request is relayed through `powershell.exe`, which adds about a second per request; paths given to `--app-path` may be Windows or WSL paths. The app answers only while **Allow the CLI and MCP to control WHMM** is on in its options (on by default); `app status` still works when it is off and reports `controlEnabled: false`.
 
-**Server rules (Rust).** Only the first WHMM instance gets the pipe or socket: on Windows the pipe is created as the first instance with remote clients rejected, and a second Electron app logs `Control pipe unavailable` (the Unix socket is created with mode `0600` and only removed on quit by the instance that created it); a second Tauri instance is ended by the single-instance plugin before it serves anything, and the first keeps answering. A request line may be at most 1 MiB; a longer line closes the connection without a reply. `--stop-timeout`, `--launch-timeout` and `--campaign-load-timeout` must be finite numbers above 0 and are capped at 7 days (604800 seconds); anything else uses the default. `game relaunch` stops a game process that is alive even when the app's running flag has not caught up yet. A launch that never reports an outcome clears its busy state when the launch timeout fires, so the next launch is not refused with `CONFLICT`. With the native addon off the Electron app does not open the pipe at all. The Tauri build serves the same pipe or socket and launches the game as Electron does. The app path is recorded in `app-control.json` only by a packaged build (Electron `app.isPackaged`; Tauri built with `custom-protocol`).
+**Server rules.** Only the first WHMM instance gets the pipe or socket: on Windows the pipe is created as the first instance with remote clients rejected, and a second Electron app logs `Control pipe unavailable` (the Unix socket is created with mode `0600` and only removed on quit by the instance that created it); a second Tauri instance is ended by the single-instance plugin before it serves anything, and the first keeps answering. A request line may be at most 1 MiB; a longer line closes the connection without a reply. `--stop-timeout`, `--launch-timeout` and `--campaign-load-timeout` must be finite numbers above 0 and are capped at 7 days (604800 seconds); anything else uses the default. `game relaunch` stops a game process that is alive even when the app's running flag has not caught up yet. A launch that never reports an outcome clears its busy state when the launch timeout fires, so the next launch is not refused with `CONFLICT`. With the native addon off the Electron app does not open the pipe at all. The Tauri build serves the same pipe or socket and launches the game as Electron does. The app path is recorded in `app-control.json` only by a packaged build (Electron `app.isPackaged`; Tauri built with `custom-protocol`).
 
 **MCP.** `app_status`, `mods_list`, `presets_list` and `presets_get` are always available. `mods_set`, `game_launch` and `game_stop` change the user's mod list and start or kill the game, so the server registers them only when started with `--allow-game-control`. Their fields match the CLI: `preset`, `only`, `enable`, `disable`, `order`, `dryRun`, `temporary`, `continueLastSave`, `save`, `game`, `options`, `launchTimeoutSeconds`, `restart`, `stopTimeoutSeconds` (also on `game_stop`), `startApp`, `startTimeoutSeconds` and `appPath`. The MCP server handles one request at a time, so other tools wait while a launch is in progress. These tools do not use the read/write roots; reading `app-control.json` to find the executable is the only file access.
 
@@ -304,8 +276,8 @@ Writes validate staged output before atomic publication, default to no-overwrite
 `rigid inspect` reads RMV2 versions 6, 7, and 8 using registered material and vertex layouts. It reports the skeleton, LOD distances, part counts and formats, bounding boxes, UV channel ranges, material and alpha metadata, texture slots, and supported parameters. Unknown versions are unsupported; unknown material or vertex layouts remain visible with incomplete coverage. `--texture-slots-only` skips UV, geometry, index, and parameter inspection while preserving material and texture-slot evidence.
 
 ```sh
-node dist/cli/main.js rigid inspect /absolute/path/to/models.pack 'variantmeshes/models/unit.rigid_model_v2' --format json
-node dist/cli/main.js rigid inspect /absolute/path/to/models.pack 'variantmeshes/models/unit.rigid_model_v2' --texture-slots-only --format json
+whmm-cli rigid inspect /absolute/path/to/models.pack 'variantmeshes/models/unit.rigid_model_v2' --format json
+whmm-cli rigid inspect /absolute/path/to/models.pack 'variantmeshes/models/unit.rigid_model_v2' --texture-slots-only --format json
 ```
 
 `asset materials --input materials.json` reports declared material bindings per loading context and LOD/part. Supply ordered `packPaths` and optional `vanillaPackPaths`, plus exactly one of `assetPaths` (RMV2, WSModel, or VMD paths) or `unitKey` (an exact unit key). For example:
@@ -333,7 +305,7 @@ Use `--max-depth`, `--max-nodes`, `--max-edges`, and `--max-roots` with affected
 `--format checklist` prints one row per affected unit with its key, name, role, explicit custom-battle factions, and changed files. Rows are ranked by aggregate unique changed-path bytes, using the larger before/after logical size for each path. This measures review priority, not measured performance impact. JSON keeps `checklist.units` and full evidence. Unmapped assets remain visible for review; campaign hints are candidates, and `campaignOnly` is not asserted from a filename or missing battle permission alone.
 
 ```sh
-node dist/cli/main.js pack diff /mods/before.pack /mods/after.pack --affected-units --with-vanilla \
+whmm-cli pack diff /mods/before.pack /mods/after.pack --affected-units --with-vanilla \
   --format checklist --progress --max-edges 1000000 --report /tmp/unit-impact.json
 ```
 
@@ -347,7 +319,7 @@ Put ordered support packs and explicit vanilla packs in a JSON input when needed
 ```
 
 ```sh
-node dist/cli/main.js pack diff /mods/before.pack /mods/after.pack --affected-units --input diff-load-order.json --limit 25 --semantic-limit 25 --report /tmp/affected-units.json --format json
+whmm-cli pack diff /mods/before.pack /mods/after.pack --affected-units --input diff-load-order.json --limit 25 --semantic-limit 25 --report /tmp/affected-units.json --format json
 ```
 
 With `--details`, changed DDS paths include header field changes and per-surface, per-mip RGBA error statistics. `maxError` and `rmse` are in 8-bit channel byte units; sRGB values are compared as decoded samples without linearization. Same-format block compressed images also report byte-identical 4x4 blocks, including edge blocks. Pixel comparisons support BC1, BC2, BC3, and BC7 when dimensions and surface counts match. Different dimensions produce a header-only comparison. Unsupported layouts, volume textures, and truncated data include a diagnostic and do not claim a complete pixel result. Mips above the shared 16,777,216-pixel limit are skipped while smaller mips continue; the semantic record is marked incomplete. DDS mip comparisons use the existing `--semantic-offset`, `--semantic-limit`, and `--report` paging. Diff still hashes every selected logical payload; DDS decoding is limited to changed DDS paths and runs only with `--details`, so detailed comparisons can add substantial CPU and memory cost on large texture packs.
@@ -367,8 +339,8 @@ Pass `--baseline <pack>` (or `baselinePackPath` in JSON/MCP) to compare diagnost
 ```
 
 ```sh
-node dist/cli/main.js pack validate /absolute/path/to/edited.pack --baseline /absolute/path/to/base.pack --with-vanilla --format json
-node dist/cli/main.js pack diff /absolute/path/to/base.pack /absolute/path/to/edited.pack --details --semantic-limit 100 --format json
+whmm-cli pack validate /absolute/path/to/edited.pack --baseline /absolute/path/to/base.pack --with-vanilla --format json
+whmm-cli pack diff /absolute/path/to/base.pack /absolute/path/to/edited.pack --details --semantic-limit 100 --format json
 ```
 
 Missing or ambiguous embedded textures are warnings and are counted in `unresolvedRigidTextureCount`; `valid` describes structural validity. Require that counter to be zero when checking complete texture resolution. A bounded loader scan that cannot finish makes `validationComplete` false. Invalid embedded loader paths (including leftover absolute developer paths in base game WSModels) produce `INVALID_RIGID_LOADER_REFERENCE` warnings and incomplete loader coverage rather than aborting validation. Reference graph operations retain such paths as unsupported evidence with `INVALID_ASSET_REFERENCE` diagnostics; explicit user-supplied roots remain strictly validated.
@@ -393,7 +365,7 @@ Missing or ambiguous embedded textures are warnings and are counted in `unresolv
 ```
 
 ```sh
-node dist/cli/main.js rigid patch /absolute/path/to/source.pack 'variantmeshes/models/unit.rigid_model_v2' --output /absolute/path/to/unit-patch.pack --input rigid-patch.json --format json
+whmm-cli rigid patch /absolute/path/to/source.pack 'variantmeshes/models/unit.rigid_model_v2' --output /absolute/path/to/unit-patch.pack --input rigid-patch.json --format json
 ```
 
 The MCP tools include `rigid_inspect`, `asset_materials`, `pack_validate`, `pack_diff`, `pack_textures`, `asset_users`, `unit_resolve`, `pack_search`, and `rigid_patch` with the same operation fields. `rigid_patch` requires an allowed write root and creates no output when validation or cancellation fails.
@@ -403,8 +375,8 @@ The MCP tools include `rigid_inspect`, `asset_materials`, `pack_validate`, `pack
 `pack textures` inventories target-pack DDS files by default. `--effective` inventories the effective DDS providers across the target, ordered support packs, and vanilla providers; specifying support or vanilla packs, `gameDataPath`, or `--with-vanilla` also selects effective mode. The target remains highest priority. Use `--glob`, `--offset`, `--limit`, and `--report` to filter and page results; totals and format, dimension, and power-of-two breakdowns always cover the full selected set. Records include dimensions, format, declared/effective mip count, array/depth/cubemap details, stored and logical sizes, and estimated DDS payload bytes. The payload value is a layout estimate, not measured VRAM. Invalid or unsupported DDS files remain visible with diagnostics; unknown estimates are `null`.
 
 ```sh
-node dist/cli/main.js pack textures /mods/example.pack --glob '**/*.dds' --limit 50 --report /tmp/textures.json --format json
-node dist/cli/main.js pack textures /mods/example.pack --with-vanilla --format json
+whmm-cli pack textures /mods/example.pack --glob '**/*.dds' --limit 50 --report /tmp/textures.json --format json
+whmm-cli pack textures /mods/example.pack --with-vanilla --format json
 ```
 
 The MCP tool is `pack_textures` with the same filters, provider lists, paging, and report fields.
@@ -412,8 +384,8 @@ The MCP tool is `pack_textures` with the same filters, provider lists, paging, a
 `pack texture inspect` reads one DDS header and optionally exports a mip preview:
 
 ```sh
-node dist/cli/main.js pack texture inspect /absolute/path/to/example.pack 'textures/unit_diffuse.dds' --format json
-node dist/cli/main.js pack texture inspect /absolute/path/to/example.pack 'textures/unit_diffuse.dds' --mip 2 --output /absolute/path/to/mip2.png --format json
+whmm-cli pack texture inspect /absolute/path/to/example.pack 'textures/unit_diffuse.dds' --format json
+whmm-cli pack texture inspect /absolute/path/to/example.pack 'textures/unit_diffuse.dds' --mip 2 --output /absolute/path/to/mip2.png --format json
 ```
 
 The MCP equivalent is `pack_texture_inspect` with `packPath`, `filePath`, optional `mipLevel`, optional `surface`, and optional `outputPath`. `--report` / `reportPath` writes a metadata report. Inspection alone creates no files.
@@ -443,7 +415,7 @@ For example, save this as `lookup.json` (use packs for the language you want):
 ```
 
 ```sh
-node dist/cli/main.js loc lookup --input lookup.json --format json
+whmm-cli loc lookup --input lookup.json --format json
 ```
 
 Set `searchBy` to `dbKey` and `query` to a DB key to get its translations, or use `locKey` to look up a localization ID. Matching defaults to case-insensitive `exact`; `contains` is optional. `tables` narrows DB correlation, while unmatched localization IDs remain visible with an empty `dbReferences` array. `translationFound: false` distinguishes missing translations from existing empty text. Per-result DB references default to 100 (`referenceLimit`, maximum 1000); counts and truncation flags remain available. Explicit reports include all matching references.
@@ -451,10 +423,10 @@ Set `searchBy` to `dbKey` and `query` to a DB key to get its translations, or us
 `unit_resolve` accepts the same pack lists, query, matching, pagination, and report fields. `searchBy` is `key` (main-unit or land-unit key, default), `text` (translated land-unit name), `variant` (variant name), or `mesh` (normalized VMD, wsmodel, or rigid-model path). Mesh lookups follow incoming references to the relevant unit roots; they do not require a manual VMD search. `match` defaults to exact and can be set to `contains` for a basename or partial path. For example:
 
 ```sh
-node dist/cli/main.js unit resolve --input unit.json --report /absolute/path/to/unit-report.json --format json
-node dist/cli/main.js unit resolve /mods/example.pack wh_main_emp_inf_swordsmen --search-by key --match exact --format json
-node dist/cli/main.js unit resolve /mods/example.pack visual_swordsmen --search-by variant --match contains --format json
-node dist/cli/main.js unit resolve /mods/example.pack 'variantmeshes/variantmeshdefinitions/units/swordsmen.variantmeshdefinition' --search-by mesh --match contains --format json
+whmm-cli unit resolve --input unit.json --report /absolute/path/to/unit-report.json --format json
+whmm-cli unit resolve /mods/example.pack wh_main_emp_inf_swordsmen --search-by key --match exact --format json
+whmm-cli unit resolve /mods/example.pack visual_swordsmen --search-by variant --match contains --format json
+whmm-cli unit resolve /mods/example.pack 'variantmeshes/variantmeshdefinitions/units/swordsmen.variantmeshdefinition' --search-by mesh --match contains --format json
 ```
 
 The unit result includes:
@@ -486,9 +458,9 @@ Use repeatable `--unit <key>` options to select exact main-unit or land-unit key
 Batch lookups share pack loading and incoming-reference indexing. JSON/MCP `asset_users` accepts `targetPaths` instead of `targetPath`; `unit_resolve` accepts `queries` instead of `query`. Each list accepts 1–1000 entries and keeps results associated with its input. Existing single-input response shapes remain available. On the CLI, use `--paths-from <file>` with a pack positional argument and no single query/path. The UTF-8 file may contain blank lines and CRLF line endings, is limited to 1 MiB and 1000 nonblank lines, and is checked through the filesystem policy. Combine JSON load-order options with the list file, but omit JSON query/path fields. `--max-scan-sources` / `--max-index-edges` map to `maxScanSources` / `maxIndexEdges` on asset and unit queries.
 
 ```sh
-node dist/cli/main.js asset users /mods/example.pack --paths-from assets.txt --with-vanilla --format json
-node dist/cli/main.js unit resolve /mods/example.pack --paths-from models.txt --search-by mesh --format json
-node dist/cli/main.js unit resolve /mods/example.pack ak_teb_guard_kossars_head_03 --search-by mesh --match contains --format json
+whmm-cli asset users /mods/example.pack --paths-from assets.txt --with-vanilla --format json
+whmm-cli unit resolve /mods/example.pack --paths-from models.txt --search-by mesh --format json
+whmm-cli unit resolve /mods/example.pack ak_teb_guard_kossars_head_03 --search-by mesh --match contains --format json
 ```
 
 `pack_search` accepts either `query` or `queries` (1–1000 strings) in JSON/MCP and scans each file once, associating matches with the matching queries. `regex: true` applies regular expressions; CLI `--regex` supports alternatives such as `'head_03|body_01'`. Filter before reading contents with `--glob '**/*.variantmeshdefinition'` or its search alias `--file-glob`; conflicting aliases are rejected. `--no-content` searches filenames only.
@@ -497,12 +469,12 @@ The graph budgets can be raised or narrowed directly on the CLI: `--max-depth` (
 
 `usageComplete` reports whether root discovery and dependency traversal covered the requested unit/root and pack scope. `metadataComplete` reports whether rich roster, localization, recruitment, and character-art details for matched users are complete; `metadataCoverage` lists missing tables and diagnostics. The existing `complete` field is their conjunction. Missing `main_units`, `land_units`, or `unit_variants` data leaves usage incomplete because those tables define the unit/root mapping. Missing optional mount, engine, variant, or model references leave usage incomplete when a selected unit actually references unresolved data. Missing optional roster or recruitment tables can leave metadata incomplete without making the visual-user traversal incomplete.
 
-Root discovery reuses eligible GUI visuals catalog contributions and lightweight source joins. Full localization, recruitment, and source-row reports are built only for matched units; a catalog match must be confirmed by the source evidence. With `--cache-dir`, subsequent requests reuse parsed dependencies from unchanged packs instead of reading all model/XML payloads again. Cold requests still parse missing metadata, and fresh pack indexing plus graph assembly still have a cost on a large vanilla load list.
+Root discovery uses lightweight source joins. Full localization, recruitment, and source-row reports are built only for matched units. With `--cache-dir`, subsequent requests reuse parsed dependencies from unchanged packs instead of reading all model/XML payloads again. Cold requests still parse missing metadata, and fresh pack indexing plus graph assembly still have a cost on a large vanilla load list.
 
 Unit scans keep sparse visual/DB/LOC path maps instead of duplicating every unrelated game-file entry. Explicit paths outside those types retain accurate provider lookup through on-demand indexing.
 
 ```sh
-node dist/cli/main.js asset users /mods/example.pack textures/unit_diffuse.dds --with-vanilla --limit 100 --format json
+whmm-cli asset users /mods/example.pack textures/unit_diffuse.dds --with-vanilla --limit 100 --format json
 ```
 
 An explicit DB file or row root uses the rows from that file's effective same-path pack provider, even when another table subfile wins cross-subfile row precedence. Outbound DB references use the effective cross-subfile rows selected by the shared normalized-filename precedence rule, matching GUI behavior.
@@ -517,6 +489,6 @@ Subset requests select files and/or DB rows from `sourcePackPaths`. Optional `pa
 - Search defaults to at most 1,000 results. Diff semantic previews default to 100 rows and cap at 1,000.
 - Visual-reference parsing covers supported WSModel, VMD, material, texture, and registered RMV2 relationships. Unknown rigid versions/layouts and unknown file types leave dependency closure incomplete; they do not establish a complete/self-contained graph. UV image preview/export is not implemented.
 - DB/LOC operations need a matching bundled schema. Unknown table schemas can be retained as opaque data by unrelated pack copies, but cannot be queried or patched as typed rows.
-- Payload decoding (zstd, LZ4, raw/zlib deflate) runs in the WHMM native addon (`decompressPackedPayload`), which enforces the logical payload cap while decoding. Without the addon (or with `WHMM_NATIVE=off`) reads of compressed payloads fail with an `UNSUPPORTED` error naming the addon; the packaged CLI ships it next to `main.js` (`resources/headless/native`).
+- Payload decoding (zstd, LZ4, raw/zlib deflate) is part of the program and enforces the logical payload cap while decoding.
 
 Validation reports distinguish malformed data from unsupported coverage. Inspect diagnostics and completion fields before treating a graph or subset as complete.

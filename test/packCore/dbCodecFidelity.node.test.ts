@@ -1,8 +1,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadPackedTable } from "../../src/automation/tables";
-import { normalizeInternalPackPath } from "../../src/automation/filesystem";
+import { loadPackedTable, normalizeInternalPackPath } from "../helpers/packTables";
 import { getNativeBinding } from "../../src/native/loader";
 import { getSchemaFilePath, getSchemaForGame } from "../../src/schema";
 import { parseDBTablePath } from "../../src/utility/packFileHelpers";

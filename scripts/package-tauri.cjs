@@ -13,16 +13,8 @@ const { spawnSync } = require("node:child_process");
 
 const { runtimeFiles, SCHEMA_FILES } = require("./tauri-runtime-files.cjs");
 const { thirdPartyNotices } = require("./third-party-notices.cjs");
-const { nativeFileName } = require("../native/whmm-node-pkg/platform.cjs");
 
 const root = path.resolve(__dirname, "..");
-
-/** The Node.js runtime of the CLI and MCP server. Hash: nodejs.org/dist/v<version>/SHASUMS256.txt. */
-const NODE = {
-  version: "24.24.0",
-  sha256: "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc",
-};
-const nodeArchiveName = `node-v${NODE.version}-win-x64`;
 
 /**
  * Microsoft's Evergreen WebView2 Bootstrapper (x86), which the app runs when the runtime is missing. Microsoft allows
@@ -42,15 +34,9 @@ const TEST_ENDPOINT_VARIABLE = "WHMM_UPDATE_TEST_RELEASE_URL";
 const BUILT_FILES = [
   "wh3mm.exe",
   "whmm-cli.exe",
-  "node.exe",
   "LICENSE",
-  "licenses/Node.js-LICENSE.txt",
   "licenses/THIRD-PARTY-NOTICES.txt",
   WEBVIEW2.file,
-  "resources/headless/cli/main.js",
-  "resources/headless/mcp/server.js",
-  "resources/headless/schema/schema_wh3.json.zst",
-  `resources/headless/native/${nativeFileName("win32", "x64")}`,
 ];
 
 function fail(message) {
@@ -98,7 +84,6 @@ function appVersion(projectRoot = root) {
     "package.json": JSON.parse(read("package.json")).version,
     "native/whmm-node-pkg/package.json": JSON.parse(read("native/whmm-node-pkg/package.json")).version,
     "native/Cargo.toml": /^\[workspace\.package\][^[]*?^version\s*=\s*"([^"]+)"/ms.exec(read("native/Cargo.toml"))?.[1],
-    "src/mcp/server.ts": /name: "wh3mm-pack-tools", version: "([^"]+)"/.exec(read("src/mcp/server.ts"))?.[1],
   };
   const version = versions["package.json"];
   if (!/^\d+\.\d+\.\d+$/.test(version ?? "")) fail(`package.json has no MAJOR.MINOR.PATCH version: ${version}`);
@@ -145,29 +130,6 @@ const runScript = (script, ...args) => run(process.execPath, [path.join(root, "s
 /** Windows' own bsdtar; another `tar` on PATH (Git's) cannot write zip files. */
 const tar = (args, label) =>
   run(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe"), args, label);
-
-/** The pinned Node.js archive from the cache outside the repository, downloaded if needed and verified every time. */
-async function nodeArchive() {
-  const cache = path.join(process.env.LOCALAPPDATA || os.tmpdir(), "whmm-build-cache", "node");
-  const archive = path.join(cache, `${nodeArchiveName}.zip`);
-  if (fs.existsSync(archive)) {
-    if (sha256(archive) === NODE.sha256) return archive;
-    console.warn(`[package:tauri] discarding a cached Node.js archive with a wrong SHA-256: ${archive}`);
-    fs.rmSync(archive);
-  }
-  const url = `https://nodejs.org/dist/v${NODE.version}/${nodeArchiveName}.zip`;
-  console.log(`[package:tauri] downloading ${url}`);
-  const response = await fetch(url);
-  if (!response.ok) fail(`download of ${url} failed with HTTP ${response.status}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
-  const hash = crypto.createHash("sha256").update(bytes).digest("hex");
-  if (hash !== NODE.sha256) fail(`${url} has SHA-256 ${hash}, expected ${NODE.sha256}`);
-  fs.mkdirSync(cache, { recursive: true });
-  const temporary = `${archive}.${process.pid}.tmp`;
-  fs.writeFileSync(temporary, bytes);
-  fs.renameSync(temporary, archive);
-  return archive;
-}
 
 /** Refuses a file without a valid Authenticode signature of `publisher`; returns its file version. */
 function checkSignature(file, publisher = WEBVIEW2.publisher) {
@@ -274,17 +236,11 @@ function checkStage(stage, version) {
     }
   }
 
-  // The bundled Node.js is the pinned one and loads the addon of this version; then the launcher starts the CLI.
-  const addon = path.join(stage, "resources", "headless", "native", nativeFileName("win32", "x64"));
-  const probe = spawnSync(
-    path.join(stage, "node.exe"),
-    ["-e", "process.stdout.write(process.version + ' ' + require(process.argv[1]).nativeVersion())", addon],
-    { encoding: "utf8", windowsHide: true },
-  );
-  if (probe.status !== 0 || probe.stdout !== `v${NODE.version} ${version}`) {
-    fail(`bundled node.exe with whmm-node: expected "v${NODE.version} ${version}", got ${probe.stdout}${probe.stderr}`);
+  // From another folder: the program carries what it needs (the schema is built in).
+  for (const args of [["--help"], ["mcp", "--help"]]) {
+    const label = `whmm-cli.exe ${args.join(" ")}`;
+    run(path.join(stage, "whmm-cli.exe"), args, label, { stdio: "ignore", cwd: os.tmpdir() });
   }
-  run(path.join(stage, "whmm-cli.exe"), ["--help"], "whmm-cli.exe --help", { stdio: "ignore", cwd: stage });
 }
 
 /** Reads the zip back: the manifest exactly, and every entry byte for byte as staged. */
@@ -324,13 +280,10 @@ async function main() {
   if (process.platform !== "win32" || process.arch !== "x64") fail("only Windows x64 and Linux x64 can be packaged");
   const version = appVersion();
   preflight();
-  const archive = await nodeArchive();
   const bootstrapper = await webview2Bootstrapper();
 
   runScript("typecheck-full.cjs");
   runScript("verify-wh3-asset-host.cjs");
-  runScript("build-native.mjs");
-  runScript("verify-native.cjs");
   runScript("build-steam-worker.mjs");
   runScript("stage-tauri-onnx.cjs", "release");
   run(
@@ -345,18 +298,14 @@ async function main() {
     "tauri build",
   );
 
+  run("cargo", ["build", "--release", "-p", "whmm-cli"], "whmm-cli", { cwd: path.join(root, "native") });
+
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "whmm-package-tauri-"));
   try {
     const stage = path.join(work, "stage");
-    const { buildHeadlessBundle, stageWhmmNative, buildLauncher, windowsArch } = require("./package-cli.cjs");
-    const headless = path.join(stage, "resources", "headless");
-    const headlessInputs = await buildHeadlessBundle(headless, { mcp: true });
-    await stageWhmmNative(headless);
-    const launcher = await buildLauncher(path.join(work, "launcher"), windowsArch("x64"), { node: true });
-
     const target = path.resolve(root, process.env.CARGO_TARGET_DIR || "native/target", "release");
     copy(path.join(target, "wh3mm.exe"), path.join(stage, "wh3mm.exe"));
-    copy(launcher, path.join(stage, "whmm-cli.exe"));
+    copy(path.join(target, "whmm-cli.exe"), path.join(stage, "whmm-cli.exe"));
     for (const file of runtimeFiles("win32", "x64")) {
       requireInput(file.source);
       copy(path.join(root, file.source), path.join(stage, file.target));
@@ -366,17 +315,9 @@ async function main() {
     copy(bootstrapper, staged);
     console.log(`[package:tauri] WebView2 bootstrapper ${checkSignature(staged)}, SHA-256 ${sha256(staged)}`);
     copy(path.join(root, "LICENSE"), path.join(stage, "LICENSE"));
-    const unpacked = path.join(work, "node");
-    fs.mkdirSync(unpacked);
-    tar(
-      ["-xf", archive, "-C", unpacked, `${nodeArchiveName}/node.exe`, `${nodeArchiveName}/LICENSE`],
-      "unpack Node.js",
-    );
-    copy(path.join(unpacked, nodeArchiveName, "node.exe"), path.join(stage, "node.exe"));
-    copy(path.join(unpacked, nodeArchiveName, "LICENSE"), path.join(stage, "licenses", "Node.js-LICENSE.txt"));
-
     const rendererInputs = JSON.parse(fs.readFileSync(path.join(root, "dist-tauri", "renderer-inputs.json"), "utf8"));
-    const notices = thirdPartyNotices([...rendererInputs, ...headlessInputs]);
+    const notices = thirdPartyNotices(rendererInputs);
+    fs.mkdirSync(path.join(stage, "licenses"), { recursive: true });
     fs.writeFileSync(path.join(stage, "licenses", "THIRD-PARTY-NOTICES.txt"), notices.text);
     console.log(
       `[package:tauri] third-party notices: ${notices.components.length} components; licences to check:\n  ${notices.unusual.join("\n  ") || "none"}`,
@@ -418,7 +359,6 @@ module.exports = {
   listFiles,
   copy,
   fail,
-  NODE,
   WEBVIEW2,
 };
 

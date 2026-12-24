@@ -4,8 +4,6 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { afterAll, describe, expect, it } from "vitest";
 
-import { packagedAppExecutable } from "../src/automation/appControl";
-
 const require = createRequire(import.meta.url);
 const { manifest, checkManifest, appVersion, checkReleaseExe, checkSignature, preflight, verifyZip, WEBVIEW2 } =
   require("../scripts/package-tauri.cjs") as {
@@ -18,9 +16,6 @@ const { manifest, checkManifest, appVersion, checkReleaseExe, checkSignature, pr
     verifyZip: (zip: string, stage: string, expected: string[]) => Promise<void>;
     WEBVIEW2: { file: string };
   };
-const { launcherConfigureArguments } = require("../scripts/package-cli.cjs") as {
-  launcherConfigureArguments: (options: object) => string[];
-};
 const { render, isAllowed, packageFolder, stylePackages } = require("../scripts/third-party-notices.cjs") as {
   render: (components: object[], reviewed: object) => string;
   isAllowed: (expression: string) => boolean;
@@ -45,7 +40,6 @@ const linux = require("../scripts/package-tauri-linux.cjs") as {
   EXECUTABLES: string[];
   WEBKIT_FOLDER: string;
   WEBKIT_RELOCATED: string;
-  CLI_SCRIPT: string;
 };
 
 const temporary: string[] = [];
@@ -91,17 +85,13 @@ describe("Tauri package manifest", () => {
       "wh3mm.exe",
       "onnxruntime.dll",
       "whmm-cli.exe",
-      "node.exe",
       "LICENSE",
-      "licenses/Node.js-LICENSE.txt",
       "resources/whmm-steam.exe",
       "resources/steam_api64.dll",
       "resources/WH3AssetHost/WH3AssetHost.exe",
       "resources/luaSocket/LUA-LICENSE",
       "resources/WH3NativePatchHelper.exe",
       "resources/scripts/out/vanilla-pack-compression-by-extension.csv",
-      "resources/headless/cli/main.js",
-      "resources/headless/mcp/server.js",
       "schema/schema_wh3.json.zst",
     ]) {
       expect(manifest()).toContain(file);
@@ -178,8 +168,6 @@ describe("Electron leftovers list", () => {
 describe("Tauri package guards", () => {
   const versions = async (root: string, app: string, addon: string, cargo: string) => {
     await fs.mkdir(path.join(root, "native", "whmm-node-pkg"), { recursive: true });
-    await fs.mkdir(path.join(root, "src", "mcp"), { recursive: true });
-    await fs.writeFile(path.join(root, "src", "mcp", "server.ts"), `{ name: "wh3mm-pack-tools", version: "${app}" }`);
     await fs.writeFile(path.join(root, "package.json"), JSON.stringify({ version: app }));
     await fs.writeFile(path.join(root, "native", "whmm-node-pkg", "package.json"), JSON.stringify({ version: addon }));
     await fs.writeFile(
@@ -241,27 +229,6 @@ describe("third-party notices", () => {
     expect(packageFolder("node_modules/@scope/name/dist/x.js")).toBe(path.resolve("node_modules/@scope/name"));
     expect(packageFolder("src/index.ts")).toBeUndefined();
     expect(stylePackages()).toEqual(expect.arrayContaining(["tailwindcss", "flowbite", "tailwindcss-animate"]));
-  });
-});
-
-describe("whmm-cli launcher", () => {
-  const options = { version: "3.0.0", buildDirectory: "build", archInfo: { cmake: "x64" } };
-
-  it("is built for node.exe only in the Tauri package", () => {
-    expect(launcherConfigureArguments({ ...options, node: true })).toContain("-DWHMM_LAUNCHER_NODE=ON");
-    expect(launcherConfigureArguments(options)).toContain("-DWHMM_LAUNCHER_NODE=OFF");
-  });
-
-  it("lets the CLI find the app above resources/headless/cli", async () => {
-    const app = await temporaryFolder();
-    const bundle = path.join(app, "resources", "headless", "cli");
-    await fs.mkdir(bundle, { recursive: true });
-    await expect(packagedAppExecutable(bundle)).resolves.toBeUndefined();
-    // `wh3mm` is the launcher of the Linux package.
-    const name = process.platform === "win32" ? "wh3mm.exe" : "wh3mm";
-    await fs.writeFile(path.join(app, name), "x");
-    await expect(packagedAppExecutable(bundle)).resolves.toBe(path.join(app, name));
-    await expect(packagedAppExecutable(path.join(app, "dist", "cli"))).resolves.toBeUndefined();
   });
 });
 
@@ -331,17 +298,5 @@ describe("Tauri package for Linux", () => {
   it("stops with the missing Windows build output named", async () => {
     const empty = await temporaryFolder();
     expect(() => linux.checkWindowsInputs(empty)).toThrow("tools/luaSocket/WH3LuaSocketLate.dll is missing");
-  });
-
-  it.runIf(process.platform === "linux")("has a CLI script that works through a symbolic link", async () => {
-    const app = path.join(await temporaryFolder(), "app é");
-    await fs.mkdir(app, { recursive: true });
-    await fs.writeFile(path.join(app, "whmm-cli"), linux.CLI_SCRIPT, { mode: 0o755 });
-    await fs.writeFile(path.join(app, "node"), '#!/bin/sh\necho "$@:$NODE_OPTIONS"\n', { mode: 0o755 });
-    const link = path.join(await temporaryFolder(), "cli");
-    await fs.symlink(path.join(app, "whmm-cli"), link);
-    const { execFileSync } = require("node:child_process") as typeof import("node:child_process");
-    const output = execFileSync(link, ["a b"], { encoding: "utf8", env: { ...process.env, NODE_OPTIONS: "--x" } });
-    expect(output).toBe(`${path.join(app, "resources/headless/cli/main.js")} a b:\n`);
   });
 });

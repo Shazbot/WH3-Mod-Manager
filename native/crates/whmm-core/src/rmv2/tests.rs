@@ -314,3 +314,18 @@ fn shared_lod_ranges_overlap() {
         parse_rmv2_texture_metadata(&mut Recorded::new(&bytes), MetadataLimits::default());
     assert_eq!(metadata, Err(MetadataError::Model(error)));
 }
+
+#[test]
+fn an_unsupported_alpha_value_is_kept_raw() {
+    let bytes = one_part(TestPart {
+        alpha: vec![12],
+        ..TestPart::new()
+    });
+    let parsed = parse_rmv2(&bytes, ParseOptions::default()).expect("read");
+    let part = &parsed.lods[0].parts[0];
+    assert_eq!(part.int_params.as_ref().unwrap()[0], (0, 12));
+    let alpha = part.alpha_mode.as_ref().unwrap();
+    assert_eq!(alpha.raw_value, Some(12));
+    assert!(!alpha.supported);
+    assert_eq!(alpha.reason, Some("unsupportedValue"));
+}

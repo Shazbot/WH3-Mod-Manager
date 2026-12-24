@@ -4,6 +4,8 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+description = "WH3 Mod Manager pack tools: the command line and the MCP server"
+build = "build.rs"
 
 [dependencies]
 whmm-automation = { path = "../whmm-automation" }
@@ -18,3 +20,7 @@ libc = "0.2"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
+
+# The version resource and manifest of `whmm-cli.exe`; the same tool `tauri-build` uses for the app.
+[target.'cfg(windows)'.build-dependencies]
+tauri-winres = "=0.3.7"

@@ -1,6 +1,6 @@
 //! The headless operations behind `whmm-cli` and the MCP server: request schemas, the response envelope, the
-//! filesystem policy, pack access and the operations. A port of `src/automation`; the Node code is the reference and
-//! `scripts/headless-parity.mjs` compares the two.
+//! filesystem policy, pack access and the operations. A port of `src/automation` of commit
+//! 732f20cb, whose recorded results `scripts/headless-parity.mjs` compares with.
 #![deny(unsafe_code)]
 
 pub mod app_client;

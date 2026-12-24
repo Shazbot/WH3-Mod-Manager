@@ -3,7 +3,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import * as zlib from "node:zlib";
-import { makeRowFields } from "../../../src/automation/tables";
+import { makeRowFields } from "../packTables";
 import { serializeDbTable, writeRawPack, type RawPackWriteEntry } from "../../../src/packCore";
 import { LocVersion, type DBVersion } from "../../../src/packFileTypes";
 import { buildDds, buildModel, makeWeightedFixture } from "../assetBuilders";

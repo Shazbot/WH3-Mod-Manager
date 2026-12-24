@@ -32,12 +32,17 @@ if (!outName || !libName) {
 const output = path.join(pkgDir, outName);
 if (values["if-missing"] && fs.existsSync(output)) process.exit(0);
 
+// Development builds on Windows use the faster linker that comes with Rust; release builds keep the MSVC one.
+const env = { ...process.env };
+if (profile === "fast-dev") env.CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER ??= "rust-lld.exe";
+
 // Run from native/ so rust-toolchain.toml is honoured.
 const result = spawnSync(
   process.platform === "win32" ? "cargo.exe" : "cargo",
   ["build", "--profile", profile, "-p", "whmm-node"],
   {
     cwd: nativeDir,
+    env,
     stdio: "inherit",
   },
 );

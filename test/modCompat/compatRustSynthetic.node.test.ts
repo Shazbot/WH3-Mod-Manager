@@ -11,7 +11,7 @@ import { createNativeBackend } from "../../src/backend/native";
 import { createHeadlessCommands } from "../../src/backend/headless";
 import { getNativeBinding, resetNativeBindingForTests } from "../../src/native/loader";
 import { compress } from "../../src/native/zstd";
-import { makeRowFields } from "../../src/automation/tables";
+import { makeRowFields } from "../helpers/packTables";
 import { serializeDbTable, writeRawPack } from "../../src/packCore";
 import type { DBField, DBVersion, PackCollisions } from "../../src/packFileTypes";
 import { COMPAT_SECTIONS, countItems, digestCompat } from "../helpers/compatGolden";

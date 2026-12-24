@@ -86,3 +86,28 @@ pub fn format(data: &Value) -> String {
     }
     format!("{}\n", lines.join("\n"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use whmm_automation::Json;
+
+    #[test]
+    fn a_unit_is_one_line_whatever_its_name_holds() {
+        let data = Json::parse(
+            r#"{"affectedUnits": {"total": 1, "complete": false, "unresolvedPaths": ["textures/unresolved.dds"],
+                "checklist": {"units": [{"key": "unit_a", "name": "Some\nName", "role": "lord",
+                  "customBattleFactions": [{"key": "faction_a"}], "changedBytes": 40,
+                  "changedFiles": [{"path": "models/a.rigid_model_v2"}]}]}}}"#,
+        )
+        .unwrap();
+        let text = format(&Value::from(&data));
+        assert!(text.contains(
+            "unit_a | Some Name | lord | custom battle: faction_a | 40 bytes | models/a.rigid_model_v2"
+        ));
+        assert!(
+            text.contains("unresolved | textures/unresolved.dds"),
+            "{text}"
+        );
+    }
+}

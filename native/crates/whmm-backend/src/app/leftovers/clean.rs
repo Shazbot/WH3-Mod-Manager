@@ -18,7 +18,7 @@ const LIST: &str = include_str!("electron_files.txt");
 /// Present in every Electron installation, and removed last.
 const MARKER: &str = "resources/app/package.json";
 /// The programs of the Tauri package at its root (test/packageTauri.node.test.ts compares them with the manifest).
-const SHIPPED_EXES: [&str; 3] = ["wh3mm.exe", "whmm-cli.exe", "node.exe"];
+const SHIPPED_EXES: [&str; 2] = ["wh3mm.exe", "whmm-cli.exe"];
 const GENERIC_READ: u32 = 0x8000_0000;
 
 /// The folder of a packaged `wh3mm.exe`: `None` for another program name and for anything under a cargo target folder.

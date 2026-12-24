@@ -1,4 +1,4 @@
-//! `whmm-cli mcp`: the headless operations as MCP tools over stdio. A port of `src/mcp/server.ts`.
+//! `whmm-cli mcp`: the headless operations as MCP tools over stdio. A port of `src/mcp/server.ts` (commit 732f20cb).
 //!
 //! stdout carries only protocol messages, written by one thread ([`session`]). Messages are read and answered by our
 //! own code ([`protocol`]): the answers must have the bytes of the Node server, and the result types of the SDK keep no

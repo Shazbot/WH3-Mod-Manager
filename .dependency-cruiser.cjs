@@ -28,8 +28,6 @@ module.exports = {
         pathNot: [
           "\\.d\\.ts$",
           "^src/(index|preload|rendererMain|rendererViewer|rendererSkills|rendererTechTrees|sub)\\.tsx?$",
-          "^src/cli/main\\.ts$",
-          "^src/mcp/server\\.ts$",
         ],
       },
       to: {},

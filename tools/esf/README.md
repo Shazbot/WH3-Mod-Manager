@@ -213,7 +213,7 @@ yarn esf:remove-faction --file /path/to/startpos.esf --faction faction_key --out
 yarn esf:remove-faction --file /path/to/startpos.esf --faction faction_key --transfer-to other_faction --out /path/to/startpos.edited.esf
 ```
 
-For a Mixer-style pack, the pack wrapper uses WHMM's CLI to extract the selected campaign
+For a Mixer-style pack, the pack wrapper uses WHMM's `whmm-cli` to extract the selected campaign
 startpos, build a one-file subset from the source pack, replace that startpos, and validate
 the resulting override pack. The source pack is left untouched:
 
@@ -227,8 +227,9 @@ yarn esf:remove-faction-pack \
 
 The campaign value is the directory beneath `campaigns/`. Pass `--transfer-to <faction>`
 when removing a faction that owns regions, or `--overwrite` to replace an existing output.
-The pack wrapper requires both `yarn build:tools` and `yarn esf:build`; its package script
-runs both builds before creating the pack.
+The pack wrapper requires both `yarn build:cli` and `yarn esf:build`; its package script
+runs both builds before creating the pack. It uses `native/target/release/whmm-cli`; pass
+`--whmm-cli <program>` or set `WHMM_CLI` to use another one.
 
 The command reparses the result, checks faction keys, contiguous faction IDs, diplomacy
 rows, known indexed-ID records, and that no ASCII faction-key references remain. It also

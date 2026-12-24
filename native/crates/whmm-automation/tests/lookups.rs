@@ -228,3 +228,35 @@ fn unit_categories_fall_back_from_group_to_caste_to_category() {
     assert_eq!(units::classify("", "war_beast", ""), "MonsterBeast");
     assert_eq!(units::classify("", "", ""), "Unknown");
 }
+
+#[test]
+fn embedded_textures_a_ws_model_replaces_are_not_followed() {
+    let space = Workspace::new();
+    let source = space.path("ws-only.pack");
+    let ws = format!(
+        "<model><geometry>{MODEL}</geometry><materials><material lod_index=\"0\" part_index=\"0\">\
+         materials\\valid.xml.material</material></materials></model>"
+    );
+    pack(
+        &source,
+        &[
+            (MODEL, &rmv2("textures\\missing-obsolete.dds")),
+            (WS, ws.as_bytes()),
+            (
+                "materials\\valid.xml.material",
+                b"<material><name>regular</name><textures><texture><slot>diffuse</slot>\
+                  <source>textures\\valid.dds</source></texture></textures></material>",
+            ),
+            ("textures\\valid.dds", b"dds"),
+        ],
+    );
+    let data = run(
+        json!({"operation": "asset_materials", "packPaths": [&source],
+                          "assetPaths": [WS]}),
+    )
+    .unwrap();
+    assert_eq!(data["complete"], true, "{data}");
+    assert_eq!(data["total"], 1);
+    assert_eq!(data["items"][0]["loadMode"], "wsmodel");
+    assert_eq!(data["items"][0]["partComplete"], true);
+}
