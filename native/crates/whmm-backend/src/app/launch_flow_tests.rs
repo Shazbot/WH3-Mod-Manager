@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Tests of the T6a3 launch flows (`launch_flows.rs`) and native patch section (`launch_native.rs`) through
 //! `start_game` against the T6-0 fake game and the fake native patch helper, with the recorded Electron baseline
 //! (`test/launch-baseline/windows-electron-4248e2e1.json`) as the golden. Disposable fixtures only: nothing here starts

@@ -211,8 +211,6 @@ pub async fn steam_collection_lookup(
 pub(crate) fn commands() -> Vec<Command> {
     collect_commands![
         steam_collection_lookup,
-        steam_legacy_pack_name,
-        github_wh3_patch_history
     ]
 }
 
@@ -225,14 +223,6 @@ pub struct SteamLegacyPackNameArgs {
 #[serde(rename_all = "camelCase")]
 pub struct SteamLegacyPackNameResult {
     pub pack_name: String,
-}
-
-#[specta::specta]
-pub async fn steam_legacy_pack_name(
-    ctx: CommandContext,
-    args: SteamLegacyPackNameArgs,
-) -> Result<SteamLegacyPackNameResult, CommandError> {
-    legacy_pack_name(&ctx, args).await
 }
 
 pub(crate) async fn legacy_pack_name(
@@ -306,17 +296,6 @@ pub struct GithubWh3PatchRecord {
 pub struct GithubWh3PatchFile {
     pub regex: String,
     pub reason: String,
-}
-#[derive(Debug, Clone, Default, Serialize, Deserialize, Type)]
-#[serde(rename_all = "camelCase")]
-pub struct GithubWh3PatchHistoryArgs {}
-
-#[specta::specta]
-pub async fn github_wh3_patch_history(
-    ctx: CommandContext,
-    _args: GithubWh3PatchHistoryArgs,
-) -> Result<Vec<GithubWh3PatchRecord>, CommandError> {
-    wh3_patch_history(&ctx).await
 }
 
 pub(crate) async fn wh3_patch_history(ctx: &impl Cancel) -> Result<Vec<GithubWh3PatchRecord>, CommandError> {

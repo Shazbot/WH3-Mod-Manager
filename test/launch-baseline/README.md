@@ -1,5 +1,10 @@
 # Launch baseline fixtures (T6-0)
 
+The recorders and helpers that drove the Electron app (`prepare-fixture.cjs`, `record-start-game.cjs`,
+`record-linux-shell.cjs`, `launch-prep-resources.cjs`, `build-inert-host.cjs`, `InertHost.csproj`,
+`fake-launcher.sh`) were removed with it. The recorded baselines are frozen; the commands below are history (tag
+`last-electron`).
+
 Plan 24 pins the Electron baseline to `4248e2e1`. The current feature worktree is
 `d2a333ea`; one later commit adds multiple unrelated fixes. Baseline traces must record
 which source revision was actually run. Do not label a `d2a333ea` run as the

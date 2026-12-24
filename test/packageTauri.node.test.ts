@@ -166,10 +166,9 @@ describe("Electron leftovers list", () => {
 });
 
 describe("Tauri package guards", () => {
-  const versions = async (root: string, app: string, addon: string, cargo: string) => {
-    await fs.mkdir(path.join(root, "native", "whmm-node-pkg"), { recursive: true });
+  const versions = async (root: string, app: string, cargo: string) => {
+    await fs.mkdir(path.join(root, "native"), { recursive: true });
     await fs.writeFile(path.join(root, "package.json"), JSON.stringify({ version: app }));
-    await fs.writeFile(path.join(root, "native", "whmm-node-pkg", "package.json"), JSON.stringify({ version: addon }));
     await fs.writeFile(
       path.join(root, "native", "Cargo.toml"),
       `[workspace]\nmembers = ["a"]\n\n[workspace.package]\nedition = "2024"\nversion = "${cargo}"\n`,
@@ -178,9 +177,9 @@ describe("Tauri package guards", () => {
 
   it("requires one version everywhere", async () => {
     const root = await temporaryFolder();
-    await versions(root, "3.0.0", "3.0.0", "3.0.0");
+    await versions(root, "3.0.0", "3.0.0");
     expect(appVersion(root)).toBe("3.0.0");
-    await versions(root, "3.0.0", "3.0.0", "0.1.0");
+    await versions(root, "3.0.0", "0.1.0");
     expect(() => appVersion(root)).toThrow("native/Cargo.toml=0.1.0");
     expect(() => appVersion()).not.toThrow();
   });

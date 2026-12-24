@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! The part of `cacheParity.node.test.ts` that reads TypeScript-written caches: its WVPI, WDBC and WLCC files and the
 //! reader answers, frozen under `test/fixtures/goldenInputs/cacheParity`, plus the `cacheParity` goldens of the two
 //! synthetic caches. (WVFC is replayed in `whmm-core`, flow keys and table versions in `whmm-flows`/`schema_cache`.)

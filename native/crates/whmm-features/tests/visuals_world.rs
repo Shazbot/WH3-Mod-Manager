@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! S17-0 golden, pure-parser part: the Visuals catalogs, the animation bins and skeletons and the faction mask
 //! bindings of the synthetic world, over an in-memory reader (no pack code, no sessions).
 //!

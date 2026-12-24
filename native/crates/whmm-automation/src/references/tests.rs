@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Load order, duplicates, manifest packs and the bounded file pool, over the packs of the parity corpus.
 use super::*;
 use crate::policy::FilesystemPolicy;

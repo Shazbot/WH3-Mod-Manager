@@ -308,7 +308,6 @@ fn in_load_order(ctx: &CommandContext, mods: &whmm_core::json::Json) -> String {
     let mods = mods.as_arr().cloned().unwrap_or_default();
     whmm_core::json::Json::Arr(ctx.backend().shared.app.sort_by_name_and_load_order(mods)).to_json_string()
 }
-#[specta::specta]
 pub async fn workshop_optimizer_background_context(
     ctx: CommandContext,
     args: ContextArgs,
@@ -510,7 +509,6 @@ pub async fn workshop_optimizer_background_staging_completed(
     }
     Ok(())
 }
-#[specta::specta]
 pub async fn workshop_optimizer_background_run_now(
     ctx: CommandContext,
     args: RunArgs,
@@ -585,7 +583,6 @@ pub async fn workshop_optimizer_background_stop(
     Ok(())
 }
 
-#[specta::specta]
 pub async fn workshop_optimizer_background_disable(
     ctx: CommandContext,
     _args: (),
@@ -635,16 +632,13 @@ pub async fn workshop_optimizer_background_status(
 }
 pub fn commands() -> Vec<Command> {
     collect_commands![
-        workshop_optimizer_background_context,
         workshop_optimizer_background_update,
         workshop_optimizer_background_game_running,
         workshop_optimizer_background_launch_active,
         workshop_optimizer_background_staging_active,
         workshop_optimizer_background_staging_completed,
-        workshop_optimizer_background_run_now,
         workshop_optimizer_background_cancel,
         workshop_optimizer_background_stop,
-        workshop_optimizer_background_disable,
         workshop_optimizer_background_mark_stale,
         workshop_optimizer_background_status
     ]

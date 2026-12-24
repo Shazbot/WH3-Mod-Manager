@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! `mixer_startpos_trim` (S22-1): the cache key bytes against the S22-0 goldens, the removal set, the override check,
 //! the cache hit and the shared build, prune order, stale temps and cancellation at every checkpoint of a build.
 use std::path::{Path, PathBuf};

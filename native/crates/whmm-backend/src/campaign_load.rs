@@ -383,28 +383,8 @@ pub async fn campaign_load_wait(
     wait_with_options(&ctx, game_path, args.since_ms, options).await
 }
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct CampaignLoadSetGameRunningArgs {
-    pub running: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct CampaignLoadSetGameRunningResult {}
-
-/// Pushes the game-running flag a running [`campaign_load_wait`] reads each poll.
-#[specta::specta]
-pub async fn campaign_load_set_game_running(
-    _ctx: CommandContext,
-    args: CampaignLoadSetGameRunningArgs,
-) -> Result<CampaignLoadSetGameRunningResult, CommandError> {
-    set_game_running(args.running);
-    Ok(CampaignLoadSetGameRunningResult {})
-}
-
 pub fn commands() -> Vec<Command> {
-    collect_commands![campaign_load_wait, campaign_load_set_game_running]
+    collect_commands![campaign_load_wait, ]
 }
 
 #[cfg(test)]

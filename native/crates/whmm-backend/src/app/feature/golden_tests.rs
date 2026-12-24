@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! The feature answers on the synthetic worlds against the committed goldens (`test/fixtures/*SyntheticGolden.json`,
 //! `*SavesGolden.json`), through the app's commands: what the `test/*/…Synthetic.node.test.ts` files and
 //! `unitViewerAssetsTsGolden.node.test.ts` check. Worlds and requests are the frozen `test/fixtures/goldenInputs`.
@@ -29,7 +31,6 @@ impl App {
             exe_dir: String::new(),
             start_args: Vec::new(),
             os_locale: Some("en-US".into()),
-            external_hooks: true,
             schema_dir: schema_dir().to_string_lossy().into_owned(),
             asset_url_base: String::new(),
             resources_dir: String::new(),

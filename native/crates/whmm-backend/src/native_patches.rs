@@ -566,15 +566,6 @@ fn prepare_failure_user_message(error: &PlanError) -> String {
     }
 }
 
-/// `buildNativePatchLaunchPlan` for a launch: indexes the packs, merges the terminal contributions kept behind
-/// `contributionsHandle`, and keeps the plan (payload bytes included) in backend memory behind `planHandle`.
-/// `native_patches_skipped` events are emitted in order before this resolves. The contributions handle is consumed.
-#[specta::specta]
-pub async fn native_patches_prepare(ctx: CommandContext, args: NativePatchesPrepareArgs) -> Result<NativePatchesPrepareResult, CommandError> {
-    let task_ctx = ctx.clone();
-    prepare_plan(ctx.backend(), args, Arc::new(move |notice| task_ctx.emit(&skipped_event(task_ctx.request_id(), notice)))).await
-}
-
 /// A skipped-package notice sink (called on a worker thread, in order).
 pub(crate) type SkippedSink = Arc<dyn Fn(SkippedNotice) + Send + Sync>;
 /// A helper start attempt sink.
@@ -650,21 +641,6 @@ pub struct NativePatchesLaunchResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub user_message: Option<String>,
-}
-
-/// `launchNativePatchPlan`: starts the helper for the prepared plan, retrying with smaller package sets. Runs on its own
-/// thread (it waits up to minutes). Events during the call: `native_patches_skipped` and `native_patches_attempt`.
-/// The plan handle is dropped when the call ends, whatever the outcome.
-#[specta::specta]
-pub async fn native_patches_launch(ctx: CommandContext, args: NativePatchesLaunchArgs) -> Result<NativePatchesLaunchResult, CommandError> {
-    let (skipped_ctx, attempt_ctx, cancel_ctx) = (ctx.clone(), ctx.clone(), ctx.clone());
-    launch_prepared(
-        Arc::new(CancelHost { inner: whmm_native_patches::helper::SystemHost::new(), cancelled: Arc::new(move || cancel_ctx.is_cancelled()) }),
-        args,
-        Arc::new(move |notice| skipped_ctx.emit(&skipped_event(skipped_ctx.request_id(), notice))),
-        Arc::new(move |invocation| attempt_ctx.emit(&NativePatchesAttempt { request_id: attempt_ctx.request_id().map(str::to_owned), command: invocation.command.clone(), args: invocation.args.clone() })),
-    )
-    .await
 }
 
 /// A host stopped by a cancelled request (the application is quitting): the state machine tells the helper to cancel,
@@ -778,25 +754,6 @@ pub(crate) fn launch_with_host(
     launch_result_view(outcome)
 }
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct NativePatchesDiscardArgs {
-    pub handle: String,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct NativePatchesDiscardResult {
-    /// False when the handle was already gone (discarding is idempotent).
-    pub discarded: bool,
-}
-
-/// Drops a plan or contributions handle; for the TypeScript failure paths between flows, prepare and launch.
-#[specta::specta]
-pub async fn native_patches_discard(_ctx: CommandContext, args: NativePatchesDiscardArgs) -> Result<NativePatchesDiscardResult, CommandError> {
-    Ok(NativePatchesDiscardResult { discarded: crate::native_patch_handles::discard(&args.handle) })
-}
-
 pub fn commands() -> Vec<Command> {
-    collect_commands![native_patches_decode_entry, native_patches_inspect_plan, native_patches_prepare, native_patches_launch, native_patches_discard, native_patches_list_flow_templates]
+    collect_commands![native_patches_decode_entry, native_patches_inspect_plan, native_patches_list_flow_templates]
 }

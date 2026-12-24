@@ -15,30 +15,6 @@ module.exports = {
       from: {},
       to: { dependencyTypes: ["core"] },
     },
-    {
-      name: "renderer-no-electron",
-      comment: "Windows use `window.api`; nothing imports electron.",
-      severity: "error",
-      from: {},
-      to: { path: "^electron$|^src/types/electronStub\\.ts$" },
-    },
-    {
-      name: "renderer-no-native",
-      comment: "src/native loads a Node addon; it must never enter a renderer bundle.",
-      severity: "error",
-      from: {},
-      to: { path: "^src/native/" },
-    },
-    {
-      name: "renderer-no-main-backend",
-      comment:
-        "src/backend/main.ts (Electron main), src/backend/compatCheck.ts (the getCompatData handler), src/backend/globalSearch.ts (the runGlobalSearch handler), src/backend/visualsSession.ts (the Unit Painter mask adapter), src/backend/skills.ts (the skills handlers), src/backend/tech.ts (the technology handlers), src/backend/ancillaries.ts (the Ancillaries handlers), src/backend/buildings.ts (the Buildings handlers), src/backend/esfMap.ts (the campaign map handlers), src/backend/cacheHandles.ts, src/backend/dbClone.ts (the executeDBDuplication adapter), and src/backend/generatedPack.ts are main-only.",
-      severity: "error",
-      from: {},
-      to: {
-        path: "^src/backend/(main|compatCheck|globalSearch|visualsSession|skills|tech|ancillaries|buildings|esfMap|cacheHandles|dbClone|generatedPack)\\.ts$",
-      },
-    },
   ],
   options: { ...baseOptions, tsPreCompilationDeps: false },
 };

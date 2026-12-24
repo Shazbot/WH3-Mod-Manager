@@ -40,7 +40,6 @@ use serde_json::value::RawValue;
 use specta_typescript::Unknown;
 
 use self::core::{timer_ms, Core, Env, Outbound};
-use self::hub::LaunchOutcome;
 use self::transport::{InfoFile, ServeConfig};
 use crate::backend::{Backend, CommandContext};
 use crate::campaign_load::CampaignLoadResult;
@@ -233,15 +232,6 @@ pub struct AppControlMatched {
     pub matched: bool,
 }
 
-/// A reload, crash or destroy of page `source`: it is not ready until it reports again.
-#[specta::specta]
-pub async fn app_control_not_ready(
-    ctx: CommandContext,
-    args: AppControlSourceArgs,
-) -> Result<AppControlMatched, CommandError> {
-    Ok(AppControlMatched { matched: ctx.backend().shared.app_control.clear_ready(Some(args.source)) })
-}
-
 #[derive(Debug, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AppControlForwardReplyArgs {
@@ -259,49 +249,10 @@ pub async fn app_control_forward_reply(
     Ok(AppControlMatched { matched: ctx.backend().shared.app_control.forward_reply(args.response.get()) })
 }
 
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppControlLaunchBeginArgs {
-    pub launch_id: u32,
-}
-
-/// `beginGameLaunch()`: a launch is in progress until its outcome is reported.
-#[specta::specta]
-pub async fn app_control_launch_begin(
-    ctx: CommandContext,
-    args: AppControlLaunchBeginArgs,
-) -> Result<AppControlEmptyResult, CommandError> {
-    ctx.backend().shared.app_control.launch_begin(args.launch_id);
-    Ok(AppControlEmptyResult {})
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppControlLaunchOutcomeArgs {
-    pub launch_id: u32,
-    pub started: bool,
-    #[serde(default)]
-    #[specta(optional)]
-    pub message: Option<String>,
-}
-
-/// The reporter `beginGameLaunch()` returned. `matched` is false for a launch that is no longer the current one.
-#[specta::specta]
-pub async fn app_control_launch_outcome(
-    ctx: CommandContext,
-    args: AppControlLaunchOutcomeArgs,
-) -> Result<AppControlMatched, CommandError> {
-    let outcome = LaunchOutcome { started: args.started, message: args.message };
-    Ok(AppControlMatched { matched: ctx.backend().shared.app_control.launch_outcome(args.launch_id, outcome) })
-}
-
 pub fn commands() -> Vec<Command> {
     collect_commands![
         app_control_serve,
         app_control_ready,
-        app_control_not_ready,
         app_control_forward_reply,
-        app_control_launch_begin,
-        app_control_launch_outcome
     ]
 }

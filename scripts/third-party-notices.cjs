@@ -91,7 +91,6 @@ const REVIEWED = {
   "npm:@uiw/codemirror-themes": mit("kenny wong"),
   "npm:@uiw/react-codemirror": mit("kenny wong"),
   "npm:flowbite-react": mit("the flowbite-react authors"),
-  "npm:binary-search": { note: `${NO_FILE} CC0-1.0 places it in the public domain.` },
 };
 
 function fail(message) {

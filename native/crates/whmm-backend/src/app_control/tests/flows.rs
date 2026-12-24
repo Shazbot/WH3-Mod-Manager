@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Replays the 117 protocol/flow cases of `test/fixtures/s24AppControlGolden.json` against [`Core`] and the real
 //! connection code (`serve_connection` over in-memory pipes) with a virtual clock. Cases that a user decision changes
 //! (D-AC-*, D-NUMERIC-EDGE) assert the NEW behaviour in `patch`, never the fixture's.

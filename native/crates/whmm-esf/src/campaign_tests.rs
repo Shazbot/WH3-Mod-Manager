@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Tests for the campaign save port. The goldens in `tests/fixtures/mini_campaign.*` are produced by the TypeScript
 //! implementation (`test/esfCampaignSaveNative.node.test.ts`, `WHMM_WRITE_ESF_FIXTURES=1`).
 

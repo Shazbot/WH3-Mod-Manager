@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Cancel checkpoints (S22-1): cancelling at every checkpoint of each entry point stops with the cancelled error,
 //! never returns bytes, and an uncancelled run equals the legacy wrapper byte for byte.
 use std::sync::atomic::{AtomicUsize, Ordering};

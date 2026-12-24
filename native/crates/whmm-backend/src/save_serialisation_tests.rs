@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! The save paths' serialisation: the rows the app builds become the bytes the TypeScript serialiser wrote for them
 //! (`test/fixtures/rustSaveSerialisationGolden.json`, `packWriteGeneratedGolden.json`), and an imported RPFM TSV is
 //! saved with its rows.

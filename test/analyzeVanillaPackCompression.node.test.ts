@@ -60,13 +60,13 @@ describe("vanilla compression report", () => {
     const rigidFiles = await readFile(filesPath, "utf8");
     expect(rigidFiles).toContain("pack_name,file_number,file_name");
     expect(rigidFiles).toContain(",lz4.rigid_model_v2,");
-    expect(rigidFiles).toMatch(/lz4\.rigid_model_v2,[^\n]*,LZ4,0,8192,decompressed-payload,[^\n]*,.*?,ok,/);
+    expect(rigidFiles).toMatch(/lz4\.rigid_model_v2,[^\n]*,LZ4,0,,unknown,,,error,LZ4 is not decoded/);
     expect(rigidFiles).toMatch(/zstd\.rigid_model_v2,[^\n]*,ZSTD,0,8192,decompressed-payload,[^\n]*,.*?,ok,/);
 
     const rigidSummary = await readFile(summaryPath, "utf8");
     expect(rigidSummary).toContain("group_type,group,total_files");
     expect(rigidSummary).toContain("pack,vanilla.pack,3,1,33.33,1,33.33,1,33.33");
-    expect(rigidSummary).toContain("original_size_bucket,8 KiB-<16 KiB,3,1,33.33,1,33.33,1,33.33");
+    expect(rigidSummary).toContain("original_size_bucket,8 KiB-<16 KiB,2,1,50.00,0,0.00,1,50.00");
     expect(rigidSummary).toContain("directory_depth_3,variantmeshes\\wh_variantmodels\\emp");
   });
 });

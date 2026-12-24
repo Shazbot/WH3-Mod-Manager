@@ -11,10 +11,7 @@ use whmm_core::fs_safe::write_file_safely;
 use whmm_core::js::node_mtime_ms;
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES};
 
-use crate::backend::CommandContext;
-use crate::collect_commands;
 use crate::error::CommandError;
-use crate::registry::Command;
 
 const CACHE_FILE: &str = "pack-headers-cache.bin";
 const HEADER_SIZE: u64 = 28;
@@ -65,27 +62,6 @@ pub struct PackHeaderLoadOrderRule {
     pub after: String,
     pub source_pack_name: String,
     pub subject_pack_name: String,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct PackHeadersInvalidateArgs {
-    pub user_data_path: String,
-    pub paths: Vec<String>,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct PackSignatureStatArgs {
-    pub paths: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct PackSignatureStat {
-    pub path: String,
-    pub size: Option<f64>,
-    pub last_changed_local: Option<f64>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -631,89 +607,6 @@ pub(crate) fn scan(args: PackHeadersScanArgs) -> Result<PackHeadersScanResult, C
         scanned,
         cache_hits,
     })
-}
-
-fn invalidate(args: PackHeadersInvalidateArgs) -> Result<u32, CommandError> {
-    let path = cache_file(&args.user_data_path);
-    let mut caches = state()
-        .lock()
-        .map_err(|_| CommandError::internal("pack header cache lock poisoned"))?;
-    let cache_key = normalized_path(&path.to_string_lossy());
-    let cache = caches.entry(cache_key).or_default();
-    ensure_loaded(cache, &path);
-    let mut removed = 0;
-    for raw in args.paths {
-        let normalized = normalized_path(&raw);
-        cache.by_normalized_path.remove(&normalized);
-        let keys: Vec<String> = cache
-            .entries
-            .keys()
-            .filter(|key| normalized_path(key) == normalized)
-            .cloned()
-            .collect();
-        for key in keys {
-            removed += u32::from(cache.entries.remove(&key).is_some());
-        }
-    }
-    if removed > 0 {
-        cache.dirty = true;
-    }
-    if cache.dirty {
-        persist(cache, &path)?;
-        cache.dirty = false;
-    }
-    Ok(removed)
-}
-
-fn stat_paths(args: PackSignatureStatArgs) -> Vec<PackSignatureStat> {
-    args.paths
-        .into_iter()
-        .map(|path| {
-            let stamp = fs::metadata(&path).ok().and_then(|metadata| {
-                let mtime = metadata.modified().ok().and_then(node_mtime_ms)?;
-                Some((metadata.len() as f64, mtime))
-            });
-            PackSignatureStat {
-                path,
-                size: stamp.map(|stamp| stamp.0),
-                last_changed_local: stamp.map(|stamp| stamp.1),
-            }
-        })
-        .collect()
-}
-
-#[specta::specta]
-pub async fn pack_headers_scan(
-    ctx: CommandContext,
-    args: PackHeadersScanArgs,
-) -> Result<PackHeadersScanResult, CommandError> {
-    ctx.backend().spawn_cpu(move || scan(args)).await?
-}
-
-#[specta::specta]
-pub async fn pack_headers_invalidate(
-    ctx: CommandContext,
-    args: PackHeadersInvalidateArgs,
-) -> Result<u32, CommandError> {
-    ctx.backend().spawn_cpu(move || invalidate(args)).await?
-}
-
-#[specta::specta]
-pub async fn pack_signature_stat(
-    ctx: CommandContext,
-    args: PackSignatureStatArgs,
-) -> Result<Vec<PackSignatureStat>, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || Ok(stat_paths(args)))
-        .await?
-}
-
-pub fn commands() -> Vec<Command> {
-    collect_commands![
-        pack_headers_scan,
-        pack_headers_invalidate,
-        pack_signature_stat
-    ]
 }
 
 #[cfg(test)]

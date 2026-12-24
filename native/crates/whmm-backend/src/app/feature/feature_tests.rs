@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! The feature inputs layer against a fake set of cache and index operations: capture reads once, prepare runs in the
 //! documented order, `cache_only` does no index work, a game switch at any await changes none of a build's arguments,
 //! confirmations are trusted only while their file and request are what was confirmed, and the cache generation moves.

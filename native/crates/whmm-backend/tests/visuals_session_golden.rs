@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! S17-1b and S17-1c golden: the Visuals session commands over the S17-0 synthetic world, against
 //! `test/fixtures/visualsSessionSyntheticGolden.json` (`expectedRust.overrides[<scenario>/<section>/<label>].value`
 //! when the key has one, else the TypeScript value).

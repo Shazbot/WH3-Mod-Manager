@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Replay of `test/fixtures/compatNativeGolden.json` on the packs `compatRustSynthetic.node.test.ts` froze, plus its
 //! assertions about the sections, the lexical values and the `Object.prototype` names.
 use std::sync::Arc;

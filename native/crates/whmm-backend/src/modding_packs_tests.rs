@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Replays test/fixtures/s24ModdingPacksGolden.json (S24-0, produced by the TypeScript `moddingFolderPacks.ts` and the
 //! addon-backed pack writer). Output pack bytes are compared by sha256.
 //!

@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Shared helpers of the flow and native patch parity replays (`flow_parity_tests`, `native_patch_parity_tests`): the
 //! frozen fixture folders, their hash manifest, the deep comparison and the temp path labels.
 use std::fs;

@@ -41,79 +41,16 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
-use crate::backend::CommandContext;
-use crate::collect_commands;
 use crate::config_io::error_code;
-use crate::error::CommandError;
+#[cfg(test)]
 use crate::game_paths::path_from_units;
-use crate::registry::Command;
 
+#[cfg(test)]
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ModFileCopyItem {
     pub source_units: Vec<u16>,
     pub dest_units: Vec<u16>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ModFileCopyManyArgs {
-    pub items: Vec<ModFileCopyItem>,
-    /// Copies in flight at once (libuv's default pool has 4 threads); at least 1.
-    pub concurrency: u32,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ModFileSymlinkArgs {
-    pub target_units: Vec<u16>,
-    pub link_units: Vec<u16>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ModFileHardLinkArgs {
-    pub source_units: Vec<u16>,
-    pub link_units: Vec<u16>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ModFileCreateDirectoryArgs {
-    pub path_units: Vec<u16>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ModFileStatKindsArgs {
-    pub paths_units: Vec<Vec<u16>>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ModFileReplaceArgs {
-    pub source_units: Vec<u16>,
-    pub dest_units: Vec<u16>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ModFileRemoveFileArgs {
-    pub path_units: Vec<u16>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ModFileFreeBytesArgs {
-    pub path_units: Vec<u16>,
-}
-
-/// Bytes the caller can still write on the volume of the path.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
-#[serde(tag = "status", rename_all = "camelCase")]
-pub enum ModFileFreeBytesResult {
-    Ok { bytes: f64 },
-    Error { code: Option<String>, message: String },
 }
 
 /// `code` is the Node-style OS code (`ENOENT`, `EEXIST`, `EBUSY`, ...) when the OS error has one.
@@ -124,13 +61,7 @@ pub enum ModFileActionResult {
     Error { code: Option<String>, message: String },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ModFileCopyManyResult {
-    /// One result per input item, in input order.
-    pub results: Vec<ModFileActionResult>,
-}
-
+#[cfg(test)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum ModFileStatKind {
@@ -140,18 +71,13 @@ pub enum ModFileStatKind {
     Error,
 }
 
+#[cfg(test)]
 /// What `fs.statSync` reports (links followed): the kind, and the size of a file (0 otherwise).
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ModFileStatEntry {
     pub kind: ModFileStatKind,
     pub size: f64,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ModFileStatKindsResult {
-    pub entries: Vec<ModFileStatEntry>,
 }
 
 /// The `error_code` mapping of C5/C7, plus the Windows codes libuv names differently (`uv_translate_sys_error`).
@@ -216,6 +142,7 @@ fn outcome(result: io::Result<()>) -> ModFileActionResult {
     }
 }
 
+#[cfg(test)]
 fn path(units: &[u16]) -> io::Result<PathBuf> {
     path_from_units(units).ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "The path is not valid on this platform"))
 }
@@ -342,10 +269,12 @@ fn copy_safely_with(steps: &mut impl CopySteps, source: &Path, dest: &Path) -> i
     result
 }
 
+#[cfg(test)]
 fn copy_units(item: &ModFileCopyItem) -> io::Result<()> {
     copy_safely(&path(&item.source_units)?, &path(&item.dest_units)?)
 }
 
+#[cfg(test)]
 fn copy_many(items: &[ModFileCopyItem], concurrency: u32) -> Vec<ModFileActionResult> {
     let slots: Vec<Mutex<Option<ModFileActionResult>>> = items.iter().map(|_| Mutex::new(None)).collect();
     let next = AtomicUsize::new(0);
@@ -399,6 +328,7 @@ fn create_symlink(target: &Path, link: &Path) -> io::Result<()> {
     }
 }
 
+#[cfg(test)]
 /// Atomic same-volume rename that replaces an existing destination file.
 fn replace_file(source: &Path, dest: &Path) -> io::Result<()> {
     fs::rename(source, dest)
@@ -424,6 +354,7 @@ fn remove_regular_file(path: &Path) -> ModFileActionResult {
     outcome(fs::remove_file(path))
 }
 
+#[cfg(test)]
 fn stat_entry(units: &[u16]) -> ModFileStatEntry {
     let metadata = match path_from_units(units) {
         Some(path) => fs::metadata(path),
@@ -491,103 +422,6 @@ pub(crate) fn remove_file(path: &Path) {
     if let ModFileActionResult::Error { message, .. } = remove_regular_file(path) {
         log::warn!("Could not remove {}: {message}", path.display());
     }
-}
-
-/// A copy that replaces the destination only once it is complete.
-#[specta::specta]
-pub async fn mod_files_copy(ctx: CommandContext, args: ModFileCopyItem) -> Result<ModFileActionResult, CommandError> {
-    ctx.backend().spawn_cpu(move || outcome(copy_units(&args))).await
-}
-
-/// Copies in input order with at most `concurrency` in flight; every item has its own result.
-#[specta::specta]
-pub async fn mod_files_copy_many(ctx: CommandContext, args: ModFileCopyManyArgs) -> Result<ModFileCopyManyResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || ModFileCopyManyResult { results: copy_many(&args.items, args.concurrency) })
-        .await
-}
-
-/// Plain `fs.symlink`: an existing destination fails with `EEXIST`, nothing is replaced.
-#[specta::specta]
-pub async fn mod_files_symlink(ctx: CommandContext, args: ModFileSymlinkArgs) -> Result<ModFileActionResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            outcome(path(&args.target_units).and_then(|target| create_symlink(&target, &path(&args.link_units)?)))
-        })
-        .await
-}
-
-/// `fs.link`: an existing destination fails with `EEXIST`.
-#[specta::specta]
-pub async fn mod_files_hard_link(ctx: CommandContext, args: ModFileHardLinkArgs) -> Result<ModFileActionResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            outcome(path(&args.source_units).and_then(|source| fs::hard_link(source, path(&args.link_units)?)))
-        })
-        .await
-}
-
-/// `fs.mkdir(path, {recursive: true})`.
-#[specta::specta]
-pub async fn mod_files_create_directory(
-    ctx: CommandContext,
-    args: ModFileCreateDirectoryArgs,
-) -> Result<ModFileActionResult, CommandError> {
-    ctx.backend().spawn_cpu(move || outcome(path(&args.path_units).and_then(fs::create_dir_all))).await
-}
-
-/// `fs.statSync` per path (links followed): directory, file with its size, missing, or another error.
-#[specta::specta]
-pub async fn mod_files_stat_kinds(ctx: CommandContext, args: ModFileStatKindsArgs) -> Result<ModFileStatKindsResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || ModFileStatKindsResult { entries: args.paths_units.iter().map(|units| stat_entry(units)).collect() })
-        .await
-}
-
-/// Replaces `dest` with `source` in one atomic rename (same volume). Nothing changes on failure.
-#[specta::specta]
-pub async fn mod_files_replace(ctx: CommandContext, args: ModFileReplaceArgs) -> Result<ModFileActionResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            outcome(path(&args.source_units).and_then(|source| replace_file(&source, &path(&args.dest_units)?)))
-        })
-        .await
-}
-
-/// Removes one regular file; refuses folders and links.
-#[specta::specta]
-pub async fn mod_files_remove_file(ctx: CommandContext, args: ModFileRemoveFileArgs) -> Result<ModFileActionResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || match path(&args.path_units) {
-            Ok(path) => remove_regular_file(&path),
-            Err(error) => outcome(Err(error)),
-        })
-        .await
-}
-
-/// `fs.statfs(path)`'s `bavail * bsize`: bytes the caller can still use on the volume of `path`.
-#[specta::specta]
-pub async fn mod_files_free_bytes(ctx: CommandContext, args: ModFileFreeBytesArgs) -> Result<ModFileFreeBytesResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || match path(&args.path_units).and_then(|path| free_bytes(&path)) {
-            Ok(bytes) => ModFileFreeBytesResult::Ok { bytes: bytes as f64 },
-            Err(error) => ModFileFreeBytesResult::Error { code: action_code(&error), message: error.to_string() },
-        })
-        .await
-}
-
-pub fn commands() -> Vec<Command> {
-    collect_commands![
-        mod_files_copy,
-        mod_files_copy_many,
-        mod_files_symlink,
-        mod_files_hard_link,
-        mod_files_create_directory,
-        mod_files_stat_kinds,
-        mod_files_replace,
-        mod_files_remove_file,
-        mod_files_free_bytes
-    ]
 }
 
 #[cfg(test)]

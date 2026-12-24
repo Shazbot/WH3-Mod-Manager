@@ -1,8 +1,8 @@
 //! The game and config flows of the main window (T1b): reading and saving the config, the folders of each game, the
 //! game switch and the settings the renderer syncs. Ports of `readAppConfig`/`readConfig`, `saveConfig`,
 //! `requestGameChange`, `setCurrentGame`/`switchToGame`, the folder dialogs' logic, `updateCustomModSources` and the
-//! `sync*` handlers. Everything unported that a switch affects (sessions, handles, the mod scan) is reached through
-//! [`super::hooks`].
+//! `sync*` handlers. The flow tests pause and observe a switch at the
+//! `#[cfg(test)]` points of `test_hooks.rs`.
 use std::sync::Arc;
 
 use serde_json::json;
@@ -156,6 +156,7 @@ impl AppState {
             self.saves.forget_watched_game();
             self.analysis.forget_all();
         }
+        #[cfg(test)]
         self.hooks.run(&self.sink, "gameActivating", json!({ "game": game, "clearPacks": clear_packs })).await;
     }
 
@@ -182,6 +183,7 @@ impl AppState {
         self.compatibility.clear();
         self.global_search.cancel(false);
         self.global_search.cancel(true);
+        #[cfg(test)]
         self.hooks.run(&self.sink, "closeHandles", json!({ "game": new_game })).await;
         // The sessions read the game's packs, so they only go when the game or its data folder changed.
         let key = session_key(new_game, &text(self.folders_of(new_game).get("dataFolder")));
@@ -195,6 +197,7 @@ impl AppState {
         if key.is_none() || changed {
             // The Rust half: the Visuals, hover preview and Unit Viewer helper sessions (the hook keeps the optimizer's).
             self.feature.reset_sessions();
+            #[cfg(test)]
             self.hooks.run(&self.sink, "resetSessions", json!({ "game": new_game })).await;
         }
         // A superseded switch records nothing: the newer one decides against what it finds.
@@ -360,11 +363,10 @@ impl AppState {
             }
             tx.inner.has_read_config = true;
         });
-        if !self.hooks.is_enabled() {
-            let game_path = text(app_paths.get("gamePath"));
-            let check = (cleanup.is_truthy(), Some(game_path).filter(|path| !path.is_empty()));
-            self.txn(|tx| tx.inner.staging_cleanup_check = Some(check));
-        }
+        let game_path = text(app_paths.get("gamePath"));
+        let check = (cleanup.is_truthy(), Some(game_path).filter(|path| !path.is_empty()));
+        self.txn(|tx| tx.inner.staging_cleanup_check = Some(check));
+        #[cfg(test)]
         self.hooks
             .run(
                 &self.sink,
@@ -421,6 +423,7 @@ impl AppState {
                 self.txn(|tx| {
                     tx.set("currentGame", game.as_str().into());
                 });
+                #[cfg(test)]
                 self.hooks.run(&self.sink, "gameActivating", json!({ "game": game, "schemaOnly": true })).await;
                 break;
             }
@@ -448,6 +451,7 @@ impl AppState {
         let scanning = self.clone();
         tokio::spawn(async move { scanning.scan(&scan_game, mods_to_import).await });
         let current = self.current_game();
+        #[cfg(test)]
         self.hooks.run(&self.sink, "gameActivating", json!({ "game": current, "optimizerOnly": true })).await;
         self.send_app_folder_paths(&current);
         if !does_config_exist {
@@ -455,6 +459,7 @@ impl AppState {
         }
         let language = self.read(|inner| inner.fields.get("currentLanguage").cloned().unwrap_or(Json::Null));
         self.send_to_main("setCurrentLanguage", &language);
+        #[cfg(test)]
         self.hooks.run(&self.sink, "afterConfigRead", json!({ "game": current })).await;
     }
 

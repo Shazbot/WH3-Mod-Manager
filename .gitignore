@@ -114,8 +114,9 @@ native-patches
 # dependency-cruiser HTML report
 /dependency-report/
 
-# Rust native addon
+# Rust build outputs
 native/target/
+# Built addons of the removed whmm-node crate that old checkouts still have
 native/whmm-node-pkg/*.node
 native/whmm-steam-pkg/*.exe
 native/whmm-steam-pkg/whmm-steam

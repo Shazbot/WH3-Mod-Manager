@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! S19-1 tests for `asset_editor_open`. The contract table `test/fixtures/assetEditorOpenCases.json` (the oracle of the
 //! TypeScript S19-0 tests) is run through [`run`] against a fake tokio `NamedPipeServer` on Windows, with a unique
 //! `whmm-s19-` pipe name (never the real `TheAssetEditor.Ipc`) and short timeouts. The resolve step is a closure that

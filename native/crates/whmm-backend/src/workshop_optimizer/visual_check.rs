@@ -8,10 +8,8 @@ use whmm_core::json::{Json, JsonObject};
 
 use crate::asset_host_run::HostEvent;
 use crate::backend::{CancelToken, CommandContext};
-use crate::collect_commands;
 use crate::error::CommandError;
 use crate::events::BackendEvent;
-use crate::registry::Command;
 
 use super::host_lines::{
     HostProgressTracker, HostRunCollector, HostRunOutcome, parse_host_version_line,
@@ -151,15 +149,6 @@ pub struct WorkshopVisualCheckStartResult {
 #[serde(rename_all = "camelCase")]
 pub struct WorkshopVisualCheckStateResult {
     pub state: WorkshopVisualCheckState,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct WorkshopVisualCheckFailureArgs {
-    pub mod_name: String,
-    pub mod_path: String,
-    pub code: String,
-    pub message: String,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -304,7 +293,6 @@ fn check_request(
     Ok(Json::Obj(request))
 }
 
-#[specta::specta]
 pub async fn workshop_visual_check_run(
     ctx: CommandContext,
     args: WorkshopVisualCheckRunArgs,
@@ -320,7 +308,6 @@ pub async fn workshop_visual_check_run(
     run_visual_check(&ctx, &args, &ProcessHostRunner, None, current_time_ms).await
 }
 
-#[specta::specta]
 pub async fn workshop_visual_check_start(
     ctx: CommandContext,
     args: WorkshopVisualCheckRunArgs,
@@ -365,7 +352,6 @@ pub async fn workshop_visual_check_start(
     Ok(WorkshopVisualCheckStartResult { success: true, code: None })
 }
 
-#[specta::specta]
 pub async fn workshop_visual_check_cancel(
     ctx: CommandContext,
     _args: (),
@@ -379,27 +365,12 @@ pub async fn workshop_visual_check_cancel(
     Ok(())
 }
 
-#[specta::specta]
 pub async fn workshop_visual_check_state(
     _ctx: CommandContext,
     _args: (),
 ) -> Result<WorkshopVisualCheckStateResult, CommandError> {
     let state = runtime().lock().map_err(|_| CommandError::internal("visual-check state is unavailable"))?.state.clone();
     Ok(WorkshopVisualCheckStateResult { state })
-}
-
-#[specta::specta]
-pub async fn workshop_visual_check_set_failure(
-    ctx: CommandContext,
-    args: WorkshopVisualCheckFailureArgs,
-) -> Result<(), CommandError> {
-    publish_state(&ctx, WorkshopVisualCheckState::Failed {
-        mod_name: args.mod_name,
-        mod_path: args.mod_path,
-        code: args.code,
-        message: args.message,
-    });
-    Ok(())
 }
 
 /// Resource and game identity values belong to AppState. Keep the mod selection in the request, but do not let an
@@ -769,16 +740,6 @@ async fn run_visual_check(
             }
         }
     }
-}
-
-pub(crate) fn commands() -> Vec<Command> {
-    collect_commands![
-        workshop_visual_check_run,
-        workshop_visual_check_start,
-        workshop_visual_check_cancel,
-        workshop_visual_check_state,
-        workshop_visual_check_set_failure
-    ]
 }
 
 #[cfg(test)]

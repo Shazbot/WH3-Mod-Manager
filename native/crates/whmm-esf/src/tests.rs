@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Unit tests: ports of the colocated `tools/esf/src/**/*.test.ts` cases (which no script runs) plus codec checks.
 
 use std::collections::{HashMap, HashSet};

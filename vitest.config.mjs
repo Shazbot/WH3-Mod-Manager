@@ -15,8 +15,6 @@ const cacheDir = path.join(projectRoot, ".cache", "vitest-react-compiler");
 const require = createRequire(import.meta.url);
 const alias = {
   "@": path.resolve(projectRoot),
-  // The TypeScript pack code still imports "electron"; the tests mock it (plan 26, step 5 removes both).
-  electron: path.resolve(projectRoot, "src/types/electronStub.ts"),
 };
 
 // Everything except `filename`; shared by the transform and the cache key so they cannot drift.

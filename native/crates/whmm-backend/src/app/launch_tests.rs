@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Tests of the launch core (`launch.rs`) against the T6-0 fake game (`examples/fake_game.rs`) in a disposable game
 //! folder, with the recorded Electron baseline (`test/launch-baseline/windows-electron-4248e2e1.json`) as the golden.
 //! Nothing here starts the real game or Steam. The fake game is an example binary: run `cargo test -p whmm-backend`
@@ -34,7 +36,6 @@ impl EventSink for TestSink {
         }
     }
 
-    fn emit_state_delta(&self, _delta_json: String) {}
 
     fn exit_requested(&self) {
         self.exits.fetch_add(1, Ordering::SeqCst);

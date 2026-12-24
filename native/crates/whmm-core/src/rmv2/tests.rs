@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Mutated and truncated models never panic. The seeds are the models of the headless parity corpus.
 use proptest::prelude::*;
 

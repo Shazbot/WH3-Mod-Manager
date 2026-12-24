@@ -13,24 +13,15 @@ pub trait EventSink: Send + Sync {
     }
 
     /// A pack's staged edits changed (`packs::PackStagingReport`, names and sizes only). Shells whose pages hold a
-    /// copy of the staging (Tauri) pass it to every window; Electron's main process tracks this itself.
+    /// copy of the staging (Tauri) pass it to every window.
     fn pack_staging_changed(&self, report_json: String) {
         let _ = report_json;
     }
 
-    /// Hands a versioned `AppState` delta to the Electron main process (its `appData` mirror). Shells without a mirror
-    /// (Tauri) override it with a no-op, so they pay nothing for it.
-    fn emit_state_delta(&self, delta_json: String) {
-        self.emit(APP_STATE_DELTA_EVENT, delta_json);
-    }
-
     /// The backend asks the shell to quit the app (close-on-play, `app/launch.rs`, five seconds after a successful
-    /// launch). Electron answers with `app.exit()`, Tauri with `AppHandle::exit(0)`; sinks without an app ignore it.
+    /// launch). Tauri answers with `AppHandle::exit(0)`; sinks without an app ignore it.
     fn exit_requested(&self) {}
 }
-
-/// Name of the main-only event that carries an `AppState` delta (`src/appStateMirror.ts`).
-pub const APP_STATE_DELTA_EVENT: &str = "app_state_delta";
 
 /// Which window a legacy channel goes to. The labels are the Tauri window labels (`capabilities/main.json`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -54,7 +45,7 @@ impl WindowTarget {
         }
     }
 
-    /// Wire name used on the napi callback (`all` for every window).
+    /// Wire name (`all` for every window).
     pub fn as_str(self) -> &'static str {
         self.label().unwrap_or("all")
     }

@@ -316,12 +316,6 @@ export type AncillaryUniquenessGrouping = {
 	uiState?: string | null,
 };
 
-export type AppAddCustomFolderArgs = {
-	game: string,
-	id: string,
-	path: string,
-};
-
 export type AppAncillariesCatalogArgs = {
 	mods: ModArg[],
 	pendingRows?: { [key in string]: AncillariesPendingRow[] } | null,
@@ -372,16 +366,6 @@ export type AppBuildingsRegionArgs = {
 	pendingRows?: { [key in string]: BuildingsPendingRow[] } | null,
 };
 
-export type AppCampaignPrepareArgs = {
-	sourcePath: string,
-};
-
-export type AppCampaignWriteArgs = {
-	sourcePath: string,
-	outputPath: string,
-	editsJson: string,
-};
-
 export type AppCompareFilesArgs = {
 	first: string,
 	second: string,
@@ -391,26 +375,11 @@ export type AppCompatibilityArgs = {
 	mods: ModArg[],
 };
 
-export type AppConfigFoldersArgs = {
-	configText: string,
-	game: string,
-};
-
 export type AppControlEmptyResult = Record<string, never>;
 
 export type AppControlForwardReplyArgs = {
 	/**  The renderer's `AppControlResponse`, exactly as it sent it. */
 	response: unknown,
-};
-
-export type AppControlLaunchBeginArgs = {
-	launchId: number,
-};
-
-export type AppControlLaunchOutcomeArgs = {
-	launchId: number,
-	started: boolean,
-	message?: string | null,
 };
 
 export type AppControlMatched = {
@@ -466,16 +435,6 @@ export type AppDesktopSearchCancelArgs = {
 	viewer: boolean,
 };
 
-/**  What `app_diagnostic_path` answers: the path, or the text the renderer shows. */
-export type AppDiagnosticPath = {
-	path?: string | null,
-	error?: string | null,
-};
-
-export type AppDiagnosticPathArgs = {
-	target: string,
-};
-
 export type AppEnabledArgs = {
 	enabled: boolean,
 };
@@ -494,15 +453,6 @@ export type AppFlowPackArgs = {
 	requestJson: string,
 };
 
-export type AppFolderArgs = {
-	game: string | null,
-	path: string,
-};
-
-export type AppGameArgs = {
-	game: string,
-};
-
 export type AppGameChangeArgs = {
 	game: string,
 	payloadJson: string,
@@ -511,12 +461,6 @@ export type AppGameChangeArgs = {
 export type AppGameLogOpenArgs = {
 	/**  Anything but a string is "not a game log". */
 	path?: string | null,
-};
-
-export type AppHookDoneArgs = {
-	id: number | null,
-	/**  What the hook answers with, as JSON text (the hooks that return something). */
-	result: string | null,
 };
 
 export type AppIconEntry = {
@@ -556,20 +500,6 @@ export type AppManualFlowArgs = {
 	requestJson: string,
 	utcOffsetMinutes: number | null,
 	onnxRuntimePath: string | null,
-};
-
-/**  The campaign map's file services (the shell shows the dialogs). */
-export type AppMapPathArgs = {
-	path: string,
-};
-
-export type AppMapSaveNameArgs = {
-	name: string,
-};
-
-export type AppMapWriteArgs = {
-	path: string,
-	json: string,
 };
 
 export type AppModPathsArgs = {
@@ -619,15 +549,6 @@ export type AppReadVmdArgs = {
 	fileName: string,
 };
 
-export type AppRecentPackArgs = {
-	packPath: string,
-	knownVanillaNames: string[],
-};
-
-export type AppSaveNameArgs = {
-	saveName: string,
-};
-
 export type AppSaveSkillsArgs = {
 	/**  `JSON.stringify` of the renderer's payload. */
 	dataJson: string,
@@ -658,10 +579,6 @@ export type AppSessionPathArgs = {
 	assetPath?: string | null,
 };
 
-export type AppSinceArgs = {
-	since: number | null,
-};
-
 export type AppSkillsCreateTreeArgs = {
 	subtype: string,
 	enabledMods?: ModArg[] | null,
@@ -673,10 +590,6 @@ export type AppSkillsForSubtypeArgs = {
 	requestId?: string | null,
 	/**  The sorted enabled mods a model is built for when there is none; absent: the app state's. */
 	enabledMods?: ModArg[] | null,
-};
-
-export type AppSkillsWindowArgs = {
-	event: SkillsWindowEvent,
 };
 
 export type AppSubtypeArgs = {
@@ -698,11 +611,6 @@ export type AppTechTreeArgs = {
 	mods?: ModArg[] | null,
 };
 
-export type AppTestBootArgs = {
-	userDataDir: string,
-	fieldsJson: string,
-};
-
 export type AppTreeModesArgs = {
 	skillTreesDisplayMode: string,
 	technologyTreesDisplayMode: string,
@@ -711,45 +619,6 @@ export type AppTreeModesArgs = {
 export type AppUnitViewerDetailsArgs = {
 	sessionId: string,
 	unitKey: string,
-};
-
-/**  What the renderer gets from `getUpdateData`. */
-export type AppUpdateData = {
-	updateExists: boolean,
-	downloadURL?: string | null,
-	releaseNotesURL?: string | null,
-};
-
-export type AppUpdatePrepareArgs = {
-	url: string,
-};
-
-export type AppValidateFoldersArgs = {
-	game: string,
-	foldersJson: string,
-};
-
-export type AppVanillaDbCacheArgs = {
-	game: string,
-};
-
-export type AppVanillaDbCacheEnsure = {
-	/**  The confirmed cache file (`opened` or `built`) while the game did not change; `null` otherwise. */
-	path: string | null,
-	result: VanillaDbCacheEnsureResult,
-};
-
-export type AppVanillaIndexResolveArgs = {
-	request: IndexRequest,
-	/**  `false` for the viewer's lookup: a failed save is not retried. Default: retry. */
-	retryFailedSave?: boolean | null,
-};
-
-export type AppVanillaLocCacheArgs = {
-	game: string,
-	/**  The pack set in load order (the localisation packs, English first). */
-	packPaths: string[],
-	order?: LocFileOrder | null,
 };
 
 export type AppWorkshopDownloadArgs = {
@@ -1004,16 +873,6 @@ export type AssetHostRunArgs = {
 export type AssetHostStarted = {
 	requestId: string,
 	pid: number | null,
-};
-
-/**
- *  The auto-start Lua texts (they stay in `src/helperPackData.ts`); TypeScript sends all three when either auto-start
- *  option is on and Rust picks by the option rules.
- */
-export type AutoStartScripts = {
-	customBattle: string,
-	newCampaign: string,
-	newCampaignContinue: string,
 };
 
 export type AutoUnlock = {
@@ -1420,12 +1279,6 @@ export type CampaignLoadMeasured = {
 /**  `AppControlCampaignLoad`. */
 export type CampaignLoadResult = CampaignLoadMeasured | CampaignLoadFailed;
 
-export type CampaignLoadSetGameRunningArgs = {
-	running: boolean,
-};
-
-export type CampaignLoadSetGameRunningResult = Record<string, never>;
-
 export type CampaignLoadWaitArgs = {
 	gamePathUnits: number[],
 	/**  Only script logs modified at or after this time (epoch ms) are read. */
@@ -1435,12 +1288,6 @@ export type CampaignLoadWaitArgs = {
 	pollIntervalMs?: number | null,
 	/**  How long the game may look stopped before giving up (default 5 s). */
 	exitGraceMs?: number | null,
-};
-
-export type CampaignPrepareResult = {
-	success: boolean,
-	defaultPath?: string | null,
-	error?: string | null,
 };
 
 export type CampaignSaveReadArgs = {
@@ -1565,70 +1412,9 @@ export type CompressionResult = {
 	warnings: string[],
 };
 
-export type ConfigCopyArgs = {
-	sourceUnits: number[],
-	destinationUnits: number[],
-};
-
-export type ConfigPathArgs = {
-	pathUnits: number[],
-};
-
-/**  `missing` is exactly Node's ENOENT/ENOTDIR (Windows: file/path not found); every other failure is `unreadable`. */
-export type ConfigReadResult = { status: "ok"; text: string } | { status: "missing" } | { status: "unreadable"; code: string | null; message: string };
-
-export type ConfigWriteArgs = {
-	pathUnits: number[],
-	text: string,
-};
-
-export type ConfigWriteResult = { status: "ok" } | { status: "error"; code: string | null; message: string };
-
-export type ContextArgs = {
-	openArgs: WorkshopOptimizerOpenArgs,
-	dataPackNames?: string[],
-};
-
-/**
- *  One entry TypeScript sends to `launch_write_copy_pack`: a replacement of a source entry with the same name, or an
- *  appended one. `bytes_base64` is the whole stored entry (for a rebuilt table: preamble, row count, rows).
- */
-export type CopyPackEntry = {
-	name: string,
-	bytesBase64: string,
-	/**  Filename hash; needed for an added entry when the source index carries hashes (0x40 byte mask bit). */
-	fileNameHash: number | null,
-};
-
 export type Culture = {
 	key: string,
 	name: string,
-};
-
-export type CustomizableModsCacheCurrent = {
-	path: string,
-	current: boolean,
-};
-
-export type CustomizableModsCacheCurrentArgs = {
-	userDataPath: string,
-	paths: string[],
-};
-
-export type CustomizableModsMatch = {
-	path: string,
-	tables: string[],
-};
-
-export type CustomizableModsPack = {
-	path: string,
-};
-
-export type CustomizableModsScanArgs = {
-	game: string,
-	userDataPath: string,
-	tables: string[],
-	packs: CustomizableModsPack[],
 };
 
 /**  A `DBCell` (`[table, column, value]`). */
@@ -1875,14 +1661,6 @@ export type DefaultTableVersionsResult = {
 	dbPackMtimeMs: number | null,
 };
 
-export type DeleteRootsArgs = {
-	gamePathUnits: number[] | null,
-	dataFolderUnits: number[] | null,
-	contentFolderUnits: number[] | null,
-	customModFolderUnits: number[][],
-	protectedFolderUnits: number[][],
-};
-
 /**  Pilot event of `dev_ticker`. */
 export type DevTick = {
 	requestId: string | null,
@@ -1958,17 +1736,6 @@ export type Effect = {
 	priority?: string | null,
 	localizedKey?: string | null,
 	isGood?: boolean | null,
-};
-
-export type EncodeOverwriteRowsArgs = {
-	fieldTypes: string[],
-	rows: OverwriteCell[][],
-	rules: OverwriteRowRule[],
-};
-
-export type EncodeOverwriteRowsResult = {
-	rowCount: number,
-	bytesBase64: string,
 };
 
 export type EsfMapArgs = {
@@ -2103,8 +1870,6 @@ export type ExplosionData = {
 	radius?: number | null,
 	duration?: number | null,
 };
-
-export type ExtraModListLine = { kind: "directory"; pathUnits: number[] } | { kind: "mod"; nameUnits: number[] };
 
 /**
  *  The arguments of `extractVisualsFilesToDirectory` as the renderer sent them (the defaults are the handler's; the backend
@@ -2398,33 +2163,9 @@ export type GameLogSearchResult = {
 	truncated?: boolean | null,
 };
 
-export type GameProcessArgs = {
-	processName: string,
-	/**  Node's `process.platform`: `win32` runs `tasklist`/`taskkill`, `linux` runs `ps`/`pkill`. */
-	platform: string,
-};
-
-export type GameProcessIds = {
-	/**  JavaScript numbers; `[-1]` is the Windows "running" answer (no real pid is ever returned there). */
-	pids: (number | null)[],
-};
-
 export type GeneratedPackFile = {
 	name: string,
 	bytesBase64: string,
-};
-
-export type GithubWh3PatchFile = {
-	regex: string,
-	reason: string,
-};
-
-export type GithubWh3PatchHistoryArgs = Record<string, never>;
-
-export type GithubWh3PatchRecord = {
-	timestamp: string,
-	version?: string | null,
-	files?: GithubWh3PatchFile[] | null,
 };
 
 export type GlobalSearchArgs = {
@@ -2483,29 +2224,6 @@ export type GroupBoundsRow = {
 export type IconLoad = {
 	path: string,
 	packPath: string,
-};
-
-/**
- *  What one index lookup is about, fixed in the tick of the capture: the game, its data folder and the vanilla pack names
- *  of that moment, the generation the capture got and the user data folder the index file lives in.
- */
-export type IndexRequest = {
-	game: string,
-	/**  `None`: the game has no data folder (no index can exist). */
-	dataFolder: string | null,
-	packNames: string[],
-	/**  Moves when the game, data folder or pack names differ from the previous capture. */
-	generation: number | null,
-	userDataPath: string,
-};
-
-/**
- *  What a resolve answers: the `vanillaPackIndex` argument of a build (`null` when no index can exist; identity and no
- *  path when it could not be confirmed) and the confirmation number behind its path.
- */
-export type IndexResolution = {
-	arg: VanillaPackIndexArg | null,
-	confirmation: number | null,
 };
 
 export type InspectBlock = {
@@ -2604,22 +2322,6 @@ export type LaunchReportArgs = {
 export type LaunchReportResult = {
 	logLines: string[],
 	reportJson: string,
-};
-
-export type LegacyWorkshopMaterializeArgs = {
-	/**  Full Workshop content folder path; UTF-16 preserves Windows path units. */
-	contentFolderUnits: number[],
-	/**  Basename of the existing `<id>_legacy.bin` file. */
-	sourceBasename: string,
-	/**  Safe `.pack` basename returned by the TypeScript HTTP lookup. */
-	destinationBasename: string,
-};
-
-export type LegacyWorkshopMaterializeResult = {
-	/**  `linked`, `copied`, `already_exists`, or `error`. */
-	outcome: string,
-	errorCode: string | null,
-	errorMessage: string | null,
 };
 
 export type LinkRow = {
@@ -2726,130 +2428,6 @@ export type ModArg = {
 	lastChangedLocal?: number | null,
 };
 
-/**  `code` is the Node-style OS code (`ENOENT`, `EEXIST`, `EBUSY`, ...) when the OS error has one. */
-export type ModFileActionResult = { status: "ok" } | { status: "error"; code: string | null; message: string };
-
-export type ModFileCopyItem = {
-	sourceUnits: number[],
-	destUnits: number[],
-};
-
-export type ModFileCopyManyArgs = {
-	items: ModFileCopyItem[],
-	/**  Copies in flight at once (libuv's default pool has 4 threads); at least 1. */
-	concurrency: number,
-};
-
-export type ModFileCopyManyResult = {
-	/**  One result per input item, in input order. */
-	results: ModFileActionResult[],
-};
-
-export type ModFileCreateDirectoryArgs = {
-	pathUnits: number[],
-};
-
-export type ModFileFreeBytesArgs = {
-	pathUnits: number[],
-};
-
-/**  Bytes the caller can still write on the volume of the path. */
-export type ModFileFreeBytesResult = { status: "ok"; bytes: number | null } | { status: "error"; code: string | null; message: string };
-
-export type ModFileHardLinkArgs = {
-	sourceUnits: number[],
-	linkUnits: number[],
-};
-
-export type ModFileRemoveFileArgs = {
-	pathUnits: number[],
-};
-
-export type ModFileReplaceArgs = {
-	sourceUnits: number[],
-	destUnits: number[],
-};
-
-/**  What `fs.statSync` reports (links followed): the kind, and the size of a file (0 otherwise). */
-export type ModFileStatEntry = {
-	kind: ModFileStatKind,
-	size: number | null,
-};
-
-export type ModFileStatKind = "directory" | "file" | "missing" | "error";
-
-export type ModFileStatKindsArgs = {
-	pathsUnits: number[][],
-};
-
-export type ModFileStatKindsResult = {
-	entries: ModFileStatEntry[],
-};
-
-export type ModFileSymlinkArgs = {
-	targetUnits: number[],
-	linkUnits: number[],
-};
-
-/**  `reason` is the exact text the UI shows. */
-export type ModFilesResult = { status: "removed" } | { status: "refused"; reason: string };
-
-export type ModScanArgs = {
-	/**  Game root. The manifest is always read from `<gamePath>/data/manifest.txt`. */
-	gamePath: string,
-	/**  The selected game data folder (`<gamePath>/data` in normal installations). */
-	dataPath: string,
-	/**  The selected game modding folder (`<dataFolder>/modding`). */
-	moddingPath: string,
-	contentPath: string,
-	customFolders: ModScanCustomFolder[],
-	/**  Used only when the game manifest cannot be read, matching `gameToManifest`. */
-	fallbackVanillaPackNames: string[],
-	/**  Appended only when the manifest itself was read successfully. */
-	manifestAdditions: string[],
-};
-
-export type ModScanCustomFolder = {
-	id: string,
-	path: string,
-};
-
-export type ModScanKind = "data" |
-/**  A Workshop folder with a pack, fully described by the record. */
-"workshop" |
-/**  A Workshop folder TypeScript has to handle itself: no pack in it (legacy conversion) or it could not be listed. */
-"workshopFallback" | "custom";
-
-export type ModScanRecord = {
-	kind: ModScanKind,
-	name: string,
-	/**  Workshop folder name or custom source id. Null for data mods. */
-	sourceKey: string | null,
-	/**  Configured custom-folder index; preserves duplicate ids and configured order. */
-	folderIndex: number | null,
-	/**  Parent entry name for a one-level custom child. Null for custom root files and other record kinds. */
-	parentName: string | null,
-	isModding: boolean,
-	modifiedMs: number | null,
-	size: number | null,
-	/**  TypeScript repeats Node's `lstat` of the pack, with its error logging and fallback fields, when this is true. */
-	needsNodeStat: boolean,
-	/**  Workshop folder creation time, as Node's `stat` (which follows links) reports it. */
-	directoryBirthtimeMs: number | null,
-	/**  TypeScript repeats Node's `stat` of the Workshop folder when this is true. */
-	directoryNeedsNodeStat: boolean,
-	/**  Workshop image selected using the existing case-sensitive `.png`, then `.jpg` rule. */
-	imageName: string | null,
-};
-
-export type ModScanResult = {
-	/**  Entries left out because their names cannot be represented (lossy full paths); the rest of the scan is complete. */
-	skippedNames: string[],
-	/**  Manifest tokens in file order, including non-pack tokens. The adapter applies the existing `.pack` filter. */
-	vanillaPackNames: string[],
-	records: ModScanRecord[],
-};
-
 export type ModdingEnabledMod = {
 	name: string,
 	pathUnits: number[],
@@ -2875,11 +2453,6 @@ export type ModdingFolderPacksArgs = {
 
 export type ModdingFolderPacksResult = {
 	packs: ModdingFolderPackView[],
-};
-
-export type ModdingPackCopy = {
-	sourceUnits: number[],
-	targetUnits: number[],
 };
 
 export type NativePatchContributionMetadata = {
@@ -2933,15 +2506,6 @@ export type NativePatchesDecodeEntryResult = {
 	error?: string | null,
 };
 
-export type NativePatchesDiscardArgs = {
-	handle: string,
-};
-
-export type NativePatchesDiscardResult = {
-	/**  False when the handle was already gone (discarding is idempotent). */
-	discarded: boolean,
-};
-
 export type NativePatchesInspectPlanArgs = {
 	runId: string,
 	targetPath: string,
@@ -2962,51 +2526,6 @@ export type NativePatchesInspectPlanResult = {
 	packsRead: string[],
 	/**  How often the effective content packs were computed. */
 	effectiveContentCalls: number | null,
-};
-
-export type NativePatchesLaunchArgs = {
-	/**  From `native_patches_prepare`; consumed (dropped) by this call whatever the outcome. */
-	planHandle: string,
-	appDataPath: string,
-	/**  `process.platform`. */
-	platform: string,
-	steamId: string,
-	gameArguments: string[],
-	gameWorkingDirectory: string,
-	/**  The packaged helper, or the explicit path when no development candidate is supplied. */
-	helperResourcePath: string,
-	helperDevelopmentPath?: string | null,
-};
-
-export type NativePatchesLaunchResult = {
-	/**  `started`, `unpatched` or `failed`. */
-	kind: string,
-	message?: string | null,
-	cancellationAcknowledged?: boolean | null,
-	packages: InspectIdentity[],
-	userMessage?: string | null,
-};
-
-export type NativePatchesPrepareArgs = {
-	runId: string,
-	targetPath: string,
-	/**  The enabled packs in launch order. */
-	packs: PreparePackArgs[],
-	/**  The effective content packs in the order they are indexed (computed lazily). */
-	effective: PreparePackArgs[],
-	/**  The `nativePatchContributionsHandle` of `flows_run_launch`; consumed (dropped) by this call, also on failure. */
-	contributionsHandle?: string | null,
-};
-
-export type NativePatchesPrepareResult = {
-	/**
-	 *  `null` when no package is left (launch without patches) or the plan failed. Pass it to `native_patches_launch` or
-	 *  `native_patches_discard`; it lives in backend memory until one of them takes it.
-	 */
-	planHandle: string | null,
-	packages: PreparedPackageInfo[],
-	error?: InspectError | null,
-	userMessage?: string | null,
 };
 
 export type NativePatchesProtocolRunArgs = {
@@ -3216,13 +2735,6 @@ export type OptimizerLog = {
 	detail?: string | null,
 };
 
-export type OptimizerMod = {
-	name: string,
-	pathUnits: number[],
-	size: number | null,
-	mtimeMs: number | null,
-};
-
 export type OptimizerModRecord = {
 	path: string,
 	keyKind?: string | null,
@@ -3243,12 +2755,6 @@ export type OptimizerPlan = {
 	cached?: boolean | null,
 };
 
-export type OptimizerPlanValue = {
-	planId: string,
-	key: string,
-	cached: boolean,
-};
-
 export type OptimizerResult = {
 	name: string,
 	status: string,
@@ -3265,13 +2771,6 @@ export type OptimizerSummary = {
 	textureBytesSaved: number | null,
 	drawCallsEliminated: number | null,
 	mergedModelsGenerated: number | null,
-};
-
-export type OptionPackFlags = {
-	skipIntroMovies: boolean,
-	scriptLogging: boolean,
-	autoStartCustomBattle: boolean,
-	autoStartNewCampaign: boolean,
 };
 
 export type Overall = {
@@ -3291,37 +2790,6 @@ export type Overall = {
 	existing: { [key in string]: MethodStats },
 	existingCounts: { [key in string]: number | null },
 	existingStoredBytes: { [key in string]: number | null },
-};
-
-/**  A cell as produced by the launch overwrite viewer. */
-export type OverwriteCell = string | boolean;
-
-export type OverwriteOutputArgs = { action: "ensureDirectory"; pathUnits: number[] } | { action: "removeStaleFile"; pathUnits: number[] } | { action: "rollbackFiles"; pathsUnits: number[][] };
-
-export type OverwritePreflightArgs = {
-	path: string,
-	name: string,
-	game: string,
-	targets: OverwritePreflightTarget[],
-};
-
-export type OverwritePreflightTarget = {
-	name: string,
-	versions: OverwritePreflightVersion[],
-};
-
-export type OverwritePreflightVersion = {
-	version: number,
-	schemaJson: string | null,
-	unsupportedType: string | null,
-};
-
-export type OverwriteRowRule = {
-	operation: string,
-	columnIndices: number[],
-	columnValues: OverwriteCell[],
-	overwriteIndex: number | null,
-	overwriteData: OverwriteCell | null,
 };
 
 export type PackAnalysis = {
@@ -3407,47 +2875,6 @@ export type PackFileCollision = {
 export type PackFilesListArgs = {
 	path: string,
 	game: string,
-};
-
-export type PackHeaderData = {
-	path: string,
-	isMovie: boolean,
-	hasStartpos: boolean,
-	hasLoadOrderRules: boolean,
-	hasNativePatches: boolean,
-	hasFlows: boolean,
-	loadOrderRulesFileName?: string | null,
-	dependencyPacks: string[],
-};
-
-export type PackHeaderLoadOrderRule = {
-	before: string,
-	after: string,
-	sourcePackName: string,
-	subjectPackName: string,
-};
-
-export type PackHeaderLoadOrderRules = {
-	path: string,
-	rules: PackHeaderLoadOrderRule[],
-};
-
-export type PackHeadersInvalidateArgs = {
-	userDataPath: string,
-	paths: string[],
-};
-
-export type PackHeadersScanArgs = {
-	game: string,
-	userDataPath: string,
-	paths: string[],
-};
-
-export type PackHeadersScanResult = {
-	headers: PackHeaderData[],
-	loadOrderRules: PackHeaderLoadOrderRules[],
-	scanned: number,
-	cacheHits: number,
 };
 
 export type PackImportConflict = "pack" | "unsaved";
@@ -3578,16 +3005,6 @@ dbFolder?: string | null } |
 { kind: "file"; fileName: string } |
 /**  Bounded exact-file batch used by the viewer's TSV export. */
 { kind: "files"; fileNames: string[] };
-
-export type PackSignatureStat = {
-	path: string,
-	size: number | null,
-	lastChangedLocal: number | null,
-};
-
-export type PackSignatureStatArgs = {
-	paths: string[],
-};
 
 export type PackStageArgs = {
 	path: string,
@@ -3753,22 +3170,6 @@ export type PlanEntry = {
 	optimizerPlan?: OptimizerPlan | null,
 };
 
-/**  A pack of `native_patches_prepare`: the same fields as the diagnostic planner input minus the hand-made index. */
-export type PreparePackArgs = {
-	path: string,
-	priority: number | null,
-	displayName?: string | null,
-	/**  The original mod paths this pack stands for (D-NP-SOURCE-PATH). */
-	sourcePaths?: string[] | null,
-};
-
-export type PreparedPackageInfo = {
-	id: string,
-	version: string,
-	sourcePackPath: string,
-	manifestPath: string,
-};
-
 export type ProcessOutputKind =
 /**  `ps -eo pid=,rss=,args=` */
 "ps" |
@@ -3846,29 +3247,6 @@ export type RegionSlot = {
 	slotSet?: string | null,
 };
 
-export type RemoveDataEntryArgs = {
-	roots: DeleteRootsArgs,
-	pathUnits: number[],
-	allowModding: boolean,
-};
-
-export type RemoveFolderArgs = {
-	pathUnits: number[],
-};
-
-export type RemoveUserPackArgs = {
-	roots: DeleteRootsArgs,
-	pathUnits: number[],
-	/**  The listed mod's size / `lastChangedLocal`; absent or not a usable number means "not compared". */
-	size: number | null,
-	lastChangedLocal: number | null,
-};
-
-export type RemoveWorkshopFolderArgs = {
-	roots: DeleteRootsArgs,
-	modPathUnits: number[],
-};
-
 export type ReportLoadArgs = {
 	userDataDir: string,
 };
@@ -3943,16 +3321,8 @@ export type RpfmTsvMetadataView = {
 	packedFileName: string,
 };
 
-export type RunArgs = {
-	foreground?: boolean,
-};
-
 export type RunReportEvent = {
 	reportJson: string,
-};
-
-export type RunResult = {
-	result: string,
 };
 
 /**  What a save answers (`{success, error?, packPath?, packName?, warning?}` for the renderer). */
@@ -4232,9 +3602,6 @@ export type SkillsTreeArgs = {
 	requestId?: string | null,
 };
 
-/**  What the shell says about the skills window (`app_skills_window`). */
-export type SkillsWindowEvent = "ready" | "closed" | "launched";
-
 export type SkipReason = "tooLarge" | "unreadable";
 
 export type SkippedFile = {
@@ -4274,12 +3641,6 @@ export type StageMod = {
 	path: string,
 	isEnabled: boolean,
 };
-
-export type StageModdingPacksArgs = {
-	copies: ModdingPackCopy[],
-};
-
-export type StageModdingPacksResult = { status: "staged" } | { status: "targetNewer"; copyIndex: number };
 
 export type StageReply = StageResult | StageError;
 
@@ -4337,32 +3698,8 @@ export type StagingProgress = {
 	fromCache?: boolean | null,
 };
 
-export type StartProcessArgs = {
-	command: string,
-	args: string[],
-	cwdUnits: number[],
-	/**  `earlyExitMs` of `launchGame` (1500). */
-	earlyExitMs: number,
-};
-
-/**
- *  `Failed.spawn_failed` is true when the program could not be started at all (the only case that moves on to the next
- *  candidate); false when it started and exited with a non-zero code before `earlyExitMs`.
- */
-export type StartProcessResult = { status: "started" } | { status: "failed"; error: string; spawnFailed: boolean };
-
 export type StatusResult = {
 	status: BackgroundStatus,
-};
-
-export type SteamAppLocationResult = {
-	steamInstallPath: string,
-	steamAppsFolder: string,
-};
-
-export type SteamCandidatesArgs = {
-	platform: string,
-	home: string,
 };
 
 export type SteamCollectionLookupArgs = {
@@ -4400,37 +3737,6 @@ export type SteamDownloadWaitUpdate = {
 	pendingIds: string[],
 };
 
-export type SteamFindAppArgs = {
-	appId: string,
-	steamInstallPath: string | null,
-	platform: string,
-	home: string,
-};
-
-export type SteamInstallPathArgs = Record<string, never>;
-
-export type SteamLegacyPackNameArgs = {
-	workshopId: string,
-};
-
-export type SteamLegacyPackNameResult = {
-	packName: string,
-};
-
-export type SteamParseLibraryArgs = {
-	contents: string,
-};
-
-export type SteamPathArgs = {
-	/**  UTF-16 code units preserve Windows paths containing unpaired surrogates. */
-	pathUnits: number[],
-};
-
-export type SteamPathResult = {
-	/**  UTF-16 code units preserve the registry's original path spelling. */
-	pathUnits: number[] | null,
-};
-
 /**  How the sidecar ended: Node's `exit(code, signal)` pair. */
 export type SteamWorkerExit = {
 	code: number | null,
@@ -4454,19 +3760,6 @@ export type SteamWorkerRunArgs = {
 	executableUnits: number[],
 	/**  The `sub.js` arguments after the script: app id, mode, mode arguments. */
 	args: string[],
-};
-
-export type SteamWorkshopSubscriptionsArgs = {
-	/**  Full Steam install path selected by the main process. UTF-16 keeps Windows path units intact. */
-	steamInstallPathUnits: number[],
-	/**  Numeric Steam app id, e.g. `S2_APP_ID`. */
-	appId: string,
-};
-
-export type SteamWorkshopSubscriptionsResult = {
-	userIds: string[],
-	subscriptions: WorkshopSubscriptionSeconds[],
-	diagnostics: WorkshopSubscriptionDiagnostic[],
 };
 
 export type SubtypeAndSet = {
@@ -4683,8 +3976,6 @@ export type TechTreeArgs = {
 	/**  The icon asset generation the URLs carry (a cache buster owned by the caller). */
 	iconGeneration: number,
 };
-
-export type TerminateResult = Record<string, never>;
 
 export type TextFileToWrite = {
 	relativePath: string,
@@ -5877,7 +5168,7 @@ export type ViewerBulkRenameArgs = {
 	pathFilter?: string | null,
 };
 
-/**  Process-wide viewer state shared by the Electron and Tauri shell adapters. */
+/**  Process-wide viewer state shared by the shell adapters. */
 export type ViewerSessionSnapshot = {
 	ready: boolean,
 	openPackPaths: string[],
@@ -6205,15 +5496,6 @@ export type WatchStartArgs = {
 
 export type WatchStartResult = Record<string, never>;
 
-export type WindowsProcessArgs = {
-	imageName: string,
-};
-
-export type WindowsProcessRunning = {
-	/**  `None` when `tasklist` itself could not answer. */
-	running: boolean | null,
-};
-
 export type WorkshopOptimizerCacheArgs = {
 	gameFolderUnits: number[],
 	cacheRootUnits: number[] | null,
@@ -6234,22 +5516,8 @@ export type WorkshopOptimizerEvictResult = {
 	removedKeys: string[],
 };
 
-export type WorkshopOptimizerGameIdentityArgs = {
-	dataFolderUnits: number[],
-	packNames: string[],
-};
-
 export type WorkshopOptimizerHandleArgs = {
 	handleId: string,
-};
-
-export type WorkshopOptimizerHousekeepResult = {
-	removed: { [key in string]: WorkshopOptimizerRemovedCount },
-	skipped: number | null,
-};
-
-export type WorkshopOptimizerInspectArgs = {
-	pathsUnits: number[][],
 };
 
 export type WorkshopOptimizerLegacyArgs = {
@@ -6303,72 +5571,12 @@ export type WorkshopOptimizerOptions = {
 	siblingScope: string,
 };
 
-export type WorkshopOptimizerPlanArgs = {
-	handleId: string,
-	mod: OptimizerMod,
-};
-
-export type WorkshopOptimizerPlanIdArgs = {
-	handleId: string,
-	mod: OptimizerMod,
-	planId: string,
-};
-
-export type WorkshopOptimizerPlanResult = {
-	plan: OptimizerPlanValue | null,
-	logLines: string[],
-	warnings: string[],
-	record: OptimizerModRecord,
-};
-
-export type WorkshopOptimizerPrepareArgs = {
-	handleId: string,
-	mods: OptimizerMod[],
-};
-
-export type WorkshopOptimizerProduceArgs = {
-	handleId: string,
-	mod: OptimizerMod,
-	planId: string,
-	afterJoin: boolean,
-	background?: boolean,
-};
-
-export type WorkshopOptimizerProduceEnvelope = {
-	result: WorkshopOptimizerProduceResult,
-	record: OptimizerModRecord,
-	logLines: string[],
-	warnings: string[],
-};
-
-export type WorkshopOptimizerProduceResult = { status: "ready"; packPathUnits: number[]; fromCache: boolean; reportPathUnits?: number[] | null; warnings: string[]; summary?: OptimizerSummary | null } | { status: "skipped" } | { status: "failed"; message: string; warnings: string[] };
-
 export type WorkshopOptimizerProgress = {
 	requestId: string,
 	stage: string,
 	item?: string | null,
 	fraction?: number | null,
 	fromCache?: boolean | null,
-};
-
-export type WorkshopOptimizerRemovedCount = {
-	count: number | null,
-	bytes: number | null,
-};
-
-export type WorkshopOptimizerResetArgs = Record<string, never>;
-
-export type WorkshopOptimizerRestoreResult = {
-	result: WorkshopOptimizerProduceResult | null,
-	record: OptimizerModRecord,
-	logLines: string[],
-	warnings: string[],
-};
-
-export type WorkshopOptimizerSnapshot = {
-	logLines: string[],
-	warnings: string[],
-	records: OptimizerModRecord[],
 };
 
 /**  The renderer's mod: `workshop_id` is absent for a new Workshop item (`uploadMod`), else the item to update. */
@@ -6378,11 +5586,6 @@ export type WorkshopPublish = {
 	imgPath: string,
 	tags: string[],
 	workshopId: string | null,
-};
-
-export type WorkshopStagingCleanupArgs = {
-	enabled: boolean,
-	gamePath: string | null,
 };
 
 /**  Byte progress from a streamed Workshop staging copy. The request id scopes both event delivery and cancellation. */
@@ -6396,25 +5599,6 @@ export type WorkshopStagingProgressEvent = {
 	requestId?: string | null,
 } & StagingProgress;
 
-export type WorkshopSubscriptionDiagnostic = {
-	path: string,
-	code: string | null,
-	message: string,
-};
-
-export type WorkshopSubscriptionSeconds = {
-	workshopId: string,
-	/**  Finite seconds; TypeScript multiplies by 1000 to preserve JS overflow behavior. */
-	subscribedSeconds: number | null,
-};
-
-export type WorkshopVisualCheckFailureArgs = {
-	modName: string,
-	modPath: string,
-	code: string,
-	message: string,
-};
-
 export type WorkshopVisualCheckProgress = {
 	requestId: string,
 	stage: string,
@@ -6422,59 +5606,10 @@ export type WorkshopVisualCheckProgress = {
 	fraction: number | null,
 };
 
-export type WorkshopVisualCheckResult = { status: "done"; report: VisualCheckReport } | { status: "failed"; code: string; message: string } | { status: "canceled" };
-
-export type WorkshopVisualCheckRunArgs = {
-	hostExeUnits: number[],
-	dataFolderUnits: number[],
-	schemaPathUnits: number[] | null,
-	userDataUnits: number[],
-	vanillaFileIndexPathUnits?: number[] | null,
-	reportsDirUnits: number[],
-	tempDirUnits: number[],
-	hostCacheDirUnits: number[],
-	game: string,
-	vanillaPackNames: string[],
-	wvfcGeneration: number | null,
-	modName: string,
-	modPathUnits: number[],
-	dependencyPackPathsUnits: number[][],
-	parentPid: number | null,
-};
-
-export type WorkshopVisualCheckStartResult = {
-	success: boolean,
-	code?: string | null,
-};
-
 export type WorkshopVisualCheckState = { state: "idle" } | { state: "running"; modName: string; modPath: string; stage?: string | null; item?: string | null; fraction: number | null } | { state: "done"; report: VisualCheckReport } | { state: "failed"; modName: string; modPath: string; code: string; message: string };
 
 export type WorkshopVisualCheckStateEvent = {
 	state: WorkshopVisualCheckState,
-};
-
-export type WorkshopVisualCheckStateResult = {
-	state: WorkshopVisualCheckState,
-};
-
-export type WriteCopyPackArgs = {
-	sourcePathUnits: number[],
-	targetPathUnits: number[],
-	entries: CopyPackEntry[],
-	/**
-	 *  Write the source's entries sorted by name (`comparePackedFileNames`, what `readPack` hands `writeCopyPack`)
-	 *  instead of in index order.
-	 */
-	sorted: boolean,
-	/**
-	 *  `true` syncs the temp file to disk before the rename. `false` (launch overwrite packs, rebuilt every launch)
-	 *  skips the sync; the write is still atomic.
-	 */
-	durable: boolean,
-};
-
-export type WriteCopyPackResult = {
-	fileCount: number,
 };
 
 export type WriteModListArgs = {
@@ -6492,49 +5627,6 @@ export type WriteModListResult = {
 	usedFallback: boolean,
 };
 
-export type WriteOptionPackArgs = {
-	pathUnits: number[],
-	/**  A `packGames` id. */
-	game: string,
-	flags: OptionPackFlags,
-	autoStartScripts: AutoStartScripts | null,
-	/**
-	 *  The trimmed Mixer startpos file (the cache file `mixer_startpos_trim` answers), read when the pack is written.
-	 *  An empty file is still an entry; a file that is gone by then is skipped and reported in `notice`.
-	 */
-	mixerStartposPath?: string | null,
-	/**  LuaSocket loader script text; empty means none. */
-	luaSocketLoader: string | null,
-	/**  The already serialised units-as-generals entry (guid and version blocks plus fields), base64. */
-	unitsAsGeneralsBase64: string | null,
-};
-
-export type WriteOptionPackResult = {
-	written: boolean,
-	/**
-	 *  Set when the Mixer startpos file was missing at write time and its entry was left out (the caller shows it as a
-	 *  warning toast; the pack is still written without the entry).
-	 */
-	notice?: string | null,
-};
-
-export type WriteSteamAppIdArgs = {
-	/**  The full path of `steam_appid.txt`. */
-	pathUnits: number[],
-	text: string,
-};
-
-/**  A refused write is a result, not a rejection: TypeScript turns it into the warning it always showed. */
-export type WriteSteamAppIdResult = { status: "ok" } | { status: "error"; code: string | null; message: string };
-
-export type WriteStructuredModListArgs = {
-	gamePathUnits: number[],
-	game: string,
-	workingDirectoryLines: number[][],
-	modNames: number[][],
-	extras: ExtraModListLine[],
-};
-
 export type WriteTextFilesArgs = {
 	baseDirectory: string,
 	files: TextFileToWrite[],
@@ -6545,1669 +5637,3 @@ export type WriteTextFilesResult = {
 	writtenFiles?: string[] | null,
 	error?: string | null,
 };
-
-export type CommandTransport = (name: string, argsJson: string, requestId?: string) => Promise<string>;
-
-/** What a buffer command resolves with: the result and the buffers it returned (V8-allocated copies). */
-export interface BufferCommandResult<T> {
-  result: T;
-  buffers: Uint8Array[];
-}
-/** The napi `commandWithBuffers`: `buffers` are what the args refer to as `{ "$buffer": i }`. */
-export type BufferCommandTransport = (
-  name: string,
-  argsJson: string,
-  buffers: Uint8Array[],
-  requestId?: string,
-) => Promise<{ json: string; buffers: Uint8Array[] }>;
-
-export const COMMAND_NAMES = [
-  "ancillaries_build",
-  "ancillaries_catalog",
-  "ancillaries_detail",
-  "ancillary_ability_tooltips",
-  "app_add_custom_mod_folder",
-  "app_add_recent_pack_path",
-  "app_asset_serve",
-  "app_build_mod",
-  "app_cancel_compression_analysis",
-  "app_cancel_desktop_search",
-  "app_cancel_launch",
-  "app_cancel_workshop_staging",
-  "app_changes_since",
-  "app_check_compatibility",
-  "app_check_workshop_staging_cleanup",
-  "app_clean_data",
-  "app_clean_symbolic_links_in_data",
-  "app_close_watchers",
-  "app_compare_files",
-  "app_compress_pack",
-  "app_compression_analysis",
-  "app_config_game_folders",
-  "app_control_forward_reply",
-  "app_control_launch_begin",
-  "app_control_launch_outcome",
-  "app_control_not_ready",
-  "app_control_ready",
-  "app_control_serve",
-  "app_copy_mod_to_data",
-  "app_copy_mods_to_new_custom_folder",
-  "app_copy_to_data",
-  "app_copy_to_data_as_symbolic_link",
-  "app_custom_mod_folder_statuses",
-  "app_db_clone_cancel",
-  "app_db_clone_capture",
-  "app_db_clone_execute",
-  "app_db_clone_indirect_refs",
-  "app_db_clone_tree",
-  "app_delete_pack",
-  "app_diagnostic_path",
-  "app_discover_game_folders",
-  "app_esf_cancel_all",
-  "app_execute_manual_flow",
-  "app_extract_visuals_files_to_directory",
-  "app_fake_update_pack",
-  "app_fetch_mod_data",
-  "app_flush_config_writes",
-  "app_forget_pack",
-  "app_game_log_close",
-  "app_game_log_list",
-  "app_game_log_open",
-  "app_game_log_search",
-  "app_game_log_stop_watching",
-  "app_game_logs_stop",
-  "app_get_ancillaries_catalog",
-  "app_get_ancillaries_detail",
-  "app_get_buildings_cai_rows",
-  "app_get_buildings_catalog",
-  "app_get_buildings_region_view",
-  "app_get_customizable_mods",
-  "app_get_data_folder",
-  "app_get_esf_map",
-  "app_get_unit_viewer_animation_bin_clips",
-  "app_get_unit_viewer_catalog",
-  "app_get_unit_viewer_details",
-  "app_get_unit_viewer_skeleton_anim",
-  "app_get_unit_viewer_variant_mesh_catalog",
-  "app_get_visuals_unit_parts",
-  "app_get_visuals_units_data",
-  "app_get_visuals_variant_mesh_catalog",
-  "app_hook_done",
-  "app_icons_clear",
-  "app_icons_register",
-  "app_inspect_manual_flow_onnx",
-  "app_list_mods",
-  "app_make_pack_backup",
-  "app_manual_flow_pack",
-  "app_map_dialog_game_path",
-  "app_mod_thumbnail_mime",
-  "app_open_in_asset_editor",
-  "app_pack_deleted",
-  "app_pack_found",
-  "app_packs_in_save",
-  "app_prepare_campaign_save_export",
-  "app_prewarm_unit_viewer_assets",
-  "app_read_config",
-  "app_read_mods",
-  "app_read_region_ownership_file",
-  "app_read_region_ownership_save",
-  "app_read_variant_mesh_definition",
-  "app_renderer_main_mounted",
-  "app_request_game_change",
-  "app_request_language_change",
-  "app_request_saves",
-  "app_run_desktop_search",
-  "app_save_skills_changes",
-  "app_save_skills_pack",
-  "app_save_technology_changes",
-  "app_save_technology_pack",
-  "app_saves_folder",
-  "app_scan_mods",
-  "app_search_visuals_files",
-  "app_send_api_exists",
-  "app_send_packs_in_save",
-  "app_set_content_folder",
-  "app_set_enabled_mods",
-  "app_set_game_folder",
-  "app_set_mod_load_order_rules",
-  "app_set_skills_view_options",
-  "app_skills_create_tree",
-  "app_skills_editor_data",
-  "app_skills_for_subtype",
-  "app_skills_prefetch",
-  "app_skills_request_data",
-  "app_skills_set_selection",
-  "app_skills_show_cached",
-  "app_skills_window",
-  "app_skip_workshop_optimization",
-  "app_start_game",
-  "app_steam_apps_folder",
-  "app_sync_features_for_modders",
-  "app_sync_modders_prefix",
-  "app_sync_tree_display_modes",
-  "app_sync_workshop_mods_to_custom_folder",
-  "app_tech_catalog",
-  "app_tech_model_key",
-  "app_tech_node_sets",
-  "app_tech_tree",
-  "app_terminate_game",
-  "app_test_boot",
-  "app_update_apply",
-  "app_update_cancel",
-  "app_update_check",
-  "app_update_custom_mod_sources",
-  "app_update_prepare",
-  "app_validate_custom_mod_folders",
-  "app_vanilla_db_cache_ensure",
-  "app_vanilla_index_resolve",
-  "app_vanilla_loc_cache_ensure",
-  "app_viewer_bulk_rename",
-  "app_viewer_close_pack",
-  "app_viewer_open_pack",
-  "app_viewer_pack_files",
-  "app_viewer_ready",
-  "app_viewer_window_closed",
-  "app_workshop_cancel_repair",
-  "app_workshop_download",
-  "app_workshop_force_resubscribe",
-  "app_workshop_publish",
-  "app_workshop_repair",
-  "app_workshop_subscribe",
-  "app_workshop_unsubscribe",
-  "app_write_campaign_save",
-  "app_write_region_ownership",
-  "app_write_text_files",
-  "asset_editor_open",
-  "asset_host_animation_catalog",
-  "asset_host_decision_respond",
-  "asset_host_export_animations",
-  "asset_host_export_batch",
-  "asset_host_export_model",
-  "asset_host_manager_app_exit",
-  "asset_host_manager_start",
-  "asset_host_manager_stop",
-  "asset_host_painter_export",
-  "asset_host_painter_open",
-  "asset_host_painter_save_path_respond",
-  "asset_host_preview_release",
-  "asset_host_preview_timing_report",
-  "asset_host_run",
-  "buildings_build",
-  "buildings_cai_rows",
-  "buildings_catalog",
-  "buildings_region_view",
-  "buildings_slot_template_resources",
-  "campaign_load_set_game_running",
-  "campaign_load_wait",
-  "campaign_save_read",
-  "campaign_save_write",
-  "compat_check",
-  "config_copy_if_absent",
-  "config_read_file",
-  "config_write_file",
-  "customizable_mods_cache_current",
-  "customizable_mods_invalidate",
-  "customizable_mods_scan",
-  "db_clone_execute",
-  "db_clone_indirect_refs",
-  "db_clone_tree",
-  "default_table_versions",
-  "dev_ticker",
-  "esf_map",
-  "esf_map_build",
-  "esf_map_slot_templates",
-  "flows_covered_node_types",
-  "flows_execute_graph",
-  "flows_inspect_onnx_pack",
-  "flows_invalidate_launch_cache",
-  "flows_onnx_probe",
-  "flows_run_launch",
-  "game_log_find_latest_script",
-  "game_log_is_file_name",
-  "game_log_list",
-  "github_wh3_patch_history",
-  "global_search",
-  "launch_encode_overwrite_rows",
-  "launch_find_game_processes",
-  "launch_is_windows_process_running",
-  "launch_overwrite_output",
-  "launch_overwrite_preflight",
-  "launch_parse_process_output",
-  "launch_stage_modding_packs",
-  "launch_start_process",
-  "launch_terminate_game_process",
-  "launch_write_copy_pack",
-  "launch_write_mod_list",
-  "launch_write_option_pack",
-  "launch_write_steam_appid",
-  "launch_write_structured_mod_list",
-  "legacy_workshop_materialize",
-  "mixer_startpos_trim",
-  "mod_files_copy",
-  "mod_files_copy_many",
-  "mod_files_create_directory",
-  "mod_files_free_bytes",
-  "mod_files_hard_link",
-  "mod_files_remove_data_entry",
-  "mod_files_remove_file",
-  "mod_files_remove_helper_folder",
-  "mod_files_remove_upload_folder",
-  "mod_files_remove_user_pack",
-  "mod_files_remove_workshop_folder",
-  "mod_files_replace",
-  "mod_files_stat_kinds",
-  "mod_files_symlink",
-  "mod_scan",
-  "modding_folder_packs_create",
-  "native_patches_decode_entry",
-  "native_patches_discard",
-  "native_patches_inspect_plan",
-  "native_patches_launch",
-  "native_patches_list_flow_templates",
-  "native_patches_prepare",
-  "native_patches_protocol_run",
-  "native_status",
-  "pack_bulk_rename",
-  "pack_close",
-  "pack_compression_analyze",
-  "pack_compression_compress",
-  "pack_create_empty",
-  "pack_discard",
-  "pack_files_list",
-  "pack_headers_invalidate",
-  "pack_headers_scan",
-  "pack_import_plan",
-  "pack_invalidate",
-  "pack_open",
-  "pack_read_file",
-  "pack_rows_for_save",
-  "pack_save",
-  "pack_search",
-  "pack_signature_stat",
-  "pack_stage",
-  "pack_staged_view",
-  "pack_staging",
-  "pack_view",
-  "pack_write_committed_flow",
-  "pack_write_generated",
-  "rpfm_tsv_convert",
-  "rpfm_tsv_metadata",
-  "schema_db_versions",
-  "shell_open",
-  "skills_build",
-  "skills_editor_data",
-  "skills_query",
-  "skills_stage_set",
-  "skills_tree",
-  "steam_collection_lookup",
-  "steam_download_wait_add",
-  "steam_download_wait_start",
-  "steam_find_app_location",
-  "steam_install_candidates",
-  "steam_install_path",
-  "steam_last_updated",
-  "steam_legacy_pack_name",
-  "steam_library_folders",
-  "steam_manifest_exists",
-  "steam_parse_library_folders",
-  "steam_worker_run",
-  "steam_workshop_read_subscriptions",
-  "table_schemas",
-  "tech_build",
-  "tech_catalog",
-  "tech_node_sets",
-  "tech_query",
-  "tech_tree",
-  "unit_painter_faction_mask_bindings",
-  "unit_viewer_asset",
-  "unit_viewer_assets_resolve",
-  "unit_viewer_bin_clips",
-  "unit_viewer_build",
-  "unit_viewer_catalog",
-  "unit_viewer_details",
-  "unit_viewer_helper_session_open",
-  "unit_viewer_parts",
-  "unit_viewer_skeleton_anim",
-  "unit_viewer_vmd_catalog",
-  "vanilla_cache_close",
-  "vanilla_caches_discard_corrupt",
-  "vanilla_db_cache_column",
-  "vanilla_db_cache_ensure",
-  "vanilla_db_cache_open",
-  "vanilla_db_cache_table_meta",
-  "vanilla_db_cache_table_paths",
-  "vanilla_db_cache_typed_rows",
-  "vanilla_loc_cache_ensure",
-  "vanilla_loc_cache_entries",
-  "vanilla_loc_cache_get",
-  "vanilla_loc_cache_open",
-  "vanilla_pack_files_cache_ensure",
-  "vanilla_pack_files_cache_inspect",
-  "vanilla_pack_files_cache_open",
-  "vanilla_pack_files_cache_pack",
-  "vanilla_pack_files_cache_validate",
-  "vanilla_pack_index_ensure",
-  "vanilla_pack_index_files_matching",
-  "vanilla_pack_index_files_under_prefix",
-  "vanilla_pack_index_find",
-  "vanilla_pack_index_open",
-  "vanilla_pack_index_packs_under_prefix",
-  "vanilla_pack_index_search",
-  "vanilla_pack_index_select_pack_paths_to_search",
-  "vanilla_pack_index_select_packs_holding_files",
-  "vanilla_pack_index_select_packs_holding_tables",
-  "vanilla_pack_index_tree_children",
-  "vanilla_pack_index_tree_children_all",
-  "visuals_dds_preview",
-  "visuals_extract",
-  "visuals_read_vmd",
-  "visuals_reset",
-  "visuals_resolve",
-  "visuals_search",
-  "visuals_session_diagnostics",
-  "visuals_session_open",
-  "visuals_units",
-  "visuals_vmd_catalog",
-  "watch_start",
-  "workshop_optimizer_background_cancel",
-  "workshop_optimizer_background_context",
-  "workshop_optimizer_background_disable",
-  "workshop_optimizer_background_game_running",
-  "workshop_optimizer_background_launch_active",
-  "workshop_optimizer_background_mark_stale",
-  "workshop_optimizer_background_run_now",
-  "workshop_optimizer_background_staging_active",
-  "workshop_optimizer_background_staging_completed",
-  "workshop_optimizer_background_status",
-  "workshop_optimizer_background_stop",
-  "workshop_optimizer_background_update",
-  "workshop_optimizer_cache_clear",
-  "workshop_optimizer_cache_evict",
-  "workshop_optimizer_cache_housekeep",
-  "workshop_optimizer_cache_info",
-  "workshop_optimizer_cache_remove_legacy",
-  "workshop_optimizer_cache_unpin_all",
-  "workshop_optimizer_close",
-  "workshop_optimizer_game_identity",
-  "workshop_optimizer_inspect",
-  "workshop_optimizer_launch_report",
-  "workshop_optimizer_open",
-  "workshop_optimizer_plan",
-  "workshop_optimizer_prepare",
-  "workshop_optimizer_produce",
-  "workshop_optimizer_reset",
-  "workshop_optimizer_restore",
-  "workshop_optimizer_run_report_load",
-  "workshop_optimizer_select_custom_folders",
-  "workshop_staging_cleanup_root",
-  "workshop_staging_folder_info",
-  "workshop_staging_stage",
-  "workshop_visual_check_cancel",
-  "workshop_visual_check_run",
-  "workshop_visual_check_set_failure",
-  "workshop_visual_check_start",
-  "workshop_visual_check_state",
-] as const;
-
-/** The commands that take and return buffers: call them through `commandWithBuffers` only. */
-export const BUFFER_COMMAND_NAMES = [
-  "app_asset_serve",
-  "app_icons_register",
-  "asset_host_painter_export",
-  "asset_host_painter_open",
-  "unit_viewer_asset",
-  "visuals_dds_preview",
-] as const;
-
-export interface Commands {
-  ancillariesBuild(args: AncillariesBuildArgs, requestId?: string): Promise<AncillariesBuildResult>;
-  ancillariesCatalog(args: AncillariesCatalogArgs, requestId?: string): Promise<AncillariesCatalog>;
-  ancillariesDetail(args: AncillariesDetailArgs, requestId?: string): Promise<AncillariesDetailResult>;
-  ancillaryAbilityTooltips(args: AncillaryAbilityTooltipsArgs, requestId?: string): Promise<AncillaryAbilityTooltips>;
-  appAddCustomModFolder(args: AppAddCustomFolderArgs, requestId?: string): Promise<string>;
-  appAddRecentPackPath(args: AppRecentPackArgs, requestId?: string): Promise<boolean>;
-  appBuildMod(args: AppPathArgs, requestId?: string): Promise<string | null>;
-  appCancelCompressionAnalysis(args: CancelCompressionArgs, requestId?: string): Promise<null>;
-  appCancelDesktopSearch(args: AppDesktopSearchCancelArgs, requestId?: string): Promise<null>;
-  appCancelLaunch(args: AppNoArgs, requestId?: string): Promise<null>;
-  appCancelWorkshopStaging(args: AppFlowPackArgs, requestId?: string): Promise<null>;
-  appChangesSince(args: AppSinceArgs, requestId?: string): Promise<string>;
-  appCheckCompatibility(args: AppCompatibilityArgs, requestId?: string): Promise<null>;
-  appCheckWorkshopStagingCleanup(args: WorkshopStagingCleanupArgs, requestId?: string): Promise<null>;
-  appCleanData(args: AppNoArgs, requestId?: string): Promise<null>;
-  appCleanSymbolicLinksInData(args: AppNoArgs, requestId?: string): Promise<null>;
-  appCloseWatchers(args: AppNoArgs, requestId?: string): Promise<null>;
-  appCompareFiles(args: AppCompareFilesArgs, requestId?: string): Promise<FilesComparison>;
-  appCompressPack(args: CompressPackArgs, requestId?: string): Promise<string>;
-  appCompressionAnalysis(args: CompressionAnalysisArgs, requestId?: string): Promise<string>;
-  appConfigGameFolders(args: AppConfigFoldersArgs, requestId?: string): Promise<string | null>;
-  appControlForwardReply(args: AppControlForwardReplyArgs, requestId?: string): Promise<AppControlMatched>;
-  appControlLaunchBegin(args: AppControlLaunchBeginArgs, requestId?: string): Promise<AppControlEmptyResult>;
-  appControlLaunchOutcome(args: AppControlLaunchOutcomeArgs, requestId?: string): Promise<AppControlMatched>;
-  appControlNotReady(args: AppControlSourceArgs, requestId?: string): Promise<AppControlMatched>;
-  appControlReady(args: AppControlSourceArgs, requestId?: string): Promise<AppControlEmptyResult>;
-  appControlServe(args: AppControlServeArgs, requestId?: string): Promise<AppControlServeResult>;
-  appCopyModToData(args: AppPathArgs, requestId?: string): Promise<null>;
-  appCopyModsToNewCustomFolder(args: AppCopyToCustomFolderArgs, requestId?: string): Promise<string>;
-  appCopyToData(args: AppModPathsArgs, requestId?: string): Promise<null>;
-  appCopyToDataAsSymbolicLink(args: AppModPathsArgs, requestId?: string): Promise<null>;
-  appCustomModFolderStatuses(args: AppPathsArgs, requestId?: string): Promise<string>;
-  appDbCloneCancel(args: AppDbCloneCancelArgs, requestId?: string): Promise<null>;
-  appDbCloneCapture(args: AppNoArgs, requestId?: string): Promise<string>;
-  appDbCloneExecute(args: AppDbCloneArgs, requestId?: string): Promise<string>;
-  appDbCloneIndirectRefs(args: AppDbCloneArgs, requestId?: string): Promise<string>;
-  appDbCloneTree(args: AppDbCloneArgs, requestId?: string): Promise<string>;
-  appDeletePack(args: AppPathArgs, requestId?: string): Promise<null>;
-  appDiagnosticPath(args: AppDiagnosticPathArgs, requestId?: string): Promise<AppDiagnosticPath>;
-  appDiscoverGameFolders(args: AppGameArgs, requestId?: string): Promise<string>;
-  appEsfCancelAll(args: AppNoArgs, requestId?: string): Promise<null>;
-  appExecuteManualFlow(args: AppManualFlowArgs, requestId?: string): Promise<string>;
-  appExtractVisualsFilesToDirectory(args: ExtractArgs, requestId?: string): Promise<JsonText>;
-  appFakeUpdatePack(args: AppListedPackArgs, requestId?: string): Promise<null>;
-  appFetchModData(args: AppIdsArgs, requestId?: string): Promise<null>;
-  appFlushConfigWrites(args: AppNoArgs, requestId?: string): Promise<null>;
-  appForgetPack(args: AppPathArgs, requestId?: string): Promise<null>;
-  appGameLogClose(args: AppNoArgs, requestId?: string): Promise<GameLogDone>;
-  appGameLogList(args: AppNoArgs, requestId?: string): Promise<GameLogListResult>;
-  appGameLogOpen(args: AppGameLogOpenArgs, requestId?: string): Promise<GameLogOpenResult>;
-  appGameLogSearch(args: GameLogSearchArgs, requestId?: string): Promise<GameLogSearchResult>;
-  appGameLogStopWatching(args: AppNoArgs, requestId?: string): Promise<GameLogDone>;
-  appGameLogsStop(args: AppNoArgs, requestId?: string): Promise<null>;
-  appGetAncillariesCatalog(args: AppAncillariesCatalogArgs, requestId?: string): Promise<JsonText>;
-  appGetAncillariesDetail(args: AppAncillariesDetailArgs, requestId?: string): Promise<JsonText>;
-  appGetBuildingsCaiRows(args: AppBuildingsCaiArgs, requestId?: string): Promise<JsonText>;
-  appGetBuildingsCatalog(args: AppBuildingsCatalogArgs, requestId?: string): Promise<JsonText>;
-  appGetBuildingsRegionView(args: AppBuildingsRegionArgs, requestId?: string): Promise<JsonText>;
-  appGetCustomizableMods(args: AppCustomizableModsArgs, requestId?: string): Promise<null>;
-  appGetDataFolder(args: AppNoArgs, requestId?: string): Promise<string | null>;
-  appGetEsfMap(args: AppEsfMapArgs, requestId?: string): Promise<JsonText>;
-  appGetUnitViewerAnimationBinClips(args: AppBinClipsArgs, requestId?: string): Promise<JsonText>;
-  appGetUnitViewerCatalog(args: AppModsArgs, requestId?: string): Promise<JsonText>;
-  appGetUnitViewerDetails(args: AppUnitViewerDetailsArgs, requestId?: string): Promise<JsonText>;
-  appGetUnitViewerSkeletonAnim(args: AppSessionPathArgs, requestId?: string): Promise<JsonText>;
-  appGetUnitViewerVariantMeshCatalog(args: AppSessionPathArgs, requestId?: string): Promise<JsonText>;
-  appGetVisualsUnitParts(args: AppModsArgs, requestId?: string): Promise<JsonText>;
-  appGetVisualsUnitsData(args: AppModsArgs, requestId?: string): Promise<JsonText>;
-  appGetVisualsVariantMeshCatalog(args: AppSessionPathArgs, requestId?: string): Promise<JsonText>;
-  appHookDone(args: AppHookDoneArgs, requestId?: string): Promise<null>;
-  appIconsClear(args: AppNoArgs, requestId?: string): Promise<AppIconGeneration>;
-  appInspectManualFlowOnnx(args: AppFlowInspectionArgs, requestId?: string): Promise<string>;
-  appListMods(args: AppNoArgs, requestId?: string): Promise<string>;
-  appMakePackBackup(args: AppListedPackArgs, requestId?: string): Promise<null>;
-  appManualFlowPack(args: AppFlowPackArgs, requestId?: string): Promise<string>;
-  appMapDialogGamePath(args: AppNoArgs, requestId?: string): Promise<string | null>;
-  appModThumbnailMime(args: AppPathArgs, requestId?: string): Promise<string | null>;
-  appOpenInAssetEditor(args: AppOpenInAssetEditorArgs, requestId?: string): Promise<JsonText>;
-  appPackDeleted(args: AppPathArgs, requestId?: string): Promise<null>;
-  appPackFound(args: AppPathArgs, requestId?: string): Promise<null>;
-  appPacksInSave(args: AppSaveNameArgs, requestId?: string): Promise<string[]>;
-  appPrepareCampaignSaveExport(args: AppCampaignPrepareArgs, requestId?: string): Promise<CampaignPrepareResult>;
-  appPrewarmUnitViewerAssets(args: AppPrewarmArgs, requestId?: string): Promise<JsonText>;
-  appReadConfig(args: AppNoArgs, requestId?: string): Promise<null>;
-  appReadMods(args: AppReadModsArgs, requestId?: string): Promise<string[]>;
-  appReadRegionOwnershipFile(args: AppMapPathArgs, requestId?: string): Promise<JsonText>;
-  appReadRegionOwnershipSave(args: AppMapSaveNameArgs, requestId?: string): Promise<JsonText>;
-  appReadVariantMeshDefinition(args: AppReadVmdArgs, requestId?: string): Promise<JsonText>;
-  appRendererMainMounted(args: AppNoArgs, requestId?: string): Promise<null>;
-  appRequestGameChange(args: AppGameChangeArgs, requestId?: string): Promise<null>;
-  appRequestLanguageChange(args: AppLanguageArgs, requestId?: string): Promise<null>;
-  appRequestSaves(args: AppNoArgs, requestId?: string): Promise<null>;
-  appRunDesktopSearch(args: AppDesktopSearchArgs, requestId?: string): Promise<string>;
-  appSaveSkillsChanges(args: AppSaveSkillsArgs, requestId?: string): Promise<SaveResult>;
-  appSaveSkillsPack(args: AppSaveSkillsArgs, requestId?: string): Promise<SaveResult>;
-  appSaveTechnologyChanges(args: AppSaveTechnologyArgs, requestId?: string): Promise<SaveResult>;
-  appSaveTechnologyPack(args: AppSaveTechnologyArgs, requestId?: string): Promise<SaveResult>;
-  appSavesFolder(args: AppNoArgs, requestId?: string): Promise<string>;
-  appScanMods(args: AppNoArgs, requestId?: string): Promise<null>;
-  appSearchVisualsFiles(args: AppSearchVisualsArgs, requestId?: string): Promise<JsonText>;
-  appSendApiExists(args: AppNoArgs, requestId?: string): Promise<null>;
-  appSendPacksInSave(args: AppSaveNameArgs, requestId?: string): Promise<null>;
-  appSetContentFolder(args: AppFolderArgs, requestId?: string): Promise<null>;
-  appSetEnabledMods(args: AppJsonArgs, requestId?: string): Promise<null>;
-  appSetGameFolder(args: AppFolderArgs, requestId?: string): Promise<null>;
-  appSetModLoadOrderRules(args: AppJsonArgs, requestId?: string): Promise<null>;
-  appSetSkillsViewOptions(args: AppJsonArgs, requestId?: string): Promise<null>;
-  appSkillsCreateTree(args: AppSkillsCreateTreeArgs, requestId?: string): Promise<null>;
-  appSkillsEditorData(args: AppNoArgs, requestId?: string): Promise<JsonText>;
-  appSkillsForSubtype(args: AppSkillsForSubtypeArgs, requestId?: string): Promise<null>;
-  appSkillsPrefetch(args: AppSubtypeArgs, requestId?: string): Promise<JsonText>;
-  appSkillsRequestData(args: AppModsArgs, requestId?: string): Promise<null>;
-  appSkillsSetSelection(args: AppSubtypeArgs, requestId?: string): Promise<null>;
-  appSkillsShowCached(args: AppModsArgs, requestId?: string): Promise<boolean>;
-  appSkillsWindow(args: AppSkillsWindowArgs, requestId?: string): Promise<null>;
-  appSkipWorkshopOptimization(args: AppFlowPackArgs, requestId?: string): Promise<null>;
-  appStartGame(args: AppFlowPackArgs, requestId?: string): Promise<string>;
-  appSteamAppsFolder(args: AppGameArgs, requestId?: string): Promise<string | null>;
-  appSyncFeaturesForModders(args: AppEnabledArgs, requestId?: string): Promise<null>;
-  appSyncModdersPrefix(args: AppPrefixArgs, requestId?: string): Promise<null>;
-  appSyncTreeDisplayModes(args: AppTreeModesArgs, requestId?: string): Promise<null>;
-  appSyncWorkshopModsToCustomFolder(args: AppSyncCustomFolderArgs, requestId?: string): Promise<string>;
-  appTechCatalog(args: AppTechArgs, requestId?: string): Promise<JsonText>;
-  appTechModelKey(args: AppTechArgs, requestId?: string): Promise<string | null>;
-  appTechNodeSets(args: AppTechArgs, requestId?: string): Promise<JsonText>;
-  appTechTree(args: AppTechTreeArgs, requestId?: string): Promise<JsonText>;
-  appTerminateGame(args: AppNoArgs, requestId?: string): Promise<null>;
-  appTestBoot(args: AppTestBootArgs, requestId?: string): Promise<string>;
-  appUpdateApply(args: AppNoArgs, requestId?: string): Promise<null>;
-  appUpdateCancel(args: AppNoArgs, requestId?: string): Promise<null>;
-  appUpdateCheck(args: AppNoArgs, requestId?: string): Promise<AppUpdateData>;
-  appUpdateCustomModSources(args: AppJsonArgs, requestId?: string): Promise<string>;
-  appUpdatePrepare(args: AppUpdatePrepareArgs, requestId?: string): Promise<null>;
-  appValidateCustomModFolders(args: AppValidateFoldersArgs, requestId?: string): Promise<string | null>;
-  appVanillaDbCacheEnsure(args: AppVanillaDbCacheArgs, requestId?: string): Promise<AppVanillaDbCacheEnsure>;
-  appVanillaIndexResolve(args: AppVanillaIndexResolveArgs, requestId?: string): Promise<IndexResolution>;
-  appVanillaLocCacheEnsure(args: AppVanillaLocCacheArgs, requestId?: string): Promise<VanillaLocCacheEnsureResult>;
-  appViewerBulkRename(args: ViewerBulkRenameArgs, requestId?: string): Promise<string>;
-  appViewerClosePack(args: AppPathArgs, requestId?: string): Promise<ViewerSessionSnapshot>;
-  appViewerOpenPack(args: AppPathArgs, requestId?: string): Promise<ViewerSessionSnapshot>;
-  appViewerPackFiles(args: AppPathArgs, requestId?: string): Promise<string[]>;
-  appViewerReady(args: AppNoArgs, requestId?: string): Promise<ViewerSessionSnapshot>;
-  appViewerWindowClosed(args: AppNoArgs, requestId?: string): Promise<null>;
-  appWorkshopCancelRepair(args: AppIdsArgs, requestId?: string): Promise<null>;
-  appWorkshopDownload(args: AppWorkshopDownloadArgs, requestId?: string): Promise<null>;
-  appWorkshopForceResubscribe(args: AppIdsArgs, requestId?: string): Promise<null>;
-  appWorkshopPublish(args: WorkshopPublish, requestId?: string): Promise<null>;
-  appWorkshopRepair(args: AppWorkshopRepairArgs, requestId?: string): Promise<null>;
-  appWorkshopSubscribe(args: AppIdsArgs, requestId?: string): Promise<null>;
-  appWorkshopUnsubscribe(args: AppWorkshopUnsubscribeArgs, requestId?: string): Promise<null>;
-  appWriteCampaignSave(args: AppCampaignWriteArgs, requestId?: string): Promise<JsonText>;
-  appWriteRegionOwnership(args: AppMapWriteArgs, requestId?: string): Promise<JsonText>;
-  appWriteTextFiles(args: WriteTextFilesArgs, requestId?: string): Promise<WriteTextFilesResult>;
-  assetEditorOpen(args: AssetEditorOpenArgs, requestId?: string): Promise<AssetEditorOpenResult>;
-  assetHostAnimationCatalog(args: AssetHostCatalogRequest, requestId?: string): Promise<AssetHostCatalogResult>;
-  assetHostDecisionRespond(args: AssetHostDecisionRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
-  assetHostExportAnimations(args: AssetHostAnimationsRequest, requestId?: string): Promise<AssetHostExportResult>;
-  assetHostExportBatch(args: AssetHostBatchRequest, requestId?: string): Promise<AssetHostBatchResult>;
-  assetHostExportModel(args: AssetHostModelRequest, requestId?: string): Promise<AssetHostExportResult>;
-  assetHostManagerAppExit(args: AssetHostOrdinalArgs, requestId?: string): Promise<AssetHostManagerResult>;
-  assetHostManagerStart(args: AssetHostOrdinalArgs, requestId?: string): Promise<AssetHostManagerResult>;
-  assetHostManagerStop(args: AssetHostOrdinalArgs, requestId?: string): Promise<AssetHostManagerResult>;
-  assetHostPainterSavePathRespond(args: AssetHostPainterSavePathRespondArgs, requestId?: string): Promise<AssetHostManagerResult>;
-  assetHostPreviewRelease(args: AssetHostPreviewReleaseArgs, requestId?: string): Promise<AssetHostManagerResult>;
-  assetHostPreviewTimingReport(args: AssetHostPreviewTimingReportArgs, requestId?: string): Promise<AssetHostPreviewTimingReportResult>;
-  assetHostRun(args: AssetHostRunArgs, requestId?: string): Promise<AssetHostExit>;
-  buildingsBuild(args: BuildingsBuildArgs, requestId?: string): Promise<BuildingsBuildResult>;
-  buildingsCaiRows(args: BuildingsCaiRowsArgs, requestId?: string): Promise<BuildingsCaiRows>;
-  buildingsCatalog(args: BuildingsCatalogArgs, requestId?: string): Promise<BuildingsCatalog>;
-  buildingsRegionView(args: BuildingsRegionViewArgs, requestId?: string): Promise<BuildingsRegionViewResult>;
-  buildingsSlotTemplateResources(args: BuildingsSlotTemplateResourcesArgs, requestId?: string): Promise<BuildingsSlotTemplateResourcesResult>;
-  campaignLoadSetGameRunning(args: CampaignLoadSetGameRunningArgs, requestId?: string): Promise<CampaignLoadSetGameRunningResult>;
-  campaignLoadWait(args: CampaignLoadWaitArgs, requestId?: string): Promise<CampaignLoadResult>;
-  campaignSaveRead(args: CampaignSaveReadArgs, requestId?: string): Promise<CampaignSaveReadResult>;
-  campaignSaveWrite(args: CampaignSaveWriteArgs, requestId?: string): Promise<CampaignSaveWriteResult>;
-  compatCheck(args: CompatCheckArgs, requestId?: string): Promise<PackCollisions>;
-  configCopyIfAbsent(args: ConfigCopyArgs, requestId?: string): Promise<boolean>;
-  configReadFile(args: ConfigPathArgs, requestId?: string): Promise<ConfigReadResult>;
-  configWriteFile(args: ConfigWriteArgs, requestId?: string): Promise<ConfigWriteResult>;
-  customizableModsCacheCurrent(args: CustomizableModsCacheCurrentArgs, requestId?: string): Promise<CustomizableModsCacheCurrent[]>;
-  customizableModsInvalidate(args: CustomizableModsCacheCurrentArgs, requestId?: string): Promise<number>;
-  customizableModsScan(args: CustomizableModsScanArgs, requestId?: string): Promise<CustomizableModsMatch[]>;
-  dbCloneExecute(args: DbCloneExecuteArgs, requestId?: string): Promise<DbCloneExecuteResult>;
-  dbCloneIndirectRefs(args: DbCloneIndirectRefsArgs, requestId?: string): Promise<DbCloneTreeWireNode[]>;
-  dbCloneTree(args: DbCloneTreeArgs, requestId?: string): Promise<DbCloneTreeWireNode[] | null>;
-  defaultTableVersions(args: DefaultTableVersionsArgs, requestId?: string): Promise<DefaultTableVersionsResult | null>;
-  devTicker(args: DevTickerArgs, requestId?: string): Promise<DevTickerResult>;
-  esfMap(args: EsfMapArgs, requestId?: string): Promise<EsfMapResult>;
-  esfMapBuild(args: EsfMapBuildArgs, requestId?: string): Promise<EsfMapBuildResult>;
-  esfMapSlotTemplates(args: EsfMapSlotTemplatesArgs, requestId?: string): Promise<EsfMapSlotTemplatesResult>;
-  flowsCoveredNodeTypes(args: FlowsCoveredNodeTypesArgs, requestId?: string): Promise<FlowsCoveredNodeTypes>;
-  flowsExecuteGraph(args: FlowsExecuteGraphArgs, requestId?: string): Promise<FlowsExecuteGraphResult>;
-  flowsInspectOnnxPack(args: FlowsInspectOnnxPackArgs, requestId?: string): Promise<FlowsInspectOnnxPackResult>;
-  flowsInvalidateLaunchCache(args: FlowsInvalidateLaunchCacheArgs, requestId?: string): Promise<boolean>;
-  flowsOnnxProbe(args: FlowsOnnxProbeArgs, requestId?: string): Promise<FlowsOnnxProbeResult>;
-  flowsRunLaunch(args: FlowsRunLaunchArgs, requestId?: string): Promise<FlowsRunLaunchResult>;
-  gameLogFindLatestScript(args: GameLogFindLatestArgs, requestId?: string): Promise<GameLogFindLatestResult>;
-  gameLogIsFileName(args: GameLogFileNameArgs, requestId?: string): Promise<GameLogFileNameResult>;
-  gameLogList(args: GameLogListArgs, requestId?: string): Promise<GameLogInfo[]>;
-  githubWh3PatchHistory(args: GithubWh3PatchHistoryArgs, requestId?: string): Promise<GithubWh3PatchRecord[]>;
-  globalSearch(args: GlobalSearchArgs, requestId?: string): Promise<SearchResponse>;
-  launchEncodeOverwriteRows(args: EncodeOverwriteRowsArgs, requestId?: string): Promise<EncodeOverwriteRowsResult>;
-  launchFindGameProcesses(args: GameProcessArgs, requestId?: string): Promise<GameProcessIds>;
-  launchIsWindowsProcessRunning(args: WindowsProcessArgs, requestId?: string): Promise<WindowsProcessRunning>;
-  launchOverwriteOutput(args: OverwriteOutputArgs, requestId?: string): Promise<null>;
-  launchOverwritePreflight(args: OverwritePreflightArgs, requestId?: string): Promise<string | null>;
-  launchParseProcessOutput(args: ParseProcessOutputArgs, requestId?: string): Promise<ParsedProcessOutput>;
-  launchStageModdingPacks(args: StageModdingPacksArgs, requestId?: string): Promise<StageModdingPacksResult>;
-  launchStartProcess(args: StartProcessArgs, requestId?: string): Promise<StartProcessResult>;
-  launchTerminateGameProcess(args: GameProcessArgs, requestId?: string): Promise<TerminateResult>;
-  launchWriteCopyPack(args: WriteCopyPackArgs, requestId?: string): Promise<WriteCopyPackResult>;
-  launchWriteModList(args: WriteModListArgs, requestId?: string): Promise<WriteModListResult>;
-  launchWriteOptionPack(args: WriteOptionPackArgs, requestId?: string): Promise<WriteOptionPackResult>;
-  launchWriteSteamAppid(args: WriteSteamAppIdArgs, requestId?: string): Promise<WriteSteamAppIdResult>;
-  launchWriteStructuredModList(args: WriteStructuredModListArgs, requestId?: string): Promise<WriteModListResult>;
-  legacyWorkshopMaterialize(args: LegacyWorkshopMaterializeArgs, requestId?: string): Promise<LegacyWorkshopMaterializeResult>;
-  mixerStartposTrim(args: MixerStartposTrimArgs, requestId?: string): Promise<MixerStartposTrimResult>;
-  modFilesCopy(args: ModFileCopyItem, requestId?: string): Promise<ModFileActionResult>;
-  modFilesCopyMany(args: ModFileCopyManyArgs, requestId?: string): Promise<ModFileCopyManyResult>;
-  modFilesCreateDirectory(args: ModFileCreateDirectoryArgs, requestId?: string): Promise<ModFileActionResult>;
-  modFilesFreeBytes(args: ModFileFreeBytesArgs, requestId?: string): Promise<ModFileFreeBytesResult>;
-  modFilesHardLink(args: ModFileHardLinkArgs, requestId?: string): Promise<ModFileActionResult>;
-  modFilesRemoveDataEntry(args: RemoveDataEntryArgs, requestId?: string): Promise<ModFilesResult>;
-  modFilesRemoveFile(args: ModFileRemoveFileArgs, requestId?: string): Promise<ModFileActionResult>;
-  modFilesRemoveHelperFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
-  modFilesRemoveUploadFolder(args: RemoveFolderArgs, requestId?: string): Promise<ModFilesResult>;
-  modFilesRemoveUserPack(args: RemoveUserPackArgs, requestId?: string): Promise<ModFilesResult>;
-  modFilesRemoveWorkshopFolder(args: RemoveWorkshopFolderArgs, requestId?: string): Promise<ModFilesResult>;
-  modFilesReplace(args: ModFileReplaceArgs, requestId?: string): Promise<ModFileActionResult>;
-  modFilesStatKinds(args: ModFileStatKindsArgs, requestId?: string): Promise<ModFileStatKindsResult>;
-  modFilesSymlink(args: ModFileSymlinkArgs, requestId?: string): Promise<ModFileActionResult>;
-  modScan(args: ModScanArgs, requestId?: string): Promise<ModScanResult>;
-  moddingFolderPacksCreate(args: ModdingFolderPacksArgs, requestId?: string): Promise<ModdingFolderPacksResult>;
-  nativePatchesDecodeEntry(args: NativePatchesDecodeEntryArgs, requestId?: string): Promise<NativePatchesDecodeEntryResult>;
-  nativePatchesDiscard(args: NativePatchesDiscardArgs, requestId?: string): Promise<NativePatchesDiscardResult>;
-  nativePatchesInspectPlan(args: NativePatchesInspectPlanArgs, requestId?: string): Promise<NativePatchesInspectPlanResult>;
-  nativePatchesLaunch(args: NativePatchesLaunchArgs, requestId?: string): Promise<NativePatchesLaunchResult>;
-  nativePatchesListFlowTemplates(args: NativePatchTemplatesArgs, requestId?: string): Promise<NativePatchTemplatesResult>;
-  nativePatchesPrepare(args: NativePatchesPrepareArgs, requestId?: string): Promise<NativePatchesPrepareResult>;
-  nativePatchesProtocolRun(args: NativePatchesProtocolRunArgs, requestId?: string): Promise<NativePatchesProtocolRunResult>;
-  nativeStatus(args: NativeStatusArgs, requestId?: string): Promise<NativeStatus>;
-  packBulkRename(args: PackBulkRenameArgs, requestId?: string): Promise<PackBulkRenameResult>;
-  packClose(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
-  packCompressionAnalyze(args: AnalysisArgs, requestId?: string): Promise<AnalysisResult>;
-  packCompressionCompress(args: CompressArgs, requestId?: string): Promise<CompressResult>;
-  packCreateEmpty(args: PackCreateEmptyArgs, requestId?: string): Promise<PackCreateEmptyResult>;
-  packDiscard(args: PackPathArgs, requestId?: string): Promise<StagedPackState>;
-  packFilesList(args: PackFilesListArgs, requestId?: string): Promise<string[]>;
-  packHeadersInvalidate(args: PackHeadersInvalidateArgs, requestId?: string): Promise<number>;
-  packHeadersScan(args: PackHeadersScanArgs, requestId?: string): Promise<PackHeadersScanResult>;
-  packImportPlan(args: PackImportPlanArgs, requestId?: string): Promise<PackImportPlan>;
-  packInvalidate(args: PackPathArgs, requestId?: string): Promise<PackClosed>;
-  packOpen(args: PackOpenArgs, requestId?: string): Promise<PackOpenResult>;
-  packReadFile(args: PackReadFileArgs, requestId?: string): Promise<PackReadFileResult>;
-  packRowsForSave(args: PackRowsForSaveArgs, requestId?: string): Promise<PackRowsForSave>;
-  packSave(args: PackSaveArgs, requestId?: string): Promise<PackSaveResult>;
-  packSearch(args: PackSearchArgs, requestId?: string): Promise<string[]>;
-  packSignatureStat(args: PackSignatureStatArgs, requestId?: string): Promise<PackSignatureStat[]>;
-  packStage(args: PackStageArgs, requestId?: string): Promise<StagedPackState>;
-  packStagedView(args: PackStagedViewArgs, requestId?: string): Promise<PackViewJson>;
-  packStaging(args: PackPathArgs, requestId?: string): Promise<StagedPackState>;
-  packView(args: PackViewArgs, requestId?: string): Promise<PackViewJson>;
-  packWriteCommittedFlow(args: PackWriteCommittedFlowArgs, requestId?: string): Promise<PackWriteCommittedFlowResult>;
-  packWriteGenerated(args: PackWriteGeneratedArgs, requestId?: string): Promise<PackCreateEmptyResult>;
-  rpfmTsvConvert(args: RpfmTsvConvertArgs, requestId?: string): Promise<RpfmTsvConvertResult>;
-  rpfmTsvMetadata(args: RpfmTsvMetadataArgs, requestId?: string): Promise<RpfmTsvMetadataResult>;
-  schemaDbVersions(args: SchemaDbVersionsArgs, requestId?: string): Promise<SchemaDbVersionsResult>;
-  shellOpen(args: ShellOpenArgs, requestId?: string): Promise<ShellOpenResult>;
-  skillsBuild(args: SkillsBuildArgs, requestId?: string): Promise<SkillsBuildResult>;
-  skillsEditorData(args: SkillsEditorDataArgs, requestId?: string): Promise<SkillsEditorData>;
-  skillsQuery(args: SkillsQueryArgs, requestId?: string): Promise<SkillsQueryResult>;
-  skillsStageSet(args: SkillsStageSetArgs, requestId?: string): Promise<SkillsStageSetResult>;
-  skillsTree(args: SkillsTreeArgs, requestId?: string): Promise<SkillsTree>;
-  steamCollectionLookup(args: SteamCollectionLookupArgs, requestId?: string): Promise<SteamCollectionLookupResult>;
-  steamDownloadWaitAdd(args: SteamDownloadWaitAddArgs, requestId?: string): Promise<SteamDownloadWaitAddResult>;
-  steamDownloadWaitStart(args: SteamDownloadWaitStartArgs, requestId?: string): Promise<SteamDownloadWaitStartResult>;
-  steamFindAppLocation(args: SteamFindAppArgs, requestId?: string): Promise<SteamAppLocationResult | null>;
-  steamInstallCandidates(args: SteamCandidatesArgs, requestId?: string): Promise<string[]>;
-  steamInstallPath(args: SteamInstallPathArgs, requestId?: string): Promise<SteamPathResult>;
-  steamLastUpdated(args: SteamPathArgs, requestId?: string): Promise<string>;
-  steamLegacyPackName(args: SteamLegacyPackNameArgs, requestId?: string): Promise<SteamLegacyPackNameResult>;
-  steamLibraryFolders(args: SteamPathArgs, requestId?: string): Promise<string[]>;
-  steamManifestExists(args: SteamPathArgs, requestId?: string): Promise<boolean>;
-  steamParseLibraryFolders(args: SteamParseLibraryArgs, requestId?: string): Promise<string[]>;
-  steamWorkerRun(args: SteamWorkerRunArgs, requestId?: string): Promise<SteamWorkerExit>;
-  steamWorkshopReadSubscriptions(args: SteamWorkshopSubscriptionsArgs, requestId?: string): Promise<SteamWorkshopSubscriptionsResult>;
-  tableSchemas(args: TableSchemasArgs, requestId?: string): Promise<TableSchemasResult>;
-  techBuild(args: TechBuildArgs, requestId?: string): Promise<TechBuildResult>;
-  techCatalog(args: TechCatalogArgs, requestId?: string): Promise<TechCatalog>;
-  techNodeSets(args: TechSignatureArgs, requestId?: string): Promise<SetRow[]>;
-  techQuery(args: TechQueryArgs, requestId?: string): Promise<TechQueryResult>;
-  techTree(args: TechTreeArgs, requestId?: string): Promise<TechTree | null>;
-  unitPainterFactionMaskBindings(args: UnitPainterFactionMaskBindingsArgs, requestId?: string): Promise<UnitPainterFactionMaskBindingsResult>;
-  unitViewerAssetsResolve(args: UnitViewerAssetsResolveArgs, requestId?: string): Promise<UnitViewerAssetsResolveResult>;
-  unitViewerBinClips(args: UnitViewerBinClipsArgs, requestId?: string): Promise<UnitViewerBinClipsResult>;
-  unitViewerBuild(args: UnitViewerBuildArgs, requestId?: string): Promise<UnitViewerBuildResult>;
-  unitViewerCatalog(args: UnitViewerCatalogArgs, requestId?: string): Promise<UnitViewerCatalog>;
-  unitViewerDetails(args: UnitViewerDetailsArgs, requestId?: string): Promise<UnitViewerDetails | null>;
-  unitViewerHelperSessionOpen(args: UnitViewerHelperSessionOpenArgs, requestId?: string): Promise<UnitViewerHelperSessionOpenResult>;
-  unitViewerParts(args: UnitViewerSignatureArgs, requestId?: string): Promise<UnitViewerParts>;
-  unitViewerSkeletonAnim(args: UnitViewerSkeletonAnimArgs, requestId?: string): Promise<UnitViewerSkeletonAnimResult>;
-  unitViewerVmdCatalog(args: UnitViewerVmdCatalogArgs, requestId?: string): Promise<UnitViewerVmdCatalogResult>;
-  vanillaCacheClose(args: VanillaCachePathArgs, requestId?: string): Promise<VanillaCacheCloseResult>;
-  vanillaCachesDiscardCorrupt(args: VanillaCachesDiscardCorruptArgs, requestId?: string): Promise<VanillaCachesDiscardCorruptResult>;
-  vanillaDbCacheColumn(args: VanillaDbCacheColumnArgs, requestId?: string): Promise<VanillaDbCacheColumn | null>;
-  vanillaDbCacheEnsure(args: VanillaDbCacheEnsureArgs, requestId?: string): Promise<VanillaDbCacheEnsureResult>;
-  vanillaDbCacheOpen(args: VanillaDbCacheOpenArgs, requestId?: string): Promise<VanillaDbCacheOpenResult>;
-  vanillaDbCacheTableMeta(args: VanillaDbCacheTableArgs, requestId?: string): Promise<VanillaDbCacheTableInfo | null>;
-  vanillaDbCacheTablePaths(args: VanillaCachePathArgs, requestId?: string): Promise<VanillaDbCacheTablePaths>;
-  vanillaDbCacheTypedRows(args: VanillaDbCacheTableArgs, requestId?: string): Promise<VanillaDbCacheTypedRows | null>;
-  vanillaLocCacheEnsure(args: VanillaLocCacheEnsureArgs, requestId?: string): Promise<VanillaLocCacheEnsureResult>;
-  vanillaLocCacheEntries(args: VanillaLocCacheEntriesArgs, requestId?: string): Promise<VanillaLocCacheEntries>;
-  vanillaLocCacheGet(args: VanillaLocCacheGetArgs, requestId?: string): Promise<VanillaLocCacheValues>;
-  vanillaLocCacheOpen(args: VanillaCachePathArgs, requestId?: string): Promise<VanillaLocCacheOpenResult>;
-  vanillaPackFilesCacheEnsure(args: VanillaPackFilesCacheEnsureArgs, requestId?: string): Promise<VanillaPackFilesCacheEnsureResult>;
-  vanillaPackFilesCacheInspect(args: VanillaPackFilesCachePathArgs, requestId?: string): Promise<VanillaPackFilesCacheInspect>;
-  vanillaPackFilesCacheOpen(args: VanillaPackFilesCachePathArgs, requestId?: string): Promise<VanillaPackFilesCacheOpenResult>;
-  vanillaPackFilesCachePack(args: VanillaPackFilesCachePackArgs, requestId?: string): Promise<VanillaPackFilesCacheRecord>;
-  vanillaPackFilesCacheValidate(args: VanillaPackFilesCachePathArgs, requestId?: string): Promise<VanillaPackFilesCacheValidation>;
-  vanillaPackIndexEnsure(args: VanillaPackIndexEnsureArgs, requestId?: string): Promise<VanillaPackIndexEnsureResult>;
-  vanillaPackIndexFilesMatching(args: VanillaPackIndexMatchingArgs, requestId?: string): Promise<VanillaPackIndexFiles>;
-  vanillaPackIndexFilesUnderPrefix(args: VanillaPackIndexPrefixArgs, requestId?: string): Promise<VanillaPackIndexFiles>;
-  vanillaPackIndexFind(args: VanillaPackIndexFindArgs, requestId?: string): Promise<VanillaPackIndexFound>;
-  vanillaPackIndexOpen(args: VanillaPackIndexOpenArgs, requestId?: string): Promise<VanillaPackIndexOpenResult>;
-  vanillaPackIndexPacksUnderPrefix(args: VanillaPackIndexPrefixArgs, requestId?: string): Promise<VanillaPackIndexPacks>;
-  vanillaPackIndexSearch(args: VanillaPackIndexSearchArgs, requestId?: string): Promise<VanillaPackIndexSearchResult>;
-  vanillaPackIndexSelectPackPathsToSearch(args: VanillaPackIndexSelectSearchArgs, requestId?: string): Promise<VanillaPackIndexSelected>;
-  vanillaPackIndexSelectPacksHoldingFiles(args: VanillaPackIndexSelectFilesArgs, requestId?: string): Promise<VanillaPackIndexSelected>;
-  vanillaPackIndexSelectPacksHoldingTables(args: VanillaPackIndexSelectTablesArgs, requestId?: string): Promise<VanillaPackIndexSelected>;
-  vanillaPackIndexTreeChildren(args: VanillaPackIndexTreeArgs, requestId?: string): Promise<VanillaPackIndexTreePage>;
-  vanillaPackIndexTreeChildrenAll(args: VanillaPackIndexTreeAllArgs, requestId?: string): Promise<VanillaPackIndexTreeChildren>;
-  visualsExtract(args: VisualsExtractArgs, requestId?: string): Promise<VisualsExtractResult>;
-  visualsReadVmd(args: VisualsReadVmdArgs, requestId?: string): Promise<VisualsReadVmdResult>;
-  visualsReset(args: VisualsResetArgs, requestId?: string): Promise<VisualsResetResult>;
-  visualsResolve(args: VisualsResolveArgs, requestId?: string): Promise<VisualsResolveResult>;
-  visualsSearch(args: VisualsSearchArgs, requestId?: string): Promise<VisualsSearchResult>;
-  visualsSessionDiagnostics(args: VisualsSessionDiagnosticsArgs, requestId?: string): Promise<VisualsSessionDiagnosticsResult>;
-  visualsSessionOpen(args: VisualsSessionOpenArgs, requestId?: string): Promise<VisualsSessionOpenResult>;
-  visualsUnits(args: VisualsUnitsArgs, requestId?: string): Promise<VisualsUnitsResult>;
-  visualsVmdCatalog(args: VisualsVmdCatalogArgs, requestId?: string): Promise<VisualsVmdCatalogResult>;
-  watchStart(args: WatchStartArgs, requestId?: string): Promise<WatchStartResult>;
-  workshopOptimizerBackgroundCancel(args: null, requestId?: string): Promise<null>;
-  workshopOptimizerBackgroundContext(args: ContextArgs, requestId?: string): Promise<null>;
-  workshopOptimizerBackgroundDisable(args: null, requestId?: string): Promise<null>;
-  workshopOptimizerBackgroundGameRunning(args: FlagArgs, requestId?: string): Promise<null>;
-  workshopOptimizerBackgroundLaunchActive(args: FlagArgs, requestId?: string): Promise<null>;
-  workshopOptimizerBackgroundMarkStale(args: null, requestId?: string): Promise<null>;
-  workshopOptimizerBackgroundRunNow(args: RunArgs, requestId?: string): Promise<RunResult>;
-  workshopOptimizerBackgroundStagingActive(args: FlagArgs, requestId?: string): Promise<null>;
-  workshopOptimizerBackgroundStagingCompleted(args: StagingCompletedArgs, requestId?: string): Promise<null>;
-  workshopOptimizerBackgroundStatus(args: null, requestId?: string): Promise<StatusResult>;
-  workshopOptimizerBackgroundStop(args: null, requestId?: string): Promise<null>;
-  workshopOptimizerBackgroundUpdate(args: UpdateArgs, requestId?: string): Promise<null>;
-  workshopOptimizerCacheClear(args: WorkshopOptimizerCacheArgs, requestId?: string): Promise<boolean>;
-  workshopOptimizerCacheEvict(args: WorkshopOptimizerCacheArgs, requestId?: string): Promise<WorkshopOptimizerEvictResult>;
-  workshopOptimizerCacheHousekeep(args: WorkshopOptimizerCacheArgs, requestId?: string): Promise<WorkshopOptimizerHousekeepResult>;
-  workshopOptimizerCacheInfo(args: WorkshopOptimizerCacheArgs, requestId?: string): Promise<WorkshopOptimizerCacheInfo>;
-  workshopOptimizerCacheRemoveLegacy(args: WorkshopOptimizerLegacyArgs, requestId?: string): Promise<boolean>;
-  workshopOptimizerCacheUnpinAll(args: WorkshopOptimizerCacheArgs, requestId?: string): Promise<null>;
-  workshopOptimizerClose(args: WorkshopOptimizerHandleArgs, requestId?: string): Promise<WorkshopOptimizerCloseResult>;
-  workshopOptimizerGameIdentity(args: WorkshopOptimizerGameIdentityArgs, requestId?: string): Promise<string>;
-  workshopOptimizerInspect(args: WorkshopOptimizerInspectArgs, requestId?: string): Promise<boolean[]>;
-  workshopOptimizerLaunchReport(args: LaunchReportArgs, requestId?: string): Promise<LaunchReportResult>;
-  workshopOptimizerOpen(args: WorkshopOptimizerOpenArgs, requestId?: string): Promise<WorkshopOptimizerOpenResult>;
-  workshopOptimizerPlan(args: WorkshopOptimizerPlanArgs, requestId?: string): Promise<WorkshopOptimizerPlanResult>;
-  workshopOptimizerPrepare(args: WorkshopOptimizerPrepareArgs, requestId?: string): Promise<WorkshopOptimizerSnapshot>;
-  workshopOptimizerProduce(args: WorkshopOptimizerProduceArgs, requestId?: string): Promise<WorkshopOptimizerProduceEnvelope>;
-  workshopOptimizerReset(args: WorkshopOptimizerResetArgs, requestId?: string): Promise<null>;
-  workshopOptimizerRestore(args: WorkshopOptimizerPlanIdArgs, requestId?: string): Promise<WorkshopOptimizerRestoreResult>;
-  workshopOptimizerRunReportLoad(args: ReportLoadArgs, requestId?: string): Promise<string | null>;
-  workshopOptimizerSelectCustomFolders(args: SelectionArgs, requestId?: string): Promise<SelectionResult>;
-  workshopStagingCleanupRoot(args: PathArgs, requestId?: string): Promise<boolean>;
-  workshopStagingFolderInfo(args: PathArgs, requestId?: string): Promise<FolderInfo>;
-  workshopStagingStage(args: StageArgs, requestId?: string): Promise<StageReply>;
-  workshopVisualCheckCancel(args: null, requestId?: string): Promise<null>;
-  workshopVisualCheckRun(args: WorkshopVisualCheckRunArgs, requestId?: string): Promise<WorkshopVisualCheckResult>;
-  workshopVisualCheckSetFailure(args: WorkshopVisualCheckFailureArgs, requestId?: string): Promise<null>;
-  workshopVisualCheckStart(args: WorkshopVisualCheckRunArgs, requestId?: string): Promise<WorkshopVisualCheckStartResult>;
-  workshopVisualCheckState(args: null, requestId?: string): Promise<WorkshopVisualCheckStateResult>;
-}
-
-export const createCommands = (transport: CommandTransport): Commands => ({
-  ancillariesBuild: async (args, requestId) =>
-    JSON.parse(await transport("ancillaries_build", JSON.stringify(args), requestId)) as AncillariesBuildResult,
-  ancillariesCatalog: async (args, requestId) =>
-    JSON.parse(await transport("ancillaries_catalog", JSON.stringify(args), requestId)) as AncillariesCatalog,
-  ancillariesDetail: async (args, requestId) =>
-    JSON.parse(await transport("ancillaries_detail", JSON.stringify(args), requestId)) as AncillariesDetailResult,
-  ancillaryAbilityTooltips: async (args, requestId) =>
-    JSON.parse(await transport("ancillary_ability_tooltips", JSON.stringify(args), requestId)) as AncillaryAbilityTooltips,
-  appAddCustomModFolder: async (args, requestId) =>
-    JSON.parse(await transport("app_add_custom_mod_folder", JSON.stringify(args), requestId)) as string,
-  appAddRecentPackPath: async (args, requestId) =>
-    JSON.parse(await transport("app_add_recent_pack_path", JSON.stringify(args), requestId)) as boolean,
-  appBuildMod: async (args, requestId) =>
-    JSON.parse(await transport("app_build_mod", JSON.stringify(args), requestId)) as string | null,
-  appCancelCompressionAnalysis: async (args, requestId) =>
-    JSON.parse(await transport("app_cancel_compression_analysis", JSON.stringify(args), requestId)) as null,
-  appCancelDesktopSearch: async (args, requestId) =>
-    JSON.parse(await transport("app_cancel_desktop_search", JSON.stringify(args), requestId)) as null,
-  appCancelLaunch: async (args, requestId) =>
-    JSON.parse(await transport("app_cancel_launch", JSON.stringify(args), requestId)) as null,
-  appCancelWorkshopStaging: async (args, requestId) =>
-    JSON.parse(await transport("app_cancel_workshop_staging", JSON.stringify(args), requestId)) as null,
-  appChangesSince: async (args, requestId) =>
-    JSON.parse(await transport("app_changes_since", JSON.stringify(args), requestId)) as string,
-  appCheckCompatibility: async (args, requestId) =>
-    JSON.parse(await transport("app_check_compatibility", JSON.stringify(args), requestId)) as null,
-  appCheckWorkshopStagingCleanup: async (args, requestId) =>
-    JSON.parse(await transport("app_check_workshop_staging_cleanup", JSON.stringify(args), requestId)) as null,
-  appCleanData: async (args, requestId) =>
-    JSON.parse(await transport("app_clean_data", JSON.stringify(args), requestId)) as null,
-  appCleanSymbolicLinksInData: async (args, requestId) =>
-    JSON.parse(await transport("app_clean_symbolic_links_in_data", JSON.stringify(args), requestId)) as null,
-  appCloseWatchers: async (args, requestId) =>
-    JSON.parse(await transport("app_close_watchers", JSON.stringify(args), requestId)) as null,
-  appCompareFiles: async (args, requestId) =>
-    JSON.parse(await transport("app_compare_files", JSON.stringify(args), requestId)) as FilesComparison,
-  appCompressPack: async (args, requestId) =>
-    JSON.parse(await transport("app_compress_pack", JSON.stringify(args), requestId)) as string,
-  appCompressionAnalysis: async (args, requestId) =>
-    JSON.parse(await transport("app_compression_analysis", JSON.stringify(args), requestId)) as string,
-  appConfigGameFolders: async (args, requestId) =>
-    JSON.parse(await transport("app_config_game_folders", JSON.stringify(args), requestId)) as string | null,
-  appControlForwardReply: async (args, requestId) =>
-    JSON.parse(await transport("app_control_forward_reply", JSON.stringify(args), requestId)) as AppControlMatched,
-  appControlLaunchBegin: async (args, requestId) =>
-    JSON.parse(await transport("app_control_launch_begin", JSON.stringify(args), requestId)) as AppControlEmptyResult,
-  appControlLaunchOutcome: async (args, requestId) =>
-    JSON.parse(await transport("app_control_launch_outcome", JSON.stringify(args), requestId)) as AppControlMatched,
-  appControlNotReady: async (args, requestId) =>
-    JSON.parse(await transport("app_control_not_ready", JSON.stringify(args), requestId)) as AppControlMatched,
-  appControlReady: async (args, requestId) =>
-    JSON.parse(await transport("app_control_ready", JSON.stringify(args), requestId)) as AppControlEmptyResult,
-  appControlServe: async (args, requestId) =>
-    JSON.parse(await transport("app_control_serve", JSON.stringify(args), requestId)) as AppControlServeResult,
-  appCopyModToData: async (args, requestId) =>
-    JSON.parse(await transport("app_copy_mod_to_data", JSON.stringify(args), requestId)) as null,
-  appCopyModsToNewCustomFolder: async (args, requestId) =>
-    JSON.parse(await transport("app_copy_mods_to_new_custom_folder", JSON.stringify(args), requestId)) as string,
-  appCopyToData: async (args, requestId) =>
-    JSON.parse(await transport("app_copy_to_data", JSON.stringify(args), requestId)) as null,
-  appCopyToDataAsSymbolicLink: async (args, requestId) =>
-    JSON.parse(await transport("app_copy_to_data_as_symbolic_link", JSON.stringify(args), requestId)) as null,
-  appCustomModFolderStatuses: async (args, requestId) =>
-    JSON.parse(await transport("app_custom_mod_folder_statuses", JSON.stringify(args), requestId)) as string,
-  appDbCloneCancel: async (args, requestId) =>
-    JSON.parse(await transport("app_db_clone_cancel", JSON.stringify(args), requestId)) as null,
-  appDbCloneCapture: async (args, requestId) =>
-    JSON.parse(await transport("app_db_clone_capture", JSON.stringify(args), requestId)) as string,
-  appDbCloneExecute: async (args, requestId) =>
-    JSON.parse(await transport("app_db_clone_execute", JSON.stringify(args), requestId)) as string,
-  appDbCloneIndirectRefs: async (args, requestId) =>
-    JSON.parse(await transport("app_db_clone_indirect_refs", JSON.stringify(args), requestId)) as string,
-  appDbCloneTree: async (args, requestId) =>
-    JSON.parse(await transport("app_db_clone_tree", JSON.stringify(args), requestId)) as string,
-  appDeletePack: async (args, requestId) =>
-    JSON.parse(await transport("app_delete_pack", JSON.stringify(args), requestId)) as null,
-  appDiagnosticPath: async (args, requestId) =>
-    JSON.parse(await transport("app_diagnostic_path", JSON.stringify(args), requestId)) as AppDiagnosticPath,
-  appDiscoverGameFolders: async (args, requestId) =>
-    JSON.parse(await transport("app_discover_game_folders", JSON.stringify(args), requestId)) as string,
-  appEsfCancelAll: async (args, requestId) =>
-    JSON.parse(await transport("app_esf_cancel_all", JSON.stringify(args), requestId)) as null,
-  appExecuteManualFlow: async (args, requestId) =>
-    JSON.parse(await transport("app_execute_manual_flow", JSON.stringify(args), requestId)) as string,
-  appExtractVisualsFilesToDirectory: async (args, requestId) =>
-    JSON.parse(await transport("app_extract_visuals_files_to_directory", JSON.stringify(args), requestId)) as JsonText,
-  appFakeUpdatePack: async (args, requestId) =>
-    JSON.parse(await transport("app_fake_update_pack", JSON.stringify(args), requestId)) as null,
-  appFetchModData: async (args, requestId) =>
-    JSON.parse(await transport("app_fetch_mod_data", JSON.stringify(args), requestId)) as null,
-  appFlushConfigWrites: async (args, requestId) =>
-    JSON.parse(await transport("app_flush_config_writes", JSON.stringify(args), requestId)) as null,
-  appForgetPack: async (args, requestId) =>
-    JSON.parse(await transport("app_forget_pack", JSON.stringify(args), requestId)) as null,
-  appGameLogClose: async (args, requestId) =>
-    JSON.parse(await transport("app_game_log_close", JSON.stringify(args), requestId)) as GameLogDone,
-  appGameLogList: async (args, requestId) =>
-    JSON.parse(await transport("app_game_log_list", JSON.stringify(args), requestId)) as GameLogListResult,
-  appGameLogOpen: async (args, requestId) =>
-    JSON.parse(await transport("app_game_log_open", JSON.stringify(args), requestId)) as GameLogOpenResult,
-  appGameLogSearch: async (args, requestId) =>
-    JSON.parse(await transport("app_game_log_search", JSON.stringify(args), requestId)) as GameLogSearchResult,
-  appGameLogStopWatching: async (args, requestId) =>
-    JSON.parse(await transport("app_game_log_stop_watching", JSON.stringify(args), requestId)) as GameLogDone,
-  appGameLogsStop: async (args, requestId) =>
-    JSON.parse(await transport("app_game_logs_stop", JSON.stringify(args), requestId)) as null,
-  appGetAncillariesCatalog: async (args, requestId) =>
-    JSON.parse(await transport("app_get_ancillaries_catalog", JSON.stringify(args), requestId)) as JsonText,
-  appGetAncillariesDetail: async (args, requestId) =>
-    JSON.parse(await transport("app_get_ancillaries_detail", JSON.stringify(args), requestId)) as JsonText,
-  appGetBuildingsCaiRows: async (args, requestId) =>
-    JSON.parse(await transport("app_get_buildings_cai_rows", JSON.stringify(args), requestId)) as JsonText,
-  appGetBuildingsCatalog: async (args, requestId) =>
-    JSON.parse(await transport("app_get_buildings_catalog", JSON.stringify(args), requestId)) as JsonText,
-  appGetBuildingsRegionView: async (args, requestId) =>
-    JSON.parse(await transport("app_get_buildings_region_view", JSON.stringify(args), requestId)) as JsonText,
-  appGetCustomizableMods: async (args, requestId) =>
-    JSON.parse(await transport("app_get_customizable_mods", JSON.stringify(args), requestId)) as null,
-  appGetDataFolder: async (args, requestId) =>
-    JSON.parse(await transport("app_get_data_folder", JSON.stringify(args), requestId)) as string | null,
-  appGetEsfMap: async (args, requestId) =>
-    JSON.parse(await transport("app_get_esf_map", JSON.stringify(args), requestId)) as JsonText,
-  appGetUnitViewerAnimationBinClips: async (args, requestId) =>
-    JSON.parse(await transport("app_get_unit_viewer_animation_bin_clips", JSON.stringify(args), requestId)) as JsonText,
-  appGetUnitViewerCatalog: async (args, requestId) =>
-    JSON.parse(await transport("app_get_unit_viewer_catalog", JSON.stringify(args), requestId)) as JsonText,
-  appGetUnitViewerDetails: async (args, requestId) =>
-    JSON.parse(await transport("app_get_unit_viewer_details", JSON.stringify(args), requestId)) as JsonText,
-  appGetUnitViewerSkeletonAnim: async (args, requestId) =>
-    JSON.parse(await transport("app_get_unit_viewer_skeleton_anim", JSON.stringify(args), requestId)) as JsonText,
-  appGetUnitViewerVariantMeshCatalog: async (args, requestId) =>
-    JSON.parse(await transport("app_get_unit_viewer_variant_mesh_catalog", JSON.stringify(args), requestId)) as JsonText,
-  appGetVisualsUnitParts: async (args, requestId) =>
-    JSON.parse(await transport("app_get_visuals_unit_parts", JSON.stringify(args), requestId)) as JsonText,
-  appGetVisualsUnitsData: async (args, requestId) =>
-    JSON.parse(await transport("app_get_visuals_units_data", JSON.stringify(args), requestId)) as JsonText,
-  appGetVisualsVariantMeshCatalog: async (args, requestId) =>
-    JSON.parse(await transport("app_get_visuals_variant_mesh_catalog", JSON.stringify(args), requestId)) as JsonText,
-  appHookDone: async (args, requestId) =>
-    JSON.parse(await transport("app_hook_done", JSON.stringify(args), requestId)) as null,
-  appIconsClear: async (args, requestId) =>
-    JSON.parse(await transport("app_icons_clear", JSON.stringify(args), requestId)) as AppIconGeneration,
-  appInspectManualFlowOnnx: async (args, requestId) =>
-    JSON.parse(await transport("app_inspect_manual_flow_onnx", JSON.stringify(args), requestId)) as string,
-  appListMods: async (args, requestId) =>
-    JSON.parse(await transport("app_list_mods", JSON.stringify(args), requestId)) as string,
-  appMakePackBackup: async (args, requestId) =>
-    JSON.parse(await transport("app_make_pack_backup", JSON.stringify(args), requestId)) as null,
-  appManualFlowPack: async (args, requestId) =>
-    JSON.parse(await transport("app_manual_flow_pack", JSON.stringify(args), requestId)) as string,
-  appMapDialogGamePath: async (args, requestId) =>
-    JSON.parse(await transport("app_map_dialog_game_path", JSON.stringify(args), requestId)) as string | null,
-  appModThumbnailMime: async (args, requestId) =>
-    JSON.parse(await transport("app_mod_thumbnail_mime", JSON.stringify(args), requestId)) as string | null,
-  appOpenInAssetEditor: async (args, requestId) =>
-    JSON.parse(await transport("app_open_in_asset_editor", JSON.stringify(args), requestId)) as JsonText,
-  appPackDeleted: async (args, requestId) =>
-    JSON.parse(await transport("app_pack_deleted", JSON.stringify(args), requestId)) as null,
-  appPackFound: async (args, requestId) =>
-    JSON.parse(await transport("app_pack_found", JSON.stringify(args), requestId)) as null,
-  appPacksInSave: async (args, requestId) =>
-    JSON.parse(await transport("app_packs_in_save", JSON.stringify(args), requestId)) as string[],
-  appPrepareCampaignSaveExport: async (args, requestId) =>
-    JSON.parse(await transport("app_prepare_campaign_save_export", JSON.stringify(args), requestId)) as CampaignPrepareResult,
-  appPrewarmUnitViewerAssets: async (args, requestId) =>
-    JSON.parse(await transport("app_prewarm_unit_viewer_assets", JSON.stringify(args), requestId)) as JsonText,
-  appReadConfig: async (args, requestId) =>
-    JSON.parse(await transport("app_read_config", JSON.stringify(args), requestId)) as null,
-  appReadMods: async (args, requestId) =>
-    JSON.parse(await transport("app_read_mods", JSON.stringify(args), requestId)) as string[],
-  appReadRegionOwnershipFile: async (args, requestId) =>
-    JSON.parse(await transport("app_read_region_ownership_file", JSON.stringify(args), requestId)) as JsonText,
-  appReadRegionOwnershipSave: async (args, requestId) =>
-    JSON.parse(await transport("app_read_region_ownership_save", JSON.stringify(args), requestId)) as JsonText,
-  appReadVariantMeshDefinition: async (args, requestId) =>
-    JSON.parse(await transport("app_read_variant_mesh_definition", JSON.stringify(args), requestId)) as JsonText,
-  appRendererMainMounted: async (args, requestId) =>
-    JSON.parse(await transport("app_renderer_main_mounted", JSON.stringify(args), requestId)) as null,
-  appRequestGameChange: async (args, requestId) =>
-    JSON.parse(await transport("app_request_game_change", JSON.stringify(args), requestId)) as null,
-  appRequestLanguageChange: async (args, requestId) =>
-    JSON.parse(await transport("app_request_language_change", JSON.stringify(args), requestId)) as null,
-  appRequestSaves: async (args, requestId) =>
-    JSON.parse(await transport("app_request_saves", JSON.stringify(args), requestId)) as null,
-  appRunDesktopSearch: async (args, requestId) =>
-    JSON.parse(await transport("app_run_desktop_search", JSON.stringify(args), requestId)) as string,
-  appSaveSkillsChanges: async (args, requestId) =>
-    JSON.parse(await transport("app_save_skills_changes", JSON.stringify(args), requestId)) as SaveResult,
-  appSaveSkillsPack: async (args, requestId) =>
-    JSON.parse(await transport("app_save_skills_pack", JSON.stringify(args), requestId)) as SaveResult,
-  appSaveTechnologyChanges: async (args, requestId) =>
-    JSON.parse(await transport("app_save_technology_changes", JSON.stringify(args), requestId)) as SaveResult,
-  appSaveTechnologyPack: async (args, requestId) =>
-    JSON.parse(await transport("app_save_technology_pack", JSON.stringify(args), requestId)) as SaveResult,
-  appSavesFolder: async (args, requestId) =>
-    JSON.parse(await transport("app_saves_folder", JSON.stringify(args), requestId)) as string,
-  appScanMods: async (args, requestId) =>
-    JSON.parse(await transport("app_scan_mods", JSON.stringify(args), requestId)) as null,
-  appSearchVisualsFiles: async (args, requestId) =>
-    JSON.parse(await transport("app_search_visuals_files", JSON.stringify(args), requestId)) as JsonText,
-  appSendApiExists: async (args, requestId) =>
-    JSON.parse(await transport("app_send_api_exists", JSON.stringify(args), requestId)) as null,
-  appSendPacksInSave: async (args, requestId) =>
-    JSON.parse(await transport("app_send_packs_in_save", JSON.stringify(args), requestId)) as null,
-  appSetContentFolder: async (args, requestId) =>
-    JSON.parse(await transport("app_set_content_folder", JSON.stringify(args), requestId)) as null,
-  appSetEnabledMods: async (args, requestId) =>
-    JSON.parse(await transport("app_set_enabled_mods", JSON.stringify(args), requestId)) as null,
-  appSetGameFolder: async (args, requestId) =>
-    JSON.parse(await transport("app_set_game_folder", JSON.stringify(args), requestId)) as null,
-  appSetModLoadOrderRules: async (args, requestId) =>
-    JSON.parse(await transport("app_set_mod_load_order_rules", JSON.stringify(args), requestId)) as null,
-  appSetSkillsViewOptions: async (args, requestId) =>
-    JSON.parse(await transport("app_set_skills_view_options", JSON.stringify(args), requestId)) as null,
-  appSkillsCreateTree: async (args, requestId) =>
-    JSON.parse(await transport("app_skills_create_tree", JSON.stringify(args), requestId)) as null,
-  appSkillsEditorData: async (args, requestId) =>
-    JSON.parse(await transport("app_skills_editor_data", JSON.stringify(args), requestId)) as JsonText,
-  appSkillsForSubtype: async (args, requestId) =>
-    JSON.parse(await transport("app_skills_for_subtype", JSON.stringify(args), requestId)) as null,
-  appSkillsPrefetch: async (args, requestId) =>
-    JSON.parse(await transport("app_skills_prefetch", JSON.stringify(args), requestId)) as JsonText,
-  appSkillsRequestData: async (args, requestId) =>
-    JSON.parse(await transport("app_skills_request_data", JSON.stringify(args), requestId)) as null,
-  appSkillsSetSelection: async (args, requestId) =>
-    JSON.parse(await transport("app_skills_set_selection", JSON.stringify(args), requestId)) as null,
-  appSkillsShowCached: async (args, requestId) =>
-    JSON.parse(await transport("app_skills_show_cached", JSON.stringify(args), requestId)) as boolean,
-  appSkillsWindow: async (args, requestId) =>
-    JSON.parse(await transport("app_skills_window", JSON.stringify(args), requestId)) as null,
-  appSkipWorkshopOptimization: async (args, requestId) =>
-    JSON.parse(await transport("app_skip_workshop_optimization", JSON.stringify(args), requestId)) as null,
-  appStartGame: async (args, requestId) =>
-    JSON.parse(await transport("app_start_game", JSON.stringify(args), requestId)) as string,
-  appSteamAppsFolder: async (args, requestId) =>
-    JSON.parse(await transport("app_steam_apps_folder", JSON.stringify(args), requestId)) as string | null,
-  appSyncFeaturesForModders: async (args, requestId) =>
-    JSON.parse(await transport("app_sync_features_for_modders", JSON.stringify(args), requestId)) as null,
-  appSyncModdersPrefix: async (args, requestId) =>
-    JSON.parse(await transport("app_sync_modders_prefix", JSON.stringify(args), requestId)) as null,
-  appSyncTreeDisplayModes: async (args, requestId) =>
-    JSON.parse(await transport("app_sync_tree_display_modes", JSON.stringify(args), requestId)) as null,
-  appSyncWorkshopModsToCustomFolder: async (args, requestId) =>
-    JSON.parse(await transport("app_sync_workshop_mods_to_custom_folder", JSON.stringify(args), requestId)) as string,
-  appTechCatalog: async (args, requestId) =>
-    JSON.parse(await transport("app_tech_catalog", JSON.stringify(args), requestId)) as JsonText,
-  appTechModelKey: async (args, requestId) =>
-    JSON.parse(await transport("app_tech_model_key", JSON.stringify(args), requestId)) as string | null,
-  appTechNodeSets: async (args, requestId) =>
-    JSON.parse(await transport("app_tech_node_sets", JSON.stringify(args), requestId)) as JsonText,
-  appTechTree: async (args, requestId) =>
-    JSON.parse(await transport("app_tech_tree", JSON.stringify(args), requestId)) as JsonText,
-  appTerminateGame: async (args, requestId) =>
-    JSON.parse(await transport("app_terminate_game", JSON.stringify(args), requestId)) as null,
-  appTestBoot: async (args, requestId) =>
-    JSON.parse(await transport("app_test_boot", JSON.stringify(args), requestId)) as string,
-  appUpdateApply: async (args, requestId) =>
-    JSON.parse(await transport("app_update_apply", JSON.stringify(args), requestId)) as null,
-  appUpdateCancel: async (args, requestId) =>
-    JSON.parse(await transport("app_update_cancel", JSON.stringify(args), requestId)) as null,
-  appUpdateCheck: async (args, requestId) =>
-    JSON.parse(await transport("app_update_check", JSON.stringify(args), requestId)) as AppUpdateData,
-  appUpdateCustomModSources: async (args, requestId) =>
-    JSON.parse(await transport("app_update_custom_mod_sources", JSON.stringify(args), requestId)) as string,
-  appUpdatePrepare: async (args, requestId) =>
-    JSON.parse(await transport("app_update_prepare", JSON.stringify(args), requestId)) as null,
-  appValidateCustomModFolders: async (args, requestId) =>
-    JSON.parse(await transport("app_validate_custom_mod_folders", JSON.stringify(args), requestId)) as string | null,
-  appVanillaDbCacheEnsure: async (args, requestId) =>
-    JSON.parse(await transport("app_vanilla_db_cache_ensure", JSON.stringify(args), requestId)) as AppVanillaDbCacheEnsure,
-  appVanillaIndexResolve: async (args, requestId) =>
-    JSON.parse(await transport("app_vanilla_index_resolve", JSON.stringify(args), requestId)) as IndexResolution,
-  appVanillaLocCacheEnsure: async (args, requestId) =>
-    JSON.parse(await transport("app_vanilla_loc_cache_ensure", JSON.stringify(args), requestId)) as VanillaLocCacheEnsureResult,
-  appViewerBulkRename: async (args, requestId) =>
-    JSON.parse(await transport("app_viewer_bulk_rename", JSON.stringify(args), requestId)) as string,
-  appViewerClosePack: async (args, requestId) =>
-    JSON.parse(await transport("app_viewer_close_pack", JSON.stringify(args), requestId)) as ViewerSessionSnapshot,
-  appViewerOpenPack: async (args, requestId) =>
-    JSON.parse(await transport("app_viewer_open_pack", JSON.stringify(args), requestId)) as ViewerSessionSnapshot,
-  appViewerPackFiles: async (args, requestId) =>
-    JSON.parse(await transport("app_viewer_pack_files", JSON.stringify(args), requestId)) as string[],
-  appViewerReady: async (args, requestId) =>
-    JSON.parse(await transport("app_viewer_ready", JSON.stringify(args), requestId)) as ViewerSessionSnapshot,
-  appViewerWindowClosed: async (args, requestId) =>
-    JSON.parse(await transport("app_viewer_window_closed", JSON.stringify(args), requestId)) as null,
-  appWorkshopCancelRepair: async (args, requestId) =>
-    JSON.parse(await transport("app_workshop_cancel_repair", JSON.stringify(args), requestId)) as null,
-  appWorkshopDownload: async (args, requestId) =>
-    JSON.parse(await transport("app_workshop_download", JSON.stringify(args), requestId)) as null,
-  appWorkshopForceResubscribe: async (args, requestId) =>
-    JSON.parse(await transport("app_workshop_force_resubscribe", JSON.stringify(args), requestId)) as null,
-  appWorkshopPublish: async (args, requestId) =>
-    JSON.parse(await transport("app_workshop_publish", JSON.stringify(args), requestId)) as null,
-  appWorkshopRepair: async (args, requestId) =>
-    JSON.parse(await transport("app_workshop_repair", JSON.stringify(args), requestId)) as null,
-  appWorkshopSubscribe: async (args, requestId) =>
-    JSON.parse(await transport("app_workshop_subscribe", JSON.stringify(args), requestId)) as null,
-  appWorkshopUnsubscribe: async (args, requestId) =>
-    JSON.parse(await transport("app_workshop_unsubscribe", JSON.stringify(args), requestId)) as null,
-  appWriteCampaignSave: async (args, requestId) =>
-    JSON.parse(await transport("app_write_campaign_save", JSON.stringify(args), requestId)) as JsonText,
-  appWriteRegionOwnership: async (args, requestId) =>
-    JSON.parse(await transport("app_write_region_ownership", JSON.stringify(args), requestId)) as JsonText,
-  appWriteTextFiles: async (args, requestId) =>
-    JSON.parse(await transport("app_write_text_files", JSON.stringify(args), requestId)) as WriteTextFilesResult,
-  assetEditorOpen: async (args, requestId) =>
-    JSON.parse(await transport("asset_editor_open", JSON.stringify(args), requestId)) as AssetEditorOpenResult,
-  assetHostAnimationCatalog: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_animation_catalog", JSON.stringify(args), requestId)) as AssetHostCatalogResult,
-  assetHostDecisionRespond: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_decision_respond", JSON.stringify(args), requestId)) as AssetHostManagerResult,
-  assetHostExportAnimations: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_export_animations", JSON.stringify(args), requestId)) as AssetHostExportResult,
-  assetHostExportBatch: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_export_batch", JSON.stringify(args), requestId)) as AssetHostBatchResult,
-  assetHostExportModel: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_export_model", JSON.stringify(args), requestId)) as AssetHostExportResult,
-  assetHostManagerAppExit: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_manager_app_exit", JSON.stringify(args), requestId)) as AssetHostManagerResult,
-  assetHostManagerStart: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_manager_start", JSON.stringify(args), requestId)) as AssetHostManagerResult,
-  assetHostManagerStop: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_manager_stop", JSON.stringify(args), requestId)) as AssetHostManagerResult,
-  assetHostPainterSavePathRespond: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_painter_save_path_respond", JSON.stringify(args), requestId)) as AssetHostManagerResult,
-  assetHostPreviewRelease: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_preview_release", JSON.stringify(args), requestId)) as AssetHostManagerResult,
-  assetHostPreviewTimingReport: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_preview_timing_report", JSON.stringify(args), requestId)) as AssetHostPreviewTimingReportResult,
-  assetHostRun: async (args, requestId) =>
-    JSON.parse(await transport("asset_host_run", JSON.stringify(args), requestId)) as AssetHostExit,
-  buildingsBuild: async (args, requestId) =>
-    JSON.parse(await transport("buildings_build", JSON.stringify(args), requestId)) as BuildingsBuildResult,
-  buildingsCaiRows: async (args, requestId) =>
-    JSON.parse(await transport("buildings_cai_rows", JSON.stringify(args), requestId)) as BuildingsCaiRows,
-  buildingsCatalog: async (args, requestId) =>
-    JSON.parse(await transport("buildings_catalog", JSON.stringify(args), requestId)) as BuildingsCatalog,
-  buildingsRegionView: async (args, requestId) =>
-    JSON.parse(await transport("buildings_region_view", JSON.stringify(args), requestId)) as BuildingsRegionViewResult,
-  buildingsSlotTemplateResources: async (args, requestId) =>
-    JSON.parse(await transport("buildings_slot_template_resources", JSON.stringify(args), requestId)) as BuildingsSlotTemplateResourcesResult,
-  campaignLoadSetGameRunning: async (args, requestId) =>
-    JSON.parse(await transport("campaign_load_set_game_running", JSON.stringify(args), requestId)) as CampaignLoadSetGameRunningResult,
-  campaignLoadWait: async (args, requestId) =>
-    JSON.parse(await transport("campaign_load_wait", JSON.stringify(args), requestId)) as CampaignLoadResult,
-  campaignSaveRead: async (args, requestId) =>
-    JSON.parse(await transport("campaign_save_read", JSON.stringify(args), requestId)) as CampaignSaveReadResult,
-  campaignSaveWrite: async (args, requestId) =>
-    JSON.parse(await transport("campaign_save_write", JSON.stringify(args), requestId)) as CampaignSaveWriteResult,
-  compatCheck: async (args, requestId) =>
-    JSON.parse(await transport("compat_check", JSON.stringify(args), requestId)) as PackCollisions,
-  configCopyIfAbsent: async (args, requestId) =>
-    JSON.parse(await transport("config_copy_if_absent", JSON.stringify(args), requestId)) as boolean,
-  configReadFile: async (args, requestId) =>
-    JSON.parse(await transport("config_read_file", JSON.stringify(args), requestId)) as ConfigReadResult,
-  configWriteFile: async (args, requestId) =>
-    JSON.parse(await transport("config_write_file", JSON.stringify(args), requestId)) as ConfigWriteResult,
-  customizableModsCacheCurrent: async (args, requestId) =>
-    JSON.parse(await transport("customizable_mods_cache_current", JSON.stringify(args), requestId)) as CustomizableModsCacheCurrent[],
-  customizableModsInvalidate: async (args, requestId) =>
-    JSON.parse(await transport("customizable_mods_invalidate", JSON.stringify(args), requestId)) as number,
-  customizableModsScan: async (args, requestId) =>
-    JSON.parse(await transport("customizable_mods_scan", JSON.stringify(args), requestId)) as CustomizableModsMatch[],
-  dbCloneExecute: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_execute", JSON.stringify(args), requestId)) as DbCloneExecuteResult,
-  dbCloneIndirectRefs: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_indirect_refs", JSON.stringify(args), requestId)) as DbCloneTreeWireNode[],
-  dbCloneTree: async (args, requestId) =>
-    JSON.parse(await transport("db_clone_tree", JSON.stringify(args), requestId)) as DbCloneTreeWireNode[] | null,
-  defaultTableVersions: async (args, requestId) =>
-    JSON.parse(await transport("default_table_versions", JSON.stringify(args), requestId)) as DefaultTableVersionsResult | null,
-  devTicker: async (args, requestId) =>
-    JSON.parse(await transport("dev_ticker", JSON.stringify(args), requestId)) as DevTickerResult,
-  esfMap: async (args, requestId) =>
-    JSON.parse(await transport("esf_map", JSON.stringify(args), requestId)) as EsfMapResult,
-  esfMapBuild: async (args, requestId) =>
-    JSON.parse(await transport("esf_map_build", JSON.stringify(args), requestId)) as EsfMapBuildResult,
-  esfMapSlotTemplates: async (args, requestId) =>
-    JSON.parse(await transport("esf_map_slot_templates", JSON.stringify(args), requestId)) as EsfMapSlotTemplatesResult,
-  flowsCoveredNodeTypes: async (args, requestId) =>
-    JSON.parse(await transport("flows_covered_node_types", JSON.stringify(args), requestId)) as FlowsCoveredNodeTypes,
-  flowsExecuteGraph: async (args, requestId) =>
-    JSON.parse(await transport("flows_execute_graph", JSON.stringify(args), requestId)) as FlowsExecuteGraphResult,
-  flowsInspectOnnxPack: async (args, requestId) =>
-    JSON.parse(await transport("flows_inspect_onnx_pack", JSON.stringify(args), requestId)) as FlowsInspectOnnxPackResult,
-  flowsInvalidateLaunchCache: async (args, requestId) =>
-    JSON.parse(await transport("flows_invalidate_launch_cache", JSON.stringify(args), requestId)) as boolean,
-  flowsOnnxProbe: async (args, requestId) =>
-    JSON.parse(await transport("flows_onnx_probe", JSON.stringify(args), requestId)) as FlowsOnnxProbeResult,
-  flowsRunLaunch: async (args, requestId) =>
-    JSON.parse(await transport("flows_run_launch", JSON.stringify(args), requestId)) as FlowsRunLaunchResult,
-  gameLogFindLatestScript: async (args, requestId) =>
-    JSON.parse(await transport("game_log_find_latest_script", JSON.stringify(args), requestId)) as GameLogFindLatestResult,
-  gameLogIsFileName: async (args, requestId) =>
-    JSON.parse(await transport("game_log_is_file_name", JSON.stringify(args), requestId)) as GameLogFileNameResult,
-  gameLogList: async (args, requestId) =>
-    JSON.parse(await transport("game_log_list", JSON.stringify(args), requestId)) as GameLogInfo[],
-  githubWh3PatchHistory: async (args, requestId) =>
-    JSON.parse(await transport("github_wh3_patch_history", JSON.stringify(args), requestId)) as GithubWh3PatchRecord[],
-  globalSearch: async (args, requestId) =>
-    JSON.parse(await transport("global_search", JSON.stringify(args), requestId)) as SearchResponse,
-  launchEncodeOverwriteRows: async (args, requestId) =>
-    JSON.parse(await transport("launch_encode_overwrite_rows", JSON.stringify(args), requestId)) as EncodeOverwriteRowsResult,
-  launchFindGameProcesses: async (args, requestId) =>
-    JSON.parse(await transport("launch_find_game_processes", JSON.stringify(args), requestId)) as GameProcessIds,
-  launchIsWindowsProcessRunning: async (args, requestId) =>
-    JSON.parse(await transport("launch_is_windows_process_running", JSON.stringify(args), requestId)) as WindowsProcessRunning,
-  launchOverwriteOutput: async (args, requestId) =>
-    JSON.parse(await transport("launch_overwrite_output", JSON.stringify(args), requestId)) as null,
-  launchOverwritePreflight: async (args, requestId) =>
-    JSON.parse(await transport("launch_overwrite_preflight", JSON.stringify(args), requestId)) as string | null,
-  launchParseProcessOutput: async (args, requestId) =>
-    JSON.parse(await transport("launch_parse_process_output", JSON.stringify(args), requestId)) as ParsedProcessOutput,
-  launchStageModdingPacks: async (args, requestId) =>
-    JSON.parse(await transport("launch_stage_modding_packs", JSON.stringify(args), requestId)) as StageModdingPacksResult,
-  launchStartProcess: async (args, requestId) =>
-    JSON.parse(await transport("launch_start_process", JSON.stringify(args), requestId)) as StartProcessResult,
-  launchTerminateGameProcess: async (args, requestId) =>
-    JSON.parse(await transport("launch_terminate_game_process", JSON.stringify(args), requestId)) as TerminateResult,
-  launchWriteCopyPack: async (args, requestId) =>
-    JSON.parse(await transport("launch_write_copy_pack", JSON.stringify(args), requestId)) as WriteCopyPackResult,
-  launchWriteModList: async (args, requestId) =>
-    JSON.parse(await transport("launch_write_mod_list", JSON.stringify(args), requestId)) as WriteModListResult,
-  launchWriteOptionPack: async (args, requestId) =>
-    JSON.parse(await transport("launch_write_option_pack", JSON.stringify(args), requestId)) as WriteOptionPackResult,
-  launchWriteSteamAppid: async (args, requestId) =>
-    JSON.parse(await transport("launch_write_steam_appid", JSON.stringify(args), requestId)) as WriteSteamAppIdResult,
-  launchWriteStructuredModList: async (args, requestId) =>
-    JSON.parse(await transport("launch_write_structured_mod_list", JSON.stringify(args), requestId)) as WriteModListResult,
-  legacyWorkshopMaterialize: async (args, requestId) =>
-    JSON.parse(await transport("legacy_workshop_materialize", JSON.stringify(args), requestId)) as LegacyWorkshopMaterializeResult,
-  mixerStartposTrim: async (args, requestId) =>
-    JSON.parse(await transport("mixer_startpos_trim", JSON.stringify(args), requestId)) as MixerStartposTrimResult,
-  modFilesCopy: async (args, requestId) =>
-    JSON.parse(await transport("mod_files_copy", JSON.stringify(args), requestId)) as ModFileActionResult,
-  modFilesCopyMany: async (args, requestId) =>
-    JSON.parse(await transport("mod_files_copy_many", JSON.stringify(args), requestId)) as ModFileCopyManyResult,
-  modFilesCreateDirectory: async (args, requestId) =>
-    JSON.parse(await transport("mod_files_create_directory", JSON.stringify(args), requestId)) as ModFileActionResult,
-  modFilesFreeBytes: async (args, requestId) =>
-    JSON.parse(await transport("mod_files_free_bytes", JSON.stringify(args), requestId)) as ModFileFreeBytesResult,
-  modFilesHardLink: async (args, requestId) =>
-    JSON.parse(await transport("mod_files_hard_link", JSON.stringify(args), requestId)) as ModFileActionResult,
-  modFilesRemoveDataEntry: async (args, requestId) =>
-    JSON.parse(await transport("mod_files_remove_data_entry", JSON.stringify(args), requestId)) as ModFilesResult,
-  modFilesRemoveFile: async (args, requestId) =>
-    JSON.parse(await transport("mod_files_remove_file", JSON.stringify(args), requestId)) as ModFileActionResult,
-  modFilesRemoveHelperFolder: async (args, requestId) =>
-    JSON.parse(await transport("mod_files_remove_helper_folder", JSON.stringify(args), requestId)) as ModFilesResult,
-  modFilesRemoveUploadFolder: async (args, requestId) =>
-    JSON.parse(await transport("mod_files_remove_upload_folder", JSON.stringify(args), requestId)) as ModFilesResult,
-  modFilesRemoveUserPack: async (args, requestId) =>
-    JSON.parse(await transport("mod_files_remove_user_pack", JSON.stringify(args), requestId)) as ModFilesResult,
-  modFilesRemoveWorkshopFolder: async (args, requestId) =>
-    JSON.parse(await transport("mod_files_remove_workshop_folder", JSON.stringify(args), requestId)) as ModFilesResult,
-  modFilesReplace: async (args, requestId) =>
-    JSON.parse(await transport("mod_files_replace", JSON.stringify(args), requestId)) as ModFileActionResult,
-  modFilesStatKinds: async (args, requestId) =>
-    JSON.parse(await transport("mod_files_stat_kinds", JSON.stringify(args), requestId)) as ModFileStatKindsResult,
-  modFilesSymlink: async (args, requestId) =>
-    JSON.parse(await transport("mod_files_symlink", JSON.stringify(args), requestId)) as ModFileActionResult,
-  modScan: async (args, requestId) =>
-    JSON.parse(await transport("mod_scan", JSON.stringify(args), requestId)) as ModScanResult,
-  moddingFolderPacksCreate: async (args, requestId) =>
-    JSON.parse(await transport("modding_folder_packs_create", JSON.stringify(args), requestId)) as ModdingFolderPacksResult,
-  nativePatchesDecodeEntry: async (args, requestId) =>
-    JSON.parse(await transport("native_patches_decode_entry", JSON.stringify(args), requestId)) as NativePatchesDecodeEntryResult,
-  nativePatchesDiscard: async (args, requestId) =>
-    JSON.parse(await transport("native_patches_discard", JSON.stringify(args), requestId)) as NativePatchesDiscardResult,
-  nativePatchesInspectPlan: async (args, requestId) =>
-    JSON.parse(await transport("native_patches_inspect_plan", JSON.stringify(args), requestId)) as NativePatchesInspectPlanResult,
-  nativePatchesLaunch: async (args, requestId) =>
-    JSON.parse(await transport("native_patches_launch", JSON.stringify(args), requestId)) as NativePatchesLaunchResult,
-  nativePatchesListFlowTemplates: async (args, requestId) =>
-    JSON.parse(await transport("native_patches_list_flow_templates", JSON.stringify(args), requestId)) as NativePatchTemplatesResult,
-  nativePatchesPrepare: async (args, requestId) =>
-    JSON.parse(await transport("native_patches_prepare", JSON.stringify(args), requestId)) as NativePatchesPrepareResult,
-  nativePatchesProtocolRun: async (args, requestId) =>
-    JSON.parse(await transport("native_patches_protocol_run", JSON.stringify(args), requestId)) as NativePatchesProtocolRunResult,
-  nativeStatus: async (args, requestId) =>
-    JSON.parse(await transport("native_status", JSON.stringify(args), requestId)) as NativeStatus,
-  packBulkRename: async (args, requestId) =>
-    JSON.parse(await transport("pack_bulk_rename", JSON.stringify(args), requestId)) as PackBulkRenameResult,
-  packClose: async (args, requestId) =>
-    JSON.parse(await transport("pack_close", JSON.stringify(args), requestId)) as PackClosed,
-  packCompressionAnalyze: async (args, requestId) =>
-    JSON.parse(await transport("pack_compression_analyze", JSON.stringify(args), requestId)) as AnalysisResult,
-  packCompressionCompress: async (args, requestId) =>
-    JSON.parse(await transport("pack_compression_compress", JSON.stringify(args), requestId)) as CompressResult,
-  packCreateEmpty: async (args, requestId) =>
-    JSON.parse(await transport("pack_create_empty", JSON.stringify(args), requestId)) as PackCreateEmptyResult,
-  packDiscard: async (args, requestId) =>
-    JSON.parse(await transport("pack_discard", JSON.stringify(args), requestId)) as StagedPackState,
-  packFilesList: async (args, requestId) =>
-    JSON.parse(await transport("pack_files_list", JSON.stringify(args), requestId)) as string[],
-  packHeadersInvalidate: async (args, requestId) =>
-    JSON.parse(await transport("pack_headers_invalidate", JSON.stringify(args), requestId)) as number,
-  packHeadersScan: async (args, requestId) =>
-    JSON.parse(await transport("pack_headers_scan", JSON.stringify(args), requestId)) as PackHeadersScanResult,
-  packImportPlan: async (args, requestId) =>
-    JSON.parse(await transport("pack_import_plan", JSON.stringify(args), requestId)) as PackImportPlan,
-  packInvalidate: async (args, requestId) =>
-    JSON.parse(await transport("pack_invalidate", JSON.stringify(args), requestId)) as PackClosed,
-  packOpen: async (args, requestId) =>
-    JSON.parse(await transport("pack_open", JSON.stringify(args), requestId)) as PackOpenResult,
-  packReadFile: async (args, requestId) =>
-    JSON.parse(await transport("pack_read_file", JSON.stringify(args), requestId)) as PackReadFileResult,
-  packRowsForSave: async (args, requestId) =>
-    JSON.parse(await transport("pack_rows_for_save", JSON.stringify(args), requestId)) as PackRowsForSave,
-  packSave: async (args, requestId) =>
-    JSON.parse(await transport("pack_save", JSON.stringify(args), requestId)) as PackSaveResult,
-  packSearch: async (args, requestId) =>
-    JSON.parse(await transport("pack_search", JSON.stringify(args), requestId)) as string[],
-  packSignatureStat: async (args, requestId) =>
-    JSON.parse(await transport("pack_signature_stat", JSON.stringify(args), requestId)) as PackSignatureStat[],
-  packStage: async (args, requestId) =>
-    JSON.parse(await transport("pack_stage", JSON.stringify(args), requestId)) as StagedPackState,
-  packStagedView: async (args, requestId) =>
-    JSON.parse(await transport("pack_staged_view", JSON.stringify(args), requestId)) as PackViewJson,
-  packStaging: async (args, requestId) =>
-    JSON.parse(await transport("pack_staging", JSON.stringify(args), requestId)) as StagedPackState,
-  packView: async (args, requestId) =>
-    JSON.parse(await transport("pack_view", JSON.stringify(args), requestId)) as PackViewJson,
-  packWriteCommittedFlow: async (args, requestId) =>
-    JSON.parse(await transport("pack_write_committed_flow", JSON.stringify(args), requestId)) as PackWriteCommittedFlowResult,
-  packWriteGenerated: async (args, requestId) =>
-    JSON.parse(await transport("pack_write_generated", JSON.stringify(args), requestId)) as PackCreateEmptyResult,
-  rpfmTsvConvert: async (args, requestId) =>
-    JSON.parse(await transport("rpfm_tsv_convert", JSON.stringify(args), requestId)) as RpfmTsvConvertResult,
-  rpfmTsvMetadata: async (args, requestId) =>
-    JSON.parse(await transport("rpfm_tsv_metadata", JSON.stringify(args), requestId)) as RpfmTsvMetadataResult,
-  schemaDbVersions: async (args, requestId) =>
-    JSON.parse(await transport("schema_db_versions", JSON.stringify(args), requestId)) as SchemaDbVersionsResult,
-  shellOpen: async (args, requestId) =>
-    JSON.parse(await transport("shell_open", JSON.stringify(args), requestId)) as ShellOpenResult,
-  skillsBuild: async (args, requestId) =>
-    JSON.parse(await transport("skills_build", JSON.stringify(args), requestId)) as SkillsBuildResult,
-  skillsEditorData: async (args, requestId) =>
-    JSON.parse(await transport("skills_editor_data", JSON.stringify(args), requestId)) as SkillsEditorData,
-  skillsQuery: async (args, requestId) =>
-    JSON.parse(await transport("skills_query", JSON.stringify(args), requestId)) as SkillsQueryResult,
-  skillsStageSet: async (args, requestId) =>
-    JSON.parse(await transport("skills_stage_set", JSON.stringify(args), requestId)) as SkillsStageSetResult,
-  skillsTree: async (args, requestId) =>
-    JSON.parse(await transport("skills_tree", JSON.stringify(args), requestId)) as SkillsTree,
-  steamCollectionLookup: async (args, requestId) =>
-    JSON.parse(await transport("steam_collection_lookup", JSON.stringify(args), requestId)) as SteamCollectionLookupResult,
-  steamDownloadWaitAdd: async (args, requestId) =>
-    JSON.parse(await transport("steam_download_wait_add", JSON.stringify(args), requestId)) as SteamDownloadWaitAddResult,
-  steamDownloadWaitStart: async (args, requestId) =>
-    JSON.parse(await transport("steam_download_wait_start", JSON.stringify(args), requestId)) as SteamDownloadWaitStartResult,
-  steamFindAppLocation: async (args, requestId) =>
-    JSON.parse(await transport("steam_find_app_location", JSON.stringify(args), requestId)) as SteamAppLocationResult | null,
-  steamInstallCandidates: async (args, requestId) =>
-    JSON.parse(await transport("steam_install_candidates", JSON.stringify(args), requestId)) as string[],
-  steamInstallPath: async (args, requestId) =>
-    JSON.parse(await transport("steam_install_path", JSON.stringify(args), requestId)) as SteamPathResult,
-  steamLastUpdated: async (args, requestId) =>
-    JSON.parse(await transport("steam_last_updated", JSON.stringify(args), requestId)) as string,
-  steamLegacyPackName: async (args, requestId) =>
-    JSON.parse(await transport("steam_legacy_pack_name", JSON.stringify(args), requestId)) as SteamLegacyPackNameResult,
-  steamLibraryFolders: async (args, requestId) =>
-    JSON.parse(await transport("steam_library_folders", JSON.stringify(args), requestId)) as string[],
-  steamManifestExists: async (args, requestId) =>
-    JSON.parse(await transport("steam_manifest_exists", JSON.stringify(args), requestId)) as boolean,
-  steamParseLibraryFolders: async (args, requestId) =>
-    JSON.parse(await transport("steam_parse_library_folders", JSON.stringify(args), requestId)) as string[],
-  steamWorkerRun: async (args, requestId) =>
-    JSON.parse(await transport("steam_worker_run", JSON.stringify(args), requestId)) as SteamWorkerExit,
-  steamWorkshopReadSubscriptions: async (args, requestId) =>
-    JSON.parse(await transport("steam_workshop_read_subscriptions", JSON.stringify(args), requestId)) as SteamWorkshopSubscriptionsResult,
-  tableSchemas: async (args, requestId) =>
-    JSON.parse(await transport("table_schemas", JSON.stringify(args), requestId)) as TableSchemasResult,
-  techBuild: async (args, requestId) =>
-    JSON.parse(await transport("tech_build", JSON.stringify(args), requestId)) as TechBuildResult,
-  techCatalog: async (args, requestId) =>
-    JSON.parse(await transport("tech_catalog", JSON.stringify(args), requestId)) as TechCatalog,
-  techNodeSets: async (args, requestId) =>
-    JSON.parse(await transport("tech_node_sets", JSON.stringify(args), requestId)) as SetRow[],
-  techQuery: async (args, requestId) =>
-    JSON.parse(await transport("tech_query", JSON.stringify(args), requestId)) as TechQueryResult,
-  techTree: async (args, requestId) =>
-    JSON.parse(await transport("tech_tree", JSON.stringify(args), requestId)) as TechTree | null,
-  unitPainterFactionMaskBindings: async (args, requestId) =>
-    JSON.parse(await transport("unit_painter_faction_mask_bindings", JSON.stringify(args), requestId)) as UnitPainterFactionMaskBindingsResult,
-  unitViewerAssetsResolve: async (args, requestId) =>
-    JSON.parse(await transport("unit_viewer_assets_resolve", JSON.stringify(args), requestId)) as UnitViewerAssetsResolveResult,
-  unitViewerBinClips: async (args, requestId) =>
-    JSON.parse(await transport("unit_viewer_bin_clips", JSON.stringify(args), requestId)) as UnitViewerBinClipsResult,
-  unitViewerBuild: async (args, requestId) =>
-    JSON.parse(await transport("unit_viewer_build", JSON.stringify(args), requestId)) as UnitViewerBuildResult,
-  unitViewerCatalog: async (args, requestId) =>
-    JSON.parse(await transport("unit_viewer_catalog", JSON.stringify(args), requestId)) as UnitViewerCatalog,
-  unitViewerDetails: async (args, requestId) =>
-    JSON.parse(await transport("unit_viewer_details", JSON.stringify(args), requestId)) as UnitViewerDetails | null,
-  unitViewerHelperSessionOpen: async (args, requestId) =>
-    JSON.parse(await transport("unit_viewer_helper_session_open", JSON.stringify(args), requestId)) as UnitViewerHelperSessionOpenResult,
-  unitViewerParts: async (args, requestId) =>
-    JSON.parse(await transport("unit_viewer_parts", JSON.stringify(args), requestId)) as UnitViewerParts,
-  unitViewerSkeletonAnim: async (args, requestId) =>
-    JSON.parse(await transport("unit_viewer_skeleton_anim", JSON.stringify(args), requestId)) as UnitViewerSkeletonAnimResult,
-  unitViewerVmdCatalog: async (args, requestId) =>
-    JSON.parse(await transport("unit_viewer_vmd_catalog", JSON.stringify(args), requestId)) as UnitViewerVmdCatalogResult,
-  vanillaCacheClose: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_cache_close", JSON.stringify(args), requestId)) as VanillaCacheCloseResult,
-  vanillaCachesDiscardCorrupt: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_caches_discard_corrupt", JSON.stringify(args), requestId)) as VanillaCachesDiscardCorruptResult,
-  vanillaDbCacheColumn: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_db_cache_column", JSON.stringify(args), requestId)) as VanillaDbCacheColumn | null,
-  vanillaDbCacheEnsure: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_db_cache_ensure", JSON.stringify(args), requestId)) as VanillaDbCacheEnsureResult,
-  vanillaDbCacheOpen: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_db_cache_open", JSON.stringify(args), requestId)) as VanillaDbCacheOpenResult,
-  vanillaDbCacheTableMeta: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_db_cache_table_meta", JSON.stringify(args), requestId)) as VanillaDbCacheTableInfo | null,
-  vanillaDbCacheTablePaths: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_db_cache_table_paths", JSON.stringify(args), requestId)) as VanillaDbCacheTablePaths,
-  vanillaDbCacheTypedRows: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_db_cache_typed_rows", JSON.stringify(args), requestId)) as VanillaDbCacheTypedRows | null,
-  vanillaLocCacheEnsure: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_loc_cache_ensure", JSON.stringify(args), requestId)) as VanillaLocCacheEnsureResult,
-  vanillaLocCacheEntries: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_loc_cache_entries", JSON.stringify(args), requestId)) as VanillaLocCacheEntries,
-  vanillaLocCacheGet: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_loc_cache_get", JSON.stringify(args), requestId)) as VanillaLocCacheValues,
-  vanillaLocCacheOpen: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_loc_cache_open", JSON.stringify(args), requestId)) as VanillaLocCacheOpenResult,
-  vanillaPackFilesCacheEnsure: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_files_cache_ensure", JSON.stringify(args), requestId)) as VanillaPackFilesCacheEnsureResult,
-  vanillaPackFilesCacheInspect: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_files_cache_inspect", JSON.stringify(args), requestId)) as VanillaPackFilesCacheInspect,
-  vanillaPackFilesCacheOpen: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_files_cache_open", JSON.stringify(args), requestId)) as VanillaPackFilesCacheOpenResult,
-  vanillaPackFilesCachePack: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_files_cache_pack", JSON.stringify(args), requestId)) as VanillaPackFilesCacheRecord,
-  vanillaPackFilesCacheValidate: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_files_cache_validate", JSON.stringify(args), requestId)) as VanillaPackFilesCacheValidation,
-  vanillaPackIndexEnsure: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_index_ensure", JSON.stringify(args), requestId)) as VanillaPackIndexEnsureResult,
-  vanillaPackIndexFilesMatching: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_index_files_matching", JSON.stringify(args), requestId)) as VanillaPackIndexFiles,
-  vanillaPackIndexFilesUnderPrefix: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_index_files_under_prefix", JSON.stringify(args), requestId)) as VanillaPackIndexFiles,
-  vanillaPackIndexFind: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_index_find", JSON.stringify(args), requestId)) as VanillaPackIndexFound,
-  vanillaPackIndexOpen: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_index_open", JSON.stringify(args), requestId)) as VanillaPackIndexOpenResult,
-  vanillaPackIndexPacksUnderPrefix: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_index_packs_under_prefix", JSON.stringify(args), requestId)) as VanillaPackIndexPacks,
-  vanillaPackIndexSearch: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_index_search", JSON.stringify(args), requestId)) as VanillaPackIndexSearchResult,
-  vanillaPackIndexSelectPackPathsToSearch: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_index_select_pack_paths_to_search", JSON.stringify(args), requestId)) as VanillaPackIndexSelected,
-  vanillaPackIndexSelectPacksHoldingFiles: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_index_select_packs_holding_files", JSON.stringify(args), requestId)) as VanillaPackIndexSelected,
-  vanillaPackIndexSelectPacksHoldingTables: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_index_select_packs_holding_tables", JSON.stringify(args), requestId)) as VanillaPackIndexSelected,
-  vanillaPackIndexTreeChildren: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_index_tree_children", JSON.stringify(args), requestId)) as VanillaPackIndexTreePage,
-  vanillaPackIndexTreeChildrenAll: async (args, requestId) =>
-    JSON.parse(await transport("vanilla_pack_index_tree_children_all", JSON.stringify(args), requestId)) as VanillaPackIndexTreeChildren,
-  visualsExtract: async (args, requestId) =>
-    JSON.parse(await transport("visuals_extract", JSON.stringify(args), requestId)) as VisualsExtractResult,
-  visualsReadVmd: async (args, requestId) =>
-    JSON.parse(await transport("visuals_read_vmd", JSON.stringify(args), requestId)) as VisualsReadVmdResult,
-  visualsReset: async (args, requestId) =>
-    JSON.parse(await transport("visuals_reset", JSON.stringify(args), requestId)) as VisualsResetResult,
-  visualsResolve: async (args, requestId) =>
-    JSON.parse(await transport("visuals_resolve", JSON.stringify(args), requestId)) as VisualsResolveResult,
-  visualsSearch: async (args, requestId) =>
-    JSON.parse(await transport("visuals_search", JSON.stringify(args), requestId)) as VisualsSearchResult,
-  visualsSessionDiagnostics: async (args, requestId) =>
-    JSON.parse(await transport("visuals_session_diagnostics", JSON.stringify(args), requestId)) as VisualsSessionDiagnosticsResult,
-  visualsSessionOpen: async (args, requestId) =>
-    JSON.parse(await transport("visuals_session_open", JSON.stringify(args), requestId)) as VisualsSessionOpenResult,
-  visualsUnits: async (args, requestId) =>
-    JSON.parse(await transport("visuals_units", JSON.stringify(args), requestId)) as VisualsUnitsResult,
-  visualsVmdCatalog: async (args, requestId) =>
-    JSON.parse(await transport("visuals_vmd_catalog", JSON.stringify(args), requestId)) as VisualsVmdCatalogResult,
-  watchStart: async (args, requestId) =>
-    JSON.parse(await transport("watch_start", JSON.stringify(args), requestId)) as WatchStartResult,
-  workshopOptimizerBackgroundCancel: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_background_cancel", JSON.stringify(args), requestId)) as null,
-  workshopOptimizerBackgroundContext: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_background_context", JSON.stringify(args), requestId)) as null,
-  workshopOptimizerBackgroundDisable: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_background_disable", JSON.stringify(args), requestId)) as null,
-  workshopOptimizerBackgroundGameRunning: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_background_game_running", JSON.stringify(args), requestId)) as null,
-  workshopOptimizerBackgroundLaunchActive: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_background_launch_active", JSON.stringify(args), requestId)) as null,
-  workshopOptimizerBackgroundMarkStale: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_background_mark_stale", JSON.stringify(args), requestId)) as null,
-  workshopOptimizerBackgroundRunNow: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_background_run_now", JSON.stringify(args), requestId)) as RunResult,
-  workshopOptimizerBackgroundStagingActive: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_background_staging_active", JSON.stringify(args), requestId)) as null,
-  workshopOptimizerBackgroundStagingCompleted: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_background_staging_completed", JSON.stringify(args), requestId)) as null,
-  workshopOptimizerBackgroundStatus: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_background_status", JSON.stringify(args), requestId)) as StatusResult,
-  workshopOptimizerBackgroundStop: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_background_stop", JSON.stringify(args), requestId)) as null,
-  workshopOptimizerBackgroundUpdate: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_background_update", JSON.stringify(args), requestId)) as null,
-  workshopOptimizerCacheClear: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_cache_clear", JSON.stringify(args), requestId)) as boolean,
-  workshopOptimizerCacheEvict: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_cache_evict", JSON.stringify(args), requestId)) as WorkshopOptimizerEvictResult,
-  workshopOptimizerCacheHousekeep: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_cache_housekeep", JSON.stringify(args), requestId)) as WorkshopOptimizerHousekeepResult,
-  workshopOptimizerCacheInfo: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_cache_info", JSON.stringify(args), requestId)) as WorkshopOptimizerCacheInfo,
-  workshopOptimizerCacheRemoveLegacy: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_cache_remove_legacy", JSON.stringify(args), requestId)) as boolean,
-  workshopOptimizerCacheUnpinAll: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_cache_unpin_all", JSON.stringify(args), requestId)) as null,
-  workshopOptimizerClose: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_close", JSON.stringify(args), requestId)) as WorkshopOptimizerCloseResult,
-  workshopOptimizerGameIdentity: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_game_identity", JSON.stringify(args), requestId)) as string,
-  workshopOptimizerInspect: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_inspect", JSON.stringify(args), requestId)) as boolean[],
-  workshopOptimizerLaunchReport: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_launch_report", JSON.stringify(args), requestId)) as LaunchReportResult,
-  workshopOptimizerOpen: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_open", JSON.stringify(args), requestId)) as WorkshopOptimizerOpenResult,
-  workshopOptimizerPlan: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_plan", JSON.stringify(args), requestId)) as WorkshopOptimizerPlanResult,
-  workshopOptimizerPrepare: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_prepare", JSON.stringify(args), requestId)) as WorkshopOptimizerSnapshot,
-  workshopOptimizerProduce: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_produce", JSON.stringify(args), requestId)) as WorkshopOptimizerProduceEnvelope,
-  workshopOptimizerReset: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_reset", JSON.stringify(args), requestId)) as null,
-  workshopOptimizerRestore: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_restore", JSON.stringify(args), requestId)) as WorkshopOptimizerRestoreResult,
-  workshopOptimizerRunReportLoad: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_run_report_load", JSON.stringify(args), requestId)) as string | null,
-  workshopOptimizerSelectCustomFolders: async (args, requestId) =>
-    JSON.parse(await transport("workshop_optimizer_select_custom_folders", JSON.stringify(args), requestId)) as SelectionResult,
-  workshopStagingCleanupRoot: async (args, requestId) =>
-    JSON.parse(await transport("workshop_staging_cleanup_root", JSON.stringify(args), requestId)) as boolean,
-  workshopStagingFolderInfo: async (args, requestId) =>
-    JSON.parse(await transport("workshop_staging_folder_info", JSON.stringify(args), requestId)) as FolderInfo,
-  workshopStagingStage: async (args, requestId) =>
-    JSON.parse(await transport("workshop_staging_stage", JSON.stringify(args), requestId)) as StageReply,
-  workshopVisualCheckCancel: async (args, requestId) =>
-    JSON.parse(await transport("workshop_visual_check_cancel", JSON.stringify(args), requestId)) as null,
-  workshopVisualCheckRun: async (args, requestId) =>
-    JSON.parse(await transport("workshop_visual_check_run", JSON.stringify(args), requestId)) as WorkshopVisualCheckResult,
-  workshopVisualCheckSetFailure: async (args, requestId) =>
-    JSON.parse(await transport("workshop_visual_check_set_failure", JSON.stringify(args), requestId)) as null,
-  workshopVisualCheckStart: async (args, requestId) =>
-    JSON.parse(await transport("workshop_visual_check_start", JSON.stringify(args), requestId)) as WorkshopVisualCheckStartResult,
-  workshopVisualCheckState: async (args, requestId) =>
-    JSON.parse(await transport("workshop_visual_check_state", JSON.stringify(args), requestId)) as WorkshopVisualCheckStateResult,
-});
-
-export interface BufferCommands {
-  appAssetServe(args: AppAssetServeArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<AppAssetServeResult>>;
-  appIconsRegister(args: AppIconsRegisterArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<AppIconGeneration>>;
-  assetHostPainterExport(args: AssetHostPainterRequest, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<PainterResult>>;
-  assetHostPainterOpen(args: AssetHostPainterOpenArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<PainterOpenResult>>;
-  unitViewerAsset(args: UnitViewerAssetArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<UnitViewerAssetResult>>;
-  visualsDdsPreview(args: VisualsDdsPreviewArgs, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<VisualsDdsPreviewResult>>;
-}
-
-export const createBufferCommands = (transport: BufferCommandTransport): BufferCommands => ({
-  appAssetServe: async (args, buffers, requestId) => {
-    const reply = await transport("app_asset_serve", JSON.stringify(args), buffers ?? [], requestId);
-    return { result: JSON.parse(reply.json) as AppAssetServeResult, buffers: reply.buffers };
-  },
-  appIconsRegister: async (args, buffers, requestId) => {
-    const reply = await transport("app_icons_register", JSON.stringify(args), buffers ?? [], requestId);
-    return { result: JSON.parse(reply.json) as AppIconGeneration, buffers: reply.buffers };
-  },
-  assetHostPainterExport: async (args, buffers, requestId) => {
-    const reply = await transport("asset_host_painter_export", JSON.stringify(args), buffers ?? [], requestId);
-    return { result: JSON.parse(reply.json) as PainterResult, buffers: reply.buffers };
-  },
-  assetHostPainterOpen: async (args, buffers, requestId) => {
-    const reply = await transport("asset_host_painter_open", JSON.stringify(args), buffers ?? [], requestId);
-    return { result: JSON.parse(reply.json) as PainterOpenResult, buffers: reply.buffers };
-  },
-  unitViewerAsset: async (args, buffers, requestId) => {
-    const reply = await transport("unit_viewer_asset", JSON.stringify(args), buffers ?? [], requestId);
-    return { result: JSON.parse(reply.json) as UnitViewerAssetResult, buffers: reply.buffers };
-  },
-  visualsDdsPreview: async (args, buffers, requestId) => {
-    const reply = await transport("visuals_dds_preview", JSON.stringify(args), buffers ?? [], requestId);
-    return { result: JSON.parse(reply.json) as VisualsDdsPreviewResult, buffers: reply.buffers };
-  },
-});
-
-export const EVENT_NAMES = [
-  "asset_host_decision_cancelled",
-  "asset_host_decision_request",
-  "asset_host_line",
-  "asset_host_painter_save_path_request",
-  "asset_host_pid",
-  "asset_host_reset",
-  "asset_host_started",
-  "compat_progress",
-  "db_clone_progress",
-  "dev_tick",
-  "flows_launch_progress",
-  "global_search_progress",
-  "global_search_results",
-  "mixer_startpos_progress",
-  "native_patches_attempt",
-  "native_patches_skipped",
-  "pack_compression_progress",
-  "steam_download_wait_update",
-  "steam_worker_message",
-  "steam_worker_protocol_error",
-  "vanilla_db_cache_build_progress",
-  "vanilla_pack_files_cache_progress",
-  "vanilla_pack_index_build_progress",
-  "visual_asset_check_state",
-  "watch_error",
-  "watch_events",
-  "watch_ready",
-  "workshop_optimizer_background_status",
-  "workshop_optimizer_log",
-  "workshop_optimizer_progress",
-  "workshop_optimizer_run_report",
-  "workshop_staging_copy_progress",
-  "workshop_staging_progress",
-  "workshop_visual_check_progress",
-] as const;
-
-export interface BackendEvents {
-  asset_host_decision_cancelled: AssetHostDecisionCancelled;
-  asset_host_decision_request: AssetHostDecisionRequest;
-  asset_host_line: AssetHostLine;
-  asset_host_painter_save_path_request: AssetHostPainterSavePathRequest;
-  asset_host_pid: AssetHostPid;
-  asset_host_reset: AssetHostReset;
-  asset_host_started: AssetHostStarted;
-  compat_progress: CompatProgress;
-  db_clone_progress: DbCloneProgress;
-  dev_tick: DevTick;
-  flows_launch_progress: FlowsLaunchProgress;
-  global_search_progress: GlobalSearchProgressEvent;
-  global_search_results: GlobalSearchResultsEvent;
-  mixer_startpos_progress: MixerStartposProgress;
-  native_patches_attempt: NativePatchesAttempt;
-  native_patches_skipped: NativePatchesSkipped;
-  pack_compression_progress: PackCompressionProgress;
-  steam_download_wait_update: SteamDownloadWaitUpdate;
-  steam_worker_message: SteamWorkerMessage;
-  steam_worker_protocol_error: SteamWorkerProtocolError;
-  vanilla_db_cache_build_progress: VanillaDbCacheBuildProgress;
-  vanilla_pack_files_cache_progress: VanillaPackFilesCacheProgress;
-  vanilla_pack_index_build_progress: VanillaPackIndexBuildProgress;
-  visual_asset_check_state: WorkshopVisualCheckStateEvent;
-  watch_error: WatchError;
-  watch_events: WatchEvents;
-  watch_ready: WatchReady;
-  workshop_optimizer_background_status: BackgroundStatus;
-  workshop_optimizer_log: OptimizerLog;
-  workshop_optimizer_progress: WorkshopOptimizerProgress;
-  workshop_optimizer_run_report: RunReportEvent;
-  workshop_staging_copy_progress: WorkshopStagingCopyProgress;
-  workshop_staging_progress: WorkshopStagingProgressEvent;
-  workshop_visual_check_progress: WorkshopVisualCheckProgress;
-}

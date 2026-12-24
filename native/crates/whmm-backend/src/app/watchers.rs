@@ -27,7 +27,6 @@ use tokio::sync::watch as tokio_watch;
 use tokio::task::JoinHandle;
 use whmm_core::json::{Json, JsonObject};
 
-use super::games;
 use super::scan::{is_workshop, pack_path_key, text};
 use super::state::{AppState, Inner};
 use crate::backend::CancelToken;
@@ -591,7 +590,7 @@ impl AppState {
             })
     }
 
-    async fn handle_watcher_event(self: &Arc<Self>, set: &Arc<WatcherSet>, event: SetEvent) {
+    async fn handle_watcher_event(self: &Arc<Self>, _set: &Arc<WatcherSet>, event: SetEvent) {
         let scope = self.capture_scope();
         let path = event.path.as_str();
         match (event.watched, event.kind) {
@@ -623,26 +622,8 @@ impl AppState {
                     self.pack_changed_on_disk(path, false, &scope).await;
                 }
             }
-            (Watched::Downloads, Kind::Add) => {
-                log::info!("NEW DOWNLOADS ADD {path}");
-                let steam_id = games::game(&set.game)
-                    .map_or("", |info| info.steam_id)
-                    .to_owned();
-                let state = self.clone();
-                let game = set.game.clone();
-                tokio::spawn(async move {
-                    let payload = json!({ "game": game, "args": [steam_id, "justRun"] });
-                    state
-                        .hooks
-                        .run_result(
-                            &state.sink,
-                            "steamWorker",
-                            payload,
-                            Duration::from_secs(120),
-                        )
-                        .await;
-                });
-            }
+            // Only logged: the Workshop copy in the content folder is what lists the mod.
+            (Watched::Downloads, Kind::Add) => log::info!("NEW DOWNLOADS ADD {path}"),
             (Watched::Downloads, Kind::Unlink) => log::info!("NEW DOWNLOADS UNLINK {path}"),
             (Watched::Downloads, Kind::Change) => {}
             (Watched::Data, Kind::Add) => {
@@ -796,8 +777,6 @@ impl AppState {
             );
         }
         if is_workshop(&mod_) {
-            let payload = json!({ "game": scope.game, "workshopId": text(mod_.get("workshopId")) });
-            self.hooks.run(&self.sink, "packAdded", payload).await;
             self.workshop_pack_added(&scope.game, &text(mod_.get("workshopId")));
         }
     }
@@ -844,12 +823,8 @@ impl AppState {
         scope: &Scope,
     ) {
         self.packs.invalidate(path);
-        // The pack's customizable entry, its cache record and its analysis go in both shells (TypeScript's hook below
-        // still drops its own caches).
+        // The pack's customizable entry, its cache record and its analysis go too.
         self.forget_pack(path).await;
-        self.hooks
-            .run(&self.sink, "packInvalidate", json!({ "path": path }))
-            .await;
         if !self.scope_is_valid(scope) {
             return;
         }
@@ -889,12 +864,6 @@ impl AppState {
                 }
             }
         }
-        if !self.scope_is_valid(scope) {
-            return;
-        }
-        self.hooks
-            .run(&self.sink, "packRemoved", json!({ "path": path }))
-            .await;
     }
 
     /// The disk reports events for packs that did not change (e.g. a read updating the last-access time on Windows).
@@ -951,31 +920,16 @@ impl AppState {
         {
             self.packs.invalidate(alias);
             self.forget_pack(alias).await;
-            self.hooks
-                .run(&self.sink, "packInvalidate", json!({ "path": alias }))
-                .await;
             if !self.scope_is_valid(scope) {
                 return;
             }
         }
-        self.hooks
-            .run(&self.sink, "packChanged", json!({ "path": path }))
-            .await;
         self.pack_deleted(path, false, scope).await;
         if !self.scope_is_valid(scope) {
             return;
         }
-        // Electron resolves physical aliases and applies its own write suppression. Tauri has no main-process hook, so
-        // send the equivalent stale event directly, except when this exact file identity came from our writer.
-        let hooks_enabled = self.hooks.is_enabled();
-        self.hooks
-            .run(
-                &self.sink,
-                "packChangedViewer",
-                json!({ "game": scope.game, "path": path }),
-            )
-            .await;
-        if !hooks_enabled && !self.take_matching_programmatic_pack_write(path) {
+        // The viewer is told the pack is stale, except when this exact file identity came from our writer.
+        if !self.take_matching_programmatic_pack_write(path) {
             let viewer_paths = if viewer_aliases.is_empty() {
                 vec![path]
             } else {

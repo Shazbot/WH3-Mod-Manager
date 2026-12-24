@@ -24,6 +24,5 @@ pub(crate) fn js_trim(text: &str) -> &str {
 pub(crate) fn commands() -> Vec<crate::registry::Command> {
     let mut commands = optimizer::commands();
     commands.extend(background::commands());
-    commands.extend(visual_check::commands());
     commands
 }

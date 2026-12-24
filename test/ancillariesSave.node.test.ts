@@ -1,17 +1,8 @@
-import * as zlib from "zlib";
 import { describe, expect, it, vi } from "vitest";
-
-/** The app's zstd is a native Electron prebuild; node's own reads the same frames. */
-vi.mock("../src/native/zstd", () => ({
-  compress: async (buffer: Buffer, level: number) => zlib.zstdCompressSync(buffer, { params: { 0: level } }),
-  decompress: async (buffer: Buffer) => zlib.zstdDecompressSync(buffer),
-}));
-vi.mock("electron-is-dev", () => ({ default: false }));
 
 import { buildAncillariesFileName, buildPackedFilesFromNewRows } from "../src/ancillariesData/save";
 import { ancillariesEditReducer, emptyAncillariesEditState, LOC_TABLE } from "../src/ancillariesData/edits";
-import { LocVersion, type DBField, type DBVersion } from "../src/packFileTypes";
-import { chunkSchemaIntoRows, serializePackFileDataToBuffer } from "../src/packFileSerializer";
+import { LocVersion, type AmendedSchemaField, type DBField, type DBVersion } from "../src/packFileTypes";
 
 const field = (name: string, field_type: DBField["field_type"], defaultValue = "", isKey = false): DBField => ({
   name,
@@ -59,11 +50,14 @@ const stateWith = (rows: Array<{ table: string; values: Record<string, string> }
     rows: rows.map((row) => ({ ...row, origin: "manual" as const })),
   });
 
-/** Serialize as the app does, then parse back with the app's own reader. */
-const roundTrip = (packedFile: ReturnType<typeof buildPackedFilesFromNewRows>["files"][number], version: DBVersion) => {
-  const buffer = serializePackFileDataToBuffer(packedFile);
-  expect(buffer.length).toBeGreaterThan(0);
-  return chunkSchemaIntoRows(packedFile.schemaFields ?? [], version);
+/** The built file's cells in rows of the version's column count. The bytes are covered by the Rust pack tests. */
+const rowsOf = (packedFile: ReturnType<typeof buildPackedFilesFromNewRows>["files"][number], version: DBVersion) => {
+  const cells = (packedFile.schemaFields ?? []) as AmendedSchemaField[];
+  const columnCount = version.fields.length;
+  expect(cells.length % columnCount).toBe(0);
+  return Array.from({ length: cells.length / columnCount }, (_, row) =>
+    cells.slice(row * columnCount, (row + 1) * columnCount),
+  );
 };
 
 const schemas = {
@@ -109,7 +103,7 @@ describe("buildPackedFilesFromNewRows", () => {
     expect(skippedTables).toEqual(["ancillaries_tables"]);
   });
 
-  it("round-trips every field type through the app's serializer", () => {
+  it("gives every field type its cell value", () => {
     const state = stateWith([
       {
         table: "ancillaries_tables",
@@ -126,7 +120,7 @@ describe("buildPackedFilesFromNewRows", () => {
     ]);
     const { files } = buildPackedFilesFromNewRows({ state, tableSchemas: schemas, fileName: "f" });
 
-    const rows = roundTrip(files[0], ancillariesSchema);
+    const rows = rowsOf(files[0], ancillariesSchema);
     expect(rows).toHaveLength(1);
     const byName = Object.fromEntries(rows[0].map((cell) => [cell.name, cell.resolvedKeyValue]));
     expect(byName).toEqual({
@@ -155,7 +149,7 @@ describe("buildPackedFilesFromNewRows", () => {
     ]);
     const { files } = buildPackedFilesFromNewRows({ state, tableSchemas: schemas, fileName: "f" });
 
-    const rows = roundTrip(files[0], effectsSchema);
+    const rows = rowsOf(files[0], effectsSchema);
     const byName = Object.fromEntries(rows[0].map((cell) => [cell.name, cell.resolvedKeyValue]));
     expect(byName).toEqual({
       ancillary: "my_anc_1",
@@ -170,7 +164,7 @@ describe("buildPackedFilesFromNewRows", () => {
     const { files } = buildPackedFilesFromNewRows({ state, tableSchemas: schemas, fileName: "f" });
 
     const byName = Object.fromEntries(
-      roundTrip(files[0], ancillariesSchema)[0].map((c) => [c.name, c.resolvedKeyValue]),
+      rowsOf(files[0], ancillariesSchema)[0].map((c) => [c.name, c.resolvedKeyValue]),
     );
     expect(byName.uniqueness_score).toBe("0");
     expect(byName.transferrable).toBe("1");
@@ -184,7 +178,7 @@ describe("buildPackedFilesFromNewRows", () => {
     expect(files).toHaveLength(1);
     expect(files[0].name).toBe("text\\db\\!!!me_ancillaries.loc");
 
-    const byName = Object.fromEntries(roundTrip(files[0], LocVersion)[0].map((c) => [c.name, c.resolvedKeyValue]));
+    const byName = Object.fromEntries(rowsOf(files[0], LocVersion)[0].map((c) => [c.name, c.resolvedKeyValue]));
     expect(byName).toEqual({ key: "ancillaries_onscreen_name_my_anc_1", text: "My Ancillary", tooltip: "0" });
   });
 
@@ -196,7 +190,7 @@ describe("buildPackedFilesFromNewRows", () => {
     ]);
     const { files } = buildPackedFilesFromNewRows({ state, tableSchemas: schemas, fileName: "f" });
 
-    expect(roundTrip(files[0], ancillariesSchema).map((row) => row[0].resolvedKeyValue)).toEqual(["anc_a", "anc_b"]);
+    expect(rowsOf(files[0], ancillariesSchema).map((row) => row[0].resolvedKeyValue)).toEqual(["anc_a", "anc_b"]);
   });
 
   it("keeps two rows that share a key but differ in a written column", () => {
@@ -206,7 +200,7 @@ describe("buildPackedFilesFromNewRows", () => {
     ]);
     const { files } = buildPackedFilesFromNewRows({ state, tableSchemas: schemas, fileName: "f" });
 
-    expect(roundTrip(files[0], ancillariesSchema)).toHaveLength(2);
+    expect(rowsOf(files[0], ancillariesSchema)).toHaveLength(2);
   });
 
   it("skips a row already present in the destination pack", () => {
@@ -234,8 +228,8 @@ describe("buildPackedFilesFromNewRows", () => {
       },
     });
 
-    expect(roundTrip(files[0], ancillariesSchema).map((row) => row[0].resolvedKeyValue)).toEqual(["anc_a", "anc_b"]);
-    expect(roundTrip(files[0], ancillariesSchema).map((row) => row[4].resolvedKeyValue)).toEqual(["6", "0"]);
+    expect(rowsOf(files[0], ancillariesSchema).map((row) => row[0].resolvedKeyValue)).toEqual(["anc_a", "anc_b"]);
+    expect(rowsOf(files[0], ancillariesSchema).map((row) => row[4].resolvedKeyValue)).toEqual(["6", "0"]);
   });
 
   it("drops a loc row that repeats both key and text", () => {
@@ -246,7 +240,7 @@ describe("buildPackedFilesFromNewRows", () => {
     ]);
     const { files } = buildPackedFilesFromNewRows({ state, tableSchemas: {}, fileName: "f" });
 
-    expect(roundTrip(files[0], LocVersion).map((row) => row[1].resolvedKeyValue)).toEqual(["A", "Renamed"]);
+    expect(rowsOf(files[0], LocVersion).map((row) => row[1].resolvedKeyValue)).toEqual(["A", "Renamed"]);
   });
 
   it("writes one row per new row, in order", () => {
@@ -255,7 +249,7 @@ describe("buildPackedFilesFromNewRows", () => {
       { table: "ancillaries_tables", values: { key: "anc_b" } },
     ]);
     const { files } = buildPackedFilesFromNewRows({ state, tableSchemas: schemas, fileName: "f" });
-    const rows = roundTrip(files[0], ancillariesSchema);
+    const rows = rowsOf(files[0], ancillariesSchema);
     expect(rows.map((row) => row[0].resolvedKeyValue)).toEqual(["anc_a", "anc_b"]);
   });
 });

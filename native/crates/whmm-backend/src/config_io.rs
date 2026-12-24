@@ -1,30 +1,15 @@
-//! Config file I/O (C4): raw reads and safe writes of the config text and the backup copies. TypeScript keeps the
-//! JSON parse, migration, payloads, the write queue, retries and the read classification (`src/config/appConfigIo.ts`).
+//! Config file I/O (C4): raw reads and safe writes of the config text and the backup copies.
 //! Paths are UTF-16 units like the Steam commands so odd Windows paths survive.
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(test)]
+use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::backend::CommandContext;
-use crate::collect_commands;
-use crate::error::CommandError;
+#[cfg(test)]
 use crate::game_paths::path_from_units;
-use crate::registry::Command;
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ConfigPathArgs {
-    pub path_units: Vec<u16>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct ConfigWriteArgs {
-    pub path_units: Vec<u16>,
-    pub text: String,
-}
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -98,6 +83,7 @@ pub(crate) fn read_config_file(path: &Path) -> ConfigReadResult {
     }
 }
 
+#[cfg(test)]
 fn write_config_file(path: &Path, text: &str) -> ConfigWriteResult {
     match whmm_core::fs_safe::write_file_safely(path, text.as_bytes()) {
         Ok(()) => ConfigWriteResult::Ok,
@@ -105,51 +91,9 @@ fn write_config_file(path: &Path, text: &str) -> ConfigWriteResult {
     }
 }
 
-fn unreadable_path() -> String {
-    "The path is not valid on this platform".to_owned()
-}
-
-/// Reads the config text. Never throws for a file problem; the result carries it.
-#[specta::specta]
-pub async fn config_read_file(ctx: CommandContext, args: ConfigPathArgs) -> Result<ConfigReadResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || match path_from_units(&args.path_units) {
-            Some(path) => read_config_file(&path),
-            None => ConfigReadResult::Unreadable { code: None, message: unreadable_path() },
-        })
-        .await
-}
-
-/// Safe write: unique temp beside the target, fsync, rename over the target.
-#[specta::specta]
-pub async fn config_write_file(ctx: CommandContext, args: ConfigWriteArgs) -> Result<ConfigWriteResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || match path_from_units(&args.path_units) {
-            Some(path) => write_config_file(&path, &args.text),
-            None => ConfigWriteResult::Error { code: None, message: unreadable_path() },
-        })
-        .await
-}
-
+#[cfg(test)]
 fn copy_paths(args: &ConfigCopyArgs) -> Option<(PathBuf, PathBuf)> {
     Some((path_from_units(&args.source_units)?, path_from_units(&args.destination_units)?))
-}
-
-/// Copies `source` to `destination` unless it exists (`false`). A failure is a `CommandError` whose code is the OS code.
-#[specta::specta]
-pub async fn config_copy_if_absent(ctx: CommandContext, args: ConfigCopyArgs) -> Result<bool, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            let (source, destination) =
-                copy_paths(&args).ok_or_else(|| CommandError::new("INVALID_PATH", unreadable_path()))?;
-            whmm_core::fs_safe::copy_if_absent(&source, &destination)
-                .map_err(|error| CommandError::new(error_code(&error).unwrap_or_else(|| "IO".to_owned()), error.to_string()))
-        })
-        .await?
-}
-
-pub fn commands() -> Vec<Command> {
-    collect_commands![config_read_file, config_write_file, config_copy_if_absent]
 }
 
 #[cfg(test)]

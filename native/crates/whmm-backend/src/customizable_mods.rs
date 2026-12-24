@@ -9,10 +9,7 @@ use whmm_core::fs_safe::write_file_safely;
 use whmm_core::js::node_mtime_ms;
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES};
 
-use crate::backend::CommandContext;
-use crate::collect_commands;
 use crate::error::CommandError;
-use crate::registry::Command;
 
 const CACHE_FILE: &str = "customizable-mods-cache.json";
 const CANONICAL_TABLES: [&str; 4] = [
@@ -328,38 +325,6 @@ pub(crate) fn invalidate(args: CustomizableModsCacheCurrentArgs) -> Result<u32, 
         cache.dirty = false;
     }
     Ok(removed)
-}
-
-#[specta::specta]
-pub async fn customizable_mods_scan(
-    ctx: CommandContext,
-    args: CustomizableModsScanArgs,
-) -> Result<Vec<CustomizableModsMatch>, CommandError> {
-    ctx.backend().spawn_cpu(move || scan(args)).await?
-}
-
-#[specta::specta]
-pub async fn customizable_mods_cache_current(
-    ctx: CommandContext,
-    args: CustomizableModsCacheCurrentArgs,
-) -> Result<Vec<CustomizableModsCacheCurrent>, CommandError> {
-    ctx.backend().spawn_cpu(move || cache_current(args)).await?
-}
-
-#[specta::specta]
-pub async fn customizable_mods_invalidate(
-    ctx: CommandContext,
-    args: CustomizableModsCacheCurrentArgs,
-) -> Result<u32, CommandError> {
-    ctx.backend().spawn_cpu(move || invalidate(args)).await?
-}
-
-pub fn commands() -> Vec<Command> {
-    collect_commands![
-        customizable_mods_scan,
-        customizable_mods_cache_current,
-        customizable_mods_invalidate
-    ]
 }
 
 #[cfg(test)]

@@ -1,38 +1,26 @@
-//! TypeScript bindings: `src/backend/bindings.ts` is generated from the command registry and the event list, and a
-//! test fails when the checked-in file differs. Regenerate with
+//! TypeScript types: `src/backend/bindings.ts` is generated from the types of the command registry and the event
+//! list (the renderer imports some of them), and a test fails when the checked-in file differs. Regenerate with
 //! `WHMM_UPDATE_BINDINGS=1 cargo test -p whmm-backend bindings` (from `native/`).
-use specta::{Format, Types};
-use specta_typescript::{primitives, Typescript};
+use specta::Types;
+use specta_typescript::Typescript;
 
 use crate::commands::all_commands;
 use crate::error::CommandError;
 use crate::events::all_events;
-
-fn camel(name: &str) -> String {
-    let mut out = String::new();
-    let mut upper = false;
-    for ch in name.chars() {
-        if ch == '_' {
-            upper = true;
-        } else if upper {
-            out.extend(ch.to_uppercase());
-            upper = false;
-        } else {
-            out.push(ch);
-        }
-    }
-    out
-}
 
 /// The full text of `src/backend/bindings.ts`.
 pub fn generate_bindings() -> Result<String, String> {
     let mut types = Types::default().register::<CommandError>();
     let mut commands = all_commands();
     commands.sort_by_key(|c| c.name);
-    let signatures: Vec<_> = commands.iter().map(|c| (c.takes_buffers(), c.signature(&mut types))).collect();
+    for command in &commands {
+        command.signature(&mut types);
+    }
     let mut events = all_events();
     events.sort_by_key(|e| e.name);
-    let event_types: Vec<_> = events.iter().map(|e| ((e.define)(&mut types), e.name)).collect();
+    for event in &events {
+        (event.define)(&mut types);
+    }
 
     let exporter = Typescript::default().header("/* eslint-disable */");
     let format = specta_serde::Format;
@@ -51,72 +39,6 @@ pub fn generate_bindings() -> Result<String, String> {
             None => out.push_str(line.trim_end()),
         }
     }
-    out.push('\n');
-
-    let mapped = format.map_types(&types).map_err(|e| e.to_string())?;
-    let render = |dt: &specta::datatype::DataType| -> Result<String, String> {
-        let dt = format.map_type(&mapped, dt).map_err(|e| e.to_string())?;
-        primitives::reference(&exporter, &mapped, &dt).map_err(|e| e.to_string())
-    };
-
-    out.push_str(
-        "export type CommandTransport = (name: string, argsJson: string, requestId?: string) => Promise<string>;\n\n",
-    );
-    out.push_str(
-        "/** What a buffer command resolves with: the result and the buffers it returned (V8-allocated copies). */\n\
-         export interface BufferCommandResult<T> {\n  result: T;\n  buffers: Uint8Array[];\n}\n\
-         /** The napi `commandWithBuffers`: `buffers` are what the args refer to as `{ \"$buffer\": i }`. */\n\
-         export type BufferCommandTransport = (\n  name: string,\n  argsJson: string,\n  buffers: Uint8Array[],\n  requestId?: string,\n) => Promise<{ json: string; buffers: Uint8Array[] }>;\n\n",
-    );
-    out.push_str("export const COMMAND_NAMES = [\n");
-    for (_, s) in &signatures {
-        out.push_str(&format!("  \"{}\",\n", s.name));
-    }
-    out.push_str("] as const;\n\n/** The commands that take and return buffers: call them through `commandWithBuffers` only. */\nexport const BUFFER_COMMAND_NAMES = [\n");
-    for (buffers, s) in &signatures {
-        if *buffers {
-            out.push_str(&format!("  \"{}\",\n", s.name));
-        }
-    }
-    out.push_str("] as const;\n\nexport interface Commands {\n");
-    let mut impls = String::new();
-    let mut buffer_methods = String::new();
-    let mut buffer_impls = String::new();
-    for (buffers, s) in &signatures {
-        let (args, result) = (render(&s.args)?, render(&s.result)?);
-        if *buffers {
-            let method = camel(s.name);
-            buffer_methods.push_str(&format!(
-                "  {method}(args: {args}, buffers?: Uint8Array[], requestId?: string): Promise<BufferCommandResult<{result}>>;\n"
-            ));
-            buffer_impls.push_str(&format!(
-                "  {method}: async (args, buffers, requestId) => {{\n    const reply = await transport(\"{}\", JSON.stringify(args), buffers ?? [], requestId);\n    return {{ result: JSON.parse(reply.json) as {result}, buffers: reply.buffers }};\n  }},\n",
-                s.name
-            ));
-            continue;
-        }
-        let method = camel(s.name);
-        out.push_str(&format!("  {method}(args: {args}, requestId?: string): Promise<{result}>;\n"));
-        impls.push_str(&format!(
-            "  {method}: async (args, requestId) =>\n    JSON.parse(await transport(\"{}\", JSON.stringify(args), requestId)) as {result},\n",
-            s.name
-        ));
-    }
-    out.push_str("}\n\n");
-    out.push_str(&format!("export const createCommands = (transport: CommandTransport): Commands => ({{\n{impls}}});\n\n"));
-    out.push_str(&format!(
-        "export interface BufferCommands {{\n{buffer_methods}}}\n\nexport const createBufferCommands = (transport: BufferCommandTransport): BufferCommands => ({{\n{buffer_impls}}});\n\n"
-    ));
-
-    out.push_str("export const EVENT_NAMES = [\n");
-    for (_, name) in &event_types {
-        out.push_str(&format!("  \"{name}\",\n"));
-    }
-    out.push_str("] as const;\n\nexport interface BackendEvents {\n");
-    for (dt, name) in &event_types {
-        out.push_str(&format!("  {name}: {};\n", render(dt)?));
-    }
-    out.push_str("}\n");
     Ok(out)
 }
 
@@ -147,7 +69,7 @@ mod tests {
     #[test]
     fn bindings_mention_pilot_items() {
         let text = generate_bindings().unwrap();
-        for needle in ["nativeStatus", "devTicker", "dev_tick", "rayonThreads", "intervalMs", "CommandError"] {
+        for needle in ["CommandError", "ModArg", "DbCloneTreeWireNode", "SteamCollectionLookupResult"] {
             assert!(text.contains(needle), "missing {needle}");
         }
     }

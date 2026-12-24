@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! `load_order_rules.rs` against `test/launch-baseline/load-order-sort-golden.json`, which
 //! `test/launch-baseline/load-order-sort-cases.cjs` generates from the TypeScript (`resolveLoadOrderRules` and
 //! `sortByNameAndLoadOrder`): 265 cases with cycles, contradictions, missing and disabled packs, pins and

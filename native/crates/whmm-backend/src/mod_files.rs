@@ -21,12 +21,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use crate::backend::CommandContext;
-use crate::collect_commands;
 use crate::config_io::error_code;
-use crate::error::CommandError;
 use crate::game_paths::path_from_units;
-use crate::registry::Command;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -544,6 +540,7 @@ pub(crate) fn remove_workshop_folder(args: &RemoveWorkshopFolderArgs) -> io::Res
     Ok(ModFilesResult::Removed)
 }
 
+#[cfg(test)]
 /// A fixed helper folder (or a link of that name) main built itself. A missing entry and a plain file are left alone.
 pub(crate) fn remove_helper_folder(args: &RemoveFolderArgs) -> io::Result<ModFilesResult> {
     remove_helper_folder_protecting(args, None)
@@ -583,6 +580,7 @@ pub(crate) fn remove_helper_folder_protecting(
     Ok(ModFilesResult::Removed)
 }
 
+#[cfg(test)]
 /// The `updateMod` reset of `<folder>\whmm_uploads_<digits>`: only that exact name (or a link of that name).
 pub(crate) fn remove_upload_folder(args: &RemoveFolderArgs) -> io::Result<ModFilesResult> {
     remove_upload_folder_protecting(args, None)
@@ -598,60 +596,6 @@ pub(crate) fn remove_upload_folder_protecting(
         return refused("only a whmm_uploads_<id> folder can be reset");
     }
     remove_helper_folder_protecting(args, roots)
-}
-
-fn io_error(error: io::Error) -> CommandError {
-    let code = if error.kind() == io::ErrorKind::InvalidInput {
-        "INVALID_PATH".to_owned()
-    } else {
-        error_code(&error).unwrap_or_else(|| "IO".to_owned())
-    };
-    CommandError::new(code, error.to_string())
-}
-
-/// Delete Mod: a `*.pack` file or link directly in data or data\modding.
-#[specta::specta]
-pub async fn mod_files_remove_user_pack(
-    ctx: CommandContext,
-    args: RemoveUserPackArgs,
-) -> Result<ModFilesResult, CommandError> {
-    ctx.backend().spawn_cpu(move || remove_user_pack(&args).map_err(io_error)).await?
-}
-
-/// Clean data / Clean symbolic links.
-#[specta::specta]
-pub async fn mod_files_remove_data_entry(
-    ctx: CommandContext,
-    args: RemoveDataEntryArgs,
-) -> Result<ModFilesResult, CommandError> {
-    ctx.backend().spawn_cpu(move || remove_data_entry(&args).map_err(io_error)).await?
-}
-
-/// Unsubscribe / force resubscribe: only `<content>\<numeric id>`.
-#[specta::specta]
-pub async fn mod_files_remove_workshop_folder(
-    ctx: CommandContext,
-    args: RemoveWorkshopFolderArgs,
-) -> Result<ModFilesResult, CommandError> {
-    ctx.backend().spawn_cpu(move || remove_workshop_folder(&args).map_err(io_error)).await?
-}
-
-/// `<game>\whmm_overwrites` and the like.
-#[specta::specta]
-pub async fn mod_files_remove_helper_folder(
-    ctx: CommandContext,
-    args: RemoveFolderArgs,
-) -> Result<ModFilesResult, CommandError> {
-    ctx.backend().spawn_cpu(move || remove_helper_folder(&args).map_err(io_error)).await?
-}
-
-/// The `updateMod` upload-folder reset.
-#[specta::specta]
-pub async fn mod_files_remove_upload_folder(
-    ctx: CommandContext,
-    args: RemoveFolderArgs,
-) -> Result<ModFilesResult, CommandError> {
-    ctx.backend().spawn_cpu(move || remove_upload_folder(&args).map_err(io_error)).await?
 }
 
 /// Result of [`remove_data_link_pointing_at`]; mirrors `removeDataLinkPointingAt`'s `DeleteOutcome`, plus the failure
@@ -698,16 +642,6 @@ pub fn remove_data_link_pointing_at(data_folder: &[u16], deleted_pack: &[u16]) -
         Ok(()) => DataLinkOutcome::Removed,
         Err(error) => failed(error),
     }
-}
-
-pub fn commands() -> Vec<Command> {
-    collect_commands![
-        mod_files_remove_user_pack,
-        mod_files_remove_data_entry,
-        mod_files_remove_workshop_folder,
-        mod_files_remove_helper_folder,
-        mod_files_remove_upload_folder
-    ]
 }
 
 #[cfg(test)]

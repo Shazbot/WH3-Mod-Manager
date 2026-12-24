@@ -102,12 +102,6 @@ pub struct WorkshopOptimizerCacheInfo {
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub struct WorkshopOptimizerInspectArgs {
-    pub paths_units: Vec<Vec<u16>>,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
 pub struct WorkshopOptimizerGameIdentityArgs {
     pub data_folder_units: Vec<u16>,
     pub pack_names: Vec<String>,
@@ -771,7 +765,6 @@ pub async fn workshop_optimizer_open(
     Ok(WorkshopOptimizerOpenResult { ok: true })
 }
 
-#[specta::specta]
 pub async fn workshop_optimizer_prepare(
     ctx: CommandContext,
     args: WorkshopOptimizerPrepareArgs,
@@ -1282,7 +1275,6 @@ fn key_for_plan(
     }
 }
 
-#[specta::specta]
 pub async fn workshop_optimizer_plan(
     ctx: CommandContext,
     args: WorkshopOptimizerPlanArgs,
@@ -1462,7 +1454,6 @@ fn restored(
     })
 }
 
-#[specta::specta]
 pub async fn workshop_optimizer_restore(
     _ctx: CommandContext,
     args: WorkshopOptimizerPlanIdArgs,
@@ -1714,7 +1705,6 @@ fn iso_from_millis(millis: i64) -> String {
     )
 }
 
-#[specta::specta]
 pub async fn workshop_optimizer_produce(
     ctx: CommandContext,
     args: WorkshopOptimizerProduceArgs,
@@ -2226,7 +2216,6 @@ pub async fn workshop_optimizer_close(
     })
 }
 
-#[specta::specta]
 pub async fn workshop_optimizer_reset(
     ctx: CommandContext,
     _args: WorkshopOptimizerResetArgs,
@@ -2289,46 +2278,6 @@ pub async fn workshop_optimizer_cache_clear(
     Ok(true)
 }
 
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct WorkshopOptimizerHousekeepResult {
-    pub removed: std::collections::BTreeMap<String, WorkshopOptimizerRemovedCount>,
-    pub skipped: f64,
-}
-
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct WorkshopOptimizerRemovedCount {
-    pub count: f64,
-    pub bytes: f64,
-}
-
-#[specta::specta]
-pub async fn workshop_optimizer_cache_housekeep(
-    _ctx: CommandContext,
-    args: WorkshopOptimizerCacheArgs,
-) -> Result<WorkshopOptimizerHousekeepResult, CommandError> {
-    use super::cache::HousekeepingReason as Reason;
-    let result = cache_for(&args)?.housekeep_default();
-    let removed = Reason::ALL
-        .iter()
-        .map(|reason| {
-            let value = result.removed(*reason);
-            (
-                reason.label().to_string(),
-                WorkshopOptimizerRemovedCount {
-                    count: value.count,
-                    bytes: value.bytes,
-                },
-            )
-        })
-        .collect();
-    Ok(WorkshopOptimizerHousekeepResult {
-        removed,
-        skipped: result.skipped,
-    })
-}
-
 #[specta::specta]
 pub async fn workshop_optimizer_cache_unpin_all(
     _ctx: CommandContext,
@@ -2369,23 +2318,6 @@ pub async fn workshop_optimizer_cache_remove_legacy(
         .map_err(|error| CommandError::internal(error.to_string()))
 }
 
-#[specta::specta]
-pub async fn workshop_optimizer_inspect(
-    _ctx: CommandContext,
-    args: WorkshopOptimizerInspectArgs,
-) -> Result<Vec<bool>, CommandError> {
-    let paths = args
-        .paths_units
-        .iter()
-        .map(|units| path_from_units(units))
-        .collect::<Result<Vec<_>, _>>()?;
-    Ok(paths
-        .iter()
-        .map(|path| super::inspect::pack_has_optimizable_visuals(path))
-        .collect())
-}
-
-#[specta::specta]
 pub async fn workshop_optimizer_game_identity(
     _ctx: CommandContext,
     args: WorkshopOptimizerGameIdentityArgs,
@@ -2402,20 +2334,12 @@ pub async fn workshop_optimizer_game_identity(
 pub(crate) fn commands() -> Vec<Command> {
     collect_commands![
         workshop_optimizer_open,
-        workshop_optimizer_prepare,
-        workshop_optimizer_plan,
-        workshop_optimizer_restore,
-        workshop_optimizer_produce,
         workshop_optimizer_close,
-        workshop_optimizer_reset,
         workshop_optimizer_cache_info,
         workshop_optimizer_cache_clear,
-        workshop_optimizer_cache_housekeep,
         workshop_optimizer_cache_unpin_all,
         workshop_optimizer_cache_evict,
         workshop_optimizer_cache_remove_legacy,
-        workshop_optimizer_inspect,
-        workshop_optimizer_game_identity
     ]
 }
 

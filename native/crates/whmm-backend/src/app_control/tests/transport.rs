@@ -47,7 +47,6 @@ fn booted(root: &TempRoot, tag: &str, events: &Capture) -> Backend {
             exe_dir: String::new(),
             start_args: Vec::new(),
             os_locale: Some("en-US".to_owned()),
-            external_hooks: false,
             schema_dir: String::new(),
             asset_url_base: String::new(),
             resources_dir: String::new(),

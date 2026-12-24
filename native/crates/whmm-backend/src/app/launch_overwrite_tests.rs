@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! The data overwrite packs of the launch (`prepare_overwrite_packs`, `create_overwrite_pack`): the guarantees of the
 //! TypeScript `launchOverwrites`, `launchOverwriteHeaders`, `overwriteWriteErrors`, `overwriteMissingTables`,
 //! `overwriteLocTargets` and `overwritePackGoldens` tests, on the code a launch runs. All inputs are synthetic.

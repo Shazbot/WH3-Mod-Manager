@@ -8,8 +8,6 @@ on:
     paths:
       - "native/**"
       - "src/platform/**"
-      - "src/native/**"
-      - "scripts/*native*"
       - "scripts/*steam-worker*"
       - "scripts/verify-steam-worker.cjs"
       - "test/fixtures/steamWorker/**"
@@ -24,8 +22,6 @@ on:
     paths:
       - "native/**"
       - "src/platform/**"
-      - "src/native/**"
-      - "scripts/*native*"
       - "scripts/*steam-worker*"
       - "scripts/verify-steam-worker.cjs"
       - "test/fixtures/steamWorker/**"
@@ -84,8 +80,6 @@ jobs:
         if: runner.os == 'Windows'
         run: yarn build:steam-worker
 
-      - run: yarn build:native
-
       - name: cargo test
         working-directory: native
         run: cargo test --workspace
@@ -94,19 +88,11 @@ jobs:
         working-directory: native
         run: cargo test -p whmm-steam --features test-fake
 
-      - run: node scripts/verify-native.cjs
-
-      # Suites that need no game data. Fidelity tests skip without WHMM_FIDELITY, which is not set here.
-      - name: vitest (native suites)
+      # Suites that need no game data.
+      - name: vitest (Tauri suites)
         run: >
           node node_modules/vitest/vitest.mjs run --config vitest.config.mjs --configLoader bundle
-          test/native/nativeSmoke.node.test.ts
           test/esfCampaignSaveNative.node.test.ts
-          test/esfNative.node.test.ts
-          test/mixerStartpos.node.test.ts
-          test/packCore/dbCodec.native.node.test.ts
-          test/compressionAnalysis/nativeCompressPack.node.test.ts
-          test/modCompat/nativeXmlCheck.node.test.ts
           test/packageTauri.node.test.ts
           test/tauriApi.node.test.ts
           test/tauriAssetHost.node.test.ts

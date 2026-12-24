@@ -103,16 +103,6 @@ pub enum ExtraModListLine {
     Mod { name_units: Vec<u16> },
 }
 
-#[derive(Debug, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct WriteStructuredModListArgs {
-    pub game_path_units: Vec<u16>,
-    pub game: String,
-    pub working_directory_lines: Vec<Vec<u16>>,
-    pub mod_names: Vec<Vec<u16>>,
-    pub extras: Vec<ExtraModListLine>,
-}
-
 pub(crate) fn build_structured_mod_list(
     working_directory_lines: Vec<Vec<u16>>,
     mod_names: Vec<Vec<u16>>,
@@ -145,19 +135,6 @@ pub(crate) fn build_structured_mod_list(
         }
     }
     text
-}
-
-/// Builds and writes the launch mod list, preserving all UTF-16 code units.
-#[specta::specta]
-pub async fn launch_write_structured_mod_list(
-    ctx: CommandContext,
-    args: WriteStructuredModListArgs,
-) -> Result<WriteModListResult, CommandError> {
-    ctx.backend().spawn_cpu(move || {
-        let path = path_from_units(&args.game_path_units).ok_or_else(invalid_path)?;
-        let text = build_structured_mod_list(args.working_directory_lines, args.mod_names, args.extras);
-        write_mod_list(&path, &text, &args.game).map_err(|error| io_error(&error))
-    }).await?
 }
 
 #[derive(Debug, Deserialize, specta::Type)]
@@ -219,48 +196,6 @@ pub(crate) fn stage_modding_packs(args: StageModdingPacksArgs) -> Result<StageMo
         set_copy_times(&target, accessed, modified).map_err(io)?;
     }
     Ok(StageModdingPacksResult::Staged)
-}
-
-/// Copies the enabled modding-folder packs in launch order, stopping at the first newer target or I/O error.
-#[specta::specta]
-pub async fn launch_stage_modding_packs(
-    ctx: CommandContext,
-    args: StageModdingPacksArgs,
-) -> Result<StageModdingPacksResult, CommandError> {
-    ctx.backend().spawn_cpu(move || stage_modding_packs(args)).await?
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct WriteSteamAppIdArgs {
-    /// The full path of `steam_appid.txt`.
-    pub path_units: Vec<u16>,
-    pub text: String,
-}
-
-/// A refused write is a result, not a rejection: TypeScript turns it into the warning it always showed.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(tag = "status", rename_all = "camelCase")]
-pub enum WriteSteamAppIdResult {
-    Ok,
-    Error { code: Option<String>, message: String },
-}
-
-/// Writes `steam_appid.txt` in place (utf8, no newline), like `fs.writeFileSync(path, id)`.
-#[specta::specta]
-pub async fn launch_write_steam_appid(
-    ctx: CommandContext,
-    args: WriteSteamAppIdArgs,
-) -> Result<WriteSteamAppIdResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || match path_from_units(&args.path_units) {
-            Some(path) => match fs::write(path, args.text.as_bytes()) {
-                Ok(()) => WriteSteamAppIdResult::Ok,
-                Err(error) => WriteSteamAppIdResult::Error { code: error_code(&error), message: error.to_string() },
-            },
-            None => WriteSteamAppIdResult::Error { code: None, message: "The path is not valid on this platform".to_owned() },
-        })
-        .await
 }
 
 // ---- process checks -------------------------------------------------------------------------------------------
@@ -449,63 +384,6 @@ pub(crate) fn terminate_game_process(process_name: &str, platform: &str) -> Resu
     run_tool(program, &args, DEFAULT_MAX_BUFFER).map(|_| ())
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct GameProcessArgs {
-    pub process_name: String,
-    /// Node's `process.platform`: `win32` runs `tasklist`/`taskkill`, `linux` runs `ps`/`pkill`.
-    pub platform: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct GameProcessIds {
-    /// JavaScript numbers; `[-1]` is the Windows "running" answer (no real pid is ever returned there).
-    pub pids: Vec<f64>,
-}
-
-/// `findGameProcessIds`. A failing tool is a rejection, as it is in Node.
-#[specta::specta]
-pub async fn launch_find_game_processes(ctx: CommandContext, args: GameProcessArgs) -> Result<GameProcessIds, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || find_game_processes(&args.process_name, &args.platform).map(|pids| GameProcessIds { pids }))
-        .await?
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct WindowsProcessArgs {
-    pub image_name: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct WindowsProcessRunning {
-    /// `None` when `tasklist` itself could not answer.
-    pub running: Option<bool>,
-}
-
-/// `isWindowsProcessRunning`.
-#[specta::specta]
-pub async fn launch_is_windows_process_running(
-    ctx: CommandContext,
-    args: WindowsProcessArgs,
-) -> Result<WindowsProcessRunning, CommandError> {
-    ctx.backend().spawn_cpu(move || WindowsProcessRunning { running: is_windows_process_running(&args.image_name) }).await
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct TerminateResult {}
-
-/// `terminateGameProcess`: `taskkill /f /t /im NAME` or `pkill -f NAME`; a tool that fails (nothing matched) rejects.
-#[specta::specta]
-pub async fn launch_terminate_game_process(ctx: CommandContext, args: GameProcessArgs) -> Result<TerminateResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || terminate_game_process(&args.process_name, &args.platform).map(|()| TerminateResult {}))
-        .await?
-}
-
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum ProcessOutputKind {
@@ -559,16 +437,6 @@ pub async fn launch_parse_process_output(
 /// for `windowsHide` when no stdio is inherited (all of it is `ignore` here).
 #[cfg(windows)]
 const DETACHED_LAUNCH_FLAGS: u32 = 0x0000_0008 | 0x0000_0200 | CREATE_NO_WINDOW;
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct StartProcessArgs {
-    pub command: String,
-    pub args: Vec<String>,
-    pub cwd_units: Vec<u16>,
-    /// `earlyExitMs` of `launchGame` (1500).
-    pub early_exit_ms: u32,
-}
 
 /// `Failed.spawn_failed` is true when the program could not be started at all (the only case that moves on to the next
 /// candidate); false when it started and exited with a non-zero code before `earlyExitMs`.
@@ -650,28 +518,10 @@ pub(crate) fn start_process(command: &str, args: &[String], cwd: &Path, early_ex
     StartProcessResult::Started
 }
 
-/// Starts one launch candidate. Never a rejection for a launch problem: the result says what happened.
-#[specta::specta]
-pub async fn launch_start_process(ctx: CommandContext, args: StartProcessArgs) -> Result<StartProcessResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || match path_from_units(&args.cwd_units) {
-            Some(cwd) => start_process(&args.command, &args.args, &cwd, args.early_exit_ms),
-            None => StartProcessResult::Failed { error: "The path is not valid on this platform".to_owned(), spawn_failed: true },
-        })
-        .await
-}
-
 pub fn commands() -> Vec<Command> {
     collect_commands![
         launch_write_mod_list,
-        launch_write_structured_mod_list,
-        launch_stage_modding_packs,
-        launch_write_steam_appid,
-        launch_find_game_processes,
-        launch_is_windows_process_running,
-        launch_terminate_game_process,
         launch_parse_process_output,
-        launch_start_process
     ]
 }
 

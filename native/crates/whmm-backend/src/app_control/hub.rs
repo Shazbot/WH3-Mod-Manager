@@ -214,6 +214,7 @@ impl Hub {
         })
     }
 
+    #[cfg(test)]
     pub fn launch_begin(&self, launch_id: u32) {
         lock(&self.inner).launch = Some(launch_id);
     }

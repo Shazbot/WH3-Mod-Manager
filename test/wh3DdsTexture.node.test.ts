@@ -1,6 +1,5 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { decodeBlockCompressedRgba } from "../src/esfMap/dds";
 import { Wh3DdsLoader } from "../src/visuals/Wh3DdsLoader";
 import {
   applyWh3TextureEncodingToFragmentShader,
@@ -214,37 +213,7 @@ describe("convertPackedNormalToStandardRgba", () => {
   });
 });
 
-describe("BC4/BC5 CPU decode", () => {
-  it("decodes a solid BC4 block and clips partial blocks", () => {
-    const block = new Uint8Array([200, 100, 0, 0, 0, 0, 0, 0]); // all indices 0 -> value0
-    const image = decodeBlockCompressedRgba("BC4", block, 3, 2);
-    expect(image.width).toBe(3);
-    expect(image.pixels).toHaveLength(3 * 2 * 4);
-    for (let pixel = 0; pixel < 6; pixel += 1) {
-      expect(Array.from(image.pixels.subarray(pixel * 4, pixel * 4 + 4))).toEqual([200, 0, 0, 255]);
-    }
-  });
-
-  it("uses the 6-value palette plus 0/255 when value0 <= value1", () => {
-    // 3-bit indices: pixel 0 -> 6 (the fixed 0), pixel 1 -> 7 (the fixed 255), the rest -> 0 (value0 = 50).
-    const block = new Uint8Array([50, 100, 6 | (7 << 3), 0, 0, 0, 0, 0]);
-    const image = decodeBlockCompressedRgba("BC4", block, 4, 4);
-    const value = (pixel: number) => image.pixels[pixel * 4];
-    expect([value(0), value(1), value(2), value(15)]).toEqual([0, 255, 50, 50]);
-  });
-
-  it("decodes BC5 into R and G with opaque alpha", () => {
-    const block = new Uint8Array([10, 0, 0, 0, 0, 0, 0, 0, 90, 0, 0, 0, 0, 0, 0, 0]);
-    const image = decodeBlockCompressedRgba("BC5", block, 4, 4);
-    expect(Array.from(image.pixels.subarray(0, 4))).toEqual([10, 90, 0, 255]);
-    expect(Array.from(image.pixels.subarray(60, 64))).toEqual([10, 90, 0, 255]);
-  });
-
-  it("rejects truncated data", () => {
-    expect(() => decodeBlockCompressedRgba("BC5", new Uint8Array(8), 4, 4)).toThrow(/Truncated/);
-    expect(() => decodeBlockCompressedRgba("BC4", new Uint8Array(8), 0, 4)).toThrow(/Invalid/);
-  });
-
+describe("BC1 CPU decode", () => {
   it("decodes BC1 base mips from a parsed DDS", () => {
     const dds = createDds({ fourCc: "DXT1", family: "BC1", width: 8, height: 8, mipCount: 2 });
     const parsed = parseWh3Dds(toArrayBuffer(dds));

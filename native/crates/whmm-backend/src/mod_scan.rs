@@ -13,10 +13,7 @@ use std::path::Path;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::backend::CommandContext;
-use crate::collect_commands;
 use crate::error::CommandError;
-use crate::registry::Command;
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -442,15 +439,6 @@ pub(crate) fn scan_mods(args: &ModScanArgs) -> Result<ModScanResult, CommandErro
         Ok(result) => Ok(result),
         Err(Stop::Error(message)) => Err(CommandError::internal(message)),
     }
-}
-
-#[specta::specta]
-pub async fn mod_scan(ctx: CommandContext, args: ModScanArgs) -> Result<ModScanResult, CommandError> {
-    ctx.backend().spawn_cpu(move || scan_mods(&args)).await?
-}
-
-pub fn commands() -> Vec<Command> {
-    collect_commands![mod_scan]
 }
 
 #[cfg(test)]

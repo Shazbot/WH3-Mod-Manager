@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Shared helpers of the golden replays whose inputs a TypeScript helper built and `test/helpers/rustGoldenInputs.ts`
 //! froze under `test/fixtures/goldenInputs/<group>`: a temp copy of the world, the portable spelling of its paths and the
 //! order-sensitive comparison of answers.

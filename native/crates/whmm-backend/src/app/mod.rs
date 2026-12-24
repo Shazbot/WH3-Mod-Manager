@@ -1,6 +1,5 @@
 //! The app shell state (T1): platform facts, the versioned `AppState`, the app log file, the game-running poll and the
-//! config/game flows of the main window. Shells call [`AppApi`] (`Backend::app()`); Electron also reaches it through the
-//! `app_*` backend commands and the synchronous napi functions of `whmm-node`.
+//! config/game flows of the main window. Shells call [`AppApi`] (`Backend::app()`).
 pub(crate) mod asset_host;
 pub mod asset_url;
 pub mod commands;
@@ -19,7 +18,8 @@ pub(crate) mod game_manifests;
 pub mod games;
 pub(crate) mod generated_tables;
 mod global_search;
-mod hooks;
+#[cfg(test)]
+mod test_hooks;
 pub mod lang;
 mod launch;
 #[cfg(all(test, unix))]
@@ -63,7 +63,9 @@ mod watchers_tests;
 
 use std::sync::Arc;
 
-use whmm_core::json::{Json, JsonObject};
+use whmm_core::json::Json;
+#[cfg(test)]
+use whmm_core::json::JsonObject;
 
 use crate::backend::Backend;
 use crate::error::CommandError;
@@ -82,11 +84,11 @@ pub use launch_resources::staged_onnx_runtime;
 pub use readmods::ReadModArg;
 pub use update::{AppUpdateData, UpdateTexts};
 pub use workshop_upload::WorkshopPublish;
-pub use state::{AppStateDelta, PlatformFacts, mirrored_field_names};
+pub use state::{AppStateDelta, PlatformFacts};
 
 pub(crate) use state::AppState;
 
-/// Process-wide viewer state shared by the Electron and Tauri shell adapters.
+/// Process-wide viewer state shared by the shell adapters.
 #[derive(
     Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type,
 )]
@@ -164,13 +166,7 @@ impl AppApi<'_> {
             .ok_or_else(|| invalid("Set a data folder for the current game before using DB Clone."))
     }
 
-    /// Captures the game, schema, pack catalogue, user-data path and index request in one AppState read.
-    pub fn db_clone_capture_json(&self) -> Result<String, CommandError> {
-        let capture = self.db_clone_capture_from_json(None)?;
-        serde_json::to_string(&capture).map_err(|error| CommandError::internal(error.to_string()))
-    }
-
-    /// Runs a DB Clone reference-tree query through the same command registry used by Electron.
+    /// Runs a DB Clone reference-tree query through the command registry.
     pub async fn db_clone_tree(&self, args_json: &str) -> Result<String, CommandError> {
         self.db_clone_tree_with_capture(args_json, None).await
     }
@@ -360,13 +356,6 @@ impl AppApi<'_> {
         Ok(delta_text(&snapshot))
     }
 
-    /// [`Self::state_init`] from the facts JSON (the napi entry).
-    pub fn state_init_json(&self, facts_json: &str) -> Result<String, CommandError> {
-        let facts: PlatformFacts = serde_json::from_str(facts_json)
-            .map_err(|e| invalid(format!("invalid platform facts: {e}")))?;
-        self.state_init(facts)
-    }
-
     /// `sendApiExists`: start-up facts to the main window and the game poll (needs a tokio runtime).
     pub fn send_api_exists(&self) -> Result<(), CommandError> {
         self.state().send_api_exists()?;
@@ -375,13 +364,6 @@ impl AppApi<'_> {
 
     pub fn renderer_main_mounted(&self) {
         self.state().renderer_main_mounted();
-    }
-
-    /// Writes one log record (`level` is an electron-log level, `at_ms` the epoch milliseconds of the call).
-    pub fn log_write(&self, level: &str, at_ms: i64, text: &str) {
-        if let Some(log) = self.state().log() {
-            log.write(level, at_ms, text);
-        }
     }
 
     pub fn log_write_now(&self, level: &str, text: &str) {
@@ -394,7 +376,7 @@ impl AppApi<'_> {
         self.state().log().map(|log| log.path().to_path_buf())
     }
 
-    /// A `log` bridge sink that writes the app log file (the Tauri shell installs it; Electron routes through `console`).
+    /// A `log` bridge sink that writes the app log file (the Tauri shell installs it).
     pub fn log_sink(&self) -> Arc<dyn LogSink> {
         Arc::new(FileLogSink {
             backend: self.backend.clone(),
@@ -752,17 +734,6 @@ impl AppApi<'_> {
             .update_custom_mod_sources(&data)
             .await
             .to_json_string())
-    }
-
-    pub fn validate_custom_mod_folders(
-        &self,
-        game: &str,
-        folders_json: &str,
-    ) -> Result<Option<String>, CommandError> {
-        match Json::parse(folders_json) {
-            Ok(Json::Arr(folders)) => Ok(self.state().validate_custom_mod_folders(game, &folders)),
-            _ => Err(invalid("the custom mod folders must be a list")),
-        }
     }
 
     pub fn add_custom_mod_folder(&self, game: &str, id: &str, path: &str) -> String {
@@ -1474,26 +1445,7 @@ impl AppApi<'_> {
         Ok(serde_json::json!({"success": errors.is_empty(), "importedCount": imported_count, "errors": errors, "importedFiles": imported_files}).to_string())
     }
 
-    /// `getSteamAppsFolder`: the `steamapps` folder of a game (remembered).
-    pub async fn steam_apps_folder(&self, game: &str) -> Option<String> {
-        self.state().steam_apps_folder(game).await
-    }
-
-    /// `getFolderPaths`: discovers `game`'s folders from Steam and returns them (`{}` when not found).
-    pub async fn discover_game_folders(&self, game: &str) -> String {
-        self.state().get_folder_paths(game).await;
-        let paths: JsonObject = self.state().read(|inner| {
-            inner
-                .fields
-                .get("gamesToGameFolderPaths")
-                .and_then(|all| all.get(game))
-                .and_then(Json::as_obj)
-                .cloned()
-                .unwrap_or_default()
-        });
-        Json::Obj(paths).to_json_string()
-    }
-
+    #[cfg(test)]
     /// The test seam of `app_test_boot`.
     pub(crate) fn test_boot(
         &self,
@@ -1503,11 +1455,6 @@ impl AppApi<'_> {
         self.state()
             .test_boot(user_data_dir, fields)
             .map(|delta| delta_text(&delta))
-    }
-
-    /// TypeScript answers a hook request.
-    pub fn hook_done(&self, id: u64, result: Option<String>) {
-        self.state().hooks.done_with(id, result);
     }
 
     // ---- App control (the host of the CLI/MCP pipe, `app_control/`) ----------------------------------------------------
@@ -1533,51 +1480,6 @@ impl AppApi<'_> {
         args: crate::workshop_optimizer::background::scheduler::UpdateArgs,
     ) -> Result<(), CommandError> {
         crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_update(
-            self.backend.standalone_context(), args,
-        ).await
-    }
-
-    pub async fn workshop_optimizer_background_game_running(
-        &self,
-        args: crate::workshop_optimizer::background::scheduler::FlagArgs,
-    ) -> Result<(), CommandError> {
-        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_game_running(
-            self.backend.standalone_context(), args,
-        ).await
-    }
-
-    pub async fn workshop_optimizer_background_launch_active(
-        &self,
-        args: crate::workshop_optimizer::background::scheduler::FlagArgs,
-    ) -> Result<(), CommandError> {
-        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_launch_active(
-            self.backend.standalone_context(), args,
-        ).await
-    }
-
-    pub async fn workshop_optimizer_background_staging_active(
-        &self,
-        args: crate::workshop_optimizer::background::scheduler::FlagArgs,
-    ) -> Result<(), CommandError> {
-        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_staging_active(
-            self.backend.standalone_context(), args,
-        ).await
-    }
-
-    pub async fn workshop_optimizer_background_staging_completed(
-        &self,
-        args: crate::workshop_optimizer::background::scheduler::StagingCompletedArgs,
-    ) -> Result<(), CommandError> {
-        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_staging_completed(
-            self.backend.standalone_context(), args,
-        ).await
-    }
-
-    pub async fn workshop_optimizer_background_run_now(
-        &self,
-        args: crate::workshop_optimizer::background::scheduler::RunArgs,
-    ) -> Result<crate::workshop_optimizer::background::scheduler::RunResult, CommandError> {
-        crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_run_now(
             self.backend.standalone_context(), args,
         ).await
     }
@@ -1611,15 +1513,6 @@ impl AppApi<'_> {
     ) -> Result<crate::workshop_optimizer::background::scheduler::StatusResult, CommandError> {
         crate::workshop_optimizer::background::scheduler::workshop_optimizer_background_status(
             self.backend.standalone_context(), (),
-        ).await
-    }
-
-    pub async fn workshop_visual_check_run(
-        &self,
-        args: crate::workshop_optimizer::visual_check::WorkshopVisualCheckRunArgs,
-    ) -> Result<crate::workshop_optimizer::visual_check::WorkshopVisualCheckResult, CommandError> {
-        crate::workshop_optimizer::visual_check::workshop_visual_check_run(
-            self.backend.standalone_context(), args,
         ).await
     }
 
@@ -1672,16 +1565,7 @@ impl AppApi<'_> {
         ).await
     }
 
-    pub async fn workshop_visual_check_set_failure(
-        &self,
-        args: crate::workshop_optimizer::visual_check::WorkshopVisualCheckFailureArgs,
-    ) -> Result<(), CommandError> {
-        crate::workshop_optimizer::visual_check::workshop_visual_check_set_failure(
-            self.backend.standalone_context(), args,
-        ).await
-    }
-
-    /// Serves the control pipe or socket until `shutdown` resolves (Tauri; Electron runs the `app_control_serve` command).
+    /// Serves the control pipe or socket until `shutdown` resolves (Tauri).
     /// `packaged` is the shell's `app.isPackaged`. Resolves with whether the endpoint was bound.
     pub async fn app_control_serve(
         &self,

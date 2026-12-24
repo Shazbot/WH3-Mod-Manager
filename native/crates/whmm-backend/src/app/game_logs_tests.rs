@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Game log host tests. The fixtures `search.json` and `ipc.json` were generated from the TypeScript (`gameLogIpc.ts`,
 //! `gameLogErrorCounts.ts`) before it was deleted (T2b step 0); `tail.json` and `errorCountResume.json` pin the byte
 //! level in `crate::game_logs`.

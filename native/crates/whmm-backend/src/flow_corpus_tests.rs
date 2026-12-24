@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Real-corpus flow goldens (`test/fixtures/flowParityCorpus`), opt-in with `WHMM_FLOW_CORPUS=1`: the installed mods and
 //! the game's vanilla packs are read in place and every output goes to a temp game folder. A case whose inputs changed
 //! since it was recorded is skipped.

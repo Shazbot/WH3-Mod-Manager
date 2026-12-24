@@ -82,7 +82,6 @@ function appVersion(projectRoot = root) {
   const read = (file) => fs.readFileSync(path.join(projectRoot, file), "utf8");
   const versions = {
     "package.json": JSON.parse(read("package.json")).version,
-    "native/whmm-node-pkg/package.json": JSON.parse(read("native/whmm-node-pkg/package.json")).version,
     "native/Cargo.toml": /^\[workspace\.package\][^[]*?^version\s*=\s*"([^"]+)"/ms.exec(read("native/Cargo.toml"))?.[1],
   };
   const version = versions["package.json"];

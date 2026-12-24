@@ -2,31 +2,6 @@
 
 use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
-
-use crate::backend::CommandContext;
-use crate::collect_commands;
-use crate::error::CommandError;
-use crate::registry::Command;
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct SteamPathArgs {
-    /// UTF-16 code units preserve Windows paths containing unpaired surrogates.
-    pub path_units: Vec<u16>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct SteamPathResult {
-    /// UTF-16 code units preserve the registry's original path spelling.
-    pub path_units: Option<Vec<u16>>,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct SteamInstallPathArgs {}
-
 pub(crate) fn path_from_units(units: &[u16]) -> Option<PathBuf> {
     #[cfg(windows)]
     {
@@ -50,15 +25,6 @@ pub(crate) fn read_steam_library_folders(path: &PathBuf) -> Vec<String> {
 pub(crate) fn steam_app_manifest_exists(path: &PathBuf) -> bool {
     // TS used fs.stat, which treats a directory as present too.
     std::fs::metadata(path).is_ok()
-}
-
-fn read_steam_last_updated(path: &PathBuf) -> String {
-    let Ok(bytes) = std::fs::read(path) else {
-        return r#"{"found":false}"#.to_owned();
-    };
-    let contents = String::from_utf8_lossy(&bytes);
-    whmm_core::game_paths::parse_last_updated(&contents)
-        .unwrap_or_else(|_| r#"{"found":false}"#.to_owned())
 }
 
 #[cfg(any(windows, test))]
@@ -119,70 +85,6 @@ pub(crate) fn registry_install_path() -> Option<Vec<u16>> {
     {
         None
     }
-}
-
-/// Reads Windows HKLM Steam InstallPath, trying Wow6432Node first.
-#[specta::specta]
-pub async fn steam_install_path(
-    ctx: CommandContext,
-    _args: SteamInstallPathArgs,
-) -> Result<SteamPathResult, CommandError> {
-    let path_units = ctx.backend().spawn_cpu(registry_install_path).await?;
-    Ok(SteamPathResult { path_units })
-}
-
-/// Reads and parses libraryfolders.vdf; missing and invalid files produce an empty list.
-#[specta::specta]
-pub async fn steam_library_folders(
-    ctx: CommandContext,
-    args: SteamPathArgs,
-) -> Result<Vec<String>, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            path_from_units(&args.path_units)
-                .map(|path| read_steam_library_folders(&path))
-                .unwrap_or_default()
-        })
-        .await
-}
-
-/// Checks appmanifest presence using filesystem metadata.
-#[specta::specta]
-pub async fn steam_manifest_exists(
-    ctx: CommandContext,
-    args: SteamPathArgs,
-) -> Result<bool, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            path_from_units(&args.path_units)
-                .map(|path| steam_app_manifest_exists(&path))
-                .unwrap_or(false)
-        })
-        .await
-}
-
-/// Reads AppState.LastUpdated as a JSON envelope; read/parse/missing failures match TS undefined.
-#[specta::specta]
-pub async fn steam_last_updated(
-    ctx: CommandContext,
-    args: SteamPathArgs,
-) -> Result<String, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            path_from_units(&args.path_units)
-                .map(|path| read_steam_last_updated(&path))
-                .unwrap_or_else(|| r#"{"found":false}"#.to_owned())
-        })
-        .await
-}
-
-pub fn commands() -> Vec<Command> {
-    collect_commands![
-        steam_install_path,
-        steam_library_folders,
-        steam_manifest_exists,
-        steam_last_updated
-    ]
 }
 
 #[cfg(test)]

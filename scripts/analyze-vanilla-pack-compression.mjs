@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 
 import fs from "node:fs";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import * as zlib from "node:zlib";
@@ -31,8 +30,6 @@ const defaultRigidModelSummaryPath = path.join(
   "out",
   "vanilla-rigid-model-v2-summary.csv",
 );
-
-const require = createRequire(import.meta.url);
 
 const usage = () => {
   console.error(
@@ -120,22 +117,6 @@ const rigidModelSizeBucket = (bytes) => {
   return `${formatBinaryBytes(lowerBound)}-<${formatBinaryBytes(lowerBound * 2)}`;
 };
 
-const tryLoadRigidModelDecompressors = () => {
-  let lz4;
-  try {
-    // The Rust addon decodes LZ4 and zstd frames (decompressPackedPayload); build it with `yarn build:native`.
-    const binding = require(path.join(repositoryDirectory, "native", "whmm-node-pkg", "index.cjs"));
-    lz4 = (frame) => binding.decompressPackedPayloadSync(frame, MAX_RIGID_MODEL_DECOMPRESSION_BYTES);
-  } catch {
-    // The detailed report remains useful without the native addon.
-  }
-
-  const zstd = typeof zlib.zstdDecompressSync === "function" ? zlib.zstdDecompressSync : undefined;
-  return { lz4, zstd };
-};
-
-let rigidModelDecompressors;
-
 const decompressRigidModel = (method, payload, frameOffset) => {
   if (payload.length > MAX_RIGID_MODEL_DECOMPRESSION_BYTES) {
     throw new Error(
@@ -143,15 +124,11 @@ const decompressRigidModel = (method, payload, frameOffset) => {
     );
   }
 
-  rigidModelDecompressors ??= tryLoadRigidModelDecompressors();
   const frame = payload.subarray(frameOffset ?? 0);
-  if (method === "LZ4") {
-    if (!rigidModelDecompressors.lz4) throw new Error("the WHMM native addon is unavailable");
-    return Buffer.from(rigidModelDecompressors.lz4(frame));
-  }
+  if (method === "LZ4") throw new Error("LZ4 is not decoded");
   if (method === "ZSTD") {
-    if (!rigidModelDecompressors.zstd) throw new Error("node:zlib zstdDecompressSync is unavailable");
-    return Buffer.from(rigidModelDecompressors.zstd(frame));
+    if (!zlib.zstdDecompressSync) throw new Error("node:zlib zstdDecompressSync is unavailable");
+    return Buffer.from(zlib.zstdDecompressSync(frame));
   }
   throw new Error(`no decompressor for ${method}`);
 };

@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Replays every frozen flow fixture of `test/fixtures/flowParity` (and the opt-in real corpus of
 //! `test/fixtures/flowParityCorpus`) through `flows_execute_graph` / `flows_run_launch`, with the request and the
 //! observation of `test/helpers/flowParity/{engine,env,normalize,fixtures}.ts`.

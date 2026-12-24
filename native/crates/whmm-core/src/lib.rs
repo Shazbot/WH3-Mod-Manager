@@ -1,4 +1,4 @@
-//! Pure Rust core for WHMM. No Node/napi dependency so it stays unit-testable on its own.
+//! Pure Rust core for WHMM. No shell dependency so it stays unit-testable on its own.
 #![deny(unsafe_code)] // exceptions are the SHA extensions in `sha256`, `host_env` and `safe_delete`
 
 pub mod codec_bench;
@@ -26,20 +26,3 @@ pub mod game_paths;
 pub mod host_env;
 pub mod xml_check;
 pub mod zstd_codec;
-
-/// Crate version, reported by the Node addon as `nativeVersion()`.
-pub fn version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn version_is_semver_like() {
-        let v = version();
-        assert!(!v.is_empty());
-        assert_eq!(v.split('.').count(), 3);
-    }
-}

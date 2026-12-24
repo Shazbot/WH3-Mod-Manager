@@ -20,13 +20,9 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use crate::backend::CommandContext;
 use crate::buildings::base64_decode;
-use crate::collect_commands;
 use crate::config_io::error_code;
 use crate::error::CommandError;
-use crate::game_paths::path_from_units;
-use crate::registry::Command;
 use whmm_core::fs_safe::{self, SafeFs};
 use whmm_core::pack::{read_pack_index_from, resolve_path, PackGame, PackIndex, ReadAt, DEFAULT_MAX_INDEX_BYTES, PFH_FILENAME_HASH_MASK};
 use whmm_core::pack_write::compare_packed_file_names;
@@ -212,44 +208,6 @@ pub(crate) fn write_pack(path: &std::path::Path, game: PackGame, args: &WriteOpt
     let mut file = std::fs::File::create(path).map_err(io_error)?;
     file.write_all(&bytes).map_err(io_error)?;
     Ok(WriteOptionPackResult { written: true, notice })
-}
-
-/// Writes the launch option pack, or returns `{ written: false }` without touching the file when no option adds an
-/// entry. A write failure is a `CommandError` whose code is the Node errno name (`EBUSY`, `EPERM`/`EACCES`, `ENOENT`...).
-#[specta::specta]
-pub async fn launch_write_option_pack(ctx: CommandContext, args: WriteOptionPackArgs) -> Result<WriteOptionPackResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            let game = PackGame::from_id(&args.game).ok_or_else(|| invalid(format!("Unknown game: {}", args.game)))?;
-            let path = path_from_units(&args.path_units).ok_or_else(|| CommandError::new("INVALID_PATH", "The path is not valid on this platform"))?;
-            write_pack(&path, game, &args)
-        })
-        .await?
-}
-
-/// One entry TypeScript sends to `launch_write_copy_pack`: a replacement of a source entry with the same name, or an
-/// appended one. `bytes_base64` is the whole stored entry (for a rebuilt table: preamble, row count, rows).
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct CopyPackEntry {
-    pub name: String,
-    pub bytes_base64: String,
-    /// Filename hash; needed for an added entry when the source index carries hashes (0x40 byte mask bit).
-    pub file_name_hash: Option<u32>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct WriteCopyPackArgs {
-    pub source_path_units: Vec<u16>,
-    pub target_path_units: Vec<u16>,
-    pub entries: Vec<CopyPackEntry>,
-    /// Write the source's entries sorted by name (`comparePackedFileNames`, what `readPack` hands `writeCopyPack`)
-    /// instead of in index order.
-    pub sorted: bool,
-    /// `true` syncs the temp file to disk before the rename. `false` (launch overwrite packs, rebuilt every launch)
-    /// skips the sync; the write is still atomic.
-    pub durable: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
@@ -474,26 +432,6 @@ pub(crate) fn write_durable_copy_pack(
     copy_pack(&mut fs_safe::RealFs, source, target, replacements, true, true).map(|_| ())
 }
 
-/// Writes the copy of a pack with some entries replaced and some appended (`writeCopyPack`). The target is published
-/// atomically: on any failure the previous target is untouched and no temp file is left. A failure is a `CommandError`
-/// whose code is the Node errno name (`EBUSY`, `EACCES`/`EPERM`, `ENOENT`...), `INVALID_PACK` for an unreadable source,
-/// or `INVALID_ARGS` (an added entry without a hash in a hashed pack, duplicate names).
-#[specta::specta]
-pub async fn launch_write_copy_pack(ctx: CommandContext, args: WriteCopyPackArgs) -> Result<WriteCopyPackResult, CommandError> {
-    ctx.backend()
-        .spawn_cpu(move || {
-            let source = path_from_units(&args.source_path_units).ok_or_else(|| CommandError::new("INVALID_PATH", "The source path is not valid on this platform"))?;
-            let target = path_from_units(&args.target_path_units).ok_or_else(|| CommandError::new("INVALID_PATH", "The target path is not valid on this platform"))?;
-            let replacements = args
-                .entries
-                .into_iter()
-                .map(|entry| Ok(Replacement { bytes: decode(&format!("entry {}", entry.name), &entry.bytes_base64)?, name: entry.name, hash: entry.file_name_hash }))
-                .collect::<Result<Vec<_>, CommandError>>()?;
-            copy_pack(&mut fs_safe::RealFs, &source, &target, replacements, args.sorted, args.durable)
-        })
-        .await?
-}
-
 /// A cell as produced by the launch overwrite viewer.
 #[derive(Clone, Debug, Deserialize, specta::Type)]
 #[serde(untagged)]
@@ -591,15 +529,6 @@ pub(crate) fn encode_overwrite_rows(mut args: EncodeOverwriteRowsArgs) -> Result
     Ok(EncodeOverwriteRowsResult { row_count, bytes_base64: crate::packs::base64(&bytes) })
 }
 
-/// Applies launch table edits and encodes the replacement row bytes on the backend pool.
-#[specta::specta]
-pub async fn launch_encode_overwrite_rows(
-    ctx: CommandContext,
-    args: EncodeOverwriteRowsArgs,
-) -> Result<EncodeOverwriteRowsResult, CommandError> {
-    ctx.backend().spawn_cpu(move || encode_overwrite_rows(args)).await?
-}
-
 #[derive(Debug, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct OverwritePreflightVersion {
@@ -690,66 +619,6 @@ pub(crate) fn overwrite_preflight(args: OverwritePreflightArgs) -> Result<Option
         }
     }
     Ok(None)
-}
-
-/// Checks only exact overwrite targets and keeps parsed cells inside Rust.
-#[specta::specta]
-pub async fn launch_overwrite_preflight(
-    ctx: CommandContext,
-    args: OverwritePreflightArgs,
-) -> Result<Option<String>, CommandError> {
-    ctx.backend().spawn_cpu(move || overwrite_preflight(args)).await?
-}
-
-#[derive(Debug, Deserialize, specta::Type)]
-#[serde(tag = "action", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum OverwriteOutputArgs {
-    EnsureDirectory { path_units: Vec<u16> },
-    RemoveStaleFile { path_units: Vec<u16> },
-    RollbackFiles { paths_units: Vec<Vec<u16>> },
-}
-
-/// Overwrite output directory setup and file-only cleanup.
-#[specta::specta]
-pub async fn launch_overwrite_output(
-    ctx: CommandContext,
-    args: OverwriteOutputArgs,
-) -> Result<(), CommandError> {
-    ctx.backend().spawn_cpu(move || {
-        let path = |units: &[u16]| path_from_units(units)
-            .ok_or_else(|| CommandError::invalid_args("Invalid overwrite output path"));
-        match args {
-            OverwriteOutputArgs::EnsureDirectory { path_units } => {
-                let root = path(&path_units)?;
-                if !root.exists() {
-                    std::fs::create_dir_all(&root).map_err(|error| io_error(error, "mkdir", &root))?;
-                }
-            }
-            OverwriteOutputArgs::RemoveStaleFile { path_units } => {
-                let file = path(&path_units)?;
-                match std::fs::metadata(&file) {
-                    Ok(metadata) if metadata.is_file() => {
-                        std::fs::remove_file(&file).map_err(|error| io_error(error, "unlink", &file))?;
-                    }
-                    Ok(_) => {}
-                    Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-                    Err(error) => return Err(io_error(error, "stat", &file)),
-                }
-            }
-            OverwriteOutputArgs::RollbackFiles { paths_units } => {
-                for units in paths_units {
-                    if let Ok(file) = path(&units) {
-                        let _ = std::fs::remove_file(file);
-                    }
-                }
-            }
-        }
-        Ok(())
-    }).await?
-}
-
-pub fn commands() -> Vec<Command> {
-    collect_commands![launch_write_option_pack, launch_write_copy_pack, launch_encode_overwrite_rows, launch_overwrite_preflight, launch_overwrite_output]
 }
 
 #[cfg(test)]

@@ -1,5 +1,7 @@
 # Native benchmarks
 
+These are historical measurements. The Node addon and the `benchmark-native-*.mjs` / `build-pack-core.mjs` scripts were removed with Electron (tag `last-electron`), so the commands below no longer run.
+
 ## decompressPackedPayload (Milestone 1)
 
 `node scripts/build-pack-core.mjs && node scripts/benchmark-native-decompress.mjs [pack]`. Decodes every compressed entry of vanilla `db.pack` (1604 entries, 8.2 MiB stored), sequentially, TS (`zlib` zstd/inflate + lz4-napi) versus Rust (sync below 64 KiB, libuv pool above). Windows, release build, second round (first is warm-up).

@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! WLCC store (S9-4 step 2): pack set, identity, file name, `.id` text, exact source validation and order, ensure
 //! (build, reopen, tamper, change, failure, cancel, single flight, publish over an open handle) and the wire shape.
 //! Every test builds its own temp world, because the store state is process-wide.

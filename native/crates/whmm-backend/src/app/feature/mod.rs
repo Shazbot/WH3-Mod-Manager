@@ -253,15 +253,6 @@ impl AppApi<'_> {
         }
     }
 
-    /// `captureMainVanillaPackIndexRequest` (synchronous napi `appCaptureIndexRequest`).
-    pub fn capture_index_request_json(&self) -> Result<String, CommandError> {
-        let request = self
-            .state()
-            .capture_index_request()
-            .map_err(CommandError::internal)?;
-        serde_json::to_string(&request).map_err(|e| CommandError::internal(e.to_string()))
-    }
-
     /// `getConfirmedMainVanillaPackIndexNumber` (synchronous napi `appConfirmedIndexNumber`): the request JSON, or none to
     /// capture the current one first.
     pub fn confirmed_index_number(

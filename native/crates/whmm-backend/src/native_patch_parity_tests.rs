@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Replays every frozen native patch fixture of `test/fixtures/nativePatchParity` (and the opt-in real corpus of
 //! `test/fixtures/nativePatchCorpus`) through the `native_patches_*` commands, building the packs, requests and
 //! observations like `test/helpers/nativePatchParity/{build,bytes,rustHarness,normalize}.ts`. The launch lifecycle

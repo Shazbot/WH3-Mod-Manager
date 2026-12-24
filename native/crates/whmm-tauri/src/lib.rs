@@ -565,7 +565,6 @@ pub fn run() {
                     start_args: std::env::args().skip(1).collect(),
                     os_locale: None,
                     // No TypeScript runs next to the Tauri shell: game switches have no unported side effects to wait for.
-                    external_hooks: false,
                     schema_dir: schema_dir(),
                     asset_url_base: whmm_backend::app::asset_url::SHELL_BASE.to_owned(),
                     resources_dir: String::new(),

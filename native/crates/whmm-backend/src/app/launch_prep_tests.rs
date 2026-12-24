@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Tests of the T6a2 pack preparation (`launch_prep.rs`) through `start_game` against the T6-0 fake game, with the
 //! recorded Electron baseline (`test/launch-baseline/windows-electron-4248e2e1.json`) as the golden where it has the
 //! case. Fixtures are built in a disposable game folder; nothing here starts the real game or Steam.

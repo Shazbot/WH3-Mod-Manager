@@ -11,12 +11,13 @@
 //!
 //! What is still TypeScript's (the vanilla pack reads, the saves watcher, the Workshop update check and the folder
 //! watchers) runs in the `scanTail` hook after the publish, and checks `scanRunId` to see whether its run is current.
+#[cfg(test)]
+use serde_json::json;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
 use serde::Serialize;
-use serde_json::json;
 use whmm_core::json::{Json, JsonObject};
 
 use super::games;
@@ -129,7 +130,11 @@ impl AppState {
                     },
                 };
             }
-            worker_answer(state.hooks.run_result(&state.sink, "steamWorker", json!({ "game": game, "args": full }), timeout).await)
+            #[cfg(test)]
+            if state.hooks.is_enabled() {
+                return worker_answer(state.hooks.run_result(&state.sink, "steamWorker", json!({ "game": game, "args": full }), timeout).await);
+            }
+            worker_answer(None)
         }
     }
 
@@ -278,7 +283,7 @@ impl AppState {
     async fn run_scan(self: &Arc<Self>, run: u64, game: &str) {
         let started = tokio::time::Instant::now();
         let is_current = |state: &AppState| state.read(|inner| inner.scan_is_current(run, game));
-        let has_worker = self.hooks.is_enabled() || self.steam_sidecar.get().is_some();
+        let has_worker = self.has_steam_worker();
         let subscribed = has_worker.then(|| tokio::spawn(self.worker(game, vec!["getSubscribedIds".to_owned()], SUBSCRIBED_IDS_WAIT)));
         let mut first_scan: Option<Json> = None;
         let outcome: Result<(), String> = async {
@@ -349,8 +354,8 @@ impl AppState {
         let saves = self.clone();
         let saves_game = game.to_owned();
         tokio::spawn(async move { saves.start_saves(&saves_game).await });
-        let payload = json!({ "game": game, "runId": run });
-        self.hooks.run(&self.sink, "scanTail", payload).await;
+        #[cfg(test)]
+        self.hooks.run(&self.sink, "scanTail", json!({ "game": game, "runId": run })).await;
         let first_scan = first_scan.and_then(|first| match first {
             Json::Arr(mods) => Some(mods.into_iter().filter_map(|mod_| if let Json::Obj(mod_) = mod_ { Some(mod_) } else { None }).collect::<Vec<_>>()),
             _ => None,
@@ -525,12 +530,21 @@ impl AppState {
         self.read(|inner| inner.mod_thumbnails.contains(path))
     }
 
+    /// Whether Steam can be asked: the sidecar, or (flow tests) a test answering in its place.
+    fn has_steam_worker(&self) -> bool {
+        #[cfg(test)]
+        if self.hooks.is_enabled() {
+            return true;
+        }
+        self.steam_sidecar.get().is_some()
+    }
+
     // ---- Workshop metadata ---------------------------------------------------------------------------------------
 
     /// `getAllModData`: asks Steam about the Workshop mods, retrying the way `fetchModData` did, and sends `setModData`.
     pub(crate) fn fetch_mod_data(self: &Arc<Self>, ids: Vec<String>) {
         let ids: Vec<String> = ids.into_iter().filter(|id| !id.is_empty() && id.parse::<f64>().is_ok()).collect();
-        if ids.is_empty() || (!self.hooks.is_enabled() && self.steam_sidecar.get().is_none()) {
+        if ids.is_empty() || !self.has_steam_worker() {
             return;
         }
         let state = self.clone();

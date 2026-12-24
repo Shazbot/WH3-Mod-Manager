@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Replay of `test/fixtures/dbCloneTreeGolden.json` (the results of the removed TypeScript builders) with the worlds and
 //! command arguments `dbCloneTreeGolden.node.test.ts` froze. The arguments stay text: they hold lone surrogates.
 use std::collections::HashMap;

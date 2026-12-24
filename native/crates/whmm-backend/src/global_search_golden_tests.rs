@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Replay of `test/fixtures/globalSearchNativeGolden.json` with the calls `globalSearchNative.node.test.ts` froze, plus
 //! its assertions about batches, the rigid model scanner, cancel, determinism and the pinned differences.
 use std::sync::{Arc, Mutex, OnceLock};

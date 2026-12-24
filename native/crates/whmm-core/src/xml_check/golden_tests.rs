@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Replay of `test/fixtures/xmlCheckNativeGolden.json` and the assertions of `nativeXmlCheck.node.test.ts`. The
 //! handwritten corpus is frozen by that test under `test/fixtures/goldenInputs/xmlCheck`; the two sweeps are generated
 //! here as it generates them.

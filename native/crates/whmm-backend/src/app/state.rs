@@ -37,10 +37,6 @@ pub struct PlatformFacts {
     /// The OS locale (`en-US`); Rust asks the OS when the shell has none (Tauri).
     #[serde(default)]
     pub os_locale: Option<String>,
-    /// True in Electron: unported TypeScript reacts to game switches and runs the mod scan through hooks. Without it the
-    /// hooks are no-ops (the Tauri build has no scan until 1c).
-    #[serde(default)]
-    pub external_hooks: bool,
     /// The folder with the bundled `schema_<game>.json.zst` files (Electron: `<app>/schema`; Tauri: `WHMM_SCHEMA_DIR`,
     /// else `<exe>/schema`). Empty when unknown: the feature inputs then fail with a message that names it.
     #[serde(default)]
@@ -196,7 +192,8 @@ pub(crate) struct AppState {
     mounted: Arc<AtomicBool>,
     started: OnceLock<Instant>,
     pub(crate) config_io: super::config_store::ConfigIo,
-    pub(crate) hooks: super::hooks::Hooks,
+    #[cfg(test)]
+    pub(crate) hooks: super::test_hooks::Hooks,
     /// Trusted startup-configured Steam sidecar. Set only by the Tauri host, never from renderer input.
     pub(crate) steam_sidecar: OnceLock<std::path::PathBuf>,
     /// The sidecar processes that run now.
@@ -296,11 +293,6 @@ fn initial_fields() -> JsonObject {
     fields
 }
 
-/// Names of the mirrored fields (`MirroredAppData` in `src/appData.ts` lists the same ones; a test compares them).
-pub fn mirrored_field_names() -> Vec<String> {
-    initial_fields().keys().cloned().collect()
-}
-
 impl AppState {
     #[cfg(test)]
     pub(crate) fn new(sink: Arc<dyn EventSink>) -> Self {
@@ -339,6 +331,7 @@ impl AppState {
             mounted: Arc::new(AtomicBool::new(false)),
             started: OnceLock::new(),
             config_io: Default::default(),
+            #[cfg(test)]
             hooks: Default::default(),
             steam_sidecar: OnceLock::new(),
             sidecars: Default::default(),
@@ -385,9 +378,6 @@ impl AppState {
 
     /// Record the exact file identity produced by a successful pack writer.
     pub(crate) fn note_programmatic_pack_write(&self, path: &str) {
-        if self.hooks.is_enabled() {
-            return;
-        }
         let Ok(metadata) = std::fs::metadata(path) else {
             return;
         };
@@ -465,7 +455,8 @@ impl AppState {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    /// Runs `f` under the lock; emits the delta and the queued window events before unlocking.
+    /// Runs `f` under the lock; records the new version of the changed fields and emits the queued window events before
+    /// unlocking.
     pub(crate) fn txn<R>(&self, f: impl FnOnce(&mut Txn<'_>) -> R) -> R {
         let mut guard = self.lock();
         let mut txn = Txn {
@@ -490,8 +481,6 @@ impl AppState {
             if CONTROL_FIELDS.iter().any(|key| changes.contains_key(key)) {
                 self.refresh_control(&guard);
             }
-            self.sink
-                .emit_state_delta(AppStateDelta { version, changes }.to_json_string());
         }
         for (target, channel, json) in windows {
             self.sink.emit_window(target, &channel, json);
@@ -597,7 +586,6 @@ impl AppState {
             .fields
             .insert("canCreateSymbolicLinks", can_symlink.into());
         guard.fields.insert("currentLanguage", language.into());
-        self.hooks.set_enabled(facts.external_hooks);
         whmm_features::asset_url::set_base(&facts.asset_url_base);
         guard.facts = Some(facts);
         guard.version = 1;
@@ -613,7 +601,8 @@ impl AppState {
         Ok(snapshot)
     }
 
-    /// Test seam (`app_test_boot`, only with `WHMM_TEST_STATE=1`): initialises the state if nobody did, with hooks on and the
+    #[cfg(test)]
+    /// Test seam (`app_test_boot`, only with `WHMM_TEST_STATE=1`): initialises the state if nobody did, with the
     /// main window ready, then sets the given mirrored fields. Returns every field with the current version.
     pub(crate) fn test_boot(
         &self,
@@ -628,7 +617,6 @@ impl AppState {
                 exe_dir: String::new(),
                 start_args: Vec::new(),
                 os_locale: Some("en-US".into()),
-                external_hooks: true,
                 schema_dir: std::env::var("WHMM_SCHEMA_DIR").unwrap_or_default(),
                 asset_url_base: String::new(),
                 resources_dir: String::new(),
@@ -836,7 +824,7 @@ pub(crate) mod test_support {
     use super::*;
     use std::sync::Mutex as StdMutex;
 
-    /// Records every sink call in order: `("delta", "", json)`, `("window:main", channel, json)`, `("event", name, json)`.
+    /// Records every sink call in order: `("window:main", channel, json)`, `("event", name, json)`.
     #[derive(Default)]
     pub struct Recorder(pub StdMutex<Vec<(String, String, String)>>);
 
@@ -854,12 +842,6 @@ pub(crate) mod test_support {
                 json,
             ));
         }
-        fn emit_state_delta(&self, json: String) {
-            self.0
-                .lock()
-                .unwrap()
-                .push(("delta".into(), String::new(), json));
-        }
     }
 
     pub fn state() -> (AppState, Arc<Recorder>) {
@@ -875,7 +857,6 @@ pub(crate) mod test_support {
             exe_dir: dir.join("exe").to_string_lossy().into_owned(),
             start_args: vec!["-nogpu".into(), "x".into()],
             os_locale: Some("de-DE".into()),
-            external_hooks: false,
             schema_dir: dir.join("schema").to_string_lossy().into_owned(),
             asset_url_base: String::new(),
             resources_dir: String::new(),
@@ -984,20 +965,14 @@ mod tests {
         state.init_for_test(&dir, true, true);
         assert!(state.set_game_running(true));
         let events = recorded(&recorder);
-        assert_eq!(
-            events.len(),
-            1,
-            "only the delta, no window event: {events:?}"
-        );
-        assert_eq!(events[0].0, "delta");
+        assert!(events.is_empty(), "no window event: {events:?}");
         state.send_api_exists().unwrap();
         recorder.0.lock().unwrap().clear();
         assert!(state.set_game_running(false));
         let events = recorded(&recorder);
-        assert_eq!(events.len(), 2);
-        assert_eq!(events[0].0, "delta");
+        assert_eq!(events.len(), 1);
         assert_eq!(
-            events[1],
+            events[0],
             (
                 "window:main".into(),
                 "setIsWH3Running".into(),
@@ -1021,11 +996,13 @@ mod tests {
     }
 
     #[test]
-    fn delta_emission_order_equals_version_order_under_contention() {
+    fn window_event_order_equals_version_order_under_contention() {
         let dir = temp_dir("order");
         let (state, recorder) = state();
         let state = Arc::new(state);
         state.init_for_test(&dir, true, true);
+        state.send_api_exists().unwrap();
+        recorder.0.lock().unwrap().clear();
         let threads: Vec<_> = (0..8)
             .map(|seed| {
                 let state = state.clone();
@@ -1039,21 +1016,11 @@ mod tests {
         for thread in threads {
             thread.join().unwrap();
         }
-        let versions: Vec<u64> = recorded(&recorder)
-            .iter()
-            .filter(|event| event.0 == "delta")
-            .map(|event| AppStateDelta::from_json(&event.2).unwrap().version)
-            .collect();
-        assert!(
-            versions.len() > 100,
-            "contention produced {} deltas",
-            versions.len()
-        );
-        assert!(
-            versions.windows(2).all(|pair| pair[1] == pair[0] + 1),
-            "versions must be consecutive in emit order"
-        );
-        assert_eq!(*versions.last().unwrap(), state.snapshot().version);
+        // One event per new version, each the opposite of the one before: the events left in the order of the changes.
+        let values: Vec<String> = recorded(&recorder).iter().map(|event| event.2.clone()).collect();
+        assert!(values.len() > 100, "contention produced {} changes", values.len());
+        assert!(values.windows(2).all(|pair| pair[0] != pair[1]), "out of order");
+        assert_eq!(values.len() as u64 + 1, state.snapshot().version);
         std::fs::remove_dir_all(dir).unwrap();
     }
 
@@ -1105,17 +1072,4 @@ mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
-    #[test]
-    fn mirrored_field_names_are_the_appdata_names() {
-        let names = mirrored_field_names();
-        for expected in [
-            "currentGame",
-            "gamesToGameFolderPaths",
-            "gameToConfig",
-            "isWH3Running",
-            "recentPackPaths",
-        ] {
-            assert!(names.iter().any(|name| name == expected), "{expected}");
-        }
-    }
 }

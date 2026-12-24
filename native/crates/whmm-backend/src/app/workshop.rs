@@ -628,7 +628,7 @@ impl AppState {
 
     /// The check after a scan: Steam's state of every listed Workshop mod, forwarded as `workshopUpdateCheck`.
     pub(crate) fn spawn_update_check(self: &Arc<Self>, game: &str, mods: &[JsonObject]) {
-        if !self.steam_available() || self.hooks.is_enabled() {
+        if !self.steam_available() {
             return;
         }
         let ids: Vec<String> = mods

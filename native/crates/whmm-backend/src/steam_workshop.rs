@@ -8,21 +8,9 @@ use std::path::{Component, Path};
 
 use serde::{Deserialize, Serialize};
 
-use crate::backend::CommandContext;
-use crate::collect_commands;
 use crate::config_io::error_code;
 use crate::error::CommandError;
 use crate::game_paths::path_from_units;
-use crate::registry::Command;
-
-#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct SteamWorkshopSubscriptionsArgs {
-    /// Full Steam install path selected by the main process. UTF-16 keeps Windows path units intact.
-    pub steam_install_path_units: Vec<u16>,
-    /// Numeric Steam app id, e.g. `S2_APP_ID`.
-    pub app_id: String,
-}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -190,16 +178,6 @@ fn materialize_error(error: io::Error) -> LegacyWorkshopMaterializeResult {
     }
 }
 
-/// Hard-links or safely copies a legacy Workshop item to its resolved pack basename. HTTP lookup and scan policy
-/// stay in TypeScript; this command validates paths and never follows an existing destination link.
-#[specta::specta]
-pub async fn legacy_workshop_materialize(
-    ctx: CommandContext,
-    args: LegacyWorkshopMaterializeArgs,
-) -> Result<LegacyWorkshopMaterializeResult, CommandError> {
-    ctx.backend().spawn_cpu(move || materialize_legacy(args)).await?
-}
-
 fn numeric_name(name: &str) -> bool {
     !name.is_empty() && name.bytes().all(|byte| byte.is_ascii_digit())
 }
@@ -284,34 +262,6 @@ pub(crate) fn read_subscriptions(steam_root: &Path, app_id: &str) -> SteamWorksh
         subscriptions,
         diagnostics,
     }
-}
-
-/// Reads the local per-user Workshop subscription VDFs. Missing login/userdata/subscription files stay silent; other
-/// subscription reads are returned for the caller's existing main-process log.
-#[specta::specta]
-pub async fn steam_workshop_read_subscriptions(
-    ctx: CommandContext,
-    args: SteamWorkshopSubscriptionsArgs,
-) -> Result<SteamWorkshopSubscriptionsResult, CommandError> {
-    if !numeric_name(&args.app_id) {
-        return Err(CommandError::new(
-            "INVALID_ARGS",
-            "Steam app id must contain decimal digits only",
-        ));
-    }
-    let path = path_from_units(&args.steam_install_path_units).ok_or_else(|| {
-        CommandError::new(
-            "INVALID_PATH",
-            "The Steam install path is not valid on this platform",
-        )
-    })?;
-    ctx.backend()
-        .spawn_cpu(move || Ok(read_subscriptions(&path, &args.app_id)))
-        .await?
-}
-
-pub(crate) fn commands() -> Vec<Command> {
-    collect_commands![steam_workshop_read_subscriptions, legacy_workshop_materialize]
 }
 
 #[cfg(test)]

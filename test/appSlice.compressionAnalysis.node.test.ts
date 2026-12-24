@@ -7,13 +7,10 @@ import appReducer, {
 } from "../src/appSlice";
 import { selectConfigSavePayload, resetConfigSavePayloadCache } from "../src/config/configSavePayload";
 import initialState from "../src/initialAppState";
-import { writableAppData } from "./helpers/writableAppData";
 
 describe("rigid-model compression option", () => {
   beforeEach(() => {
     resetConfigSavePayloadCache();
-    writableAppData().isRigidModelV2CompressionEnabled = true;
-    writableAppData().compressModsOnUpload = true;
   });
 
   it("defaults on and can be changed in app state", () => {

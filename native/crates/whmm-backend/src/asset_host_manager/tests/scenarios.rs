@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! The Rust driver of the shared scenario table (`test/fixtures/wh3AssetHostIpcScenarios.json`, written in S16-0 against
 //! the TypeScript handlers). It runs every row whose steps only use lifecycle, decision, app-exit and respond calls, with
 //! `expectRust` merged over `expect`, and prints the rows it skips, grouped by reason, so steps 1b and 1c can enable them.

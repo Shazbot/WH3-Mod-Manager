@@ -1,5 +1,7 @@
 # Native (Rust) addon
 
+**Removed (T10f).** The napi addon (`whmm-node`, `native/whmm-node-pkg`), its loader, the `build:native` scripts and the TypeScript code that called it or ran in Electron no longer exist (tag `last-electron`). The Rust crates are used by the Tauri app, `whmm-cli` and `whmm-automation`. Sections below that describe the addon, napi functions or TypeScript adapters are history.
+
 Rust code exposed to Node through napi-rs v3. Milestone 0 is the foundation: `nativeVersion`, `echoBuffer`, `sleepTask`/`CancelToken` and a `panicForTest` hook. M2's selected-payload reads serve addon-on GUI serializer paths. Its async compact metadata adapter serves addon-on GUI index reads. The addon-on serializer uses the Rust GUI partial codecs for DB and LOC. Addon-off paths retain the TypeScript codecs. The S4 pack-view backend already owns its own partial DB/LOC parsing. Without the addon, native-only features without a TypeScript twin fail with the `requireNativeBinding` error. The M5 search pre-filter is an optional optimisation in front of the TypeScript scanners.
 
 ## Layout

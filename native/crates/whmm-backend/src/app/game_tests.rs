@@ -1,4 +1,4 @@
-//! Flow tests of the game switch and the config read with the hooks answered by a test driver (the Electron TypeScript's role).
+//! Flow tests of the game switch, the config read and the scan, paused and observed at the points of `test_hooks.rs`.
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -82,9 +82,9 @@ fn external_state(tag: &str) -> (Arc<AppState>, Arc<Recorder>, std::path::PathBu
     let dir = temp_dir(tag);
     let recorder = Arc::new(Recorder::default());
     let state = Arc::new(AppState::new(recorder.clone()));
-    let mut facts = facts(&dir);
-    facts.external_hooks = true;
+    let facts = facts(&dir);
     state.init_with(facts, true, true).unwrap();
+    state.hooks.set_enabled(true);
     state.send_api_exists().unwrap();
     (state, recorder, dir)
 }

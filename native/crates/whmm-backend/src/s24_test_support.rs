@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! Shared helpers for the S24 fixture replays (test/fixtures/s24*Golden.json): content specs, temp trees, mtimes and
 //! `$ROOT` path normalisation, mirroring test/helpers/s24Freeze/common.ts.
 use std::fs::{self, OpenOptions};

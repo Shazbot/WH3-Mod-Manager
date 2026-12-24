@@ -1,3 +1,5 @@
+// Frozen fixtures: the Vitest writers of the recorded TypeScript answers under `test/` were removed with Electron
+// (tag `last-electron`). Do not edit a golden to make a test pass.
 //! S20-1a fixture tests: every row of the S20-0 goldens in `test/fixtures/workshopOptimizer/` (`keyCases`, `cacheOps`,
 //! `housekeepCases`, `hostLines` with the 412-line replay, `inspectionCases`) plus Rust-only edge tests. The fixtures
 //! were produced by the TypeScript originals (`test/helpers/legacyOptimizer/`) and are the contract.

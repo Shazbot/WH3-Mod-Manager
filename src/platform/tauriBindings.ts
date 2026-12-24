@@ -884,17 +884,17 @@ export type UpdateInstallResult_Serialize = {
 	error?: string,
 };
 
-/**  Process-wide viewer state shared by the Electron and Tauri shell adapters. */
+/**  Process-wide viewer state shared by the shell adapters. */
 export type ViewerSessionSnapshot = ViewerSessionSnapshot_Serialize | ViewerSessionSnapshot_Deserialize;
 
-/**  Process-wide viewer state shared by the Electron and Tauri shell adapters. */
+/**  Process-wide viewer state shared by the shell adapters. */
 export type ViewerSessionSnapshot_Deserialize = {
 	ready: boolean,
 	openPackPaths: string[],
 	activePackPath?: string | null,
 };
 
-/**  Process-wide viewer state shared by the Electron and Tauri shell adapters. */
+/**  Process-wide viewer state shared by the shell adapters. */
 export type ViewerSessionSnapshot_Serialize = {
 	ready: boolean,
 	openPackPaths: string[],
