@@ -4324,6 +4324,132 @@ pub(crate) mod tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    /// `test/packViewParity.node.test.ts`: tables of other versions, damaged loc files and UTF-16 text.
+    #[tokio::test]
+    async fn other_versions_damaged_locs_and_wide_text_are_shown_as_far_as_they_go() {
+        let dir = temp_dir("odd");
+        let schema = schema_file(&dir);
+        let mut newer = vec![0xfc, 0xfd, 0xfe, 0xff, 9, 0, 0, 0, 1, 0, 0, 0, 0];
+        newer[9] = 0;
+        let mut cut = loc_file(&[("k1", "one"), ("k2", "two"), ("k3", "three")]);
+        cut.truncate(cut.len() - 5);
+        let mut bad_marker = loc_file(&[("k", "v")]);
+        bad_marker[2] = b'X';
+        let wide: Vec<u8> = [0xff, 0xfe].into_iter().chain("wide text".encode_utf16().flat_map(u16::to_le_bytes)).collect();
+        let pack = write_pack(
+            &dir,
+            &[
+                Entry { name: "db\\things_tables\\newer", payload: newer },
+                Entry { name: "text\\db\\cut.loc", payload: cut },
+                Entry { name: "text\\db\\bad.loc", payload: bad_marker },
+                Entry { name: "ui\\text.txt", payload: wide },
+                Entry { name: "ui\\surrogate.txt", payload: vec![0xff, 0xfe, 0x61, 0, 0, 0xd8, 0x62, 0, 0x43] },
+            ],
+        );
+        let b = backend();
+        let view = call(&b, "pack_view", json!({"path": pack, "game": "wh3", "schemaPath": schema, "selector": {"kind": "file", "fileName": "db\\things_tables\\newer"}})).await.unwrap();
+        assert!(view.is_null() || view["packedFiles"]["db\\things_tables\\newer"]["schemaFields"].as_array().is_none_or(Vec::is_empty), "{view}");
+        let view = call(&b, "pack_view", json!({"path": pack, "game": "wh3", "schemaPath": schema, "getLocs": true})).await.unwrap();
+        for (name, cells) in [("text\\db\\cut.loc", 6), ("text\\db\\bad.loc", 0)] {
+            let file = &view["packedFiles"][name];
+            assert_eq!(file["readOnly"], true, "{name}: {file}");
+            assert!(file["parseError"].is_string(), "{name}");
+            assert_eq!(file["schemaFields"].as_array().map_or(0, Vec::len), cells, "{name}");
+        }
+        let read = call(&b, "pack_read_file", json!({"path": pack, "game": "wh3", "fileName": "UI/Text.txt", "wantText": true, "wantBytes": true})).await.unwrap();
+        assert_eq!((&read["found"], &read["name"], &read["text"]), (&json!(true), &json!("ui\\text.txt"), &json!("wide text")));
+        assert_eq!(read["bytesBase64"], json!(base64(&[0xff, 0xfe].into_iter().chain("wide text".encode_utf16().flat_map(u16::to_le_bytes)).collect::<Vec<u8>>())));
+        // A lone surrogate stays one, so the answer is not valid UTF-8 JSON for serde: compare the text.
+        let surrogate = b.call("pack_read_file", &json!({"path": pack, "game": "wh3", "fileName": "ui\\surrogate.txt", "wantText": true}).to_string(), None).await.unwrap();
+        assert!(surrogate.contains(r#""a\ud800b""#), "{surrogate}");
+        let missing = call(&b, "pack_read_file", json!({"path": pack, "game": "wh3", "fileName": "nope.txt"})).await.unwrap();
+        assert_eq!(missing, json!({"found": false}));
+    }
+
+    /// `test/readPackBadIndex.node.test.ts`: a pack whose index does not fit is refused by name; its neighbour is read.
+    #[tokio::test]
+    async fn a_pack_whose_index_does_not_fit_is_refused_with_its_name() {
+        let dir = temp_dir("bad-index");
+        let good = build_pack(&sample_entries(0));
+        let patched = |delta: i32| {
+            let mut bytes = good.clone();
+            let size = i32::from_le_bytes(bytes[20..24].try_into().unwrap()) + delta;
+            bytes[20..24].copy_from_slice(&size.to_le_bytes());
+            bytes
+        };
+        let b = backend();
+        std::fs::write(dir.join("good.pack"), &good).unwrap();
+        for (name, bytes) in [("large", patched(3)), ("small", patched(-3)), ("short", good[..good.len() - 2].to_vec())] {
+            let path = dir.join(format!("{name}.pack"));
+            std::fs::write(&path, bytes).unwrap();
+            let error = call(&b, "pack_open", json!({"path": path, "game": "wh3"})).await.unwrap_err();
+            assert!(error.message.contains(&format!("{name}.pack: ")) && error.message.contains("Invalid pack "), "{}", error.message);
+        }
+        let opened = call(&b, "pack_open", json!({"path": dir.join("good.pack"), "game": "wh3"})).await.unwrap();
+        assert_eq!(opened["tables"].as_array().unwrap().len(), 4);
+    }
+
+    /// `test/packViewParity.node.test.ts`: the view through the vanilla DB cache, and every case that falls back to the pack.
+    #[tokio::test]
+    async fn the_view_uses_the_vanilla_db_cache_only_for_its_own_source_and_schema() {
+        let dir = temp_dir("view-cache");
+        let schema = schema_file(&dir);
+        for sub in ["data", "user"] {
+            std::fs::create_dir_all(dir.join(sub)).unwrap();
+        }
+        let source = dir.join("data").join("db.pack");
+        std::fs::write(&source, build_pack(&sample_entries(0))).unwrap();
+        let age = |path: &std::path::Path, seconds: u64| {
+            let file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+            file.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(seconds)).unwrap();
+        };
+        // A db.pack modified within the last 2 s counts as being written.
+        age(&source, 3600);
+        let b = backend();
+        call(&b, "vanilla_db_cache_ensure", json!({"game": "wh3", "dataFolder": dir.join("data"), "dbPackName": "db.pack", "schemaPath": schema, "userDataPath": dir.join("user"), "generation": 1})).await.unwrap();
+        let cache = dir.join("user").join("vanilla-db-cache-wh3.bin");
+        assert!(cache.is_file());
+        let view = |path: std::path::PathBuf, schema: String, cache: Option<std::path::PathBuf>| {
+            let b = b.clone();
+            async move {
+                let mut args = json!({"path": path, "game": "wh3", "schemaPath": schema, "selector": {"kind": "table", "dbName": "things_tables", "dbSubname": "data__"}});
+                if let Some(cache) = cache {
+                    args["vanillaDbCachePath"] = json!(cache);
+                }
+                call(&b, "pack_view", args).await.unwrap()
+            }
+        };
+        let cells = |view: &Value, name: &str| view["packedFiles"][name]["schemaFields"].as_array().unwrap().len();
+        let direct = view(source.clone(), schema.clone(), None).await;
+        assert_eq!((cells(&direct, "db\\things_tables\\data__"), cells(&direct, "db\\things_tables\\data__2")), (12, 4));
+        // From the cache: the one exact table has its rows, the prefix sibling stays index-only.
+        let cached = view(source.clone(), schema.clone(), Some(cache.clone())).await;
+        assert_eq!(cached["packedFiles"]["db\\things_tables\\data__"]["schemaFields"], direct["packedFiles"]["db\\things_tables\\data__"]["schemaFields"]);
+        assert_eq!(cells(&cached, "db\\things_tables\\data__2"), 0);
+
+        // Another source pack.
+        let other = dir.join("other.pack");
+        std::fs::copy(&source, &other).unwrap();
+        assert_eq!(view(other.clone(), schema.clone(), Some(cache.clone())).await, view(other, schema.clone(), None).await);
+        // A truncated cache.
+        let corrupt = dir.join("corrupt.bin");
+        let bytes = std::fs::read(&cache).unwrap();
+        std::fs::write(&corrupt, &bytes[..bytes.len() - 1]).unwrap();
+        assert_eq!(view(source.clone(), schema.clone(), Some(corrupt)).await, direct);
+        // A schema with another key layout.
+        let text = whmm_core::zstd_codec::decompress(&std::fs::read(&schema).unwrap()).unwrap();
+        let mut changed: Value = serde_json::from_slice(&text).unwrap();
+        changed["definitions"]["things_tables"][0]["fields"][0]["is_key"] = json!(false);
+        let mismatched = dir.join("mismatched.json.zst");
+        std::fs::write(&mismatched, whmm_core::zstd_codec::compress(changed.to_string().as_bytes(), 3).unwrap()).unwrap();
+        let mismatched = mismatched.to_string_lossy().into_owned();
+        assert_eq!(view(source.clone(), mismatched.clone(), Some(cache.clone())).await, view(source.clone(), mismatched, None).await);
+        // The source was written again since the cache was built.
+        age(&source, 1800);
+        assert_eq!(view(source.clone(), schema.clone(), Some(cache)).await, view(source.clone(), schema, None).await);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[test]
     fn table_paths_and_array_index_keys() {
         assert_eq!(

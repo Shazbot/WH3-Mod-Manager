@@ -292,6 +292,9 @@ fn commands_run_through_the_backend() {
     assert_eq!(listed.as_array().unwrap().len(), 2);
     let script = listed.as_array().unwrap().iter().find(|log| log["isScriptLog"] == true).unwrap();
     assert_eq!(script["environment"], "battle");
+    // Absent optional fields are absent keys, as the renderer always saw them.
+    let lua = listed.as_array().unwrap().iter().find(|log| log["isScriptLog"] == false).unwrap();
+    assert!(lua.get("parsedDate").is_none() && lua.get("environment").is_none(), "{lua}");
     let latest = runtime
         .block_on(backend.call("game_log_find_latest_script", &serde_json::json!({ "gamePathUnits": units }).to_string(), None))
         .unwrap();

@@ -29,6 +29,18 @@ impl LastDialogDirectory {
     fn set(&self, path: PathBuf) {
         *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
     }
+
+    /// Where an open dialog starts: `default` (when given), else the last directory, else Documents.
+    fn start(&self, default: Option<PathBuf>, documents: impl FnOnce() -> Option<PathBuf>) -> Option<PathBuf> {
+        default.or_else(|| self.get()).or_else(documents)
+    }
+
+    /// A cancelled or failed dialog answers no paths and leaves the directory as it was.
+    fn remember(&self, kind: Kind, paths: &[PathBuf]) {
+        if let Some(directory) = paths.first().and_then(|first| remembered_directory(kind, first)) {
+            self.set(directory);
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -173,11 +185,9 @@ pub(crate) async fn open_dialog(
     filter: Option<(&'static str, &'static [&'static str])>,
 ) -> Vec<PathBuf> {
     let mut request = Request::open(kind, filter);
-    request.directory = default.or_else(|| last.get()).or_else(|| app.path().document_dir().ok());
+    request.directory = last.start(default, || app.path().document_dir().ok());
     let paths = show(app, window, request).await;
-    if let Some(directory) = paths.first().and_then(|first| remembered_directory(kind, first)) {
-        last.set(directory);
-    }
+    last.remember(kind, &paths);
     paths
 }
 
@@ -457,16 +467,20 @@ pub async fn app_open_diagnostic_path(
         Ok(path) => path,
         Err(error) => return Ok(DiagnosticPathOutcome { error: Some(error), ..Default::default() }),
     };
-    if copy_path {
-        return Ok(match copy_text(&app, path.clone()) {
-            Ok(()) => DiagnosticPathOutcome { success: true, path: Some(path), error: None },
-            Err(error) => DiagnosticPathOutcome { success: false, path: None, error: Some(error) },
-        });
-    }
-    Ok(match open_shell_target(&backend, "path", &path).await {
+    let done = if copy_path {
+        copy_text(&app, path.clone())
+    } else {
+        open_shell_target(&backend, "path", &path).await
+    };
+    Ok(diagnostic_outcome(path, copy_path, done))
+}
+
+/// What copying or opening the looked-up path answers: a failed copy names no path, a failed open does.
+fn diagnostic_outcome(path: String, copy_path: bool, done: Result<(), String>) -> DiagnosticPathOutcome {
+    match done {
         Ok(()) => DiagnosticPathOutcome { success: true, path: Some(path), error: None },
-        Err(error) => DiagnosticPathOutcome { success: false, path: Some(path), error: Some(error) },
-    })
+        Err(error) => DiagnosticPathOutcome { success: false, path: (!copy_path).then_some(path), error: Some(error) },
+    }
 }
 
 pub(crate) fn copy_text(app: &AppHandle, text: String) -> Result<(), String> {
@@ -522,6 +536,29 @@ mod tests {
         assert_eq!(remembered_directory(Kind::File, Path::new("C:/a/b.pack")), Some(PathBuf::from("C:/a")));
         assert_eq!(remembered_directory(Kind::Files, Path::new("C:/a/b.pack")), Some(PathBuf::from("C:/a")));
         assert_eq!(remembered_directory(Kind::Save, Path::new("C:/a/b.pack")), None);
+    }
+
+    #[test]
+    fn a_dialog_starts_at_the_default_then_the_last_folder_and_a_cancel_keeps_it() {
+        let last = LastDialogDirectory::default();
+        let documents = || Some(PathBuf::from("C:/docs"));
+        assert_eq!(last.start(None, documents), documents());
+        last.remember(Kind::File, &[PathBuf::from("C:/a/b.pack")]);
+        assert_eq!(last.start(None, documents), Some(PathBuf::from("C:/a")));
+        assert_eq!(last.start(Some(PathBuf::from("C:/given")), documents), Some(PathBuf::from("C:/given")));
+        last.remember(Kind::Folder, &[]);
+        assert_eq!(last.start(None, documents), Some(PathBuf::from("C:/a")));
+    }
+
+    #[test]
+    fn a_diagnostic_path_answer_names_the_path_unless_copying_it_failed() {
+        let answer = |copy, done| {
+            let outcome = diagnostic_outcome("p".into(), copy, done);
+            (outcome.success, outcome.path, outcome.error)
+        };
+        assert_eq!(answer(true, Ok(())), (true, Some("p".into()), None));
+        assert_eq!(answer(true, Err("clipboard".into())), (false, None, Some("clipboard".into())));
+        assert_eq!(answer(false, Err("shell".into())), (false, Some("p".into()), Some("shell".into())));
     }
 
     #[test]

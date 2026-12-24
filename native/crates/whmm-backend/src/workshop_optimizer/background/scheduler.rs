@@ -750,6 +750,45 @@ mod tests {
         assert_eq!(names, ["b.pack", "a.pack", "c.pack"]);
     }
 
+    /// `test/workshopOptimizerBackground.node.test.ts`: what may start a pass, and what stops one.
+    #[tokio::test]
+    async fn a_pass_needs_a_snapshot_and_no_game_launch_or_other_pass() {
+        let ctx = CommandContext::for_test();
+        let bare = Scheduler::default();
+        assert!(!bare.begin_with_token(ctx.cancel_token()), "no context and no mod list");
+
+        let (scheduler, ctx) = ready_scheduler();
+        for flag in ["game", "launch"] {
+            scheduler.set_flag(flag, true);
+            assert!(!scheduler.begin_with_token(ctx.cancel_token()), "{flag}");
+            scheduler.set_flag(flag, false);
+        }
+        assert!(scheduler.begin_with_token(ctx.cancel_token()));
+        assert!(!scheduler.begin_with_token(ctx.cancel_token()), "a pass is running");
+
+        // Launch preparation lets a running job finish; the game starting does not.
+        let running = BackgroundStatus { state: "running".into(), total: 2, done: 0, up_to_date: Some(false), current_mod: None, stage: None, fraction: None };
+        scheduler.publish(running.clone());
+        scheduler.set_flag("launch", true);
+        assert!(!ctx.is_cancelled());
+        scheduler.set_flag("game", true);
+        assert!(ctx.is_cancelled());
+        scheduler.end_and_notify();
+        scheduler.set_flag("launch", false);
+        scheduler.set_flag("game", false);
+
+        // A cancelled pass does not block the next one.
+        let next = CommandContext::for_test();
+        assert!(scheduler.begin_with_token(next.cancel_token()));
+        scheduler.end_and_notify();
+
+        // Clearing the cache takes "up to date" away, once.
+        assert!(scheduler.mark_stale().is_none());
+        scheduler.publish(BackgroundStatus { state: "idle".into(), up_to_date: Some(true), ..running });
+        assert_eq!(scheduler.mark_stale().and_then(|status| status.up_to_date), Some(false));
+        assert!(scheduler.mark_stale().is_none());
+    }
+
     fn ready_scheduler() -> (Arc<Scheduler>, CommandContext) {
         let context = CommandContext::for_test();
         let scheduler = Arc::new(Scheduler::default());

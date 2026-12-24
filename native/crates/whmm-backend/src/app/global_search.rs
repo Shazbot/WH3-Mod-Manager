@@ -169,6 +169,27 @@ fn targets(
     result
 }
 
+/// Which vanilla caches a search has to build: only what a vanilla target asks for.
+#[derive(Debug, PartialEq, Eq)]
+struct VanillaSources {
+    db: bool,
+    loc: bool,
+    files: bool,
+}
+
+fn vanilla_sources_needed(targets: &[SearchTarget]) -> VanillaSources {
+    let wants = |kind| {
+        targets
+            .iter()
+            .any(|target| target.kind == TargetKind::Vanilla && target.wants(kind))
+    };
+    VanillaSources {
+        db: wants(ResultKind::Db),
+        loc: wants(ResultKind::Loc),
+        files: wants(ResultKind::Text) || wants(ResultKind::RigidModel),
+    }
+}
+
 fn empty_response(search_id: &str, canceled: bool, error: Option<String>) -> String {
     let mut result = json!({"success": error.is_none(), "searchId": search_id, "canceled": canceled, "truncated": false,
         "results": [], "counts": {"db": 0, "loc": 0, "text": 0, "rigidModel": 0}, "targetsSearched": 0,
@@ -274,17 +295,13 @@ impl AppApi<'_> {
                 .collect();
             let enabled: Vec<_> = enabled.into_iter().filter(|pack| !pack.deleted).collect();
             let targets = targets(selection, &open, &enabled, &all, &state.packs);
-            let wants = |kind| {
-                targets
-                    .iter()
-                    .any(|target| target.kind == TargetKind::Vanilla && target.wants(kind))
-            };
+            let needed = vanilla_sources_needed(&targets);
             let data_folder = index.data_folder.as_deref().unwrap_or_default();
             let ops = RealOps {
                 backend: self.backend.clone(),
                 token: Some(token.clone()),
             };
-            let db = if wants(ResultKind::Db) {
+            let db = if needed.db {
                 state
                     .ensure_db_cache(
                         &ops,
@@ -298,7 +315,7 @@ impl AppApi<'_> {
             } else {
                 None
             };
-            let loc = if wants(ResultKind::Loc) && !data_folder.is_empty() && !token.is_cancelled()
+            let loc = if needed.loc && !data_folder.is_empty() && !token.is_cancelled()
             {
                 let paths =
                     localisation_pack_names(&index.pack_names, language.as_deref(), english)
@@ -319,7 +336,7 @@ impl AppApi<'_> {
                 None
             };
             let pack_index = if !token.is_cancelled()
-                && (wants(ResultKind::Text) || wants(ResultKind::RigidModel))
+                && needed.files
             {
                 state.resolve_index(&ops, &index, true).await.arg
             } else {
@@ -386,5 +403,32 @@ mod tests {
         assert_eq!(targets[0].label, "Enabled");
         assert_eq!(targets[0].kinds, vec![ResultKind::Text]);
         assert_eq!(targets[1].kind, TargetKind::Vanilla);
+    }
+
+    #[test]
+    fn a_vanilla_cache_is_asked_for_only_when_a_vanilla_target_wants_its_kind() {
+        let target = |kind, kinds: &[ResultKind]| SearchTarget { kind, path: None, label: String::new(), kinds: kinds.to_vec(), has_unsaved_changes: None };
+        let needed = |targets: &[SearchTarget]| {
+            let sources = vanilla_sources_needed(targets);
+            (sources.db, sources.loc, sources.files)
+        };
+        let all = [ResultKind::Db, ResultKind::Loc, ResultKind::Text];
+        assert_eq!(needed(&[target(TargetKind::Pack, &all)]), (false, false, false));
+        assert_eq!(needed(&[target(TargetKind::Vanilla, &[ResultKind::Db])]), (true, false, false));
+        assert_eq!(needed(&[target(TargetKind::Vanilla, &[ResultKind::Loc])]), (false, true, false));
+        assert_eq!(needed(&[target(TargetKind::Vanilla, &[ResultKind::Text])]), (false, false, true));
+        assert_eq!(needed(&[target(TargetKind::Vanilla, &[ResultKind::RigidModel])]), (false, false, true));
+        assert_eq!(needed(&[target(TargetKind::Vanilla, &all), target(TargetKind::Pack, &[ResultKind::Db])]), (true, true, true));
+        assert_eq!(needed(&[]), (false, false, false));
+    }
+
+    #[test]
+    fn canceled_and_failed_responses_carry_every_field() {
+        let canceled: Value = serde_json::from_str(&empty_response("s-1", true, None)).unwrap();
+        assert_eq!((&canceled["success"], &canceled["canceled"], &canceled["searchId"]), (&json!(true), &json!(true), &json!("s-1")));
+        assert_eq!(canceled["results"], json!([]));
+        assert!(canceled.get("error").is_none());
+        let failed: Value = serde_json::from_str(&empty_response("s-1", false, Some("boom".into()))).unwrap();
+        assert_eq!((&failed["success"], &failed["canceled"], &failed["error"]), (&json!(false), &json!(false), &json!("boom")));
     }
 }

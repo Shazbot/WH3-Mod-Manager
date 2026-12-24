@@ -1,3 +1,4 @@
+import { steamCollectionId } from "../src/utility/steamCollectionId";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 
@@ -180,6 +181,101 @@ describe("Tauri DB Clone adapter", () => {
       { isAppendSave: false, savePackedFileName: "clone", savePackFileName: "clone.pack", destination: "memory" },
     );
     expect(result.generatedPackedFiles?.[0]?.schemaFields?.[0]?.fields[0]?.val).toEqual(new Uint8Array([0, 255]));
+  });
+});
+
+describe("Tauri adapter cases kept from the Electron handler suites", () => {
+  const adapter = (commands: TauriAppCommands, onError?: (message: string) => void) =>
+    createTauriApi({ subscribeBackendEvents: () => () => {}, commands, onError }) as unknown as Record<string, (...args: unknown[]) => unknown>;
+  const node = { name: "root", tableName: "example_tables", columnName: "key", value: "a", children: [] };
+  const saveOptions = { isAppendSave: false, savePackedFileName: "clone", savePackFileName: "clone.pack", destination: "pack" };
+
+  it("ends a DB clone with at most one terminal update and describes a failed write", async () => {
+    const run = async (execute: () => Promise<string>) => {
+      const progress = vi.fn();
+      const api = adapter(fakeCommands({ appDbCloneExecute: execute }));
+      api.setDBDuplicationProgress(progress);
+      const result = await api.executeDBDuplication("input.pack", [], {}, {}, {}, node, saveOptions);
+      return { result, progress: progress.mock.calls.map(([, item]) => item) };
+    };
+    const collision = "Key collision: names_tables.key already contains 'taken'";
+    await expect(run(async () => JSON.stringify({ status: "error", message: collision, error: collision }))).resolves.toEqual({
+      result: { ok: false, error: collision },
+      progress: [{ stage: "error", message: collision }],
+    });
+    await expect(run(async () => JSON.stringify({ status: "error", error: "Could not read selected pack: x" }))).resolves.toEqual({
+      result: { ok: false, error: "Could not read selected pack: x" },
+      progress: [],
+    });
+    await expect(run(async () => Promise.reject(new Error("blocked")))).resolves.toEqual({
+      result: { ok: false, error: "DB duplication failed: blocked" },
+      progress: [{ stage: "error", message: "blocked" }],
+    });
+  });
+
+  it("reports a missing visual check report and failures of opening it", async () => {
+    let state: unknown = { state: "idle" };
+    const appOpenPath = vi.fn(async () => null);
+    const api = adapter(fakeCommands({ appVisualCheckState: (async () => ({ state })) as never, appOpenPath: appOpenPath as never }));
+    const missing = { success: false, error: "The report file no longer exists." };
+    await expect(api.openVisualAssetCheckReport()).resolves.toEqual(missing);
+    await expect(api.showVisualAssetCheckReportInFolder()).resolves.toEqual(missing);
+    expect(appOpenPath).not.toHaveBeenCalled();
+
+    state = { state: "done", report: { reportPath: "C:\\reports\\check.txt" } };
+    await expect(api.openVisualAssetCheckReport()).resolves.toEqual({ success: true });
+    await expect(api.showVisualAssetCheckReportInFolder()).resolves.toEqual({ success: true });
+    expect(appOpenPath.mock.calls).toEqual([
+      ["C:\\reports\\check.txt", false],
+      ["C:\\reports\\check.txt", true],
+    ]);
+    appOpenPath.mockRejectedValue("no handler");
+    await expect(api.openVisualAssetCheckReport()).resolves.toEqual({ success: false, error: "no handler" });
+  });
+
+  it("opens the files a node graph saved and keeps the result when opening fails", async () => {
+    const order = {
+      enabledMods: [], loadOrderRules: [], modLoadOrderRules: [], disabledModLoadOrderRules: [],
+      loadOrderRuleDisabledPacks: [], presentPackNames: [],
+    };
+    const answer = {
+      result: { success: true },
+      opens: [
+        { path: "viewer.pack", inViewer: true, inWindows: false },
+        { path: "windows.pack", inViewer: false, inWindows: true },
+      ],
+    };
+    const appRequestOpenViewer = vi.fn(async () => Promise.reject("viewer gone"));
+    const appOpenPath = vi.fn(async () => Promise.reject("shell failed"));
+    const onError = vi.fn();
+    const api = adapter(
+      fakeCommands({
+        appManualFlowPack: (async () => order) as never,
+        appExecuteManualFlow: (async () => answer) as never,
+        appRequestOpenViewer: appRequestOpenViewer as never,
+        appOpenPath: appOpenPath as never,
+      }),
+      onError,
+    );
+    await expect(api.executeNodeGraph({ nodes: [], connections: [] })).resolves.toEqual({ success: true });
+    expect(appRequestOpenViewer).toHaveBeenCalledWith("viewer.pack");
+    expect(appOpenPath).toHaveBeenCalledWith("windows.pack", false);
+    expect(onError.mock.calls).toEqual([["viewer gone"], ["shell failed"]]);
+  });
+
+  it("takes a collection id only from a Steam collection address", () => {
+    const page = "steamcommunity.com/sharedfiles/filedetails";
+    expect(steamCollectionId(` https://${page}/?id=123 `)).toBe("123");
+    expect(steamCollectionId(`http://${page}?id=45`)).toBe("45");
+    for (const bad of [
+      "not a url", `ftp://${page}/?id=1`, `file://${page}/?id=1`, "https://example.com/sharedfiles/filedetails/?id=1",
+      "https://steamcommunity.com.example.com/sharedfiles/filedetails/?id=1", `https://user@${page}/?id=1`,
+      `https://user:pass@${page}/?id=1`, "https://steamcommunity.com:8443/sharedfiles/filedetails/?id=1",
+      "https://steamcommunity.com/workshop/filedetails/?id=1",
+    ])
+      expect(() => steamCollectionId(bad), bad).toThrow("Invalid Steam collection URL");
+    for (const bad of [`https://${page}/`, `https://${page}/?id=1&id=2`, `https://${page}/?id=1a`, `https://${page}/?id=-1`])
+      expect(() => steamCollectionId(bad), bad).toThrow("Invalid Steam collection id");
   });
 });
 

@@ -23,9 +23,12 @@ fn bad_path() -> CommandError {
 fn io_error(e: &io::Error) -> CommandError {
     CommandError::new(error_code(e).unwrap_or_else(|| "IO".into()), e.to_string())
 }
+/// ERROR_NOT_SAME_DEVICE on Windows, EXDEV elsewhere (where 17 is EEXIST).
+pub(crate) fn is_cross_device(e: &io::Error) -> bool {
+    e.raw_os_error() == Some(if cfg!(windows) { 17 } else { 18 })
+}
 fn staging_error_code(e: &io::Error) -> String {
-    // ERROR_NOT_SAME_DEVICE on Windows, EXDEV elsewhere (where 17 is EEXIST).
-    if e.raw_os_error() == Some(if cfg!(windows) { 17 } else { 18 }) {
+    if is_cross_device(e) {
         "EXDEV".into()
     } else {
         error_code(e).unwrap_or_else(|| "IO".into())

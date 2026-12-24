@@ -425,6 +425,42 @@ async fn a_scan_publishes_the_mods_and_runs_the_tail_for_its_run() {
     std::fs::remove_dir_all(dir).unwrap();
 }
 
+/// `test/headerCustomizableParity.node.test.ts`: the page gets only the headers that change something (movie, startpos
+/// or dependencies), and the load order rules keyed by the mod's name.
+#[tokio::test]
+async fn a_scan_sends_the_telling_headers_and_the_rules_by_mod_name() {
+    use whmm_core::pack::PackGame;
+    use whmm_core::pack_write::{write_raw_pack, PackWriteEntry, PackWriteMetadata};
+    let (state, recorder, dir) = external_state("scan-headers");
+    give_folders(&state, &dir);
+    put_mods(&dir, "wh3", &["plain.pack", "movie.pack", "ruled.pack"], &[]);
+    for (name, byte_mask, entry) in [
+        ("plain.pack", 3, ("script\\a.lua", "x")),
+        ("movie.pack", 4, ("script\\a.lua", "x")),
+        ("ruled.pack", 3, ("whmm\\load_order.whmm", "BEFORE\tplain.pack")),
+    ] {
+        let path = dir.join("wh3").join("data").join(name);
+        assert!(path.is_file(), "{}", path.display());
+        let metadata = PackWriteMetadata {
+            game: PackGame::Wh3, byte_mask, ref_file_count: 0, header_buffer: [255, 255, 255, 127],
+            dependencies: Vec::new(), dependency_bytes: None, trailing_bytes: None, pack_type: None,
+        };
+        write_raw_pack(&path.to_string_lossy(), &[PackWriteEntry::buffer(entry.0, entry.1.into(), false)], &metadata).unwrap();
+    }
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    let scan = {
+        let state = state.clone();
+        tokio::spawn(async move { state.scan_mods(None).await })
+    };
+    driver.until("the scan", |_| scan.is_finished()).await;
+    let headers = names_of(&recorder, "setPackHeaderData");
+    assert!(headers[0].contains("movie.pack") && !headers[0].contains("plain.pack") && !headers[0].contains("ruled.pack"), "{headers:?}");
+    let rules: serde_json::Value = serde_json::from_str(&names_of(&recorder, "setModLoadOrderRules")[0]).unwrap();
+    let text = rules.to_string();
+    assert!(text.contains(r#""ruled.pack":[{"#) && !text.contains(r#""plain.pack":["#), "{text}");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 #[tokio::test]
 async fn only_the_newest_scan_publishes_and_older_callers_wait_for_it() {
     let (state, recorder, dir) = external_state("scan-newest");

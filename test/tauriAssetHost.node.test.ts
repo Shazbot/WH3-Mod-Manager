@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { decodeAssetHostFrame, encodeAssetHostFrame, encodeAssetHostValue } from "../src/assetHostJsValue";
+import { unitAssetUrl } from "../src/assetUrls";
 import { API_MEMBER_KINDS } from "../src/platform/apiMembers";
 import { createTauriApi, type TauriAppCommands } from "../src/platform/tauriApi";
 
@@ -142,6 +143,34 @@ describe("tauri asset host members", () => {
     await expect(api.respondWh3AssetHostDecision("d", "cancelExport")).resolves.toEqual({
       success: false,
       error: "The asset-host decision is no longer pending.",
+    });
+  });
+
+  it("builds the faction mask URLs with the Unit Viewer session id and keeps the default error text", async () => {
+    let answer: unknown = {
+      success: true,
+      bindings: [{ baseColourSourcePath: "tex\\a.dds", baseColourPreviewFileNames: ["a_1.ktx2", "a.ktx2"], maskPath: "Tex\\M.dds" }],
+    };
+    const api = makeApi({
+      appAssetHostOrdinal: async () => 1,
+      appAssetHostRequest: async (operation: string, argsJson: string) => {
+        expect([operation, JSON.parse(argsJson)]).toEqual(["factionMaskBindings", expect.objectContaining({ sessionId: "uv-session", assetPath: "wm_all" })]);
+        return answer;
+      },
+    });
+    await expect(api.getUnitPainterFactionMaskBindings("uv-session", "wm_all")).resolves.toEqual({
+      success: true,
+      bindings: [{
+        baseColourSourcePath: "tex\\a.dds",
+        baseColourPreviewFileNames: ["a_1.ktx2", "a.ktx2"],
+        maskUrl: unitAssetUrl("uv-session", "Tex\\M.dds"),
+      }],
+    });
+    expect(unitAssetUrl("uv-session", "Tex\\M.dds")).toContain("uv-session");
+    answer = { success: false };
+    await expect(api.getUnitPainterFactionMaskBindings("uv-session", "wm_all")).resolves.toEqual({
+      success: false,
+      error: "Failed to resolve faction-colour masks",
     });
   });
 

@@ -956,4 +956,34 @@ mod tests {
         assert_eq!(miss.text, FILE);
         assert_eq!(miss.counts.get("append_shields").copied().unwrap_or(0), 0);
     }
+
+    /// `test/nodeGraph/textFileFormatting.node.test.ts`.
+    #[test]
+    fn the_formatter_cases_of_the_typescript_suite() {
+        use crate::nodes::xmlformat::{auto_indent_fragment, format_xml_document};
+        let pretty = format_xml_document("<ROOT>\r\n\t<SLOT><META_DATA>audio:metal</META_DATA></SLOT>\r\n</ROOT>\r\n", true);
+        assert_eq!(pretty.error, None);
+        assert_eq!(pretty.text, "<ROOT>\r\n\t<SLOT>\r\n\t\t<META_DATA>audio:metal</META_DATA>\r\n\t</SLOT>\r\n</ROOT>\r\n");
+        let compact = format_xml_document("<ROOT>\n  <SLOT>\n    <MESH/>\n  </SLOT>\n</ROOT>", false);
+        assert_eq!((compact.text.as_str(), compact.error), ("<ROOT><SLOT><MESH/></SLOT></ROOT>", None));
+        let invalid = format_xml_document("<ROOT><SLOT></ROOT>", true);
+        assert_eq!(invalid.text, "<ROOT><SLOT></ROOT>");
+        assert!(invalid.error.as_deref().is_some_and(|error| error.contains("invalid XML")), "{:?}", invalid.error);
+
+        const SOURCE: &str = "<ROOT>\n  <SLOT>\n    <OLD/>\n  </SLOT>\n</ROOT>";
+        let index = SOURCE.find("<OLD/>").unwrap() + "<OLD/>".len();
+        let fragment = auto_indent_fragment(SOURCE, "<NEW>\n<CHILD/>\n</NEW>", index, "insertAfter");
+        assert_eq!((fragment.text.as_str(), fragment.error), ("\n    <NEW>\n      <CHILD/>\n    </NEW>", None));
+
+        let xml = |operation: &str| {
+            case_rule(serde_json::json!({
+                "id": "format", "target": "unit.variantmeshdefinition", "selector": "OLD",
+                "operation": operation, "value": "<NEW><CHILD/></NEW>",
+            }))
+        };
+        let indented = apply("unit.variantmeshdefinition", SOURCE, &[xml("insertAfter")], "autoIndent");
+        assert!(indented.text.contains("<OLD/>\n    <NEW>\n      <CHILD/>\n    </NEW>"), "{}", indented.text);
+        let compacted = apply("unit.variantmeshdefinition", SOURCE, &[xml("replace")], "compactXml");
+        assert_eq!(compacted.text, "<ROOT><SLOT><NEW><CHILD/></NEW></SLOT></ROOT>");
+    }
 }

@@ -156,10 +156,12 @@ pub struct ModFileStatKindsResult {
 
 /// The `error_code` mapping of C5/C7, plus the Windows codes libuv names differently (`uv_translate_sys_error`).
 fn action_code(error: &io::Error) -> Option<String> {
+    if crate::workshop_staging::fs::is_cross_device(error) {
+        return Some("EXDEV".to_owned());
+    }
     #[cfg(windows)]
     if let Some(name) = match error.raw_os_error() {
         Some(1314) => Some("EPERM"),
-        Some(17) => Some("EXDEV"),
         Some(267) => Some("ENOTDIR"),
         Some(123 | 161) => Some("ENOENT"),
         Some(206) => Some("ENAMETOOLONG"),

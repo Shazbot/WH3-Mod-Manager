@@ -322,3 +322,16 @@ async fn loopback_timeout_and_backend_cancellation_stop_body_reads() {
         .unwrap_err();
     assert_eq!(error.code, "CANCELLED");
 }
+
+#[tokio::test]
+async fn lookups_refuse_bad_ids_and_non_https_endpoints_before_any_request() {
+    let backend = Backend::with_commands("http-test", Arc::new(NullSink), http_lookup::commands());
+    for id in ["", "1&x=2", "12x", "../1"] {
+        let args = serde_json::json!({"collectionId": id, "includeItems": true}).to_string();
+        let error = backend.call("steam_collection_lookup", &args, None).await.unwrap_err();
+        assert_eq!(error.code, "INVALID_ARGS", "{id:?}");
+    }
+    for url in ["http://steamcommunity.com/a", "file:///c:/x", "steam://run/1"] {
+        assert_eq!(http_lookup::fixed_https(url).unwrap_err().code, "HTTP_URL_INVALID", "{url}");
+    }
+}

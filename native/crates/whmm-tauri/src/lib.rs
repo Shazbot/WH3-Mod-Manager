@@ -367,8 +367,20 @@ async fn asset_response(
     origin: Option<String>,
     range: Option<String>,
 ) -> tauri::http::Response<Vec<u8>> {
-    use whmm_backend::app::feature::assets::AssetReply;
     let allow = allowed_origin(&path, origin.as_deref());
+    let reply =
+        whmm_backend::app::asset_url::serve_path(&backend.app(), &path, query.as_deref()).await;
+    reply_response(&backend, reply, range, allow).await
+}
+
+/// [`asset_response`] for a resolved reply.
+async fn reply_response(
+    backend: &whmm_backend::Backend,
+    reply: whmm_backend::app::feature::assets::AssetReply,
+    range: Option<String>,
+    allow: Option<&str>,
+) -> tauri::http::Response<Vec<u8>> {
+    use whmm_backend::app::feature::assets::AssetReply;
     let builder = |status: u16| {
         let builder = tauri::http::Response::builder().status(status).header("Vary", "Origin");
         match allow {
@@ -376,8 +388,6 @@ async fn asset_response(
             None => builder,
         }
     };
-    let reply =
-        whmm_backend::app::asset_url::serve_path(&backend.app(), &path, query.as_deref()).await;
     let response = match reply {
         AssetReply::Bytes {
             body,
@@ -743,6 +753,48 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
+    /// `test/assetProtocol.node.test.ts`: the status, headers and body of every kind of answer.
+    #[test]
+    fn every_asset_reply_becomes_its_response() {
+        use whmm_backend::app::feature::assets::{AssetReply, Body};
+        struct Silent;
+        impl whmm_backend::events::EventSink for Silent {
+            fn emit(&self, _: &str, _: String) {}
+        }
+        let backend = whmm_backend::Backend::new("test", std::sync::Arc::new(Silent));
+        let file = std::env::temp_dir().join(format!("whmm-tauri-asset-{}", std::process::id()));
+        std::fs::write(&file, b"0123456789").unwrap();
+        let answer = |reply, range: Option<&str>| {
+            tauri::async_runtime::block_on(super::reply_response(&backend, reply, range.map(str::to_owned), Some("app")))
+        };
+        let header = |response: &tauri::http::Response<Vec<u8>>, name: &str| {
+            response.headers().get(name).map(|value| value.to_str().unwrap().to_owned())
+        };
+        let streamed = || AssetReply::File { path: file.clone(), mime: "image/png", cache_control: "max-age=1" };
+
+        let bytes = answer(AssetReply::Bytes { body: Body::Owned(vec![1, 2]), mime: "image/png".into(), cache_control: "max-age=2" }, None);
+        assert_eq!((bytes.status().as_u16(), bytes.body().as_slice()), (200, &[1u8, 2][..]));
+        assert_eq!(header(&bytes, "Content-Type").as_deref(), Some("image/png"));
+        assert_eq!(header(&bytes, "Cache-Control").as_deref(), Some("max-age=2"));
+        assert_eq!(header(&bytes, "Access-Control-Allow-Origin").as_deref(), Some("app"));
+
+        let whole = answer(streamed(), None);
+        assert_eq!((whole.status().as_u16(), whole.body().as_slice()), (200, &b"0123456789"[..]));
+        assert_eq!(header(&whole, "Cache-Control").as_deref(), Some("max-age=1"));
+        let part = answer(streamed(), Some("bytes=2-4"));
+        assert_eq!((part.status().as_u16(), part.body().as_slice()), (206, &b"234"[..]));
+        assert_eq!(header(&part, "Content-Range").as_deref(), Some("bytes 2-4/10"));
+        assert_eq!(header(&part, "Cache-Control").as_deref(), Some("no-store"));
+        assert_eq!(answer(streamed(), Some("bytes=20-")).status().as_u16(), 416);
+
+        std::fs::remove_file(&file).unwrap();
+        for (reply, status) in [(streamed(), 404), (AssetReply::NotFound, 404), (AssetReply::Failed("broken".into()), 500)] {
+            let response = answer(reply, None);
+            assert_eq!((response.status().as_u16(), response.body().len()), (status, 0));
+            assert_eq!(header(&response, "Access-Control-Allow-Origin").as_deref(), Some("app"));
+        }
+    }
+
     use super::*;
 
     #[test]

@@ -523,3 +523,9 @@ fn free_bytes_matches_statvfs_on_unix() {
     let actual = free_bytes(&temp.0).unwrap();
     assert!(actual.abs_diff(expected) < 64 * 1024 * 1024, "{actual} vs {expected}");
 }
+
+#[test]
+fn a_move_across_drives_is_reported_as_exdev_on_every_system() {
+    let error = io::Error::from_raw_os_error(if cfg!(windows) { 17 } else { 18 });
+    assert_eq!(action_code(&error).as_deref(), Some("EXDEV"));
+}

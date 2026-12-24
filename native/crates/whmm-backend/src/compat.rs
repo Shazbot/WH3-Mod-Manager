@@ -103,18 +103,24 @@ struct ProgressReporter {
     window_progress: bool,
 }
 
+/// Whether a report is sent; `last` is the time and stage of the previous one sent.
+fn report_due(last: &mut (Option<Instant>, Option<CheckType>), now: Instant, is_final: bool, kind: CheckType) -> bool {
+    let recent = last.0.is_some_and(|t| now.duration_since(t).as_millis() < 50);
+    if last.1 == Some(kind) && !is_final && recent {
+        return false;
+    }
+    *last = (Some(now), Some(kind));
+    true
+}
+
 impl Report for ProgressReporter {
     fn progress(&self, current_index: usize, max_index: usize, first: &str, second: &str, kind: CheckType) {
         let now = Instant::now();
         {
             let Ok(mut state) = self.state.lock() else { return };
-            let is_boundary = state.1 != Some(kind);
-            let is_final = current_index >= max_index;
-            let recent = state.0.is_some_and(|t| now.duration_since(t).as_millis() < 50);
-            if !is_boundary && !is_final && recent {
+            if !report_due(&mut state, now, current_index >= max_index, kind) {
                 return;
             }
-            *state = (Some(now), Some(kind));
         }
         if self.ctx.is_cancelled() { return; }
         let progress = CompatProgress {
@@ -176,4 +182,34 @@ pub(crate) async fn run_compat_check(ctx: CommandContext, args: CompatCheckArgs,
 
 pub fn commands() -> Vec<Command> {
     collect_commands![compat_check]
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    #[test]
+    fn progress_is_throttled_to_50_ms_but_stage_boundaries_and_the_final_report_pass() {
+        let mut last = (None, None);
+        let mut now = Instant::now();
+        let mut sent = Vec::new();
+        let mut report = |now: Instant, current: u32, kind: CheckType| {
+            if report_due(&mut last, now, current >= 9, kind) {
+                sent.push((kind, current));
+            }
+        };
+        report(now, 0, CheckType::MissingKeys);
+        now += Duration::from_millis(10);
+        report(now, 1, CheckType::MissingKeys);
+        now += Duration::from_millis(10);
+        report(now, 2, CheckType::MissingKeys);
+        now += Duration::from_millis(50);
+        report(now, 3, CheckType::MissingKeys);
+        report(now, 0, CheckType::Files);
+        report(now, 1, CheckType::Files);
+        report(now, 9, CheckType::Files);
+        assert_eq!(sent, [(CheckType::MissingKeys, 0), (CheckType::MissingKeys, 3), (CheckType::Files, 0), (CheckType::Files, 9)]);
+    }
 }

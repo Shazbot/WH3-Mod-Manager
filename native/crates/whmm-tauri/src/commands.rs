@@ -125,10 +125,17 @@ pub async fn app_open_path(
 #[tauri::command]
 #[specta::specta]
 pub async fn app_open_external_url(backend: State<'_, Backend>, url: String) -> Result<(), String> {
-    if !url.starts_with("https://") && !url.starts_with("http://") {
+    if !is_web_link(&url) {
         return Err("Only web links can be opened".to_owned());
     }
     open_shell_target(&backend, "url", &url).await
+}
+
+/// The scheme in any case, as the page's own `^https?://` test.
+fn is_web_link(url: &str) -> bool {
+    ["https://", "http://"].iter().any(|scheme| {
+        url.get(..scheme.len()).is_some_and(|start| start.eq_ignore_ascii_case(scheme))
+    })
 }
 
 /// `sendApiExists`: the main renderer's listeners exist; sends the start-up facts and starts the game poll. Async so
@@ -2495,6 +2502,16 @@ pub fn manage(app: &AppHandle) -> std::sync::Arc<SmokeState> {
 mod tests {
     use super::*;
     use tauri::ipc::{InvokeResponseBody, IpcResponse};
+
+    #[test]
+    fn only_web_links_are_opened_outside_the_app() {
+        for url in ["http://a", "https://a.example/x?y=1", "HTTPS://A"] {
+            assert!(is_web_link(url), "{url}");
+        }
+        for url in ["file:///C:/x", "steam://run/1", "javascript:alert(1)", "ftp://a", "https:/a", " https://a", "C:\\x", "", "http\u{e9}://"] {
+            assert!(!is_web_link(url), "{url}");
+        }
+    }
 
     /// The member answer goes out as the JSON body with exactly the text it was given: no second encoding, no change of
     /// localised text or of U+2028/U+2029 (valid in JSON; the page's `response.json()` decodes them).

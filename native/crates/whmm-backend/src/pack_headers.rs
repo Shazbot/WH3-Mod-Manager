@@ -895,4 +895,86 @@ mod tests {
         assert!(read_header(path.to_str().unwrap(), PackGame::Attila).has_startpos);
         fs::remove_dir_all(dir).unwrap();
     }
+
+    /// `test/headerCustomizableParity.node.test.ts`: the committed goldens of the header scan and the rules parser.
+    #[test]
+    fn header_and_rules_goldens_replay() {
+        let golden = |text: &str| serde_json::from_str::<Value>(text).unwrap();
+        let headers = golden(include_str!("../../../../test/fixtures/cacheParity/headers/synthetic/golden.json"));
+        let dir = temp_dir("goldens");
+        let entry = |name: &str, hashed: bool| {
+            let mut out = vec![0; if hashed { 8 } else { 4 }];
+            out.push(0);
+            out.extend_from_slice(name.as_bytes());
+            out.push(0);
+            out
+        };
+        let pack = |name: &str, byte_mask: i32, deps: &[u8], index: Vec<u8>, count: i32| {
+            let mut bytes = b"PFH5".to_vec();
+            for value in [byte_mask, 0, deps.len() as i32, count, index.len() as i32, 0] {
+                bytes.extend_from_slice(&value.to_le_bytes());
+            }
+            bytes.extend_from_slice(deps);
+            bytes.extend(index);
+            let path = dir.join(name);
+            fs::write(&path, bytes).unwrap();
+            path
+        };
+        let combined = [
+            entry("campaigns/startpos.esf", true),
+            entry("WHMM/Load_Order.WHMM", true),
+            entry("whmm_patches/x.wh3patch.json", true),
+            entry("WHMMFlows/thing.json", true),
+        ]
+        .concat();
+        let mut truncated = entry("campaigns/startpos.esf", false);
+        truncated.extend_from_slice(&[1, 2]);
+        let paths = [
+            pack("movie.pack", 4, b"dep.pack\0\0", Vec::new(), 0),
+            pack("hash.pack", 0x40, b"", entry("campaigns\\x\\startpos.esf", true), 1),
+            pack("combined.pack", 0x44, b"\0dep.pack\0\0", combined, 4),
+            pack("truncated.pack", 0, b"", truncated, 3),
+        ];
+        let header_of = |path: &std::path::Path| {
+            let mut value = serde_json::to_value(read_header(path.to_str().unwrap(), PackGame::Wh3)).unwrap();
+            value.as_object_mut().unwrap().remove("path");
+            value
+        };
+        let expected = headers["headers"].as_array().unwrap();
+        assert_eq!(expected.len(), paths.len());
+        for (path, expected) in paths.iter().zip(expected) {
+            assert_eq!(header_of(path), expected["header"], "{}", expected["name"]);
+        }
+        fs::write(dir.join("short.pack"), b"PFH5\x04").unwrap();
+        // The one difference: TypeScript read the 1 byte there is at offset 4 into a zeroed word and called a
+        // 5 byte file a movie pack; a header that cannot be read is nothing here.
+        let mut corrupt = headers["corrupt"].clone();
+        assert_eq!(corrupt["isMovie"], true);
+        corrupt["isMovie"] = false.into();
+        assert_eq!(header_of(&dir.join("short.pack")), corrupt);
+        fs::remove_dir_all(dir).unwrap();
+
+        let rules = golden(include_str!("../../../../test/fixtures/cacheParity/headers/load-order-rules/golden.json"));
+        let utf8 = b"# rules\r\nBEFORE\tmods/alpha\r\nafter  beta.pack\r\nSIDEWAYS gamma\r\nBEFORE only-one extra\r\nAFTER\tself.pack\r\nBEFORE\r\n";
+        let utf16: Vec<u8> = [0xff, 0xfe].into_iter().chain("BEFORE\tmods\\delta\n".encode_utf16().flat_map(u16::to_le_bytes)).collect();
+        for (bytes, own, key) in [(utf8.as_slice(), "folder/self", "utf8"), (&utf16, "self.pack", "utf16")] {
+            let parsed = parse_load_order_rules(&decode_rules_payload(bytes), own, "rules.pack");
+            assert_eq!(serde_json::to_value(parsed).unwrap(), rules[key]["rules"], "{key}");
+        }
+        assert_eq!(decode_rules_payload(&[0xff, 0xfe, 0x41]), rules["invalidUtf16"].as_str().unwrap());
+    }
+
+    /// An entry written before a flag existed is read again.
+    #[test]
+    fn a_cache_entry_without_every_flag_is_not_a_hit() {
+        let full = serde_json::json!({"size": 3, "lastChangedLocal": 5, "hasStartpos": false, "hasLoadOrderRules": false, "hasNativePatches": false, "hasFlows": false});
+        let hit = |value: &Value, size: u64, mtime: f64| cache_hit(&serde_json::from_value(value.clone()).unwrap(), size, mtime);
+        assert!(hit(&full, 3, 5.0));
+        assert!(!hit(&full, 4, 5.0) && !hit(&full, 3, 6.0));
+        for missing in ["size", "lastChangedLocal", "hasStartpos", "hasLoadOrderRules", "hasNativePatches", "hasFlows"] {
+            let mut entry = full.clone();
+            entry.as_object_mut().unwrap().remove(missing);
+            assert!(!hit(&entry, 3, 5.0), "{missing}");
+        }
+    }
 }

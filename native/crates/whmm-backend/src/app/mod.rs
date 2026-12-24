@@ -1165,6 +1165,12 @@ impl AppApi<'_> {
                                 })
                         })
                     });
+                // A table none of whose rows could be read is not a table of its schema.
+                let file = file.filter(|file| {
+                    let unparsed = file.get("parseError").is_some_and(|error| !error.is_null())
+                        && file.get("schemaFields").and_then(serde_json::Value::as_array).is_none_or(Vec::is_empty);
+                    !unparsed
+                });
                 let content = match file.and_then(|file| build_legacy_rpfm_tsv(name, file).ok()) {
                     Some(content) => content,
                     None => {
@@ -1646,7 +1652,7 @@ impl AppApi<'_> {
             wvfc_generation: 0,
             mod_name,
             mod_path_units: mod_path.encode_utf16().collect(),
-            dependency_pack_paths_units: dependency_paths.iter().map(|path| path.encode_utf16().collect()).collect(),
+            dependency_pack_paths_units: existing_pack_units(&dependency_paths),
             parent_pid: None,
         };
         self.workshop_visual_check_start(args).await
@@ -1876,6 +1882,30 @@ fn build_legacy_rpfm_tsv(packed_path: &str, file: &serde_json::Value) -> Result<
         lines.push(values.join("\t"));
     }
     Ok(lines.join("\n"))
+}
+
+/// The dependency packs a visual check reads: those still on disk, as Electron's `existsSync` filter.
+fn existing_pack_units(paths: &[String]) -> Vec<Vec<u16>> {
+    paths
+        .iter()
+        .filter(|path| std::path::Path::new(path).exists())
+        .map(|path| path.encode_utf16().collect())
+        .collect()
+}
+
+#[cfg(test)]
+mod visual_check_argument_tests {
+    #[test]
+    fn a_dependency_pack_that_is_gone_is_left_out() {
+        let dir = super::state::test_support::temp_dir("visual-deps");
+        let there = dir.join("there.pack");
+        std::fs::write(&there, b"x").unwrap();
+        let there = there.to_string_lossy().into_owned();
+        let gone = dir.join("gone.pack").to_string_lossy().into_owned();
+        let kept = super::existing_pack_units(&[gone, there.clone()]);
+        assert_eq!(kept, [there.encode_utf16().collect::<Vec<u16>>()]);
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }
 
 #[cfg(test)]

@@ -816,4 +816,28 @@ mod tests {
             let _ = parse(&b, PackGame::Wh3, 1 << 20);
         }
     }
+
+    /// `test/packCore/packReader.node.test.ts`.
+    #[test]
+    fn signature_high_bits_dependency_names_and_concurrent_reads() {
+        let mut bytes = build(PackGame::Wh3, 3, &[&[0xff, 0xfe], "bé.pack".as_bytes()], &[entry("x", &[1])], &[]);
+        bytes[0] |= 0x80;
+        let parsed = parse(&bytes, PackGame::Wh3, 1 << 20).unwrap();
+        assert_eq!(parsed.dependencies, ["\u{fffd}\u{fffd}", "bé.pack"]);
+        bytes[12..16].copy_from_slice(&0x7fff_ffffi32.to_le_bytes());
+        assert!(err(&bytes, PackGame::Wh3).contains("index section exceeds configured"));
+
+        let names: Vec<String> = (0..20).map(|i| format!("f{i}")).collect();
+        let entries: Vec<TestEntry> = names.iter().enumerate().map(|(i, name)| entry(name, &vec![i as u8; 300 + i])).collect();
+        let path = temp_file(&build(PackGame::Wh3, 3, &[], &entries, &[]));
+        let reader = PackReader::open(path.to_str().unwrap(), PackGame::Wh3, 1 << 20).unwrap();
+        // The open handle does not stop the file from being deleted (a mod update).
+        std::fs::remove_file(&path).unwrap();
+        std::thread::scope(|scope| {
+            for i in 0..20 {
+                let reader = &reader;
+                scope.spawn(move || assert_eq!(reader.read_payload(i, 1 << 20).unwrap(), vec![i as u8; 300 + i]));
+            }
+        });
+    }
 }

@@ -222,3 +222,32 @@ impl AppApi<'_> {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use crate::app::state::test_support::{Recorder, temp_dir};
+    use crate::backend::Backend;
+
+    #[tokio::test]
+    async fn without_a_data_folder_the_check_answers_every_section_empty() {
+        let dir = temp_dir("compat-empty");
+        let recorder = Arc::new(Recorder::default());
+        let backend = Backend::new("t", recorder.clone());
+        backend.shared.app.init_for_test(&dir, false, false);
+        backend.shared.app.txn(|tx| tx.inner.main_ready = true);
+        backend.app().check_compatibility(Vec::new()).await;
+        let events = recorder.0.lock().unwrap();
+        let sent = events.iter().find(|(_, channel, _)| channel == "setPackCollisions").expect("an answer");
+        let value: serde_json::Value = serde_json::from_str(&sent.2).unwrap();
+        let sections = value.as_array().map_or(&value, |args| &args[0]);
+        assert_eq!(
+            *sections,
+            serde_json::json!({"packFileCollisions": [], "packTableCollisions": [], "missingTableReferences": {},
+                "uniqueIdsCollisions": {}, "scriptListenerCollisions": {}, "packFileAnalysisErrors": {}, "missingFileRefs": {}})
+        );
+        drop(events);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

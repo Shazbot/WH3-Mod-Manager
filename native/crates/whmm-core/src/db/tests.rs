@@ -639,3 +639,52 @@ fn loc_partial_follows_read_loc() {
     buf[0] = 0;
     assert!(parse_loc_table_gui_partial(&buf).is_err());
 }
+
+/// The edge cases of `test/packCore/dbCodec.native.node.test.ts` the tests above do not cover.
+#[test]
+fn strict_edge_values_of_both_codecs() {
+    let one = |t: FieldType, body: &[u8]| parse_db_table(&table_bytes(None, 1, 1, body), &schema(&[t]));
+    for bad in [&[0xff, 0xfe][..], &[0xe2, 0x82], &[0xed, 0xa0, 0x80], &[0xc0, 0x80], &[0xf4, 0x90, 0x80, 0x80], &[0x80]] {
+        let cell = [&[bad.len() as u8, 0][..], bad].concat();
+        for (ty, body) in [(FieldType::StringU8, cell.clone()), (FieldType::OptionalStringU8, [vec![1], cell.clone()].concat())] {
+            assert_eq!(msg(one(ty, &body)), "The encoded data was not valid for encoding utf-8", "{bad:?}");
+        }
+    }
+    assert_eq!(msg(one(FieldType::OptionalStringU8, &[255, 0, 0])), "Invalid OptionalStringU8 flag 255 at 5");
+    assert_eq!(msg(one(FieldType::Boolean, &[255])), "Invalid Boolean value 255 at 5");
+    // Every bit pattern of a number is kept through a rewrite, NaN payloads and -0 included.
+    for (ty, body) in [
+        (FieldType::F32, 0xffc0_0001u32.to_le_bytes().to_vec()),
+        (FieldType::F32, (-0.0f32).to_le_bytes().to_vec()),
+        (FieldType::F32, f32::NEG_INFINITY.to_le_bytes().to_vec()),
+        (FieldType::F64, (-0.0f64).to_le_bytes().to_vec()),
+        (FieldType::StringU16, vec![1, 0, 0x00, 0xd8]),
+    ] {
+        let buf = table_bytes(None, 1, 1, &body);
+        let s = schema(&[ty]);
+        let table = parse_db_table(&buf, &s).unwrap();
+        let rows = vec![vec![RowCell::Value(table.rows[0][0].value.clone())]];
+        assert_eq!(rewrite_rows(&buf, &table, &s, &rows).unwrap(), buf, "{body:?}");
+    }
+
+    // LOC: the failures not covered by `loc_parse_and_errors`, and patching one.
+    let good = loc(&[("key", "text", 1), ("k2", "t2", 0)], 0);
+    assert!(parse_loc_table(&good[..14]).is_err(), "rows are promised but missing");
+    for (at, value) in [(10usize, -1i32), (10, 99_999)] {
+        let mut bad = good.clone();
+        bad[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        assert!(parse_loc_table(&bad).is_err(), "{value}");
+    }
+    let mut bad = good.clone();
+    *bad.last_mut().unwrap() = 2;
+    assert!(parse_loc_table(&bad).is_err(), "tooltip flag 2");
+    let loc_schema = schema(&[FieldType::StringU16, FieldType::StringU16, FieldType::Boolean]);
+    let table = parse_loc_table(&good).unwrap();
+    assert_eq!(patch_cells(&good, &table, &loc_schema, &[]).unwrap(), good);
+    let patch = |row_index: f64, field_index: f64, value| CellPatch { row_index, field_index, value };
+    let out = patch_cells(&good, &table, &loc_schema, &[patch(1.0, 1.0, CellValue::StringU16(vec![0xd800, 0x41])), patch(0.0, 2.0, CellValue::Boolean(0))]).unwrap();
+    let patched = parse_loc_table(&out).unwrap();
+    assert_eq!(patched.rows[1][1].value, CellValue::StringU16(vec![0xd800, 0x41]));
+    assert_eq!(patched.rows[0][2].value, CellValue::Boolean(0));
+    assert_eq!(msg(patch_cells(&good, &table, &loc_schema, &[patch(9.0, 0.0, CellValue::StringU16(vec![]))])), "DB row index 9 is outside the parsed table");
+}

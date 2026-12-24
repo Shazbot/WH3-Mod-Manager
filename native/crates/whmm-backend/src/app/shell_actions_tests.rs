@@ -571,3 +571,52 @@ async fn export_skips_a_name_that_leaves_the_output_folder() {
     assert_eq!((&exported["writtenCount"], &exported["skipped"][0]["reason"]), (&json!(0), &json!("Invalid output path")), "{exported}");
     assert!(!fixture.root.join("outside.txt").exists() && !fixture.root.join("deep").join("outside.txt").exists());
 }
+
+/// Parsed tables are exported as TSV, staged values win over the file, and what cannot be exported is named.
+#[tokio::test]
+async fn export_writes_tables_as_tsv_with_staged_files_taking_precedence() {
+    let fixture = Fixture::new("viewer-export-tables");
+    let app = fixture.backend.app();
+    let schema = fixture.root.join("schema.json.zst");
+    let definitions = json!({"definitions": {"export_tables": [{"version": 0, "fields": [
+        {"name": "key", "field_type": "StringU8", "is_key": true},
+        {"name": "optional", "field_type": "OptionalStringU8", "is_key": false},
+        {"name": "value", "field_type": "F32", "is_key": false}]}]}});
+    std::fs::write(&schema, whmm_core::zstd_codec::compress(definitions.to_string().as_bytes(), 1).unwrap()).unwrap();
+    // One row: "row_0", a present empty optional string, 0.25.
+    let mut table = vec![1u8, 1, 0, 0, 0, 5, 0];
+    table.extend_from_slice(b"row_0");
+    table.extend_from_slice(&[1, 0, 0]);
+    table.extend_from_slice(&0.25f32.to_le_bytes());
+    let pack = fixture.data.join("mine.pack");
+    let entries: Vec<_> = [
+        ("db\\export_tables\\data", table),
+        ("db\\export_tables\\broken", b"not a table".to_vec()),
+        ("script\\disk.bin", vec![0, 255, 1, 2]),
+    ]
+    .into_iter()
+    .map(|(name, buffer)| whmm_core::pack_write::PackWriteEntry::buffer(name, buffer, false))
+    .collect();
+    let metadata = whmm_core::pack_write::PackWriteMetadata {
+        game: whmm_core::pack::PackGame::Wh3, byte_mask: 3, ref_file_count: 0, header_buffer: [255, 255, 255, 127],
+        dependencies: Vec::new(), dependency_bytes: None, trailing_bytes: None, pack_type: None,
+    };
+    whmm_core::pack_write::write_raw_pack(&pack.to_string_lossy(), &entries, &metadata).unwrap();
+    let path = pack.to_string_lossy().into_owned();
+    let stage = json!({"path": path, "game": "wh3", "operations": [{"kind": "upsertText", "name": "script\\staged.lua", "text": "staged payload"}]});
+    fixture.backend.call("pack_stage", &stage.to_string(), None).await.unwrap();
+
+    let out = fixture.root.join("out");
+    let selected = json!(["db\\export_tables\\data", "db\\export_tables\\broken", "script\\disk.bin", "script\\staged.lua"]);
+    let exported = app
+        .viewer_export_files_text(path, out.to_string_lossy().into_owned(), &selected.to_string(), &schema.to_string_lossy())
+        .await
+        .unwrap();
+    let exported: Value = serde_json::from_str(&exported).unwrap();
+    assert_eq!((&exported["success"], &exported["writtenCount"]), (&json!(true), &json!(3)), "{exported}");
+    assert_eq!(exported["skipped"], json!([{"name": "db\\export_tables\\broken", "reason": "No matching parsed table schema"}]));
+    let tsv = std::fs::read_to_string(out.join("db").join("export_tables").join("data.tsv")).unwrap();
+    assert!(tsv.ends_with("row_0\t\t0.250"), "{tsv}");
+    assert_eq!(std::fs::read(out.join("script").join("disk.bin")).unwrap(), [0, 255, 1, 2]);
+    assert_eq!(std::fs::read(out.join("script").join("staged.lua")).unwrap(), b"staged payload");
+}
