@@ -1,6 +1,7 @@
 //! `pack_read_table`, `pack_query_table` and `pack_patch_table`.
 use std::cmp::Ordering;
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use whmm_core::db::{rewrite_rows, serialize_cell, CellValue, DbField, FieldType, RowCell};
 use whmm_core::json::{Json, JsonObject};
@@ -16,7 +17,7 @@ use crate::object;
 use crate::pack_access::{open_pack, open_source_pack, read_payload, Pack};
 use crate::policy::pack_file_path_key;
 use crate::tables::{
-    cell_json, field_extras, load_packed_table, table_rows, FieldExtra, LoadedTable,
+    cached_table, cell_json, field_extras, load_packed_table, FieldExtra, LoadedTable, TableData,
 };
 use crate::value::Value;
 
@@ -340,18 +341,21 @@ pub(crate) fn filter_table_rows(
 }
 
 /// `readAutomationReadonlyTable`.
-fn load_readonly(context: &Context, pack: &Pack, index: usize) -> Result<LoadedTable> {
+fn load_readonly(context: &Context, pack: &Pack, index: usize) -> Result<Arc<TableData>> {
     let changed = "Pack changed since its index was read";
-    pack.check_unchanged(changed)?;
-    // The cache service lets a payload that cannot be read through as an unexpected error.
-    let payload = pack.read_payload(context, index).map_err(|error| {
-        match context.use_cache && error.code != Code::Cancelled {
-            true => AutomationError::new(Code::Internal, error.message),
-            false => error,
-        }
-    })?;
-    pack.check_unchanged(changed)?;
-    load_packed_table(&pack.entry(index).name, &payload)
+    let name = &pack.entry(index).name;
+    cached_table(context, pack.path(), pack.identity(), index, name, || {
+        pack.check_unchanged(changed)?;
+        // The cache service lets a payload that cannot be read through as an unexpected error.
+        let payload = pack.read_payload(context, index).map_err(|error| {
+            match context.use_cache && error.code != Code::Cancelled {
+                true => AutomationError::new(Code::Internal, error.message),
+                false => error,
+            }
+        })?;
+        pack.check_unchanged(changed)?;
+        Ok(payload)
+    })
 }
 
 fn run_read(context: &Context, request: &JsonObject, query: bool) -> Result<Outcome> {
@@ -359,7 +363,7 @@ fn run_read(context: &Context, request: &JsonObject, query: bool) -> Result<Outc
     let index = pack.find_entry(text(request, "tablePath"))?;
     let table = load_readonly(context, &pack, index)?;
     let fields = &table.version.fields;
-    let rows = table_rows(&table)?;
+    let rows = &table.rows;
     let (filters, sort) = match query {
         true => (
             filters(request, "filters"),
@@ -369,7 +373,7 @@ fn run_read(context: &Context, request: &JsonObject, query: bool) -> Result<Outc
         ),
         false => (Vec::new(), Vec::new()),
     };
-    let found = query_rows(fields, &rows, &filters, &sort)?;
+    let found = query_rows(fields, rows, &filters, &sort)?;
 
     let requested: Option<Vec<&str>> = match request.get("columns") {
         Some(Json::Arr(items)) => Some(items.iter().filter_map(Json::as_str).collect()),

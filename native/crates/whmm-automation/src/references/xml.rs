@@ -2,10 +2,13 @@
 //! field that holds each and the variant mesh choice it depends on.
 use std::sync::Arc;
 
+use serde::Deserialize;
+
 use whmm_core::js::lower;
 use whmm_core::xml_check::{parse_ordered, validate, OrderedNode, ValidateOutcome, XmlError};
 use whmm_features::visuals::dependencies::get_supported_visual_dependency_extension;
 
+use super::disk::Record;
 use crate::object;
 use crate::policy::normalize_pack_file_path;
 use crate::value::Value;
@@ -108,7 +111,142 @@ fn has_extension(path: &str) -> bool {
     })
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ConditionRecord {
+    slot_path: String,
+    slot_name: Option<String>,
+    choice_index: usize,
+    parent: Option<Box<ConditionRecord>>,
+}
+
+impl ConditionRecord {
+    fn condition(self) -> Arc<Condition> {
+        Arc::new(Condition {
+            slot_path: self.slot_path,
+            slot_name: self.slot_name,
+            choice_index: self.choice_index,
+            parent: self.parent.map(|parent| parent.condition()),
+        })
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReferenceRecord {
+    path: String,
+    extension: Option<String>,
+    location: String,
+    source_field: String,
+    conditional: Option<ConditionRecord>,
+}
+
+impl ReferenceRecord {
+    fn reference(self, extension: &'static str) -> Reference {
+        Reference {
+            path: self.path,
+            extension,
+            location: self.location,
+            source_field: self.source_field,
+            conditional: self.conditional.map(ConditionRecord::condition),
+        }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ExtractionRecord {
+    valid: bool,
+    error: Option<String>,
+    references: Vec<ReferenceRecord>,
+    unsupported_references: Vec<ReferenceRecord>,
+}
+
+impl Record for Extraction {
+    const KIND: &'static str = "xml";
+
+    fn to_record(&self) -> Value {
+        let reference = |reference: &Reference| {
+            let mut value = object!("path" => &reference.path);
+            if !reference.extension.is_empty() {
+                value.set("extension", reference.extension);
+            }
+            value.set("location", &reference.location);
+            value.set("sourceField", &reference.source_field);
+            if !reference.extension.is_empty() {
+                value.set("relationship", reference.relationship());
+            }
+            if let Some(condition) = &reference.conditional {
+                value.set("conditional", condition.value());
+            }
+            value
+        };
+        let mut value = object!(
+            "references" => self.references.iter().map(reference).collect::<Vec<_>>(),
+            "unsupportedReferences" => self.unsupported.iter().map(reference).collect::<Vec<_>>(),
+            "valid" => self.error.is_none(),
+        );
+        if let Some(error) = &self.error {
+            value.set("error", error);
+        }
+        value
+    }
+
+    fn from_record(json: &str) -> Option<Self> {
+        let record: ExtractionRecord = serde_json::from_str(json).ok()?;
+        if record.valid != record.error.is_none() {
+            return None;
+        }
+        let references = record.references.into_iter().map(|reference| {
+            let extension = reference.extension.as_deref()?;
+            let extension = [
+                "variantmeshdefinition",
+                "wsmodel",
+                "rigid_model_v2",
+                "xml.material",
+                "dds",
+            ]
+            .into_iter()
+            .find(|known| *known == extension)?;
+            Some(reference.reference(extension))
+        });
+        Some(Extraction {
+            error: record.error,
+            references: references.collect::<Option<_>>()?,
+            unsupported: record
+                .unsupported_references
+                .into_iter()
+                .map(|reference| reference.reference(""))
+                .collect(),
+        })
+    }
+}
+
 impl Extraction {
+    /// A conservative size in memory.
+    pub(crate) fn bytes(&self) -> u64 {
+        let references: usize = self
+            .references
+            .iter()
+            .chain(&self.unsupported)
+            .map(|reference| {
+                let condition = reference.conditional.as_ref().map_or(0, |condition| {
+                    std::mem::size_of::<Condition>()
+                        + condition.slot_path.len()
+                        + condition.slot_name.as_ref().map_or(0, String::len)
+                        + 48
+                });
+                std::mem::size_of::<Reference>()
+                    + reference.path.len()
+                    + reference.location.len()
+                    + reference.source_field.len()
+                    + condition
+                    + 48
+            })
+            .sum();
+        (96 + self.error.as_ref().map_or(0, String::len) + references) as u64
+    }
+
     fn add(
         &mut self,
         raw: &str,

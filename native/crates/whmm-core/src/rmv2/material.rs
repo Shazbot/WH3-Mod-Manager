@@ -147,7 +147,7 @@ pub fn resolve_material_type(
     })
 }
 
-fn texture_name(type_id: i32) -> Option<&'static str> {
+pub fn texture_name(type_id: i32) -> Option<&'static str> {
     TEXTURE_NAMES
         .iter()
         .find(|(id, _)| *id == type_id)

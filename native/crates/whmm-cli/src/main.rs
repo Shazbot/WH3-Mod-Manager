@@ -10,13 +10,17 @@ mod request;
 mod signals;
 
 use std::io::{IsTerminal as _, Write as _};
+use std::sync::Arc;
 
 use args::Args;
-use whmm_automation::cache::{default_cache_directory, validate_configured_paths};
+use whmm_automation::cache::{
+    default_cache_directory, validate_configured_paths, MemoryCache, DEFAULT_MEMORY_MIB,
+};
 use whmm_automation::discovery::{Host as _, SystemHost};
 use whmm_automation::policy::{contains_path, FilesystemPolicy};
+use whmm_automation::references::disk::DiskReferences;
 use whmm_automation::registry::{execute, not_ported, success};
-use whmm_automation::{object, AutomationError, CancelToken, Code, Context, Json, Result, Value};
+use whmm_automation::{AutomationError, CancelToken, Code, Context, Json, Result, Value};
 
 const HELP: &str = include_str!("help.txt");
 
@@ -33,8 +37,7 @@ fn err(text: &str) {
 #[derive(Default)]
 struct CacheState {
     requested: bool,
-    memory_limit: Option<u64>,
-    pack_index_misses: u64,
+    cache: Option<Arc<MemoryCache>>,
 }
 
 impl CacheState {
@@ -42,20 +45,10 @@ impl CacheState {
         if !self.requested {
             return;
         }
-        let counts = |packs: u64| object!("packIndexes" => packs, "typedTables" => 0, "dbReaders" => 0, "locReaders" => 0);
-        let enabled = self.memory_limit.is_some();
-        let snapshot = object!(
-            "enabled" => enabled,
-            "memoryLimitBytes" => self.memory_limit.unwrap_or(0),
-            "retainedBytes" => 0,
-            "readerCount" => 0,
-            "maxReaders" => if enabled { 8 } else { 0 },
-            "entries" => counts(0),
-            "hits" => counts(0),
-            "misses" => counts(self.pack_index_misses),
-            "sourceFallbacks" => 0,
-            "persistentWrites" => 0,
-        );
+        let snapshot = match &self.cache {
+            Some(cache) => cache.stats(),
+            None => MemoryCache::disabled_stats(),
+        };
         err(&format!("[cache-stats] {}\n", snapshot.to_json()));
     }
 }
@@ -133,12 +126,16 @@ fn run(arguments: &[String], cache: &mut CacheState, cancel: CancelToken) -> Res
             }
             Some(value as u64)
         }
-        None => Some(128),
+        None => Some(DEFAULT_MEMORY_MIB),
     };
     let policy = FilesystemPolicy::new(None, None, cancel);
     let mut context = Context::new(policy);
-    context.use_cache = memory.is_some();
-    cache.memory_limit = memory.map(|mib| mib * 1024 * 1024);
+    // One request per process: what scans read is not kept, so that the peak does not rise.
+    if let Some(mib) = memory {
+        let shared = Arc::new(MemoryCache::new(mib, false));
+        context.set_cache(shared.clone());
+        cache.cache = Some(shared);
+    }
     if progress_enabled {
         context.progress = Some(progress::reporter());
     }
@@ -152,15 +149,16 @@ fn run(arguments: &[String], cache: &mut CacheState, cancel: CancelToken) -> Res
             }
         };
         let whmm_cache_dir = args.get("whmm-cache-dir");
-        if let Err(error) =
-            validate_configured_paths(&context.policy, Some(&directory), whmm_cache_dir)
-        {
+        let mut directory = Some(directory.as_str());
+        if let Err(error) = validate_configured_paths(&context.policy, directory, whmm_cache_dir) {
             if explicit.is_some() || error.code != Code::IoAccess {
                 return Err(error);
             }
             err("[info] Default disk cache unavailable; using memory cache.\n");
+            directory = None;
             validate_configured_paths(&context.policy, None, whmm_cache_dir)?;
         }
+        context.disk = DiskReferences::new(directory, whmm_cache_dir);
     }
     let request = request::build(command, &args, &context)?;
     let text = |key: &str| request.get(key).and_then(Json::as_str);
@@ -175,9 +173,9 @@ fn run(arguments: &[String], cache: &mut CacheState, cancel: CancelToken) -> Res
     check_input_sources(&args, &request, &context)?;
     let validating = text("operation") == Some("pack_validate");
     let outcome = execute(&context, &Json::Obj(request));
-    cache.pack_index_misses = context
-        .pack_index_misses
-        .load(std::sync::atomic::Ordering::Relaxed);
+    if context.disk.take_unavailable() {
+        err("[info] Headless cache persistence is unavailable under the configured write roots; using readable cache, memory, or source data.\n");
+    }
     let outcome = outcome?;
     for item in &outcome.diagnostics {
         let part = |key: &str| match item.get(key) {

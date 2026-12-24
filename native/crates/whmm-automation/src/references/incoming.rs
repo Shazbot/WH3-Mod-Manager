@@ -352,7 +352,7 @@ pub fn create(
         }
     };
 
-    'batches: for batch in sources.chunks(BATCH) {
+    'batches: for (number, batch) in sources.chunks(BATCH).enumerate() {
         let left = max_sources.saturating_sub(builder.index.scanned_sources);
         let read: Vec<Read> = batch[..batch.len().min(left)]
             .par_iter()
@@ -412,6 +412,17 @@ pub fn create(
             }
             if builder.index.scanned_sources & 255 == 0 {
                 report(&builder);
+            }
+        }
+        // The sources are in provider order, so the packs before the next batch's first one are done.
+        let next = sources
+            .get((number + 1) * BATCH)
+            .map(|source| source.2.provider);
+        let mut done: Vec<u32> = batch.iter().map(|source| source.2.provider).collect();
+        done.dedup();
+        for provider in done {
+            if Some(provider) != next {
+                store.release_references(provider)?;
             }
         }
     }

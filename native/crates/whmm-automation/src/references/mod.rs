@@ -3,6 +3,7 @@
 //! in, in load order, with the entries they provide for each path. Packs are opened once; their indexes are shared
 //! between threads and their files are reopened as needed, at most [`files::MAX_OPEN_FILES`] at a time.
 
+pub mod disk;
 pub mod files;
 pub mod graph;
 pub mod incoming;

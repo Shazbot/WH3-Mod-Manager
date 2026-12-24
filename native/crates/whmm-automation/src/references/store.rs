@@ -5,37 +5,25 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
-use whmm_core::db::DbVersion;
+use serde::Deserialize;
+
 use whmm_core::rmv2::{
-    material_name, parse_rmv2, parse_rmv2_texture_metadata, MetadataError, MetadataLimits,
-    ParseOptions, RangeSource, Rmv2Error, Texture,
+    material_name, parse_rmv2, parse_rmv2_texture_metadata, texture_name, MetadataError,
+    MetadataLimits, ParseOptions, RangeSource, Rmv2Error, Texture,
 };
 
+use super::disk::Record;
 use super::files::FilePool;
 use super::xml::Extraction;
 use super::{Candidate, Environment, Provider};
-use crate::context::Context;
+use crate::cache::{Key, Kind, MemoryCache};
+use crate::context::{Context, CACHE_CONTENT};
 use crate::error::{AutomationError, Code, Result};
+use crate::object;
 use crate::pack_access::ClosedPack;
-use crate::tables::{load_packed_table, table_rows, version_extra, VersionExtra};
+pub use crate::tables::TableData;
+use crate::tables::{cached_table, decode_table};
 use crate::value::Value;
-
-/// A decoded DB or loc table with its rows as JSON values in schema field order.
-pub struct TableData {
-    pub is_loc: bool,
-    pub version: DbVersion,
-    pub extra: VersionExtra,
-    pub rows: Vec<Vec<Value>>,
-}
-
-impl TableData {
-    pub fn column(&self, name: &str) -> Option<usize> {
-        self.version
-            .fields
-            .iter()
-            .position(|field| field.name == name)
-    }
-}
 
 pub struct ModelPart {
     pub lod_index: usize,
@@ -57,9 +45,124 @@ pub struct ModelMeta {
     pub lods: Vec<(usize, Vec<ModelPart>)>,
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct TextureRecord {
+    type_id: Option<i32>,
+    path: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PartRecord {
+    lod_index: usize,
+    part_index: usize,
+    unsupported_reason: Option<String>,
+    material_type_id: u16,
+    textures: Option<Vec<TextureRecord>>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct LodRecord {
+    lod_index: usize,
+    parts: Vec<PartRecord>,
+}
+
+#[derive(Deserialize)]
+struct ModelRecord {
+    lods: Vec<LodRecord>,
+}
+
+/// The type of the terrain texture path, which has no id.
+const TERRAIN_TEXTURE: &str = "TerrainTexturePath";
+
+impl Record for ModelMeta {
+    const KIND: &'static str = "rmv2";
+
+    /// `CachedRmv2ReferenceModel`.
+    fn to_record(&self) -> Value {
+        let texture = |texture: &Texture| {
+            object!(
+                "typeId" => texture.type_id.map_or(Value::Null, Value::from),
+                "typeName" => texture.type_name.map_or(Value::Null, Value::from),
+                "path" => &texture.path,
+                "legacy" => texture.legacy(),
+                "source" => texture.source(),
+            )
+        };
+        let part = |part: &ModelPart| {
+            let mut value = object!(
+                "lodIndex" => part.lod_index,
+                "partIndex" => part.part_index,
+                "complete" => part.unsupported_reason.is_none(),
+            );
+            if let Some(reason) = part.unsupported_reason.as_ref().filter(|r| !r.is_empty()) {
+                value.set("unsupportedReason", reason);
+            }
+            value.set("materialTypeId", u32::from(part.material_type_id));
+            value.set("materialTypeName", part.material_type_name());
+            if let Some(textures) = &part.textures {
+                value.set("textures", textures.iter().map(texture).collect::<Vec<_>>());
+            }
+            value
+        };
+        let lods = self.lods.iter().map(|(lod, parts)| {
+            object!("lodIndex" => *lod, "parts" => parts.iter().map(part).collect::<Vec<_>>())
+        });
+        object!("lods" => lods.collect::<Vec<_>>())
+    }
+
+    fn from_record(json: &str) -> Option<Self> {
+        let record: ModelRecord = serde_json::from_str(json).ok()?;
+        let texture = |texture: TextureRecord| Texture {
+            type_id: texture.type_id,
+            type_name: match texture.type_id {
+                Some(id) => texture_name(id),
+                None => Some(TERRAIN_TEXTURE),
+            },
+            path: texture.path,
+        };
+        let part = |part: PartRecord| ModelPart {
+            lod_index: part.lod_index,
+            part_index: part.part_index,
+            unsupported_reason: part.unsupported_reason,
+            material_type_id: part.material_type_id,
+            textures: part
+                .textures
+                .map(|textures| textures.into_iter().map(texture).collect()),
+        };
+        let lods = record
+            .lods
+            .into_iter()
+            .map(|lod| (lod.lod_index, lod.parts.into_iter().map(part).collect()));
+        Some(ModelMeta {
+            lods: lods.collect(),
+        })
+    }
+}
+
 impl ModelMeta {
     pub fn parts(&self) -> impl Iterator<Item = &ModelPart> {
         self.lods.iter().flat_map(|(_, parts)| parts)
+    }
+
+    /// A conservative size in memory.
+    fn bytes(&self) -> u64 {
+        let parts: usize = self
+            .parts()
+            .map(|part| {
+                let textures: usize = part
+                    .textures
+                    .iter()
+                    .flatten()
+                    .map(|texture| std::mem::size_of::<Texture>() + texture.path.len() + 16)
+                    .sum();
+                let reason = part.unsupported_reason.as_ref().map_or(0, String::len);
+                std::mem::size_of::<ModelPart>() + reason + textures + 32
+            })
+            .sum();
+        (64 + self.lods.len() * 48 + parts) as u64
     }
 }
 
@@ -92,7 +195,7 @@ impl<T, E: Clone> Cache<T, E> {
     fn get(
         &self,
         key: FileKey,
-        load: impl FnOnce() -> std::result::Result<T, E>,
+        load: impl FnOnce() -> std::result::Result<Arc<T>, E>,
     ) -> std::result::Result<Arc<T>, E> {
         let slot = self
             .0
@@ -101,7 +204,7 @@ impl<T, E: Clone> Cache<T, E> {
             .entry(key)
             .or_default()
             .clone();
-        slot.get_or_init(|| load().map(Arc::new)).clone()
+        slot.get_or_init(load).clone()
     }
 }
 
@@ -239,62 +342,138 @@ impl<'a> Store<'a> {
         let pack = &self.provider(candidate).pack;
         let changed = "Pack changed since its index was read";
         pack.check_unchanged(changed)?;
-        let bytes = self
-            .env
-            .files
-            .payload(self.context, pack, candidate.entry as usize)?;
+        let bytes = self.unchecked_payload(candidate)?;
         pack.check_unchanged(changed)?;
         Ok(bytes)
     }
 
+    /// The bytes alone, for a scan over every asset: two looks at the file for each of them cost as much as the rest
+    /// of the scan, so the pack is checked once when the request ends.
+    fn unchecked_payload(&self, candidate: Candidate) -> Result<Vec<u8>> {
+        let pack = &self.provider(candidate).pack;
+        self.env
+            .files
+            .payload(self.context, pack, candidate.entry as usize)
+    }
+
     /// `readAutomationReadonlyTable`.
     pub fn table(&self, candidate: Candidate) -> Result<Arc<TableData>> {
-        self.caches
-            .tables
-            .get(self.file_key(candidate), || self.read_table(candidate))
+        self.caches.tables.get(self.file_key(candidate), || {
+            let pack = &self.provider(candidate).pack;
+            cached_table(
+                self.context,
+                pack.path(),
+                pack.identity(),
+                candidate.entry as usize,
+                self.entry_name(candidate),
+                || self.table_payload(candidate),
+            )
+        })
     }
 
     /// The same without keeping it, for a caller that has its own use for the rows.
     pub fn read_table(&self, candidate: Candidate) -> Result<TableData> {
+        decode_table(self.entry_name(candidate), &self.table_payload(candidate)?)
+    }
+
+    fn table_payload(&self, candidate: Candidate) -> Result<Vec<u8>> {
         // The cache service lets a payload that cannot be read through as an unexpected error.
-        let payload = self.payload(candidate).map_err(|error| {
+        self.payload(candidate).map_err(|error| {
             match self.context.use_cache && error.code != Code::Cancelled {
                 true => AutomationError::new(Code::Internal, error.message),
                 false => error,
             }
-        })?;
-        let loaded = load_packed_table(self.entry_name(candidate), &payload)?;
-        let rows = table_rows(&loaded)?;
-        let extra = match loaded.is_loc {
-            true => VersionExtra::default(),
-            false => version_extra(&loaded.table, loaded.version.version),
-        };
-        Ok(TableData {
-            is_loc: loaded.is_loc,
-            version: loaded.version,
-            extra,
-            rows,
         })
+    }
+
+    /// A value from the memory cache, or loaded and then kept there. `scan` marks what a request would not hold on to
+    /// itself. Only what `load` returns without an error is kept, under the identity the pack was opened with, and the
+    /// request fails at its end if the pack has changed meanwhile.
+    fn remembered<T: Record + Send + Sync + 'static, E>(
+        &self,
+        candidate: Candidate,
+        kind: Kind,
+        scan: bool,
+        bytes: impl FnOnce(&T) -> u64,
+        load: impl FnOnce() -> std::result::Result<T, E>,
+    ) -> std::result::Result<Arc<T>, E> {
+        let pack = &self.provider(candidate).pack;
+        if let Some(stat) = pack.identity() {
+            self.context.check_later(pack.path(), stat);
+        }
+        let cache: Option<&MemoryCache> = self.context.cache(CACHE_CONTENT);
+        let Some((cache, stat)) = cache.zip(pack.identity()) else {
+            return load().map(Arc::new);
+        };
+        let key = Key::new(
+            pack.path(),
+            stat,
+            kind,
+            candidate.entry,
+            self.context.max_payload_bytes,
+        );
+        if !self.context.cancel.is_cancelled() {
+            if let Some(value) = cache.get::<T>(&key) {
+                return Ok(value);
+            }
+        }
+        // Then the file of the pack on disk.
+        let disk = &self.context.disk;
+        let name = self.entry_name(candidate);
+        let value = match disk.get::<T>(self.context, pack.path(), stat, name) {
+            Some(value) => {
+                cache.count_disk_hit();
+                Arc::new(value)
+            }
+            None => {
+                let value = Arc::new(load()?);
+                disk.add(self.context, pack.path(), stat, name, &*value);
+                value
+            }
+        };
+        if !scan {
+            cache.insert(key, value.clone(), bytes(&value));
+        } else if cache.keeps_scans() {
+            cache.insert_if_room(key, value.clone(), bytes(&value));
+        }
+        Ok(value)
     }
 
     /// The references of an XML-backed asset.
     pub fn extraction(&self, candidate: Candidate) -> Result<Arc<Extraction>> {
-        self.caches
-            .xml
-            .get(self.file_key(candidate), || self.read_extraction(candidate))
+        self.caches.xml.get(self.file_key(candidate), || {
+            self.read_extraction(candidate, false)
+        })
     }
 
-    /// The same without keeping it, for scans that would otherwise retain every file.
-    pub fn read_extraction(&self, candidate: Candidate) -> Result<Extraction> {
-        Ok(super::xml::extract(&decode_text(&self.payload(candidate)?)))
+    fn read_extraction(&self, candidate: Candidate, scan: bool) -> Result<Arc<Extraction>> {
+        self.remembered(candidate, Kind::Extraction, scan, Extraction::bytes, || {
+            let bytes = match scan {
+                true => self.unchecked_payload(candidate),
+                false => self.payload(candidate),
+            }?;
+            Ok(super::xml::extract(&decode_text(&bytes)))
+        })
     }
 
     /// An extraction for a scan of every asset.
     pub fn scan_extraction(&self, candidate: Candidate) -> Result<Arc<Extraction>> {
         match self.retain_scans {
-            true => self.extraction(candidate),
-            false => self.read_extraction(candidate).map(Arc::new),
+            true => self.caches.xml.get(self.file_key(candidate), || {
+                self.read_extraction(candidate, true)
+            }),
+            false => self.read_extraction(candidate, true),
         }
+    }
+
+    /// A scan has read all it will of this pack: its reference file is written, unless the pack has changed, which
+    /// ends the request anyway.
+    pub fn release_references(&self, provider: u32) -> Result<()> {
+        let pack = &self.env.providers[provider as usize].pack;
+        if pack.check_unchanged("").is_err() {
+            return Ok(());
+        }
+        self.context.disk.release(self.context, pack.path())
     }
 
     /// A model for a scan of every asset.
@@ -303,18 +482,34 @@ impl<'a> Store<'a> {
         candidate: Candidate,
     ) -> std::result::Result<Arc<ModelMeta>, ModelError> {
         match self.retain_scans {
-            true => self.model(candidate),
-            false => self.read_model(candidate).map(Arc::new),
+            true => self.caches.models.get(self.file_key(candidate), || {
+                self.read_model(candidate, true)
+            }),
+            false => self.read_model(candidate, true),
         }
     }
 
     pub fn model(&self, candidate: Candidate) -> std::result::Result<Arc<ModelMeta>, ModelError> {
-        self.caches
-            .models
-            .get(self.file_key(candidate), || self.read_model(candidate))
+        self.caches.models.get(self.file_key(candidate), || {
+            self.read_model(candidate, false)
+        })
     }
 
-    pub fn read_model(&self, candidate: Candidate) -> std::result::Result<ModelMeta, ModelError> {
+    fn read_model(
+        &self,
+        candidate: Candidate,
+        scan: bool,
+    ) -> std::result::Result<Arc<ModelMeta>, ModelError> {
+        self.remembered(candidate, Kind::Model, scan, ModelMeta::bytes, || {
+            self.parse_model(candidate, scan)
+        })
+    }
+
+    fn parse_model(
+        &self,
+        candidate: Candidate,
+        scan: bool,
+    ) -> std::result::Result<ModelMeta, ModelError> {
         let provider = self.provider(candidate);
         let entry = candidate.entry as usize;
         let packed = &provider.pack.index().entries[entry];
@@ -354,7 +549,11 @@ impl<'a> Store<'a> {
                 lods: lods.collect(),
             });
         }
-        let bytes = self.payload(candidate).map_err(ModelError::Other)?;
+        let bytes = match scan {
+            true => self.unchecked_payload(candidate),
+            false => self.payload(candidate),
+        }
+        .map_err(ModelError::Other)?;
         let options = ParseOptions {
             texture_slots_only: true,
         };

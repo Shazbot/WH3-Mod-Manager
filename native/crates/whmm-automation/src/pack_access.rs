@@ -1,7 +1,7 @@
 //! `packAccess.ts`: opening a pack under the policy, finding entries and reading payloads.
 use std::fs::File;
 use std::path::Path;
-use std::sync::atomic::Ordering;
+use std::sync::Arc;
 
 use whmm_backend::file_identity::{self, RawStat};
 use whmm_core::pack::{
@@ -9,7 +9,8 @@ use whmm_core::pack::{
     DEFAULT_MAX_INDEX_BYTES,
 };
 
-use crate::context::Context;
+use crate::cache::{index_bytes, Key, Kind};
+use crate::context::{Context, CACHE_INDEXES};
 use crate::error::{fs_error, AutomationError, Code, Result};
 use crate::object;
 use crate::policy::{normalize_internal_pack_path, pack_file_path_key};
@@ -50,10 +51,7 @@ fn open(context: &Context, requested: &str, cached: bool, pin: bool) -> Result<P
             ))
         });
     }
-    let file = File::open(&canonical).map_err(|e| fs_error(&e, "open", &canonical))?;
-    if cached {
-        context.pack_index_misses.fetch_add(1, Ordering::Relaxed);
-    }
+    // Taken before the file is opened, so that a file replaced in between fails the check below.
     let identity = if pin {
         Some(
             file_identity::stat(Path::new(&canonical))
@@ -62,25 +60,54 @@ fn open(context: &Context, requested: &str, cached: bool, pin: bool) -> Result<P
     } else {
         None
     };
-    let size = file
-        .metadata()
-        .map_err(|e| fs_error(&e, "fstat", &canonical))?
-        .len();
-    let index = read_pack_index_from(
-        &file,
-        size,
-        &canonical,
-        canonical.clone(),
-        PackGame::Wh3,
-        DEFAULT_MAX_INDEX_BYTES,
-    )
-    .map_err(|e| invalid(e.0))?;
+    let file = File::open(&canonical).map_err(|e| fs_error(&e, "open", &canonical))?;
+    let cache = context.cache(CACHE_INDEXES).filter(|_| cached);
+    let key = cache
+        .zip(identity.as_ref())
+        .map(|(_, stat)| Key::new(&canonical, stat, Kind::Index, 0, DEFAULT_MAX_INDEX_BYTES));
+    let kept = cache
+        .zip(key.as_ref())
+        .and_then(|(cache, key)| cache.get::<PackIndex>(key));
+    let index = match kept {
+        Some(index) => {
+            if let Some(stat) = &identity {
+                context.check_later(&canonical, stat);
+            }
+            index
+        }
+        None => {
+            let size = file
+                .metadata()
+                .map_err(|e| fs_error(&e, "fstat", &canonical))?
+                .len();
+            let index = Arc::new(
+                read_pack_index_from(
+                    &file,
+                    size,
+                    &canonical,
+                    canonical.clone(),
+                    PackGame::Wh3,
+                    DEFAULT_MAX_INDEX_BYTES,
+                )
+                .map_err(|e| invalid(e.0))?,
+            );
+            check_identity(
+                &identity,
+                &canonical,
+                requested,
+                "Pack changed while its index was being read",
+            )?;
+            if let Some((cache, key)) = cache.zip(key) {
+                cache.insert(key, index.clone(), index_bytes(&index));
+            }
+            index
+        }
+    };
     let pack = Pack {
         reader: PackReader::from_parts(file, index),
         requested: requested.to_string(),
         identity,
     };
-    pack.check_unchanged("Pack changed while its index was being read")?;
     Ok(pack)
 }
 
@@ -119,6 +146,11 @@ impl Pack {
             )),
             (Some(found), None) => Ok(found),
         }
+    }
+
+    /// The file as it was opened, when the request is pinned to it.
+    pub fn identity(&self) -> Option<&RawStat> {
+        self.identity.as_ref()
     }
 
     pub fn entry(&self, index: usize) -> &PackEntry {
@@ -191,7 +223,7 @@ fn check_identity(
 
 /// An opened pack whose file is closed again, for operations over more packs than should be open at once.
 pub struct ClosedPack {
-    index: PackIndex,
+    index: Arc<PackIndex>,
     requested: String,
     identity: Option<RawStat>,
 }
@@ -207,5 +239,10 @@ impl ClosedPack {
 
     pub fn check_unchanged(&self, message: &str) -> Result<()> {
         check_identity(&self.identity, self.path(), &self.requested, message)
+    }
+
+    /// The file as it was opened, when the request is pinned to it.
+    pub fn identity(&self) -> Option<&RawStat> {
+        self.identity.as_ref()
     }
 }

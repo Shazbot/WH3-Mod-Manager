@@ -149,6 +149,8 @@ Readonly queries, unit/localization lookups, and reference traversal can use typ
 
 Fresh immutable pack indexes may be shared within a request after reauthorizing and checking the current file identity. This avoids duplicating vanilla indexes between diff states; affected diffs do not use retained indexes from earlier requests. Localization cache hydration opens only packs contributing LOC files.
 
+**Rust port (`native/crates/whmm-automation`, not shipped yet).** Same options. The memory cache keeps pack indexes, decoded DB/LOC tables, XML references and model metadata; a one-request CLI process does not keep what a scan over every asset reads. Of the disk caches it has only the per-pack visual reference files (same path and format, so both implementations read each other's). It has no DB/LOC disk caches and does not read the app's DB/LOC or Visuals catalog caches: on vanilla plus SFO, with tables and localization already in memory, `unit resolve`, `loc lookup` and `asset materials` get at most 0.3 s faster (of 1.4-1.7 s), so a disk copy would save less than that. `--cache-stats` therefore reports no readers, and `--cache-dir` only ever receives reference files. A scan checks each pack's identity once, when the request ends, rather than around every file it reads.
+
 For example, create a pack with a text file and a source file using `create.json`:
 
 ```json

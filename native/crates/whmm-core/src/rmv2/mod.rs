@@ -18,7 +18,7 @@ mod tests;
 pub use geometry::{compare_part_geometry, GeometryChanges, UvRange};
 pub use material::{
     material_layout, material_name, param_name, resolve_material_type, resolve_texture_type,
-    AlphaMode, MaterialLayout, ParamKind, Texture, TypeInput, WEIGHTED_FIXED_SIZE,
+    texture_name, AlphaMode, MaterialLayout, ParamKind, Texture, TypeInput, WEIGHTED_FIXED_SIZE,
 };
 pub use metadata::{
     parse_rmv2_texture_metadata, MetadataError, MetadataFile, MetadataLimits, MetadataPart,

@@ -176,6 +176,8 @@ fn publish(
     sources: &[String],
     bytes: &[u8],
 ) -> Result<String> {
+    // Not from packs that changed while they were read.
+    context.check_sources()?;
     let produce: Step<'_> = Box::new(|path| {
         std::fs::write(path, bytes)
             .map_err(|e| crate::error::fs_error(&e, "open", &path.to_string_lossy()))
@@ -203,4 +205,28 @@ fn report(
     };
     let body = format!("{}\n", full.to_json_pretty());
     publish(context, path, false, sources, body.as_bytes()).map(Some)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::context::CancelToken;
+    use crate::policy::FilesystemPolicy;
+
+    #[test]
+    fn nothing_is_published_from_a_source_that_changed() {
+        let dir = std::env::temp_dir().join(format!("whmm-publish-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let text = |name: &str| dir.join(name).to_string_lossy().into_owned();
+        let (source, output) = (text("source"), text("output"));
+        std::fs::write(&source, b"one").unwrap();
+        let context = Context::new(FilesystemPolicy::new(None, None, CancelToken::default()));
+        let stat = whmm_backend::file_identity::stat(std::path::Path::new(&source)).unwrap();
+        context.check_later(&source, &stat);
+        std::fs::write(&source, b"other").unwrap();
+        let error = publish(&context, &output, false, &[], b"result").unwrap_err();
+        assert_eq!(error.code, crate::Code::Conflict);
+        assert!(!std::path::Path::new(&output).exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

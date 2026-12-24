@@ -5,6 +5,7 @@
 use std::fmt;
 use std::fs::File;
 use std::io;
+use std::sync::Arc;
 
 use crate::compression::{decompress_packed_payload, decompress_packed_payload_head, PayloadHead};
 
@@ -433,7 +434,7 @@ fn open_error(path: &str, e: &io::Error) -> PackError {
 #[derive(Debug)]
 pub struct PackReader {
     file: File,
-    index: PackIndex,
+    index: Arc<PackIndex>,
 }
 
 impl PackReader {
@@ -444,11 +445,11 @@ impl PackReader {
             return fail(path, "path is not a regular file");
         }
         let index = read_pack_index_from(&file, meta.len(), path, resolve_path(path), game, max_index_bytes)?;
-        Ok(Self { file, index })
+        Ok(Self { file, index: Arc::new(index) })
     }
 
     /// A reader over an already opened file and the index read from it.
-    pub fn from_parts(file: File, index: PackIndex) -> Self {
+    pub fn from_parts(file: File, index: Arc<PackIndex>) -> Self {
         Self { file, index }
     }
 
@@ -457,7 +458,7 @@ impl PackReader {
     }
 
     /// The file and the index, for a caller that keeps the index and reopens the file as it needs it.
-    pub fn into_parts(self) -> (File, PackIndex) {
+    pub fn into_parts(self) -> (File, Arc<PackIndex>) {
         (self.file, self.index)
     }
 
@@ -522,6 +523,9 @@ pub fn read_prefix_from<R: ReadAt + ?Sized>(
     read_exactly(src, length, entry.start_pos, &index.path)
 }
 
+/// The largest buffer [`read_payload_head_from`] keeps for its next call.
+const STORED_KEPT: usize = 1 << 20;
+
 thread_local! {
     /// The stored bytes of the last compressed payload whose start was read, reused for the next.
     static STORED: std::cell::RefCell<Vec<u8>> = const { std::cell::RefCell::new(Vec::new()) };
@@ -544,9 +548,14 @@ pub fn read_payload_head_from<const N: usize, R: ReadAt + ?Sized>(
     let max = usize::try_from(max_logical).unwrap_or(usize::MAX);
     STORED.with_borrow_mut(|raw| {
         read_raw_into(src, index, i, raw)?;
-        decompress_packed_payload_head(raw, max).map_err(|e| {
+        let head = decompress_packed_payload_head(raw, max).map_err(|e| {
             PackError(format!("Failed to decompress packed payload ({}): {}", entry.name, e.0))
-        })
+        });
+        // Every thread of a scan has one of these, so a large entry's buffer is not kept.
+        if raw.capacity() > STORED_KEPT {
+            *raw = Vec::new();
+        }
+        head
     })
 }
 

@@ -1,6 +1,8 @@
 //! Plain zstd `compress` / `decompress` with the semantics of the npm zstd package 7 (the npm package this replaced):
 //! `ZSTD_compress` at the given level (libzstd 1.5.6, see the version test in `codec_bench.rs`) and a
 //! `ZSTD_decompressStream` loop that accepts frames without a content size and concatenated frames.
+use std::io::Read as _;
+
 use zstd::stream::raw::{Decoder, InBuffer, Operation, OutBuffer};
 
 /// Level the npm package used when none was passed.
@@ -34,6 +36,20 @@ pub fn decompress(data: &[u8]) -> Result<Vec<u8>, String> {
 /// Decode complete frames for persistent data, rejecting a truncated frame.
 pub fn decompress_complete(data: &[u8]) -> Result<Vec<u8>, String> {
     zstd::stream::decode_all(data).map_err(|error| error.to_string())
+}
+
+/// Decode complete frames of at most `limit` bytes, for a file whose contents are not trusted.
+pub fn decompress_bounded(data: &[u8], limit: u64) -> Result<Vec<u8>, String> {
+    let decoder = zstd::stream::read::Decoder::new(data).map_err(|e| e.to_string())?;
+    let mut out = Vec::new();
+    decoder
+        .take(limit.saturating_add(1))
+        .read_to_end(&mut out)
+        .map_err(|e| e.to_string())?;
+    if out.len() as u64 > limit {
+        return Err(format!("Decompressed data exceeds {limit} bytes"));
+    }
+    Ok(out)
 }
 
 #[cfg(test)]

@@ -1,15 +1,18 @@
 //! `tables.ts` `loadPackedTable` and `tableRowsToJson`, for reading.
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
+use whmm_backend::file_identity::RawStat;
 use whmm_core::db::{
     parse_db_table_ctx, parse_loc_table, read_preamble, CellValue, DbVersion, FieldType,
     ParsedTable, Schema,
 };
 
+use crate::cache::{Key, Kind};
+use crate::context::{Context, CACHE_CONTENT};
 use crate::error::{AutomationError, Code, Result};
 use crate::object;
 use crate::policy::normalize_internal_pack_path;
@@ -289,4 +292,103 @@ pub fn table_rows(table: &LoadedTable) -> Result<Vec<Vec<Value>>> {
                 .collect()
         })
         .collect()
+}
+
+/// A decoded DB or loc table with its rows as JSON values in schema field order.
+pub struct TableData {
+    pub is_loc: bool,
+    pub version: DbVersion,
+    pub extra: VersionExtra,
+    pub rows: Vec<Vec<Value>>,
+}
+
+impl TableData {
+    pub fn column(&self, name: &str) -> Option<usize> {
+        self.version
+            .fields
+            .iter()
+            .position(|field| field.name == name)
+    }
+
+    /// A conservative size in memory.
+    pub fn bytes(&self) -> u64 {
+        fn heap(value: &Value) -> usize {
+            match value {
+                Value::Str(text) => text.len() + 16,
+                Value::Utf16(units) => units.len() * 2 + 16,
+                Value::Arr(items) => items
+                    .iter()
+                    .map(|item| std::mem::size_of::<Value>() + heap(item))
+                    .sum(),
+                Value::Obj(entries) => entries
+                    .iter()
+                    .map(|(key, item)| key.len() + 48 + heap(item))
+                    .sum(),
+                _ => 0,
+            }
+        }
+        let rows: usize = self
+            .rows
+            .iter()
+            .map(|row| {
+                40 + row
+                    .iter()
+                    .map(|cell| std::mem::size_of::<Value>() + heap(cell))
+                    .sum::<usize>()
+            })
+            .sum();
+        (1024 + self.version.fields.len() * 256 + rows) as u64
+    }
+}
+
+/// Decodes a table file, with what the schema says of its version.
+pub fn decode_table(name: &str, payload: &[u8]) -> Result<TableData> {
+    let loaded = load_packed_table(name, payload)?;
+    let rows = table_rows(&loaded)?;
+    let extra = match loaded.is_loc {
+        true => VersionExtra::default(),
+        false => version_extra(&loaded.table, loaded.version.version),
+    };
+    Ok(TableData {
+        is_loc: loaded.is_loc,
+        version: loaded.version,
+        extra,
+        rows,
+    })
+}
+
+/// The table of an entry, from the cache or decoded from what `payload` reads and then kept.
+pub fn cached_table(
+    context: &Context,
+    path: &str,
+    identity: Option<&RawStat>,
+    entry: usize,
+    name: &str,
+    payload: impl FnOnce() -> Result<Vec<u8>>,
+) -> Result<Arc<TableData>> {
+    let cache = context.cache(CACHE_CONTENT);
+    let key = cache.zip(identity).map(|(_, stat)| {
+        Key::new(
+            path,
+            stat,
+            Kind::Table,
+            entry as u32,
+            context.max_payload_bytes,
+        )
+    });
+    if let Some((cache, key)) = cache.zip(key.as_ref()) {
+        context.cancel.check()?;
+        if let Some(table) = cache.get::<TableData>(key) {
+            if let Some(stat) = identity {
+                context.check_later(path, stat);
+            }
+            return Ok(table);
+        }
+    }
+    let table = Arc::new(decode_table(name, &payload()?)?);
+    if let Some((cache, key)) = cache.zip(key) {
+        cache.count_source_fallback();
+        cache.insert(key, table.clone(), table.bytes());
+    }
+    Ok(table)
 }
