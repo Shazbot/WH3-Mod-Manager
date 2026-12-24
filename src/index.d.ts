@@ -88,11 +88,19 @@ declare global {
     supersededRules: LoadOrderRule[];
   }
 
+  /** A mod's thumbnail after its image changed on disk; `imgVersion` is the image's mtime in ms, 0 without one. */
+  interface ModThumbnail {
+    path: string;
+    imgPath: string;
+    imgVersion: number;
+  }
+
   interface Mod {
     humanName: string;
     name: string;
     path: string;
     imgPath: string;
+    imgVersion?: number;
     workshopId: string;
     isEnabled: boolean;
     modDirectory: string;

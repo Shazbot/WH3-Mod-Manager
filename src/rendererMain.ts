@@ -15,6 +15,7 @@ import { renderMainWindow } from "./appMain";
 import { setupRendererLogging } from "./rendererCommon";
 import {
   addMod,
+  setModThumbnails,
   addToast,
   applySavedPackData,
   enableModsByName,
@@ -251,6 +252,10 @@ window.api?.modsPopulated((event, mods: Mod[]) => {
   store.dispatch(setMods(mods));
   window.api?.getAllModData(mods.filter(isWorkshopMod).map((mod) => mod.workshopId));
   registerAppControlHandler();
+});
+
+window.api?.setModThumbnails((event, thumbnails: ModThumbnail[]) => {
+  store.dispatch(setModThumbnails(thumbnails));
 });
 
 window.api?.addMod((event, mod: Mod) => {

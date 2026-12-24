@@ -99,6 +99,7 @@ export const WINDOW_CHANNEL_MEMBERS = {
   failedReadingConfig: "failedReadingConfig",
   modsPopulated: "modsPopulated",
   addMod: "addMod",
+  setModThumbnails: "setModThumbnails",
   removeMod: "removeMod",
   setPackHeaderData: "setPackHeaderData",
   setModLoadOrderRules: "setModLoadOrderRules",

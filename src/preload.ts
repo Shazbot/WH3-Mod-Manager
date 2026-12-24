@@ -392,6 +392,8 @@ const api = {
   // Only the Tauri build listens: the Linux package needs it with or without a game folder.
   sendMainPageReady: () => ipcRenderer.send("mainPageReady"),
   addMod: (callback: (event: Electron.IpcRendererEvent, mod: Mod) => void) => ipcRenderer.on("addMod", callback),
+  setModThumbnails: (callback: (event: Electron.IpcRendererEvent, thumbnails: ModThumbnail[]) => void) =>
+    ipcRenderer.on("setModThumbnails", callback),
   removeMod: (callback: (event: Electron.IpcRendererEvent, modPath: string) => void) =>
     ipcRenderer.on("removeMod", callback),
   setModData: (callback: (event: Electron.IpcRendererEvent, modDatas: ModData[]) => void) =>

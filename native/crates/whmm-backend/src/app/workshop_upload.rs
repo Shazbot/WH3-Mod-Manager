@@ -107,6 +107,22 @@ impl AppState {
         })
     }
 
+    /// The request with the thumbnail a scan would find now: the watchers only watch packs, so an image created since
+    /// the last one is unknown to the renderer. Only a listed pack in a scanned folder is looked up on disk, and a
+    /// request's thumbnail stays when there is none (a data mod can carry its Workshop copy's).
+    async fn with_current_thumbnail(self: &Arc<Self>, game: &str, mut request: WorkshopPublish) -> WorkshopPublish {
+        let pack = self
+            .find_listed_pack(&request.path)
+            .map(|listed| text(listed.get("path")))
+            .filter(|pack| self.is_in_scanned_folder(game, pack));
+        let Some(pack) = pack else { return request };
+        let built = self.build_mod_object(&pack).await;
+        if let Some(image) = built.map(|built| text(built.get("imgPath"))).filter(|image| !image.is_empty()) {
+            request.img_path = image;
+        }
+        request
+    }
+
     /// The thumbnail `updateMod` may use: none, the listed mod's own, or one a scan produced.
     fn listed_thumbnail(&self, listed: &JsonObject, requested: &str) -> Option<String> {
         if requested.is_empty() {
@@ -168,6 +184,7 @@ impl AppState {
         let game = self.current_game();
         let state = self.clone();
         tokio::spawn(async move {
+            let request = state.with_current_thumbnail(&game, request).await;
             let Some(workshop_id) = request.workshop_id.clone() else {
                 state.create_item(&game, request).await;
                 return;
