@@ -915,6 +915,57 @@ mod hover_tests {
         );
     }
 
+    /// The pixel cases of `esfMapDds` (BC1, BC2 and BC7 map backgrounds).
+    #[test]
+    fn map_backgrounds_decode_to_the_expected_pixels() {
+        let header = |four_cc: &[u8; 4], data: usize| {
+            let mut dds = vec![0u8; data];
+            dds[0..4].copy_from_slice(b"DDS ");
+            for (at, value) in [(4, 124u32), (12, 4), (16, 4), (76, 32), (80, 4)] {
+                dds[at..at + 4].copy_from_slice(&value.to_le_bytes());
+            }
+            dds[84..88].copy_from_slice(four_cc);
+            dds
+        };
+        let colours = |dds: &mut Vec<u8>, at: usize, first: u16, second: u16, bits: u32| {
+            dds[at..at + 2].copy_from_slice(&first.to_le_bytes());
+            dds[at + 2..at + 4].copy_from_slice(&second.to_le_bytes());
+            dds[at + 4..at + 8].copy_from_slice(&bits.to_le_bytes());
+        };
+        let dxt1_pixels = |first, second, bits| {
+            let mut dds = header(b"DXT1", 136);
+            colours(&mut dds, 128, first, second, bits);
+            decode_dds(&dds).unwrap().pixels
+        };
+        assert_eq!(dxt1_pixels(0xf800, 0x001f, 0)[..4], [255, 0, 0, 255]);
+        // The fourth palette entry of a punch-through block is transparent.
+        assert_eq!(dxt1_pixels(0x001f, 0x001f, 3)[..4], [0, 0, 0, 0]);
+
+        let mut dds = header(b"DXT3", 144);
+        dds[128..132].copy_from_slice(&0xf0u32.to_le_bytes());
+        colours(&mut dds, 136, 0xf800, 0x001f, 4);
+        assert_eq!(decode_dds(&dds).unwrap().pixels[..8], [255, 0, 0, 0, 0, 0, 255, 255]);
+
+        let dx10 = |format: u32, block: &[u8]| {
+            let mut dds = header(b"DX10", 148);
+            for (at, value) in [(128, format), (132, 3), (140, 1)] {
+                dds[at..at + 4].copy_from_slice(&value.to_le_bytes());
+            }
+            dds.extend_from_slice(block);
+            decode_dds(&dds).unwrap()
+        };
+        assert_eq!(dx10(71, &[0x00, 0xf8, 0x1f, 0x00, 0, 0, 0, 0]).pixels[..4], [255, 0, 0, 255]);
+        let block = |hex: &str| -> Vec<u8> {
+            (0..hex.len()).step_by(2).map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap()).collect()
+        };
+        assert_eq!(dx10(98, &block("c0ff1f000000fe7f0000000000000000")).pixels[..4], [254, 0, 0, 254]);
+        // Mode 1, partition 0: the first and last texels have one bit shorter colour indices.
+        let image = dx10(98, &block("02ff0f0000000000f0ff000000000000"));
+        assert_eq!((image.width, image.height), (4, 4));
+        assert_eq!(image.pixels[..4], [252, 0, 0, 255]);
+        assert_eq!(image.pixels[60..64], [0, 0, 252, 255]);
+    }
+
     #[test]
     fn present_marks_the_mips_whose_data_is_stored() {
         let layout = inspect_dds_layout(&dxt1(64, 64, 7, 3, 3)).unwrap();

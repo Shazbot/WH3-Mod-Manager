@@ -1170,3 +1170,26 @@ mod prep_tests;
 #[cfg(unix)]
 #[path = "launch_staging_tests.rs"]
 mod staging_tests;
+
+/// `findExecutableOnPath` (`gameLaunch`): a folder of that name is no launcher, a link to one is, empty entries are skipped.
+#[cfg(unix)]
+#[test]
+fn a_launcher_on_the_path_is_a_runnable_file_not_a_folder() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = temp_dir("on-path");
+    let (decoy, real, linked) = (root.join("decoy"), root.join("real"), root.join("linked"));
+    std::fs::create_dir_all(decoy.join("steam")).unwrap();
+    std::fs::create_dir_all(&real).unwrap();
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(real.join("steam"), "#!/bin/sh\n").unwrap();
+    std::fs::set_permissions(real.join("steam"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    std::os::unix::fs::symlink(real.join("steam"), linked.join("steam")).unwrap();
+    let find = |folders: &[&Path]| {
+        find_executable_on_path("steam", &std::env::join_paths(folders).unwrap())
+    };
+    assert_eq!(find(&[&decoy, &real]), Some(real.join("steam")));
+    assert_eq!(find(&[&decoy]), None);
+    assert_eq!(find(&[&linked]), Some(linked.join("steam")));
+    assert_eq!(find(&[Path::new(""), Path::new(""), &decoy]), None);
+    std::fs::remove_dir_all(root).unwrap();
+}

@@ -187,4 +187,39 @@ mod tests {
         assert!(file_contains(path.to_str().unwrap(), &matcher("y$")).unwrap());
         std::fs::remove_dir_all(root).unwrap();
     }
+
+    /// `packSearch`: the empty term and empty pack cases, and a multi-byte term split across a chunk.
+    #[tokio::test]
+    async fn empty_terms_and_empty_packs_answer_as_before() {
+        let root =
+            std::env::temp_dir().join(format!("whmm-pack-search-empty-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let empty = root.join("empty.pack").to_string_lossy().into_owned();
+        std::fs::write(&empty, b"").unwrap();
+        assert!(!file_contains(&empty, &matcher("needle")).unwrap());
+        assert!(file_contains(&empty, &matcher("^$")).unwrap());
+
+        let missing = root.join("missing.pack").to_string_lossy().into_owned();
+        let backend = crate::Backend::new("test", std::sync::Arc::new(crate::events::NullSink));
+        let search = |term: &str| {
+            let (ctx, request) = backend.begin(None).unwrap();
+            let args = PackSearchArgs {
+                search_term: term.to_owned(),
+                pack_paths: vec![empty.clone(), missing.clone(), empty.clone()],
+            };
+            async move {
+                let _request = request;
+                pack_search(ctx, args).await.unwrap()
+            }
+        };
+        assert_eq!(search("").await, [empty.clone(), missing.clone()]);
+        assert!(search("needle").await.is_empty());
+
+        let split = root.join("split.pack");
+        let mut bytes = vec![b'x'; CHUNK_BYTES + 8];
+        bytes[CHUNK_BYTES - 1..CHUNK_BYTES + 1].copy_from_slice("é".as_bytes());
+        std::fs::write(&split, &bytes).unwrap();
+        assert!(file_contains(split.to_str().unwrap(), &matcher("é")).unwrap());
+        std::fs::remove_dir_all(root).unwrap();
+    }
 }

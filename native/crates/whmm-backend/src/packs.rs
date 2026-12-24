@@ -4347,3 +4347,7 @@ pub(crate) mod tests {
         );
     }
 }
+
+#[cfg(test)]
+#[path = "packs_save_tests.rs"]
+mod save_tests;

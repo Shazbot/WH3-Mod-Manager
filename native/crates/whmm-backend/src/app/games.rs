@@ -131,3 +131,18 @@ pub fn supported_game_options(id: &str) -> &'static [&'static str] {
         _ => &[],
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `schemaFileMapping`: a game mapping to a file that is not bundled silently loads an empty schema (Rome II did).
+    #[test]
+    fn every_game_maps_to_a_bundled_schema_file() {
+        let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../schema");
+        for game in GAMES {
+            let file = schema_file_name(game.id).unwrap_or_else(|| panic!("{} has no schema file", game.id));
+            assert!(folder.join(file).is_file(), "{file} is not bundled");
+        }
+    }
+}

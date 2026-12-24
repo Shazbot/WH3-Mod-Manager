@@ -904,4 +904,98 @@ mod tests {
         let names: Vec<&str> = commands().iter().map(|command| command.name).collect();
         assert!(names.contains(&"launch_write_mod_list") && names.contains(&"launch_parse_process_output"));
     }
+
+    /// `launchIo` "launch modding-folder staging": copies keep their times, in order, up to the first newer target.
+    #[test]
+    fn modding_packs_copy_in_order_with_their_times_and_stop_at_a_newer_target() {
+        use std::time::{Duration, UNIX_EPOCH};
+        let dir = temp_dir("modding");
+        let (source, data) = (dir.join("modding"), dir.join("data"));
+        fs::create_dir_all(&source).unwrap();
+        fs::create_dir_all(&data).unwrap();
+        let set = |path: &std::path::Path, micros: u64| {
+            let at = UNIX_EPOCH + Duration::from_micros(1_600_000_000_000_000 + micros);
+            fs::OpenOptions::new().write(true).open(path).unwrap().set_modified(at).unwrap();
+        };
+        let units = |path: &std::path::Path| path.to_string_lossy().encode_utf16().collect::<Vec<u16>>();
+        let copies: Vec<ModdingPackCopy> = ["first.pack", "blocked.pack", "later.pack"]
+            .iter()
+            .map(|name| {
+                fs::write(source.join(name), name).unwrap();
+                set(&source.join(name), 654_000);
+                ModdingPackCopy { source_units: units(&source.join(name)), target_units: units(&data.join(name)) }
+            })
+            .collect();
+        fs::write(data.join("blocked.pack"), "newer data").unwrap();
+        let outcome = stage_modding_packs(StageModdingPacksArgs { copies }).unwrap();
+        assert!(matches!(outcome, StageModdingPacksResult::TargetNewer { copy_index: 1 }));
+        assert_eq!(fs::read_to_string(data.join("first.pack")).unwrap(), "first.pack");
+        assert_eq!(
+            fs::metadata(data.join("first.pack")).unwrap().modified().unwrap(),
+            fs::metadata(source.join("first.pack")).unwrap().modified().unwrap()
+        );
+        assert_eq!(fs::read_to_string(data.join("blocked.pack")).unwrap(), "newer data");
+        assert!(!data.join("later.pack").exists());
+
+        // Times in the same millisecond count as equal, so the copy goes ahead.
+        set(&source.join("first.pack"), 100);
+        fs::write(data.join("first.pack"), "destination").unwrap();
+        set(&data.join("first.pack"), 200);
+        let copy = ModdingPackCopy { source_units: units(&source.join("first.pack")), target_units: units(&data.join("first.pack")) };
+        let outcome = stage_modding_packs(StageModdingPacksArgs { copies: vec![copy] }).unwrap();
+        assert!(matches!(outcome, StageModdingPacksResult::Staged));
+        assert_eq!(fs::read_to_string(data.join("first.pack")).unwrap(), "first.pack");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// `launchIo` "mod-list files": the bytes of `used_mods.txt`, and of the `my_mods.txt` fallback, for every game.
+    #[test]
+    fn mod_list_files_match_the_goldens_for_every_game() {
+        let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../test/fixtures/launchIo");
+        let manifest: Vec<serde_json::Value> =
+            serde_json::from_slice(&fs::read(fixtures.join("manifest.json")).unwrap()).unwrap();
+        assert_eq!(manifest.len(), 80);
+        let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
+        let dir = temp_dir("modlist-goldens");
+        for entry in manifest {
+            let field = |name: &str| entry[name].as_str().unwrap().to_owned();
+            let (id, game, kind) = (field("id"), field("game"), field("kind"));
+            let mods = ["!!!first.pack", "Zwölf Mönche ü.pack", "mod with spaces.pack", "日本語.pack"].map(units).to_vec();
+            let working = [
+                "add_working_directory \"Z:/synthetic/workshop/1234\";",
+                "add_working_directory \"C:\\synthetic\\data folder\\mods\";",
+            ]
+            .map(units)
+            .to_vec();
+            let extras = |prefix: &str| {
+                let folder = |path: &str| ExtraModListLine::Directory { path_units: units(&format!("{prefix}{path}")) };
+                let pack = |name: &str| ExtraModListLine::Mod { name_units: units(name) };
+                vec![
+                    folder("/synthetic/user data/tempPacks"),
+                    pack("!!!!out.pack"),
+                    folder("/synthetic/overwrites ü"),
+                    pack("overwrite_one.pack"),
+                    folder("/synthetic/flows"),
+                    pack("flow_one.pack"),
+                ]
+            };
+            let text = if id.contains("-empty-") {
+                build_structured_mod_list(Vec::new(), Vec::new(), Vec::new())
+            } else if id.contains("-mods-only-") {
+                build_structured_mod_list(Vec::new(), mods, Vec::new())
+            } else {
+                build_structured_mod_list(working, mods, extras(if id.contains("-full-linux-") { "Z:" } else { "" }))
+            };
+            let game_path = dir.join(&id);
+            fs::create_dir_all(&game_path).unwrap();
+            if kind == "fallback" {
+                fs::create_dir(game_path.join("used_mods.txt")).unwrap();
+            }
+            let written = write_mod_list(&game_path, &text, &game).unwrap();
+            assert_eq!(written.used_fallback, kind == "fallback", "{id}");
+            let golden = fs::read(fixtures.join(format!("{id}.txt"))).unwrap();
+            assert_eq!(fs::read(game_path.join(written.file_name)).unwrap(), golden, "{id}");
+        }
+        let _ = fs::remove_dir_all(dir);
+    }
 }

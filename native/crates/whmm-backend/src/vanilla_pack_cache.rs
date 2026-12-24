@@ -1354,6 +1354,42 @@ mod ensure_tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
+    /// `vanillaPackIndex/indexFile`: a file of another identity is never handed out, and a deleted file is written again.
+    #[test]
+    fn a_patched_game_or_a_deleted_file_is_written_again_with_a_new_confirmation() {
+        let root = temp_dir();
+        let data = root.join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        write_pack(&data.join("vanilla.pack"), &["db/example.bin"]);
+        let registry = CacheRegistry::default();
+        let ensure = |generation| {
+            ensure_pack_index_inner(args(&root, vec!["vanilla.pack"], generation), &registry, |_, _, _, _| {}, || false).unwrap()
+        };
+        // No manifest: no index can exist.
+        let none = ensure(40);
+        assert!(none.identity.is_none() && none.path.is_none());
+
+        std::fs::write(data.join("manifest.txt"), b"vanilla.pack\n").unwrap();
+        let first = ensure(40);
+        let path = first.path.clone().unwrap();
+        let old = first.identity.unwrap().to_identity();
+
+        std::fs::write(data.join("manifest.txt"), b"vanilla.pack\n# patched\n").unwrap();
+        write_pack(&data.join("vanilla.pack"), &["db/patched.bin"]);
+        let patched = ensure(41);
+        let new = patched.identity.unwrap().to_identity();
+        assert!(patched.path.is_some() && patched.confirmation > first.confirmation);
+        assert!(open_index(&path, Some(&new)).unwrap().is_ok());
+        assert!(open_index(&path, Some(&old)).unwrap().is_err());
+
+        std::fs::remove_file(&path).unwrap();
+        let rewritten = ensure(41);
+        assert_eq!(rewritten.path.as_deref(), Some(path.as_str()));
+        assert!(rewritten.confirmation > patched.confirmation);
+        assert!(open_index(&path, Some(&new)).unwrap().is_ok());
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
     #[test]
     fn existing_v2_cache_is_accepted_without_rewrite() {
         let root = temp_dir();

@@ -919,3 +919,7 @@ esac
         assert_eq!(*locked(&f.state.workshop.resubscribe), [("777".to_owned(), "wh3".to_owned())]);
     }
 }
+
+#[cfg(test)]
+#[path = "workshop_delete_tests.rs"]
+mod delete_tests;

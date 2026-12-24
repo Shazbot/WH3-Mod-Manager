@@ -153,3 +153,7 @@ pub async fn workshop_optimizer_select_custom_folders(
 pub fn commands() -> Vec<Command> {
     collect_commands![workshop_optimizer_select_custom_folders]
 }
+
+#[cfg(test)]
+#[path = "selection_tests.rs"]
+mod tests;

@@ -852,4 +852,47 @@ mod tests {
         assert!(cache_dir.is_file());
         fs::remove_dir_all(dir).unwrap();
     }
+
+    /// The rest of `packFileHeader.node.test.ts`: which packed names set which flag, per spelling.
+    #[test]
+    fn each_special_name_sets_its_flag_whatever_the_slashes_and_case() {
+        let dir = temp_dir("names");
+        let path = dir.join("mod.pack");
+        let flags = |names: &[&str], byte_mask: i32| {
+            let entries: Vec<(&str, &[u8])> = names.iter().map(|name| (*name, b"x".as_slice())).collect();
+            fs::write(&path, make_pack(&entries, b"data.pack\0", byte_mask)).unwrap();
+            let header = read_header(path.to_str().unwrap(), PackGame::Wh3);
+            assert_eq!(header.dependency_packs, ["data.pack"]);
+            let found = [header.has_startpos, header.has_load_order_rules, header.has_native_patches, header.has_flows];
+            (found, header.load_order_rules_file_name)
+        };
+        let only = |at: usize| [0, 1, 2, 3].map(|index| index == at);
+        assert_eq!(flags(&["db\\units_tables\\data__"], 0), ([false; 4], None));
+        assert_eq!(flags(&["db\\units_tables\\data__", "campaigns/main_warhammer/STARTPOS.ESF"], 0).0, only(0));
+        for byte_mask in [0x40, 0x41] {
+            assert_eq!(flags(&["campaigns\\main_warhammer\\startpos.esf"], byte_mask).0, only(0));
+        }
+        assert_eq!(flags(&["campaigns\\main_warhammer\\not_startpos.esf"], 0).0, [false; 4]);
+        assert_eq!(flags(&["WHMM/Load_Order.WHMM"], 0), (only(1), Some("WHMM/Load_Order.WHMM".into())));
+        assert_eq!(flags(&["whmm\\load_order.whmm"], 0x40).0, only(1));
+        assert_eq!(flags(&["whmmflows\\thing.json", "db\\whmm\\load_order.whmm", "whmm\\notes.txt"], 0).0, only(3));
+        assert_eq!(flags(&["WHMM_Patches\\x.WH3Patch.json"], 0).0, only(2));
+        assert_eq!(flags(&["whmm_patch_contributions/v1/a.wh3patchcontrib.json"], 0).0, only(2));
+        assert_eq!(flags(&["whmm_patches\\notes.txt"], 0).0, [false; 4]);
+        assert_eq!(flags(&["WHMMFlows/my_flow.json"], 0).0, only(3));
+        assert_eq!(flags(&["db\\whmmflows\\thing.json"], 0).0, [false; 4]);
+
+        // An index without compression flag bytes (Attila).
+        let name = b"campaigns\\main_attila\\startpos.esf\0";
+        let mut bytes = b"PFH4".to_vec();
+        for value in [3i32, 0, 0, 1, 4 + name.len() as i32, 0] {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        bytes.extend_from_slice(&1i32.to_le_bytes());
+        bytes.extend_from_slice(name);
+        bytes.push(b'x');
+        fs::write(&path, bytes).unwrap();
+        assert!(read_header(path.to_str().unwrap(), PackGame::Attila).has_startpos);
+        fs::remove_dir_all(dir).unwrap();
+    }
 }

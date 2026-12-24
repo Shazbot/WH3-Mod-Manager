@@ -181,8 +181,7 @@ mod tests {
         fs::write(&file, "{\"a\":1}").unwrap();
         assert_eq!(read_config_file(&file), ConfigReadResult::Ok { text: "{\"a\":1}".into() });
         assert_eq!(read_config_file(&dir.join("nope.json")), ConfigReadResult::Missing);
-        // a parent that is a file: ENOTDIR on unix
-        #[cfg(unix)]
+        // a parent that is a file: ENOTDIR on unix, "path not found" on Windows
         assert_eq!(read_config_file(&file.join("child.json")), ConfigReadResult::Missing);
         // a directory named config.json is unreadable, never missing
         let folder = dir.join("config.json.d");

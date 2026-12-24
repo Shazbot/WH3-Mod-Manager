@@ -554,3 +554,20 @@ async fn disk_import_and_export_answer_like_electron() {
     let free: Value = serde_json::from_str(&plan().await).unwrap();
     assert!(free["items"][0]["conflictsWith"].is_null(), "{free}");
 }
+
+/// `exportPaths`: a packed name that would leave the chosen folder is skipped, never written.
+#[tokio::test]
+async fn export_skips_a_name_that_leaves_the_output_folder() {
+    let fixture = Fixture::new("viewer-export-traversal");
+    let app = fixture.backend.app();
+    let pack = fixture.data.join("mine.pack");
+    write_pack(&pack, "db_like\\..\\..\\outside.txt", b"escape");
+    let out = fixture.root.join("deep").join("out");
+    let exported = app
+        .viewer_export_files_text(pack.to_string_lossy().into_owned(), out.to_string_lossy().into_owned(), r#""all""#, "")
+        .await
+        .unwrap();
+    let exported: Value = serde_json::from_str(&exported).unwrap();
+    assert_eq!((&exported["writtenCount"], &exported["skipped"][0]["reason"]), (&json!(0), &json!("Invalid output path")), "{exported}");
+    assert!(!fixture.root.join("outside.txt").exists() && !fixture.root.join("deep").join("outside.txt").exists());
+}

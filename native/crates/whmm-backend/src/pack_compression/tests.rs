@@ -401,3 +401,92 @@ fn persistent_publish_failure_restores_source_and_keeps_original_backup() {
     assert!(!names.iter().any(|name| name.ends_with(".tmp")));
     fs::remove_dir_all(root).unwrap();
 }
+
+/// A plain PFH5 pack of uncompressed entries.
+fn plain_pack(path: &std::path::Path, rows: &[(&str, Vec<u8>)]) {
+    let mut index = Vec::new();
+    for (name, data) in rows {
+        index.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        index.push(0);
+        index.extend_from_slice(name.as_bytes());
+        index.push(0);
+    }
+    let mut bytes = vec![0; 28];
+    bytes[..4].copy_from_slice(b"PFH5");
+    bytes[16..20].copy_from_slice(&(rows.len() as u32).to_le_bytes());
+    bytes[20..24].copy_from_slice(&(index.len() as u32).to_le_bytes());
+    bytes[24..28].copy_from_slice(&0x7fff_ffffu32.to_le_bytes());
+    bytes.extend(index);
+    for (_, data) in rows {
+        bytes.extend_from_slice(data);
+    }
+    fs::write(path, bytes).unwrap();
+}
+
+/// `compressionAnalysis`: a pack listed twice is analysed once, a malformed one does not stop the rest, rigid model
+/// savings stay out of the totals, only ten wins are listed and a changed pack is measured again.
+#[tokio::test]
+async fn analysis_reports_each_pack_once_and_keeps_rigid_models_apart() {
+    let root = temp();
+    let (good, bad, csv) = (root.join("good.pack"), root.join("bad.pack"), root.join("guardrail.csv"));
+    let names: Vec<String> = (0..12).map(|i| format!("data\\{i:02}.foo")).collect();
+    let mut rows: Vec<(&str, Vec<u8>)> = names.iter().map(|name| (name.as_str(), vec![0; 8192])).collect();
+    rows.push(("variantmeshes\\unit.rigid_model_v2", vec![0; RIGID_MIN_BYTES as usize]));
+    plain_pack(&good, &rows);
+    fs::write(&bad, b"PFH5").unwrap();
+    fs::write(&csv, "extension,total_files,NONE_count,LZ4_count,ZSTD_count,UNKNOWN_count,NONE_percent\n.rigid_model_v2,1,0,1,0,0,0\n").unwrap();
+    let backend = Backend::new("test", Arc::new(NullSink));
+    let analyze = || async {
+        let args = json!({"packs":[bad.to_string_lossy(), good.to_string_lossy(), good.to_string_lossy()],"csvPath":csv.to_string_lossy()});
+        let reply = backend.call("pack_compression_analyze", &args.to_string(), None).await.unwrap();
+        serde_json::from_str::<Value>(&reply).unwrap()
+    };
+    let first = analyze().await;
+    let packs = first["packs"].as_array().unwrap();
+    assert_eq!(packs.len(), 2, "{first}");
+    assert_eq!((packs[0]["packName"].as_str(), packs[0]["success"].as_bool()), (Some("bad.pack"), Some(false)));
+    let pack = &packs[1];
+    assert_eq!(pack["success"], true, "{pack}");
+    assert_eq!(pack["acceptedCount"], 12);
+    assert_eq!(pack["topWins"].as_array().unwrap().len(), 10);
+    assert_eq!(pack["rigidModelV2Wins"].as_array().unwrap().len(), 1);
+    let number = |key: &str| pack[key].as_u64().unwrap();
+    assert!(number("bytesSaved") > 11 * 8000, "all twelve count in the total: {pack}");
+    assert_eq!(number("currentSize") - number("projectedSize"), number("bytesSaved"));
+    assert!(number("projectedSizeIncludingRigidModelV2") < number("projectedSize"));
+
+    // Same size, other bytes: the earlier measurement is not reused.
+    let rows: Vec<(&str, Vec<u8>)> = rows
+        .iter()
+        .map(|(name, data)| {
+            let mut state = 0x9e37_79b9u32;
+            let noise = (0..data.len()).map(|_| { state ^= state << 13; state ^= state >> 17; state ^= state << 5; state as u8 });
+            (*name, noise.collect())
+        })
+        .collect();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    plain_pack(&good, &rows);
+    let changed = analyze().await;
+    assert_eq!(changed["packs"][1]["acceptedCount"], 0, "{changed}");
+    assert_eq!(changed["packs"][1]["skippedCount"], 13, "{changed}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// `compressionAnalysis` "rejects a large file from three samples without claiming exact savings".
+#[tokio::test]
+async fn a_large_incompressible_file_is_rejected_from_its_samples() {
+    let root = temp();
+    let (input, csv) = (root.join("large.pack"), root.join("guardrail.csv"));
+    let mut state = 0x9e37_79b9u32;
+    let noise: Vec<u8> = (0..LARGE_FILE_BYTES + 1)
+        .map(|_| { state ^= state << 13; state ^= state >> 17; state ^= state << 5; state as u8 })
+        .collect();
+    plain_pack(&input, &[("data\\big.foo", noise)]);
+    fs::write(&csv, "extension,total_files,NONE_count,LZ4_count,ZSTD_count,UNKNOWN_count,NONE_percent\n.foo,1,0,1,0,0,0\n").unwrap();
+    let backend = Backend::new("test", Arc::new(NullSink));
+    let args = json!({"packs":[input.to_string_lossy()],"csvPath":csv.to_string_lossy()});
+    let reply: Value = serde_json::from_str(&backend.call("pack_compression_analyze", &args.to_string(), None).await.unwrap()).unwrap();
+    let pack = &reply["packs"][0];
+    assert_eq!((pack["sampledRejectedCount"].as_u64(), pack["acceptedCount"].as_u64(), pack["bytesSaved"].as_u64()), (Some(1), Some(0), Some(0)), "{pack}");
+    fs::remove_dir_all(root).unwrap();
+}

@@ -519,3 +519,20 @@ async fn a_copied_pack_is_noticed_when_new_and_when_replaced() {
     assert_eq!(f.listed(), ["in-custom.pack", "in-data.pack"]);
     f.finish().await;
 }
+
+/// A vanilla pack that the game updates in the data folder is never listed as a mod; the same name elsewhere is.
+#[tokio::test]
+async fn a_vanilla_pack_name_is_ignored_in_the_data_folder_only() {
+    let f = Fixture::new("watch-vanilla");
+    f.scan().await;
+    // Let the one rescan that follows the watchers getting ready go by: it lists by the game's own vanilla list.
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    f.state.lock().all_vanilla_pack_names = vec!["vanilla.pack".to_owned()];
+    write(&f.data("wh3").join("vanilla.pack"), b"game update");
+    std::fs::create_dir_all(f.data("wh3").join("whmm_backups")).unwrap();
+    write(&f.data("wh3").join("whmm_backups").join("old.pack"), b"backup");
+    write(&f.data("wh3").join("mine.pack"), b"mod");
+    f.until("the mod", |f| f.listed() == ["mine.pack"] && f.sent("addMod").len() == 1).await;
+    f.stays("only the mod", |f| f.listed() == ["mine.pack"] && f.sent("addMod").len() == 1).await;
+    f.finish().await;
+}

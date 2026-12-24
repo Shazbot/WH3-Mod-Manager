@@ -24,7 +24,8 @@ fn io_error(e: &io::Error) -> CommandError {
     CommandError::new(error_code(e).unwrap_or_else(|| "IO".into()), e.to_string())
 }
 fn staging_error_code(e: &io::Error) -> String {
-    if e.raw_os_error() == Some(17) {
+    // ERROR_NOT_SAME_DEVICE on Windows, EXDEV elsewhere (where 17 is EEXIST).
+    if e.raw_os_error() == Some(if cfg!(windows) { 17 } else { 18 }) {
         "EXDEV".into()
     } else {
         error_code(e).unwrap_or_else(|| "IO".into())
@@ -822,6 +823,39 @@ mod tests {
             fs::metadata(&dst).unwrap().len()
         );
         assert!(link_count(&src, &fs::metadata(&src).unwrap()) >= 2);
+        let _ = fs::remove_dir_all(root);
+    }
+    /// `workshopModOptimizer` "copies instead when linking fails and says why": the cache on another filesystem.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn cached_pack_is_copied_when_it_cannot_be_linked_and_says_why() {
+        use std::os::unix::fs::MetadataExt;
+        let root = temp();
+        let other = PathBuf::from(format!("/dev/shm/whmm-exdev-{}", std::process::id()));
+        fs::create_dir_all(&other).unwrap();
+        assert_ne!(
+            fs::metadata(&other).unwrap().dev(),
+            fs::metadata(&root).unwrap().dev(),
+            "needs two filesystems"
+        );
+        let src = other.join("cached.pack");
+        let dst = root.join("stage.pack");
+        fs::write(&src, b"copy me").unwrap();
+        let backend = crate::Backend::new("test", Arc::new(NullSink));
+        let args = PairArgs {
+            source_path_units: units(&src),
+            destination_path_units: units(&dst),
+            source_size: 7.0,
+            source_mtime_ms: 1_700_000_000_000.0,
+        };
+        let (ctx, _request) = backend.begin(None).unwrap();
+        let result = workshop_staging_place_cached(ctx, args).await.unwrap();
+        assert_eq!(
+            (result.method.as_str(), result.reason.as_deref()),
+            ("copy", Some("EXDEV"))
+        );
+        assert_eq!(fs::read(&dst).unwrap(), b"copy me");
+        let _ = fs::remove_dir_all(other);
         let _ = fs::remove_dir_all(root);
     }
     #[tokio::test]

@@ -726,3 +726,22 @@ fn resolve_against_matches_node_resolve() {
 
 #[cfg(not(windows))]
 mod unix;
+
+#[test]
+fn a_file_link_as_a_pack_goes_as_a_link_and_keeps_its_target() {
+    let sb = Sandbox::new("pack-file-link");
+    let target = sb.write("custom/real.pack", "real");
+    let link = sb.p("game/data/real.pack");
+    fs::create_dir_all(link.parent().unwrap()).unwrap();
+    #[cfg(windows)]
+    let made = std::os::windows::fs::symlink_file(&target, &link);
+    #[cfg(unix)]
+    let made = std::os::unix::fs::symlink(&target, &link);
+    if made.is_err() {
+        eprintln!("file symlinks need privilege: skipped");
+        return;
+    }
+    assert_removed(remove_user_pack(&sb.pack(&link)));
+    assert!(!exists(&link));
+    assert_eq!(fs::read_to_string(&target).unwrap(), "real");
+}

@@ -346,6 +346,41 @@ mod linux_tests {
         std::fs::remove_dir_all(home).unwrap();
     }
 
+    /// `steamPaths`: a stale root is passed over, numbered libraries are searched in number order, and an install
+    /// without a library file still finds its own game.
+    #[test]
+    fn a_stale_root_is_passed_over_and_libraries_are_searched_in_number_order() {
+        let home = home("order");
+        let flatpak = home.join(".var/app/com.valvesoftware.Steam/.local/share/Steam");
+        std::fs::create_dir_all(home.join(".steam/steam/steamapps")).unwrap();
+        std::fs::create_dir_all(flatpak.join("steamapps")).unwrap();
+        assert!(find_steam_app_location(WH3, None, "linux", &home).is_none());
+        std::fs::write(flatpak.join(format!("steamapps/appmanifest_{WH3}.acf")), "m").unwrap();
+        assert_eq!(Path::new(&found(&home).steam_install_path), flatpak);
+
+        let install = home.join("Steam");
+        let (two, ten) = (home.join("LibraryTwo"), home.join("LibraryTen"));
+        for library in [&two, &ten] {
+            std::fs::create_dir_all(library.join("steamapps")).unwrap();
+            std::fs::write(library.join(format!("steamapps/appmanifest_{WH3}.acf")), "m").unwrap();
+        }
+        std::fs::create_dir_all(install.join("steamapps")).unwrap();
+        let text = format!(
+            "\"libraryfolders\"\n{{\n\"10\" \"{}\"\n\"2\"\n{{\n\"path\" \"{}\"\n}}\n}}\n",
+            ten.display(),
+            two.display()
+        );
+        std::fs::write(install.join("steamapps/libraryfolders.vdf"), text).unwrap();
+        let search = || find_steam_app_location(WH3, Some(&install.to_string_lossy()), "linux", &home);
+        assert_eq!(Path::new(&search().unwrap().steam_apps_folder), two.join("steamapps"));
+
+        std::fs::remove_file(install.join("steamapps/libraryfolders.vdf")).unwrap();
+        assert!(search().is_none());
+        std::fs::write(install.join(format!("steamapps/appmanifest_{WH3}.acf")), "m").unwrap();
+        assert_eq!(Path::new(&search().unwrap().steam_apps_folder), install.join("steamapps"));
+        std::fs::remove_dir_all(home).unwrap();
+    }
+
     #[test]
     fn saves_are_in_the_compatdata_of_the_games_library() {
         let home = home("saves");

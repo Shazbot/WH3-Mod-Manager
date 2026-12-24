@@ -4,6 +4,8 @@ mod manifest;
 mod plan;
 pub(crate) mod progress;
 mod stage;
+#[cfg(test)]
+mod stage_tests;
 
 pub mod fs;
 

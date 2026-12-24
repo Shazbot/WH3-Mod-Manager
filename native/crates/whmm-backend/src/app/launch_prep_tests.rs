@@ -1529,3 +1529,76 @@ fn option_packs_with_a_mixer_startpos_are_the_golden_ones() {
     }
     let _ = std::fs::remove_dir_all(folder);
 }
+
+/// Every case of the two option pack manifests (`optionPackGoldens.node.test.ts`), written by the real writer from the
+/// case's inputs, is the recorded file byte for byte (`optionPackReadBack` reads the same files).
+#[test]
+fn every_option_pack_manifest_case_is_written_byte_for_byte() {
+    let folder = repo("test/fixtures/optionPack");
+    let version = synthetic_permissions_version();
+    let out = temp_dir("optpack-manifest");
+    let mut seen = 0;
+    for manifest in ["manifest.json", "manifest-games.json"] {
+        let cases: serde_json::Value = serde_json::from_slice(&std::fs::read(folder.join(manifest)).unwrap()).unwrap();
+        for case in cases.as_array().unwrap() {
+            let id = case["id"].as_str().unwrap();
+            let on = |name: &str| case["options"][name] == true;
+            let rows: Vec<(&str, &str, bool)> = case["battlePermissionRows"]
+                .as_array()
+                .map(|rows| {
+                    rows.iter()
+                        .map(|row| (row[0].as_str().unwrap(), row[1].as_str().unwrap(), row[2].as_bool().unwrap()))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let units = on("isMakeUnitsGeneralsEnabled").then(|| {
+                let packs = vec![
+                    tables("C:\\synthetic\\db.pack", "db.pack", vec![("data__", synthetic_table(&version, &[("wh_main_emp_empire", "vanilla_unit", false)]))]),
+                    tables("C:\\synthetic\\synthetic_mod.pack", "synthetic_mod.pack", vec![("mod_rows", synthetic_table(&version, &rows))]),
+                ];
+                let entry = prep::units_as_generals_entry(&packs, &["C:\\synthetic\\synthetic_mod.pack".to_owned()], &|file_version| {
+                    (file_version == Some(10)).then(|| version.clone())
+                })
+                .expect("an entry");
+                crate::packs::base64(&entry)
+            });
+            let startpos = case["mixerStartposHex"].as_str().map(|hex| {
+                let bytes: Vec<u8> = (0..hex.len()).step_by(2).map(|at| u8::from_str_radix(&hex[at..at + 2], 16).unwrap()).collect();
+                let path = out.join("startpos.esf");
+                std::fs::write(&path, bytes).unwrap();
+                path.to_string_lossy().into_owned()
+            });
+            let auto = on("isAutoStartCustomBattleEnabled") || on("isAutoStartNewCampaignEnabled");
+            let args = launch_packs::WriteOptionPackArgs {
+                path_units: Vec::new(),
+                game: case["game"].as_str().unwrap().to_owned(),
+                flags: launch_packs::OptionPackFlags {
+                    skip_intro_movies: on("isSkipIntroMoviesEnabled"),
+                    script_logging: on("isScriptLoggingEnabled"),
+                    auto_start_custom_battle: on("isAutoStartCustomBattleEnabled"),
+                    auto_start_new_campaign: on("isAutoStartNewCampaignEnabled"),
+                },
+                auto_start_scripts: auto.then(prep::auto_start_scripts),
+                mixer_startpos_path: startpos,
+                lua_socket_loader: case["luaSocketLoader"].as_str().map(str::to_owned),
+                units_as_generals_base64: units,
+            };
+            let game = whmm_core::pack::PackGame::from_id(&args.game).unwrap();
+            let path = out.join(format!("{id}.pack"));
+            assert!(launch_packs::write_pack(&path, game, &args).unwrap().written, "{id}");
+            let golden = std::fs::read(folder.join(case["file"].as_str().unwrap())).unwrap();
+            assert_eq!(std::fs::read(&path).unwrap(), golden, "{id}");
+            // The pack reader accepts it, older games without the compression byte included: the data fills the file.
+            let file = std::fs::File::open(&path).unwrap();
+            let size = golden.len() as u64;
+            let mut signature = [0u8; 4];
+            signature.copy_from_slice(&golden[..4]);
+            let index = launch_packs::read_index(&file, size, &path, &signature).unwrap_or_else(|error| panic!("{id}: {error}"));
+            let end = index.entries.iter().map(|entry| entry.start_pos + u64::from(entry.file_size)).max();
+            assert_eq!(end, Some(size), "{id}");
+            seen += 1;
+        }
+    }
+    assert_eq!(seen, 13);
+    std::fs::remove_dir_all(out).unwrap();
+}
