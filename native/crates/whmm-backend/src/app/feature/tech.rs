@@ -2,15 +2,16 @@
 //! are `app/tech_save.rs`.
 use std::future::Future;
 
-use serde::Deserialize;
-use serde_json::{json, Value};
-use whmm_features::icons::IconLoad;
+use serde_json::json;
 
 use super::capture::{Feature, FeatureCapture, FeatureCaptureArgs, ModArg};
-use super::env::{monotonic_ms, AppEnv};
+use super::env::{monotonic_ms, AppEnv, RealEnv};
 use super::handles::{DegradedState, FeatureHandle, Stored};
+use super::inputs::{Fut, PreparedInputs};
 use crate::app::state::AppState;
 use crate::error::CommandError;
+use crate::registry::json_text;
+use crate::tech::{self as model, TechBuildArgs, TechBuildResult, TechCatalogArgs, TechModArg, TechSignatureArgs, TechTreeArgs};
 
 #[derive(Debug, Clone)]
 pub(crate) struct TechHandle {
@@ -32,13 +33,66 @@ impl FeatureHandle for TechHandle {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct BuildAnswer {
-    signature: String,
-    #[serde(default)]
-    icon_load_plan: Vec<IconLoad>,
-    degraded: bool,
+/// The model commands the Technology members use. A `String` answer is the JSON the renderer parses, serialised here once.
+pub(crate) trait TechCommands: AppEnv {
+    fn tech_build(&self, args: TechBuildArgs) -> Fut<'_, Result<TechBuildResult, CommandError>>;
+    fn tech_node_sets(&self, args: TechSignatureArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn tech_tree(&self, args: TechTreeArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn tech_catalog(&self, args: TechCatalogArgs) -> Fut<'_, Result<String, CommandError>>;
+}
+
+impl TechCommands for RealEnv {
+    fn tech_build(&self, args: TechBuildArgs) -> Fut<'_, Result<TechBuildResult, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| model::tech_build(ctx, args)))
+    }
+
+    fn tech_node_sets(&self, args: TechSignatureArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&model::tech_node_sets(ctx, args).await?) }))
+    }
+
+    fn tech_tree(&self, args: TechTreeArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&model::tech_tree(ctx, args).await?) }))
+    }
+
+    fn tech_catalog(&self, args: TechCatalogArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&model::tech_catalog(ctx, args).await?) }))
+    }
+}
+
+/// The arguments of a build from the prepared inputs and the mods (the reverse of the sorted order).
+fn build_args(inputs: PreparedInputs, sorted_mods: &[ModArg], use_english_localizations: bool) -> TechBuildArgs {
+    let PreparedInputs {
+        game,
+        language,
+        schema_path,
+        db_pack_path,
+        vanilla_table_pack_paths,
+        vanilla_db_cache_path,
+        vanilla_loc_cache_path,
+        vanilla_pack_index,
+        vanilla_pack_paths,
+        cache_path,
+        app_version,
+    } = inputs;
+    TechBuildArgs {
+        game,
+        language,
+        use_english_localizations,
+        schema_path,
+        db_pack_path,
+        vanilla_table_pack_paths,
+        vanilla_db_cache_path,
+        vanilla_loc_cache_path,
+        vanilla_pack_index,
+        vanilla_pack_paths,
+        mods: sorted_mods
+            .iter()
+            .rev()
+            .map(|m| TechModArg { path: m.path.clone(), load_order: m.load_order, last_changed_local: m.last_changed_local })
+            .collect(),
+        cache_path,
+        app_version,
+    }
 }
 
 fn model_gone(error: &CommandError) -> bool {
@@ -47,7 +101,7 @@ fn model_gone(error: &CommandError) -> bool {
 
 pub(crate) struct Tech<'a> {
     pub state: &'a AppState,
-    pub env: &'a dyn AppEnv,
+    pub env: &'a dyn TechCommands,
 }
 
 impl Tech<'_> {
@@ -70,19 +124,9 @@ impl Tech<'_> {
 
     async fn build(&self, key: String, capture: FeatureCapture) -> Result<TechHandle, CommandError> {
         let prepared = self.state.prepare_feature(self.env.ops(), &capture, false).await?;
-        let mods: Vec<Value> = capture
-            .sorted_mods
-            .iter()
-            .rev()
-            .map(|m| json!({"path": m.path, "loadOrder": m.load_order, "lastChangedLocal": m.last_changed_local}))
-            .collect();
-        let mut args = serde_json::to_value(&prepared.inputs).unwrap_or(Value::Null);
-        let object = args.as_object_mut().ok_or_else(|| CommandError::internal("Invalid prepared Technology inputs"))?;
-        object.insert("mods".into(), Value::Array(mods));
-        object.insert("useEnglishLocalizations".into(), json!(capture.is_using_english_localizations));
-        let text = self.env.call("tech_build", args).await?;
-        let answer: BuildAnswer = serde_json::from_str(&text)
-            .map_err(|error| CommandError::internal(format!("tech_build answered something unexpected: {error}")))?;
+        let confirmation = prepared.confirmation;
+        let args = build_args(prepared.inputs, &capture.sorted_mods, capture.is_using_english_localizations);
+        let answer = self.env.tech_build(args).await?;
         let icon_generation =
             match super::icon_reads::read_icon_loads(self.state, answer.icon_load_plan, &capture.game).await {
                 Ok(generation) => generation.unwrap_or(0),
@@ -95,7 +139,7 @@ impl Tech<'_> {
             key,
             signature: answer.signature,
             icon_generation,
-            degraded: DegradedState::of(answer.degraded, prepared.confirmation, monotonic_ms()),
+            degraded: DegradedState::of(answer.degraded, confirmation, monotonic_ms()),
         })
     }
 
@@ -127,7 +171,7 @@ impl Tech<'_> {
     pub(crate) async fn node_sets(&self, mods: &[ModArg]) -> Result<String, CommandError> {
         let text = self
             .run(mods, |handle| {
-                self.env.call("tech_node_sets", json!({"signature": handle.handle.signature}))
+                self.env.tech_node_sets(TechSignatureArgs { signature: handle.handle.signature })
             })
             .await?;
         Ok(text.unwrap_or_else(|| "[]".to_owned()))
@@ -135,11 +179,11 @@ impl Tech<'_> {
 
     pub(crate) async fn tree(&self, mods: &[ModArg], set_key: &str) -> Result<Option<String>, CommandError> {
         self.run(mods, |handle| {
-            let args = json!({
-                "signature": handle.handle.signature, "setKey": set_key,
-                "iconGeneration": handle.handle.icon_generation,
-            });
-            self.env.call("tech_tree", args)
+            self.env.tech_tree(TechTreeArgs {
+                signature: handle.handle.signature,
+                set_key: set_key.to_owned(),
+                icon_generation: handle.handle.icon_generation,
+            })
         })
         .await
     }
@@ -154,9 +198,10 @@ impl Tech<'_> {
 
     pub(crate) async fn catalog(&self, mods: &[ModArg]) -> Result<Option<String>, CommandError> {
         self.run(mods, |handle| {
-            let args =
-                json!({"signature": handle.handle.signature, "iconGeneration": handle.handle.icon_generation});
-            self.env.call("tech_catalog", args)
+            self.env.tech_catalog(TechCatalogArgs {
+                signature: handle.handle.signature,
+                icon_generation: handle.handle.icon_generation,
+            })
         })
         .await
     }

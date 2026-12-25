@@ -9,7 +9,7 @@ use tokio::sync::{oneshot, watch};
 
 use crate::error::CommandError;
 use crate::events::{BackendEvent, EventSink};
-use crate::registry::{BoxFuture, BufferFuture, Command, Invoke};
+use crate::registry::{BufferFuture, Command, Invoke};
 
 /// Cancellation handle shared by `Backend::cancel` and the running command.
 #[derive(Clone)]
@@ -353,6 +353,33 @@ impl Backend {
         CatchPanic { fut }.await
     }
 
+    /// [`Backend::call`] for a caller inside the backend: the typed command function instead of its name and JSON, under
+    /// the same rules (the request id is registered while it runs and refused when in flight, and a panic is `INTERNAL`).
+    pub(crate) async fn run<T, F>(
+        &self,
+        request_id: Option<&str>,
+        command: impl FnOnce(CommandContext) -> F,
+    ) -> Result<T, CommandError>
+    where
+        F: Future<Output = Result<T, CommandError>> + Send + 'static,
+    {
+        let (ctx, _guard) = self.begin(request_id)?;
+        catch_command(ctx, command).await
+    }
+
+    /// [`Backend::call_in`] likewise: the command shares the caller's context, so its request id is not registered again.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) async fn run_in<T, F>(
+        &self,
+        ctx: &CommandContext,
+        command: impl FnOnce(CommandContext) -> F,
+    ) -> Result<T, CommandError>
+    where
+        F: Future<Output = Result<T, CommandError>> + Send + 'static,
+    {
+        catch_command(ctx.clone(), command).await
+    }
+
     /// Runs one buffer command: `buffers` are the byte attachments the args refer to as `{"$buffer": i}` (owned copies:
     /// the caller copies them out of JavaScript before the call), and the result carries the buffers the command
     /// returns. A plain command is `INVALID_ARGS` here: use [`Backend::call`].
@@ -379,6 +406,62 @@ impl Backend {
         }))
         .map_err(|p| CommandError::internal(panic_message(p.as_ref())))?;
         CatchBufferPanic { fut }.await
+    }
+}
+
+#[cfg(test)]
+mod typed_call_tests {
+    use super::*;
+    use crate::events::NullSink;
+
+    fn backend() -> Backend {
+        Backend::new("test", Arc::new(NullSink))
+    }
+
+    #[tokio::test]
+    async fn a_panic_is_internal_before_and_after_the_first_await_and_frees_the_request_id() {
+        let backend = backend();
+        let at_start = |_: CommandContext| -> std::future::Ready<Result<(), CommandError>> { panic!("at start") };
+        let error = backend.run(Some("r"), at_start).await.unwrap_err();
+        assert_eq!((error.code.as_str(), error.message.as_str()), (crate::INTERNAL, "backend panic: at start"));
+        let later = |_| async {
+            tokio::task::yield_now().await;
+            if true {
+                panic!("later");
+            }
+            Ok(())
+        };
+        let error = backend.run(Some("r"), later).await.unwrap_err();
+        assert_eq!((error.code.as_str(), error.message.as_str()), (crate::INTERNAL, "backend panic: later"));
+        backend.run(Some("r"), |_| async { Ok(()) }).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn cancel_reaches_the_command_and_its_nested_calls_and_an_id_in_flight_is_refused() {
+        let backend = backend();
+        let (entered, wait) = oneshot::channel();
+        let inner = backend.clone();
+        let running = backend.run(Some("r"), |ctx| async move {
+            entered.send(()).unwrap();
+            ctx.cancel_token().cancelled().await;
+            // the same context: the id is not registered again, and the nested command sees the cancellation
+            inner
+                .run_in(&ctx, |nested| async move {
+                    assert_eq!(nested.request_id(), Some("r"));
+                    nested.check_cancelled()
+                })
+                .await
+        });
+        let others = async {
+            wait.await.unwrap();
+            let refused = backend.run(Some("r"), |_| async { Ok(()) }).await.unwrap_err();
+            assert_eq!(refused.code, crate::INVALID_ARGS);
+            assert_eq!(refused.message, "Request id r is already in flight");
+            backend.cancel("r");
+        };
+        let (cancelled, ()) = tokio::join!(running, others);
+        assert_eq!(cancelled.unwrap_err().code, crate::CANCELLED);
+        backend.run(Some("r"), |_| async { Ok(()) }).await.unwrap();
     }
 }
 
@@ -437,6 +520,16 @@ mod buffer_command_tests {
         assert!(buffer_error.message.contains("does not take buffers"));
         std::fs::remove_dir_all(directory).unwrap();
     }
+}
+
+/// Starts a typed command and awaits it; a panic on the way is `INTERNAL`.
+async fn catch_command<T, F>(ctx: CommandContext, command: impl FnOnce(CommandContext) -> F) -> Result<T, CommandError>
+where
+    F: Future<Output = Result<T, CommandError>> + Send + 'static,
+{
+    let fut = std::panic::catch_unwind(AssertUnwindSafe(|| command(ctx)))
+        .map_err(|p| CommandError::internal(panic_message(p.as_ref())))?;
+    CatchPanic { fut: Box::pin(fut) }.await
 }
 
 /// Passed to every command.
@@ -533,12 +626,12 @@ pub(crate) fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
 }
 
 /// Polls the command future inside `catch_unwind`, so a panic never unwinds into the runtime or across FFI.
-struct CatchPanic {
-    fut: BoxFuture,
+struct CatchPanic<T = String> {
+    fut: Pin<Box<dyn Future<Output = Result<T, CommandError>> + Send>>,
 }
 
-impl Future for CatchPanic {
-    type Output = Result<String, CommandError>;
+impl<T> Future for CatchPanic<T> {
+    type Output = Result<T, CommandError>;
 
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         match catch_unwind(AssertUnwindSafe(|| self.fut.as_mut().poll(cx))) {

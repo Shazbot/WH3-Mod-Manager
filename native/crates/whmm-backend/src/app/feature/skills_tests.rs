@@ -8,14 +8,24 @@ use serde_json::{json, Value};
 use whmm_core::json::Json;
 
 use super::capture::ModArg;
+use super::ancillaries::AncillariesCommands;
+use super::buildings::TableSchemaCommands;
 use super::env::AppEnv;
 use super::feature_tests::{set_game, world, Shared, World};
 use super::inputs::{Fut, Ops};
-use super::skills::Skills;
-use super::tech::Tech;
+use super::skills::{Skills, SkillsCommands};
+use super::tech::{Tech, TechCommands};
 use crate::WindowTarget;
 use crate::visuals_session::UnitViewerHelperSessionOpenArgs;
 use crate::error::CommandError;
+use crate::ancillaries::{AncillariesBuildArgs, AncillariesBuildResult, AncillariesCatalogArgs, AncillariesDetailArgs};
+use crate::app::state::AppState;
+use crate::schema_cache::TableSchemasArgs;
+use crate::tech::{TechBuildArgs, TechBuildResult, TechCatalogArgs, TechSignatureArgs, TechTreeArgs};
+use crate::skills::{
+    AncillaryAbilityTooltipsArgs, SkillsBuildArgs, SkillsBuildResult, SkillsEditorDataArgs, SkillsQueryArgs,
+    SkillsQueryResult, SkillsStageSetArgs, SkillsStageSetResult, SkillsTreeArgs,
+};
 
 /// The models as the backend holds them: builds number their signatures, a tree call can be held, a model can be lost.
 #[derive(Default)]
@@ -74,107 +84,204 @@ impl<'a> FakeEnv<'a> {
         change(&mut self.model.lock().unwrap());
     }
 
-    fn answer(&self, name: &str, args: &Value) -> Result<String, CommandError> {
+    /// The log for the Technology reads; `Err` when the model was lost.
+    fn tech_read(&self, name: &str) -> Result<std::sync::MutexGuard<'_, Model>, CommandError> {
+        let mut model = self.skills_model();
+        if model.lost {
+            model.log.push(format!("{name}!gone"));
+            return Err(CommandError::new("TECH_MODEL_STALE", "rebuilt for other mods"));
+        }
+        Ok(model)
+    }
+}
+
+fn not_scripted<'a, T: Send + 'a>(name: &'static str) -> Fut<'a, Result<T, CommandError>> {
+    Box::pin(async move { Err(CommandError::internal(format!("{name} was not scripted"))) })
+}
+
+impl TechCommands for FakeEnv<'_> {
+    fn tech_build(&self, _: TechBuildArgs) -> Fut<'_, Result<TechBuildResult, CommandError>> {
+        Box::pin(async move {
+            let mut model = self.skills_model();
+            model.tech_builds += 1;
+            let n = model.tech_builds;
+            if model.fail_build {
+                model.log.push("build!fail".into());
+                return Err(CommandError::internal("build failed"));
+            }
+            model.lost = false;
+            model.log.push(format!("tech build{n}"));
+            Ok(TechBuildResult {
+                signature: format!("t{n}"),
+                icon_load_plan: Vec::new(),
+                core_from_cache: false,
+                degraded: model.degraded,
+            })
+        })
+    }
+
+    fn tech_node_sets(&self, args: TechSignatureArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(async move {
+            let mut model = self.tech_read("tech_node_sets")?;
+            model.log.push(format!("nodeSets {}", args.signature));
+            Ok(format!("[\"{}\"]", args.signature))
+        })
+    }
+
+    fn tech_tree(&self, _: TechTreeArgs) -> Fut<'_, Result<String, CommandError>> {
+        not_scripted("tech_tree")
+    }
+
+    fn tech_catalog(&self, _: TechCatalogArgs) -> Fut<'_, Result<String, CommandError>> {
+        not_scripted("tech_catalog")
+    }
+}
+
+impl TableSchemaCommands for FakeEnv<'_> {
+    fn table_schemas(&self, _: TableSchemasArgs) -> Fut<'_, Result<String, CommandError>> {
+        not_scripted("table_schemas")
+    }
+}
+
+impl AncillariesCommands for FakeEnv<'_> {
+    fn ancillaries_build(&self, _: AncillariesBuildArgs) -> Fut<'_, Result<AncillariesBuildResult, CommandError>> {
+        Box::pin(async move {
+            Ok(AncillariesBuildResult {
+                signature: "A1".into(),
+                ready: true,
+                model_from_cache: false,
+                core_from_cache: false,
+                icon_load_plan: Vec::new(),
+                icon_generation: 2,
+                degraded: false,
+            })
+        })
+    }
+
+    fn ancillaries_catalog(&self, _: AncillariesCatalogArgs) -> Fut<'_, Result<String, CommandError>> {
+        not_scripted("ancillaries_catalog")
+    }
+
+    fn ancillaries_detail(&self, _: AncillariesDetailArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(async move { Ok(json!({"detail": {"key": "k", "effects": [{"effectKey": "e1"}]}}).to_string()) })
+    }
+
+    fn ability_tooltips<'a>(
+        &'a self,
+        state: &'a AppState,
+        mods: &'a [ModArg],
+        effect_keys: &'a [String],
+    ) -> Fut<'a, Result<Option<String>, CommandError>> {
+        Box::pin(async move { Skills { state, env: self }.ancillary_tooltips(mods, effect_keys).await })
+    }
+}
+
+impl FakeEnv<'_> {
+    /// The log, with the window events sent so far.
+    fn skills_model(&self) -> std::sync::MutexGuard<'_, Model> {
         let mut model = self.model.lock().unwrap();
         self.drain_events(&mut model);
-        let text = |key: &str| args.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
-        let signature = text("signature");
-        let number = |key: &str| args.get(key).and_then(Value::as_u64).unwrap_or_default();
-        match name {
-            "skills_build" | "tech_build" => {
-                let skills = name == "skills_build";
-                let n = if skills {
-                    model.builds += 1;
-                    model.builds
-                } else {
-                    model.tech_builds += 1;
-                    model.tech_builds
-                };
-                if model.fail_build {
-                    model.log.push("build!fail".into());
-                    return Err(CommandError::internal("build failed"));
-                }
-                model.lost = false;
-                model.log.push(format!("{}{n}", if skills { "build" } else { "tech build" }));
-                Ok(json!({
-                    "signature": format!("{}{n}", if skills { "m" } else { "t" }), "defaultSubtype": "def",
-                    "defaultIndex": 0, "iconLoadPlan": [], "coreFromCache": false, "degraded": model.degraded,
-                })
-                .to_string())
-            }
-            "skills_query" if text("kind") == "pendingIcons" => {
-                model.log.push("pendingIcons".into());
-                Ok(json!({"pendingIcons": []}).to_string())
-            }
-            _ if model.lost => {
-                model.log.push(format!("{name}!gone"));
-                let code = if name.starts_with("tech") { "TECH_MODEL_STALE" } else { "SKILLS_MODEL_STALE" };
-                Err(CommandError::new(code, "rebuilt for other mods"))
-            }
-            "skills_query" => {
-                let subtype = text("subtype");
-                model.log.push(format!("setInfo {subtype}:{}", number("subtypeIndex")));
-                let key = if model.without_set.contains(&subtype) { "" } else { "set" };
-                if std::mem::take(&mut model.drop_on_set_info) {
-                    self.w.state.feature.skills.clear();
-                }
-                Ok(json!({"setKey": key}).to_string())
-            }
-            "skills_tree" => {
-                let mut tree = format!("{}:{}:{signature}", text("subtype"), number("subtypeIndex"));
-                if let Some(id) = args.get("requestId").and_then(Value::as_str) {
-                    tree = format!("{tree}:{id}");
-                }
-                model.log.push(format!("tree {tree}"));
-                Ok(tree)
-            }
-            "skills_stage_set" => {
-                model.log.push(format!("stage {}", text("subtype")));
-                Ok(json!({"setKey": "new", "subtypeIndex": 3}).to_string())
-            }
-            "ancillary_ability_tooltips" if model.fail_tooltips => Err(CommandError::internal("no tooltips")),
-            "ancillary_ability_tooltips" => {
-                model.log.push(format!("tooltips {signature} {}", args["effectKeys"]));
-                Ok(r#"{"e1":{"zed":1,"abc":2}}"#.into())
-            }
-            "tech_node_sets" => {
-                model.log.push(format!("nodeSets {signature}"));
-                Ok(format!("[\"{signature}\"]"))
-            }
-            "ancillaries_build" => {
-                Ok(json!({"ready":true,"signature":"A1","iconGeneration":2,"degraded":false}).to_string())
-            }
-            "ancillaries_detail" => Ok(json!({"detail": {"key": "k", "effects": [{"effectKey": "e1"}]}}).to_string()),
-            other => Err(CommandError::internal(format!("{other} was not scripted"))),
+        model
+    }
+
+    /// The lost model check of the commands that read it.
+    fn kept(model: &mut Model, name: &str) -> Result<(), CommandError> {
+        if !model.lost {
+            return Ok(());
         }
+        model.log.push(format!("{name}!gone"));
+        Err(CommandError::new("SKILLS_MODEL_STALE", "rebuilt for other mods"))
+    }
+}
+
+impl SkillsCommands for FakeEnv<'_> {
+    fn skills_build(&self, _: SkillsBuildArgs) -> Fut<'_, Result<SkillsBuildResult, CommandError>> {
+        Box::pin(async move {
+            let mut model = self.skills_model();
+            model.builds += 1;
+            let n = model.builds;
+            if model.fail_build {
+                model.log.push("build!fail".into());
+                return Err(CommandError::internal("build failed"));
+            }
+            model.lost = false;
+            model.log.push(format!("build{n}"));
+            Ok(SkillsBuildResult {
+                signature: format!("m{n}"),
+                default_subtype: Some("def".into()),
+                default_index: 0,
+                icon_load_plan: Vec::new(),
+                core_from_cache: false,
+                degraded: model.degraded,
+            })
+        })
+    }
+
+    fn skills_query(&self, args: SkillsQueryArgs) -> Fut<'_, Result<SkillsQueryResult, CommandError>> {
+        Box::pin(async move {
+            let mut model = self.skills_model();
+            if args.kind == "pendingIcons" {
+                model.log.push("pendingIcons".into());
+                return Ok(SkillsQueryResult { pending_icons: Some(Vec::new()), ..Default::default() });
+            }
+            Self::kept(&mut model, "skills_query")?;
+            let subtype = args.subtype.unwrap_or_default();
+            model.log.push(format!("setInfo {subtype}:{}", args.subtype_index.unwrap_or_default()));
+            let key = if model.without_set.contains(&subtype) { "" } else { "set" };
+            if std::mem::take(&mut model.drop_on_set_info) {
+                self.w.state.feature.skills.clear();
+            }
+            Ok(SkillsQueryResult { set_key: Some(key.into()), ..Default::default() })
+        })
+    }
+
+    fn skills_tree(&self, args: SkillsTreeArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(async move {
+            let hold = self.hold_tree.lock().unwrap().take();
+            if let Some(gate) = hold {
+                self.held.store(true, Ordering::SeqCst);
+                gate.notified().await;
+            }
+            let mut model = self.skills_model();
+            Self::kept(&mut model, "skills_tree")?;
+            let mut tree = format!("{}:{}:{}", args.subtype, args.subtype_index, args.signature);
+            if let Some(id) = args.request_id {
+                tree = format!("{tree}:{id}");
+            }
+            model.log.push(format!("tree {tree}"));
+            Ok(tree)
+        })
+    }
+
+    fn skills_editor_data(&self, _: SkillsEditorDataArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(async move { Err(CommandError::internal("skills_editor_data was not scripted")) })
+    }
+
+    fn ancillary_ability_tooltips(&self, args: AncillaryAbilityTooltipsArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(async move {
+            let mut model = self.skills_model();
+            Self::kept(&mut model, "ancillary_ability_tooltips")?;
+            if model.fail_tooltips {
+                return Err(CommandError::internal("no tooltips"));
+            }
+            model.log.push(format!("tooltips {} {}", args.signature, json!(args.effect_keys)));
+            Ok(r#"{"e1":{"zed":1,"abc":2}}"#.into())
+        })
+    }
+
+    fn skills_stage_set(&self, args: SkillsStageSetArgs) -> Fut<'_, Result<SkillsStageSetResult, CommandError>> {
+        Box::pin(async move {
+            let mut model = self.skills_model();
+            Self::kept(&mut model, "skills_stage_set")?;
+            model.log.push(format!("stage {}", args.subtype));
+            Ok(SkillsStageSetResult { set_key: "new".into(), subtype_index: 3 })
+        })
     }
 }
 
 impl AppEnv for FakeEnv<'_> {
     fn ops(&self) -> &dyn Ops {
         &self.ops
-    }
-
-    fn call(&self, name: &'static str, args: Value) -> Fut<'_, Result<String, CommandError>> {
-        Box::pin(async move {
-            if name == "skills_tree" {
-                let hold = self.hold_tree.lock().unwrap().take();
-                if let Some(gate) = hold {
-                    self.held.store(true, Ordering::SeqCst);
-                    gate.notified().await;
-                }
-            }
-            self.answer(name, &args)
-        })
-    }
-
-    fn call_raw(
-        &self,
-        name: &'static str,
-        args: Value,
-        _raw: Vec<(&'static str, String)>,
-    ) -> Fut<'_, Result<String, CommandError>> {
-        self.call(name, args)
     }
 
     fn open_uv_session(&self, _: UnitViewerHelperSessionOpenArgs, _: Vec<ModArg>) -> Result<(), CommandError> {

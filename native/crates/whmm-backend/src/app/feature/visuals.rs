@@ -7,16 +7,25 @@
 //! only keys the in-memory session (the renderer reopens the same mod set and expects the session to survive) and the
 //! `visuals-dds` URLs; no file is named after it. It is NOT the object-hash the TypeScript used.
 use serde::{Deserialize, Serialize};
-use serde_json::{json, value::RawValue, Value};
+use serde_json::{json, Value};
 use whmm_core::js::cmp_utf16;
 use whmm_core::sha256::sha256_hex;
 
 use super::capture::ModArg;
-use super::env::{failure_text, forward_json, AppEnv};
+use super::env::{failure_text, forward_json, AppEnv, RealEnv};
 use crate::app::folders::node_join;
 use crate::app::games;
 use crate::app::state::AppState;
+use crate::asset_editor_ipc::{self, AssetEditorOpenArgs};
 use crate::error::CommandError;
+use crate::registry::json_text;
+use crate::visuals::{self as model, VisualsModArg, VisualsUnitsArgs};
+use crate::visuals_session::commands::{
+    self as session, VisualsReadVmdArgs, VisualsReadVmdResult, VisualsResolvedFile, VisualsSearchArgs,
+    VisualsSessionDiagnosticsArgs, VisualsSessionOpenArgs, VisualsVmdCatalogArgs,
+};
+use crate::visuals_session::extract::{self, VisualsExtractArgs, VisualsExtractResult};
+use super::inputs::Fut;
 use crate::vanilla_loc_store::{localisation_pack_names, LocFileOrder};
 use whmm_core::json::Json;
 
@@ -104,9 +113,56 @@ fn message_of(error: &CommandError, fallback: &str) -> String {
     }
 }
 
+/// The backend commands the Visuals members use. A `String` answer is the JSON the renderer parses, serialised here once.
+pub(crate) trait VisualsCommands: AppEnv {
+    fn visuals_units(&self, args: VisualsUnitsArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn visuals_session_open(&self, args: VisualsSessionOpenArgs) -> Fut<'_, Result<(), CommandError>>;
+    /// The packs the session skipped.
+    fn visuals_session_diagnostics(&self, args: VisualsSessionDiagnosticsArgs) -> Fut<'_, Result<Vec<String>, CommandError>>;
+    fn visuals_search(&self, args: VisualsSearchArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn visuals_read_vmd(&self, args: VisualsReadVmdArgs) -> Fut<'_, Result<VisualsReadVmdResult, CommandError>>;
+    fn visuals_vmd_catalog(&self, args: VisualsVmdCatalogArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn visuals_extract(&self, args: VisualsExtractArgs) -> Fut<'_, Result<VisualsExtractResult, CommandError>>;
+    fn asset_editor_open(&self, args: AssetEditorOpenArgs) -> Fut<'_, Result<String, CommandError>>;
+}
+
+impl VisualsCommands for RealEnv {
+    fn visuals_units(&self, args: VisualsUnitsArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&model::visuals_units(ctx, args).await?) }))
+    }
+
+    fn visuals_session_open(&self, args: VisualsSessionOpenArgs) -> Fut<'_, Result<(), CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { session::visuals_session_open(ctx, args).await.map(drop) }))
+    }
+
+    fn visuals_session_diagnostics(&self, args: VisualsSessionDiagnosticsArgs) -> Fut<'_, Result<Vec<String>, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { Ok(session::visuals_session_diagnostics(ctx, args).await?.diagnostics) }))
+    }
+
+    fn visuals_search(&self, args: VisualsSearchArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&session::visuals_search(ctx, args).await?) }))
+    }
+
+    fn visuals_read_vmd(&self, args: VisualsReadVmdArgs) -> Fut<'_, Result<VisualsReadVmdResult, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| session::visuals_read_vmd(ctx, args)))
+    }
+
+    fn visuals_vmd_catalog(&self, args: VisualsVmdCatalogArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&session::visuals_vmd_catalog(ctx, args).await?) }))
+    }
+
+    fn visuals_extract(&self, args: VisualsExtractArgs) -> Fut<'_, Result<VisualsExtractResult, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| extract::visuals_extract(ctx, args)))
+    }
+
+    fn asset_editor_open(&self, args: AssetEditorOpenArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&asset_editor_ipc::asset_editor_open(ctx, args).await?) }))
+    }
+}
+
 pub(crate) struct Visuals<'a> {
     pub state: &'a AppState,
-    pub env: &'a dyn AppEnv,
+    pub env: &'a dyn VisualsCommands,
 }
 
 impl Visuals<'_> {
@@ -160,36 +216,31 @@ impl Visuals<'_> {
         let Some(vanilla_loc_cache_path) = vanilla_loc_cache_path else {
             return Ok(failure_text("The vanilla localisation cache could not be built for the visuals tab"));
         };
-        let mut args = json!({
-            "game": game,
-            "schemaPath": schema_path,
-            "dbPackPath": db_pack_path,
-            "vanillaLocCachePath": vanilla_loc_cache_path,
-            "mods": mods.iter().map(|m| json!({ "path": m.path, "label": mod_label(m) })).collect::<Vec<_>>(),
-            "cachePath": node_join(&[&inputs.user_data_path, VISUALS_CACHE_DIR, &format!("units-cache-{game}.bin")]),
-            "appVersion": inputs.app_version,
-        });
-        if let (Some(path), Some(object)) = (vanilla_db_cache_path, args.as_object_mut()) {
-            object.insert("vanillaDbCachePath".into(), json!(path));
-        }
-        let units = self.env.call("visuals_units", args).await?;
+        let args = VisualsUnitsArgs {
+            game: game.clone(),
+            schema_path,
+            db_pack_path,
+            vanilla_db_cache_path,
+            vanilla_loc_cache_path,
+            mods: mods.iter().map(|m| VisualsModArg { path: m.path.clone(), label: mod_label(m) }).collect(),
+            cache_path: node_join(&[&inputs.user_data_path, VISUALS_CACHE_DIR, &format!("units-cache-{game}.bin")]),
+            app_version: inputs.app_version.clone(),
+        };
+        let units = self.env.visuals_units(args).await?;
 
         // The searchable file lists live in the backend session (its own file-list cache); it is opened here.
         let session_id = visuals_session_id(&game, &inputs.language, &mod_paths);
         self.state.feature.forget_diagnosed(&session_id);
         self.env
-            .call(
-                "visuals_session_open",
-                json!({
-                    "sessionId": session_id,
-                    "game": game,
-                    "vanillaPackPaths": vanilla_pack_paths,
-                    "modPackPaths": mod_pack_paths,
-                    "cachePath": node_join(&[&inputs.user_data_path, VISUALS_CACHE_DIR, &format!("files-cache-{game}.bin")]),
-                    "appVersion": inputs.app_version,
-                    "prefill": true,
-                }),
-            )
+            .visuals_session_open(VisualsSessionOpenArgs {
+                session_id: session_id.clone(),
+                game: game.clone(),
+                vanilla_pack_paths,
+                mod_pack_paths,
+                cache_path: node_join(&[&inputs.user_data_path, VISUALS_CACHE_DIR, &format!("files-cache-{game}.bin")]),
+                app_version: inputs.app_version.clone(),
+                prefill: Some(true),
+            })
             .await?;
         // The unit list goes out as the backend's text, not parsed here.
         let trimmed = units.trim();
@@ -204,16 +255,10 @@ impl Visuals<'_> {
         if !self.state.feature.mark_diagnosed(session_id) {
             return;
         }
-        let Ok(text) = self.env.call("visuals_session_diagnostics", json!({ "sessionId": session_id })).await else { return };
-        #[derive(Deserialize)]
-        struct Diagnostics {
-            #[serde(default)]
-            diagnostics: Vec<String>,
-        }
-        if let Ok(parsed) = serde_json::from_str::<Diagnostics>(&text) {
-            for line in parsed.diagnostics {
-                log::warn!("[Visuals session] {line}");
-            }
+        let args = VisualsSessionDiagnosticsArgs { session_id: session_id.to_owned() };
+        let Ok(lines) = self.env.visuals_session_diagnostics(args).await else { return };
+        for line in lines {
+            log::warn!("[Visuals session] {line}");
         }
     }
 
@@ -222,8 +267,13 @@ impl Visuals<'_> {
         const FALLBACK: &str = "Failed to search visuals files";
         // The renderer's values go to the backend as they came (it reads them like the handler's JavaScript did: numeric strings
         // work, `NaN` arrives as null); only an absent one takes the handler's default.
-        let args = json!({ "sessionId": session_id, "query": query, "offset": offset.unwrap_or(json!(0)), "limit": limit.unwrap_or(json!(1000)) });
-        match self.env.call("visuals_search", args).await {
+        let args = VisualsSearchArgs {
+            session_id: session_id.to_owned(),
+            query: Some(query.to_owned()),
+            offset: Some(offset.unwrap_or(json!(0))).filter(|value| !value.is_null()),
+            limit: Some(limit.unwrap_or(json!(1000))).filter(|value| !value.is_null()),
+        };
+        match self.env.visuals_search(args).await {
             Ok(text) => {
                 let forwarded = forward_json(text, FALLBACK);
                 if forwarded.starts_with(r#"{"success":true"#) {
@@ -241,26 +291,16 @@ impl Visuals<'_> {
     /// `readVariantMeshDefinition`.
     pub(crate) async fn read_vmd(&self, session_id: &str, file_name: &str) -> String {
         const FALLBACK: &str = "Failed to read variantmeshdefinition";
-        #[derive(Deserialize)]
-        struct Answer {
-            success: bool,
-            error: Option<String>,
-            text: Option<String>,
-            resolved: Option<Box<RawValue>>,
-        }
         #[derive(Serialize)]
         struct Success<'a> {
             success: bool,
             text: &'a str,
-            resolved: &'a RawValue,
+            resolved: &'a VisualsResolvedFile,
         }
-        let result = async {
-            let text = self.env.call("visuals_read_vmd", json!({ "sessionId": session_id, "fileName": file_name })).await?;
-            serde_json::from_str::<Answer>(&text).map_err(|e| CommandError::internal(e.to_string()))
-        }
-        .await;
+        let args = VisualsReadVmdArgs { session_id: session_id.to_owned(), file_name: file_name.to_owned() };
+        let result = self.env.visuals_read_vmd(args).await;
         match result {
-            Ok(Answer { success: true, text: Some(text), resolved: Some(resolved), .. }) => {
+            Ok(VisualsReadVmdResult { success: true, text: Some(text), resolved: Some(resolved), .. }) => {
                 serde_json::to_string(&Success { success: true, text: &text, resolved: &resolved }).unwrap_or_default()
             }
             Ok(answer) => failure_text(answer.error.as_deref().filter(|error| !error.is_empty()).unwrap_or(FALLBACK)),
@@ -274,7 +314,8 @@ impl Visuals<'_> {
     /// `getVisualsVariantMeshCatalog`.
     pub(crate) async fn vmd_catalog(&self, session_id: &str, asset_path: &str) -> String {
         const FALLBACK: &str = "Failed to resolve Visuals appearances";
-        match self.env.call("visuals_vmd_catalog", json!({ "sessionId": session_id, "assetPath": asset_path })).await {
+        let args = VisualsVmdCatalogArgs { session_id: session_id.to_owned(), asset_path: asset_path.to_owned() };
+        match self.env.visuals_vmd_catalog(args).await {
             Ok(text) => forward_json(text, FALLBACK),
             Err(error) => failure_text(&message_of(&error, FALLBACK)),
         }
@@ -283,30 +324,21 @@ impl Visuals<'_> {
     /// `extractVisualsFilesToDirectory`.
     pub(crate) async fn extract(&self, args: ExtractArgs) -> String {
         const FALLBACK: &str = "Failed to extract Visuals files";
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Answer {
-            success: bool,
-            written_count: Option<u64>,
-            skipped: Option<Box<RawValue>>,
-            error: Option<String>,
-        }
-        let result = async {
-            let text = self.env.call("visuals_extract", json!({
-                "sessionId": args.session_id,
-                "outputDirectory": args.output_directory,
-                "filePaths": args.file_paths,
-                "preserveFolders": args.preserve_folders.unwrap_or(true),
-                "preferredPackPath": args.preferred_pack_path,
-                "excludeCommonTextures": args.exclude_common_textures.unwrap_or(false),
-                "recursive": args.recursive.unwrap_or(false),
-            })).await?;
-            serde_json::from_str::<Answer>(&text).map_err(|e| CommandError::internal(e.to_string()))
-        }
-        .await;
+        let result = self
+            .env
+            .visuals_extract(VisualsExtractArgs {
+                session_id: args.session_id,
+                output_directory: args.output_directory,
+                file_paths: args.file_paths.filter(|value| !value.is_null()),
+                preserve_folders: Some(args.preserve_folders.unwrap_or(true)),
+                preferred_pack_path: args.preferred_pack_path,
+                exclude_common_textures: Some(args.exclude_common_textures.unwrap_or(false)),
+                recursive: Some(args.recursive.unwrap_or(false)),
+            })
+            .await;
         match result {
             Ok(answer) => {
-                let mut out = format!(r#"{{"success":{},"writtenCount":{},"skipped":{}"#, answer.success, answer.written_count.unwrap_or(0), answer.skipped.as_ref().map_or("[]", |raw| raw.get()));
+                let mut out = format!(r#"{{"success":{},"writtenCount":{},"skipped":{}"#, answer.success, answer.written_count, serde_json::to_string(&answer.skipped).unwrap_or_default());
                 if let Some(error) = answer.error.filter(|error| !error.is_empty()) {
                     out.push_str(&format!(r#","error":{}"#, serde_json::to_string(&error).unwrap_or_default()));
                 }
@@ -322,8 +354,13 @@ impl Visuals<'_> {
 
     /// `openInAssetEditor`: the backend's result unchanged.
     pub(crate) async fn open_in_asset_editor(&self, session_id: &str, pack_internal_path: &str, mode: &str, preferred_pack_path: Option<&str>) -> String {
-        let args = json!({ "sessionId": session_id, "packInternalPath": pack_internal_path, "mode": mode, "preferredPackPath": preferred_pack_path });
-        match self.env.call("asset_editor_open", args).await {
+        let args = AssetEditorOpenArgs {
+            session_id: session_id.to_owned(),
+            pack_internal_path: pack_internal_path.to_owned(),
+            mode: mode.to_owned(),
+            preferred_pack_path: preferred_pack_path.map(str::to_owned),
+        };
+        match self.env.asset_editor_open(args).await {
             Ok(text) => text,
             Err(error) => failure_text(&message_of(&error, "Failed to open the asset editor")),
         }

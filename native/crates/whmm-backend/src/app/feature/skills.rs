@@ -12,17 +12,91 @@ use std::pin::Pin;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use serde::Deserialize;
 use serde_json::{json, Value};
 use tokio::sync::{oneshot, OnceCell};
-use whmm_features::icons::IconLoad;
 
 use super::capture::{Feature, FeatureCapture, FeatureCaptureArgs, ModArg};
-use super::env::{monotonic_ms, AppEnv};
+use super::env::{monotonic_ms, AppEnv, RealEnv};
 use super::handles::{needs_degraded_rebuild, DegradedState, FeatureHandle, Stored};
+use super::inputs::{Fut, PreparedInputs};
 use crate::app::state::AppState;
 use crate::error::CommandError;
 use crate::events::WindowTarget;
+use crate::registry::json_text;
+use crate::skills::{
+    self as model, AncillaryAbilityTooltipsArgs, SkillsBuildArgs, SkillsBuildResult, SkillsEditorDataArgs, SkillsModArg,
+    SkillsQueryArgs, SkillsQueryResult, SkillsStageSetArgs, SkillsStageSetResult, SkillsTreeArgs,
+};
+
+/// The model commands the Skills members use. A `String` answer is the JSON the renderer parses, serialised here once.
+pub(crate) trait SkillsCommands: AppEnv {
+    fn skills_build(&self, args: SkillsBuildArgs) -> Fut<'_, Result<SkillsBuildResult, CommandError>>;
+    fn skills_query(&self, args: SkillsQueryArgs) -> Fut<'_, Result<SkillsQueryResult, CommandError>>;
+    fn skills_tree(&self, args: SkillsTreeArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn skills_editor_data(&self, args: SkillsEditorDataArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn ancillary_ability_tooltips(&self, args: AncillaryAbilityTooltipsArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn skills_stage_set(&self, args: SkillsStageSetArgs) -> Fut<'_, Result<SkillsStageSetResult, CommandError>>;
+}
+
+impl SkillsCommands for RealEnv {
+    fn skills_build(&self, args: SkillsBuildArgs) -> Fut<'_, Result<SkillsBuildResult, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| model::skills_build(ctx, args)))
+    }
+
+    fn skills_query(&self, args: SkillsQueryArgs) -> Fut<'_, Result<SkillsQueryResult, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| model::skills_query(ctx, args)))
+    }
+
+    fn skills_tree(&self, args: SkillsTreeArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&model::skills_tree(ctx, args).await?) }))
+    }
+
+    fn skills_editor_data(&self, args: SkillsEditorDataArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&model::skills_editor_data(ctx, args).await?) }))
+    }
+
+    fn ancillary_ability_tooltips(&self, args: AncillaryAbilityTooltipsArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&model::ancillary_ability_tooltips(ctx, args).await?) }))
+    }
+
+    fn skills_stage_set(&self, args: SkillsStageSetArgs) -> Fut<'_, Result<SkillsStageSetResult, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| model::skills_stage_set(ctx, args)))
+    }
+}
+
+/// The arguments of a build from the prepared inputs and the mods.
+fn build_args(inputs: PreparedInputs, mods: &[ModArg]) -> SkillsBuildArgs {
+    let PreparedInputs {
+        game,
+        language,
+        schema_path,
+        db_pack_path,
+        vanilla_table_pack_paths,
+        vanilla_db_cache_path,
+        vanilla_loc_cache_path,
+        vanilla_pack_index,
+        vanilla_pack_paths,
+        cache_path,
+        app_version,
+    } = inputs;
+    SkillsBuildArgs {
+        game,
+        language,
+        schema_path,
+        db_pack_path,
+        vanilla_table_pack_paths,
+        vanilla_db_cache_path,
+        vanilla_loc_cache_path,
+        vanilla_pack_index,
+        vanilla_pack_paths,
+        mods: mods
+            .iter()
+            .map(|m| SkillsModArg { path: m.path.clone(), load_order: m.load_order, last_changed_local: m.last_changed_local })
+            .collect(),
+        cache_path,
+        app_version,
+    }
+}
 
 #[derive(Debug, Clone)]
 pub(crate) struct SkillsHandle {
@@ -45,25 +119,6 @@ impl FeatureHandle for SkillsHandle {
     fn degraded_state_mut(&mut self) -> &mut DegradedState {
         &mut self.degraded
     }
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct BuildAnswer {
-    signature: String,
-    #[serde(default)]
-    default_subtype: Option<String>,
-    default_index: u32,
-    #[serde(default)]
-    icon_load_plan: Vec<IconLoad>,
-    degraded: bool,
-}
-
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PendingIcons {
-    #[serde(default)]
-    pending_icons: Vec<IconLoad>,
 }
 
 /// What the renderer picked and what waits for the windows.
@@ -133,7 +188,7 @@ fn model_gone(error: &CommandError) -> bool {
 
 pub(crate) struct Skills<'a> {
     pub state: &'a AppState,
-    pub env: &'a dyn AppEnv,
+    pub env: &'a dyn SkillsCommands,
 }
 
 impl Skills<'_> {
@@ -182,10 +237,14 @@ impl Skills<'_> {
 
     /// Icons a query found for the first time are read before its result reaches a window.
     async fn absorb_pending_icons(&self, handle: &SkillsHandle) -> Result<(), CommandError> {
-        let text = self.env.call("skills_query", json!({"signature": handle.signature, "kind": "pendingIcons"})).await?;
-        let answer: PendingIcons = serde_json::from_str(&text)
-            .map_err(|error| CommandError::internal(format!("skills_query answered something unexpected: {error}")))?;
-        match super::icon_reads::read_icon_loads(self.state, answer.pending_icons, &handle.game).await {
+        let args = SkillsQueryArgs {
+            signature: handle.signature.clone(),
+            kind: "pendingIcons".to_owned(),
+            subtype: None,
+            subtype_index: None,
+        };
+        let pending = self.env.skills_query(args).await?.pending_icons.unwrap_or_default();
+        match super::icon_reads::read_icon_loads(self.state, pending, &handle.game).await {
             Ok(Some(generation)) => handle.icon_generation.store(generation, Ordering::SeqCst),
             Ok(None) => {}
             Err(error) => log::warn!("Could not load pending skills icons: {error}"),
@@ -201,14 +260,14 @@ impl Skills<'_> {
         request_id: Option<&str>,
     ) -> Result<Option<String>, CommandError> {
         self.model_call(|handle| async move {
-            let mut args = json!({
-                "signature": handle.signature, "subtype": subtype, "subtypeIndex": subtype_index,
-                "iconGeneration": handle.icon_generation.load(Ordering::SeqCst),
-            });
-            if let Some(request_id) = request_id.filter(|id| !id.is_empty()) {
-                args["requestId"] = json!(request_id);
-            }
-            let text = self.env.call("skills_tree", args).await?;
+            let args = SkillsTreeArgs {
+                signature: handle.signature.clone(),
+                subtype: subtype.to_owned(),
+                subtype_index,
+                icon_generation: handle.icon_generation.load(Ordering::SeqCst),
+                request_id: request_id.filter(|id| !id.is_empty()).map(str::to_owned),
+            };
+            let text = self.env.skills_tree(args).await?;
             self.absorb_pending_icons(&handle).await?;
             Ok(text)
         })
@@ -217,15 +276,15 @@ impl Skills<'_> {
 
     async fn has_set(&self, subtype: &str, subtype_index: u32) -> Result<Option<bool>, CommandError> {
         self.model_call(|handle| async move {
-            let args = json!({
-                "signature": handle.signature, "kind": "setInfo", "subtype": subtype, "subtypeIndex": subtype_index,
-            });
+            let args = SkillsQueryArgs {
+                signature: handle.signature,
+                kind: "setInfo".to_owned(),
+                subtype: Some(subtype.to_owned()),
+                subtype_index: Some(subtype_index),
+            };
             // a failed question only means the selection is not usable
-            let found = self.env.call("skills_query", args).await.ok().and_then(|text| {
-                let answer: Value = serde_json::from_str(&text).ok()?;
-                Some(!answer.get("setKey")?.as_str()?.is_empty())
-            });
-            Ok(found.unwrap_or(false))
+            let found = self.env.skills_query(args).await.ok().and_then(|answer| answer.set_key);
+            Ok(found.is_some_and(|key| !key.is_empty()))
         })
         .await
     }
@@ -264,17 +323,7 @@ impl Skills<'_> {
     /// One build of the model for the capture: the model, its icons and the handle (not stored yet).
     async fn build(&self, key: String, capture: FeatureCapture) -> Result<SkillsHandle, CommandError> {
         let prepared = self.state.prepare_feature(self.env.ops(), &capture, false).await?;
-        let mods: Vec<Value> = capture
-            .sorted_mods
-            .iter()
-            .map(|m| json!({"path": m.path, "loadOrder": m.load_order, "lastChangedLocal": m.last_changed_local}))
-            .collect();
-        let mut args = serde_json::to_value(&prepared.inputs).unwrap_or(Value::Null);
-        let object = args.as_object_mut().ok_or_else(|| CommandError::internal("Invalid prepared Skills inputs"))?;
-        object.insert("mods".into(), Value::Array(mods));
-        let text = self.env.call("skills_build", args).await?;
-        let answer: BuildAnswer = serde_json::from_str(&text)
-            .map_err(|error| CommandError::internal(format!("skills_build answered something unexpected: {error}")))?;
+        let answer = self.env.skills_build(build_args(prepared.inputs, &capture.sorted_mods)).await?;
         let generation = match super::icon_reads::read_icon_loads(self.state, answer.icon_load_plan, &capture.game).await {
             Ok(generation) => generation.unwrap_or(0),
             Err(error) => {
@@ -458,10 +507,8 @@ impl Skills<'_> {
     pub(crate) async fn create_tree(&self, subtype: &str, mods: &[ModArg]) -> Result<(), CommandError> {
         let staged = self
             .model_call(|handle| async move {
-                let args = json!({"signature": handle.signature, "subtype": subtype});
-                let text = self.env.call("skills_stage_set", args).await?;
-                let answer: Value = serde_json::from_str(&text).map_err(|e| CommandError::internal(e.to_string()))?;
-                Ok(answer.get("subtypeIndex").and_then(Value::as_u64).unwrap_or(0) as u32)
+                let args = SkillsStageSetArgs { signature: handle.signature, subtype: subtype.to_owned(), set_key: None };
+                Ok(self.env.skills_stage_set(args).await?.subtype_index)
             })
             .await?;
         match staged {
@@ -473,10 +520,11 @@ impl Skills<'_> {
     /// `getSkillsEditorData`, as the JSON text the renderer parses.
     pub(crate) async fn editor_data(&self) -> Result<Option<String>, CommandError> {
         self.model_call(|handle| async move {
-            let args = json!({
-                "signature": handle.signature, "iconGeneration": handle.icon_generation.load(Ordering::SeqCst),
-            });
-            let text = self.env.call("skills_editor_data", args).await?;
+            let args = SkillsEditorDataArgs {
+                signature: handle.signature.clone(),
+                icon_generation: handle.icon_generation.load(Ordering::SeqCst),
+            };
+            let text = self.env.skills_editor_data(args).await?;
             self.absorb_pending_icons(&handle).await?;
             Ok(text)
         })
@@ -500,11 +548,12 @@ impl Skills<'_> {
             return Ok(None);
         }
         self.model_call(|handle| async move {
-            let args = json!({
-                "signature": handle.signature, "effectKeys": effect_keys,
-                "iconGeneration": handle.icon_generation.load(Ordering::SeqCst),
-            });
-            let text = self.env.call("ancillary_ability_tooltips", args).await?;
+            let args = AncillaryAbilityTooltipsArgs {
+                signature: handle.signature.clone(),
+                effect_keys: effect_keys.to_vec(),
+                icon_generation: handle.icon_generation.load(Ordering::SeqCst),
+            };
+            let text = self.env.ancillary_ability_tooltips(args).await?;
             self.absorb_pending_icons(&handle).await?;
             Ok(text)
         })

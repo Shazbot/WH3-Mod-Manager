@@ -10,17 +10,25 @@
 //!
 //! **Sessions.** A catalog opens the Rust helper session (cap 2, oldest evicted) under a new id and keeps the mods it was built
 //! for there, so details can rebuild a lost model; a session that is not there has expired.
-use serde::Deserialize;
-use serde_json::{json, value::RawValue, Value};
+use serde_json::{json, Value};
 use whmm_core::sha256::sha256_hex;
 
 use super::capture::{Feature, FeatureCapture, ModArg};
-use super::env::{error_of, failure_text, forward_json, monotonic_ms, with_fields, AppEnv};
+use super::env::{error_of, failure_text, forward_json, monotonic_ms, with_fields, AppEnv, RealEnv};
 use super::handles::{DegradedState, EnsureEnv, FeatureHandle, Stored};
+use super::inputs::{Fut, PreparedInputs};
 use crate::app::folders::node_join;
 use crate::app::state::AppState;
 use crate::error::CommandError;
-use crate::visuals_session::UnitViewerHelperSessionOpenArgs;
+use crate::registry::json_text;
+use crate::unit_viewer::{
+    self as model, UnitViewerBuildArgs, UnitViewerBuildResult, UnitViewerCatalogArgs, UnitViewerDetailsArgs, UnitViewerModArg,
+    UnitViewerSignatureArgs,
+};
+use crate::visuals_session::{
+    self as session, UnitViewerAssetsResolveArgs, UnitViewerAssetsResolveResult, UnitViewerBinClipsArgs,
+    UnitViewerHelperSessionOpenArgs, UnitViewerSkeletonAnimArgs, UnitViewerVmdCatalogArgs,
+};
 
 pub(crate) const EXPIRED: &str = "Unit Viewer session expired";
 const MODEL_MISSING: &str = "UNIT_VIEWER_MODEL_MISSING";
@@ -78,49 +86,103 @@ fn is_model_gone(error: &CommandError) -> bool {
     error.code == MODEL_MISSING || error.code == MODEL_STALE
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct BuildAnswer {
-    #[serde(default)]
-    signature: String,
-    #[serde(default)]
-    ready: bool,
-    #[serde(default)]
-    icon_generation: u32,
-    #[serde(default)]
-    degraded: bool,
+/// A unit's details: the unit as the JSON the renderer parses and the pack paths of its icons.
+pub(crate) struct UnitDetails {
+    pub unit: String,
+    pub icon_paths: Vec<String>,
+}
+
+/// The backend commands the Unit Viewer members use. A `String` answer is the JSON the renderer parses, serialised here once.
+pub(crate) trait UnitViewerCommands: AppEnv {
+    fn unit_viewer_build(&self, args: UnitViewerBuildArgs) -> Fut<'_, Result<UnitViewerBuildResult, CommandError>>;
+    fn unit_viewer_parts(&self, args: UnitViewerSignatureArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn unit_viewer_catalog(&self, args: UnitViewerCatalogArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn unit_viewer_details(&self, args: UnitViewerDetailsArgs) -> Fut<'_, Result<Option<UnitDetails>, CommandError>>;
+    fn unit_viewer_assets_resolve(
+        &self,
+        args: UnitViewerAssetsResolveArgs,
+    ) -> Fut<'_, Result<UnitViewerAssetsResolveResult, CommandError>>;
+    fn unit_viewer_vmd_catalog(&self, args: UnitViewerVmdCatalogArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn unit_viewer_bin_clips(&self, args: UnitViewerBinClipsArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn unit_viewer_skeleton_anim(&self, args: UnitViewerSkeletonAnimArgs) -> Fut<'_, Result<String, CommandError>>;
+}
+
+impl UnitViewerCommands for RealEnv {
+    fn unit_viewer_build(&self, args: UnitViewerBuildArgs) -> Fut<'_, Result<UnitViewerBuildResult, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| model::unit_viewer_build(ctx, args)))
+    }
+
+    fn unit_viewer_parts(&self, args: UnitViewerSignatureArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&model::unit_viewer_parts(ctx, args).await?) }))
+    }
+
+    fn unit_viewer_catalog(&self, args: UnitViewerCatalogArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&model::unit_viewer_catalog(ctx, args).await?) }))
+    }
+
+    fn unit_viewer_details(&self, args: UnitViewerDetailsArgs) -> Fut<'_, Result<Option<UnitDetails>, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move {
+            let Some(details) = model::unit_viewer_details(ctx, args).await? else { return Ok(None) };
+            Ok(Some(UnitDetails { unit: json_text(&details.unit)?, icon_paths: details.icon_paths }))
+        }))
+    }
+
+    fn unit_viewer_assets_resolve(
+        &self,
+        args: UnitViewerAssetsResolveArgs,
+    ) -> Fut<'_, Result<UnitViewerAssetsResolveResult, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| session::unit_viewer_assets_resolve(ctx, args)))
+    }
+
+    fn unit_viewer_vmd_catalog(&self, args: UnitViewerVmdCatalogArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&session::unit_viewer_vmd_catalog(ctx, args).await?) }))
+    }
+
+    fn unit_viewer_bin_clips(&self, args: UnitViewerBinClipsArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&session::unit_viewer_bin_clips(ctx, args).await?) }))
+    }
+
+    fn unit_viewer_skeleton_anim(&self, args: UnitViewerSkeletonAnimArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&session::unit_viewer_skeleton_anim(ctx, args).await?) }))
+    }
 }
 
 /// `buildUnitViewerBuildArgs`: the prepared inputs plus the mods in the reverse of the sorted order (the first sorted mod wins)
 /// and the finished model cache beside the core cache.
-fn build_args(inputs: &super::inputs::PreparedInputs, sorted_mods: &[ModArg], cache_only: bool) -> Value {
-    let mut args = serde_json::to_value(inputs).unwrap_or(Value::Null);
-    let mods: Vec<Value> = sorted_mods
-        .iter()
-        .rev()
-        .map(|m| {
-            let mut entry = serde_json::Map::new();
-            entry.insert("path".into(), json!(m.path));
-            if let Some(load_order) = m.load_order {
-                entry.insert("loadOrder".into(), json!(load_order));
-            }
-            if let Some(changed) = m.last_changed_local {
-                entry.insert("lastChangedLocal".into(), json!(changed));
-            }
-            Value::Object(entry)
-        })
-        .collect();
-    if let Some(object) = args.as_object_mut() {
-        object.insert("mods".into(), Value::Array(mods));
-        object.insert(
-            "modelCachePath".into(),
-            json!(node_join(&[&inputs.cache_path, "..", &format!("model-cache-{}.bin", inputs.game)])),
-        );
-        if cache_only {
-            object.insert("cacheOnly".into(), json!(true));
-        }
+fn build_args(inputs: PreparedInputs, sorted_mods: &[ModArg], cache_only: bool) -> UnitViewerBuildArgs {
+    let PreparedInputs {
+        game,
+        language,
+        schema_path,
+        db_pack_path,
+        vanilla_table_pack_paths,
+        vanilla_db_cache_path,
+        vanilla_loc_cache_path,
+        vanilla_pack_index,
+        vanilla_pack_paths,
+        cache_path,
+        app_version,
+    } = inputs;
+    UnitViewerBuildArgs {
+        model_cache_path: node_join(&[&cache_path, "..", &format!("model-cache-{game}.bin")]),
+        game,
+        language,
+        schema_path,
+        db_pack_path,
+        vanilla_table_pack_paths,
+        vanilla_db_cache_path,
+        vanilla_loc_cache_path,
+        vanilla_pack_index,
+        vanilla_pack_paths,
+        mods: sorted_mods
+            .iter()
+            .rev()
+            .map(|m| UnitViewerModArg { path: m.path.clone(), load_order: m.load_order, last_changed_local: m.last_changed_local })
+            .collect(),
+        cache_only: cache_only.then_some(true),
+        cache_path,
+        app_version,
     }
-    args
 }
 
 impl AppState {
@@ -158,7 +220,7 @@ pub(crate) fn asset_pack_paths(wh3_folder: &str, pack_names: &[String], sorted_m
 
 pub(crate) struct UnitViewer<'a> {
     pub state: &'a AppState,
-    pub env: &'a dyn AppEnv,
+    pub env: &'a dyn UnitViewerCommands,
 }
 
 impl UnitViewer<'_> {
@@ -197,12 +259,12 @@ impl UnitViewer<'_> {
     /// The build of a handle: the finished model on disk first (no index work), then the full build from the capture.
     async fn build_handle(&self, key: String, capture: FeatureCapture) -> Result<UnitViewerHandle, CommandError> {
         let quick = self.state.prepare_feature(self.env.ops(), &capture, true).await?;
-        let mut answer = self.run_build(&quick.inputs, &capture, true).await?;
+        let mut answer = self.run_build(quick.inputs, &capture, true).await?;
         let mut confirmation = None;
         if !answer.ready {
             let full = self.state.prepare_feature(self.env.ops(), &capture, false).await?;
             confirmation = full.confirmation;
-            answer = self.run_build(&full.inputs, &capture, false).await?;
+            answer = self.run_build(full.inputs, &capture, false).await?;
         }
         Ok(UnitViewerHandle {
             key,
@@ -212,9 +274,8 @@ impl UnitViewer<'_> {
         })
     }
 
-    async fn run_build(&self, inputs: &super::inputs::PreparedInputs, capture: &FeatureCapture, cache_only: bool) -> Result<BuildAnswer, CommandError> {
-        let text = self.env.call("unit_viewer_build", build_args(inputs, &capture.sorted_mods, cache_only)).await?;
-        serde_json::from_str(&text).map_err(|e| CommandError::internal(format!("unit_viewer_build answered something unexpected: {e}")))
+    async fn run_build(&self, inputs: PreparedInputs, capture: &FeatureCapture, cache_only: bool) -> Result<UnitViewerBuildResult, CommandError> {
+        self.env.unit_viewer_build(build_args(inputs, &capture.sorted_mods, cache_only)).await
     }
 
     /// Runs a call against the model for `mods`; a model the backend lost is rebuilt once and the call repeated.
@@ -236,7 +297,7 @@ impl UnitViewer<'_> {
     /// `getVisualsUnitParts`.
     pub(crate) async fn parts(&self, mods: Vec<ModArg>) -> String {
         let result = self
-            .run_call(&mods, |handle| self.env.call("unit_viewer_parts", json!({ "signature": handle.signature })))
+            .run_call(&mods, |handle| self.env.unit_viewer_parts(UnitViewerSignatureArgs { signature: handle.signature }))
             .await;
         match result {
             Ok(text) => with_fields(r#"{"success":true"#, &text),
@@ -258,7 +319,7 @@ impl UnitViewer<'_> {
     async fn catalog_inner(&self, mods: &[ModArg]) -> Result<String, CommandError> {
         let text = self
             .run_call(mods, |handle| {
-                self.env.call("unit_viewer_catalog", json!({ "signature": handle.signature, "iconGeneration": handle.icon_generation }))
+                self.env.unit_viewer_catalog(UnitViewerCatalogArgs { signature: handle.signature, icon_generation: handle.icon_generation })
             })
             .await?;
         let session_id = whmm_native_patches::helper::host::random_uuid();
@@ -292,19 +353,12 @@ impl UnitViewer<'_> {
 
     async fn details_inner(&self, session_id: &str, unit_key: &str) -> Result<String, CommandError> {
         let Some(mods) = self.env.uv_session_mods(session_id) else { return Ok(failure_text(EXPIRED)) };
-        let text = self
-            .run_call(&mods, |handle| self.env.call("unit_viewer_details", json!({ "signature": handle.signature, "unitKey": unit_key })))
+        let details = self
+            .run_call(&mods, |handle| {
+                self.env.unit_viewer_details(UnitViewerDetailsArgs { signature: handle.signature, unit_key: unit_key.to_owned() })
+            })
             .await?;
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Details {
-            unit: Box<RawValue>,
-            icon_paths: Vec<String>,
-        }
-        if text.trim() == "null" {
-            return Ok(failure_text(&format!("Unit {unit_key} was not found")));
-        }
-        let details: Details = serde_json::from_str(&text).map_err(|e| CommandError::internal(format!("unit_viewer_details answered something unexpected: {e}")))?;
+        let Some(details) = details else { return Ok(failure_text(&format!("Unit {unit_key} was not found"))) };
         // Warmed in one pass over the packs rather than one request per icon, then handed over as URLs the protocol serves
         // straight from that session cache.
         let (resolved, expired) = self.resolve_assets(session_id, &details.icon_paths, false).await?;
@@ -322,18 +376,13 @@ impl UnitViewer<'_> {
             icons.push_str(&serde_json::to_string(&whmm_features::asset_url::unit_asset_url_with(&base, session_id, path)).unwrap_or_default());
         }
         icons.push('}');
-        Ok(format!(r#"{{"success":true,"unit":{},"icons":{icons}}}"#, details.unit.get()))
+        Ok(format!(r#"{{"success":true,"unit":{},"icons":{icons}}}"#, details.unit))
     }
 
     /// `resolveUnitViewerAssetsNative`: the spellings that resolve, and whether the session has expired.
     async fn resolve_assets(&self, session_id: &str, paths: &[String], warm: bool) -> Result<(Vec<String>, bool), CommandError> {
-        #[derive(Deserialize)]
-        struct Resolved {
-            resolved: Vec<String>,
-            expired: bool,
-        }
-        let text = self.env.call("unit_viewer_assets_resolve", json!({ "sessionId": session_id, "paths": paths, "warm": warm })).await?;
-        let answer: Resolved = serde_json::from_str(&text).map_err(|e| CommandError::internal(format!("unit_viewer_assets_resolve answered something unexpected: {e}")))?;
+        let args = UnitViewerAssetsResolveArgs { session_id: session_id.to_owned(), paths: paths.to_vec(), warm };
+        let answer = self.env.unit_viewer_assets_resolve(args).await?;
         Ok((answer.resolved, answer.expired))
     }
 
@@ -362,7 +411,8 @@ impl UnitViewer<'_> {
     /// `getUnitViewerVariantMeshCatalog`.
     pub(crate) async fn vmd_catalog(&self, session_id: &str, asset_path: &str) -> String {
         const FALLBACK: &str = "Failed to resolve unit appearances";
-        match self.env.call("unit_viewer_vmd_catalog", json!({ "sessionId": session_id, "assetPath": asset_path })).await {
+        let args = UnitViewerVmdCatalogArgs { session_id: session_id.to_owned(), asset_path: Some(asset_path.to_owned()) };
+        match self.env.unit_viewer_vmd_catalog(args).await {
             Ok(text) => forward_json(text, FALLBACK),
             Err(error) => failure_text(&message_of(&error, FALLBACK)),
         }
@@ -371,7 +421,8 @@ impl UnitViewer<'_> {
     /// `getUnitViewerAnimationBinClips`: the backend's answer, with the handler's fallback text for an empty error.
     pub(crate) async fn bin_clips(&self, session_id: &str, table_name: &str, profile: Value) -> String {
         const FALLBACK: &str = "Failed to read animation table";
-        match self.env.call("unit_viewer_bin_clips", json!({ "sessionId": session_id, "tableName": table_name, "profile": profile })).await {
+        let args = UnitViewerBinClipsArgs { session_id: session_id.to_owned(), table_name: Some(table_name.to_owned()), profile: Some(profile) };
+        match self.env.unit_viewer_bin_clips(args).await {
             Ok(text) => settle(text, FALLBACK),
             Err(error) => failure_text(&message_of(&error, FALLBACK)),
         }
@@ -380,7 +431,8 @@ impl UnitViewer<'_> {
     /// `getUnitViewerSkeletonAnim`.
     pub(crate) async fn skeleton_anim(&self, session_id: &str, asset_path: &str) -> String {
         const FALLBACK: &str = "Failed to read animation skeleton";
-        match self.env.call("unit_viewer_skeleton_anim", json!({ "sessionId": session_id, "assetPath": asset_path })).await {
+        let args = UnitViewerSkeletonAnimArgs { session_id: session_id.to_owned(), asset_path: Some(asset_path.to_owned()) };
+        match self.env.unit_viewer_skeleton_anim(args).await {
             Ok(text) => settle(text, FALLBACK),
             Err(error) => failure_text(&message_of(&error, FALLBACK)),
         }

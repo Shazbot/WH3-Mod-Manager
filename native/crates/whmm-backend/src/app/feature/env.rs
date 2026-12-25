@@ -1,31 +1,19 @@
-//! What the Unit Viewer and Visuals methods use from outside the feature layer, behind one trait so the cargo tests can
-//! replace the backend commands and the helper session store: the cache and index [`Ops`], the backend commands by name
-//! (`unit_viewer_build`, `visuals_search`, ...) and the Unit Viewer sessions.
+//! What the feature members use from outside the feature layer, behind traits so the cargo tests can replace the backend
+//! commands and the helper session store: [`AppEnv`] (the cache and index [`Ops`], the Unit Viewer sessions) and, in each
+//! feature module, a trait over it with the typed backend commands of that feature.
 use std::time::Instant;
 use std::sync::OnceLock;
 
 use serde_json::Value;
 
 use super::capture::ModArg;
-use super::inputs::{Fut, Ops, RealOps};
+use super::inputs::{Ops, RealOps};
 use crate::backend::Backend;
 use crate::error::CommandError;
 use crate::visuals_session::{open_helper_session, UnitViewerHelperSessionOpenArgs};
 
 pub(crate) trait AppEnv: Send + Sync {
     fn ops(&self) -> &dyn Ops;
-    /// Runs the backend command `name` with the arguments and returns its result JSON.
-    fn call(&self, name: &'static str, args: Value) -> Fut<'_, Result<String, CommandError>>;
-    /// `call` with fields spliced into the argument object as JSON text: `serde_json::Value` objects are sorted, and the pending
-    /// rows keep their table order (it decides the order of the row issues).
-    fn call_raw(&self, name: &'static str, mut args: Value, raw: Vec<(&'static str, String)>) -> Fut<'_, Result<String, CommandError>> {
-        if let Some(object) = args.as_object_mut() {
-            for (key, text) in raw {
-                object.insert(key.to_owned(), serde_json::from_str(&text).unwrap_or(Value::Null));
-            }
-        }
-        self.call(name, args)
-    }
 
     /// Opens the Unit Viewer helper session of a catalog (the oldest of more than two is evicted).
     fn open_uv_session(&self, open: UnitViewerHelperSessionOpenArgs, mods: Vec<ModArg>) -> Result<(), CommandError>;
@@ -50,14 +38,6 @@ impl AppEnv for RealEnv {
         &self.ops
     }
 
-    fn call(&self, name: &'static str, args: Value) -> Fut<'_, Result<String, CommandError>> {
-        Box::pin(async move { self.backend.call(name, &args.to_string(), None).await })
-    }
-
-    fn call_raw(&self, name: &'static str, args: Value, raw: Vec<(&'static str, String)>) -> Fut<'_, Result<String, CommandError>> {
-        Box::pin(async move { self.backend.call(name, &splice_raw_fields(&args, &raw), None).await })
-    }
-
     fn open_uv_session(&self, open: UnitViewerHelperSessionOpenArgs, mods: Vec<ModArg>) -> Result<(), CommandError> {
         open_helper_session(&self.backend.shared.uv_helper_sessions, open, mods)
     }
@@ -65,26 +45,6 @@ impl AppEnv for RealEnv {
     fn uv_session_mods(&self, session_id: &str) -> Option<Vec<ModArg>> {
         self.backend.shared.uv_helper_sessions.get(session_id).map(|session| session.enabled_mods.clone())
     }
-}
-
-/// The argument object as JSON text with `raw` (key, JSON text) fields appended in order.
-pub(crate) fn splice_raw_fields(args: &Value, raw: &[(&str, String)]) -> String {
-    let mut text = args.to_string();
-    if raw.is_empty() {
-        return text;
-    }
-    let empty = text == "{}";
-    text.pop();
-    for (index, (key, json)) in raw.iter().enumerate() {
-        if index > 0 || !empty {
-            text.push(',');
-        }
-        text.push_str(&Value::String((*key).to_owned()).to_string());
-        text.push(':');
-        text.push_str(json);
-    }
-    text.push('}');
-    text
 }
 
 /// Monotonic milliseconds (`performance.now()`): what the degraded handles measure their retry delay in.

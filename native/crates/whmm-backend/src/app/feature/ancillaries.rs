@@ -1,12 +1,15 @@
 //! App-owned Ancillaries handle orchestration (T3d). The table/model engine remains in `ancillaries.rs`.
 use super::capture::{Feature, FeatureCapture, FeatureCaptureArgs, ModArg};
-use super::env::{monotonic_ms, AppEnv};
+use super::buildings::TableSchemaCommands;
+use super::env::{monotonic_ms, RealEnv};
 use super::handles::{DegradedState, FeatureHandle, Stored};
-use super::inputs::PreparedInputs;
+use super::inputs::{Fut, PreparedInputs};
+use crate::ancillaries::{
+    self as model, AncillariesBuildArgs, AncillariesBuildResult, AncillariesCatalogArgs, AncillariesDetailArgs, AncillariesModArg,
+};
 use crate::app::state::AppState;
 use crate::error::CommandError;
-use serde::Deserialize;
-use serde_json::{json, Value};
+use crate::registry::json_text;
 use whmm_core::json::Json;
 use whmm_features::ancillaries::pending::AncillariesPendingRows;
 
@@ -28,37 +31,92 @@ impl FeatureHandle for AncillariesHandle {
         &mut self.degraded
     }
 }
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct BuildAnswer {
-    ready: bool,
-    signature: String,
-    icon_generation: u32,
-    degraded: bool,
+/// The commands the Ancillaries members use. A `String` answer is the JSON the renderer parses, serialised here once.
+pub(crate) trait AncillariesCommands: TableSchemaCommands {
+    fn ancillaries_build(&self, args: AncillariesBuildArgs) -> Fut<'_, Result<AncillariesBuildResult, CommandError>>;
+    fn ancillaries_catalog(&self, args: AncillariesCatalogArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn ancillaries_detail(&self, args: AncillariesDetailArgs) -> Fut<'_, Result<String, CommandError>>;
+    /// The one thing needed from the Skills members: [`Skills::ancillary_tooltips`](super::skills::Skills).
+    fn ability_tooltips<'a>(
+        &'a self,
+        state: &'a AppState,
+        mods: &'a [ModArg],
+        effect_keys: &'a [String],
+    ) -> Fut<'a, Result<Option<String>, CommandError>>;
 }
-/// The pending rows as JSON text in the renderer's table order (a `Value` would sort the tables).
-fn raw_pending(pending: &Option<AncillariesPendingRows>) -> Result<Vec<(&'static str, String)>, CommandError> {
-    Ok(match pending {
-        Some(rows) => vec![(
-            "pendingRows",
-            serde_json::to_string(rows).map_err(|e| CommandError::invalid_args(e.to_string()))?,
-        )],
-        None => Vec::new(),
-    })
+
+impl AncillariesCommands for RealEnv {
+    fn ancillaries_build(&self, args: AncillariesBuildArgs) -> Fut<'_, Result<AncillariesBuildResult, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| model::ancillaries_build(ctx, args)))
+    }
+
+    fn ancillaries_catalog(&self, args: AncillariesCatalogArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&model::ancillaries_catalog(ctx, args).await?) }))
+    }
+
+    fn ancillaries_detail(&self, args: AncillariesDetailArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&model::ancillaries_detail(ctx, args).await?) }))
+    }
+
+    fn ability_tooltips<'a>(
+        &'a self,
+        state: &'a AppState,
+        mods: &'a [ModArg],
+        effect_keys: &'a [String],
+    ) -> Fut<'a, Result<Option<String>, CommandError>> {
+        Box::pin(async move { super::skills::Skills { state, env: self }.ancillary_tooltips(mods, effect_keys).await })
+    }
+}
+
+/// The arguments of a build from the prepared inputs and the mods (the reverse of the sorted order).
+fn build_args(inputs: PreparedInputs, sorted_mods: &[ModArg], model_cache_path: String, cache_only: bool) -> AncillariesBuildArgs {
+    let PreparedInputs {
+        game,
+        language,
+        schema_path,
+        db_pack_path,
+        vanilla_table_pack_paths,
+        vanilla_db_cache_path,
+        vanilla_loc_cache_path,
+        vanilla_pack_index,
+        vanilla_pack_paths,
+        cache_path,
+        app_version,
+    } = inputs;
+    AncillariesBuildArgs {
+        game,
+        language,
+        schema_path,
+        db_pack_path,
+        vanilla_table_pack_paths,
+        vanilla_db_cache_path,
+        vanilla_loc_cache_path,
+        vanilla_pack_index,
+        vanilla_pack_paths,
+        mods: sorted_mods
+            .iter()
+            .rev()
+            .map(|m| AncillariesModArg { path: m.path.clone(), load_order: m.load_order, last_changed_local: m.last_changed_local })
+            .collect(),
+        model_cache_path,
+        cache_only: cache_only.then_some(true),
+        cache_path,
+        app_version,
+    }
 }
 pub(crate) struct Ancillaries<'a> {
     pub state: &'a AppState,
-    pub env: &'a dyn AppEnv,
+    pub env: &'a dyn AncillariesCommands,
 }
 impl Ancillaries<'_> {
     async fn build(&self, key: String, c: FeatureCapture) -> Result<AncillariesHandle, CommandError> {
         let quick = self.state.prepare_feature(self.env.ops(), &c, true).await?;
-        let mut answer = self.run_build(&quick.inputs, &c, true).await?;
+        let mut answer = self.run_build(quick.inputs, &c, true).await?;
         let mut confirmation = None;
         if !answer.ready {
             let full = self.state.prepare_feature(self.env.ops(), &c, false).await?;
             confirmation = full.confirmation;
-            answer = self.run_build(&full.inputs, &c, false).await?;
+            answer = self.run_build(full.inputs, &c, false).await?;
         }
         Ok(AncillariesHandle {
             key,
@@ -69,36 +127,14 @@ impl Ancillaries<'_> {
     }
     async fn run_build(
         &self,
-        inputs: &PreparedInputs,
+        inputs: PreparedInputs,
         c: &FeatureCapture,
         cache_only: bool,
-    ) -> Result<BuildAnswer, CommandError> {
-        let mut a = serde_json::to_value(inputs).unwrap_or(Value::Null);
-        let mods = c
-            .sorted_mods
-            .iter()
-            .rev()
-            .map(|m| json!({"path":m.path,"loadOrder":m.load_order,"lastChangedLocal":m.last_changed_local}))
-            .collect::<Vec<_>>();
+    ) -> Result<AncillariesBuildResult, CommandError> {
         let u = self.state.facts().map(|f| f.user_data_dir).unwrap_or_default();
-        let obj = a
-            .as_object_mut()
-            .ok_or_else(|| CommandError::internal("Invalid prepared Ancillaries inputs"))?;
-        obj.insert("mods".into(), Value::Array(mods));
-        obj.insert(
-            "modelCachePath".into(),
-            json!(crate::app::folders::node_join(&[
-                &u,
-                "ancillaries",
-                &format!("model-cache-{}.bin", c.game)
-            ])),
-        );
-        if cache_only {
-            obj.insert("cacheOnly".into(), json!(true));
-        }
-        let text = self.env.call("ancillaries_build", a).await?;
-        serde_json::from_str(&text)
-            .map_err(|e| CommandError::internal(format!("ancillaries_build answered something unexpected: {e}")))
+        let model_cache_path =
+            crate::app::folders::node_join(&[&u, "ancillaries", &format!("model-cache-{}.bin", c.game)]);
+        self.env.ancillaries_build(build_args(inputs, &c.sorted_mods, model_cache_path, cache_only)).await
     }
     fn capture(&self, mods: &[ModArg]) -> Result<FeatureCapture, CommandError> {
         let c = self
@@ -125,24 +161,20 @@ impl Ancillaries<'_> {
             Ok(c) => c,
             Err(e) => return super::env::failure_text(&e.message),
         };
-        let raw = match raw_pending(&pending) {
-            Ok(r) => r,
-            Err(e) => return super::env::failure_text(&e.message),
-        };
         let result = async {
             let h = self.ensure_capture(captured.clone()).await?;
-            let args = json!({"signature":h.handle.signature,"iconGeneration":h.handle.icon_generation});
-            match self.env.call_raw("ancillaries_catalog", args, raw.clone()).await {
+            let query = |handle: &AncillariesHandle| {
+                self.env.ancillaries_catalog(AncillariesCatalogArgs {
+                    signature: handle.signature.clone(),
+                    icon_generation: handle.icon_generation,
+                    pending_rows: pending.clone(),
+                })
+            };
+            match query(&h.handle).await {
                 Err(e) if e.code == "ANCILLARIES_MODEL_MISSING" || e.code == "ANCILLARIES_MODEL_STALE" => {
                     self.state.feature.ancillaries.drop_if(h.serial);
                     let next = self.ensure_capture(captured.clone()).await?;
-                    self.env
-                        .call_raw(
-                            "ancillaries_catalog",
-                            json!({"signature":next.handle.signature,"iconGeneration":next.handle.icon_generation}),
-                            raw.clone(),
-                        )
-                        .await
+                    query(&next.handle).await
                 }
                 other => other,
             }
@@ -153,12 +185,12 @@ impl Ancillaries<'_> {
             Err(e) => return super::env::failure_text(&e.message),
         };
         // The same capture as the query: one call describes one game state.
-        let buildings = super::buildings::Buildings { state: self.state, env: self.env };
-        let schemas = match buildings.table_schemas(&captured, super::tables::ANCILLARIES_TABLE_NAMES).await {
+        let tables = super::tables::ANCILLARIES_TABLE_NAMES;
+        let schemas = match super::buildings::table_schemas(self.env, &captured, tables).await {
             Ok(schemas) => schemas,
             Err(e) => return super::env::failure_text(&e.message),
         };
-        super::shared::catalog_text(self.state, &captured, schemas.as_str().unwrap_or("{}"), &text)
+        super::shared::catalog_text(self.state, &captured, &schemas, &text)
     }
     /// The detail with `abilityTooltips` added from the skills model, when its effects grant abilities. A failure there
     /// answers the detail without them.
@@ -169,8 +201,7 @@ impl Ancillaries<'_> {
         let Some(Json::Arr(effects)) = detail.get("effects") else { return text };
         let effect_keys: Vec<String> =
             effects.iter().filter_map(|effect| effect.get("effectKey")?.as_str().map(str::to_owned)).collect();
-        let skills = super::skills::Skills { state: self.state, env: self.env };
-        match skills.ancillary_tooltips(mods, &effect_keys).await {
+        match self.env.ability_tooltips(self.state, mods, &effect_keys).await {
             Ok(Some(tooltips)) => match Json::parse(&tooltips) {
                 Ok(tooltips) if tooltips != Json::Null => {
                     let mut detail = detail;
@@ -197,16 +228,13 @@ impl Ancillaries<'_> {
             Ok(h) => h,
             Err(e) => return super::env::failure_text(&e.message),
         };
-        let raw = match raw_pending(&pending) {
-            Ok(r) => r,
-            Err(e) => return super::env::failure_text(&e.message),
-        };
         let call = |signature: &str, generation: u32| {
-            self.env.call_raw(
-                "ancillaries_detail",
-                json!({"signature":signature,"iconGeneration":generation,"key":key}),
-                raw.clone(),
-            )
+            self.env.ancillaries_detail(AncillariesDetailArgs {
+                signature: signature.to_owned(),
+                icon_generation: generation,
+                key: key.to_owned(),
+                pending_rows: pending.clone(),
+            })
         };
         let result = call(&stored.handle.signature, stored.handle.icon_generation).await;
         let result = match result {

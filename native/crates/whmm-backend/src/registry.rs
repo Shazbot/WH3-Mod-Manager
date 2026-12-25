@@ -23,6 +23,11 @@ pub(crate) enum Invoke {
     Buffers(Arc<dyn Fn(CommandContext, String, Vec<Vec<u8>>) -> BufferFuture + Send + Sync>),
 }
 
+/// A command's result as the JSON text its callers get.
+pub(crate) fn json_text(result: &impl Serialize) -> Result<String, CommandError> {
+    serde_json::to_string(result).map_err(|e| CommandError::internal(format!("result failed to serialise: {e}")))
+}
+
 /// Type description of one command: its wire name and the arg / result datatypes (before serde mapping).
 pub struct CommandSignature {
     pub name: &'static str,
@@ -53,7 +58,7 @@ impl Command {
                 Box::pin(async move {
                     let args: A = serde_json::from_str(&args_json).map_err(|e| CommandError::invalid_args(e.to_string()))?;
                     let result = f(ctx, args).await?;
-                    serde_json::to_string(&result).map_err(|e| CommandError::internal(format!("result failed to serialise: {e}")))
+                    json_text(&result)
                 })
             })),
             describe: |types| (types.define::<A>(), types.define::<R>()),
@@ -75,9 +80,7 @@ impl Command {
                 Box::pin(async move {
                     let args: A = serde_json::from_str(&args_json).map_err(|e| CommandError::invalid_args(e.to_string()))?;
                     let (result, returned) = f(ctx, args, buffers).await?;
-                    let json = serde_json::to_string(&result)
-                        .map_err(|e| CommandError::internal(format!("result failed to serialise: {e}")))?;
-                    Ok((json, returned))
+                    Ok((json_text(&result)?, returned))
                 })
             })),
             describe: |types| (types.define::<A>(), types.define::<R>()),
