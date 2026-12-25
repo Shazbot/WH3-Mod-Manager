@@ -90,6 +90,27 @@ impl BackendEvent for GlobalSearchResultsEvent {
     const NAME: &'static str = "global_search_results";
 }
 
+/// `setGlobalSearchProgress` of a desktop window.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WindowProgress<'a> {
+    #[serde(flatten)]
+    progress: &'a SearchProgress,
+    search_id: &'a str,
+}
+
+/// `setGlobalSearchResults` of a desktop window.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct WindowResults<'a> {
+    search_id: &'a str,
+    results: &'a [SearchResult],
+}
+
+fn window_payload(payload: &impl Serialize) -> String {
+    serde_json::to_string(payload).expect("serialize search event")
+}
+
 struct Sink {
     ctx: CommandContext,
     search_id: String,
@@ -99,9 +120,8 @@ struct Sink {
 impl whmm_search::Report for Sink {
     fn progress(&self, progress: &SearchProgress) {
         if let Some(window) = self.window {
-            let mut payload = serde_json::to_value(progress).expect("serialize search progress");
-            payload["searchId"] = self.search_id.clone().into();
-            self.ctx.backend().shared.sink.emit_window(window, "setGlobalSearchProgress", payload.to_string());
+            let payload = window_payload(&WindowProgress { progress, search_id: &self.search_id });
+            self.ctx.backend().shared.sink.emit_window(window, "setGlobalSearchProgress", payload);
             return;
         }
         self.ctx.emit(&GlobalSearchProgressEvent {
@@ -116,8 +136,8 @@ impl whmm_search::Report for Sink {
             if self.ctx.is_cancelled() {
                 return;
             }
-            let payload = serde_json::json!({"searchId": self.search_id, "results": batch});
-            self.ctx.backend().shared.sink.emit_window(window, "setGlobalSearchResults", payload.to_string());
+            let payload = window_payload(&WindowResults { search_id: &self.search_id, results: batch });
+            self.ctx.backend().shared.sink.emit_window(window, "setGlobalSearchResults", payload);
             return;
         }
         self.ctx.emit(&GlobalSearchResultsEvent {
@@ -193,3 +213,40 @@ pub fn commands() -> Vec<Command> {
     collect_commands![global_search]
 }
 
+#[cfg(test)]
+mod tests {
+    use serde_json::{json, Value};
+    use whmm_search::{LocResult, MatchedIn, Stage};
+
+    use super::*;
+
+    #[test]
+    fn window_events_carry_the_same_json_fields_as_the_value_they_replace() {
+        let progress = SearchProgress {
+            stage: Stage::Pack,
+            targets_done: 1,
+            targets_total: 2,
+            files_scanned: 3,
+            current_label: None,
+            result_count: 4,
+            elapsed_ms: 1.5,
+        };
+        let mut expected = serde_json::to_value(&progress).unwrap();
+        expected["searchId"] = "s1".into();
+        let sent = window_payload(&WindowProgress { progress: &progress, search_id: "s1" });
+        assert_eq!(serde_json::from_str::<Value>(&sent).unwrap(), expected);
+
+        let batch = [SearchResult::Loc(LocResult {
+            pack_path: "a.pack".into(),
+            pack_label: "a".into(),
+            file_path: "text\\a.loc".into(),
+            key: "k\"\u{1f600}".into(),
+            value: "line\nbreak".into(),
+            matched_in: MatchedIn::Value,
+            match_start: 0,
+            match_end: 4,
+        })];
+        let sent = window_payload(&WindowResults { search_id: "s1", results: &batch });
+        assert_eq!(serde_json::from_str::<Value>(&sent).unwrap(), json!({"searchId": "s1", "results": batch}));
+    }
+}

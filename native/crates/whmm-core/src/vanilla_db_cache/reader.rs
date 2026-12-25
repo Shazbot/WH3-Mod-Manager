@@ -782,6 +782,37 @@ impl VanillaDbCache {
         Ok(values)
     }
 
+    /// A string column and its presence column, checked as a row of `table` needs them.
+    #[allow(clippy::type_complexity)]
+    fn checked_strings(&self, table: &TableMeta, column: &ColumnMeta) -> Result<(Vec<String>, Option<Arc<Vec<f64>>>), ReadError> {
+        let (name, row_count) = (&column.name, table.row_count as usize);
+        let strings = self.strings_for(table, column)?;
+        if strings.len() != row_count {
+            return Err(invalid(format!("String column {name} has {} rows; expected {row_count}", strings.len())));
+        }
+        let presence = self.presence_for(table, column)?;
+        let optional = column.field_type == "OptionalStringU8";
+        if optional && presence.is_none() {
+            return Err(invalid(format!("Optional string column {name} has no presence column")));
+        }
+        if let Some(presence) = &presence {
+            if presence.len() != row_count {
+                return Err(invalid(format!("Presence column {name} has {} rows; expected {row_count}", presence.len())));
+            }
+        }
+        if optional {
+            for &value in presence.as_ref().expect("checked").iter() {
+                if value != 0.0 && value != 1.0 {
+                    return Err(invalid(format!(
+                        "Invalid OptionalStringU8 presence byte {} in column {name}",
+                        js_number(value)
+                    )));
+                }
+            }
+        }
+        Ok((strings, presence))
+    }
+
     fn find<'a>(&'a self, packed_file_path: &str, column_name: &str) -> Option<(&'a TableMeta, &'a ColumnMeta)> {
         let table = self.table_meta(packed_file_path)?;
         let column = table.columns.iter().find(|c| c.name == column_name)?;
@@ -792,6 +823,23 @@ impl VanillaDbCache {
     pub fn column_strings(&self, packed_file_path: &str, column_name: &str) -> Result<Option<Vec<String>>, ReadError> {
         match self.find(packed_file_path, column_name) {
             Some((table, column)) if is_string_type(&column.field_type) => self.strings_for(table, column).map(Some),
+            _ => Ok(None),
+        }
+    }
+
+    /// One `OptionalStringU8` column: its texts and presence bytes (0 or 1), checked as `typed_table` checks them.
+    /// `None` for an unknown table or column or a column of another type.
+    #[allow(clippy::type_complexity)]
+    pub fn column_optional_strings(
+        &self,
+        packed_file_path: &str,
+        column_name: &str,
+    ) -> Result<Option<(Vec<String>, Arc<Vec<f64>>)>, ReadError> {
+        match self.find(packed_file_path, column_name) {
+            Some((table, column)) if column.field_type == "OptionalStringU8" => {
+                let (strings, presence) = self.checked_strings(table, column)?;
+                Ok(presence.map(|presence| (strings, presence)))
+            }
             _ => Ok(None),
         }
     }
@@ -843,31 +891,8 @@ impl VanillaDbCache {
                 }
                 pending.push(Pending::I64(values));
             } else if is_string_type(&column.field_type) {
-                let strings = self.strings_for(table, column)?;
-                if strings.len() != row_count {
-                    return Err(invalid(format!("String column {name} has {} rows; expected {row_count}", strings.len())));
-                }
-                let presence = self.presence_for(table, column)?;
-                let optional = column.field_type == "OptionalStringU8";
-                if optional && presence.is_none() {
-                    return Err(invalid(format!("Optional string column {name} has no presence column")));
-                }
-                if let Some(presence) = &presence {
-                    if presence.len() != row_count {
-                        return Err(invalid(format!("Presence column {name} has {} rows; expected {row_count}", presence.len())));
-                    }
-                }
-                if optional {
-                    for &value in presence.as_ref().expect("checked").iter() {
-                        if value != 0.0 && value != 1.0 {
-                            return Err(invalid(format!(
-                                "Invalid OptionalStringU8 presence byte {} in column {name}",
-                                js_number(value)
-                            )));
-                        }
-                    }
-                }
-                pending.push(Pending::Strings(strings, presence, optional));
+                let (strings, presence) = self.checked_strings(table, column)?;
+                pending.push(Pending::Strings(strings, presence, column.field_type == "OptionalStringU8"));
             } else {
                 let numbers = self.numbers_for(table, column)?;
                 if numbers.len() != row_count {

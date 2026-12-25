@@ -14,7 +14,7 @@ use whmm_core::js::{cmp_utf16, to_fixed};
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES};
 use whmm_core::physical_path::same_physical_path;
 use whmm_core::table_problem::{self, TableProblem};
-use whmm_core::vanilla_db_cache::reader::{ReadError, TypedColumn, VanillaDbCache};
+use whmm_core::vanilla_db_cache::reader::{ReadError, VanillaDbCache};
 use whmm_core::vanilla_db_cache::resolve_parsed_db_version;
 
 /// A pack with its entries in UTF-16 name order.
@@ -141,22 +141,12 @@ fn wants<'a>(spec_list: &'a [TableSpec], file_name: &str) -> Option<&'a TableSpe
     spec_list.iter().find(|spec| spec.name == table)
 }
 
-/// The text of the typed column the way `formatVanillaDbTypedValue` formats it.
-fn typed_column_text(column: &TypedColumn, field_type: &FieldType) -> Vec<String> {
-    match column {
-        TypedColumn::I64(values) => values.iter().map(|v| to_fixed(v.parse::<f64>().unwrap_or(f64::NAN), 0)).collect(),
-        TypedColumn::Strings(values) => values.clone(),
-        TypedColumn::OptionalStrings(values, present) => values
-            .iter()
-            .zip(present)
-            .map(|(v, p)| if !*p { String::new() } else if v.is_empty() { "0".to_string() } else { v.clone() })
-            .collect(),
-        TypedColumn::Booleans(values) => values.iter().map(|v| if *v { "1" } else { "0" }.to_string()).collect(),
-        TypedColumn::Numbers(values) => match field_type {
-            FieldType::I16 | FieldType::I32 | FieldType::I64 => values.iter().map(|v| to_fixed(*v, 0)).collect(),
-            FieldType::F32 | FieldType::F64 => values.iter().map(|v| to_fixed(*v, 3)).collect(),
-            _ => values.iter().map(|v| whmm_core::js::number_to_string(*v)).collect(),
-        },
+/// The texts of a numeric column the way `formatVanillaDbTypedValue` formats them.
+fn number_texts(values: &[f64], field_type: &FieldType) -> Vec<String> {
+    match field_type {
+        FieldType::I16 | FieldType::I32 | FieldType::I64 => values.iter().map(|v| to_fixed(*v, 0)).collect(),
+        FieldType::F32 | FieldType::F64 => values.iter().map(|v| to_fixed(*v, 3)).collect(),
+        _ => values.iter().map(|v| whmm_core::js::number_to_string(*v)).collect(),
     }
 }
 
@@ -191,16 +181,19 @@ fn typed_from_cache(
                 .map(|v| to_fixed(v.parse::<f64>().unwrap_or(f64::NAN), 0))
                 .collect(),
             FieldType::StringU8 | FieldType::StringU16 => cache.column_strings(file_name, name).map_err(failed)?.ok_or(None)?,
+            // Absent is empty, present but empty is "0".
             FieldType::OptionalStringU8 => {
-                // Needs the presence column; the typed table gives both together.
-                let typed = cache.typed_table(file_name).map_err(failed)?.ok_or(None)?;
-                let (_, column) = typed.columns.into_iter().find(|(n, _)| n == name).ok_or(None)?;
-                typed_column_text(&column, &field.field_type)
+                let (texts, present) = cache.column_optional_strings(file_name, name).map_err(failed)?.ok_or(None)?;
+                let texts = texts.into_iter().zip(present.iter());
+                texts
+                    .map(|(text, present)| match (*present == 1.0, text.is_empty()) {
+                        (false, _) => String::new(),
+                        (true, true) => "0".to_string(),
+                        (true, false) => text,
+                    })
+                    .collect()
             }
-            other => {
-                let numbers = cache.column_numbers(file_name, name).map_err(failed)?.ok_or(None)?;
-                typed_column_text(&TypedColumn::Numbers(numbers.as_ref().clone()), other)
-            }
+            other => number_texts(&cache.column_numbers(file_name, name).map_err(failed)?.ok_or(None)?, other),
         };
         if values.len() != out.row_count {
             return Err(Some("row count mismatch".to_string()));
@@ -468,11 +461,14 @@ mod tests {
 
     /// A DB cache of the pack at `path`; `damaged` flips the last byte, which belongs to the table's column.
     fn cache_of(path: &std::path::Path, damaged: bool) -> VanillaDbCache {
+        cache_of_schema(path, &units_schema(), damaged)
+    }
+
+    fn cache_of_schema(path: &std::path::Path, schema: &Schema, damaged: bool) -> VanillaDbCache {
         let pack_path = path.to_string_lossy().into_owned();
         let entries = [EntrySpec { index: 0, name: TABLE.to_string(), db_name: "units_tables".to_string() }];
         let built =
-            build_vanilla_db_cache(&pack_path, PackGame::Wh3, &entries, &units_schema(), Some(1), &AtomicBool::new(false))
-                .unwrap();
+            build_vanilla_db_cache(&pack_path, PackGame::Wh3, &entries, schema, Some(1), &AtomicBool::new(false)).unwrap();
         let identity = DbCacheIdentity {
             game: "wh3".to_string(),
             db_pack_path: pack_path,
@@ -535,6 +531,63 @@ mod tests {
         let (tables, problems) = read_tables_and_problems(&open(), SPECS, &schema, None);
         assert!(tables.files("units_tables").is_empty());
         assert_eq!(problems, [(TABLE.to_string(), TableProblem::UnsupportedSchema)]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn cached_optional_and_numeric_columns_give_the_same_text_as_before() {
+        const COLUMNS: &[&str] = &["opt", "int", "big", "single", "double"];
+        const ALL: &[TableSpec] = &[TableSpec { name: "units_tables", columns: COLUMNS }];
+        let schema = Schema::from_json_bytes(
+            br#"{"definitions":{"units_tables":[{"version":0,"fields":[
+                {"name":"opt","field_type":"OptionalStringU8","is_key":false},
+                {"name":"int","field_type":"I32","is_key":false},
+                {"name":"big","field_type":"I64","is_key":false},
+                {"name":"single","field_type":"F32","is_key":false},
+                {"name":"double","field_type":"F64","is_key":false}]}]}}"#,
+        )
+        .unwrap();
+        let rows: [(Option<&str>, i32, i64, f32, f64); 3] = [
+            (None, 0, 0, 0.0, 0.0),
+            (Some(""), i32::MIN, (1 << 53) + 1, 0.1, -2.0005),
+            (Some("text"), i32::MAX, i64::MIN, -1234.5678, 1e22),
+        ];
+        let mut payload = vec![1];
+        payload.extend_from_slice(&(rows.len() as u32).to_le_bytes());
+        for (opt, int, big, single, double) in rows {
+            payload.push(u8::from(opt.is_some()));
+            if let Some(text) = opt {
+                payload.extend_from_slice(&(text.len() as u16).to_le_bytes());
+                payload.extend_from_slice(text.as_bytes());
+            }
+            payload.extend_from_slice(&int.to_le_bytes());
+            payload.extend_from_slice(&big.to_le_bytes());
+            payload.extend_from_slice(&single.to_le_bytes());
+            payload.extend_from_slice(&double.to_le_bytes());
+        }
+        let dir = std::env::temp_dir().join(format!("whmm-features-texts-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("db.pack");
+        write_pack(&path, &payload);
+        let open = || SortedPack::open(&path.to_string_lossy(), PackGame::Wh3).unwrap();
+        let parsed = read_tables(&open(), ALL, &schema, None);
+        let cache = cache_of_schema(&path, &schema, false);
+        // Only the cache holds the rows now.
+        write_pack(&path, &[1, 0, 0, 0, 0]);
+        let (cached, problems) = read_tables_and_problems(&open(), ALL, &schema, Some(&cache));
+        assert_eq!(problems, []);
+
+        let expected: [[&str; 3]; 5] = [
+            ["", "0", "text"],
+            ["0", "-2147483648", "2147483647"],
+            ["0", "9007199254740992", "-9223372036854775808"],
+            ["0.000", "0.100", "-1234.568"],
+            ["0.000", "-2.001", "1e+22"],
+        ];
+        for (column, values) in COLUMNS.iter().zip(expected) {
+            assert_eq!(cached.files("units_tables")[0].column(column).unwrap(), values, "{column} from the cache");
+            assert_eq!(parsed.files("units_tables")[0].column(column).unwrap(), values, "{column} from the pack");
+        }
         let _ = std::fs::remove_dir_all(&dir);
     }
 
