@@ -21,8 +21,8 @@ use whmm_core::vanilla_db_cache::resolve_parsed_db_version;
 pub struct SortedPack {
     pub path: String,
     reader: PackReader,
-    /// `(entry index, name)` in name order (stable for equal names).
-    files: Vec<(usize, String)>,
+    /// Entry indices in name order (stable for equal names). The names stay in the reader's index.
+    order: Vec<u32>,
 }
 
 impl SortedPack {
@@ -30,20 +30,26 @@ impl SortedPack {
     pub fn open(path: &str, game: PackGame) -> Result<SortedPack, String> {
         let reader = PackReader::open(path, game, DEFAULT_MAX_INDEX_BYTES)
             .map_err(|e| format!("Cannot read pack {path}: {}", e.0))?;
-        let mut files: Vec<(usize, String)> =
-            reader.index().entries.iter().enumerate().map(|(i, e)| (i, e.name.clone())).collect();
-        files.sort_by(|a, b| cmp_utf16(&a.1, &b.1));
-        Ok(SortedPack { path: path.to_string(), reader, files })
+        let entries = &reader.index().entries;
+        let mut order: Vec<u32> = (0..entries.len() as u32).collect();
+        order.sort_by(|&a, &b| cmp_utf16(&entries[a as usize].name, &entries[b as usize].name));
+        Ok(SortedPack { path: path.to_string(), reader, order })
     }
 
     pub fn file_names(&self) -> impl Iterator<Item = &str> {
-        self.files.iter().map(|(_, name)| name.as_str())
+        self.files().map(|(_, name)| name)
+    }
+
+    /// `(entry index, name)` in name order.
+    fn files(&self) -> impl Iterator<Item = (usize, &str)> {
+        let entries = &self.reader.index().entries;
+        self.order.iter().map(move |&i| (i as usize, entries[i as usize].name.as_str()))
     }
 
     /// The payload of the file named `normalized` (lower case, `\\` separated), compared case insensitively.
     pub fn read_file_normalized(&self, normalized: &str) -> Option<Vec<u8>> {
-        let (entry, _) = self.files.iter().find(|(_, name)| name.replace('/', "\\").to_lowercase() == normalized)?;
-        self.payload(*entry)
+        let (entry, _) = self.files().find(|(_, name)| name.replace('/', "\\").to_lowercase() == normalized)?;
+        self.payload(entry)
     }
 
     /// The payloads of the files named in `wanted` (lower case, `\\` separated, compared case insensitively) in one pass
@@ -51,10 +57,10 @@ impl SortedPack {
     /// [`SortedPack::read_file_normalized`].
     pub fn read_files_normalized(&self, wanted: &std::collections::HashSet<&str>) -> HashMap<String, Vec<u8>> {
         let mut out: HashMap<String, Vec<u8>> = HashMap::new();
-        for (entry, name) in &self.files {
+        for (entry, name) in self.files() {
             let normalized = name.replace('/', "\\").to_lowercase();
             if wanted.contains(normalized.as_str()) && !out.contains_key(&normalized) {
-                if let Some(payload) = self.payload(*entry) {
+                if let Some(payload) = self.payload(entry) {
                     out.insert(normalized, payload);
                 }
             }
@@ -255,7 +261,7 @@ fn read_tables_and_problems(
     });
     let mut out = PackTables::default();
     let mut problems = Vec::new();
-    for (entry, name) in &pack.files {
+    for (entry, name) in pack.files() {
         let Some(spec) = wants(specs, name) else { continue };
         let Some(rest) = name.strip_prefix("db\\").and_then(|r| r.split_once('\\')) else { continue };
         if rest.1.is_empty() {
@@ -266,7 +272,7 @@ fn read_tables_and_problems(
                 let meta = cache.table_meta(name)?;
                 let version = resolve_parsed_db_version(meta.packed_file_version.map(|v| v as i32), schema.versions(spec.name))?;
                 typed_from_cache(cache, name, version, spec.columns)
-                    .map_err(|failure| problems.extend(failure.map(|reason| (name.clone(), TableProblem::Cache(reason)))))
+                    .map_err(|failure| problems.extend(failure.map(|reason| (name.to_string(), TableProblem::Cache(reason)))))
                     .ok()
             })
         } else {
@@ -274,11 +280,11 @@ fn read_tables_and_problems(
         };
         let rows = match from_cache {
             Some(rows) => Ok(rows),
-            None => parsed_from_pack(pack, *entry, name, spec.name, schema, spec.columns),
+            None => parsed_from_pack(pack, entry, name, spec.name, schema, spec.columns),
         };
         match rows {
             Ok(rows) => out.tables.entry(spec.name).or_default().push(rows),
-            Err(problem) => problems.push((name.clone(), problem)),
+            Err(problem) => problems.push((name.to_string(), problem)),
         }
     }
     (out, problems)
@@ -359,11 +365,11 @@ impl Trie {
 /// merged through the trie of the TypeScript (see [`Trie::entries`]).
 pub fn read_pack_locs(pack: &SortedPack) -> LocEntries {
     let mut trie = Trie::new();
-    for (entry, name) in &pack.files {
+    for (entry, name) in pack.files() {
         if !name.ends_with(".loc") {
             continue;
         }
-        let Some(payload) = pack.payload(*entry) else { continue };
+        let Some(payload) = pack.payload(entry) else { continue };
         for (key, text) in parse_loc_rows(&payload) {
             if key.is_empty() {
                 continue;
@@ -379,11 +385,11 @@ pub fn read_pack_locs(pack: &SortedPack) -> LocEntries {
 /// and `get` returns `""`; only `getEntries`, which [`read_pack_locs`] mirrors, drops them).
 pub fn read_pack_locs_exact(pack: &SortedPack) -> HashMap<String, String> {
     let mut locs = HashMap::new();
-    for (entry, name) in &pack.files {
+    for (entry, name) in pack.files() {
         if !name.ends_with(".loc") {
             continue;
         }
-        let Some(payload) = pack.payload(*entry) else { continue };
+        let Some(payload) = pack.payload(entry) else { continue };
         for (key, text) in parse_loc_rows(&payload) {
             if key.is_empty() {
                 continue;
@@ -489,6 +495,36 @@ mod tests {
         let cache_path = path.with_extension("cache");
         std::fs::write(&cache_path, bytes).unwrap();
         VanillaDbCache::open_path(&cache_path, None, 1 << 20).expect("the cache opens")
+    }
+
+    /// Writes a pack of `(name, payload)` files in this index order.
+    fn write_files(path: &std::path::Path, files: &[(&str, &[u8])]) {
+        let mut index = Vec::new();
+        for (name, payload) in files {
+            index.extend_from_slice(&(payload.len() as i32).to_le_bytes());
+            index.push(0);
+            index.extend_from_slice(name.as_bytes());
+            index.push(0);
+        }
+        let mut bytes = b"PFH5".to_vec();
+        for value in [3, 0, 0, files.len() as i32, index.len() as i32, 0x7fff_ffff] {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        bytes.extend_from_slice(&index);
+        files.iter().for_each(|(_, payload)| bytes.extend_from_slice(payload));
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    #[test]
+    fn files_come_in_utf16_name_order_and_equal_names_keep_their_index_order() {
+        let path = std::env::temp_dir().join(format!("whmm-features-order-{}.pack", std::process::id()));
+        // U+1F600 sorts before U+FF21 in UTF-16 units, after it by code point
+        write_files(&path, &[("\u{ff21}", b"w"), ("b", b"first"), ("\u{1f600}", b"e"), ("a", b"a"), ("b", b"second")]);
+        let pack = SortedPack::open(&path.to_string_lossy(), PackGame::Wh3).unwrap();
+        assert_eq!(pack.file_names().collect::<Vec<_>>(), ["a", "b", "b", "\u{1f600}", "\u{ff21}"]);
+        assert_eq!(pack.read_file_normalized("b").unwrap(), b"first");
+        assert_eq!(pack.read_files_normalized(&["b"].into_iter().collect())["b"], b"first");
+        std::fs::remove_file(&path).unwrap();
     }
 
     fn keys(tables: &PackTables) -> Vec<&str> {
