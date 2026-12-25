@@ -103,7 +103,7 @@ Rust paths are below `native/crates/whmm-backend/src/`.
 | CLI/MCP control pipe | `app_control/` (see [HEADLESS.md](HEADLESS.md)) |
 | Saves | `app/saves.rs` |
 | Compatibility, search, compression | `app/compatibility.rs`, `app/global_search.rs`, `app/compression.rs` |
-| Pack viewer: read, edit, save, import, export | `pack_view.rs`, `packs.rs`, `pack_import_plan.rs`, `rpfm_tsv.rs` |
+| Pack viewer: read, edit, save, import, export | `pack_view.rs`, `packs/`, `pack_import_plan.rs`, `rpfm_tsv.rs` |
 | DB duplication | `db_clone/` |
 | Skills and tech trees | `app/feature/`, `skills.rs`, `tech.rs`, `app/skills_save.rs`, `app/tech_save.rs` |
 | Buildings, ancillaries, campaign map and saves | `buildings.rs`, `ancillaries.rs`, `esf_map.rs`, `campaign_load.rs`, `campaign_save.rs` |
