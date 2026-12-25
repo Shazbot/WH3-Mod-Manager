@@ -12,6 +12,8 @@ use super::{AppApi, games};
 use crate::backend::CancelToken;
 use crate::error::CommandError;
 use crate::events::WindowTarget;
+use crate::pack_search::{pack_search, PackSearchArgs};
+use crate::registry::json_text;
 use crate::search::{GlobalSearchArgs, run_global_search};
 use crate::vanilla_loc_store::{LocFileOrder, localisation_pack_names};
 
@@ -201,6 +203,12 @@ fn empty_response(search_id: &str, canceled: bool, error: Option<String>) -> Str
 }
 
 impl AppApi<'_> {
+    /// The raw pack files that hold `search_term`, in the order of `pack_paths`.
+    pub async fn search_inside_packs_text(&self, search_term: String, pack_paths: Vec<String>) -> Result<String, CommandError> {
+        let args = PackSearchArgs { search_term, pack_paths };
+        json_text(&self.backend.run(None, |ctx| pack_search(ctx, args)).await?)
+    }
+
     pub fn cancel_desktop_search(&self, viewer: bool) {
         self.state().global_search.cancel(viewer);
     }

@@ -34,22 +34,6 @@ pub enum AssetHostOperation {
     FactionMaskBindings,
 }
 
-impl AssetHostOperation {
-    fn command(self) -> &'static str {
-        match self {
-            Self::Start => "asset_host_manager_start",
-            Self::Stop => "asset_host_manager_stop",
-            Self::ExportModel => "asset_host_export_model",
-            Self::ExportAnimations => "asset_host_export_animations",
-            Self::ExportBatch => "asset_host_export_batch",
-            Self::AnimationCatalog => "asset_host_animation_catalog",
-            Self::ReleasePreview => "asset_host_preview_release",
-            Self::ReportTiming => "asset_host_preview_timing_report",
-            Self::RespondDecision => "asset_host_decision_respond",
-            Self::FactionMaskBindings => "unit_painter_faction_mask_bindings",
-        }
-    }
-}
 
 /// The next call-order number. Sync on purpose (see the module note).
 #[tauri::command]
@@ -66,10 +50,21 @@ pub async fn app_asset_host_request(
     operation: AssetHostOperation,
     args_json: String,
 ) -> MemberAnswer {
-    let result = backend
-        .call(operation.command(), &args_json, None)
-        .await
-        .map_err(|error| error.message)?;
+    let app = backend.app();
+    let args = args_json.as_str();
+    let result = match operation {
+        AssetHostOperation::Start => app.asset_host_start_text(args).await,
+        AssetHostOperation::Stop => app.asset_host_stop_text(args).await,
+        AssetHostOperation::ExportModel => app.asset_host_export_model_text(args).await,
+        AssetHostOperation::ExportAnimations => app.asset_host_export_animations_text(args).await,
+        AssetHostOperation::ExportBatch => app.asset_host_export_batch_text(args).await,
+        AssetHostOperation::AnimationCatalog => app.asset_host_animation_catalog_text(args).await,
+        AssetHostOperation::ReleasePreview => app.asset_host_preview_release_text(args).await,
+        AssetHostOperation::ReportTiming => app.asset_host_preview_timing_text(args).await,
+        AssetHostOperation::RespondDecision => app.asset_host_decision_text(args).await,
+        AssetHostOperation::FactionMaskBindings => app.unit_painter_faction_mask_bindings_text(args).await,
+    }
+    .map_err(|error| error.message)?;
     if operation != AssetHostOperation::ReportTiming {
         return Ok(member_answer(result));
     }
@@ -119,14 +114,14 @@ pub async fn app_asset_host_painter_export(
         Err(error) => {
             // The call still has to use up its ordinal, or the next one waits for it.
             let args = serde_json::json!({ "ordinal": ordinal }).to_string();
-            let _ = backend.call(AssetHostOperation::ReleasePreview.command(), &args, None).await;
+            let _ = backend.app().asset_host_preview_release_text(&args).await;
             return Ok(member_answer(failure(&error)));
         }
     };
     args.insert("ordinal".to_owned(), ordinal.into());
     let args = Value::Object(args).to_string();
-    match backend.call_with_buffers("asset_host_painter_export", &args, buffers, None).await {
-        Ok((result, _)) => Ok(member_answer(result)),
+    match backend.app().asset_host_painter_export_text(&args, buffers).await {
+        Ok(result) => Ok(member_answer(result)),
         Err(error) if error.code == "DialogError" => Err(error.message),
         Err(error) => Ok(member_answer(failure(&error.message))),
     }
@@ -152,8 +147,7 @@ pub async fn app_asset_host_painter_open(
     let path = std::path::absolute(&path)
         .map(|path| path.to_string_lossy().into_owned())
         .unwrap_or(path);
-    let args = serde_json::json!({ "packPath": path }).to_string();
-    match backend.call_with_buffers("asset_host_painter_open", &args, Vec::new(), None).await {
+    match backend.app().asset_host_painter_open_frame(path).await {
         Ok((result, buffers)) => frame(&result, buffers),
         Err(error) if error.message.is_empty() => {
             frame(&failure("Failed to open the unit painter project."), Vec::new())
@@ -246,14 +240,10 @@ pub fn handle_event<R: tauri::Runtime>(app: &AppHandle<R>, name: &str, payload_j
             let app = app.clone();
             tauri::async_runtime::spawn(async move {
                 let picked = dialogs::painter_save_dialog(&app, &default_path).await;
-                let args = serde_json::json!({
-                    "requestId": request_id,
-                    "filePath": picked.map(|path| path.to_string_lossy().into_owned()),
-                })
-                .to_string();
+                let file_path = picked.map(|path| path.to_string_lossy().into_owned());
                 if let Some(backend) = app.try_state::<Backend>() {
                     // The manager may already have stopped.
-                    let _ = backend.call("asset_host_painter_save_path_respond", &args, None).await;
+                    let _ = backend.app().asset_host_painter_save_path(request_id, file_path).await;
                 }
             });
         }
@@ -263,12 +253,9 @@ pub fn handle_event<R: tauri::Runtime>(app: &AppHandle<R>, name: &str, payload_j
 
 /// `stopHostForAppExit`, bounded: the exit fallback kills what is left.
 pub async fn stop_for_exit(backend: &Backend) {
-    let args = serde_json::json!({ "ordinal": backend.app().asset_host_ordinal() }).to_string();
-    let _ = tokio::time::timeout(
-        std::time::Duration::from_secs(2),
-        backend.call("asset_host_manager_app_exit", &args, None),
-    )
-    .await;
+    let app = backend.app();
+    let ordinal = app.asset_host_ordinal();
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(2), app.asset_host_app_exit(ordinal)).await;
 }
 
 #[cfg(test)]

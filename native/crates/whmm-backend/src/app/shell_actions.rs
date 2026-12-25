@@ -10,6 +10,9 @@ use whmm_core::pack::PackGame;
 use super::{AppApi, games, load_order_rules};
 use crate::backend::CommandContext;
 use crate::error::CommandError;
+use crate::registry::args_from_json;
+use crate::shell_open::shell_open;
+use crate::workshop_optimizer::background::store::{workshop_optimizer_run_report_load, ReportLoadArgs};
 use crate::workshop_optimizer::optimizer::{
     workshop_optimizer_cache_clear, workshop_optimizer_cache_info, WorkshopOptimizerCacheArgs,
 };
@@ -191,6 +194,23 @@ impl AppApi<'_> {
         };
         let reply = self.backend.run(None, |ctx| command(ctx, args)).await.map_err(|error| error.message)?;
         serde_json::to_value(reply).map_err(|error| error.to_string())
+    }
+
+    /// The saved report of the last optimizer run.
+    pub async fn optimizer_run_report(&self) -> Result<Option<String>, CommandError> {
+        let args = ReportLoadArgs { user_data_dir: self.user_data_dir().unwrap_or_default() };
+        self.backend.run(None, |ctx| workshop_optimizer_run_report_load(ctx, args)).await
+    }
+
+    /// Opens a path, reveals it or opens a URL, as `kind` says. `Err` holds the message for the renderer.
+    pub async fn open_shell_target(&self, kind: &str, target: &str) -> Result<(), String> {
+        let args = args_from_json(&json!({ "kind": kind, "target": target }).to_string()).map_err(|error| error.message)?;
+        let result = self.backend.run(None, |ctx| shell_open(ctx, args)).await.map_err(|error| error.message)?;
+        if result.ok {
+            Ok(())
+        } else {
+            Err(result.error.unwrap_or_else(|| "Could not open the requested target".to_owned()))
+        }
     }
 
     /// The optimizer report of `mod_name`. `Err` holds the message, which was also shown as a toast.

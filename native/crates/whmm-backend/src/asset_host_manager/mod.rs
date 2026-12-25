@@ -75,7 +75,11 @@ mod sanitize;
 mod tests;
 mod win32;
 
-pub(crate) use commands::{commands, AssetHostManagerResult, AssetHostOrdinalArgs};
+pub(crate) use commands::{
+    asset_host_decision_respond, asset_host_manager_app_exit, asset_host_manager_stop, asset_host_painter_open,
+    asset_host_painter_save_path_respond, asset_host_preview_release, asset_host_preview_timing_report, commands,
+    AssetHostManagerResult, AssetHostOrdinalArgs,
+};
 pub(crate) use exports::{
     AssetHostAnimationCatalogArgs, AssetHostBatchResult, AssetHostCatalogResult, AssetHostExportAnimationsArgs,
     AssetHostExportBatchArgs, AssetHostExportModelArgs, AssetHostExportResult, AssetHostPackPathsError,
@@ -84,7 +88,9 @@ pub(crate) use exports::{
 pub(crate) use js::JsValue;
 pub(crate) use launcher::BoxFut;
 pub(crate) use lifecycle::StartInputs;
-pub(crate) use painter::{AssetHostPainterExportArgs, PainterResult};
+pub(crate) use painter::{
+    AssetHostPainterExportArgs, AssetHostPainterOpenArgs, AssetHostPainterSavePathRespondArgs, PainterResult,
+};
 pub(crate) use sanitize::{normalize_asset_path, sanitize_variant_selections, AssetPath};
 pub(crate) use win32::dedupe_pack_paths;
 pub(crate) use events::{

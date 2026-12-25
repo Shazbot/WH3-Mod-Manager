@@ -67,18 +67,25 @@ use whmm_core::json::Json;
 #[cfg(test)]
 use whmm_core::json::JsonObject;
 
-use crate::backend::Backend;
+use crate::backend::{Backend, CommandContext};
 use crate::db_clone::{db_clone_execute, db_clone_indirect_refs, db_clone_tree};
 use crate::error::CommandError;
 use crate::log_bridge::LogSink;
 use crate::pack_import_plan::{pack_import_plan, PackImportPlanArgs};
 use crate::packs::{
-    pack_bulk_rename, pack_read_file, pack_stage, pack_staging, pack_view, PackBulkRenameArgs, PackPathArgs,
-    PackReadFileArgs, PackSelector, PackStageArgs, PackStageOperation, PackViewArgs,
+    pack_bulk_rename, pack_close, pack_create_empty, pack_discard, pack_invalidate, pack_read_file, pack_rows_for_save,
+    pack_save, pack_stage, pack_staged_view, pack_staging, pack_view, PackBulkRenameArgs, PackCreateEmptyArgs,
+    PackPathArgs, PackReadFileArgs, PackRowsForSaveArgs, PackSaveArgs, PackSelector, PackStageArgs, PackStageOperation,
+    PackStagedViewArgs, PackViewArgs,
 };
 use crate::registry::{args_from_json, json_text};
 use crate::rpfm_tsv::{rpfm_tsv_convert, RpfmTsvConvertArgs};
-use crate::vanilla_pack_cache::{vanilla_pack_index_find, VanillaPackIndexFindArgs};
+use crate::vanilla_pack_cache::{
+    vanilla_pack_index_find, vanilla_pack_index_search, vanilla_pack_index_tree_children_all, PathFilter,
+    VanillaPackIndexFindArgs, VanillaPackIndexSearchArgs, VanillaPackIndexTreeAllArgs,
+};
+use crate::http_lookup::{steam_collection_lookup, SteamCollectionLookupArgs};
+use crate::schema_cache::{default_table_versions, schema_db_versions, DefaultTableVersionsArgs, SchemaDbVersionsArgs};
 pub use diagnostics::FilesComparison;
 #[cfg(windows)]
 pub use folders::steam_path_from_registry;
@@ -643,6 +650,12 @@ impl AppApi<'_> {
         }
     }
 
+    /// The title and, when asked, the item ids of a Steam Community collection.
+    pub async fn steam_collection_lookup_text(&self, collection_id: String, include_items: bool) -> Result<String, CommandError> {
+        let args = SteamCollectionLookupArgs { collection_id, include_items };
+        self.command_text(steam_collection_lookup, args).await
+    }
+
     pub fn fetch_mod_data(&self, ids: Vec<String>) {
         self.state().fetch_mod_data(ids);
     }
@@ -866,6 +879,118 @@ impl AppApi<'_> {
     ) -> Result<String, CommandError> {
         let args = PackBulkRenameArgs { path, search_pattern, replace_target, use_regex, is_dev, path_filter };
         json_text(&self.backend.run(None, |ctx| pack_bulk_rename(ctx, args)).await?)
+    }
+
+    /// Forgets what was read of a disk pack; its staged edits stay until [`AppApi::viewer_discard_pack`].
+    pub async fn viewer_invalidate_pack(&self, path: String) -> Result<(), CommandError> {
+        self.backend.run(None, |ctx| pack_invalidate(ctx, PackPathArgs { path })).await?;
+        Ok(())
+    }
+
+    /// Drops the staged edits of a pack.
+    pub async fn viewer_discard_pack(&self, path: String) -> Result<(), CommandError> {
+        self.backend.run(None, |ctx| pack_discard(ctx, PackPathArgs { path })).await?;
+        Ok(())
+    }
+
+    /// Releases a closed pack and its staged edits.
+    pub async fn viewer_release_pack(&self, path: String) -> Result<(), CommandError> {
+        self.backend.run(None, |ctx| pack_close(ctx, PackPathArgs { path })).await?;
+        Ok(())
+    }
+
+    /// The names, sizes and revisions of a pack's staged edits.
+    pub async fn viewer_staging_text(&self, path: String) -> Result<String, CommandError> {
+        self.command_text(pack_staging, PackPathArgs { path }).await
+    }
+
+    /// The rows of the named staged DB and LOC files.
+    pub async fn viewer_staged_view_text(&self, path: String, schema_path: String, names: Vec<String>) -> Result<String, CommandError> {
+        self.command_text(pack_staged_view, PackStagedViewArgs { path, schema_path, names }).await
+    }
+
+    /// The editable rows of the named tables, for serialization.
+    pub async fn viewer_rows_for_save_text(
+        &self,
+        path: String,
+        game: String,
+        schema_path: String,
+        tables: Vec<String>,
+        include_locs: bool,
+    ) -> Result<String, CommandError> {
+        self.command_text(pack_rows_for_save, PackRowsForSaveArgs { path, game, schema_path, tables, include_locs }).await
+    }
+
+    /// Stages the renderer's operations in the pack's overlay.
+    pub async fn viewer_stage_text(
+        &self,
+        path: String,
+        game: String,
+        schema_path: String,
+        operations: serde_json::Value,
+        rebase_source: bool,
+    ) -> Result<String, CommandError> {
+        // The operations are the renderer's: read (and refused) as the command reads its args.
+        let args = serde_json::json!({"path": path, "game": game, "schemaPath": schema_path, "operations": operations, "rebaseSource": rebase_source}).to_string();
+        self.command_text(pack_stage, args_from_json(&args)?).await
+    }
+
+    /// Writes the pack with its staged edits, over itself or to `destination`.
+    pub async fn viewer_save_pack_text(
+        &self,
+        path: String,
+        game: String,
+        destination: Option<String>,
+        overwrite: bool,
+    ) -> Result<String, CommandError> {
+        self.command_text(pack_save, PackSaveArgs { path, game, destination, overwrite }).await
+    }
+
+    pub async fn viewer_create_empty_pack_text(&self, path: String, game: String) -> Result<String, CommandError> {
+        self.command_text(pack_create_empty, PackCreateEmptyArgs { path, game }).await
+    }
+
+    /// Every child below `prefix` of the vanilla pack index, without what the viewer shows as tables.
+    pub async fn viewer_vanilla_tree_text(&self, index_path: String, prefix: String) -> Result<String, CommandError> {
+        let filter = PathFilter {
+            exclude_viewer_tables: Some(true),
+            exclude_branches: Some(vec!["db".to_owned(), "unusedtables".to_owned()]),
+            exclude_file_prefixes: None,
+        };
+        let args = VanillaPackIndexTreeAllArgs { path: index_path, prefix, filter: Some(filter) };
+        self.command_text(vanilla_pack_index_tree_children_all, args).await
+    }
+
+    pub async fn viewer_vanilla_search_text(&self, index_path: String, query: String) -> Result<String, CommandError> {
+        let filter = PathFilter { exclude_viewer_tables: Some(true), ..Default::default() };
+        let args = VanillaPackIndexSearchArgs { path: index_path, query, max_results: Some(1000.0), filter: Some(filter) };
+        self.command_text(vanilla_pack_index_search, args).await
+    }
+
+    /// The default DB table versions of a game's vanilla DB pack.
+    pub async fn default_table_versions_text(
+        &self,
+        game: String,
+        db_pack_path: String,
+        schema_path: String,
+        user_data_path: String,
+    ) -> Result<String, CommandError> {
+        let args = DefaultTableVersionsArgs { game, db_pack_path: Some(db_pack_path), schema_path, user_data_path };
+        self.command_text(default_table_versions, args).await
+    }
+
+    /// The ordered schema versions of a game and the references between its tables.
+    pub async fn schema_db_versions_text(&self, game: String, schema_path: String) -> Result<String, CommandError> {
+        self.command_text(schema_db_versions, SchemaDbVersionsArgs { game, schema_path }).await
+    }
+
+    /// Runs a command function for a shell and answers with the text its renderer gets.
+    async fn command_text<A, R, F>(&self, command: impl FnOnce(CommandContext, A) -> F, args: A) -> Result<String, CommandError>
+    where
+        R: serde::Serialize,
+        F: std::future::Future<Output = Result<R, CommandError>> + Send + 'static,
+    {
+        json_text(&self.backend.run(None, |ctx| command(ctx, args)).await?)
     }
 
     /// Full viewer payload (`getPackData` / `getPackDataWithLocs`) as raw JSON text. Keeping the response text intact

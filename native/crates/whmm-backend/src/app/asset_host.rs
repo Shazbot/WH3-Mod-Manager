@@ -28,6 +28,13 @@ use crate::asset_host_manager::{
 };
 use crate::backend::{Backend, CommandContext};
 use crate::error::CommandError;
+use crate::asset_host_manager::{
+    asset_host_decision_respond, asset_host_manager_app_exit, asset_host_manager_stop, asset_host_painter_open,
+    asset_host_painter_save_path_respond, asset_host_preview_release, asset_host_preview_timing_report,
+    AssetHostPainterOpenArgs, AssetHostPainterSavePathRespondArgs,
+};
+use crate::registry::{args_from_json, json_text};
+use crate::visuals_session::unit_painter_faction_mask_bindings;
 use crate::registry::Command;
 use crate::vanilla_pack_files_store::{vanilla_pack_files_cache_ensure, VanillaPackFilesCacheEnsureArgs};
 use crate::{collect_buffer_commands, collect_commands};
@@ -236,6 +243,85 @@ impl AppApi<'_> {
     /// The next call-order number of the asset host manager. Shells take it synchronously, in arrival order.
     pub fn asset_host_ordinal(&self) -> u32 {
         self.backend.shared.asset_host_manager.next_ordinal()
+    }
+
+    // The `_text` calls take the renderer's args as JSON text (ordinal included) and answer with its JSON text.
+
+    pub async fn asset_host_start_text(&self, args_json: &str) -> Result<String, CommandError> {
+        self.json_args_text(asset_host_manager_start, args_json).await
+    }
+
+    pub async fn asset_host_stop_text(&self, args_json: &str) -> Result<String, CommandError> {
+        self.json_args_text(asset_host_manager_stop, args_json).await
+    }
+
+    pub async fn asset_host_export_model_text(&self, args_json: &str) -> Result<String, CommandError> {
+        self.json_args_text(asset_host_export_model, args_json).await
+    }
+
+    pub async fn asset_host_export_animations_text(&self, args_json: &str) -> Result<String, CommandError> {
+        self.json_args_text(asset_host_export_animations, args_json).await
+    }
+
+    pub async fn asset_host_export_batch_text(&self, args_json: &str) -> Result<String, CommandError> {
+        self.json_args_text(asset_host_export_batch, args_json).await
+    }
+
+    pub async fn asset_host_animation_catalog_text(&self, args_json: &str) -> Result<String, CommandError> {
+        self.json_args_text(asset_host_animation_catalog, args_json).await
+    }
+
+    pub async fn asset_host_preview_release_text(&self, args_json: &str) -> Result<String, CommandError> {
+        self.json_args_text(asset_host_preview_release, args_json).await
+    }
+
+    pub async fn asset_host_preview_timing_text(&self, args_json: &str) -> Result<String, CommandError> {
+        self.json_args_text(asset_host_preview_timing_report, args_json).await
+    }
+
+    pub async fn asset_host_decision_text(&self, args_json: &str) -> Result<String, CommandError> {
+        self.json_args_text(asset_host_decision_respond, args_json).await
+    }
+
+    pub async fn unit_painter_faction_mask_bindings_text(&self, args_json: &str) -> Result<String, CommandError> {
+        self.json_args_text(unit_painter_faction_mask_bindings, args_json).await
+    }
+
+    /// The painter export with the tile buffers its args refer to.
+    pub async fn asset_host_painter_export_text(&self, args_json: &str, buffers: Vec<Vec<u8>>) -> Result<String, CommandError> {
+        let args = args_from_json(args_json)?;
+        let (result, _) = self.backend.run(None, |ctx| asset_host_painter_export(ctx, args, buffers)).await?;
+        json_text(&result)
+    }
+
+    /// Opens a painter project: the result text and the tile buffers it refers to.
+    pub async fn asset_host_painter_open_frame(&self, pack_path: String) -> Result<(String, Vec<Vec<u8>>), CommandError> {
+        let args = AssetHostPainterOpenArgs { pack_path };
+        let (result, buffers) = self.backend.run(None, |ctx| asset_host_painter_open(ctx, args, Vec::new())).await?;
+        Ok((json_text(&result)?, buffers))
+    }
+
+    /// The answer to `asset_host_painter_save_path_request`: the picked file, or none.
+    pub async fn asset_host_painter_save_path(&self, request_id: String, file_path: Option<String>) -> Result<(), CommandError> {
+        let args = AssetHostPainterSavePathRespondArgs { request_id, file_path, error: None };
+        self.backend.run(None, |ctx| asset_host_painter_save_path_respond(ctx, args)).await?;
+        Ok(())
+    }
+
+    /// Stops the host because the app ends.
+    pub async fn asset_host_app_exit(&self, ordinal: u32) -> Result<(), CommandError> {
+        self.backend.run(None, |ctx| asset_host_manager_app_exit(ctx, AssetHostOrdinalArgs { ordinal })).await?;
+        Ok(())
+    }
+
+    async fn json_args_text<A, R, F>(&self, command: impl FnOnce(CommandContext, A) -> F, args_json: &str) -> Result<String, CommandError>
+    where
+        A: serde::de::DeserializeOwned,
+        R: serde::Serialize,
+        F: std::future::Future<Output = Result<R, CommandError>> + Send + 'static,
+    {
+        let args = args_from_json(args_json)?;
+        json_text(&self.backend.run(None, |ctx| command(ctx, args)).await?)
     }
 
     fn manager(&self) -> AssetHostManager {

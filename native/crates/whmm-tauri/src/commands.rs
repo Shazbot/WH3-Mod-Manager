@@ -91,24 +91,7 @@ pub(crate) async fn open_shell_target(
     kind: &str,
     target: &str,
 ) -> Result<(), String> {
-    #[derive(Deserialize)]
-    struct Outcome {
-        ok: bool,
-        error: Option<String>,
-    }
-    let args = serde_json::json!({ "kind": kind, "target": target }).to_string();
-    let result = backend
-        .call("shell_open", &args, None)
-        .await
-        .map_err(|error| error.message)?;
-    let result: Outcome = serde_json::from_str(&result).map_err(|error| error.to_string())?;
-    if result.ok {
-        Ok(())
-    } else {
-        Err(result
-            .error
-            .unwrap_or_else(|| "Could not open the requested target".to_owned()))
-    }
+    backend.app().open_shell_target(kind, target).await
 }
 
 #[tauri::command]
@@ -344,9 +327,9 @@ pub async fn app_viewer_reload_pack(
     backend: Backends<'_>,
     path: String,
 ) -> MemberAnswer {
-    let path_json = serde_json::json!({"path": path}).to_string();
     backend
-        .call("pack_invalidate", &path_json, None)
+        .app()
+        .viewer_invalidate_pack(path.clone())
         .await
         .map_err(|error| error.message)?;
     let game = backend.app().current_game_name();
@@ -367,7 +350,8 @@ pub async fn app_viewer_reload_pack(
         ));
     }
     backend
-        .call("pack_discard", &path_json, None)
+        .app()
+        .viewer_discard_pack(path)
         .await
         .map_err(|error| error.message)?;
     Ok(member_answer(format!(
@@ -412,9 +396,9 @@ pub async fn app_viewer_rows_for_save(
         .join(format!("schema_{game}.json.zst"))
         .to_string_lossy()
         .into_owned();
-    let args = serde_json::json!({"path": path, "game": game, "schemaPath": schema_path, "tables": tables, "includeLocs": include_locs}).to_string();
     let result = backend
-        .call("pack_rows_for_save", &args, None)
+        .app()
+        .viewer_rows_for_save_text(path, game, schema_path, tables, include_locs)
         .await
         .map_err(|error| error.message)?;
     Ok(member_answer(result))
@@ -437,9 +421,9 @@ pub async fn app_viewer_pack_stage(
         .join(format!("schema_{game}.json.zst"))
         .to_string_lossy()
         .into_owned();
-    let args = serde_json::json!({"path": path, "game": game, "schemaPath": schema_path, "operations": operations, "rebaseSource": rebase_source}).to_string();
     let result = backend
-        .call("pack_stage", &args, None)
+        .app()
+        .viewer_stage_text(path, game, schema_path, operations, rebase_source)
         .await
         .map_err(|error| error.message)?;
     Ok(member_answer(result))
@@ -450,12 +434,12 @@ pub async fn app_viewer_pack_stage(
 #[specta::specta]
 pub async fn app_viewer_pack_save(backend: Backends<'_>, path: String) -> MemberAnswer {
     let game = backend.app().current_game_name();
-    let args = serde_json::json!({"path": path, "game": game}).to_string();
     let staged = backend
-        .call("pack_staging", &serde_json::json!({"path": path}).to_string(), None)
+        .app()
+        .viewer_staging_text(path.clone())
         .await
         .map_err(|error| error.message)?;
-    let (result, warning) = match backend.call("pack_save", &args, None).await {
+    let (result, warning) = match backend.app().viewer_save_pack_text(path.clone(), game.clone(), None, false).await {
         Ok(result) => (result, None),
         Err(error) if error.code == "PACK_TARGET_LOCKED" => {
             let source = std::path::Path::new(&path);
@@ -467,8 +451,7 @@ pub async fn app_viewer_pack_save(backend: Backends<'_>, path: String) -> Member
                 .with_file_name(format!("{stem}_modified.pack"))
                 .to_string_lossy()
                 .into_owned();
-            let fallback = serde_json::json!({"path": path, "game": game, "destination": destination, "overwrite": true}).to_string();
-            (backend.call("pack_save", &fallback, None).await.map_err(|error| error.message)?, Some("Could not replace the original pack because it is in use. Saved as _modified.pack instead."))
+            (backend.app().viewer_save_pack_text(path.clone(), game, Some(destination), true).await.map_err(|error| error.message)?, Some("Could not replace the original pack because it is in use. Saved as _modified.pack instead."))
         }
         Err(error) => {
             return Ok(member_answer(
@@ -505,9 +488,7 @@ pub async fn app_viewer_create_empty_pack(
         .join(format!("{pack_name}.pack"))
         .to_string_lossy()
         .into_owned();
-    let args =
-        serde_json::json!({"path": path, "game": backend.app().current_game_name()}).to_string();
-    match backend.call("pack_create_empty", &args, None).await {
+    match backend.app().viewer_create_empty_pack_text(path.clone(), backend.app().current_game_name()).await {
         Ok(result) => {
             let created: serde_json::Value = serde_json::from_str(&result).map_err(|error| error.to_string())?;
             if let Some(saved_path) = created.get("savedPath").and_then(serde_json::Value::as_str) {
@@ -533,9 +514,9 @@ pub async fn app_viewer_pack_save_as(
         .join(format!("{new_pack_name}.pack"))
         .to_string_lossy()
         .into_owned();
-    let staging_args = serde_json::json!({"path": path}).to_string();
     let staging = backend
-        .call("pack_staging", &staging_args, None)
+        .app()
+        .viewer_staging_text(path.clone())
         .await
         .map_err(|error| error.message)?;
     let staging: serde_json::Value =
@@ -563,8 +544,8 @@ pub async fn app_viewer_pack_save_as(
     if !changed && same_source {
         return Ok(member_answer(serde_json::json!({"success": true, "savedPath": destination, "warning": "There were no unsaved changes, so the pack was left as it is."}).to_string()));
     }
-    let args = serde_json::json!({"path": path, "game": backend.app().current_game_name(), "destination": destination, "overwrite": overwrite_existing}).to_string();
-    match backend.call("pack_save", &args, None).await {
+    let game = backend.app().current_game_name();
+    match backend.app().viewer_save_pack_text(path, game, Some(destination.clone()), overwrite_existing).await {
         Ok(result) => {
             let saved: serde_json::Value = serde_json::from_str(&result).map_err(|error| error.to_string())?;
             if let Some(saved_path) = saved.get("savedPath").and_then(serde_json::Value::as_str) {
@@ -698,9 +679,9 @@ pub async fn app_viewer_vanilla_file_tree(
             r#"{"success":true,"children":[]}"#.to_owned(),
         ));
     };
-    let args = serde_json::json!({"path": index_path, "prefix": prefix, "filter": {"excludeViewerTables": true, "excludeBranches": ["db", "unusedtables"]}}).to_string();
     let result = match backend
-        .call("vanilla_pack_index_tree_children_all", &args, None)
+        .app()
+        .viewer_vanilla_tree_text(index_path.to_owned(), prefix)
         .await
     {
         Ok(result) => result,
@@ -765,8 +746,7 @@ pub async fn app_viewer_search_vanilla_pack_files(
             r#"{"success":true,"filePaths":[],"folderPaths":[],"truncated":false}"#.to_owned(),
         ));
     };
-    let args = serde_json::json!({"path": index_path, "query": query, "maxResults": 1000, "filter": {"excludeViewerTables": true}}).to_string();
-    let result = match backend.call("vanilla_pack_index_search", &args, None).await {
+    let result = match backend.app().viewer_vanilla_search_text(index_path.to_owned(), query).await {
         Ok(result) => result,
         Err(error) => {
             return Ok(member_answer(
@@ -822,9 +802,9 @@ pub async fn app_search_inside_packs(
 ) -> MemberAnswer {
     let paths: Vec<String> =
         serde_json::from_str(&pack_paths_json).map_err(|error| error.to_string())?;
-    let args = serde_json::json!({"searchTerm": search_term, "packPaths": paths}).to_string();
     let result = backend
-        .call("pack_search", &args, None)
+        .app()
+        .search_inside_packs_text(search_term, paths)
         .await
         .map_err(|error| error.message)?;
     Ok(member_answer(result))
@@ -834,16 +814,7 @@ pub async fn app_search_inside_packs(
 #[tauri::command]
 #[specta::specta]
 pub async fn app_fetch_mod_data(backend: Backends<'_>, ids: Vec<String>) -> Result<(), String> {
-    let args = serde_json::json!({"ids": ids}).to_string();
-    backend
-        .call("app_fetch_mod_data", &args, None)
-        .await
-        .map_err(|error| error.message)?;
-    Ok(())
-}
-
-async fn workshop_call(backend: Backends<'_>, command: &str, args: serde_json::Value) -> Result<(), String> {
-    backend.call(command, &args.to_string(), None).await.map_err(|error| error.message)?;
+    backend.app().fetch_mod_data(ids);
     Ok(())
 }
 
@@ -851,54 +822,56 @@ async fn workshop_call(backend: Backends<'_>, command: &str, args: serde_json::V
 #[tauri::command]
 #[specta::specta]
 pub async fn app_workshop_subscribe(backend: Backends<'_>, ids: Vec<String>) -> Result<(), String> {
-    workshop_call(backend, "app_workshop_subscribe", serde_json::json!({"ids": ids})).await
+    backend.app().workshop_subscribe(ids);
+    Ok(())
 }
 
 /// `unsubscribeToMod`: `name` only names the mod in a refusal.
 #[tauri::command]
 #[specta::specta]
 pub async fn app_workshop_unsubscribe(backend: Backends<'_>, workshop_id: String, name: String) -> Result<(), String> {
-    workshop_call(backend, "app_workshop_unsubscribe", serde_json::json!({"workshopId": workshop_id, "name": name})).await
+    backend.app().workshop_unsubscribe(workshop_id, name);
+    Ok(())
 }
 
 /// `forceModDownload` (`wait` false) and `forceDownloadMods` (`wait` true).
 #[tauri::command]
 #[specta::specta]
 pub async fn app_workshop_download(backend: Backends<'_>, ids: Vec<String>, wait: bool) -> Result<(), String> {
-    workshop_call(backend, "app_workshop_download", serde_json::json!({"ids": ids, "wait": wait})).await
+    backend.app().workshop_download(ids, wait);
+    Ok(())
 }
 
 /// `forceResubscribeMods`.
 #[tauri::command]
 #[specta::specta]
 pub async fn app_workshop_force_resubscribe(backend: Backends<'_>, ids: Vec<String>) -> Result<(), String> {
-    workshop_call(backend, "app_workshop_force_resubscribe", serde_json::json!({"ids": ids})).await
+    backend.app().workshop_force_resubscribe(ids);
+    Ok(())
 }
 
 /// `repairOutdatedWorkshopMods`: `[workshop id, remote timestamp in ms]` per mod.
 #[tauri::command]
 #[specta::specta]
 pub async fn app_workshop_repair(backend: Backends<'_>, requests: Vec<(String, f64)>) -> Result<(), String> {
-    let requests: Vec<_> = requests
-        .into_iter()
-        .map(|(workshop_id, remote_timestamp_ms)| serde_json::json!({"workshopId": workshop_id, "remoteTimestampMs": remote_timestamp_ms}))
-        .collect();
-    workshop_call(backend, "app_workshop_repair", serde_json::json!({"requests": requests})).await
+    backend.app().workshop_repair(requests);
+    Ok(())
 }
 
 /// `cancelWorkshopRepairAndResubscribeMods`.
 #[tauri::command]
 #[specta::specta]
 pub async fn app_workshop_cancel_repair(backend: Backends<'_>, ids: Vec<String>) -> Result<(), String> {
-    workshop_call(backend, "app_workshop_cancel_repair", serde_json::json!({"ids": ids})).await
+    backend.app().workshop_cancel_repair(ids);
+    Ok(())
 }
 
 /// `uploadMod` (no `workshop_id`) and `updateMod`.
 #[tauri::command]
 #[specta::specta]
 pub async fn app_workshop_publish(backend: Backends<'_>, request: whmm_backend::app::WorkshopPublish) -> Result<(), String> {
-    let args = serde_json::to_value(request).map_err(|error| error.to_string())?;
-    workshop_call(backend, "app_workshop_publish", args).await
+    backend.app().workshop_publish(request);
+    Ok(())
 }
 
 /// Resolve a Steam Community collection ID using the shared, bounded HTTP lookup.
@@ -909,9 +882,9 @@ pub async fn app_steam_collection_lookup(
     collection_id: String,
     include_items: bool,
 ) -> MemberAnswer {
-    let args = serde_json::json!({"collectionId": collection_id, "includeItems": include_items}).to_string();
     let result = backend
-        .call("steam_collection_lookup", &args, None)
+        .app()
+        .steam_collection_lookup_text(collection_id, include_items)
         .await
         .map_err(|error| error.message)?;
     Ok(member_answer(result))
@@ -1076,10 +1049,7 @@ pub async fn app_workshop_optimizer_cache_info(backend: Backends<'_>) -> MemberA
 #[tauri::command]
 #[specta::specta]
 pub async fn app_workshop_optimizer_report(backend: Backends<'_>) -> Result<Option<String>, String> {
-    let user_data = backend.app().user_data_dir().unwrap_or_default();
-    let args = serde_json::json!({"userDataDir": user_data}).to_string();
-    backend.call("workshop_optimizer_run_report_load", &args, None).await
-        .map_err(|error| error.message).and_then(|json| serde_json::from_str(&json).map_err(|error| error.to_string()))
+    backend.app().optimizer_run_report().await.map_err(|error| error.message)
 }
 
 #[tauri::command]
@@ -1156,9 +1126,9 @@ pub async fn app_get_default_table_versions(backend: Backends<'_>) -> MemberAnsw
         .join(format!("schema_{game}.json.zst"))
         .to_string_lossy()
         .into_owned();
-    let args = serde_json::json!({"game": game, "dbPackPath": db_pack_path, "schemaPath": schema, "userDataPath": user_data}).to_string();
     let result = backend
-        .call("default_table_versions", &args, None)
+        .app()
+        .default_table_versions_text(game, db_pack_path, schema, user_data)
         .await
         .map_err(|error| error.message)?;
     let result: serde_json::Value = serde_json::from_str(&result).unwrap_or_default();
@@ -1180,9 +1150,9 @@ pub async fn app_get_schema_db_versions(backend: Backends<'_>) -> MemberAnswer {
         .join(format!("schema_{game}.json.zst"))
         .to_string_lossy()
         .into_owned();
-    let args = serde_json::json!({"game": game, "schemaPath": schema}).to_string();
     let result = backend
-        .call("schema_db_versions", &args, None)
+        .app()
+        .schema_db_versions_text(game, schema)
         .await
         .map_err(|error| error.message)?;
     let payload: serde_json::Value =
@@ -1206,9 +1176,9 @@ pub async fn app_write_text_files(
 ) -> MemberAnswer {
     let files: serde_json::Value =
         serde_json::from_str(&files_json).map_err(|error| error.to_string())?;
-    let args = serde_json::json!({"baseDirectory": base_directory, "files": files}).to_string();
     let result = backend
-        .call("app_write_text_files", &args, None)
+        .app()
+        .write_text_files_text(base_directory, files)
         .await
         .map_err(|error| error.message)?;
     Ok(member_answer(result))
@@ -1228,9 +1198,9 @@ pub async fn app_viewer_ready(
         .join(format!("schema_{game}.json.zst"))
         .to_string_lossy()
         .into_owned();
-    let schema_args = serde_json::json!({"game": game, "schemaPath": schema_path}).to_string();
     let schema_json = backend
-        .call("schema_db_versions", &schema_args, None)
+        .app()
+        .schema_db_versions_text(game.clone(), schema_path)
         .await
         .map_err(|error| error.message)?;
     let schema: serde_json::Value =
@@ -1273,8 +1243,7 @@ pub async fn app_viewer_ready(
 
 /// The staged edits Rust holds for a pack, for a viewer page that does not have the pack open.
 async fn emit_viewer_staging(app: &AppHandle, backend: &Backend, path: &str) {
-    let args = serde_json::json!({"path": path}).to_string();
-    let Ok(text) = backend.call("pack_staging", &args, None).await else { return };
+    let Ok(text) = backend.app().viewer_staging_text(path.to_owned()).await else { return };
     let Ok(staging) = serde_json::from_str::<serde_json::Value>(&text) else { return };
     let report = serde_json::json!({"path": path, "files": staging["upserts"], "deleted": staging["deleted"]});
     let _ = app.emit_to("viewer", crate::sink::PACK_STAGING_CHANNEL, report);
@@ -1284,9 +1253,9 @@ async fn emit_viewer_staging(app: &AppHandle, backend: &Backend, path: &str) {
 #[tauri::command]
 #[specta::specta]
 pub async fn app_viewer_pack_staging(backend: Backends<'_>, path: String) -> MemberAnswer {
-    let args = serde_json::json!({"path": path}).to_string();
     let result = backend
-        .call("pack_staging", &args, None)
+        .app()
+        .viewer_staging_text(path)
         .await
         .map_err(|error| error.message)?;
     Ok(member_answer(result))
@@ -1303,9 +1272,9 @@ pub async fn app_viewer_staged_view(backend: Backends<'_>, path: String, names_j
         .join(format!("schema_{game}.json.zst"))
         .to_string_lossy()
         .into_owned();
-    let args = serde_json::json!({"path": path, "schemaPath": schema_path, "names": names}).to_string();
     let result = backend
-        .call("pack_staged_view", &args, None)
+        .app()
+        .viewer_staged_view_text(path, schema_path, names)
         .await
         .map_err(|error| error.message)?;
     Ok(member_answer(result))
@@ -1344,9 +1313,9 @@ pub async fn app_viewer_close_pack(
     backend: Backends<'_>,
     path: String,
 ) -> Result<whmm_backend::app::ViewerSessionSnapshot, String> {
-    let args = serde_json::json!({"path": path.clone()}).to_string();
     backend
-        .call("pack_close", &args, None)
+        .app()
+        .viewer_release_pack(path.clone())
         .await
         .map_err(|error| error.message)?;
     let session = backend.app().viewer_close_pack(&path);

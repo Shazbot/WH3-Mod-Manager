@@ -5,6 +5,7 @@ use specta::Type;
 
 use crate::backend::CommandContext;
 use crate::error::CommandError;
+use crate::registry::{args_from_json, json_text};
 
 #[derive(Debug, Clone, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
@@ -71,6 +72,15 @@ fn write_files(base_directory: String, files: Vec<TextFileToWrite>) -> WriteText
 pub struct WriteTextFilesArgs {
     pub base_directory: String,
     pub files: Vec<TextFileToWrite>,
+}
+
+impl crate::app::AppApi<'_> {
+    /// Writes the renderer's text outputs below `base_directory`; `files` is its list, read as the command reads it.
+    pub async fn write_text_files_text(&self, base_directory: String, files: serde_json::Value) -> Result<String, CommandError> {
+        let args = serde_json::json!({"baseDirectory": base_directory, "files": files}).to_string();
+        let args: WriteTextFilesArgs = args_from_json(&args)?;
+        json_text(&self.backend.run(None, |ctx| app_write_text_files(ctx, args)).await?)
+    }
 }
 
 #[specta::specta]
