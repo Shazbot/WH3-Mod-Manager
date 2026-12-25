@@ -46,12 +46,14 @@ pub(super) fn is_workshop(mod_: &JsonObject) -> bool {
     }
 }
 
-// Not core::js `parse_int10`: no sign, Rust trim, and no digits give 0.
-/// `parseInt` of a decimal string: the leading digits, or 0.
+/// `parseInt` of a decimal time stamp; 0 where JavaScript gives NaN, which JSON cannot carry.
 pub(super) fn js_parse_int(value: &str) -> f64 {
-    let trimmed = value.trim_start();
-    let digits: String = trimmed.chars().take_while(char::is_ascii_digit).collect();
-    digits.parse().unwrap_or(0.0)
+    let number = whmm_core::js::parse_int10(value);
+    if number.is_nan() {
+        0.0
+    } else {
+        number
+    }
 }
 
 /// What a Steam worker told the hook: its first message, or why it ended without one.
@@ -792,5 +794,17 @@ mod tests {
         assert_eq!(messages.len(), 2);
         assert!(messages[0].starts_with("2 entries in ") && messages[0].contains("data") && messages[0].ends_with("were skipped."));
         assert!(messages[1].starts_with("1 entry in ") && messages[1].contains("content") && messages[1].ends_with("was skipped."));
+    }
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn a_time_stamp_is_parsed_like_parse_int() {
+        assert_eq!(js_parse_int("\u{feff}12"), 12.0);
+        assert_eq!(js_parse_int(" -3x"), -3.0);
+        assert_eq!(js_parse_int("\u{85}12"), 0.0);
     }
 }

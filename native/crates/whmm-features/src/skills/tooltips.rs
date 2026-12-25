@@ -7,7 +7,7 @@ use crate::effects::{strip_loc_img_tags, GetLoc};
 use crate::visuals::resolve_text_replacements;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
-use whmm_core::js::{is_js_whitespace, number_to_string};
+use whmm_core::js::{js_trim, number_to_string};
 
 #[derive(Debug, Clone, PartialEq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -215,14 +215,9 @@ fn to_percent(numerator: f64, denominator: f64) -> Option<f64> {
     (denominator > 0.0).then(|| js_round(numerator / denominator * 100.0))
 }
 
-// Not core::js trim: `c as u16` also trims astral characters such as U+12000.
-fn trim_js(text: &str) -> &str {
-    text.trim_matches(|c: char| is_js_whitespace(c as u16))
-}
-
 /// `normalizeUiPath`.
 fn normalize_ui_path(value: &str, append_png_when_missing: bool) -> Option<String> {
-    let mut normalized = trim_js(value).replace('/', "\\");
+    let mut normalized = js_trim(value).replace('/', "\\");
     while normalized.contains("\\\\") {
         normalized = normalized.replace("\\\\", "\\");
     }
@@ -1059,5 +1054,15 @@ mod tests {
         assert!(json.starts_with("{\"key\":\"bolt\",\"name\":\"Bolt\",\"description\":\"\""));
         assert!(json.contains("\"effectRange\":null"));
         assert!(json.contains("\"directDamage\":{\"dpsMin\":8,\"dpsMax\":15,\"duration\":5.55}"));
+    }
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn a_ui_path_keeps_an_astral_character_at_its_end() {
+        assert_eq!(normalize_ui_path(" a.png\u{12000}", false).as_deref(), Some("a.png\u{12000}"));
     }
 }

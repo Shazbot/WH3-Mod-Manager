@@ -313,14 +313,14 @@ fn js_number_formatting_matches_number_to_string() {
         (123456789012345680000.0, "123456789012345680000"), (1e-7, "1e-7"), (0.000001, "0.000001"), (1.25e-7, "1.25e-7"),
         (f64::INFINITY, "Infinity"), (f64::NEG_INFINITY, "-Infinity"), (-0.0, "0"),
     ] {
-        assert_eq!(js_number_to_string(n), expected, "{n}");
+        assert_eq!(whmm_core::js::number_to_string(n), expected, "{n}");
     }
 }
 
 #[tokio::test]
 async fn a_version_mismatch_prints_the_number_like_javascript() {
     let (session, mut host, _) = start();
-    for (raw, shown) in [("1.5", "1.5"), ("2.0", "2"), ("1e999", "Infinity"), ("0", "0"), ("-1", "-1")] {
+    for (raw, shown) in [("1.5", "1.5"), ("2.0", "2"), ("1e999", "Infinity"), ("0", "0"), ("-1", "-1"), ("-574.90264892578125", "-574.9026489257812")] {
         let (task, request) = issue(&session, &mut host, "hello", "{}").await;
         host.send_raw(&format!(r#"{{"protocolVersion":{raw},"requestId":"{}","success":true}}"#, request["requestId"].as_str().unwrap())).await;
         assert_err(task.await.unwrap(), "ProtocolVersionMismatch", &format!("WH3AssetHost response used protocol version {shown}; expected 1."));

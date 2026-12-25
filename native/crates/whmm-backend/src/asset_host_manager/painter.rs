@@ -18,6 +18,7 @@ use super::commands::AssetHostManagerResult;
 use super::events::AssetHostPainterSavePathRequest;
 use super::exports::AssetHostSnapshot;
 use super::js::{number_to_js_string, JsValue};
+use whmm_core::js::{js_trim, string_to_number};
 use super::sanitize::{
     normalize_asset_path, sanitize_painter_variant_selections, AssetPath, VariantSelection,
 };
@@ -1440,33 +1441,6 @@ fn absolute_path(path: &str, windows: bool) -> Result<String, String> {
     })
 }
 
-// Not core::js `Number`: Rust trim, accepts "inf", "nan" and "0x+1".
-fn js_number(text: &str) -> Option<f64> {
-    let value = text.trim();
-    if value.is_empty() {
-        return Some(0.0);
-    }
-    if let Some(v) = value
-        .strip_prefix("0x")
-        .or_else(|| value.strip_prefix("0X"))
-    {
-        return u64::from_str_radix(v, 16).ok().map(|n| n as f64);
-    }
-    if let Some(v) = value
-        .strip_prefix("0b")
-        .or_else(|| value.strip_prefix("0B"))
-    {
-        return u64::from_str_radix(v, 2).ok().map(|n| n as f64);
-    }
-    if let Some(v) = value
-        .strip_prefix("0o")
-        .or_else(|| value.strip_prefix("0O"))
-    {
-        return u64::from_str_radix(v, 8).ok().map(|n| n as f64);
-    }
-    value.parse().ok()
-}
-
 fn schema_row(
     root: &Value,
     table: &str,
@@ -1527,37 +1501,34 @@ fn schema_row(
             FieldType::Boolean => {
                 let text = supplied
                     .map(String::as_str)
-                    .unwrap_or(default)
-                    .trim()
-                    .to_ascii_lowercase();
+                    .unwrap_or(default);
+                let text = js_trim(text).to_ascii_lowercase();
                 CellValue::Boolean(u8::from(matches!(text.as_str(), "1" | "true" | "yes")))
             }
             FieldType::F32 => {
                 let text = supplied.map(String::as_str).unwrap_or(default);
-                let parsed = (!text.trim().is_empty())
-                    .then(|| js_number(text))
-                    .flatten()
+                let parsed = (!js_trim(text).is_empty())
+                    .then(|| string_to_number(text))
                     .filter(|n| n.is_finite());
                 let n = parsed
-                    .or_else(|| js_number(default))
+                    .or_else(|| Some(string_to_number(default)))
                     .filter(|n| n.is_finite())
                     .unwrap_or(0.0);
                 CellValue::F32(n as f32)
             }
             FieldType::F64 => {
                 let text = supplied.map(String::as_str).unwrap_or(default);
-                let parsed = (!text.trim().is_empty())
-                    .then(|| js_number(text))
-                    .flatten()
+                let parsed = (!js_trim(text).is_empty())
+                    .then(|| string_to_number(text))
                     .filter(|n| n.is_finite());
                 let n = parsed
-                    .or_else(|| js_number(default))
+                    .or_else(|| Some(string_to_number(default)))
                     .filter(|n| n.is_finite())
                     .unwrap_or(0.0);
                 CellValue::F64(n)
             }
             FieldType::I16 | FieldType::I32 | FieldType::I64 | FieldType::ColourRGB => {
-                let text = supplied.map(String::as_str).unwrap_or(default).trim();
+                let text = js_trim(supplied.map(String::as_str).unwrap_or(default));
                 let valid = !text.is_empty()
                     && (text
                         .bytes()
@@ -1566,7 +1537,7 @@ fn schema_row(
                 let n = if valid {
                     text.parse::<i64>().unwrap_or(0)
                 } else {
-                    js_number(default).unwrap_or(0.0) as i64
+                    string_to_number(default) as i64
                 };
                 match kind {
                     FieldType::I16 => CellValue::I16(n as i16),
@@ -2800,3 +2771,20 @@ impl AssetHostManager {
 #[cfg(test)]
 #[path = "painter/golden_tests.rs"]
 mod golden_tests;
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn a_row_value_is_read_like_number() {
+        let schema = serde_json::json!({ "definitions": { "t": [{ "version": 1, "fields": [
+            { "name": "a", "field_type": "F32", "default_value": "2", "is_key": false },
+            { "name": "b", "field_type": "F32", "default_value": "inf", "is_key": false },
+            { "name": "c", "field_type": "I32", "default_value": "3", "is_key": false },
+        ] }] } });
+        let values = HashMap::from([("a", "\u{85}5".to_string()), ("c", "\u{feff}7".to_string())]);
+        let (_, row) = schema_row(&schema, "t", &values).unwrap();
+        assert!(matches!(row[..], [CellValue::F32(a), CellValue::F32(b), CellValue::I32(7)] if a == 2.0 && b == 0.0), "{row:?}");
+    }
+}

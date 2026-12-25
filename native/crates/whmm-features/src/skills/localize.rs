@@ -130,11 +130,7 @@ pub fn pick_effect_attributes(
                 let mut parts = resolved.split("||");
                 let name = parts.next().unwrap_or("");
                 let description = parts.next().unwrap_or("");
-                let trim = |s: &str| {
-                    // Not core::js trim: `c as u16` also trims astral characters such as U+12000.
-                    s.trim_matches(|c: char| whmm_core::js::is_js_whitespace(c as u16))
-                        .to_string()
-                };
+                let trim = |s: &str| whmm_core::js::js_trim(s).to_string();
                 Some(UnitAttributeText {
                     name: trim(name),
                     description: trim(description),
@@ -429,5 +425,51 @@ mod tests {
             names,
             vec![("wh_main_emp_empire".to_string(), "Empire".to_string())]
         );
+    }
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+    use crate::skills::extract::Effect;
+
+    #[test]
+    fn an_attribute_name_keeps_an_astral_character_at_its_end() {
+        let get = |key: &str| (key == "unit_attributes_bullet_text_at").then(|| " Name\u{12000}||d ".to_string());
+        let skills = vec![TreeSkill {
+            title: String::new(),
+            description: String::new(),
+            x: 0.0,
+            y: 0.0,
+            img: String::new(),
+            effects: vec![Effect {
+                key: "a".into(),
+                effect_scope: "s".into(),
+                level: 1.0,
+                value: "1".into(),
+                effect_key: "a".into(),
+                icon_data: String::new(),
+                icon: None,
+                priority: None,
+                localized_key: None,
+                is_good: None,
+            }],
+            id: "a".into(),
+            linked_to_node: None,
+            max_level: 1.0,
+            orig_indent: String::new(),
+            orig_tier: String::new(),
+            is_hiddent_in_ui: false,
+            node_id: "n".into(),
+            faction: String::new(),
+            subculture: String::new(),
+            unlock_rank: 0.0,
+            auto_unlocks: None,
+            group: None,
+            localized_title: None,
+            localized_description: None,
+        }];
+        let attributes = HashMap::from([("a".to_string(), vec!["at".to_string()])]);
+        assert_eq!(pick_effect_attributes(&skills, &attributes, &get)[0].1[0].name, "Name\u{12000}");
     }
 }

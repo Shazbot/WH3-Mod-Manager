@@ -452,11 +452,20 @@ pub fn normalize_pack_file_path(value: &str) -> String {
         }
         out.push(c);
     }
-    // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
-    out.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
-        .to_string()
+    whmm_core::js::js_trim(&out).to_string()
 }
 
 pub fn pack_file_path_key(value: &str) -> String {
     whmm_core::js::lower(&normalize_pack_file_path(value))
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn a_pack_path_is_trimmed_like_javascript() {
+        assert_eq!(normalize_pack_file_path("/db/a\u{85}"), "db\\a\u{85}");
+        assert_eq!(normalize_pack_file_path("db/a\u{feff} "), "db\\a");
+    }
 }

@@ -249,43 +249,6 @@ mod json {
     }
 }
 
-// Not core::js `number_to_string`: a tie between two shortest forms takes the upper one, not the even one.
-/// `String(n)` for a JS number (the `protocolVersion` in the mismatch message).
-fn js_number_to_string(n: f64) -> String {
-    if n.is_nan() {
-        return "NaN".to_string();
-    }
-    if n == 0.0 {
-        return "0".to_string();
-    }
-    if n.is_infinite() {
-        return if n < 0.0 { "-Infinity" } else { "Infinity" }.to_string();
-    }
-    let sign = if n < 0.0 { "-" } else { "" };
-    // `{:e}` gives the shortest round-trip digits as `d.ddde<exp>`.
-    let scientific = format!("{:e}", n.abs());
-    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
-    let digits: String = mantissa.chars().filter(|c| *c != '.').collect();
-    let k = digits.len() as i32;
-    let n_exp = exponent.parse::<i32>().unwrap_or(0) + 1; // the spec's `n`
-    let body = if k <= n_exp && n_exp <= 21 {
-        format!("{digits}{}", "0".repeat((n_exp - k) as usize))
-    } else if 0 < n_exp && n_exp <= 21 {
-        format!("{}.{}", &digits[..n_exp as usize], &digits[n_exp as usize..])
-    } else if -6 < n_exp && n_exp <= 0 {
-        format!("0.{}{digits}", "0".repeat((-n_exp) as usize))
-    } else {
-        let e = n_exp - 1;
-        let sign_e = if e < 0 { '-' } else { '+' };
-        if k == 1 {
-            format!("{digits}e{sign_e}{}", e.abs())
-        } else {
-            format!("{}.{}e{sign_e}{}", &digits[..1], &digits[1..], e.abs())
-        }
-    };
-    format!("{sign}{body}")
-}
-
 /// Validates `fields_json` and returns the members to splice (empty string for `{}`).
 fn envelope_fields(fields_json: &str) -> Result<&str, CommandError> {
     serde_json::from_str::<IgnoredAny>(fields_json)
@@ -675,7 +638,7 @@ impl Inner {
                 "ProtocolVersionMismatch",
                 format!(
                     "WH3AssetHost response used protocol version {}; expected {PROTOCOL_VERSION}.",
-                    js_number_to_string(version)
+                    whmm_core::js::number_to_string(version)
                 ),
             )));
             return true;

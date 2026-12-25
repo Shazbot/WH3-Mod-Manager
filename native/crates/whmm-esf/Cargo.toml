@@ -13,6 +13,7 @@ serde = "1"
 # float_roundtrip: edit values like 1.1 must parse to the same f64 JavaScript wrote. No `preserve_order`: feature
 # unification would reorder whmm-core's maps; `ownership` order is read separately (see campaign_edits.rs).
 serde_json = { version = "1", features = ["float_roundtrip"] }
+whmm-core = { path = "../whmm-core" }
 
 [dev-dependencies]
 serde = { version = "1", features = ["derive"] }

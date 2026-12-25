@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use serde::Deserialize;
-use whmm_core::js::number_to_string;
+use whmm_core::js::{number_to_string, string_to_number};
 use whmm_core::json::{Json, JsonObject};
 
 use super::js_trim;
@@ -203,32 +203,6 @@ pub(crate) fn check_args(request_path: &str, parent_process_id: Option<u32>) -> 
 
 // ---------------------------------------------------------------------------------------------------------------
 // JS coercions
-
-// Not core::js `Number` only in the radix literals: these accumulate in f64, so above 2^53 they may round differently.
-/// `Number(string)` (`StringToNumber`).
-fn string_to_number(text: &str) -> f64 {
-    let text = js_trim(text);
-    if text.is_empty() {
-        return 0.0;
-    }
-    let lowered = text.to_ascii_lowercase();
-    for (prefix, radix) in [("0x", 16), ("0o", 8), ("0b", 2)] {
-        if let Some(digits) = lowered.strip_prefix(prefix) {
-            if digits.is_empty() {
-                return f64::NAN;
-            }
-            let mut value = 0.0f64;
-            for digit in digits.chars() {
-                match digit.to_digit(radix) {
-                    Some(digit) => value = value * f64::from(radix) + f64::from(digit),
-                    None => return f64::NAN,
-                }
-            }
-            return value;
-        }
-    }
-    whmm_core::js::string_to_number(text)
-}
 
 /// `Number(value)`.
 fn js_number(value: Option<&Json>) -> f64 {
@@ -923,5 +897,16 @@ pub(crate) fn describe_check_failure(exit_code: Option<i32>, message: &str, stde
         "HOST_TOO_OLD"
     } else {
         "HOST_FAILED"
+    }
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn a_long_radix_literal_is_rounded_once() {
+        // 2^57 + 17: accumulating in f64 loses the low bits one at a time and gives 2^57.
+        assert_eq!(js_number(Some(&Json::Str("0x200000000000011".into()))), 144_115_188_075_855_904.0);
     }
 }

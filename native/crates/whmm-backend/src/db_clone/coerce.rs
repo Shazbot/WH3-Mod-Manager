@@ -2,8 +2,7 @@
 //! `Number(text)` (StringToNumber), `BigInt(text)` (StringToBigInt, then `BigInt.asIntN(64, ..)`), ToInt32 and
 //! `String(number)`.
 //!
-//! `whmm_features::effects::js_number` is not used: it accepts `-+1` and `0x+1` and rejects hex, octal and binary
-//! text beyond u64. The functions here follow the ECMAScript grammar:
+//! The functions here work on UTF-16 units and follow the ECMAScript grammar:
 //!
 //! - StringToNumber: JS whitespace trim, empty is 0, `Infinity` with an optional sign, decimal literals with an
 //!   optional single sign (`5.`, `.5`, `1e3`), and unsigned `0x`/`0o`/`0b` integers of any length, rounded to the

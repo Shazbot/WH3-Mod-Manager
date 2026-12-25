@@ -258,11 +258,10 @@ pub fn normalize_tagged_image_path(image_path: &str) -> String {
     whmm_core::js::lower(&image_path.replace('/', "\\"))
 }
 
-// Not core::js `parse_int10`: also reads "0x", works in i64, astral trim.
+// Not core::js `parse_int10`: also reads "0x", works in i64.
 /// `Number.parseInt(text)` (radix 10 or a `0x` prefix); `None` is NaN.
 pub fn js_parse_int(text: &str) -> Option<i64> {
-    // Not core::js trim: `c as u16` also trims astral characters such as U+12000.
-    let t = text.trim_start_matches(|c: char| whmm_core::js::is_js_whitespace(c as u16));
+    let t = text.trim_start_matches(whmm_core::js::is_js_whitespace_char);
     let (neg, body) = match t.as_bytes().first() {
         Some(b'-') => (true, &t[1..]),
         Some(b'+') => (false, &t[1..]),
@@ -1074,4 +1073,15 @@ mod tests {
 /// Every table the skills build reads: the core ones and the ability ones.
 pub fn all_table_specs() -> Vec<TableSpec> {
     CORE_TABLES.iter().chain(ABILITY_TABLES.iter()).cloned().collect()
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn parse_int_does_not_skip_an_astral_character() {
+        assert_eq!(js_parse_int("\u{12000}3"), None);
+        assert_eq!(js_parse_int("\u{feff} 3"), Some(3));
+    }
 }

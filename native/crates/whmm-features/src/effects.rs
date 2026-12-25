@@ -1,7 +1,7 @@
 //! Effect text helpers shared by skills, tech trees and (later) buildings: ports of `stripLocImgTags`,
 //! `getRawEffectLocalization` and `formatEffectLocalization` (`src/skills.ts`).
 use crate::visuals::resolve_text_replacements;
-use whmm_core::js::{is_js_whitespace, number_to_string};
+use whmm_core::js::{js_trim, number_to_string};
 
 pub type GetLoc<'a> = &'a dyn Fn(&str) -> Option<String>;
 
@@ -43,44 +43,9 @@ pub fn strip_loc_img_tags(text: &str) -> String {
     out
 }
 
-// Not core::js `Number`: astral trim, accepts "+-1" and "0x+1", radix literals past u64 give None.
 /// `Number(text)` for the values the tables hold. `None` is NaN.
 pub fn js_number(text: &str) -> Option<f64> {
-    // Not core::js trim: `c as u16` also trims astral characters such as U+12000.
-    let t: &str = text.trim_matches(|c: char| is_js_whitespace(c as u16));
-    if t.is_empty() {
-        return Some(0.0);
-    }
-    let (sign, body) = match t.as_bytes()[0] {
-        b'-' => (-1.0, &t[1..]),
-        b'+' => (1.0, &t[1..]),
-        _ => (1.0, t),
-    };
-    if body == "Infinity" {
-        return Some(sign * f64::INFINITY);
-    }
-    if sign == 1.0 && t.len() == body.len() {
-        let radix = match body.get(..2) {
-            Some("0x") | Some("0X") => 16,
-            Some("0o") | Some("0O") => 8,
-            Some("0b") | Some("0B") => 2,
-            _ => 0,
-        };
-        if radix != 0 {
-            return u64::from_str_radix(&body[2..], radix)
-                .ok()
-                .map(|v| v as f64);
-        }
-    }
-    let valid = !body.is_empty()
-        && body
-            .bytes()
-            .all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'e' | b'E' | b'+' | b'-'))
-        && body.bytes().any(|b| b.is_ascii_digit());
-    if !valid {
-        return None;
-    }
-    body.parse::<f64>().ok().map(|v| sign * v)
+    Some(whmm_core::js::string_to_number(text)).filter(|n| !n.is_nan())
 }
 
 /// `getRawEffectLocalization`: `effects_description_<key>`, `{{tr:}}` resolved, image tags stripped unless kept;
@@ -129,14 +94,10 @@ pub fn format_effect_localization(
     keep_img_tags: bool,
 ) -> String {
     let mut localized = get_raw_effect_localization(effect_key, get, keep_img_tags);
-    let Some(value) = value.filter(|v| {
-        // Not core::js trim: `c as u16` also trims astral characters such as U+12000.
-        !v.trim_matches(|c: char| is_js_whitespace(c as u16))
-            .is_empty()
-    }) else {
+    let Some(value) = value.filter(|v| !js_trim(v).is_empty()) else {
         return localized;
     };
-    let Some(number) = js_number(value).filter(|n| !n.is_nan()) else {
+    let Some(number) = js_number(value) else {
         return localized;
     };
     let text = number_to_string(number);
@@ -217,5 +178,18 @@ mod tests {
         assert_eq!(js_number("-Infinity"), Some(f64::NEG_INFINITY));
         assert_eq!(js_number("nan"), None);
         assert_eq!(js_number("1.2.3"), None);
+    }
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn number_text_follows_javascript() {
+        for text in ["+-1", "0x+1", "\u{12000}1"] {
+            assert_eq!(js_number(text), None, "{text}");
+        }
+        assert_eq!(js_number("0x10000000000000000"), Some(18_446_744_073_709_551_616.0));
     }
 }

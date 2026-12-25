@@ -29,8 +29,7 @@ pub fn parse(text: &str) -> Option<SemVer> {
     if text.encode_utf16().count() > 256 {
         return None;
     }
-    // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
-    let trimmed = text.trim_matches(|ch: char| ch.is_whitespace() || ch == '\u{feff}');
+    let trimmed = whmm_core::js::js_trim(text);
     let body = trimmed.strip_prefix('v').unwrap_or(trimmed);
     let (rest, build) = match body.split_once('+') {
         Some((rest, build)) => (rest, Some(build)),
@@ -141,5 +140,16 @@ mod tests {
         assert_eq!(compare("1.0.0-1", "1.0.0-a"), Ordering::Less);
         assert_eq!(compare("1.0.0-B", "1.0.0-a"), Ordering::Less);
         assert_eq!(compare("v2.0.0", "1.9.9"), Ordering::Greater);
+    }
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn a_version_is_trimmed_like_javascript() {
+        assert!(parse("\u{feff}1.0.0 ").is_some());
+        assert!(parse("1.0.0\u{85}").is_none());
     }
 }

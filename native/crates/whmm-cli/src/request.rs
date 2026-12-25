@@ -257,11 +257,7 @@ fn paths_from(
         .strip_prefix('\u{feff}')
         .unwrap_or(&text)
         .split('\n')
-        .map(|line| {
-            // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
-            line.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
-                .to_string()
-        })
+        .map(|line| whmm_core::js::js_trim(line).to_string())
         .filter(|line| !line.is_empty())
         .collect();
     if lines.is_empty() || lines.len() > 1000 {

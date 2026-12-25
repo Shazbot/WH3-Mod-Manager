@@ -120,9 +120,7 @@ pub(crate) fn process_exited(
     signal: Option<&str>,
     stderr_tail: &str,
 ) -> CommandError {
-    // JS `trim` also strips U+FEFF.
-    // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
-    let stderr = stderr_tail.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
+    let stderr = whmm_core::js::js_trim(stderr_tail);
     let code = code.map_or_else(|| "null".to_string(), |code| code.to_string());
     client_error(
         "ProcessExited",
@@ -468,3 +466,14 @@ fn serve_decide(
 #[cfg(test)]
 #[path = "asset_host_serve_run_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn the_stderr_tail_is_trimmed_like_javascript() {
+        let error = process_exited(Some(1), None, " boom\u{85}\n");
+        assert!(error.message.ends_with("\nboom\u{85}"), "{:?}", error.message);
+    }
+}

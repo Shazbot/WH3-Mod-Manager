@@ -25,53 +25,9 @@ impl Value {
     }
 }
 
-// Not core::js `Number`: accepts "0x+1", radix literals past u64 give None.
+/// `Number(raw)`; `None` is NaN.
 fn parse_js_number(raw: &str) -> Option<f64> {
-    let raw = crate::js::js_trim(raw);
-    if raw.is_empty() {
-        return Some(0.0);
-    }
-    match raw {
-        "Infinity" | "+Infinity" => return Some(f64::INFINITY),
-        "-Infinity" => return Some(f64::NEG_INFINITY),
-        "NaN" | "+NaN" | "-NaN" | "Inf" | "+Inf" | "-Inf" => return None,
-        _ => {}
-    }
-    let unsigned = raw
-        .strip_prefix('+')
-        .or_else(|| raw.strip_prefix('-'))
-        .unwrap_or(raw);
-    if unsigned.len() != raw.len()
-        && (unsigned.starts_with("0x")
-            || unsigned.starts_with("0X")
-            || unsigned.starts_with("0b")
-            || unsigned.starts_with("0B")
-            || unsigned.starts_with("0o")
-            || unsigned.starts_with("0O"))
-    {
-        return None;
-    }
-    if let Some(hex) = raw.strip_prefix("0x").or_else(|| raw.strip_prefix("0X")) {
-        return u64::from_str_radix(hex, 16)
-            .ok()
-            .map(|number| number as f64);
-    }
-    if let Some(binary) = raw.strip_prefix("0b").or_else(|| raw.strip_prefix("0B")) {
-        return u64::from_str_radix(binary, 2)
-            .ok()
-            .map(|number| number as f64);
-    }
-    if let Some(octal) = raw.strip_prefix("0o").or_else(|| raw.strip_prefix("0O")) {
-        return u64::from_str_radix(octal, 8)
-            .ok()
-            .map(|number| number as f64);
-    }
-    if !raw.chars().all(|character| {
-        character.is_ascii_digit() || matches!(character, '.' | '+' | '-' | 'e' | 'E')
-    }) {
-        return None;
-    }
-    raw.parse::<f64>().ok().filter(|number| !number.is_nan())
+    Some(crate::js::string_to_number(raw)).filter(|number| !number.is_nan())
 }
 
 fn parse_value(raw: &str) -> Value {
@@ -650,5 +606,16 @@ mod tests {
                 case.name
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn a_vdf_value_is_a_number_only_when_javascript_says_so() {
+        assert_eq!(parse_js_number("0x+1"), None);
+        assert_eq!(parse_js_number("0x10000000000000000"), Some(18_446_744_073_709_551_616.0));
     }
 }

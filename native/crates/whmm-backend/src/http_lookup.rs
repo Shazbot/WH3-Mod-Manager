@@ -267,11 +267,7 @@ pub(crate) async fn legacy_pack_name(
 
 fn safe_pack_name(filename: &str) -> Option<String> {
     let normalized = filename.trim_end_matches('/').replace('\\', "/");
-    let name = normalized
-        .rsplit('/')
-        .next()?
-        // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
-        .trim_matches(|ch: char| ch.is_whitespace() || ch == '\u{feff}');
+    let name = whmm_core::js::js_trim(normalized.rsplit('/').next()?);
     let lower = name.to_ascii_lowercase();
     if lower.ends_with(".pack")
         && name.len() > 5
@@ -326,4 +322,15 @@ pub(crate) async fn wh3_patch_history(ctx: &impl Cancel) -> Result<Vec<GithubWh3
 
 fn http_error(error: impl std::fmt::Display) -> CommandError {
     CommandError::new("HTTP_REQUEST_FAILED", error.to_string())
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn a_pack_name_is_trimmed_like_javascript() {
+        assert_eq!(safe_pack_name("a.pack\u{85}"), None);
+        assert_eq!(safe_pack_name("\u{feff}a.pack ").as_deref(), Some("a.pack"));
+    }
 }

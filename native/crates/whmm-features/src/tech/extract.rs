@@ -6,7 +6,7 @@ use crate::input::{PackTables, TableRows, TableSpec, ALL_COLUMNS};
 use crate::skills::ordmap::OrdMap;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use whmm_core::js::{is_js_whitespace, parse_float, parse_int10};
+use whmm_core::js::{js_trim, parse_float, parse_int10};
 
 /// One table row as `schemaRowToRecord` makes it: every field, in schema order.
 pub type Record = Vec<(String, String)>;
@@ -27,11 +27,6 @@ pub const TECH_TABLES: &[TableSpec] = &[
 // ---------------------------------------------------------------------------------------------------------------
 // The TypeScript parse helpers
 
-// Not core::js trim: `c as u16` also trims astral characters such as U+12000.
-fn js_trim(text: &str) -> &str {
-    text.trim_matches(|c: char| is_js_whitespace(c as u16))
-}
-
 /// `getSchemaFieldValue`: the first field of that name.
 pub fn field<'a>(record: &'a Record, name: &str) -> Option<&'a str> {
     record.iter().find(|(n, _)| n == name).map(|(_, v)| v.as_str())
@@ -43,21 +38,10 @@ pub fn opt_string(value: Option<&str>) -> Option<String> {
     (!trimmed.is_empty()).then(|| trimmed.to_string())
 }
 
-// Not core::js parseInt/parseFloat only in the leading trim: `c as u16` also skips astral characters such as U+12000.
-fn js_parse_int(text: &str) -> Option<f64> {
-    let t = text.trim_start_matches(|c: char| is_js_whitespace(c as u16));
-    Some(parse_int10(t)).filter(|value| !value.is_nan())
-}
-
-fn js_parse_float(text: &str) -> Option<f64> {
-    let t = text.trim_start_matches(|c: char| is_js_whitespace(c as u16));
-    Some(parse_float(t)).filter(|value| !value.is_nan())
-}
-
 /// `parseOptionalNumber`: blank or not a finite number gives the fallback.
 pub fn opt_int(value: Option<&str>, fallback: f64) -> f64 {
     match value {
-        Some(v) if !js_trim(v).is_empty() => js_parse_int(v).filter(|n| n.is_finite()).unwrap_or(fallback),
+        Some(v) if !js_trim(v).is_empty() => Some(parse_int10(v)).filter(|n| n.is_finite()).unwrap_or(fallback),
         _ => fallback,
     }
 }
@@ -65,7 +49,7 @@ pub fn opt_int(value: Option<&str>, fallback: f64) -> f64 {
 /// `parseOptionalFloat`.
 pub fn opt_float(value: Option<&str>, fallback: f64) -> f64 {
     match value {
-        Some(v) if !js_trim(v).is_empty() => js_parse_float(v).filter(|n| n.is_finite()).unwrap_or(fallback),
+        Some(v) if !js_trim(v).is_empty() => Some(parse_float(v)).filter(|n| n.is_finite()).unwrap_or(fallback),
         _ => fallback,
     }
 }
@@ -519,5 +503,17 @@ mod tests {
         assert!(opt_bool(Some("maybe"), true));
         assert_eq!(opt_string(Some("  a ")).as_deref(), Some("a"));
         assert_eq!(opt_string(Some(" ")), None);
+    }
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn an_astral_character_is_not_trimmed() {
+        assert_eq!(opt_int(Some("\u{12000}5"), 9.0), 9.0);
+        assert_eq!(opt_float(Some("\u{12000}5"), 9.0), 9.0);
+        assert_eq!(opt_string(Some("a\u{12000}")).as_deref(), Some("a\u{12000}"));
     }
 }

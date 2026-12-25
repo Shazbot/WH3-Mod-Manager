@@ -395,11 +395,9 @@ fn strings<'a>(request: &'a JsonObject, key: &str) -> Vec<&'a str> {
 
 /// The files of `manifest.txt` that are not packs, by lowercase path.
 fn manifest_files(manifest: &str) -> Result<HashMap<String, String>> {
-    // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
-    let space = |c: char| c.is_whitespace() || c == '\u{feff}';
     manifest
         .split('\n')
-        .filter_map(|line| line.split(space).find(|word| !word.is_empty()))
+        .filter_map(|line| line.split(whmm_core::js::is_js_whitespace_char).find(|word| !word.is_empty()))
         .filter(|name| !name.to_lowercase().ends_with(".pack"))
         .map(|name| {
             let internal = normalize_internal_pack_path(name)?;
@@ -830,4 +828,15 @@ pub(super) fn extract(context: &Context, request: &JsonObject) -> Result<Outcome
         data,
         diagnostics: skipped.diagnostics,
     })
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn manifest_words_end_at_javascript_whitespace() {
+        let files = manifest_files("a.txt\u{85}b 1\n").unwrap();
+        assert!(files.contains_key("a.txt\u{85}b"), "{files:?}");
+    }
 }

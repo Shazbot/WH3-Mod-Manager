@@ -59,6 +59,21 @@ pub trait Host {
     fn windows_metadata(&self) -> WindowsMetadata;
 }
 
+/// The JSON the PowerShell probe prints.
+#[cfg(any(test, not(windows)))]
+fn parse_windows_metadata(out: &str) -> WindowsMetadata {
+    let Ok(json) = Json::parse(whmm_core::js::js_trim(out)) else {
+        return WindowsMetadata::default();
+    };
+    let text = |key: &str| json.get(key).and_then(Json::as_str).map(str::to_string);
+    WindowsMetadata {
+        app_data: text("appData"),
+        steam_path: text("steamPath"),
+        program_files: text("programFiles"),
+        program_files_x86: text("programFilesX86"),
+    }
+}
+
 pub struct SystemHost<'a>(pub &'a Context);
 
 /// Runs a fixed command and returns its output, giving up after five seconds or on cancellation.
@@ -147,17 +162,7 @@ impl Host for SystemHost<'_> {
             let Some(out) = run(self.0, "powershell.exe", &args) else {
                 return WindowsMetadata::default();
             };
-            // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
-            let Ok(json) = Json::parse(out.trim_start_matches('\u{feff}').trim()) else {
-                return WindowsMetadata::default();
-            };
-            let text = |key: &str| json.get(key).and_then(Json::as_str).map(str::to_string);
-            WindowsMetadata {
-                app_data: text("appData"),
-                steam_path: text("steamPath"),
-                program_files: text("programFiles"),
-                program_files_x86: text("programFilesX86"),
-            }
+            parse_windows_metadata(&out)
         }
     }
 }
@@ -412,10 +417,8 @@ pub fn discover_game_folders(context: &Context) -> Result<GameFolders> {
 
 /// `parseManifestPackNames`: the first word of each line, when it names a pack.
 pub fn parse_manifest_pack_names(text: &str) -> Vec<String> {
-    // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
-    let space = |c: char| c.is_whitespace() || c == '\u{feff}';
     text.split('\n')
-        .filter_map(|line| line.split(space).find(|word| !word.is_empty()))
+        .filter_map(|line| line.split(whmm_core::js::is_js_whitespace_char).find(|word| !word.is_empty()))
         .filter(|name| name.to_lowercase().ends_with(".pack"))
         .map(str::to_string)
         .collect()
@@ -450,4 +453,17 @@ pub fn validate_manifest_pack_name(name: &str) -> Result<&str> {
         ));
     }
     Ok(name)
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn whitespace_is_the_javascript_set() {
+        assert_eq!(parse_manifest_pack_names("a.pack\u{85}1\nb.pack\u{feff}2\n"), ["b.pack"]);
+        let answer = "\u{feff}{\"steamPath\":\"S\"}\u{a0}";
+        assert_eq!(parse_windows_metadata(answer).steam_path.as_deref(), Some("S"));
+        assert!(parse_windows_metadata("{}\u{85}").steam_path.is_none());
+    }
 }

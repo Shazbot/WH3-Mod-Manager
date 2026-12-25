@@ -178,43 +178,8 @@ pub(crate) fn integer_json(value: f64) -> Value {
     }
 }
 
-// Not core::js `number_to_string`: a tie between two shortest forms takes the upper one, not the even one.
 /// `Number.prototype.toString()` (radix 10).
-pub(crate) fn number_to_js_string(value: f64) -> String {
-    if value.is_nan() {
-        return "NaN".to_string();
-    }
-    if value == 0.0 {
-        return "0".to_string();
-    }
-    if value.is_infinite() {
-        return if value > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
-    }
-    let sign = if value < 0.0 { "-" } else { "" };
-    // `{:e}` prints the shortest digits that round-trip, as JavaScript does: `d.ddde<exp>`.
-    let scientific = format!("{:e}", value.abs());
-    let (mantissa, exponent) = scientific.split_once('e').expect("LowerExp has an exponent");
-    let digits: String = mantissa.chars().filter(|ch| *ch != '.').collect();
-    let exponent: i32 = exponent.parse().expect("integer exponent");
-    let k = digits.len() as i32;
-    let n = exponent + 1; // the decimal point sits after n digits
-    let body = if k <= n && n <= 21 {
-        format!("{digits}{}", "0".repeat((n - k) as usize))
-    } else if 0 < n && n <= 21 {
-        format!("{}.{}", &digits[..n as usize], &digits[n as usize..])
-    } else if -6 < n && n <= 0 {
-        format!("0.{}{digits}", "0".repeat((-n) as usize))
-    } else {
-        let e = n - 1;
-        let exp = format!("e{}{}", if e < 0 { "-" } else { "+" }, e.abs());
-        if k == 1 {
-            format!("{digits}{exp}")
-        } else {
-            format!("{}.{}{exp}", &digits[..1], &digits[1..])
-        }
-    };
-    format!("{sign}{body}")
-}
+pub(crate) use whmm_core::js::number_to_string as number_to_js_string;
 
 /// `Number.prototype.toFixed(1)`: the exact binary value is rounded to one decimal, ties (only the odd multiples of
 /// 0.25) go up in magnitude, `-0` prints `0.0`, a tiny negative prints `-0.0`, and magnitudes from 1e21 print like
@@ -389,5 +354,15 @@ mod tests {
         assert!(!JsValue::Number(f64::NAN).truthy());
         assert!(JsValue::Array(vec![]).truthy());
         assert!(!JsValue::String(String::new()).truthy());
+    }
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn a_number_tie_takes_the_even_form() {
+        assert_eq!(JsValue::Number(-574.902_648_925_781_3).to_js_string(), "-574.9026489257812");
     }
 }

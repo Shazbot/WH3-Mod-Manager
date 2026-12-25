@@ -4,6 +4,9 @@
 //! `JSON.stringify` and the TypeScript code relies on implicit coercion of whatever the caller put in them.
 
 use serde_json::{Number, Value};
+use whmm_core::js::string_to_number;
+/// `Number.prototype.toString()`.
+pub use whmm_core::js::number_to_string as js_num_str;
 
 /// `value?.key` on an optional value (None for non-objects and missing keys).
 pub fn prop<'a>(value: Option<&'a Value>, key: &str) -> Option<&'a Value> {
@@ -57,103 +60,6 @@ pub fn to_js_string(value: Option<&Value>) -> String {
     }
 }
 
-// Not core::js `number_to_string`: a tie between two shortest forms takes the upper one, not the even one.
-/// `Number.prototype.toString()`.
-pub fn js_num_str(x: f64) -> String {
-    if x.is_nan() {
-        return "NaN".to_string();
-    }
-    if x == 0.0 {
-        return "0".to_string();
-    }
-    if x.is_infinite() {
-        return if x > 0.0 { "Infinity" } else { "-Infinity" }.to_string();
-    }
-    let sign = if x < 0.0 { "-" } else { "" };
-    let abs = x.abs();
-    if !(1e-6..1e21).contains(&abs) {
-        let text = format!("{abs:e}");
-        let (mantissa, exponent) = text.split_once('e').unwrap_or((&text, "0"));
-        let exponent: i32 = exponent.parse().unwrap_or(0);
-        let exponent_sign = if exponent < 0 { "-" } else { "+" };
-        return format!("{sign}{mantissa}e{exponent_sign}{}", exponent.abs());
-    }
-    format!("{sign}{abs}")
-}
-
-// Not core::js `Number`: trims U+0085, and radix literals above 2^53 may round differently.
-/// `StringToNumber` for a string operand of `Number(...)`.
-fn string_to_number(text: &str) -> f64 {
-    // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
-    let trimmed = text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
-    if trimmed.is_empty() {
-        return 0.0;
-    }
-    for (prefix, radix) in [("0x", 16), ("0X", 16), ("0o", 8), ("0O", 8), ("0b", 2), ("0B", 2)] {
-        if let Some(rest) = trimmed.strip_prefix(prefix) {
-            if rest.is_empty() {
-                return f64::NAN;
-            }
-            let mut value = 0f64;
-            for c in rest.chars() {
-                match c.to_digit(radix) {
-                    Some(d) => value = value * radix as f64 + d as f64,
-                    None => return f64::NAN,
-                }
-            }
-            return value;
-        }
-    }
-    match trimmed {
-        "Infinity" | "+Infinity" => return f64::INFINITY,
-        "-Infinity" => return f64::NEG_INFINITY,
-        _ => {}
-    }
-    // Rust accepts "inf"/"nan"/"infinity" and a trailing dot forms JavaScript rejects or treats differently.
-    let valid = {
-        let bytes = trimmed.as_bytes();
-        let mut i = 0;
-        if i < bytes.len() && (bytes[i] == b'+' || bytes[i] == b'-') {
-            i += 1;
-        }
-        let digits_start = i;
-        while i < bytes.len() && bytes[i].is_ascii_digit() {
-            i += 1;
-        }
-        let mut digits = i - digits_start;
-        if i < bytes.len() && bytes[i] == b'.' {
-            i += 1;
-            let frac_start = i;
-            while i < bytes.len() && bytes[i].is_ascii_digit() {
-                i += 1;
-            }
-            digits += i - frac_start;
-        }
-        if digits == 0 {
-            false
-        } else {
-            if i < bytes.len() && (bytes[i] == b'e' || bytes[i] == b'E') {
-                i += 1;
-                if i < bytes.len() && (bytes[i] == b'+' || bytes[i] == b'-') {
-                    i += 1;
-                }
-                let exp_start = i;
-                while i < bytes.len() && bytes[i].is_ascii_digit() {
-                    i += 1;
-                }
-                if i == exp_start {
-                    i = usize::MAX;
-                }
-            }
-            i == bytes.len()
-        }
-    };
-    if !valid {
-        return f64::NAN;
-    }
-    trimmed.parse::<f64>().unwrap_or(f64::NAN)
-}
-
 /// `Number(x)` on an optional (possibly undefined) value.
 pub fn to_number(value: Option<&Value>) -> f64 {
     match value {
@@ -194,5 +100,17 @@ pub fn js_round(x: f64) -> f64 {
         floor + 1.0
     } else {
         floor
+    }
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn numbers_follow_javascript() {
+        // A tie between the two shortest forms takes the even one.
+        assert_eq!(js_num_str(-574.902_648_925_781_3), "-574.9026489257812");
+        assert!(to_number(Some(&Value::String("\u{85}1".into()))).is_nan());
     }
 }

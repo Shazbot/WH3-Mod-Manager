@@ -138,7 +138,7 @@ pub fn js_number(value: &Value) -> f64 {
         Value::Null => 0.0,
         Value::Bool(flag) => f64::from(u8::from(*flag)),
         Value::Number(number) => number.as_f64().unwrap_or(f64::NAN),
-        Value::String(text) => string_to_number(text),
+        Value::String(text) => whmm_core::js::string_to_number(text),
         Value::Array(items) => match items.as_slice() {
             [] => 0.0,
             [single] => js_number(&Value::String(match single {
@@ -150,34 +150,6 @@ pub fn js_number(value: &Value) -> f64 {
         },
         Value::Object(_) => f64::NAN,
     }
-}
-
-// Not core::js `Number`: trims U+0085, accepts "+-1" and "0x+1", radix literals past u64 give NaN.
-/// `Number(text)` for the forms a caller would send: decimal, exponent, `0x`/`0o`/`0b`, `Infinity`, blank is 0.
-fn string_to_number(text: &str) -> f64 {
-    // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
-    let trimmed = text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
-    if trimmed.is_empty() {
-        return 0.0;
-    }
-    for (prefix, radix) in [("0x", 16), ("0X", 16), ("0o", 8), ("0O", 8), ("0b", 2), ("0B", 2)] {
-        if let Some(digits) = trimmed.strip_prefix(prefix) {
-            return u64::from_str_radix(digits, radix).map_or(f64::NAN, |n| n as f64);
-        }
-    }
-    let (sign, body) = match trimmed.as_bytes()[0] {
-        b'-' => (-1.0, &trimmed[1..]),
-        b'+' => (1.0, &trimmed[1..]),
-        _ => (1.0, trimmed),
-    };
-    if body == "Infinity" {
-        return sign * f64::INFINITY;
-    }
-    let plain = body.bytes().all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'e' | b'E' | b'+' | b'-'));
-    if !plain || body.starts_with(['e', 'E']) {
-        return f64::NAN;
-    }
-    body.parse::<f64>().map_or(f64::NAN, |n| sign * n)
 }
 
 /// `Array.prototype.slice(start, end)` bounds for non-negative `start`: both are truncated, then clamped.
@@ -413,5 +385,17 @@ mod tests {
         assert_eq!(js_number(&json!([7])), 7.0);
         assert!(js_number(&json!({})).is_nan());
         assert!(js_number(&json!([1, 2])).is_nan());
+    }
+}
+
+#[cfg(test)]
+mod js_alignment_tests {
+    use super::*;
+
+    #[test]
+    fn a_string_argument_is_converted_like_number() {
+        for text in ["\u{85}12", "+-1", "0x+1"] {
+            assert!(js_number(&Value::String(text.into())).is_nan(), "{text}");
+        }
     }
 }

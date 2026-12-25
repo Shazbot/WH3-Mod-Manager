@@ -221,6 +221,15 @@ fn an_unusable_default_cache_is_left_out_and_an_explicit_one_is_refused() {
 }
 
 #[test]
+fn a_path_list_line_is_trimmed_like_javascript() {
+    let work = Workspace::new("list-trim");
+    std::fs::write(work.0.join("paths.txt"), "textures/a.dds\u{85}\u{a0}\n").unwrap();
+    let (result, _) = work.json(&["asset", "users", "input.pack", "--paths-from", "paths.txt", "--format", "json", "--no-cache"]);
+    // U+0085 is not whitespace to `trim`, U+00A0 is.
+    assert_eq!(result["data"]["targets"][0]["targetPath"], "textures\\a.dds\u{85}", "{result}");
+}
+
+#[test]
 fn a_path_list_may_have_a_byte_order_mark_and_is_not_overwritten_by_the_report() {
     let work = Workspace::new("list");
     let content = "\u{feff}textures/a.dds\r\n\r\nvariantmeshes/a.variantmeshdefinition\r\n";
