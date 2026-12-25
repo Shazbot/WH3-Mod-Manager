@@ -22,10 +22,9 @@ use super::super::AppApi;
 use super::{Captured, Launch, LaunchMod, LaunchOptions, StartGameResult, WORKSHOP_MOD_STAGING_FOLDER};
 use crate::backend::{Backend, CancelToken, CommandContext, EventTap};
 use crate::error::CommandError;
-use crate::registry::args_from_json;
 use crate::workshop_optimizer::background::report::{LaunchReportArgs, ReportOutcome};
 use crate::workshop_optimizer::background::scheduler::BackgroundStatus;
-use crate::workshop_optimizer::background::selection::SelectionResult;
+use crate::workshop_optimizer::background::selection::{SelectionArgs, SelectionMod, SelectionResult};
 use crate::workshop_optimizer::host_lines::WorkshopOptimizerOptions;
 use crate::workshop_optimizer::optimizer::{
     OptimizerLoadOrderItem, OptimizerModRecord, OptimizerSummary, WorkshopOptimizerOpenArgs,
@@ -1069,23 +1068,32 @@ fn text_of(value: &Json, key: &str) -> String {
     value.get(key).map(Json::to_js_string).unwrap_or_default()
 }
 
-fn string_pairs(value: Option<&Json>) -> Value {
-    value.map_or(Value::Null, as_serde)
+/// A value of the request passed on whole, as the optimizer's type for it. A value of another shape is refused.
+fn passed_on<T: DeserializeOwned>(value: Option<&Json>) -> Result<Option<T>, CommandError> {
+    value
+        .map(|value| serde_json::from_value(as_serde(value)))
+        .transpose()
+        .map_err(|error| CommandError::invalid_args(error.to_string()))
 }
 
-/// A `SelectionMod` of the optimizer commands.
-pub(super) fn selection_mod(m: &LaunchMod) -> Value {
-    json!({
-        "name": m.name,
-        "path": m.path,
-        "modDirectory": m.mod_directory,
-        "sourceKind": m.source_kind,
-        "isInModding": m.is_in_modding,
-        "isInData": m.is_in_data,
-        "humanName": m.truthy_value("humanName").map_or(Value::Null, as_serde),
-        "workshopId": m.truthy_value("workshopId").map_or(Value::Null, as_serde),
-        "reqModIdToName": string_pairs(m.non_null("reqModIdToName")),
-        "dependencyPacks": string_pairs(m.non_null("dependencyPacks")),
+/// The optimizer's `SelectionMod` of a launch mod.
+pub(super) fn selection_mod(m: &LaunchMod) -> Result<SelectionMod, CommandError> {
+    // In the order of the keys, so that the first refusal is the one reported.
+    let dependency_packs = passed_on(m.non_null("dependencyPacks"))?;
+    let human_name = passed_on(m.truthy_value("humanName"))?;
+    let req_mod_id_to_name = passed_on(m.non_null("reqModIdToName"))?;
+    let workshop_id = passed_on(m.truthy_value("workshopId"))?;
+    Ok(SelectionMod {
+        name: m.name.clone(),
+        human_name,
+        path: m.path.clone(),
+        mod_directory: m.mod_directory.clone(),
+        source_kind: m.source_kind.clone(),
+        is_in_modding: m.is_in_modding,
+        is_in_data: m.is_in_data,
+        workshop_id,
+        req_mod_id_to_name,
+        dependency_packs,
     })
 }
 
@@ -1224,11 +1232,6 @@ where
     backend.run_in(&backend.standalone_context(), command).await
 }
 
-/// Arguments that hold values of the request's mods, refused as the command's JSON would refuse them.
-fn typed<T: DeserializeOwned>(values: Vec<Value>) -> Result<T, CommandError> {
-    serde_json::from_value(Value::Array(values)).map_err(|error| CommandError::invalid_args(error.to_string()))
-}
-
 /// What the optimizer part of the launch holds while staging runs.
 struct Optimizer {
     handle_id: String,
@@ -1308,12 +1311,11 @@ pub(super) async fn stage_mods(
     let mut staged_directories: Vec<String> = Vec::new();
     let mut custom_selection: Option<SelectionResult> = None;
     if want_optimizer {
-        let args = json!({
-            "mods": sorted.iter().map(selection_mod).collect::<Vec<_>>(),
-            "dataPackNames": real_data,
-        });
-        let selected = match args_from_json(&args.to_string()) {
-            Ok(args) => run_standalone(backend, |ctx| workshop_optimizer_select_custom_folders(ctx, args)).await,
+        let selected = match sorted.iter().map(selection_mod).collect() {
+            Ok(mods) => {
+                let args = SelectionArgs { mods, data_pack_names: real_data };
+                run_standalone(backend, |ctx| workshop_optimizer_select_custom_folders(ctx, args)).await
+            }
             Err(error) => Err(error),
         };
         match selected {
@@ -1629,19 +1631,21 @@ async fn open_optimizer(
     );
     let compress_rigid = options.rigid_compression.unwrap_or(rigid_default);
     let handle_id = new_id();
-    let load_order = sorted
+    let load_order: Result<Vec<OptimizerLoadOrderItem>, CommandError> = sorted
         .iter()
         .map(|item| {
-            json!({
-                "name": item.name,
-                "pathUnits": units(&item.path),
-                "workshopId": item.truthy_value("workshopId").map_or(Value::Null, as_serde),
-                "reqModIdToName": string_pairs(item.non_null("reqModIdToName")),
-                "dependencyPacks": string_pairs(item.non_null("dependencyPacks")),
+            let dependency_packs = passed_on(item.non_null("dependencyPacks"))?;
+            let req_mod_id_to_name = passed_on(item.non_null("reqModIdToName"))?;
+            let workshop_id = passed_on(item.truthy_value("workshopId"))?;
+            Ok(OptimizerLoadOrderItem {
+                name: item.name.clone(),
+                path_units: units(&item.path),
+                workshop_id,
+                req_mod_id_to_name,
+                dependency_packs,
             })
         })
         .collect();
-    let load_order: Result<Vec<OptimizerLoadOrderItem>, CommandError> = typed(load_order);
     let args = load_order.map(|load_order| WorkshopOptimizerOpenArgs {
         handle_id: handle_id.clone(),
         game_folder_units: units(&captured.game_path),
@@ -1858,7 +1862,8 @@ async fn launch_report(
             })
         })
         .collect();
-    let args = typed(sorted.iter().map(selection_mod).collect()).and_then(|mods| {
+    let mods: Result<Vec<SelectionMod>, CommandError> = sorted.iter().map(selection_mod).collect();
+    let args = mods.and_then(|mods| {
         Ok(LaunchReportArgs {
             game: captured.game.clone(),
             user_data_dir: facts.user_data_dir,

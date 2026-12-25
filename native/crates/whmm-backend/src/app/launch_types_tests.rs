@@ -26,8 +26,12 @@ fn mod_meaning(text: &str) -> String {
     )
 }
 
+/// The optimizer's `SelectionMod` of a mod, or why its command refuses it (without the position in the JSON text).
 fn selection_text(text: &str) -> String {
-    staging::selection_mod(&LaunchMod::from_json(&parse(text))).to_string()
+    match staging::selection_mod(&LaunchMod::from_json(&parse(text))) {
+        Ok(selection) => serde_json::to_value(selection).unwrap().to_string(),
+        Err(error) => error.message.split(" at line").next().unwrap().to_owned(),
+    }
 }
 
 fn mode_of(options: &str) -> &'static str {
@@ -74,19 +78,37 @@ const MOD_MEANINGS: [&str; 6] = [
     "1,2|[object Object]|true|true|false|1,2",
 ];
 
+/// One wrong type at a time among the values passed on whole.
+const REFUSED: [&str; 5] = [
+    r#"{"humanName":5}"#,
+    r#"{"workshopId":123}"#,
+    r#"{"reqModIdToName":[["1"]]}"#,
+    r#"{"dependencyPacks":[1]}"#,
+    r#"{"humanName":"n","workshopId":"12","reqModIdToName":[["1","a"]],"dependencyPacks":[]}"#,
+];
+
+const REFUSALS: [&str; 5] = [
+    "invalid type: integer `5`, expected a string",
+    "invalid type: integer `123`, expected a string",
+    "invalid length 1, expected a tuple of size 2",
+    "invalid type: integer `1`, expected a string",
+    "{\"dependencyPacks\":[],\"humanName\":\"n\",\"isInData\":false,\"isInModding\":false,\"modDirectory\":\"\",\"name\":\"\",\"path\":\"\",\"reqModIdToName\":[[\"1\",\"a\"]],\"sourceKind\":\"workshop\",\"workshopId\":\"12\"}",
+];
+
 const SELECTIONS: [&str; 6] = [
     "{\"dependencyPacks\":null,\"humanName\":null,\"isInData\":false,\"isInModding\":false,\"modDirectory\":\"\",\"name\":\"\",\"path\":\"\",\"reqModIdToName\":null,\"sourceKind\":\"workshop\",\"workshopId\":null}",
     "{\"dependencyPacks\":null,\"humanName\":null,\"isInData\":false,\"isInModding\":false,\"modDirectory\":\"null\",\"name\":\"null\",\"path\":\"null\",\"reqModIdToName\":null,\"sourceKind\":\"workshop\",\"workshopId\":null}",
     "{\"dependencyPacks\":null,\"humanName\":null,\"isInData\":false,\"isInModding\":false,\"modDirectory\":\"\",\"name\":\"\",\"path\":\"\",\"reqModIdToName\":null,\"sourceKind\":\"workshop\",\"workshopId\":null}",
-    "{\"dependencyPacks\":0,\"humanName\":null,\"isInData\":false,\"isInModding\":false,\"modDirectory\":\"0\",\"name\":\"0\",\"path\":\"0\",\"reqModIdToName\":0,\"sourceKind\":\"workshop\",\"workshopId\":null}",
+    "invalid type: integer `0`, expected a sequence",
     "{\"dependencyPacks\":[\"b\"],\"humanName\":\"  x  \",\"isInData\":true,\"isInModding\":true,\"modDirectory\":\"0\",\"name\":\"false\",\"path\":\"5\",\"reqModIdToName\":[[\"1\",\"a\"]],\"sourceKind\":\"false\",\"workshopId\":\"0\"}",
-    "{\"dependencyPacks\":false,\"humanName\":\"   \",\"isInData\":true,\"isInModding\":true,\"modDirectory\":\"true\",\"name\":\"1,2\",\"path\":\"[object Object]\",\"reqModIdToName\":\"s\",\"sourceKind\":\"1.5\",\"workshopId\":{}}",
+    "invalid type: boolean `false`, expected a sequence",
 ];
 
 #[test]
 fn each_mod_field_is_read_by_its_rule() {
     assert_eq!(MODS.map(mod_meaning), MOD_MEANINGS);
     assert_eq!(MODS.map(selection_text), SELECTIONS);
+    assert_eq!(REFUSED.map(selection_text), REFUSALS);
 }
 
 #[test]
