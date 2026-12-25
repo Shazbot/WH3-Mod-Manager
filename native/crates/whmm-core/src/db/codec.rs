@@ -490,6 +490,7 @@ pub struct CellPatch {
     pub value: CellValue,
 }
 
+// Not core::js `number_to_string`: Display form, so no exponents, and -0 is "-0".
 /// `${number}` as JavaScript prints it, for the cases that can occur here.
 pub fn js_number(v: f64) -> String {
     if v.is_nan() {

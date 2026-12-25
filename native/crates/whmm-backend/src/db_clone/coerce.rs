@@ -110,6 +110,7 @@ fn decimal_to_f64(text: &[u8]) -> Option<f64> {
     format!("{}.{}e{}{}", part(int, "0"), part(frac, "0"), String::from_utf8_lossy(exponent_sign), part(exponent, "0")).parse().ok()
 }
 
+// Not merged with core::js `Number`: takes UTF-16 units, and radix literals above 2^128 round differently.
 /// `Number(text)`.
 pub(crate) fn string_to_number(text: &[u16]) -> f64 {
     let trimmed = trim_js(text);

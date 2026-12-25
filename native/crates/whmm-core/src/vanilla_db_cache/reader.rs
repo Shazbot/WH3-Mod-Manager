@@ -471,6 +471,7 @@ pub struct VanillaDbCache {
     bytes_read: AtomicU64,
 }
 
+// Not core::js `number_to_string`: no exponent forms.
 fn js_number(value: f64) -> String {
     if value.is_nan() {
         "NaN".to_string()

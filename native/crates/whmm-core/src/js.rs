@@ -3,8 +3,10 @@ use std::cmp::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 mod date;
+mod parse;
 mod trim;
 pub use date::{civil_from_days, days_from_civil};
+pub use parse::{parse_float, parse_int10, string_to_number};
 pub use trim::{is_js_whitespace, is_js_whitespace_char, js_trim, js_trim_end_units, js_trim_start_units, js_trim_units};
 
 /// Node's `stats.*timeMs`: whole seconds and nanoseconds are converted separately, then added, which keeps

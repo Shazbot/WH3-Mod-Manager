@@ -258,6 +258,7 @@ pub fn normalize_tagged_image_path(image_path: &str) -> String {
     whmm_core::js::lower(&image_path.replace('/', "\\"))
 }
 
+// Not core::js `parse_int10`: also reads "0x", works in i64, astral trim.
 /// `Number.parseInt(text)` (radix 10 or a `0x` prefix); `None` is NaN.
 pub fn js_parse_int(text: &str) -> Option<i64> {
     // Not core::js trim: `c as u16` also trims astral characters such as U+12000.

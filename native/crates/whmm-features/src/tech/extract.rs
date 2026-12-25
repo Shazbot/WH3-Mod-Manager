@@ -6,7 +6,7 @@ use crate::input::{PackTables, TableRows, TableSpec, ALL_COLUMNS};
 use crate::skills::ordmap::OrdMap;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use whmm_core::js::is_js_whitespace;
+use whmm_core::js::{is_js_whitespace, parse_float, parse_int10};
 
 /// One table row as `schemaRowToRecord` makes it: every field, in schema order.
 pub type Record = Vec<(String, String)>;
@@ -43,65 +43,15 @@ pub fn opt_string(value: Option<&str>) -> Option<String> {
     (!trimmed.is_empty()).then(|| trimmed.to_string())
 }
 
-/// `Number.parseInt(text, 10)` of the longest integer prefix; `None` is NaN.
+// Not core::js parseInt/parseFloat only in the leading trim: `c as u16` also skips astral characters such as U+12000.
 fn js_parse_int(text: &str) -> Option<f64> {
     let t = text.trim_start_matches(|c: char| is_js_whitespace(c as u16));
-    let (negative, digits) = match t.as_bytes().first() {
-        Some(b'-') => (true, &t[1..]),
-        Some(b'+') => (false, &t[1..]),
-        _ => (false, t),
-    };
-    let end = digits.bytes().take_while(u8::is_ascii_digit).count();
-    if end == 0 {
-        return None;
-    }
-    let value: f64 = digits[..end].parse().ok()?;
-    Some(if negative { -value } else { value })
+    Some(parse_int10(t)).filter(|value| !value.is_nan())
 }
 
-/// `Number.parseFloat`: the longest decimal prefix (or `Infinity`); `None` is NaN.
 fn js_parse_float(text: &str) -> Option<f64> {
     let t = text.trim_start_matches(|c: char| is_js_whitespace(c as u16));
-    let b = t.as_bytes();
-    let mut i = 0;
-    if matches!(b.first(), Some(b'-') | Some(b'+')) {
-        i = 1;
-    }
-    if t[i..].starts_with("Infinity") {
-        return Some(if b[0] == b'-' { f64::NEG_INFINITY } else { f64::INFINITY });
-    }
-    let digits_start = i;
-    while i < b.len() && b[i].is_ascii_digit() {
-        i += 1;
-    }
-    let mut seen_digits = i > digits_start;
-    if i < b.len() && b[i] == b'.' {
-        let mut j = i + 1;
-        while j < b.len() && b[j].is_ascii_digit() {
-            j += 1;
-        }
-        if j > i + 1 || seen_digits {
-            seen_digits = seen_digits || j > i + 1;
-            i = j;
-        }
-    }
-    if !seen_digits {
-        return None;
-    }
-    if i < b.len() && (b[i] == b'e' || b[i] == b'E') {
-        let mut j = i + 1;
-        if j < b.len() && (b[j] == b'+' || b[j] == b'-') {
-            j += 1;
-        }
-        let exp_start = j;
-        while j < b.len() && b[j].is_ascii_digit() {
-            j += 1;
-        }
-        if j > exp_start {
-            i = j;
-        }
-    }
-    t[..i].parse::<f64>().ok()
+    Some(parse_float(t)).filter(|value| !value.is_nan())
 }
 
 /// `parseOptionalNumber`: blank or not a finite number gives the fallback.

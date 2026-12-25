@@ -25,6 +25,7 @@ impl Value {
     }
 }
 
+// Not core::js `Number`: accepts "0x+1", radix literals past u64 give None.
 fn parse_js_number(raw: &str) -> Option<f64> {
     let raw = crate::js::js_trim(raw);
     if raw.is_empty() {

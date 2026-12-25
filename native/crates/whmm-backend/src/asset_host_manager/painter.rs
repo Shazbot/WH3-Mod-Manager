@@ -1440,6 +1440,7 @@ fn absolute_path(path: &str, windows: bool) -> Result<String, String> {
     })
 }
 
+// Not core::js `Number`: Rust trim, accepts "inf", "nan" and "0x+1".
 fn js_number(text: &str) -> Option<f64> {
     let value = text.trim();
     if value.is_empty() {

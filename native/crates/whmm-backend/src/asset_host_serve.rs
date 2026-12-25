@@ -249,6 +249,7 @@ mod json {
     }
 }
 
+// Not core::js `number_to_string`: a tie between two shortest forms takes the upper one, not the even one.
 /// `String(n)` for a JS number (the `protocolVersion` in the mismatch message).
 fn js_number_to_string(n: f64) -> String {
     if n.is_nan() {

@@ -152,6 +152,7 @@ pub fn js_number(value: &Value) -> f64 {
     }
 }
 
+// Not core::js `Number`: trims U+0085, accepts "+-1" and "0x+1", radix literals past u64 give NaN.
 /// `Number(text)` for the forms a caller would send: decimal, exponent, `0x`/`0o`/`0b`, `Infinity`, blank is 0.
 fn string_to_number(text: &str) -> f64 {
     // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.

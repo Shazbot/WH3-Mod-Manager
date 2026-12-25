@@ -204,6 +204,7 @@ pub(crate) fn check_args(request_path: &str, parent_process_id: Option<u32>) -> 
 // ---------------------------------------------------------------------------------------------------------------
 // JS coercions
 
+// Not core::js `Number` only in the radix literals: these accumulate in f64, so above 2^53 they may round differently.
 /// `Number(string)` (`StringToNumber`).
 fn string_to_number(text: &str) -> f64 {
     let text = js_trim(text);
@@ -226,48 +227,7 @@ fn string_to_number(text: &str) -> f64 {
             return value;
         }
     }
-    let (negative, body) = match text.as_bytes()[0] {
-        b'+' => (false, &text[1..]),
-        b'-' => (true, &text[1..]),
-        _ => (false, text),
-    };
-    if body == "Infinity" {
-        return if negative { f64::NEG_INFINITY } else { f64::INFINITY };
-    }
-    // StrDecimalLiteral: digits [. digits] [e [+-] digits], at least one digit in the mantissa.
-    let bytes = body.as_bytes();
-    let mut position = 0;
-    let digits = |from: usize| bytes[from..].iter().take_while(|byte| byte.is_ascii_digit()).count();
-    let integer = digits(position);
-    position += integer;
-    let mut fraction = 0;
-    if bytes.get(position) == Some(&b'.') {
-        fraction = digits(position + 1);
-        position += 1 + fraction;
-    }
-    if integer + fraction == 0 {
-        return f64::NAN;
-    }
-    if matches!(bytes.get(position), Some(b'e' | b'E')) {
-        let mut exponent = position + 1;
-        if matches!(bytes.get(exponent), Some(b'+' | b'-')) {
-            exponent += 1;
-        }
-        let exponent_digits = digits(exponent);
-        if exponent_digits == 0 {
-            return f64::NAN;
-        }
-        position = exponent + exponent_digits;
-    }
-    if position != bytes.len() {
-        return f64::NAN;
-    }
-    let magnitude: f64 = body.parse().unwrap_or(f64::NAN);
-    if negative {
-        -magnitude
-    } else {
-        magnitude
-    }
+    whmm_core::js::string_to_number(text)
 }
 
 /// `Number(value)`.

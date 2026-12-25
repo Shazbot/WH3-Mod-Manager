@@ -57,6 +57,7 @@ pub fn to_js_string(value: Option<&Value>) -> String {
     }
 }
 
+// Not core::js `number_to_string`: a tie between two shortest forms takes the upper one, not the even one.
 /// `Number.prototype.toString()`.
 pub fn js_num_str(x: f64) -> String {
     if x.is_nan() {
@@ -80,6 +81,7 @@ pub fn js_num_str(x: f64) -> String {
     format!("{sign}{abs}")
 }
 
+// Not core::js `Number`: trims U+0085, and radix literals above 2^53 may round differently.
 /// `StringToNumber` for a string operand of `Number(...)`.
 fn string_to_number(text: &str) -> f64 {
     // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.

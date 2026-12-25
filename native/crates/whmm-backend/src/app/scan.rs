@@ -46,6 +46,7 @@ pub(super) fn is_workshop(mod_: &JsonObject) -> bool {
     }
 }
 
+// Not core::js `parse_int10`: no sign, Rust trim, and no digits give 0.
 /// `parseInt` of a decimal string: the leading digits, or 0.
 pub(super) fn js_parse_int(value: &str) -> f64 {
     let trimmed = value.trim_start();

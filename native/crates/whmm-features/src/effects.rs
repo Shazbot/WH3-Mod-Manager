@@ -43,6 +43,7 @@ pub fn strip_loc_img_tags(text: &str) -> String {
     out
 }
 
+// Not core::js `Number`: astral trim, accepts "+-1" and "0x+1", radix literals past u64 give None.
 /// `Number(text)` for the values the tables hold. `None` is NaN.
 pub fn js_number(text: &str) -> Option<f64> {
     // Not core::js trim: `c as u16` also trims astral characters such as U+12000.

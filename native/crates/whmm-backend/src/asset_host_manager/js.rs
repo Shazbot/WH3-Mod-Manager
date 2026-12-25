@@ -131,6 +131,7 @@ impl JsValue {
     }
 }
 
+// Not core::js `Number`: no radix literals ("0x10" is NaN).
 /// `Number(text)` for the texts an encoder produces (decimal numbers, `NaN`, `Infinity`, `-Infinity`, `-0`); anything
 /// else is `NaN`.
 fn js_number_from_text(text: &str) -> f64 {
@@ -177,6 +178,7 @@ pub(crate) fn integer_json(value: f64) -> Value {
     }
 }
 
+// Not core::js `number_to_string`: a tie between two shortest forms takes the upper one, not the even one.
 /// `Number.prototype.toString()` (radix 10).
 pub(crate) fn number_to_js_string(value: f64) -> String {
     if value.is_nan() {
