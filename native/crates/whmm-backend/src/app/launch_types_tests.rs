@@ -36,12 +36,13 @@ fn mode_of(options: &str) -> &'static str {
 
 fn optimizer_options_text(value: Option<&str>) -> String {
     let value = value.map(parse);
-    serde_json::to_string(&staging::normalize_optimizer_options(value.as_ref())).unwrap()
+    // Through `Value`, whose keys are sorted.
+    serde_json::to_value(staging::normalize_optimizer_options(value.as_ref())).unwrap().to_string()
 }
 
 fn event_text(progress: &str) -> String {
-    let progress: serde_json::Value = serde_json::from_str(progress).unwrap();
-    serde_json::to_string(&staging::progress_event("r", &progress, "running", &[])).unwrap()
+    let progress = serde_json::from_str(progress).unwrap();
+    serde_json::to_string(&staging::progress_event("r", &progress, staging::EventStatus::Running)).unwrap()
 }
 
 /// `userFlowOptions` and `packDataOverwrites` as the flow run (and so the v17 cache key) receives them.

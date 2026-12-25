@@ -6,7 +6,7 @@ use crate::error::CommandError;
 use crate::registry::Command;
 
 use super::plan::{StageArgs, StageError, StageReply};
-use super::progress::{self, StagingProgress};
+use super::progress::{self, StagingPhase, StagingProgress};
 
 struct CancellationLink(tokio::task::JoinHandle<()>);
 
@@ -45,7 +45,7 @@ pub async fn workshop_staging_stage(
                 progress::emit(
                     &ctx,
                     StagingProgress {
-                        phase: "canceled".into(),
+                        phase: StagingPhase::Canceled,
                         current: 0,
                         total: 0,
                         file_index: None,
@@ -68,7 +68,7 @@ pub async fn workshop_staging_stage(
         progress::emit(
             &ctx,
             StagingProgress {
-                phase: "canceled".into(),
+                phase: StagingPhase::Canceled,
                 current: 0,
                 total: plan.entries.len() as u64,
                 file_index: None,

@@ -4,7 +4,7 @@ use std::path::Path;
 use super::fs;
 use super::manifest::{self, ManifestEntry};
 use super::plan::{CompressionResult, OptimizerResult, StageError, StageResult, StagingPlan};
-use super::progress::{self, Model, StagingProgress};
+use super::progress::{self, Model, StagingPhase, StagingProgress};
 use crate::backend::CommandContext;
 
 async fn write_manifest(
@@ -136,7 +136,7 @@ fn canceled(ctx: &CommandContext, completed: usize, total: usize, destination: &
     progress::emit(
         ctx,
         StagingProgress {
-            phase: "canceled".into(),
+            phase: StagingPhase::Canceled,
             current: completed as u64,
             total: total as u64,
             file_index: None,
@@ -179,7 +179,7 @@ async fn copy_entry(
     ctx.backend()
         .spawn_cpu(move || {
             fs::copy_atomic_with_progress(&context, copy_args, |bytes, total_bytes| {
-                let mut progress = StagingProgress::new("copying", index, total);
+                let mut progress = StagingProgress::new(StagingPhase::Copying, index, total);
                 progress.mod_name = Some(name.clone());
                 progress.bytes_copied = Some(bytes);
                 progress.total_bytes = Some(total_bytes);
@@ -267,7 +267,7 @@ pub async fn execute(
             progress::emit(
                 ctx,
                 StagingProgress {
-                    phase: "pruning".into(),
+                    phase: StagingPhase::Pruning,
                     current: index as u64,
                     total: plan.stale_output_paths.len() as u64,
                     file_index: None,
@@ -288,7 +288,7 @@ pub async fn execute(
             progress::emit(
                 ctx,
                 StagingProgress {
-                    phase: "pruning".into(),
+                    phase: StagingPhase::Pruning,
                     current: (index + 1) as u64,
                     total: plan.stale_output_paths.len() as u64,
                     file_index: None,
@@ -323,7 +323,7 @@ pub async fn execute(
                 &plan.destination_path,
             ));
         }
-        let mut start = StagingProgress::new("copying", completed.len(), total);
+        let mut start = StagingProgress::new(StagingPhase::Copying, completed.len(), total);
         start.mod_name = Some(entry.name.clone());
         start.message = Some(if entry.action == "unchanged" {
             format!("Using cached {}", entry.name)
@@ -372,7 +372,7 @@ pub async fn execute(
                                     progress::emit(
                                         &progress_context,
                                         StagingProgress {
-                                            phase: "optimizing".into(),
+                                            phase: StagingPhase::Optimizing,
                                             current: progress_current as u64,
                                             total: total as u64,
                                             file_index: None,
@@ -432,7 +432,7 @@ pub async fn execute(
                         progress::emit(
                             ctx,
                             StagingProgress {
-                                phase: "optimizing".into(),
+                                phase: StagingPhase::Optimizing,
                                 current: completed.len() as u64,
                                 total: total as u64,
                                 file_index: None,
@@ -537,7 +537,7 @@ pub async fn execute(
                         })?;
                         let linking_fraction = model.lock().map(|mut model| model.update(&entry.name, "copying", 1.0)).unwrap_or(0.0);
                         progress::emit(ctx, StagingProgress {
-                            phase: "copying".into(), current: completed.len() as u64, total: total as u64,
+                            phase: StagingPhase::Copying, current: completed.len() as u64, total: total as u64,
                             file_index: None, file_count: None, bytes_copied: None, total_bytes: None,
                             mod_name: Some(entry.name.clone()), message: Some(format!("Linking optimized {}", entry.name)),
                             fraction: Some(linking_fraction), mods_done: None, mods_total: None, from_cache: Some(from_cache),
@@ -560,7 +560,7 @@ pub async fn execute(
                                     let fraction = model.update(&event_name, "copying", if total_bytes == 0 { 1.0 } else { copied as f64 / total_bytes as f64 });
                                     let (done, work) = model.counts();
                                     progress::emit(&event_context, StagingProgress {
-                                        phase: "copying".into(), current: event_current as u64, total: event_total as u64,
+                                        phase: StagingPhase::Copying, current: event_current as u64, total: event_total as u64,
                                         file_index: None, file_count: None, bytes_copied: Some(copied), total_bytes: Some(total_bytes),
                                         mod_name: Some(event_name.clone()), message: None, fraction: Some(fraction),
                                         mods_done: Some(done), mods_total: Some(work), from_cache: None,
@@ -663,7 +663,7 @@ pub async fn execute(
                     output_path: None,
                     csv_path: args.csv_path.clone().unwrap_or_default(),
                 };
-                let mut compressing = StagingProgress::new("compressing", completed.len(), total);
+                let mut compressing = StagingProgress::new(StagingPhase::Compressing, completed.len(), total);
                 compressing.mod_name = Some(entry.name.clone());
                 compressing.message = Some(format!("Compressing {}", entry.name));
                 compressing.fraction = Some(
@@ -695,7 +695,7 @@ pub async fn execute(
                             progress::emit(
                                 &progress_ctx,
                                 StagingProgress {
-                                    phase: "compressing".into(),
+                                    phase: StagingPhase::Compressing,
                                     current: current as u64,
                                     total: total as u64,
                                     file_index: analysis.file_index,
@@ -827,7 +827,7 @@ pub async fn execute(
             model.complete(&entry.name);
         }
         completed.insert(entry.name.to_lowercase(), ());
-        let mut checkpoint = StagingProgress::new("checkpointing", completed.len(), total);
+        let mut checkpoint = StagingProgress::new(StagingPhase::Checkpointing, completed.len(), total);
         checkpoint.message = Some("Saving Workshop staging checkpoint".into());
         let (fraction, done, work) = model
             .lock()
@@ -843,7 +843,7 @@ pub async fn execute(
         warnings.extend(
             write_manifest(ctx, plan, &completed, &compression_by_name, &optimizer_keys).await,
         );
-        let mut final_copy = StagingProgress::new("copying", completed.len(), total);
+        let mut final_copy = StagingProgress::new(StagingPhase::Copying, completed.len(), total);
         final_copy.mod_name = Some(entry.name.clone());
         let (fraction, done, work) = model
             .lock()
@@ -869,7 +869,7 @@ pub async fn execute(
         warnings.extend(
             write_manifest(ctx, plan, &completed, &compression_by_name, &optimizer_keys).await,
         );
-        let mut complete = StagingProgress::new("completed", completed.len(), total);
+        let mut complete = StagingProgress::new(StagingPhase::Completed, completed.len(), total);
         complete.message = Some("Workshop mod staging complete".into());
         progress::emit(ctx, complete);
     }

@@ -1,7 +1,7 @@
 pub(crate) mod background;
 mod execute;
 mod manifest;
-mod plan;
+pub(crate) mod plan;
 pub(crate) mod progress;
 mod stage;
 #[cfg(test)]

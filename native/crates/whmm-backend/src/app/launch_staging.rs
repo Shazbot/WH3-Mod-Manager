@@ -13,8 +13,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use serde::Serialize;
-use serde_json::{json, Map, Value};
+use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use whmm_core::json::Json;
 
 use super::super::AppApi;
@@ -22,6 +23,15 @@ use super::{Captured, Launch, LaunchMod, LaunchOptions, StartGameResult, WORKSHO
 use crate::backend::{Backend, CancelToken, CommandContext, EventTap};
 use crate::error::CommandError;
 use crate::registry::args_from_json;
+use crate::workshop_optimizer::background::report::{LaunchReportArgs, ReportOutcome};
+use crate::workshop_optimizer::background::scheduler::BackgroundStatus;
+use crate::workshop_optimizer::background::selection::SelectionResult;
+use crate::workshop_optimizer::host_lines::WorkshopOptimizerOptions;
+use crate::workshop_optimizer::optimizer::{
+    OptimizerLoadOrderItem, OptimizerModRecord, OptimizerSummary, WorkshopOptimizerOpenArgs,
+};
+use crate::workshop_staging::plan::{OptimizerResult, StageArgs, StageMod, StageReply, StageResult};
+use crate::workshop_staging::progress::{StagingPhase, StagingProgress};
 use crate::workshop_optimizer::background::report::workshop_optimizer_launch_report;
 use crate::workshop_optimizer::background::scheduler::{
     workshop_optimizer_background_launch_active, workshop_optimizer_background_staging_active,
@@ -59,7 +69,7 @@ pub(crate) struct StagingRun {
     optimizer: bool,
     /// A launch that optimizes took the run over.
     preempted: AtomicBool,
-    last_progress: Mutex<Value>,
+    last_progress: Mutex<StagingProgress>,
     /// The request id of the optimizer part of the staging command, once it runs (the skip cancels it).
     skip_request_id: Mutex<Option<String>>,
 }
@@ -74,7 +84,7 @@ impl StagingRun {
             canceled: AtomicBool::new(false),
             optimizer: false,
             preempted: AtomicBool::new(false),
-            last_progress: Mutex::new(json!({ "phase": "planning", "current": 0, "total": 0 })),
+            last_progress: Mutex::new(StagingProgress::new(StagingPhase::Planning, 0, 0)),
             skip_request_id: Mutex::new(None),
         }
     }
@@ -87,14 +97,14 @@ impl StagingRun {
         self.skip.load(Ordering::SeqCst)
     }
 
-    fn last(&self) -> Value {
+    fn last(&self) -> StagingProgress {
         self.last_progress
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
             .clone()
     }
 
-    fn set_last(&self, progress: Value) {
+    fn set_last(&self, progress: StagingProgress) {
         *self
             .last_progress
             .lock()
@@ -357,14 +367,22 @@ impl Launch<'_> {
         super::super::launch_i18n::translate(&language, key, count, vars)
     }
 
-    fn send_progress(&self, event: &Value) {
+    fn send_progress(&self, event: &StagingEvent) {
         self.state.send_to_main("workshopModStagingProgress", event);
     }
 
-    fn report_stage_progress(&self, progress: &Value, status: &str, overrides: &[(&str, Value)]) {
+    /// Records `progress` as the run's last and sends its event, with what `adjust` puts over it.
+    fn report_stage_progress(
+        &self,
+        progress: &StagingProgress,
+        status: EventStatus,
+        adjust: impl FnOnce(&mut StagingEvent),
+    ) {
         let Some(run) = &self.staging.run else { return };
         run.set_last(progress.clone());
-        self.send_progress(&progress_event(&run.run_id, progress, status, overrides));
+        let mut event = progress_event(&run.run_id, progress, status);
+        adjust(&mut event);
+        self.send_progress(&event);
     }
 }
 
@@ -382,130 +400,149 @@ fn units(text: &str) -> Vec<u16> {
 // ---------------------------------------------------------------------------------------------------------------
 // Progress events
 
-fn number(value: &Value, key: &str) -> Option<f64> {
-    value.get(key).and_then(Value::as_f64)
-}
-
-fn js_number(value: f64) -> Value {
-    if value.is_finite() && value.fract() == 0.0 && value.abs() < 9.0e15 {
-        Value::from(value as i64)
-    } else {
-        json!(value)
-    }
-}
-
 /// `Math.round` for the non-negative numbers of a percent.
 fn round_half_up(value: f64) -> f64 {
     (value + 0.5).floor()
 }
 
-/// `workshopStagingStageForPhase`.
-fn stage_for_phase(phase: &str) -> &str {
-    match phase {
-        "planning" => "preparing",
-        "pruning" => "cleaning",
-        "copying" => "copying",
-        "compressing" => "compressing",
-        "optimizing" => "optimizing",
-        "checkpointing" => "saving",
-        "completed" => "complete",
-        "canceled" => "cleaning",
-        other => other,
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum EventStatus {
+    #[default]
+    Running,
+    Canceling,
+    Cancelled,
+    Failed,
+    Complete,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum EventStage {
+    #[default]
+    Preparing,
+    Cleaning,
+    Copying,
+    Compressing,
+    Optimizing,
+    Saving,
+    Complete,
+    Failed,
+    Canceled,
+}
+
+/// `workshopModStagingProgress`, what the renderer's progress card shows. The fields are in the order of the event
+/// text (alphabetical).
+#[derive(Debug, Clone, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct StagingEvent {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    bytes_copied: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    completed_mods: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    current_file: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    current_mod: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    detail: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file_count: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    file_index: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    from_cache: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    percent: Option<u64>,
+    run_id: String,
+    stage: EventStage,
+    status: EventStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    total_bytes: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    total_mods: Option<u64>,
+}
+
+impl StagingEvent {
+    fn new(run_id: &str, status: EventStatus, stage: EventStage) -> Self {
+        Self {
+            run_id: run_id.to_owned(),
+            status,
+            stage,
+            ..Self::default()
+        }
+    }
+
+    /// The first event of a run: nothing is counted yet.
+    fn preparing(run_id: &str, status: EventStatus, detail: &str) -> Self {
+        Self {
+            completed_mods: Some(0),
+            total_mods: Some(0),
+            detail: Some(detail.to_owned()),
+            ..Self::new(run_id, status, EventStage::Preparing)
+        }
     }
 }
 
-/// `makeWorkshopStagingProgressEvent`: what the renderer's progress card shows for a staging update.
-pub(super) fn progress_event(
-    run_id: &str,
-    progress: &Value,
-    status: &str,
-    overrides: &[(&str, Value)],
-) -> Value {
-    let phase = progress.get("phase").and_then(Value::as_str).unwrap_or("");
-    let total = number(progress, "total")
-        .filter(|total| total.is_finite())
-        .map_or(0.0, |total| total.max(0.0));
-    let completed = number(progress, "current")
-        .filter(|current| current.is_finite())
-        .map_or(0.0, |current| current.clamp(0.0, total));
-    let byte_fraction = match (
-        number(progress, "bytesCopied"),
-        number(progress, "totalBytes"),
-    ) {
-        (Some(copied), Some(all)) if all > 0.0 => Some((copied / all).clamp(0.0, 1.0)),
+/// `workshopStagingStageForPhase`.
+fn stage_for_phase(phase: StagingPhase) -> EventStage {
+    match phase {
+        StagingPhase::Planning => EventStage::Preparing,
+        StagingPhase::Pruning | StagingPhase::Canceled => EventStage::Cleaning,
+        StagingPhase::Copying => EventStage::Copying,
+        StagingPhase::Compressing => EventStage::Compressing,
+        StagingPhase::Optimizing => EventStage::Optimizing,
+        StagingPhase::Checkpointing => EventStage::Saving,
+        StagingPhase::Completed => EventStage::Complete,
+    }
+}
+
+/// `makeWorkshopStagingProgressEvent`.
+pub(super) fn progress_event(run_id: &str, progress: &StagingProgress, status: EventStatus) -> StagingEvent {
+    let total = progress.total;
+    let completed = progress.current.min(total);
+    let fraction = |part: Option<u64>, whole: Option<u64>| match (part, whole) {
+        (Some(part), Some(whole)) if whole > 0 => Some((part as f64 / whole as f64).min(1.0)),
         _ => None,
     };
-    let file_fraction = match (number(progress, "fileIndex"), number(progress, "fileCount")) {
-        (Some(index), Some(count)) if count > 0.0 => Some((index / count).clamp(0.0, 1.0)),
-        _ => None,
-    };
-    let item_fraction = byte_fraction.or(file_fraction).unwrap_or(0.0);
-    let planning = phase == "planning";
-    let overall = number(progress, "fraction")
+    let item_fraction = fraction(progress.bytes_copied, progress.total_bytes)
+        .or_else(|| fraction(progress.file_index, progress.file_count))
+        .unwrap_or(0.0);
+    let overall = progress
+        .fraction
         .filter(|fraction| fraction.is_finite())
         .map(|fraction| fraction.clamp(0.0, 1.0));
-    let mut event = Map::new();
-    event.insert("runId".into(), run_id.into());
-    event.insert("status".into(), status.into());
-    event.insert("stage".into(), stage_for_phase(phase).into());
-    if !planning {
-        if let Some(overall) = overall {
-            event.insert("percent".into(), js_number(round_half_up(overall * 100.0)));
-        } else if total > 0.0 {
-            let percent = round_half_up(((completed + item_fraction) / total) * 100.0);
-            event.insert("percent".into(), js_number(percent));
-        }
-        let mods_done = number(progress, "modsDone");
-        let mods_total = number(progress, "modsTotal");
-        event.insert(
-            "completedMods".into(),
-            js_number(match (overall, mods_done) {
-                (Some(_), Some(done)) => done,
-                _ => completed,
-            }),
-        );
-        event.insert(
-            "totalMods".into(),
-            js_number(match (overall, mods_total) {
-                (Some(_), Some(all)) => all,
-                _ => total,
-            }),
-        );
-    }
-    if progress.get("fromCache").and_then(Value::as_bool) == Some(true) {
-        event.insert("fromCache".into(), true.into());
-    }
-    for (source, target) in [
-        ("bytesCopied", "bytesCopied"),
-        ("totalBytes", "totalBytes"),
-        ("fileIndex", "fileIndex"),
-        ("fileCount", "fileCount"),
-    ] {
-        if let Some(value) = number(progress, source) {
-            event.insert(target.into(), js_number(value));
-        }
-    }
-    let text = |key: &str| {
-        progress
-            .get(key)
-            .and_then(Value::as_str)
-            .filter(|text| !text.is_empty())
+    let text = |value: &Option<String>| value.clone().filter(|text| !text.is_empty());
+    let message = text(&progress.message);
+    let mut event = StagingEvent {
+        bytes_copied: progress.bytes_copied,
+        total_bytes: progress.total_bytes,
+        file_index: progress.file_index,
+        file_count: progress.file_count,
+        from_cache: (progress.from_cache == Some(true)).then_some(true),
+        current_mod: text(&progress.mod_name),
+        current_file: message.clone().filter(|_| progress.phase == StagingPhase::Compressing),
+        detail: message,
+        ..StagingEvent::new(run_id, status, stage_for_phase(progress.phase))
     };
-    if let Some(name) = text("modName") {
-        event.insert("currentMod".into(), name.into());
+    if progress.phase != StagingPhase::Planning {
+        event.percent = match overall {
+            Some(overall) => Some(round_half_up(overall * 100.0) as u64),
+            None if total > 0 => {
+                Some(round_half_up(((completed as f64 + item_fraction) / total as f64) * 100.0) as u64)
+            }
+            None => None,
+        };
+        let counted = |of_the_whole: Option<u64>, otherwise: u64| match (overall, of_the_whole) {
+            (Some(_), Some(count)) => count,
+            _ => otherwise,
+        };
+        event.completed_mods = Some(counted(progress.mods_done, completed));
+        event.total_mods = Some(counted(progress.mods_total, total));
     }
-    if phase == "compressing" {
-        if let Some(message) = text("message") {
-            event.insert("currentFile".into(), message.into());
-        }
-    }
-    if let Some(message) = text("message") {
-        event.insert("detail".into(), message.into());
-    }
-    for (key, value) in overrides {
-        event.insert((*key).into(), value.clone());
-    }
-    Value::Object(event)
+    event
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -539,18 +576,12 @@ pub(super) fn new_id() -> String {
 }
 
 /// The refusal of a launch that wants to stage while another run is active (`alreadyRunning`).
-pub(super) fn send_already_running(state: &super::AppState, run_id: &str) -> Value {
-    let event = json!({
-        "runId": run_id,
-        "status": "failed",
-        "stage": "preparing",
-        "completedMods": 0,
-        "totalMods": 0,
-        "detail": ALREADY_STAGING_MESSAGE,
-        "error": "alreadyRunning",
-    });
+pub(super) fn send_already_running(state: &super::AppState, run_id: &str) {
+    let event = StagingEvent {
+        error: Some("alreadyRunning".to_owned()),
+        ..StagingEvent::preparing(run_id, EventStatus::Failed, ALREADY_STAGING_MESSAGE)
+    };
     state.send_to_main("workshopModStagingProgress", &event);
-    event
 }
 
 /// Step 4 of the TypeScript handler: the run record of a launch that stages. `Err` ends the launch (another run is
@@ -578,14 +609,7 @@ pub(super) fn begin_run(
     let run = Arc::new(StagingRun::new(run_id, sender.map(str::to_owned)));
     launch.state.launch.staging.set_active(Some(run.clone()));
     launch.staging.run = Some(run.clone());
-    launch.send_progress(&json!({
-        "runId": run.run_id,
-        "status": "running",
-        "stage": "preparing",
-        "completedMods": 0,
-        "totalMods": 0,
-        "detail": PREPARING_DETAIL,
-    }));
+    launch.send_progress(&StagingEvent::preparing(&run.run_id, EventStatus::Running, PREPARING_DETAIL));
     Ok(())
 }
 
@@ -600,18 +624,12 @@ pub(super) async fn finish(launch: &mut Launch<'_>, result: &StartGameResult) {
         let canceled = run.canceled() || launch.canceled();
         let mut last = run.last();
         if canceled {
-            if let Some(object) = last.as_object_mut() {
-                object.insert("phase".into(), "canceled".into());
-                object.insert("message".into(), STAGING_CANCELED_MESSAGE.into());
-            }
-            launch.report_stage_progress(
-                &last,
-                "cancelled",
-                &[
-                    ("stage", "canceled".into()),
-                    ("detail", STAGING_CANCELED_MESSAGE.into()),
-                ],
-            );
+            last.phase = StagingPhase::Canceled;
+            last.message = Some(STAGING_CANCELED_MESSAGE.to_owned());
+            launch.report_stage_progress(&last, EventStatus::Cancelled, |event| {
+                event.stage = EventStage::Canceled;
+                event.detail = Some(STAGING_CANCELED_MESSAGE.to_owned());
+            });
         } else {
             let detail = launch
                 .staging
@@ -624,18 +642,12 @@ pub(super) async fn finish(launch: &mut Launch<'_>, result: &StartGameResult) {
                         .filter(|message| message != super::STOPPED_MESSAGE)
                 })
                 .unwrap_or_else(|| "Workshop mod staging failed.".to_owned());
-            if let Some(object) = last.as_object_mut() {
-                object.insert("message".into(), detail.clone().into());
-            }
-            launch.report_stage_progress(
-                &last,
-                "failed",
-                &[
-                    ("stage", "failed".into()),
-                    ("detail", detail.clone().into()),
-                    ("error", detail.into()),
-                ],
-            );
+            last.message = Some(detail.clone());
+            launch.report_stage_progress(&last, EventStatus::Failed, |event| {
+                event.stage = EventStage::Failed;
+                event.detail = Some(detail.clone());
+                event.error = Some(detail);
+            });
         }
     }
     launch.state.launch.staging.clear_if(&run);
@@ -720,15 +732,9 @@ impl AppApi<'_> {
         if address.destroyed {
             return;
         }
-        let event = progress_event(
-            &run.run_id,
-            &run.last(),
-            "canceling",
-            &[
-                ("stage", "cleaning".into()),
-                ("detail", "Canceling Workshop mod staging…".into()),
-            ],
-        );
+        let mut event = progress_event(&run.run_id, &run.last(), EventStatus::Canceling);
+        event.stage = EventStage::Cleaning;
+        event.detail = Some("Canceling Workshop mod staging…".to_owned());
         state.send_to_main("workshopModStagingProgress", &event);
     }
 
@@ -883,7 +889,7 @@ impl AppApi<'_> {
     /// which can cancel it. Returns the pass result, `notStarted` while another staging run is active.
     pub async fn optimize_workshop_now(&self, sender: &str) -> String {
         use crate::events::BackendEvent;
-        use crate::workshop_optimizer::background::scheduler::{BackgroundStatus, ContextArgs, RunArgs};
+        use crate::workshop_optimizer::background::scheduler::{ContextArgs, RunArgs};
         let state = &self.backend.shared.app;
         let run = {
             let mut slot = state.launch.staging.run.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -898,7 +904,7 @@ impl AppApi<'_> {
         };
         state.send_to_main(
             "workshopModStagingProgress",
-            &json!({ "runId": run.run_id, "status": "running", "stage": "preparing", "completedMods": 0, "totalMods": 0, "detail": "Preparing…" }),
+            &StagingEvent::preparing(&run.run_id, EventStatus::Running, "Preparing…"),
         );
         // The folders, the game and the optimizer's host as they are now, with the options last sent.
         if let Some(open_args) = self.backend.shared.workshop_optimizer_background.context() {
@@ -914,21 +920,22 @@ impl AppApi<'_> {
                 if name != BackgroundStatus::NAME || run.canceled() {
                     return;
                 }
-                let status: Value = serde_json::from_str(payload).unwrap_or_default();
-                if status["state"] != "running" {
+                let Ok(status) = serde_json::from_str::<BackgroundStatus>(payload) else {
+                    return;
+                };
+                if status.state != "running" {
                     return;
                 }
-                let total = number(&status, "total").unwrap_or(0.0);
-                let done = number(&status, "done").unwrap_or(0.0);
-                let fraction = number(&status, "fraction").unwrap_or(0.0);
+                let (total, done) = (f64::from(status.total), f64::from(status.done));
+                let fraction = status.fraction.unwrap_or(0.0);
                 let percent = if total > 0.0 { round_half_up((done + fraction) / total * 100.0) } else { 0.0 };
-                let mut event = json!({
-                    "runId": run.run_id, "status": "running", "stage": "optimizing",
-                    "percent": js_number(percent), "completedMods": status["done"], "totalMods": status["total"],
-                });
-                if status["currentMod"].is_string() {
-                    event["currentMod"] = status["currentMod"].clone();
-                }
+                let event = StagingEvent {
+                    percent: Some(percent as u64),
+                    completed_mods: Some(status.done.into()),
+                    total_mods: Some(status.total.into()),
+                    current_mod: status.current_mod,
+                    ..StagingEvent::new(&run.run_id, EventStatus::Running, EventStage::Optimizing)
+                };
                 backend.shared.app.send_to_main("workshopModStagingProgress", &event);
             })
         };
@@ -947,12 +954,14 @@ impl AppApi<'_> {
         }
         state.send_to_main(
             "workshopModStagingProgress",
-            &json!({
-                "runId": run.run_id,
-                "status": if canceled { "cancelled" } else { "complete" },
-                "stage": if canceled { "cleaning" } else { "complete" },
-                "percent": 100,
-            }),
+            &StagingEvent {
+                percent: Some(100),
+                ..if canceled {
+                    StagingEvent::new(&run.run_id, EventStatus::Cancelled, EventStage::Cleaning)
+                } else {
+                    StagingEvent::new(&run.run_id, EventStatus::Complete, EventStage::Complete)
+                }
+            },
         );
         if !preempted && outcome == "nothingToDo" {
             let message = self.translated("optimizeNowUpToDate", &[]);
@@ -1015,56 +1024,41 @@ impl AppApi<'_> {
 // ---------------------------------------------------------------------------------------------------------------
 // Staging
 
-const DEFAULT_OPTION_FLAGS: [(&str, bool); 15] = [
-    ("mergeCompatibleMeshes", true),
-    ("shareAtlasesAcrossVmds", true),
-    ("optimizeGeometry", true),
-    ("atlasAllVmds", false),
-    ("scoreAllGameUnits", false),
-    ("lodAwareAtlasPlanning", true),
-    ("crossRigidOnly", false),
-    ("crossRigidMerges", true),
-    ("buildAtlases", false),
-    ("downscaleTextures", true),
-    ("sharedTextureRepack", true),
-    ("compactTextures", true),
-    ("dropUnreadAlpha", true),
-    ("remakeEditorLods", true),
-    ("pruneDeadFiles", true),
-];
-
 /// `normalizeWorkshopOptimizerOptions`: unknown keys and invalid values fall back to the defaults.
-pub(super) fn normalize_optimizer_options(value: Option<&Json>) -> Value {
+pub(super) fn normalize_optimizer_options(value: Option<&Json>) -> WorkshopOptimizerOptions {
     let get = |key: &str| value.and_then(|options| options.get(key));
-    let mut result = Map::new();
-    let mut flag = |key: &str, default: bool| {
-        let chosen = match get(key) {
-            Some(Json::Bool(candidate)) => *candidate,
-            _ => default,
-        };
-        result.insert(key.into(), chosen.into());
+    let flag = |key: &str, default: bool| match get(key) {
+        Some(Json::Bool(candidate)) => *candidate,
+        _ => default,
     };
-    for (key, default) in DEFAULT_OPTION_FLAGS {
-        flag(key, default);
-    }
-    flag("switchOpaqueAlphaShaders", true);
-    flag("reportDiagnostics", false);
-    let scope = |key: &str, allowed: [&str; 2], default: &str| {
+    let scope = |key: &str, allowed: [&str; 2], default: String| {
         get(key)
             .and_then(Json::as_str)
             .filter(|candidate| allowed.contains(candidate))
-            .unwrap_or(default)
-            .to_owned()
+            .map_or(default, str::to_owned)
     };
-    result.insert(
-        "armyScope".into(),
-        scope("armyScope", ["subculture", "culture"], "subculture").into(),
-    );
-    result.insert(
-        "siblingScope".into(),
-        scope("siblingScope", ["model", "pack"], "model").into(),
-    );
-    Value::Object(result)
+    let default = WorkshopOptimizerOptions::default();
+    WorkshopOptimizerOptions {
+        merge_compatible_meshes: flag("mergeCompatibleMeshes", default.merge_compatible_meshes),
+        share_atlases_across_vmds: flag("shareAtlasesAcrossVmds", default.share_atlases_across_vmds),
+        optimize_geometry: flag("optimizeGeometry", default.optimize_geometry),
+        atlas_all_vmds: flag("atlasAllVmds", default.atlas_all_vmds),
+        score_all_game_units: flag("scoreAllGameUnits", default.score_all_game_units),
+        lod_aware_atlas_planning: flag("lodAwareAtlasPlanning", default.lod_aware_atlas_planning),
+        cross_rigid_only: flag("crossRigidOnly", default.cross_rigid_only),
+        cross_rigid_merges: flag("crossRigidMerges", default.cross_rigid_merges),
+        build_atlases: flag("buildAtlases", default.build_atlases),
+        downscale_textures: flag("downscaleTextures", default.downscale_textures),
+        shared_texture_repack: flag("sharedTextureRepack", default.shared_texture_repack),
+        compact_textures: flag("compactTextures", default.compact_textures),
+        drop_unread_alpha: flag("dropUnreadAlpha", default.drop_unread_alpha),
+        remake_editor_lods: flag("remakeEditorLods", default.remake_editor_lods),
+        prune_dead_files: flag("pruneDeadFiles", default.prune_dead_files),
+        switch_opaque_alpha_shaders: flag("switchOpaqueAlphaShaders", default.switch_opaque_alpha_shaders),
+        report_diagnostics: flag("reportDiagnostics", default.report_diagnostics),
+        army_scope: scope("armyScope", ["subculture", "culture"], default.army_scope),
+        sibling_scope: scope("siblingScope", ["model", "pack"], default.sibling_scope),
+    }
 }
 
 fn as_serde(value: &Json) -> Value {
@@ -1230,9 +1224,9 @@ where
     backend.run_in(&backend.standalone_context(), command).await
 }
 
-/// A reply the launch reads field by field, as the value its JSON text holds.
-fn reply_value(reply: &impl Serialize) -> Result<Value, CommandError> {
-    serde_json::to_value(reply).map_err(|error| CommandError::internal(error.to_string()))
+/// Arguments that hold values of the request's mods, refused as the command's JSON would refuse them.
+fn typed<T: DeserializeOwned>(values: Vec<Value>) -> Result<T, CommandError> {
+    serde_json::from_value(Value::Array(values)).map_err(|error| CommandError::invalid_args(error.to_string()))
 }
 
 /// What the optimizer part of the launch holds while staging runs.
@@ -1241,7 +1235,7 @@ struct Optimizer {
     opened: bool,
     warnings: Vec<String>,
     /// The per-mod records the session handed back on close, by comparable path.
-    records: Vec<(String, Value)>,
+    records: Vec<(String, OptimizerModRecord)>,
 }
 
 /// The staging block of `startGame` (step 8): everything between "the mods are sorted" and "the mods are staged".
@@ -1312,7 +1306,7 @@ pub(super) async fn stage_mods(
     // Custom folders the optimizer stages as a whole.
     let mut staged_custom_paths: HashSet<String> = HashSet::new();
     let mut staged_directories: Vec<String> = Vec::new();
-    let mut custom_selection: Option<Value> = None;
+    let mut custom_selection: Option<SelectionResult> = None;
     if want_optimizer {
         let args = json!({
             "mods": sorted.iter().map(selection_mod).collect::<Vec<_>>(),
@@ -1322,25 +1316,14 @@ pub(super) async fn stage_mods(
             Ok(args) => run_standalone(backend, |ctx| workshop_optimizer_select_custom_folders(ctx, args)).await,
             Err(error) => Err(error),
         };
-        match selected.and_then(|selection| reply_value(&selection)) {
+        match selected {
             Ok(selection) => {
-                for item in selection["mods"].as_array().into_iter().flatten() {
-                    if let Some(path) = item["path"].as_str() {
-                        staged_custom_paths.insert(path.to_owned());
-                    }
-                }
-                staged_directories = selection["stagedDirectories"]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|directory| directory.as_str().map(str::to_owned))
-                    .collect();
-                for pair in selection["folderReasons"].as_array().into_iter().flatten() {
-                    if let (Some(directory), Some(reason)) = (pair[0].as_str(), pair[1].as_str()) {
-                        log::info!(
-                            "Optimizer: custom folder {directory} is staged this launch ({reason}); its line is dropped."
-                        );
-                    }
+                staged_custom_paths = selection.mods.iter().map(|item| item.path.clone()).collect();
+                staged_directories = selection.staged_directories.clone();
+                for (directory, reason) in &selection.folder_reasons {
+                    log::info!(
+                        "Optimizer: custom folder {directory} is staged this launch ({reason}); its line is dropped."
+                    );
                 }
                 custom_selection = Some(selection);
             }
@@ -1357,10 +1340,10 @@ pub(super) async fn stage_mods(
     } else {
         None
     };
-    let to_stage: Vec<Value> = sorted
+    let to_stage: Vec<StageMod> = sorted
         .iter()
         .filter(|item| item.is_workshop || staged_custom_paths.contains(&item.path))
-        .map(|item| json!({ "name": item.name, "path": item.path, "isEnabled": true }))
+        .map(|item| StageMod { name: item.name.clone(), path: item.path.clone(), is_enabled: true })
         .collect();
     let exe_dir = state.facts().map(|facts| facts.exe_dir).unwrap_or_default();
     let is_packaged = launch.state.facts().is_some_and(|facts| facts.is_packaged);
@@ -1389,22 +1372,23 @@ pub(super) async fn stage_mods(
     let skip_request_id = handle.as_ref().map(|_| new_id());
     let run = launch.staging.run.clone();
     let cleanup_after_exit = options.clean_up_staging_after_exit;
-    let args = json!({
-        "gameFolder": captured.game_path,
-        "dataFolder": captured.data_folder,
-        "mode": mode,
-        "mods": to_stage,
-        "realDataPackNames": launch.staging.real_data_pack_names,
-        "compressMods": compress,
-        "includeRigidModelV2": include_rigid,
-        "canCreateSymbolicLinks": can_symlink,
-        "recreateDestination": cleanup_after_exit,
-        "optimizerHandle": handle,
-        "csvPath": csv.map(|path| path.to_string_lossy().into_owned()),
-        "skipOptimization": run.as_ref().is_some_and(|run| run.skip_requested()),
-        "skipRequestId": skip_request_id,
-    });
-    let outcome = run_stage_command(launch, run.as_ref(), &args, skip_request_id.as_deref()).await;
+    let skip_optimization = run.as_ref().is_some_and(|run| run.skip_requested());
+    let args = StageArgs {
+        game_folder: captured.game_path.clone(),
+        data_folder: captured.data_folder.clone(),
+        mode: mode.to_owned(),
+        mods: to_stage,
+        real_data_pack_names: launch.staging.real_data_pack_names.clone(),
+        compress_mods: compress,
+        include_rigid_model_v2: include_rigid,
+        can_create_symbolic_links: Some(can_symlink),
+        recreate_destination: cleanup_after_exit,
+        optimizer_handle: handle,
+        csv_path: csv.map(|path| path.to_string_lossy().into_owned()),
+        skip_optimization,
+        skip_request_id: skip_request_id.clone(),
+    };
+    let outcome = run_stage_command(launch, run.as_ref(), args, skip_request_id.as_deref()).await;
 
     // `finally`: the session closes whatever happened.
     if let Some(optimizer) = optimizer.as_mut() {
@@ -1417,41 +1401,24 @@ pub(super) async fn stage_mods(
 
     // The staged mods exist from here on: a later failure removes them.
     launch.staging.staged = true;
-    let destination = reply["destinationPath"].as_str().map_or_else(
-        || launch.staging_destination(&captured.game_path),
-        str::to_owned,
-    );
+    let destination = reply.plan.destination_path.clone();
     launch.staging.destination_path = Some(destination.clone());
     launch.staging.cleanup_after_exit = cleanup_after_exit;
-    let mut warnings: Vec<String> = reply["compressionWarnings"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|warning| warning.as_str().map(str::to_owned))
-        .collect();
+    let mut warnings = reply.plan.compression_warnings.clone();
     if let Some(optimizer) = &optimizer {
         warnings.extend(optimizer.warnings.iter().cloned());
     }
-    let outcomes: Vec<Value> = reply["optimizerResults"]
-        .as_array()
-        .cloned()
-        .unwrap_or_default();
-    for outcome in &outcomes {
-        if outcome["status"] != "failed" {
+    let outcomes = &reply.optimizer_results;
+    for outcome in outcomes {
+        if outcome.status != "failed" {
             continue;
         }
         let message = launch.translate(
             "automaticWorkshopStagingOptimizeFailed",
             None,
             &[
-                (
-                    "mod",
-                    outcome["name"].as_str().unwrap_or_default().to_owned(),
-                ),
-                (
-                    "error",
-                    outcome["message"].as_str().unwrap_or_default().to_owned(),
-                ),
+                ("mod", outcome.name.clone()),
+                ("error", outcome.message.clone().unwrap_or_default()),
             ],
         );
         launch.log(&message);
@@ -1482,11 +1449,11 @@ pub(super) async fn stage_mods(
             sorted,
             optimizer.as_ref(),
             custom_selection.as_ref(),
-            &outcomes,
+            outcomes,
             skipped,
         )
         .await;
-        report_summary(launch, &outcomes);
+        report_summary(launch, outcomes);
     } else if options.optimize_on_start {
         let reason = if game != "wh3" {
             "only available for Warhammer III".to_owned()
@@ -1507,25 +1474,23 @@ pub(super) async fn stage_mods(
 
     // Staging is done.
     launch.staging.completed = true;
-    let entries = reply["entries"].as_array().map_or(0, Vec::len);
-    launch.report_stage_progress(
-        &json!({ "phase": "completed", "current": entries, "total": entries, "message": "Workshop mods ready" }),
-        "complete",
-        &[
-            ("stage", "complete".into()),
-            ("percent", 100.into()),
-            ("detail", "Workshop mods ready".into()),
-        ],
-    );
+    let entries = reply.plan.entries.len();
+    let mut ready = StagingProgress::new(StagingPhase::Completed, entries, entries);
+    ready.message = Some("Workshop mods ready".to_owned());
+    launch.report_stage_progress(&ready, EventStatus::Complete, |event| {
+        event.stage = EventStage::Complete;
+        event.percent = Some(100);
+        event.detail = Some("Workshop mods ready".to_owned());
+    });
     if optimizer.as_ref().is_some_and(|opt| opt.opened) {
         let args = StagingCompletedArgs { success: true };
         let _ = run_standalone(backend, |ctx| workshop_optimizer_background_staging_completed(ctx, args)).await;
     }
-    launch.staging.staged_mod_names = reply["stagedModNames"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|name| name.as_str().map(str::to_lowercase))
+    launch.staging.staged_mod_names = reply
+        .plan
+        .staged_mod_names
+        .iter()
+        .map(|name| name.to_lowercase())
         .collect::<HashSet<_>>()
         .into_iter()
         .collect();
@@ -1533,7 +1498,7 @@ pub(super) async fn stage_mods(
         .iter()
         .map(|directory| comparable_directory(directory))
         .collect();
-    let changed = reply["changedEntries"].as_array().map_or(0, Vec::len);
+    let changed = reply.changed_entries.len();
     launch.log(&format!(
         "Prepared {} Workshop mod(s) in {destination}; {changed} changed entr{}.",
         launch.staging.staged_mod_names.len(),
@@ -1664,7 +1629,7 @@ async fn open_optimizer(
     );
     let compress_rigid = options.rigid_compression.unwrap_or(rigid_default);
     let handle_id = new_id();
-    let load_order: Vec<Value> = sorted
+    let load_order = sorted
         .iter()
         .map(|item| {
             json!({
@@ -1676,22 +1641,23 @@ async fn open_optimizer(
             })
         })
         .collect();
-    let args = json!({
-        "handleId": handle_id,
-        "gameFolderUnits": units(&captured.game_path),
-        "cacheRootUnits": null,
-        "dataFolderUnits": units(&captured.data_folder),
-        "hostExeUnits": units(&host.to_string_lossy()),
-        "schemaPathUnits": schema.is_file().then(|| units(&schema.to_string_lossy())),
-        "userDataUnits": units(&facts.user_data_dir),
-        "game": captured.game,
-        "vanillaPackNames": existing_vanilla_pack_names(state, &captured.data_folder),
-        "wvfcGeneration": generation,
-        "options": normalize_optimizer_options(options.optimizer.as_ref()),
-        "compressRigidModels": compress_rigid,
-        "lowPriority": false,
-        "parentPid": std::process::id(),
-        "loadOrder": load_order,
+    let load_order: Result<Vec<OptimizerLoadOrderItem>, CommandError> = typed(load_order);
+    let args = load_order.map(|load_order| WorkshopOptimizerOpenArgs {
+        handle_id: handle_id.clone(),
+        game_folder_units: units(&captured.game_path),
+        cache_root_units: None,
+        data_folder_units: units(&captured.data_folder),
+        host_exe_units: units(&host.to_string_lossy()),
+        schema_path_units: schema.is_file().then(|| units(&schema.to_string_lossy())),
+        user_data_units: units(&facts.user_data_dir),
+        game: captured.game.clone(),
+        vanilla_pack_names: existing_vanilla_pack_names(state, &captured.data_folder),
+        wvfc_generation: generation,
+        options: normalize_optimizer_options(options.optimizer.as_ref()),
+        compress_rigid_models: compress_rigid,
+        low_priority: false,
+        parent_pid: Some(std::process::id()),
+        load_order,
     });
     let mut optimizer = Optimizer {
         handle_id,
@@ -1699,7 +1665,7 @@ async fn open_optimizer(
         warnings: Vec::new(),
         records: Vec::new(),
     };
-    let opened = match args_from_json(&args.to_string()) {
+    let opened = match args {
         Ok(args) => run_standalone(launch.backend, |ctx| workshop_optimizer_open(ctx, args)).await,
         Err(error) => Err(error),
     };
@@ -1721,20 +1687,18 @@ async fn close_optimizer(backend: &Backend, optimizer: &mut Optimizer) {
     }
     let args = WorkshopOptimizerHandleArgs { handle_id: optimizer.handle_id.clone() };
     let closed = run_standalone(backend, |ctx| workshop_optimizer_close(ctx, args)).await;
-    match closed.and_then(|reply| reply_value(&reply)) {
+    match closed {
         Ok(reply) => {
-            for record in reply["records"].as_array().into_iter().flatten() {
-                if let Some(path) = record["path"].as_str().filter(|path| !path.is_empty()) {
+            for record in reply.records {
+                if !record.path.is_empty() {
                     optimizer
                         .records
-                        .push((comparable_record_path(path), record.clone()));
+                        .push((comparable_record_path(&record.path), record));
                 }
             }
-            for warning in reply["warnings"].as_array().into_iter().flatten() {
-                if let Some(warning) = warning.as_str() {
-                    if !optimizer.warnings.iter().any(|known| known == warning) {
-                        optimizer.warnings.push(warning.to_owned());
-                    }
+            for warning in reply.warnings {
+                if !optimizer.warnings.contains(&warning) {
+                    optimizer.warnings.push(warning);
                 }
             }
         }
@@ -1750,26 +1714,24 @@ async fn close_optimizer(backend: &Backend, optimizer: &mut Optimizer) {
 async fn run_stage_command(
     launch: &Launch<'_>,
     run: Option<&Arc<StagingRun>>,
-    args: &Value,
+    args: StageArgs,
     skip_request_id: Option<&str>,
-) -> Result<Value, StagingFailure> {
+) -> Result<StageResult, StagingFailure> {
     let backend = launch.backend;
     let request_id = format!("workshop-launch-stage-{}", new_id());
     let token = run.map_or_else(CancelToken::new, |run| run.token.clone());
-    let progress_sink: Arc<Mutex<Vec<Value>>> = Arc::new(Mutex::new(Vec::new()));
     let tap: EventTap = {
         let state = launch.state.clone();
         let run = run.cloned();
         let request_id = request_id.clone();
-        let sink = progress_sink.clone();
         Arc::new(move |name: &str, payload: &str| {
             if name != "workshop_staging_progress" {
                 return;
             }
-            let Ok(progress) = serde_json::from_str::<Value>(payload) else {
+            let Ok(StageEvent { request_id: from, progress }) = serde_json::from_str(payload) else {
                 return;
             };
-            if progress.get("requestId").and_then(Value::as_str) != Some(request_id.as_str()) {
+            if from.as_deref() != Some(request_id.as_str()) {
                 return;
             }
             let Some(run) = &run else { return };
@@ -1778,11 +1740,8 @@ async fn run_stage_command(
                 return;
             }
             run.set_last(progress.clone());
-            let event = progress_event(&run.run_id, &progress, "running", &[]);
+            let event = progress_event(&run.run_id, &progress, EventStatus::Running);
             state.send_to_main("workshopModStagingProgress", &event);
-            sink.lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .push(event);
         })
     };
     if let (Some(run), Some(id)) = (run, skip_request_id) {
@@ -1816,10 +1775,7 @@ async fn run_stage_command(
             }
         })
     };
-    let reply = match args_from_json(&args.to_string()) {
-        Ok(args) => backend.run_in(&ctx, |ctx| workshop_staging_stage(ctx, args)).await,
-        Err(error) => Err(error),
-    };
+    let reply = backend.run_in(&ctx, |ctx| workshop_staging_stage(ctx, args)).await;
     finished.cancel();
     watchdog.abort();
     let reply = reply.map_err(|error| {
@@ -1829,28 +1785,37 @@ async fn run_stage_command(
             StagingFailure::plain("STAGING_FAILED", error.message)
         }
     })?;
-    let value = reply_value(&reply).map_err(|error| StagingFailure::plain("STAGING_FAILED", error.message))?;
-    if let Some(code) = value.get("code").and_then(Value::as_str) {
-        let known = [
-            "INSUFFICIENT_SPACE",
-            "SYMLINK_UNAVAILABLE",
-            "INVALID_DESTINATION",
-            "CLEANUP_FAILED",
-            "CANCELED",
-        ];
-        return Err(StagingFailure {
-            code: if known.contains(&code) {
-                code.to_owned()
-            } else {
-                "STAGING_FAILED".to_owned()
-            },
-            message: value["message"].as_str().unwrap_or_default().to_owned(),
-            required_bytes: value["requiredBytes"].as_f64(),
-            available_bytes: value["availableBytes"].as_f64(),
-            destination_path: value["destinationPath"].as_str().map(str::to_owned),
-        });
-    }
-    Ok(value)
+    let error = match reply {
+        StageReply::Result(result) => return Ok(result),
+        StageReply::Error(error) => error,
+    };
+    let known = [
+        "INSUFFICIENT_SPACE",
+        "SYMLINK_UNAVAILABLE",
+        "INVALID_DESTINATION",
+        "CLEANUP_FAILED",
+        "CANCELED",
+    ];
+    Err(StagingFailure {
+        code: if known.contains(&error.code.as_str()) {
+            error.code
+        } else {
+            "STAGING_FAILED".to_owned()
+        },
+        message: error.message,
+        required_bytes: error.required_bytes.map(|bytes| bytes as f64),
+        available_bytes: error.available_bytes.map(|bytes| bytes as f64),
+        destination_path: error.destination_path,
+    })
+}
+
+/// A progress event of the staging command, as its subscribers get it.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StageEvent {
+    request_id: Option<String>,
+    #[serde(flatten)]
+    progress: StagingProgress,
 }
 
 /// `workshopOptimizerLaunchReport`: the run report (the renderer gets `workshopOptimizerRunReport` from the report
@@ -1860,14 +1825,14 @@ async fn launch_report(
     captured: &Captured,
     sorted: &[LaunchMod],
     optimizer: Option<&Optimizer>,
-    selection: Option<&Value>,
-    outcomes: &[Value],
+    selection: Option<&SelectionResult>,
+    outcomes: &[OptimizerResult],
     user_skipped: bool,
 ) {
     let Some(facts) = launch.state.facts() else {
         return;
     };
-    let records: Vec<Value> = sorted
+    let records = sorted
         .iter()
         .filter_map(|item| {
             let key = comparable_record_path(&item.path);
@@ -1878,26 +1843,36 @@ async fn launch_report(
                 .map(|(_, record)| record.clone())
         })
         .collect();
-    let args = json!({
-        "game": captured.game,
-        "userDataDir": facts.user_data_dir,
-        "mods": sorted.iter().map(selection_mod).collect::<Vec<_>>(),
-        "dataPackNames": launch.staging.real_data_pack_names,
-        "stagedDirectories": selection.map_or_else(Vec::new, |selection| {
-            selection["stagedDirectories"].as_array().cloned().unwrap_or_default()
-        }),
-        "records": records,
-        "outcomes": outcomes.iter().map(|outcome| json!({
-            "name": outcome["name"],
-            "status": outcome["status"],
-            "message": outcome.get("message").cloned().unwrap_or(Value::Null),
-            "summary": outcome.get("summary").cloned().unwrap_or(Value::Null),
-            "placement": outcome.get("placement").cloned().unwrap_or(Value::Null),
-            "placementReason": outcome.get("placementReason").cloned().unwrap_or(Value::Null),
-        })).collect::<Vec<_>>(),
-        "userSkipped": user_skipped,
+    let outcomes: Result<Vec<ReportOutcome>, CommandError> = outcomes
+        .iter()
+        .map(|outcome| {
+            let status = serde_json::from_value(Value::String(outcome.status.clone()))
+                .map_err(|error| CommandError::invalid_args(error.to_string()))?;
+            Ok(ReportOutcome {
+                name: outcome.name.clone(),
+                status,
+                message: outcome.message.clone(),
+                summary: outcome.summary.clone(),
+                placement: outcome.placement.clone(),
+                placement_reason: outcome.placement_reason.clone(),
+            })
+        })
+        .collect();
+    let args = typed(sorted.iter().map(selection_mod).collect()).and_then(|mods| {
+        Ok(LaunchReportArgs {
+            game: captured.game.clone(),
+            user_data_dir: facts.user_data_dir,
+            mods,
+            data_pack_names: launch.staging.real_data_pack_names.iter().cloned().collect(),
+            staged_directories: selection
+                .map(|selection| selection.staged_directories.iter().cloned().collect())
+                .unwrap_or_default(),
+            records,
+            outcomes: outcomes?,
+            user_skipped,
+        })
     });
-    let written = match args_from_json(&args.to_string()) {
+    let written = match args {
         Ok(args) => run_standalone(launch.backend, |ctx| workshop_optimizer_launch_report(ctx, args)).await,
         Err(error) => Err(error),
     };
@@ -1910,11 +1885,11 @@ async fn launch_report(
 }
 
 /// `reportOptimizerSummary`: the savings line of the optimized mods.
-fn report_summary(launch: &mut Launch<'_>, outcomes: &[Value]) {
-    let summaries: Vec<&Value> = outcomes
+fn report_summary(launch: &mut Launch<'_>, outcomes: &[OptimizerResult]) {
+    let summaries: Vec<&OptimizerSummary> = outcomes
         .iter()
-        .filter(|outcome| matches!(outcome["status"].as_str(), Some("optimized" | "restored")))
-        .filter_map(|outcome| outcome.get("summary").filter(|summary| summary.is_object()))
+        .filter(|outcome| matches!(outcome.status.as_str(), "optimized" | "restored"))
+        .filter_map(|outcome| outcome.summary.as_ref())
         .collect();
     if summaries.is_empty() {
         return;
@@ -1922,20 +1897,15 @@ fn report_summary(launch: &mut Launch<'_>, outcomes: &[Value]) {
     let mut saved = 0.0_f64;
     let mut draw_calls = 0.0_f64;
     for summary in &summaries {
-        let source = summary["sourceBytes"].as_f64().unwrap_or(0.0);
-        let output = summary["outputBytes"].as_f64().unwrap_or(0.0);
-        saved += (source - output).max(0.0);
-        draw_calls += summary["drawCallsEliminated"]
-            .as_f64()
-            .unwrap_or(0.0)
-            .max(0.0);
+        saved += (summary.source_bytes - summary.output_bytes).max(0.0);
+        draw_calls += summary.draw_calls_eliminated.max(0.0);
     }
     let text = launch.translate(
         "optimizerSummaryLine",
         Some(summaries.len() as u64),
         &[
             ("size", format_saved_bytes(saved)),
-            ("draws", js_number(round_half_up(draw_calls)).to_string()),
+            ("draws", whmm_core::js::number_to_string(round_half_up(draw_calls))),
         ],
     );
     log::info!("Optimizer: {text}");

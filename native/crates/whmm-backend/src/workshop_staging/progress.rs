@@ -1,14 +1,27 @@
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use crate::backend::CommandContext;
 use crate::events::WorkshopStagingProgressEvent;
 
-#[derive(Debug, Clone, Serialize, specta::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "lowercase")]
+pub enum StagingPhase {
+    Planning,
+    Pruning,
+    Copying,
+    Compressing,
+    Optimizing,
+    Checkpointing,
+    Completed,
+    Canceled,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct StagingProgress {
-    pub phase: String,
+    pub phase: StagingPhase,
     #[specta(type = f64)]
     pub current: u64,
     #[specta(type = f64)]
@@ -42,9 +55,9 @@ pub struct StagingProgress {
 }
 
 impl StagingProgress {
-    pub fn new(phase: &str, current: usize, total: usize) -> Self {
+    pub fn new(phase: StagingPhase, current: usize, total: usize) -> Self {
         Self {
-            phase: phase.into(),
+            phase,
             current: current as u64,
             total: total as u64,
             file_index: None,

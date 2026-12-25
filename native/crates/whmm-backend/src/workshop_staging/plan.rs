@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::manifest::{self, Fingerprint, Manifest, ManifestEntry, ManifestPolicy, OrderedEntries};
-use super::progress::{self, StagingProgress};
+use super::progress::{self, StagingPhase, StagingProgress};
 use crate::backend::CommandContext;
 
 pub const DESTINATION_NAME: &str = "whmm_copied_mods";
@@ -349,7 +349,7 @@ pub async fn build(
     progress::emit(
         ctx,
         StagingProgress {
-            phase: "planning".into(),
+            phase: StagingPhase::Planning,
             current: 0,
             total: selected.len() as u64,
             message: Some(format!("Planning {} Workshop mod(s)", selected.len())),
@@ -395,7 +395,7 @@ pub async fn build(
         progress::emit(
             ctx,
             StagingProgress {
-                phase: "planning".into(),
+                phase: StagingPhase::Planning,
                 current: 0,
                 total: selected_total as u64,
                 message: Some("Checking the mods for optimization".into()),
@@ -478,7 +478,7 @@ pub async fn build(
             progress::emit(
                 ctx,
                 StagingProgress {
-                    phase: "planning".into(),
+                    phase: StagingPhase::Planning,
                     current: entries.len() as u64,
                     total: selected_total as u64,
                     message: Some(format!("Checking {} for optimization", m.name)),
