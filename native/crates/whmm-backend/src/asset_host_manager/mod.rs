@@ -93,10 +93,6 @@ pub(crate) use painter::{
 };
 pub(crate) use sanitize::{normalize_asset_path, sanitize_variant_selections, AssetPath};
 pub(crate) use win32::dedupe_pack_paths;
-pub(crate) use events::{
-    AssetHostDecisionCancelled, AssetHostDecisionRequest, AssetHostPainterSavePathRequest,
-    AssetHostPid, AssetHostReset,
-};
 
 use clock::{Clock, TokioClock};
 use decisions::PendingDecision;

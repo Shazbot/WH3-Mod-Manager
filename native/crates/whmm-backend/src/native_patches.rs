@@ -521,19 +521,6 @@ impl crate::events::BackendEvent for NativePatchesSkipped {
     const NAME: &'static str = "native_patches_skipped";
 }
 
-/// A helper start attempt (`onAttempt`): the command and arguments about to be spawned.
-#[derive(Debug, Clone, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct NativePatchesAttempt {
-    pub request_id: Option<String>,
-    pub command: String,
-    pub args: Vec<String>,
-}
-
-impl crate::events::BackendEvent for NativePatchesAttempt {
-    const NAME: &'static str = "native_patches_attempt";
-}
-
 pub(crate) fn skipped_event(request_id: Option<&str>, notice: SkippedNotice) -> NativePatchesSkipped {
     let identity = notice.identity;
     let source = identity.source_mod_name.as_deref().filter(|name| !name.is_empty())

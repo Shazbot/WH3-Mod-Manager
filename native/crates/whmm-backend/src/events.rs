@@ -57,7 +57,7 @@ impl EventSink for NullSink {
     fn emit(&self, _name: &str, _payload_json: String) {}
 }
 
-/// A typed event: a payload struct plus its wire name. Register new events in `events::all_events`.
+/// A typed event: a payload struct plus its wire name. A type the renderer imports is registered in `bindings.rs`.
 pub trait BackendEvent: Serialize + specta::Type {
     const NAME: &'static str;
 
@@ -205,57 +205,4 @@ pub struct VanillaPackFilesCacheProgress {
 }
 impl BackendEvent for VanillaPackFilesCacheProgress {
     const NAME: &'static str = "vanilla_pack_files_cache_progress";
-}
-
-/// Type description of one event, for the bindings.
-pub struct EventInfo {
-    pub name: &'static str,
-    pub define: fn(&mut specta::Types) -> specta::datatype::DataType,
-}
-
-fn info<E: BackendEvent>() -> EventInfo {
-    EventInfo {
-        name: E::NAME,
-        define: |types| types.define::<E>(),
-    }
-}
-
-/// Every event the backend can emit.
-pub fn all_events() -> Vec<EventInfo> {
-    vec![
-        info::<DevTick>(),
-        info::<crate::flows::FlowsLaunchProgress>(),
-        info::<WorkshopStagingCopyProgress>(),
-        info::<WorkshopStagingProgressEvent>(),
-        info::<PackCompressionProgress>(),
-        info::<VanillaPackIndexBuildProgress>(),
-        info::<VanillaDbCacheBuildProgress>(),
-        info::<VanillaPackFilesCacheProgress>(),
-        info::<crate::compat::CompatProgress>(),
-        info::<crate::search::GlobalSearchProgressEvent>(),
-        info::<crate::search::GlobalSearchResultsEvent>(),
-        info::<crate::db_clone::DbCloneProgress>(),
-        info::<crate::native_patches::NativePatchesSkipped>(),
-        info::<crate::native_patches::NativePatchesAttempt>(),
-        info::<crate::mixer_startpos::MixerStartposProgress>(),
-        info::<crate::watch::WatchReady>(),
-        info::<crate::watch::WatchEvents>(),
-        info::<crate::watch::WatchError>(),
-        info::<crate::steam_worker::SteamWorkerMessage>(),
-        info::<crate::steam_worker::SteamWorkerProtocolError>(),
-        info::<crate::steam_worker::SteamDownloadWaitUpdate>(),
-        info::<crate::asset_host_run::AssetHostStarted>(),
-        info::<crate::asset_host_run::AssetHostLine>(),
-        info::<crate::asset_host_manager::AssetHostReset>(),
-        info::<crate::asset_host_manager::AssetHostPid>(),
-        info::<crate::asset_host_manager::AssetHostDecisionRequest>(),
-        info::<crate::asset_host_manager::AssetHostDecisionCancelled>(),
-        info::<crate::asset_host_manager::AssetHostPainterSavePathRequest>(),
-        info::<crate::workshop_optimizer::visual_check::WorkshopVisualCheckProgress>(),
-        info::<crate::workshop_optimizer::visual_check::WorkshopVisualCheckStateEvent>(),
-        info::<crate::workshop_optimizer::optimizer::WorkshopOptimizerProgress>(),
-        info::<crate::workshop_optimizer::background::scheduler::BackgroundStatus>(),
-        info::<crate::workshop_optimizer::background::log_format::OptimizerLog>(),
-        info::<crate::workshop_optimizer::background::report::RunReportEvent>(),
-    ]
 }

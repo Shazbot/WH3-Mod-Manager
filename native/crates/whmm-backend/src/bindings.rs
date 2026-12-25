@@ -1,26 +1,28 @@
-//! TypeScript types: `src/backend/bindings.ts` is generated from the types of the command registry and the event
-//! list (the renderer imports some of them), and a test fails when the checked-in file differs. Regenerate with
+//! TypeScript types: `src/backend/bindings.ts` holds the backend types the renderer imports, and a test fails when the
+//! checked-in file differs. Regenerate with
 //! `WHMM_UPDATE_BINDINGS=1 cargo test -p whmm-backend bindings` (from `native/`).
 use specta::Types;
 use specta_typescript::Typescript;
 
-use crate::commands::all_commands;
-use crate::error::CommandError;
-use crate::events::all_events;
-
 /// The full text of `src/backend/bindings.ts`.
 pub fn generate_bindings() -> Result<String, String> {
-    let mut types = Types::default().register::<CommandError>();
-    let mut commands = all_commands();
-    commands.sort_by_key(|c| c.name);
-    for command in &commands {
-        command.signature(&mut types);
-    }
-    let mut events = all_events();
-    events.sort_by_key(|e| e.name);
-    for event in &events {
-        (event.define)(&mut types);
-    }
+    // What the renderer and its tests import; the types these refer to come with them.
+    let types = Types::default()
+        .register::<crate::app::feature::ModArg>()
+        .register::<crate::db_clone::DbCloneCellRef>()
+        .register::<crate::db_clone::DbCloneExecuteArgs>()
+        .register::<crate::db_clone::DbCloneExecuteResult>()
+        .register::<crate::db_clone::DbCloneGeneratedFile>()
+        .register::<crate::db_clone::DbCloneIndirectRefsArgs>()
+        .register::<crate::db_clone::DbCloneProgress>()
+        .register::<crate::db_clone::DbCloneSelectedNode>()
+        .register::<crate::db_clone::DbCloneTreeArgs>()
+        .register::<crate::db_clone::DbCloneTreeNode>()
+        .register::<crate::db_clone::DbCloneTreeWireNode>()
+        .register::<crate::events::PackCompressionProgress>()
+        .register::<crate::http_lookup::SteamCollectionLookupResult>()
+        .register::<crate::pack_compression::policy::AnalysisProgress>()
+        .register::<crate::vanilla_pack_cache::VanillaPackIndexArg>();
 
     let exporter = Typescript::default().header("/* eslint-disable */");
     let format = specta_serde::Format;
@@ -69,7 +71,7 @@ mod tests {
     #[test]
     fn bindings_mention_pilot_items() {
         let text = generate_bindings().unwrap();
-        for needle in ["CommandError", "ModArg", "DbCloneTreeWireNode", "SteamCollectionLookupResult"] {
+        for needle in ["ModArg", "DbCloneTreeWireNode", "SteamCollectionLookupResult", "PackCompressionProgress"] {
             assert!(text.contains(needle), "missing {needle}");
         }
     }
