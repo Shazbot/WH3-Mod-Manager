@@ -1,9 +1,9 @@
-//! The open-pack model of the pack viewer/editor (S4b-1, read side): an in-memory registry of open packs and the
-//! commands that serve `getPackData`, `getPackFilesList`, `readFileFromPack` and `getPackRowsForSave` from it.
+//! The open-pack model of the pack viewer/editor: an in-memory registry of open packs and the commands that read,
+//! stage, rename and save through it.
 //!
 //! **Model.** `PackRegistry` (in `Shared.packs`) maps a normalised pack path to a [`Slot`]: the open pack (the
 //! reader and index of one version of the file, plus the table files parsed so far, keyed by name) and a staging
-//! area that S4b-2 fills (staged files, deleted paths); nothing stages yet.
+//! area with the edits not saved yet (staged files, deleted paths).
 //!
 //! **Staleness.** Every command re-stats the pack. The open pack remembers the size and modification time it was
 //! opened at; when either differs the parsed tables are dropped and the pack is reopened (a pack rewritten with the

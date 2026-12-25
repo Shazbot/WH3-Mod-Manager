@@ -22,7 +22,7 @@ use super::{parse_db_table_path, PackPathArgs};
 use super::staging::report_staging;
 
 // ---------------------------------------------------------------------------------------------------------------
-// Schema cache
+// File identity and schema
 
 /// One version of a pack file: which file it is, its size and its modification time. Deliberately no ctime: launch
 /// staging hard-links packs, which changes it and would refuse valid saves.
