@@ -173,7 +173,7 @@ pub(crate) struct Shared {
     // More caches / open packs go here.
 }
 
-/// Long-lived backend: one per process (Electron main) or per app (Tauri).
+/// Long-lived backend: one per app.
 #[derive(Clone)]
 pub struct Backend {
     pub(crate) shared: Arc<Shared>,

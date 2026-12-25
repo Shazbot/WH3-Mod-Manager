@@ -1,5 +1,5 @@
-//! The Skills handle and everything that reads the model (T8b): what `ipcMainListeners.ts` did around `skills_build` and
-//! the query commands, for both shells. The model engine is `crate::skills`; the saves are `app/skills_save.rs`.
+//! The Skills handle and everything that reads the model (T8b): the work around `skills_build` and
+//! the query commands. The model engine is `crate::skills`; the saves are `app/skills_save.rs`.
 //!
 //! - One handle (`HandleHost`), keyed by the game, the mods and the language.
 //! - `jobs`: one data request (`requestSkillsData`) at a time, a request with the key of the last queued one joins it.
@@ -155,7 +155,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
-/// The mods of the app state, sorted as `sortByNameAndLoadOrder` does (the shells without their own list).
+/// The mods of the app state, sorted as `sortByNameAndLoadOrder` does.
 pub(crate) fn enabled_mods(state: &AppState) -> Vec<ModArg> {
     let mods = state.read(|inner| match inner.fields.get("enabledMods") {
         Some(whmm_core::json::Json::Arr(mods)) => mods.clone(),

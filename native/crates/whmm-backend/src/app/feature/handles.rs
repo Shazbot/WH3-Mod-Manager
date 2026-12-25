@@ -1,5 +1,5 @@
-//! The handle host (T3c): what `ensureFeatureHandle`, `createSerializedBuilds` and `degradedHandle.ts` did for the Unit
-//! Viewer in `ipcMainListeners.ts`, in Rust.
+//! The handle host (T3c): the Unit Viewer's handles: ensure a feature handle, serialise the builds, and keep a degraded
+//! handle.
 //!
 //! A feature keeps ONE handle (the model it built in the backend, under the key of the game, language, folder and mods it was
 //! built for). `ensure` returns it untouched while it is good; a degraded one (built while the vanilla pack index was

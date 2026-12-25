@@ -1,4 +1,4 @@
-//! The asset protocol's resolver (T3b): what a `whmm://<host>/<path>` request answers, for both shells.
+//! The asset protocol's resolver (T3b): what a `whmm://<host>/<path>` request answers.
 //!
 //! Hosts: `icon` (the icon registry), `unit-asset` (a Unit Viewer session's packs), `visuals-dds` (a Visuals session's
 //! DDS as a PNG), `map-cache` (a content-addressed map image of the user data folder), `mod-thumbnail` (an image a mod
@@ -52,7 +52,7 @@ impl Body {
 pub enum AssetReply {
     /// 200 with the bytes.
     Bytes { body: Body, mime: String, cache_control: &'static str },
-    /// 200 with a file the shell reads (Electron streams it; Tauri has no streaming and reads it whole).
+    /// 200 with a file the shell reads (Tauri has no streaming, so it is read whole).
     File { path: PathBuf, mime: &'static str, cache_control: &'static str },
     /// 404, no body.
     NotFound,

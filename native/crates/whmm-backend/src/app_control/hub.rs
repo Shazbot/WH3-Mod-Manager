@@ -137,7 +137,7 @@ impl Hub {
     }
 
     /// The main window's renderer says it is ready (mod list populated, config read). `source` identifies the page
-    /// (the Electron `webContents` id; 1 in Tauri, which has one main webview).
+    /// (1: there is one main webview).
     pub fn set_ready(&self, source: u64) {
         let mut inner = lock(&self.inner);
         inner.ready_source = Some(source);

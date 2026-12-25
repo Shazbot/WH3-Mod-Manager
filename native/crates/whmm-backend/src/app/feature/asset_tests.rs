@@ -1,6 +1,6 @@
 //! The asset resolver and the icon registry (T3b): what each host answers (statuses, mime types and `Cache-Control`
-//! strings are the TypeScript resolver's), the registry's generation rules, the map image checks and the URL entries of
-//! both shells. The Unit Viewer and Visuals hosts are tested beside their sessions (`visuals_session/*tests.rs`).
+//! strings are the TypeScript resolver's), the registry's generation rules, the map image checks and the URL entries.
+//! The Unit Viewer and Visuals hosts are tested beside their sessions (`visuals_session/*tests.rs`).
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

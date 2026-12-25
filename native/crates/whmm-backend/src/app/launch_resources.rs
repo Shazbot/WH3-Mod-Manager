@@ -1,4 +1,4 @@
-//! Where the launch finds the files that ship with the application, for both shells: the ONNX Runtime library, the
+//! Where the launch finds the files that ship with the application: the ONNX Runtime library, the
 //! WH3AssetHost executable and the vanilla compression table. One resolver per file: an explicit path first (the
 //! shell's or a test's), then the places a packaged Electron app, a packaged Tauri app and a development checkout
 //! put it. T6c packages the files; this only looks.

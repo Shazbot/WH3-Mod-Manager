@@ -577,7 +577,7 @@ impl AppState {
     }
 
     /// `saveConfig` (and the config half of `requestGameChange`): applies the payload to the state and queues the file
-    /// write. Synchronous (no await), so the Electron adapter can keep the "applied before the next message" ordering.
+    /// write. Synchronous (no await), so a change is applied before the next message.
     /// Returns every field that changed after `since`.
     pub(crate) fn save_config_sync(self: &Arc<Self>, payload_json: &str, since: u64) -> Result<AppStateDelta, String> {
         let (game, config, mods) = Self::parse_payload(payload_json)?;

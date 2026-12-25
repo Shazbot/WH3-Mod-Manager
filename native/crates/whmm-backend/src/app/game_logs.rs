@@ -1,4 +1,4 @@
-//! The Game Log tab's main side (T2b; `gameLogIpc.ts` and `gameLogErrorCounts.ts` of the TypeScript main process).
+//! The Game Log tab's app side (T2b): the followed log and the error counts.
 //!
 //! One [`GameLogHost`] in the `AppState` owns what the main window can have open: at most one followed log (the tail),
 //! one watcher of the game folder's log list, and the error-count cache. The game folder is the current game's

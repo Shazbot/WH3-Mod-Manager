@@ -7,7 +7,7 @@
 //! canonicalised. Only the final entry is examined with `symlink_metadata` and never followed. Every reparse point is
 //! a link (junction, symlink, cloud placeholder, any tag) and is removed as a link; the recursive walk never
 //! descends into one. `removeDataLinkPointingAt` is the one synchronous entry here ([`remove_data_link_pointing_at`], a
-//! plain function the Node addon exports as a sync call, S11-3: it must have no await between it and the scope check).
+//! plain synchronous function, S11-3: it must have no await between it and the scope check).
 //! Paths travel as UTF-16 units like the other commands. A relative path or root is a command error (Node resolves
 //! it against the cwd).
 //!

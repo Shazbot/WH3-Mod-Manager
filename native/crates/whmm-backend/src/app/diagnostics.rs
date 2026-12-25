@@ -1,6 +1,6 @@
-//! Helpers of the main window that both shells share (T2a): which file a diagnostic action targets, and the byte-for-byte
-//! comparison of two pack files. Electron calls them through the `app_diagnostic_path` / `app_compare_files` commands, the
-//! Tauri shell through [`AppApi`]; each shell then does its own clipboard or shell work.
+//! Helpers of the main window (T2a): which file a diagnostic action targets, and the byte-for-byte
+//! comparison of two pack files. The shell calls them through
+//! [`AppApi`] and does the clipboard or shell work itself.
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::{Path, PathBuf};

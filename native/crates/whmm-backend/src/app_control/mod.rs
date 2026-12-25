@@ -1,4 +1,4 @@
-//! Command-line control server: the Rust host of the local control pipe for the headless CLI and MCP, in both shells.
+//! Command-line control server: the Rust host of the local control pipe for the headless CLI and MCP.
 //! It owns the named pipe or Unix socket, the endpoint name (`endpoint.rs`, identical to `src/appControl/endpoint.ts`),
 //! the line protocol with its gates, the stop-game loop, the launch outcome wait, the campaign-load wait and the
 //! endpoint info file. The snapshot `status` reports is built from `AppState` (`app/state.rs` refreshes it on every
@@ -14,8 +14,8 @@
 //!   identifies the page; a reset from another page than the ready one is ignored.
 //! - `app_control_forward_reply(response)`: every `appControlResponse` the renderer sends, unfiltered (matching by id,
 //!   duplicates and unknown ids are ignored in Rust).
-//! - `app_control_launch_begin {launchId}` / `app_control_launch_outcome {launchId, started, message?}`: Electron's
-//!   `startGame` handler (`beginGameLaunch()` and its reporter). A shell without a game launch calls
+//! - `app_control_launch_begin {launchId}` / `app_control_launch_outcome {launchId, started, message?}`: the start and
+//!   end of a game launch, as `startGame` reports them. A shell without a game launch calls
 //!   `AppApi::set_game_launch_unsupported(reason)`: `launch` and `relaunch` then fail at once with `LAUNCH_FAILED`.
 //! - Requests for the renderer go out as `emit_window(Main, "appControlRequest", request)`; log lines go to the app log
 //!   file; the post-exit work of a stopped game is the `afterGameExit` app hook.

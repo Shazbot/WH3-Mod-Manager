@@ -75,8 +75,8 @@ const INDEX_PHASES: [&str; 5] = ["reading-packs", "encoding", "validating", "wri
 const CACHE_STATUSES: [&str; 4] = ["running", "complete", "failed", "cancelled"];
 
 /// The `VanillaDbCacheBuildProgress` object of the progress card: `{ buildId, game, kind?, phase, percent, status,
-/// detail? }` with the phase and status allow-lists and `percent` clamped to 0..100 (what the TypeScript adapters did
-/// with the native events). `None` for a phase or status the card does not know.
+/// detail? }` with the phase and status allow-lists and `percent` clamped to 0..100.
+/// `None` for a phase or status the card does not know.
 #[allow(clippy::too_many_arguments)]
 fn cache_progress_payload(
     kind: Option<&str>,

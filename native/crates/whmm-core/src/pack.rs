@@ -1,7 +1,7 @@
 //! Read-only PFH pack reader. Port of `readPackIndex` / `readRawPayload` / `readPayload`
 //! (src/packCore/packFile.ts) and `readPackedFileIndexEntry` (src/utility/packFileIndex.ts).
 //! Validation order and error messages mirror the TypeScript exactly; keep them in sync.
-//! Pure std: no napi. Reads are positional, so concurrent reads need no shared cursor.
+//! Pure std. Reads are positional, so concurrent reads need no shared cursor.
 use std::fmt;
 use std::fs::File;
 use std::io;

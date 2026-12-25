@@ -1,5 +1,5 @@
-//! The ordinal gate (S16 audit part 3). A napi command runs on a worker thread at an arbitrary later time, so two calls
-//! made in order from JavaScript can start in the other order. The TypeScript adapter therefore numbers every
+//! The ordinal gate (S16 audit part 3). A command runs on a worker thread at an arbitrary later time, so two calls
+//! made in order can start in the other order. The caller therefore numbers every
 //! order-sensitive call (`start`, `stop`, `app_exit`, and the exports of step 1b) synchronously, in call order, starting
 //! at 1 per backend instance. The gate admits them strictly in that order.
 //!

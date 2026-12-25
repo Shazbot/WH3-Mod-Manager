@@ -73,7 +73,7 @@ impl BackendEvent for AssetHostVanillaCacheRequest {
     const NAME: &'static str = "asset_host_vanilla_cache_request";
 }
 
-/// A painter export needs the Electron save dialog but remains in the Rust FIFO slot while the user decides.
+/// A painter export needs the save dialog but remains in the Rust FIFO slot while the user decides.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetHostPainterSavePathRequest {

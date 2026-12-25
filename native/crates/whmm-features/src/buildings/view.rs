@@ -181,7 +181,7 @@ pub fn cai_rows(data: &BuiltBuildingsData, chain_key: &str) -> BuildingsCaiRows 
 mod cai_rows_wire_tests {
     use super::*;
 
-    /// The Electron handler turned a null `superChain` into an absent field; the Tauri text is this serialisation.
+    /// An unknown chain has no `superChain` field (not `null`); an empty one stays `""`.
     #[test]
     fn a_chain_the_model_does_not_know_has_no_super_chain_field_and_an_empty_one_stays_empty() {
         let unknown = BuildingsCaiRows { rows_by_table: JsObject(Vec::new()), super_chain: None };

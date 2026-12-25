@@ -1,6 +1,6 @@
 //! The asset URLs Rust builds (`src/assetUrls.ts` is the renderer's twin; `test/fixtures/assetUrlVectors.json` pins both).
 //!
-//! Electron serves `whmm://<host>/<path>`; the Tauri shell sets the base once at start to [`SHELL_BASE`] (the system web
+//! The default form is `whmm://<host>/<path>`; the Tauri shell sets the base once at start to [`SHELL_BASE`] (the system web
 //! view's form of the `whmm` protocol), and the URL becomes `<base>/<host>/<path>`. The base is process-wide (set once by the shell
 //! from `PlatformFacts.asset_url_base`); every builder has a `_with` variant that takes the base explicitly, which is what the
 //! tests use, so no test depends on the global.

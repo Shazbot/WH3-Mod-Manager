@@ -1,4 +1,4 @@
-//! The pure parts of `src/visuals/dependencies.ts` the main process uses: the reference scan, the faction texture
+//! The pure parts of the visual dependencies: the reference scan, the faction texture
 //! lookup of a material, the supported extensions and the recursive closure over a caller-supplied reader.
 //! The headless-only `getSupportedVisualReferenceDetails` (preserveOrder) is not ported.
 //!

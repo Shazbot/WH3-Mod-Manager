@@ -2,7 +2,7 @@
 //!
 //! `loadIconsFromPacks` reads the vanilla icon packs and then the enabled mods, each pack overwriting what the packs
 //! before it gave for a path, so the LAST pack holding a file wins and mods come after vanilla. The plan here is that
-//! outcome without reading any bytes: per path, the pack that wins. Electron main reads the bytes from those packs.
+//! outcome without reading any bytes: per path, the pack that wins. The caller reads the bytes from those packs.
 use serde::Serialize;
 use std::collections::HashSet;
 

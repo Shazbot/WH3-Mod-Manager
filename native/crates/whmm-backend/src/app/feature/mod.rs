@@ -254,7 +254,7 @@ impl AppApi<'_> {
         }
     }
 
-    /// `getConfirmedMainVanillaPackIndexNumber` (synchronous napi `appConfirmedIndexNumber`): the request JSON, or none to
+    /// `getConfirmedMainVanillaPackIndexNumber` (synchronous): the request JSON, or none to
     /// capture the current one first.
     pub fn confirmed_index_number(
         &self,
@@ -270,12 +270,12 @@ impl AppApi<'_> {
         }
     }
 
-    /// `vanillaCacheGeneration.capture()` (synchronous napi `appCacheGeneration`).
+    /// `vanillaCacheGeneration.capture()` (synchronous).
     pub fn cache_generation(&self) -> u64 {
         self.state().feature.cache_generation()
     }
 
-    /// `vanillaCacheGeneration.invalidate()` (synchronous napi `appInvalidateCacheGeneration`).
+    /// `vanillaCacheGeneration.invalidate()` (synchronous).
     pub fn invalidate_cache_generation(&self) {
         self.state().feature.invalidate_cache_generation();
     }
@@ -291,7 +291,7 @@ impl AppApi<'_> {
             .await
     }
 
-    /// Captures the same one-tick request Electron's vanilla index adapter uses.
+    /// Captures the vanilla pack index request in one tick.
     pub fn capture_vanilla_index_request_json(&self) -> Result<String, CommandError> {
         self.state()
             .capture_index_request()
@@ -630,7 +630,7 @@ impl AppApi<'_> {
         self.skills(&env).editor_data().await
     }
 
-    /// The skills or technology window listens (Tauri; Electron sends the same from its own handlers): its start-up
+    /// The skills or technology window listens (sent by the shell): its start-up
     /// events, then, for the skills window, the queued tree.
     pub fn tree_window_ready(&self, target: WindowTarget) {
         self.state().send_tree_window_startup(target);

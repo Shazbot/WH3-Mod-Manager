@@ -1,5 +1,5 @@
 //! S14: one-shot `WH3AssetHost` runs (`optimize --request`, `optimize --check-dds`, `--version`, `check`) supervised
-//! by the backend instead of Node `child_process`.
+//! by the backend.
 //!
 //! `asset_host_run` spawns the host, announces its pid (`asset_host_started`), streams every stdout line that is a
 //! JSON object as `asset_host_line` and reads stderr into a 16 KiB tail concurrently. It returns once both pipes are

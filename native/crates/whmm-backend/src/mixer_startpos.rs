@@ -1,5 +1,5 @@
-//! The Mixer startpos trim on Rust (S22-1): everything `src/mixerStartpos/index.ts` did around the `mixerStartposWorker`
-//! fork, as the main-only command `mixer_startpos_trim` on the CPU pool with the request's cancel token.
+//! The Mixer startpos trim on Rust (S22-1): the trim of the startpos factions as the main-only command
+//! `mixer_startpos_trim` on the CPU pool with the request's cancel token.
 //!
 //! One call: find Mixer in `sortedMods`; give up when a mod sorted before it holds its own startpos; read the
 //! `factions_tables` keys of Mixer, of the other mods and of the vanilla packs; the removal set is Mixer's keys no

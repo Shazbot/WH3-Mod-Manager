@@ -1,4 +1,4 @@
-//! The WH3AssetHost orchestration both shells use (T9a): it reads the app state for the pack snapshot and the folders,
+//! The WH3AssetHost orchestration (T9a): it reads the app state for the pack snapshot and the folders,
 //! resolves the host executable, warms the vanilla pack files cache, forwards the manager's notices to the main window
 //! and tells the mod list about a painted pack. The manager itself (`asset_host_manager`) stays state free.
 //!

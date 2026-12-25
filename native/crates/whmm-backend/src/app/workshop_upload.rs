@@ -1,5 +1,5 @@
-//! `uploadMod` and `updateMod` for shells without the TypeScript main process (Tauri, T7). The pack, its folder and its
-//! thumbnail come from main's own mod list, as in Electron; the upload goes through a `whmm_uploads_<id>` folder of
+//! `uploadMod` and `updateMod` (T7). The pack, its folder and its
+//! thumbnail come from the app state's own mod list; the upload goes through a `whmm_uploads_<id>` folder of
 //! hard links beside the pack.
 use std::io;
 use std::path::{Path, PathBuf};

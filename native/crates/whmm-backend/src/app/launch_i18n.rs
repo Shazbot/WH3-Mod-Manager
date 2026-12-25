@@ -1,4 +1,4 @@
-//! The main-process translations of the launch (`i18n.t` in `src/ipcMainListeners.ts`): 16 keys, `{{var}}`
+//! The translations of the launch messages: 16 keys, `{{var}}`
 //! interpolation and the plural forms, over the table `build.rs` generates from `locales/*/translation.json`.
 //!
 //! Mirrors what i18next 23 does with the options of `src/configs/i18next.config.ts` (`escapeValue: false`, fallback

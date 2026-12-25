@@ -381,7 +381,7 @@ pub async fn app_viewer_read_file(
     Ok(member_answer(result))
 }
 
-/// Extract editable rows for serialization with the same pack/schema readers as Electron.
+/// Extract editable rows for serialization with the pack and schema readers of the other commands.
 #[tauri::command]
 #[specta::specta]
 pub async fn app_viewer_rows_for_save(
@@ -581,7 +581,7 @@ pub async fn app_viewer_export_files(
     Ok(member_answer(result))
 }
 
-/// Plan disk imports using the same Rust conflict and path validation as the Electron shell.
+/// Plan disk imports with the Rust conflict and path validation.
 #[tauri::command]
 #[specta::specta]
 pub async fn app_viewer_import_plan(
@@ -707,7 +707,7 @@ pub async fn app_viewer_vanilla_file_tree(
     Ok(member_answer(result.to_string()))
 }
 
-/// Search vanilla files using the same capped WVPI query as Electron.
+/// Search vanilla files with a capped WVPI query.
 #[tauri::command]
 #[specta::specta]
 pub async fn app_viewer_search_vanilla_pack_files(
@@ -1166,7 +1166,7 @@ pub async fn app_get_schema_db_versions(backend: Backends<'_>) -> MemberAnswer {
     ))
 }
 
-/// Write renderer text outputs through the same safe relative-path resolver and result shape as Electron.
+/// Write renderer text outputs through the safe relative-path resolver.
 #[tauri::command]
 #[specta::specta]
 pub async fn app_write_text_files(
@@ -1494,7 +1494,7 @@ pub async fn app_get_data_folder(backend: Backends<'_>) -> Result<Option<String>
     Ok(backend.app().data_folder())
 }
 
-/// `readMods`: analyses enabled pack indexes and answers with paths the Electron adapter still needs to read fully.
+/// `readMods`: analyses enabled pack indexes and answers with paths the caller still needs to read fully.
 #[tauri::command]
 #[specta::specta]
 pub async fn app_read_mods(

@@ -1,5 +1,5 @@
 //! The control protocol: request gates, `status`, forwarding to the renderer, the stop-game loop, the launch with its
-//! outcome wait and the campaign-load wait. Ported from `src/appControl/server.ts`; everything the OS or Electron
+//! outcome wait and the campaign-load wait. Ported from `src/appControl/server.ts`; everything the OS or the app
 //! provides sits behind [`Env`] so tests drive it with a virtual clock.
 use std::future::Future;
 use std::path::PathBuf;
@@ -18,7 +18,7 @@ pub const RENDERER_REPLY_TIMEOUT_MS: f64 = 30_000.0;
 pub const DEFAULT_LAUNCH_TIMEOUT_SECONDS: f64 = 15.0 * 60.0;
 pub const DEFAULT_STOP_TIMEOUT_SECONDS: f64 = 30.0;
 pub const DEFAULT_CAMPAIGN_LOAD_TIMEOUT_SECONDS: f64 = 10.0 * 60.0;
-/// How long the running-game poll (about every 2 s in the Electron main process) may take to notice the exit.
+/// How long the running-game poll (about every 2 s) may take to notice the exit.
 pub const EXIT_NOTICE_TIMEOUT_MS: f64 = 15_000.0;
 /// Same pause the Play button leaves between the game exiting and relaunching it.
 pub const RELAUNCH_DELAY_MS: f64 = 1500.0;
@@ -49,8 +49,8 @@ pub trait Env: Send + Sync + 'static {
         since_ms: f64,
         timeout_ms: f64,
     ) -> impl Future<Output = Result<CampaignLoadResult, String>> + Send;
-    /// The post-exit work of a stopped game (the `afterGameExit` app hook: Workshop staging cleanup in Electron, nothing
-    /// in Tauri). An error message becomes an `INTERNAL` answer.
+    /// The post-exit work of a stopped game (the `afterGameExit` app hook: Workshop staging cleanup).
+    /// An error message becomes an `INTERNAL` answer.
     fn after_game_exit(&self) -> impl Future<Output = Result<(), String>> + Send;
     fn emit(&self, event: Outbound);
 }

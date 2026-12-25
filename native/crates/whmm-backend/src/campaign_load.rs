@@ -258,7 +258,7 @@ impl CampaignWaiter {
 
 static GAME_RUNNING: AtomicBool = AtomicBool::new(true);
 
-/// The Electron side's `isWH3Running` flag (polled there about every 2 s). Starts true so a wait that begins before
+/// Whether the game runs, as the control hub last heard it from the app state. Starts true so a wait that begins before
 /// the first push does not mistake silence for an exit.
 pub(crate) fn set_game_running(running: bool) {
     GAME_RUNNING.store(running, Ordering::Relaxed);

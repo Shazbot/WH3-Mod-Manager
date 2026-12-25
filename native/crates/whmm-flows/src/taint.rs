@@ -2,7 +2,7 @@
 //!
 //! A DB or LOC file whose parser stopped partway keeps its complete rows and carries a parse error. Flows may read and
 //! use those rows, but nothing derived from them may be saved. The taint is tracked next to the node results:
-//! every node runs with a `TaintScope` (the AsyncLocalStorage store of the TypeScript); the finished result gets a
+//! every node runs with a `TaintScope` (its own store); the finished result gets a
 //! `ResultTaint`; the executor feeds a node the `InputTaint` of the live edges that built its input. A node that does
 //! nothing special outputs (input taint + taint it read), so unknown node types over-block.
 use std::collections::HashMap;

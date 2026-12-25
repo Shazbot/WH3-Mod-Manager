@@ -1,5 +1,5 @@
 //! Native patches: the manifest/template/schema code shared by the flow node and the launch planner (S8).
-//! Pure Rust, no napi.
+//! Pure Rust.
 #![forbid(unsafe_code)]
 
 pub mod decode;

@@ -1,4 +1,4 @@
-//! S13: the Steam sidecar (`whmm-steam`) run from the backend instead of Node `child_process`.
+//! S13: the Steam sidecar (`whmm-steam`) run and supervised by the backend.
 //!
 //! `steam_worker_run` spawns one sidecar with the `sub.js` argument list, streams each stdout envelope
 //! (`{"msg": …}` per line) as a `steam_worker_message` event and resolves with the exit code and signal once

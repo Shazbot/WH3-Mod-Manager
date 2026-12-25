@@ -1,5 +1,5 @@
-//! The parts of the Electron main handlers (`src/ipcMainListeners.ts`) that the Tauri shell has no TypeScript for:
-//! the startup staging cleanup, the rules of a saved pack, the optimizer cache and report, and the window title.
+//! Shell actions done in Rust: the startup staging cleanup, the rules of a saved pack, the optimizer cache and
+//! report, and the window title.
 use std::future::Future;
 
 use serde::Serialize;

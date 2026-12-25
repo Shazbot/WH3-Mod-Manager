@@ -3,7 +3,7 @@
 //! `commands.rs` holds the backend commands; the pure rules live in `whmm_features::visuals::files`. Nothing in the
 //! app calls these yet (S17-2 wires them).
 //!
-//! **Sessions.** The TypeScript adapter computes everything that depends on the app or on collation and passes it to
+//! **Sessions.** The caller computes everything that depends on the app or on collation and passes it to
 //! `visuals_session_open`: the session id (an object-hash of game, language and mods), the vanilla pack paths (low to
 //! high priority, `variants*.pack` in collator order, then `data.pack`), the mods in `sortByNameAndLoadOrder` order,
 //! the cache path and the app version. Rust snapshots them, including the game every pack is opened with. At most

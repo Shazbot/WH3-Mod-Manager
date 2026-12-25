@@ -90,7 +90,7 @@ impl<'a> State<'a> {
     }
 
     /// Sends the current progress. Stage and target changes and the final report always go out; the rest at most
-    /// every 50 ms (the TypeScript side throttles again for the renderer).
+    /// every 50 ms.
     pub fn send_progress(&mut self, force: bool) {
         let now = Instant::now();
         let boundary = self

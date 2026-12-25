@@ -1,6 +1,6 @@
 //! The Unit Viewer members of the app (T3c): `getUnitViewerCatalog`, `getUnitViewerDetails`, `getVisualsUnitParts`,
-//! `prewarmUnitViewerAssets` and the four helpers over its sessions. They replaced the handlers of `ipcMainListeners.ts`,
-//! the key and handle of the model, `unitViewerSessions` and `backend/{unitViewer,unitViewerAssets,visualsSession}.ts`.
+//! `prewarmUnitViewerAssets` and the four helpers over its sessions. They own the key and handle of the
+//! model and the viewer sessions.
 //!
 //! **The handle.** `{ key, signature, icon_generation, degraded }` of the model in the backend, one per process
 //! ([`super::handles`]). The key is the SHA-256 of the game, language, data folder and mods (path, load order, change time) of

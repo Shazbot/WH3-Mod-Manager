@@ -1,5 +1,5 @@
 //! The mod folder watchers (`runScanTail`'s watcher part, `onNewPackFound`, `onPackDeleted`, `onPackChangedOnDisk`,
-//! `isKnownUnchangedPack` and `checkForMissedChanges` of the TypeScript main process).
+//! `isKnownUnchangedPack` and `checkForMissedChanges`).
 //!
 //! One [`WatcherSet`] watches the content, downloads, data and custom folders of one (game, folders) generation. The
 //! [`WatcherOwner`] holds the one live set: a newer set replaces the older one, whose watchers are cancelled. The newest

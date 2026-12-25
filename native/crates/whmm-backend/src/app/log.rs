@@ -1,14 +1,14 @@
 //! The app log file: `<userData>\logs\main.log`, written in electron-log's default file format
 //! (`[{y}-{m}-{d} {h}:{i}:{s}.{ms}] [{level}]{scope} {text}`, local time) and rotated the way its file transport does
 //! it (before a write, when the file is larger than the maximum: rename to `main.old.log`, or crop to the last
-//! `min(max / 4, 256 KiB)` if the rename fails). One writer for both shells: Electron's `console.*`/renderer logs reach it
-//! through electron-log's capture layer, the Tauri shell through the `log` bridge and `renderer_log`.
+//! `min(max / 4, 256 KiB)` if the rename fails). The Tauri shell writes through the
+//! `log` bridge and `renderer_log`.
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-/// electron-log's default `maxSize`: 1 MiB (the Electron app raises it to 500 MiB in dev).
+/// electron-log's default `maxSize`: 1 MiB.
 pub const DEFAULT_MAX_SIZE: u64 = 1024 * 1024;
 pub const DEV_MAX_SIZE: u64 = 500 * 1024 * 1024;
 const CROP_LIMIT: u64 = 256 * 1024;

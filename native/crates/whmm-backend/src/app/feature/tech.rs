@@ -1,4 +1,4 @@
-//! The Technology handle and the technology members (T8b), for both shells. The model engine is `crate::tech`; the saves
+//! The Technology handle and the technology members (T8b). The model engine is `crate::tech`; the saves
 //! are `app/tech_save.rs`.
 use std::future::Future;
 

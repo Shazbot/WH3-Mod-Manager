@@ -213,7 +213,7 @@ async fn tauri_watcher_marks_external_pack_changes_stale_but_consumes_the_matchi
         .push(alias.to_string_lossy().into_owned());
     f.scan().await;
     f.state.close_watchers().await; // Drive the same handler directly below, without racing a native fs event.
-                                    // This is the Tauri path: no Electron main-process hook is enabled.
+                                    // The handler runs with no hook enabled.
     f.state.hooks.set_enabled(false);
     let scope = f.state.capture_scope();
 

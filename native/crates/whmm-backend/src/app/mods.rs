@@ -1,4 +1,4 @@
-//! Builds the `Mod` objects of the mod list (`modFunctions.ts` of the Electron app: `getDataMod`, `getContentModInFolder`,
+//! Builds the `Mod` objects of the mod list (`getDataMod`, `getContentModInFolder`,
 //! `getCustomMod`, `getModsWith`). The folder listing itself is `mod_scan`; this adds the thumbnails, the Workshop
 //! subscription times and the fields of a `Mod`. Every function here blocks on the file system: call it from a blocking
 //! thread.

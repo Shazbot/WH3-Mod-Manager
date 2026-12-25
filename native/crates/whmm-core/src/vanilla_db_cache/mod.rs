@@ -1,10 +1,9 @@
 //! Content builder for the vanilla DB cache (`WDBC`). Port of `buildVanillaDbCacheFromTables`
 //! (`src/vanillaDbCache/build.ts`) and the parse loop of `buildCacheFile` (`store.ts`).
 //!
-//! TypeScript keeps the file framing: the metadata block is gzipped by Node's zlib, so Rust returns
-//! the metadata as JSON (payload-relative offsets, no identity fields) and the payload bytes. TypeScript
-//! merges the identity, encodes the metadata block and header, and concatenates. Entry order (ICU
-//! collation) is decided by TypeScript and passed in.
+//! The caller does the file framing: the builder returns the metadata as JSON (payload-relative offsets, no
+//! identity fields) and the payload bytes; the caller merges the identity, encodes the gzipped metadata block
+//! and the header, and concatenates. Entry order (ICU collation) is decided by the caller and passed in.
 mod codec;
 pub mod frame;
 pub mod decode;

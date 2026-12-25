@@ -1,5 +1,5 @@
 //! Shell opens (S19-1): `shell_open { kind, target }` opens a path, reveals a file in the file manager or opens a URL
-//! with the OS handler. Not wired yet (S19-2 moves the Electron `shell` call sites onto it). Main-only like every
+//! with the OS handler. Main-only like every
 //! command (`RENDERER_COMMANDS` is empty).
 //!
 //! **Validation (decision 2).** A `url` is accepted only as `http:`/`https:` (scheme case-insensitive, non-empty host)
@@ -7,9 +7,9 @@
 //! opened. `path` and `reveal` need an absolute path. Refusals never reach the platform layer.
 //!
 //! **Windows.** On a blocking thread with COM initialised (STA): `path` and `url` use `ShellExecuteExW("open")`; a
-//! `path` without an association (`ERROR_NO_ASSOCIATION`) falls back to the "Open with" dialog (`SHOpenWithDialog`)
-//! like Electron. `reveal` is `SHParseDisplayName` + `SHOpenFolderAndSelectItems`, and the parent folder when that
-//! fails. Failures read `Failed to open path` / `Failed to open: <url>` (Electron's texts).
+//! `path` without an association (`ERROR_NO_ASSOCIATION`) falls back to the "Open with" dialog (`SHOpenWithDialog`).
+//! `reveal` is `SHParseDisplayName` + `SHOpenFolderAndSelectItems`, and the parent folder when that
+//! fails. Failures read `Failed to open path` / `Failed to open: <url>`.
 //!
 //! **Unix.** `path` and `url` spawn `xdg-open <target>` detached (null stdio, own session, reaped by a thread)
 //! and watch it for [`XDG_WAIT`]: a spawn failure or a failing exit within that time is reported, a program that

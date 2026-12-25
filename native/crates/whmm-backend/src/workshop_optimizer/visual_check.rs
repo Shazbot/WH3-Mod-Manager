@@ -373,8 +373,8 @@ pub async fn workshop_visual_check_state(
     Ok(WorkshopVisualCheckStateResult { state })
 }
 
-/// Resource and game identity values belong to AppState. Keep the mod selection in the request, but do not let an
-/// Electron adapter supply stale paths or cache generations for a visual-check session.
+/// Resource and game identity values belong to AppState. Keep the mod selection in the request, but do not let the
+/// caller supply stale paths or cache generations for a visual-check session.
 fn resolve_app_context(ctx: &CommandContext, mut args: WorkshopVisualCheckRunArgs) -> WorkshopVisualCheckRunArgs {
     let backend = ctx.backend();
     let app = &backend.shared.app;

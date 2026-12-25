@@ -26,7 +26,7 @@ use crate::events::{EventSink, WindowTarget};
 pub struct PlatformFacts {
     pub is_dev: bool,
     pub app_version: String,
-    /// `%APPDATA%\wh3mm` (Electron `app.getPath("userData")`, the Tauri `user_data` resolver).
+    /// `%APPDATA%\wh3mm` (the `user_data` resolver of the Tauri shell).
     pub user_data_dir: String,
     /// Folder of the running executable (the legacy second copy of `config.json` lives there on Windows).
     #[serde(default)]
@@ -37,15 +37,15 @@ pub struct PlatformFacts {
     /// The OS locale (`en-US`); Rust asks the OS when the shell has none (Tauri).
     #[serde(default)]
     pub os_locale: Option<String>,
-    /// The folder with the bundled `schema_<game>.json.zst` files (Electron: `<app>/schema`; Tauri: `WHMM_SCHEMA_DIR`,
+    /// The folder with the bundled `schema_<game>.json.zst` files (`WHMM_SCHEMA_DIR`,
     /// else `<exe>/schema`). Empty when unknown: the feature inputs then fail with a message that names it.
     #[serde(default)]
     pub schema_dir: String,
-    /// Where asset URLs point: empty for Electron (`whmm://<host>/<path>`), `http://whmm.localhost` for Tauri
-    /// (`<base>/<host>/<path>`). Process-wide (`whmm_features::asset_url::set_base`), set once by `init`.
+    /// Where asset URLs point: `http://whmm.localhost` in the app (`<base>/<host>/<path>`), empty for
+    /// `whmm://<host>/<path>`. Process-wide (`whmm_features::asset_url::set_base`), set once by `init`.
     #[serde(default)]
     pub asset_url_base: String,
-    /// The shell's resource folder (Electron `process.resourcesPath`); empty means `<exe>/resources`.
+    /// The shell's resource folder; empty means `<exe>/resources`.
     #[serde(default)]
     pub resources_dir: String,
     /// A built app: only the bundled tools are used.
@@ -221,7 +221,7 @@ pub(crate) struct AppState {
     pub(crate) scan_done: tokio::sync::Notify,
     /// Workshop metadata waiting to be sent (`setModData` is debounced): the queue and the number of the last addition.
     pub(crate) mod_data: Mutex<(Vec<Json>, u64)>,
-    /// Viewer window lifetime and tab state are process-wide so either shell adapter can replay them after reload.
+    /// Viewer window lifetime and tab state are process-wide so the shell can replay them after reload.
     pub(crate) viewer: Mutex<super::ViewerSession>,
     /// Exact identities of recent app writes, consumed by the corresponding filesystem event only.
     programmatic_pack_writes: Mutex<HashMap<String, (u64, Option<SystemTime>)>>,
@@ -720,7 +720,7 @@ impl AppState {
         Ok(())
     }
 
-    /// What the skills or technology window gets when it says it listens (Electron's `skillsAreReady` and
+    /// What the skills or technology window gets when it says it listens (`skillsAreReady` and
     /// `techTreesAreReady`): the start-up facts, and for the skills window the view options.
     pub(crate) fn send_tree_window_startup(&self, target: WindowTarget) {
         self.txn(|tx| {

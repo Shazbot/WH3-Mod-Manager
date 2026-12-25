@@ -1,5 +1,5 @@
 //! The flow engine: a port of the graph executor and the node actions of `src/nodeGraphExecutor.ts` and
-//! `src/nodeExecutor.ts` (S7). Pure Rust, no napi; `whmm-backend` exposes it as the `flows_*` commands.
+//! `src/nodeExecutor.ts` (S7). Pure Rust; `whmm-backend` exposes it as the `flows_*` commands.
 #![forbid(unsafe_code)]
 
 pub mod onnx_runtime;

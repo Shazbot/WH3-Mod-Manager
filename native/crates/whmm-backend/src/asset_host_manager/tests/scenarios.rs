@@ -4,7 +4,7 @@
 //! the TypeScript handlers). It runs every row whose steps only use lifecycle, decision, app-exit and respond calls, with
 //! `expectRust` merged over `expect`, and prints the rows it skips, grouped by reason, so steps 1b and 1c can enable them.
 //!
-//! The driver plays the Electron adapter, as documented in `asset_host_manager/mod.rs`:
+//! The driver plays the adapter, as documented in `asset_host_manager/mod.rs`:
 //! - an `asset_host_reset` / `asset_host_decision_cancelled` event is forwarded as `wh3AssetHostReset` /
 //!   `wh3AssetHostDecisionCancelled` when a window exists (not for `none`, `destroyed` or a throwing `send`);
 //! - an `asset_host_decision_request` is forwarded as `wh3AssetHostDecisionRequest`; with no usable window, or when `send`
@@ -153,7 +153,7 @@ enum Window {
     ThrowingSend,
 }
 
-/// The Electron side: the event sink the manager emits into.
+/// The adapter side: the event sink the manager emits into.
 struct Adapter {
     world: Arc<World>,
     manager: OnceLock<AssetHostManager>,

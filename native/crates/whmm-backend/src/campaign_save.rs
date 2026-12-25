@@ -1,5 +1,5 @@
-//! Campaign save commands (S22-1): the save reads and writes the `campaignSaveWorker` / `campaignSaveWriteWorker`
-//! forks did, as main-only backend commands on the CPU pool with the request's cancel token.
+//! Campaign save commands (S22-1): the save reads and writes, as main-only backend commands on the CPU
+//! pool with the request's cancel token.
 //!
 //! * `campaign_save_read` = `readSaveForMap`'s native half: the slot-template resources come from the current
 //!   Buildings model when its signature resolves (otherwise the read goes on without them and logs), and `text` is

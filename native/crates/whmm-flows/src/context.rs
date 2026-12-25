@@ -1,5 +1,5 @@
 //! The execution context of a flow run: one per mod in a launch (as in TypeScript), one per manual run. It holds the
-//! facts the request hands over (no Electron or appData reads happen inside Rust), the injected clock and random
+//! facts the request hands over (the engine reads no app state itself), the injected clock and random
 //! stream, and the counter state. Read caches (packs, tables, the vanilla caches) join it with the nodes that use them.
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -141,7 +141,7 @@ pub struct FlowContext {
     pub output_packs: HashMap<String, Vec<crate::output::OutFile>>,
     /// Saved files the adapter opens after the run (`openSavedFileForManualRun`), in the order they were saved.
     pub opens: Vec<OpenRequest>,
-    /// Set when a block of the vanilla DB cache failed its checksum: the reason. The adapter then runs TS's discard.
+    /// Set when a block of the vanilla DB cache failed its checksum: the reason. The caller then discards that cache.
     pub vanilla_db_cache_corrupt: Option<String>,
 }
 

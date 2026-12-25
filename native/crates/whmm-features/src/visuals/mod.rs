@@ -1,5 +1,5 @@
 //! The Visuals tab's unit list (S3a): a port of the table and loc build of `getVisualsUnitsData`
-//! (`src/ipcMainListeners.ts`, `src/visuals/cache.ts`), as pure functions over per-pack contributions.
+//! as pure functions over per-pack contributions.
 //!
 //! Priority, as in the TypeScript: the database half merges `[db.pack, ...mods in reverse load order]` low to high (so
 //! the FIRST sorted mod wins), and the origin label belongs to the first of `[...mods in reverse order, db.pack]` that

@@ -249,7 +249,7 @@ impl AppState {
         self.send_to_main(channel, payload);
     }
 
-    /// `readMods`: returns the packs the TypeScript side still has to read into `appData.packsData`.
+    /// `readMods`: returns the packs the caller still has to read into `appData.packsData`.
     pub(crate) async fn read_mods(self: &Arc<Self>, mods: Vec<ReadModArg>, skip_collision_check: bool, can_use_customizable_cache: bool) -> Vec<String> {
         let scope = self.readmods_scope();
         let mut to_read = mods;

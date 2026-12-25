@@ -35,7 +35,7 @@ fn quote(text: &[u16], out: &mut String) {
     out.push('"');
 }
 
-/// The JSON text of the addon's result object, which the golden hashes.
+/// The JSON text of the check result object, which the golden hashes.
 fn stringify(result: &FileCheck) -> String {
     let mut out = String::from("{");
     if let Some(values) = &result.values {

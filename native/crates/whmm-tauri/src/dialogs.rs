@@ -1,6 +1,7 @@
-//! Dialogs, clipboard text and shell helpers of the webview (T2a). The results match those of the former
-//! Electron handlers; diagnostic paths, the byte comparison and the report write live in `whmm_backend::app`. Every dialog is parented on the window that asked and gives it focus back afterwards, and the
-//! open dialogs remember the last directory as the Electron app did (default: Documents).
+//! Dialogs, clipboard text and shell helpers of the webview (T2a). The results keep the 2.x shapes;
+//! diagnostic paths, the byte comparison and the report write live in `whmm_backend::app`. Every dialog is parented on the
+//! window that asked and gives it focus back afterwards, and the
+//! open dialogs remember the last directory (default: Documents).
 //!
 //! Test seam (`WHMM_TEST_DIALOG_ANSWERS`, JSON array of `null` | path | [paths], one per dialog in order; each request is
 //! appended as a JSON line to `WHMM_TEST_DIALOG_LOG` when set): lets a probe drive the commands without a person at the OS

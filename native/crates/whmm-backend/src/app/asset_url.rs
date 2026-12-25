@@ -1,4 +1,4 @@
-//! The asset URLs of the renderer (`src/assetUrls.ts`) as the Rust side sees them. Electron serves
+//! The asset URLs of the renderer (`src/assetUrls.ts`) as the Rust side sees them. The builders name
 //! `whmm://<host>/<path>`; the Tauri shell registers the `whmm` protocol ([`SHELL_BASE`]), which WebView2 reaches as
 //! `http://whmm.localhost/<host>/<path>`, so the host is the first path segment. The shell serves a request through
 //! [`serve_path`], which parses it and asks the resolver in `feature::assets`.
@@ -52,7 +52,7 @@ pub fn parse_tauri_path(path: &str, query: Option<&str>) -> Option<ParsedAssetUr
     Some(ParsedAssetUrl { host, segments, query: query.map(str::to_owned) })
 }
 
-/// Splits `whmm://<host>/<segment>/...?query` (an Electron URL) the same way. The host is lower cased, as a standard
+/// Splits `whmm://<host>/<segment>/...?query` the same way. The host is lower cased, as a standard
 /// scheme does.
 pub fn parse_electron_url(url: &str) -> Option<ParsedAssetUrl> {
     let rest = url.strip_prefix("whmm://")?;

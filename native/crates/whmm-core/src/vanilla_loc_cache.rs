@@ -1,7 +1,7 @@
 //! Builder for the vanilla localisation cache (`WLCC`). Port of `readExactVanillaLocEntries`
 //! (`src/vanillaLocCache/exactSource.ts`) and `buildVanillaLocCacheBytes` (`build.ts`).
 //!
-//! The format has no compression step, so Rust returns the whole file. TypeScript still decides
+//! The format has no compression step, so Rust returns the whole file. The caller decides
 //! the pack set and the per-pack file order (ICU collation) and passes both in.
 
 pub mod reader;

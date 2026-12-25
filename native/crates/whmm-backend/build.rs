@@ -1,12 +1,12 @@
 //! Generates the launch translation table (`$OUT_DIR/launch_i18n.rs`) from `locales/*/translation.json`: the keys the
-//! main process translates (`i18n.t` in `src/ipcMainListeners.ts`), with their plural forms, for every language.
+//! launch translates, with their plural forms, for every language.
 //! `src/app/launch_i18n.rs` includes it. The locale files are flat string maps; a tiny reader is enough and keeps the
 //! build script free of dependencies.
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// The keys `src/ipcMainListeners.ts` passes to `i18n.t`. A plural key is listed by its base name; every
+/// The keys the launch translates. A plural key is listed by its base name; every
 /// `<base>_<category>` entry is taken too.
 const KEYS: &[&str] = &[
     "automaticWorkshopStagingCleanupFailed",

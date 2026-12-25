@@ -33,7 +33,7 @@ pub(crate) type BoxFut<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 /// What a launch needs.
 pub(crate) struct LaunchParams {
     pub(crate) executable: PathBuf,
-    /// The Electron main process id (`--parent-pid`): the host exits with it.
+    /// The app's process id (`--parent-pid`): the host exits with it.
     pub(crate) parent_pid: u32,
     /// Unique per launch; names the session in logs and in the pipe name.
     pub(crate) session_id: String,

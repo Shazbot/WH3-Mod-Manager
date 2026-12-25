@@ -1,5 +1,5 @@
 //! `asset_editor_open` (S19-1): asks a running AssetEditor to open a Visuals file through its named pipe
-//! `\\.\pipe\TheAssetEditor.Ipc`. Not wired yet (S19-2 moves the `openInAssetEditor` handler onto it). Main-only.
+//! `\\.\pipe\TheAssetEditor.Ipc`. Main-only.
 //!
 //! The steps and strings are those of the TypeScript handler (`openInAssetEditor`) and `sendAssetEditorOpenRequest`,
 //! pinned by `test/fixtures/assetEditorOpenCases.json`: mode, platform, `visuals_resolve` (called as a Rust function),

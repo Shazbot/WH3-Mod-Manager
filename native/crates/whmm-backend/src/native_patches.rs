@@ -1,7 +1,6 @@
 //! Native patch commands (S8). Diagnostic commands first: `native_patches_decode_entry` runs the planner's payload decoder
 //! on one pack entry and `native_patches_inspect_plan` runs the whole planner, both returning sizes and hashes, never
-//! payload bytes (large bytes do not cross JSON). Main-only (`src/backend/main.ts`); the typed adapter is
-//! `src/utility/nativePatchesNative.ts`.
+//! payload bytes (large bytes do not cross JSON). Main-only.
 use std::cell::RefCell;
 use std::sync::Arc;
 

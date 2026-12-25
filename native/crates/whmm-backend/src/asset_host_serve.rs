@@ -643,7 +643,7 @@ impl Inner {
             )));
             return true;
         }
-        // `success:false` is returned as the raw payload too; the TypeScript side builds `Wh3AssetHostRemoteError`.
+        // `success:false` is returned as the raw payload too; the caller builds the remote error from it.
         let _ = pending.send(Ok(payload));
         true
     }

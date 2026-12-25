@@ -374,7 +374,7 @@ impl Harness {
             "socketError" => {}
             "ready" => {
                 self.ui.known.insert(sender);
-                // The Electron adapter only reports the main window's page (id 1 here); a report from any other
+                // Only the main window's page is reported (id 1 here); a report from any other
                 // page leaves the app not ready, as the old per-window check did.
                 if sender == 1 {
                     self.world.hub.set_ready(sender);

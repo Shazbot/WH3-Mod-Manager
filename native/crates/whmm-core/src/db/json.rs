@@ -1,4 +1,4 @@
-//! JSON bridge used by the Node addon: `ParsedDbTable`-shaped output and patch values in.
+//! JSON bridge of the DB codec: `ParsedDbTable`-shaped output and patch values in.
 //! Encodings: buffers are base64, I64 a decimal string, F32/F64 numbers (non-finite values the
 //! strings "NaN"/"Infinity"/"-Infinity"), StringU16 a string, or `{ "u16": [code units] }` when it
 //! is not valid UTF-16.

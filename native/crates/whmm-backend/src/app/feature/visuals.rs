@@ -1,7 +1,6 @@
 //! The Visuals members of the app (T3c): `getVisualsUnitsData`, `searchVisualsFiles`, `readVariantMeshDefinition`,
 //! `getVisualsVariantMeshCatalog`, `extractVisualsFilesToDirectory` and `openInAssetEditor` over the Rust Visuals session
-//! (`visuals_session`). They replaced the handlers of `ipcMainListeners.ts` and `backend/{visualsSession,visualsUnits,
-//! assetEditor}.ts`.
+//! (`visuals_session`).
 //!
 //! **Session id.** `"visuals_" + SHA-256(canonical text of game, language and the mod paths sorted in UTF-16 order)`. It
 //! only keys the in-memory session (the renderer reopens the same mod set and expects the session to survive) and the

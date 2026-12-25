@@ -1,8 +1,8 @@
 //! Game saves (`gameSaves.ts`, `getSaveFiles`, `setupSavesWatcher`, `getPacksInSave` and the `requestSaves`,
-//! `getPacksInSave` and `getListOfPacksInSave` handlers of the TypeScript main process).
+//! `getPacksInSave` and `getListOfPacksInSave` handlers).
 //!
 //! The saves folder is `<appData>/The Creative Assembly/<Game>/save_games`: `appData` is the Roaming known folder on
-//! Windows (what Electron's `app.getPath("appData")` returns), and the Proton prefix of the game's Steam library on
+//! Windows (where 2.x looked), and the Proton prefix of the game's Steam library on
 //! Linux. [`SavesOwner`] holds the list the saves watcher keeps (`savesPopulated` carries it) and the one live watcher:
 //! a newer setup (game switch) replaces the older one, whose callbacks then do nothing.
 use std::path::{Path, PathBuf};

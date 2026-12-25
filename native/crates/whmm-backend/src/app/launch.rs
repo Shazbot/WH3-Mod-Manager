@@ -1,4 +1,4 @@
-//! The game launch (`startGame` of `src/ipcMainListeners.ts`, T6a1: the launch core). Shell-agnostic: it reads the
+//! The game launch (`startGame`, T6a1: the launch core). Shell-agnostic: it reads the
 //! game and folders from [`AppState`], sends `handleLog` / `addToast` to the main window through the state's event
 //! queue, reports its outcome to the control hub (`app_control/hub.rs`) and asks the shell to quit through
 //! [`crate::events::EventSink::exit_requested`] for close-on-play.
@@ -11,7 +11,7 @@
 //! starting the process with the early-exit rule.
 //!
 //! The orchestrator includes pack preparation, launch flows, native patches, workshop staging and optimizer cleanup.
-//! Electron calls [`AppApi::start_game`]; Tauri wiring remains a T6c task.
+//! The shell calls [`AppApi::start_game`].
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -143,7 +143,7 @@ pub struct StartGameRequest {
     options: LaunchOptions,
     /// A save to load (`game_startup_mode campaign_load <save> ;`).
     pub save_name: Option<String>,
-    /// The staging run id the preload generated.
+    /// The staging run id the renderer generated.
     pub run_id: Option<String>,
     /// The window that started the launch; only it may cancel or skip the staging.
     pub sender_id: Option<String>,
@@ -264,7 +264,7 @@ impl LaunchHost {
 
 impl Backend {
     /// Cancels the game launch in progress, if any: the application is quitting. A game that already started is not
-    /// touched. Called by both shells from their quit handlers (wired in T6a4 / T6c).
+    /// touched. Called from the shell's quit handler.
     pub fn cancel_launch(&self) {
         self.shared.app.launch.cancel();
     }

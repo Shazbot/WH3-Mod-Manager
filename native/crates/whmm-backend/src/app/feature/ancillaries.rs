@@ -257,7 +257,7 @@ impl Ancillaries<'_> {
     }
 }
 
-/// An unknown key answers `detail: null` in the engine; the answer of the Electron handler had no `detail` then.
+/// An unknown key answers `detail: null` in the engine; the command's answer has no `detail` then.
 fn without_null_detail(text: String) -> String {
     match text.strip_prefix(r#"{"detail":null"#) {
         Some(rest) => match rest.strip_prefix(',') {

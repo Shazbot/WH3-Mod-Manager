@@ -193,7 +193,7 @@ impl AppApi<'_> {
     ) -> Result<String, CommandError> {
         let mut args: crate::db_clone::DbCloneTreeArgs =
             serde_json::from_str(args_json).map_err(|error| invalid(error.to_string()))?;
-        // Electron answers nothing here before it captures anything.
+        // Without a data folder the answer is `null` before anything is captured.
         if capture_json.is_none() && self.data_folder().is_none_or(|folder| folder.is_empty()) {
             return Ok("null".to_owned());
         }
@@ -564,7 +564,7 @@ impl AppApi<'_> {
             .into_owned()
     }
 
-    /// `readMods`: analyses the packs and answers the paths the TypeScript side still has to read into `packsData`.
+    /// `readMods`: analyses the packs and answers the paths the caller still has to read into `packsData`.
     pub async fn read_mods(
         &self,
         mods: Vec<ReadModArg>,
@@ -815,7 +815,7 @@ impl AppApi<'_> {
     }
 
     /// Resolve a viewer file in vanilla `db.pack` to its indexed winning vanilla pack. Any missing or stale WVPI
-    /// capture falls back to the selected DB pack, matching Electron's lazy file-read path.
+    /// capture falls back to the selected DB pack.
     pub async fn viewer_vanilla_source_path(&self, pack_path: &str, file_name: &str) -> String {
         if !self.is_current_vanilla_db_pack(pack_path) {
             return pack_path.to_owned();
@@ -1670,7 +1670,7 @@ impl AppApi<'_> {
         crate::app_control::serve(ctx, endpoint, packaged, stop).await
     }
 
-    /// The main window's renderer reported ready; `source` is the page (Electron `webContents` id, 1 in Tauri).
+    /// The main window's renderer reported ready; `source` is the page (1, the one main webview).
     pub fn app_control_ready(&self, source: u64) {
         self.backend.shared.app_control.set_ready(source);
     }
@@ -1857,7 +1857,7 @@ fn build_legacy_rpfm_tsv(packed_path: &str, file: &serde_json::Value) -> Result<
     Ok(lines.join("\n"))
 }
 
-/// The dependency packs a visual check reads: those still on disk, as Electron's `existsSync` filter.
+/// The dependency packs a visual check reads: only those still on disk.
 fn existing_pack_units(paths: &[String]) -> Vec<Vec<u16>> {
     paths
         .iter()
