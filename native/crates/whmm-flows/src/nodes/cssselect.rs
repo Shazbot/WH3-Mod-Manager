@@ -81,9 +81,7 @@ fn is_quote(c: u16) -> bool {
     c == 39 || c == 34
 }
 
-fn is_js_space(c: u16) -> bool {
-    char::from_u32(c as u32).is_some_and(is_trim_char)
-}
+use whmm_core::js::is_js_whitespace as is_js_space;
 
 fn is_hex_lower(c: u16) -> bool {
     matches!(c, 0x30..=0x39 | 0x61..=0x66)

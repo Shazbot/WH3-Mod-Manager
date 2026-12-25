@@ -397,7 +397,7 @@ fn manifest_names(game_path: &Path, fallback: &[String], additions: &[String]) -
 
 /// First token from one line using the ECMAScript `\s` character set used by `/([^\s]+)/` in TypeScript.
 fn js_first_token(line: &str) -> Option<String> {
-    let is_space = |ch: char| u16::try_from(ch).is_ok_and(whmm_core::js::is_js_whitespace);
+    use whmm_core::js::is_js_whitespace_char as is_space;
     let token: String = line.chars().skip_while(|ch| is_space(*ch)).take_while(|ch| !is_space(*ch)).collect();
     (!token.is_empty()).then_some(token)
 }

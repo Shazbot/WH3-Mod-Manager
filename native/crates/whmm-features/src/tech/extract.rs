@@ -27,6 +27,7 @@ pub const TECH_TABLES: &[TableSpec] = &[
 // ---------------------------------------------------------------------------------------------------------------
 // The TypeScript parse helpers
 
+// Not core::js trim: `c as u16` also trims astral characters such as U+12000.
 fn js_trim(text: &str) -> &str {
     text.trim_matches(|c: char| is_js_whitespace(c as u16))
 }

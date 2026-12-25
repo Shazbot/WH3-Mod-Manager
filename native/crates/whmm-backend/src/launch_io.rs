@@ -8,6 +8,7 @@
 //! Paths and the mod-list text travel as UTF-16 units: Node's `utf8` writer turns a lone surrogate into U+FFFD
 //! (`EF BF BD`) and its `utf16le` writer keeps it, and JSON cannot carry a lone surrogate in a string.
 
+use whmm_core::js::is_js_whitespace_char as is_js_space;
 use std::fs;
 use std::io;
 use std::path::Path;
@@ -198,15 +199,6 @@ pub(crate) fn stage_modding_packs(args: StageModdingPacksArgs) -> Result<StageMo
 }
 
 // ---- process checks -------------------------------------------------------------------------------------------
-
-/// Node's `\s` (the characters a JavaScript regular expression calls white space).
-fn is_js_space(c: char) -> bool {
-    matches!(
-        c,
-        '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}'
-            | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}'
-    )
-}
 
 /// What a JavaScript `.` does not match.
 fn is_js_line_terminator(c: char) -> bool {

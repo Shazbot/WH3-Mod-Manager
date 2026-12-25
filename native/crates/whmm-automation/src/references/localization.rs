@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use rayon::prelude::*;
 
-use whmm_core::js::{is_js_whitespace, lower};
+use whmm_core::js::{js_trim, lower};
 
 use super::rows::{js_text, RowRef, Session};
 use super::store::{is_fatal, TableData};
@@ -149,8 +149,7 @@ pub fn strip_game_markup(value: &str) -> String {
         }
         text = String::from_utf8_lossy(&out).into_owned();
     }
-    text.trim_matches(|c: char| u16::try_from(u32::from(c)).is_ok_and(is_js_whitespace))
-        .to_string()
+    js_trim(&text).to_string()
 }
 
 /// `resolveTextReplacements`.

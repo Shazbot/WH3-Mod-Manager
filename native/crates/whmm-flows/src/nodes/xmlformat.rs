@@ -23,15 +23,9 @@ fn s(units: &[u16]) -> String {
     String::from_utf16_lossy(units)
 }
 
-fn is_js_space(c: u16) -> bool {
-    char::from_u32(c as u32).is_some_and(is_trim_char)
-}
+use whmm_core::js::is_js_whitespace as is_js_space;
 
-fn trim(units: &[u16]) -> &[u16] {
-    let start = units.iter().position(|c| !is_js_space(*c)).unwrap_or(units.len());
-    let end = units.iter().rposition(|c| !is_js_space(*c)).map_or(start, |at| at + 1);
-    &units[start..end]
-}
+use whmm_core::js::js_trim_units as trim;
 
 fn find(haystack: &[u16], needle: &str, from: usize) -> Option<usize> {
     let needle = u(needle);

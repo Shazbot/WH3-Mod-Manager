@@ -2,7 +2,7 @@
 //! load it.
 use std::collections::{HashMap, HashSet};
 
-use whmm_core::js::is_js_whitespace;
+use whmm_core::js::js_trim;
 use whmm_core::xml_check::{parse_tree, validate, ValidateOutcome, XmlValue};
 
 use super::graph::{Edge, Node};
@@ -63,17 +63,12 @@ fn as_array(value: Option<&XmlValue>) -> Vec<&XmlValue> {
     }
 }
 
-fn js_trim(text: &str) -> String {
-    text.trim_matches(|c: char| u16::try_from(u32::from(c)).is_ok_and(is_js_whitespace))
-        .to_string()
-}
-
 /// `textValue`.
 fn text_value(value: Option<&XmlValue>) -> String {
     match value {
-        Some(XmlValue::Str(text)) => js_trim(text),
+        Some(XmlValue::Str(text)) => js_trim(text).to_string(),
         Some(XmlValue::Object(object)) => match object.get("#text") {
-            Some(XmlValue::Str(text)) => js_trim(text),
+            Some(XmlValue::Str(text)) => js_trim(text).to_string(),
             _ => String::new(),
         },
         _ => String::new(),

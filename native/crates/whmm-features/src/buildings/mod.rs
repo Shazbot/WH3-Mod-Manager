@@ -28,14 +28,10 @@ mod view_tests;
 
 use serde::{Deserialize, Serialize, Serializer};
 use std::collections::HashMap;
-use whmm_core::js::is_js_whitespace;
 
 pub use crate::unit_viewer::Num;
 
-/// `String#trim`.
-pub fn js_trim(text: &str) -> &str {
-    text.trim_matches(|c: char| (c as u32) <= 0xffff && is_js_whitespace(c as u16))
-}
+pub use whmm_core::js::js_trim;
 
 /// Whether `key` is a JS array index (a canonical integer string below 2^32 - 1): such keys come first, ascending, when
 /// a plain object is enumerated.

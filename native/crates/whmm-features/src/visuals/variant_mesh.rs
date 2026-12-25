@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use serde::Serialize;
-use whmm_core::js::{is_js_whitespace, lower};
+use whmm_core::js::{is_js_whitespace_char, lower};
 use whmm_core::xml_check::{parse_tree, XmlValue};
 
 use super::{js_trim, normalize_pack_file_path};
@@ -157,7 +157,7 @@ fn label_of_path(value: Option<&str>, fallback: &str) -> String {
     let mut collapsed = String::with_capacity(spaced.len());
     let mut space = false;
     for c in spaced.chars() {
-        if u16::try_from(c as u32).is_ok_and(is_js_whitespace) {
+        if is_js_whitespace_char(c) {
             if !space {
                 collapsed.push(' ');
             }

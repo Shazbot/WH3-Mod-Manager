@@ -82,6 +82,7 @@ pub fn js_num_str(x: f64) -> String {
 
 /// `StringToNumber` for a string operand of `Number(...)`.
 fn string_to_number(text: &str) -> f64 {
+    // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
     let trimmed = text.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
     if trimmed.is_empty() {
         return 0.0;

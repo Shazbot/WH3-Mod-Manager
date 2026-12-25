@@ -16,10 +16,7 @@ mod tests;
 #[cfg(test)]
 mod real_data_tests;
 
-/// `String#trim`: the JavaScript `\s` set (white space and line terminators) on both ends.
-pub(crate) fn js_trim(text: &str) -> &str {
-    text.trim_matches(|c: char| (c as u32) <= 0xFFFF && whmm_core::js::is_js_whitespace(c as u16))
-}
+pub(crate) use whmm_core::js::js_trim;
 
 pub(crate) fn commands() -> Vec<crate::registry::Command> {
     let mut commands = optimizer::commands();

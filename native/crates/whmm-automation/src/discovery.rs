@@ -147,6 +147,7 @@ impl Host for SystemHost<'_> {
             let Some(out) = run(self.0, "powershell.exe", &args) else {
                 return WindowsMetadata::default();
             };
+            // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
             let Ok(json) = Json::parse(out.trim_start_matches('\u{feff}').trim()) else {
                 return WindowsMetadata::default();
             };
@@ -411,6 +412,7 @@ pub fn discover_game_folders(context: &Context) -> Result<GameFolders> {
 
 /// `parseManifestPackNames`: the first word of each line, when it names a pack.
 pub fn parse_manifest_pack_names(text: &str) -> Vec<String> {
+    // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
     let space = |c: char| c.is_whitespace() || c == '\u{feff}';
     text.split('\n')
         .filter_map(|line| line.split(space).find(|word| !word.is_empty()))

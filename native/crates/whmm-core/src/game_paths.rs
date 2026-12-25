@@ -26,7 +26,7 @@ impl Value {
 }
 
 fn parse_js_number(raw: &str) -> Option<f64> {
-    let raw = trim_ecma_whitespace(raw);
+    let raw = crate::js::js_trim(raw);
     if raw.is_empty() {
         return Some(0.0);
     }
@@ -156,14 +156,6 @@ struct Frame {
     pending_key: Option<String>,
 }
 
-fn trim_ecma_whitespace(text: &str) -> &str {
-    text.trim_matches(|c: char| {
-        let mut units = [0; 2];
-        let encoded = c.encode_utf16(&mut units);
-        encoded.len() == 1 && crate::js::is_js_whitespace(encoded[0])
-    })
-}
-
 fn parse_vdf(contents: &str) -> Result<Value, String> {
     let mut stack: Vec<Frame> = vec![Frame::default()];
     let mut expect_brace = false;
@@ -172,7 +164,7 @@ fn parse_vdf(contents: &str) -> Result<Value, String> {
     let mut index = 0;
 
     while index < lines.len() {
-        let mut line = trim_ecma_whitespace(lines[index]).to_owned();
+        let mut line = crate::js::js_trim(lines[index]).to_owned();
         if line.starts_with("/*") && line.ends_with("*/") {
             index += 1;
             continue;

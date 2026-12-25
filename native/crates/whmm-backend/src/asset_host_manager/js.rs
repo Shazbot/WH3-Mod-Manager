@@ -153,31 +153,7 @@ fn js_number_from_text(text: &str) -> f64 {
     }
 }
 
-/// The characters `String.prototype.trim` removes: `WhiteSpace` and `LineTerminator` of ECMAScript.
-pub(crate) fn is_js_whitespace(ch: char) -> bool {
-    matches!(
-        ch,
-        '\u{9}'
-            | '\u{A}'
-            | '\u{B}'
-            | '\u{C}'
-            | '\u{D}'
-            | ' '
-            | '\u{A0}'
-            | '\u{1680}'
-            | '\u{2000}'..='\u{200A}'
-            | '\u{2028}'
-            | '\u{2029}'
-            | '\u{202F}'
-            | '\u{205F}'
-            | '\u{3000}'
-            | '\u{FEFF}'
-    )
-}
-
-pub(crate) fn js_trim(text: &str) -> &str {
-    text.trim_matches(is_js_whitespace)
-}
+pub(crate) use whmm_core::js::js_trim;
 
 /// `Number.isInteger`.
 pub(crate) fn is_integer(value: f64) -> bool {

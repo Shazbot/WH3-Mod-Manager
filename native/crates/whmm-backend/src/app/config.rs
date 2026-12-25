@@ -2,6 +2,7 @@
 //! 3, defaults, the merge of a renderer payload into the stored config and the flat shape the renderer receives. The
 //! stored text is `JSON.stringify` of that value, so key order and number formatting are the TypeScript ones; the
 //! goldens in `tests/fixtures/config` were produced by the TypeScript implementation this replaces.
+use whmm_core::js::{is_js_whitespace_char, js_trim};
 use std::collections::HashSet;
 
 use whmm_core::json::{Json, JsonObject};
@@ -93,11 +94,6 @@ fn game_config_with_defaults(existing: Option<&Json>) -> Json {
 
 fn empty_by_game(make: impl Fn() -> Json) -> JsonObject {
     GAMES.iter().map(|game| (game.id.to_owned(), make())).collect()
-}
-
-/// JS `String.prototype.trim` (whitespace plus U+FEFF, without U+0085).
-fn js_trim(text: &str) -> &str {
-    text.trim_matches(|c: char| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}')
 }
 
 fn pack_file_name(pack_path: &str) -> String {
@@ -611,7 +607,6 @@ pub fn enabled_mods(mods: &[Json], always_enabled: &[Json], can_disable_always_e
 pub fn parse_used_mods(text: &str) -> Vec<String> {
     let mut names: Vec<String> = Vec::new();
     let chars: Vec<char> = text.chars().collect();
-    let is_space = |c: char| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}';
     let is_line_break = |c: char| matches!(c, '\n' | '\r' | '\u{2028}' | '\u{2029}');
     let mut index = 0;
     while index < chars.len() {
@@ -621,7 +616,7 @@ pub fn parse_used_mods(text: &str) -> Vec<String> {
             continue;
         }
         let mut cursor = index;
-        while cursor < chars.len() && is_space(chars[cursor]) {
+        while cursor < chars.len() && is_js_whitespace_char(chars[cursor]) {
             cursor += 1;
         }
         let keyword: String = chars.iter().skip(cursor).take(3).collect();
@@ -631,7 +626,7 @@ pub fn parse_used_mods(text: &str) -> Vec<String> {
         }
         cursor += 3;
         let gap_start = cursor;
-        while cursor < chars.len() && is_space(chars[cursor]) {
+        while cursor < chars.len() && is_js_whitespace_char(chars[cursor]) {
             cursor += 1;
         }
         if cursor == gap_start || cursor >= chars.len() || chars[cursor] != '"' {
@@ -649,7 +644,7 @@ pub fn parse_used_mods(text: &str) -> Vec<String> {
         }
         let name: String = chars[name_start..cursor].iter().collect();
         cursor += 1;
-        while cursor < chars.len() && is_space(chars[cursor]) {
+        while cursor < chars.len() && is_js_whitespace_char(chars[cursor]) {
             cursor += 1;
         }
         if cursor >= chars.len() || chars[cursor] != ';' {

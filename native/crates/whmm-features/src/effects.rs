@@ -45,6 +45,7 @@ pub fn strip_loc_img_tags(text: &str) -> String {
 
 /// `Number(text)` for the values the tables hold. `None` is NaN.
 pub fn js_number(text: &str) -> Option<f64> {
+    // Not core::js trim: `c as u16` also trims astral characters such as U+12000.
     let t: &str = text.trim_matches(|c: char| is_js_whitespace(c as u16));
     if t.is_empty() {
         return Some(0.0);
@@ -128,6 +129,7 @@ pub fn format_effect_localization(
 ) -> String {
     let mut localized = get_raw_effect_localization(effect_key, get, keep_img_tags);
     let Some(value) = value.filter(|v| {
+        // Not core::js trim: `c as u16` also trims astral characters such as U+12000.
         !v.trim_matches(|c: char| is_js_whitespace(c as u16))
             .is_empty()
     }) else {

@@ -1,17 +1,10 @@
 //! JavaScript coercions the flow code relies on: `String.prototype.trim`, `Number(value)` and the replacement
 //! patterns of `String.prototype.replace`.
 use crate::json::Json;
-use whmm_core::js::is_js_whitespace;
 
-pub(crate) fn is_trim_char(ch: char) -> bool {
-    // Every JS WhiteSpace and LineTerminator code point is in the BMP, so one UTF-16 unit decides.
-    (ch as u32) <= 0xffff && is_js_whitespace(ch as u32 as u16)
-}
+pub(crate) use whmm_core::js::is_js_whitespace_char as is_trim_char;
 
-/// `String.prototype.trim`.
-pub fn js_trim(text: &str) -> &str {
-    text.trim_matches(is_trim_char)
-}
+pub use whmm_core::js::js_trim;
 
 /// `Number(string)` (the StringToNumber grammar: trimmed, empty is 0, `Infinity`, `0x`/`0o`/`0b` literals, decimal
 /// literals; anything else NaN. Rust's own float parser also accepts `inf`, `nan` and `1_0`-free forms JS rejects, so

@@ -215,6 +215,7 @@ fn to_percent(numerator: f64, denominator: f64) -> Option<f64> {
     (denominator > 0.0).then(|| js_round(numerator / denominator * 100.0))
 }
 
+// Not core::js trim: `c as u16` also trims astral characters such as U+12000.
 fn trim_js(text: &str) -> &str {
     text.trim_matches(|c: char| is_js_whitespace(c as u16))
 }

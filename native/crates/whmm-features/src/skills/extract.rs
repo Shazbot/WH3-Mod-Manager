@@ -260,6 +260,7 @@ pub fn normalize_tagged_image_path(image_path: &str) -> String {
 
 /// `Number.parseInt(text)` (radix 10 or a `0x` prefix); `None` is NaN.
 pub fn js_parse_int(text: &str) -> Option<i64> {
+    // Not core::js trim: `c as u16` also trims astral characters such as U+12000.
     let t = text.trim_start_matches(|c: char| whmm_core::js::is_js_whitespace(c as u16));
     let (neg, body) = match t.as_bytes().first() {
         Some(b'-') => (true, &t[1..]),

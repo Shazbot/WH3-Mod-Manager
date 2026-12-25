@@ -1,7 +1,7 @@
 //! `src/visuals/twAnimBin.ts`: the `.anim` clip paths of an animation bin and its standing idle entry.
 use std::collections::HashSet;
 
-use whmm_core::js::{is_js_whitespace, lower};
+use whmm_core::js::{js_trim, lower};
 
 /// `AnimationSelectionProfile`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,11 +37,6 @@ impl AnimationProfile {
 /// `String.prototype.replace(/\//g, "\\").toLowerCase()`.
 fn clip_key(path: &str) -> String {
     lower(&path.replace('/', "\\"))
-}
-
-/// JS `trim()` on a Latin-1 string.
-fn js_trim_latin1(text: &str) -> &str {
-    text.trim_matches(|c: char| u16::try_from(c as u32).is_ok_and(is_js_whitespace))
 }
 
 /// `extractBinAnimClipPaths`: scans every offset for a little-endian u16 length (6 to 400) followed by that many
@@ -166,9 +161,9 @@ pub fn pick_bin_standing_entry(data: &[u8], profile: AnimationProfile) -> Option
     let first_clip = |in_slots: &dyn Fn(u32) -> bool| -> Option<&Clip> {
         entries
             .iter()
-            .filter(|e| in_slots(e.slot) && e.clips.iter().any(|c| !js_trim_latin1(&c.path).is_empty()))
+            .filter(|e| in_slots(e.slot) && e.clips.iter().any(|c| !js_trim(&c.path).is_empty()))
             .min_by_key(|e| e.slot)
-            .and_then(|e| e.clips.iter().find(|c| !js_trim_latin1(&c.path).is_empty()))
+            .and_then(|e| e.clips.iter().find(|c| !js_trim(&c.path).is_empty()))
     };
     let pick_profile = |family: AnimationProfile| {
         let (stand, idle_first, idle_last) = family.slots();
@@ -177,7 +172,7 @@ pub fn pick_bin_standing_entry(data: &[u8], profile: AnimationProfile) -> Option
     let picked = pick_profile(profile)
         .or_else(|| if profile == AnimationProfile::RiderFlying { pick_profile(AnimationProfile::Rider) } else { None })
         .or_else(|| pick_profile(AnimationProfile::Ground))?;
-    let metadata = js_trim_latin1(&picked.metadata_path);
+    let metadata = js_trim(&picked.metadata_path);
     Some(StandingEntry {
         clip: clip_key(&picked.path),
         metadata_path: (!metadata.is_empty()).then(|| metadata.to_string()),

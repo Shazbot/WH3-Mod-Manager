@@ -29,6 +29,7 @@ pub fn parse(text: &str) -> Option<SemVer> {
     if text.encode_utf16().count() > 256 {
         return None;
     }
+    // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
     let trimmed = text.trim_matches(|ch: char| ch.is_whitespace() || ch == '\u{feff}');
     let body = trimmed.strip_prefix('v').unwrap_or(trimmed);
     let (rest, build) = match body.split_once('+') {

@@ -379,7 +379,7 @@ pub(crate) fn parse_host_version_line(text: &str) -> Option<HostVersions> {
     let output = version_field(text, "output")?;
     let scan = version_field(text, "scan")?;
     let host_version = js_trim(text)
-        .split(|c: char| (c as u32) <= 0xFFFF && whmm_core::js::is_js_whitespace(c as u16))
+        .split(whmm_core::js::is_js_whitespace_char)
         .next()
         .unwrap_or("")
         .to_string();

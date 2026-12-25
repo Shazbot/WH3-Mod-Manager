@@ -2,6 +2,7 @@
 //!
 //! Predicates (`includeFile`, `includeBranch`, `matches`) are closures over UTF-16 code units. Result "maps" keep
 //! the JS `Map` semantics: insertion order, and a repeated key replaces the value in the position of the first.
+use crate::js::js_trim_units as js_trim;
 use std::collections::{HashMap, HashSet};
 
 use super::{lower_units, normalize_path, units_to_string, VanillaPackIndex};
@@ -260,17 +261,6 @@ pub fn tree_children_page(
     let has_more = page.child_count > safe_offset.saturating_add(safe_limit);
     let next_offset = has_more.then(|| safe_offset + page.children.len());
     TreeChildrenPage { children: page.children, has_more, next_offset }
-}
-
-/// JS `String.prototype.trim` on code units (WhiteSpace and LineTerminator of the spec).
-fn is_js_whitespace(unit: u16) -> bool {
-    matches!(unit, 0x09..=0x0d | 0x20 | 0xa0 | 0x1680 | 0x2000..=0x200a | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000 | 0xfeff)
-}
-
-fn js_trim(units: &[u16]) -> &[u16] {
-    let start = units.iter().position(|&u| !is_js_whitespace(u)).unwrap_or(units.len());
-    let end = units.iter().rposition(|&u| !is_js_whitespace(u)).map_or(start, |i| i + 1);
-    &units[start..end]
 }
 
 fn includes(haystack: &[u16], needle: &[u16]) -> bool {

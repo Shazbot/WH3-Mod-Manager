@@ -11,7 +11,7 @@ use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 use whmm_core::collation::compare;
-use whmm_core::js::{is_js_whitespace, lower, number_to_string};
+use whmm_core::js::{js_trim, lower, number_to_string};
 
 pub type GetLoc<'a> = &'a dyn Fn(&str) -> Option<String>;
 
@@ -512,10 +512,6 @@ impl Built {
 
 // ---------------------------------------------------------------------------------------------------------------
 // JS helpers
-
-fn js_trim(text: &str) -> &str {
-    text.trim_matches(|c: char| u16::try_from(c as u32).is_ok_and(is_js_whitespace))
-}
 
 /// `Number(text)`; `None` is NaN.
 fn number_of(text: &str) -> Option<f64> {

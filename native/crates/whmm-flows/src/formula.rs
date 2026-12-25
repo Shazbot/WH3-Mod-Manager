@@ -14,7 +14,7 @@
 //!
 //! Engine-worded texts (the V8 message of a SyntaxError) are not reproduced exactly (accepted difference
 //! D-ENGINE-TEXT); the prefixes `Invalid formula: contains unsafe characters` and `Formula evaluation failed: ` are.
-use whmm_core::js::{is_js_whitespace, number_to_string};
+use whmm_core::js::{is_js_whitespace_char, number_to_string};
 
 const UNSAFE: &str = "Invalid formula: contains unsafe characters";
 
@@ -283,7 +283,7 @@ impl Parser {
 
 /// `evaluateFormula(formula, x)`.
 pub fn evaluate_formula(formula: &str, x: f64) -> Result<f64, String> {
-    let without_whitespace: String = formula.chars().filter(|ch| !((*ch as u32) <= 0xffff && is_js_whitespace(*ch as u32 as u16))).collect();
+    let without_whitespace: String = formula.chars().filter(|ch| !is_js_whitespace_char(*ch)).collect();
     let sanitized: String = without_whitespace
         .replace('^', "**")
         .chars()

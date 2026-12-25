@@ -395,6 +395,7 @@ fn strings<'a>(request: &'a JsonObject, key: &str) -> Vec<&'a str> {
 
 /// The files of `manifest.txt` that are not packs, by lowercase path.
 fn manifest_files(manifest: &str) -> Result<HashMap<String, String>> {
+    // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
     let space = |c: char| c.is_whitespace() || c == '\u{feff}';
     manifest
         .split('\n')

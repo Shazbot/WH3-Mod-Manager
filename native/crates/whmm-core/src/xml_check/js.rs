@@ -1,23 +1,6 @@
 //! JavaScript string helpers on UTF-16 code units.
 
-/// `\s` and `String.prototype.trim` whitespace (WhiteSpace + LineTerminator).
-pub fn is_space(u: u16) -> bool {
-    matches!(u, 0x09..=0x0D | 0x20 | 0xA0 | 0x1680 | 0x2000..=0x200A | 0x2028 | 0x2029 | 0x202F | 0x205F | 0x3000 | 0xFEFF)
-}
-
-pub fn trim(s: &[u16]) -> &[u16] {
-    trim_end(trim_start(s))
-}
-
-pub fn trim_start(s: &[u16]) -> &[u16] {
-    let n = s.iter().take_while(|&&u| is_space(u)).count();
-    &s[n..]
-}
-
-pub fn trim_end(s: &[u16]) -> &[u16] {
-    let n = s.iter().rev().take_while(|&&u| is_space(u)).count();
-    &s[..s.len() - n]
-}
+pub use crate::js::{is_js_whitespace as is_space, js_trim_start_units as trim_start, js_trim_units as trim};
 
 /// `data[i]`, with `None` for undefined.
 #[inline]

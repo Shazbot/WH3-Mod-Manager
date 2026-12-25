@@ -307,11 +307,6 @@ pub struct RewriteOptions {
     pub pack_type: Option<PackType>,
 }
 
-fn is_js_whitespace(c: char) -> bool {
-    // ECMAScript WhiteSpace and LineTerminator: Unicode White_Space, minus U+0085, plus U+FEFF.
-    (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}'
-}
-
 /// `normalizePackFilePathKey` (src/utility/packFilePathUtils.ts).
 pub fn normalize_pack_file_path_key(value: &str) -> String {
     let mut collapsed = String::with_capacity(value.len());
@@ -328,7 +323,7 @@ pub fn normalize_pack_file_path_key(value: &str) -> String {
             last_sep = false;
         }
     }
-    collapsed.trim_start_matches('\\').trim_matches(is_js_whitespace).to_lowercase()
+    collapsed.trim_start_matches('\\').trim_matches(crate::js::is_js_whitespace_char).to_lowercase()
 }
 
 /// `rewritePackFromIndex`: retained entries are copied from `index.path`, `additions` follow in the order given.

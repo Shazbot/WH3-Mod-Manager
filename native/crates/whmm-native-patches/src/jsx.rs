@@ -71,11 +71,7 @@ pub(crate) fn pack_file_key(value: &str) -> String {
     whmm_core::js::lower(js_trim(text))
 }
 
-/// `String.prototype.trim`.
-pub(crate) fn js_trim(text: &str) -> &str {
-    let is_space = |ch: char| ch.len_utf16() == 1 && whmm_core::js::is_js_whitespace(ch as u16);
-    text.trim_matches(is_space)
-}
+pub(crate) use whmm_core::js::js_trim;
 
 #[cfg(test)]
 mod tests {

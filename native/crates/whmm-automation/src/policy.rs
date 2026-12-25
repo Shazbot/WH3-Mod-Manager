@@ -452,6 +452,7 @@ pub fn normalize_pack_file_path(value: &str) -> String {
         }
         out.push(c);
     }
+    // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
     out.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
         .to_string()
 }

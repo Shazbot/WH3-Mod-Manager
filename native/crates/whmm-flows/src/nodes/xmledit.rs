@@ -28,7 +28,7 @@ use crate::context::FlowContext;
 use crate::data::{FlowData, TableSelectionData};
 use crate::executor::NodeCall;
 use crate::formula::evaluate_formula;
-use crate::js_coerce::{is_trim_char, js_trim, to_number};
+use crate::js_coerce::{js_trim, to_number};
 use crate::json::Json;
 use crate::model::NodeResult;
 use crate::nodes::generate::regex_replace_all;
@@ -66,9 +66,7 @@ fn is_ws(unit: Option<u16>) -> bool {
     matches!(unit, Some(0x20 | 0x09 | 0x0d | 0x0a))
 }
 
-fn is_js_space(unit: u16) -> bool {
-    char::from_u32(u32::from(unit)).is_some_and(is_trim_char)
-}
+use whmm_core::js::is_js_whitespace as is_js_space;
 
 fn is_name_start(cp: u32) -> bool {
     cp == 0x3a

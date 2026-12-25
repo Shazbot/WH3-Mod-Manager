@@ -268,6 +268,7 @@ fn safe_pack_name(filename: &str) -> Option<String> {
     let name = normalized
         .rsplit('/')
         .next()?
+        // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
         .trim_matches(|ch: char| ch.is_whitespace() || ch == '\u{feff}');
     let lower = name.to_ascii_lowercase();
     if lower.ends_with(".pack")

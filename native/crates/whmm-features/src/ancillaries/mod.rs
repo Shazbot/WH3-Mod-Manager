@@ -11,11 +11,7 @@ pub mod view;
 #[cfg(test)]
 mod tests;
 
-use whmm_core::js::is_js_whitespace;
 
 pub use crate::unit_viewer::Num;
 
-/// `String#trim`.
-pub fn js_trim(text: &str) -> &str {
-    text.trim_matches(|c: char| (c as u32) <= 0xffff && is_js_whitespace(c as u16))
-}
+pub use whmm_core::js::js_trim;

@@ -232,14 +232,7 @@ pub(crate) fn normalize_path_key(value: &str) -> String {
         out.push(ch);
     }
     let stripped = out.trim_start_matches('\\');
-    stripped.trim_matches(is_js_whitespace).to_lowercase()
-}
-
-fn is_js_whitespace(c: char) -> bool {
-    matches!(
-        c,
-        '\t' | '\n' | '\u{b}' | '\u{c}' | '\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
-    )
+    stripped.trim_matches(crate::js::is_js_whitespace_char).to_lowercase()
 }
 
 /// Builds the cache content from `db_pack_path` for the given ordered entries.

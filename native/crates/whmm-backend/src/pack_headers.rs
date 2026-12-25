@@ -8,7 +8,7 @@ use std::sync::{Mutex, OnceLock};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use whmm_core::fs_safe::write_file_safely;
-use whmm_core::js::node_mtime_ms;
+use whmm_core::js::{is_js_whitespace_char as is_js_trim_space, js_trim, node_mtime_ms};
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES};
 
 use crate::error::CommandError;
@@ -301,29 +301,6 @@ fn normalize_rule_pack_name(name: &str) -> String {
     } else {
         format!("{basename}.pack")
     }
-}
-
-fn is_js_trim_space(c: char) -> bool {
-    let mut units = [0u16; 2];
-    let encoded = c.encode_utf16(&mut units);
-    encoded
-        .iter()
-        .all(|unit| whmm_core::js::is_js_whitespace(*unit))
-}
-
-fn js_trim(text: &str) -> &str {
-    let start = text
-        .char_indices()
-        .find(|(_, c)| !is_js_trim_space(*c))
-        .map(|(i, _)| i)
-        .unwrap_or(text.len());
-    let end = text
-        .char_indices()
-        .rev()
-        .find(|(_, c)| !is_js_trim_space(*c))
-        .map(|(i, c)| i + c.len_utf8())
-        .unwrap_or(start);
-    &text[start..end]
 }
 
 fn split_rule_columns(line: &str) -> Vec<&str> {

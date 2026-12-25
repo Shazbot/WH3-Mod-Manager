@@ -121,6 +121,7 @@ pub(crate) fn process_exited(
     stderr_tail: &str,
 ) -> CommandError {
     // JS `trim` also strips U+FEFF.
+    // Not core::js trim: Rust whitespace plus U+FEFF, so U+0085 is trimmed too.
     let stderr = stderr_tail.trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}');
     let code = code.map_or_else(|| "null".to_string(), |code| code.to_string());
     client_error(

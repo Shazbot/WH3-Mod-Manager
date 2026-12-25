@@ -20,6 +20,8 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use specta_typescript::Unknown;
+#[cfg_attr(not(windows), allow(unused_imports))]
+use whmm_core::js::js_trim;
 
 use crate::backend::CommandContext;
 use crate::collect_commands;
@@ -99,20 +101,6 @@ impl PipeError {
 }
 
 // ---- JS semantics ----------------------------------------------------------------------------------------------
-
-/// `String.prototype.trim` whitespace (differs from Rust's: U+FEFF is trimmed, U+0085 is not).
-#[cfg_attr(not(windows), allow(dead_code))]
-fn is_js_whitespace(c: char) -> bool {
-    matches!(
-        c,
-        '\t' | '\n' | '\u{0B}' | '\u{0C}' | '\r' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}' | '\u{2028}' | '\u{2029}' | '\u{202F}' | '\u{205F}' | '\u{3000}' | '\u{FEFF}'
-    )
-}
-
-#[cfg_attr(not(windows), allow(dead_code))]
-fn js_trim(text: &str) -> &str {
-    text.trim_matches(is_js_whitespace)
-}
 
 /// JS truthiness of a JSON value.
 fn truthy(value: Option<&Value>) -> bool {

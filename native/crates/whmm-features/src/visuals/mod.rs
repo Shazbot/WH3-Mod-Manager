@@ -9,7 +9,7 @@ use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use whmm_core::collation;
-use whmm_core::js::{is_js_whitespace, lower};
+use whmm_core::js::lower;
 
 use crate::input::{Accessor, LocEntries, PackTables, TableSpec};
 
@@ -466,10 +466,7 @@ pub struct UnitsInput<'a> {
     pub vanilla_loc: &'a dyn Fn(&str) -> Option<String>,
 }
 
-pub(crate) fn js_trim(text: &str) -> &str {
-    let is_space = |c: char| u16::try_from(c as u32).is_ok_and(is_js_whitespace);
-    text.trim_matches(is_space)
-}
+pub(crate) use whmm_core::js::js_trim;
 
 pub fn normalize_pack_file_path(value: &str) -> String {
     let mut out = String::with_capacity(value.len());

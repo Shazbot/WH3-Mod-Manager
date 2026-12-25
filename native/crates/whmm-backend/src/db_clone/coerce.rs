@@ -11,16 +11,11 @@
 //! - StringToBigInt: the same trim, empty is 0, an optional single sign for decimal digits, unsigned `0x`/`0o`/`0b`,
 //!   no fraction, exponent or `Infinity`. The value wraps to a signed 64-bit integer (`BigInt.asIntN(64, ..)`).
 use whmm_core::db::FieldType;
-use whmm_core::js::{is_js_whitespace, number_to_string};
+use whmm_core::js::number_to_string;
 
 use crate::error::CommandError;
 
-/// `String.prototype.trim`: the JS whitespace and line terminators at both ends. (U+0085 is not one of them.)
-pub(crate) fn trim_js(text: &[u16]) -> &[u16] {
-    let start = text.iter().position(|unit| !is_js_whitespace(*unit)).unwrap_or(text.len());
-    let end = text.iter().rposition(|unit| !is_js_whitespace(*unit)).map_or(start, |end| end + 1);
-    &text[start..end]
-}
+pub(crate) use whmm_core::js::js_trim_units as trim_js;
 
 /// The ASCII bytes of `text`, or None when it holds a unit above 0x7f (no numeric literal does).
 fn ascii(text: &[u16]) -> Option<Vec<u8>> {

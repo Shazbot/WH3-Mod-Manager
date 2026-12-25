@@ -2,6 +2,9 @@
 use std::cmp::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod trim;
+pub use trim::{is_js_whitespace, is_js_whitespace_char, js_trim, js_trim_end_units, js_trim_start_units, js_trim_units};
+
 /// Node's `stats.*timeMs`: whole seconds and nanoseconds are converted separately, then added, which keeps
 /// fractional-millisecond bits. Node on Windows wraps seconds to 32 bits for times before 1970 and from 2^32 on, so
 /// this returns `None` before 1970, and values from 2^31 on must not be compared with Node's.
@@ -119,14 +122,6 @@ pub fn to_fixed(x: f64, fraction_digits: usize) -> String {
         text.insert(0, '-');
     }
     text
-}
-
-/// The `\s` class of JavaScript regular expressions, on one UTF-16 code unit.
-pub fn is_js_whitespace(c: u16) -> bool {
-    matches!(
-        c,
-        0x09 | 0x0a | 0x0b | 0x0c | 0x0d | 0x20 | 0xa0 | 0x1680 | 0x2000..=0x200a | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000 | 0xfeff
-    )
 }
 
 /// `a < b ? -1 : a > b ? 1 : 0` on JS strings: UTF-16 code unit order (`comparePackedFileNames`).

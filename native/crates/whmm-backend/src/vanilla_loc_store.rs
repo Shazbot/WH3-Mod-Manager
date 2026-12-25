@@ -16,7 +16,7 @@ use whmm_core::json::{obj, Json};
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES};
 use whmm_core::vanilla_loc_cache::reader::VanillaLocCache;
 use whmm_core::vanilla_loc_cache::{build_vanilla_loc_cache, LocBuildError, LocPackSpec};
-use whmm_core::{js, sha1::sha1_hex, sha256::sha256_hex};
+use whmm_core::{js::{self, js_trim}, sha1::sha1_hex, sha256::sha256_hex};
 
 use crate::backend::CommandContext;
 use crate::collect_commands;
@@ -131,10 +131,6 @@ pub enum LocFileOrder {
 pub struct ExactLocPackSet {
     pub order_fingerprint: String,
     pub packs: Vec<LocPackSpec>,
-}
-
-fn js_trim(text: &str) -> &str {
-    text.trim_matches(|c: char| (c as u32) <= 0xffff && js::is_js_whitespace(c as u16))
 }
 
 /// `normalizePackFilePath`: `/` to `\`, runs of `\` collapsed, leading `\` dropped, trimmed.

@@ -131,6 +131,7 @@ pub fn pick_effect_attributes(
                 let name = parts.next().unwrap_or("");
                 let description = parts.next().unwrap_or("");
                 let trim = |s: &str| {
+                    // Not core::js trim: `c as u16` also trims astral characters such as U+12000.
                     s.trim_matches(|c: char| whmm_core::js::is_js_whitespace(c as u16))
                         .to_string()
                 };
