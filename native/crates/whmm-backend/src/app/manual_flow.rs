@@ -196,6 +196,7 @@ impl AppApi<'_> {
                     json!({"success": false, "alreadyExists": true, "packPath": path, "flowName": written.flow_name})
                 } else {
                     self.state().note_programmatic_pack_write(&path);
+                    self.state().forget_written_pack(&path).await;
                     let staging = pack_stage(ctx, PackStageArgs { path: path.clone(), game, schema_path: None, rebase_source: true,
                         operations: vec![PackStageOperation::UpsertText { name: written.flow_name.clone(), text }] }).await?;
                     self.state().sink.emit_window(crate::events::WindowTarget::All, "viewerPackChangedOnDisk", json!(path).to_string());

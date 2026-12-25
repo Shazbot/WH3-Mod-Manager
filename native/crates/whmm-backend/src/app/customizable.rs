@@ -5,6 +5,7 @@
 //! The renderer used to send the object-hash of its own map with every request and main compared it with its own. Rust
 //! remembers the map it last sent instead and sends again only when the map differs from it; a renderer that says hello
 //! again (reload) has lost the map, so the memory is cleared then.
+use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -208,6 +209,22 @@ impl AppState {
             Ok(Ok(_)) => {}
             Ok(Err(error)) => log::warn!("Could not invalidate the customizable mods cache of {path}: {}", error.message),
             Err(error) => log::warn!("Could not invalidate the customizable mods cache of {path}: {error}"),
+        }
+    }
+
+    /// `invalidateCachedPackData`: [`Self::forget_pack`] for a pack that was written over, changed or deleted, which also
+    /// drops the current game's cached flow outputs. A launch's own writes do not come here. A failed clear only logs.
+    pub(crate) async fn forget_written_pack(self: &Arc<Self>, path: &str) {
+        self.forget_pack(path).await;
+        let Some(user_data) = self.facts().map(|facts| facts.user_data_dir) else { return };
+        let game = self.read(|inner| inner.current_game_name().to_owned());
+        // The clear waits for a running launch. Not on the rayon pool: the launch runs there, and a launch thread that
+        // picked this job up while waiting on its own work would block on itself.
+        let clear = move || whmm_flows::launch::invalidate_launch_cache(Path::new(&user_data), &game);
+        match tokio::task::spawn_blocking(clear).await {
+            Ok(Ok(_)) => {}
+            Ok(Err(error)) => log::warn!("Could not clear the flow launch cache after {path}: {error}"),
+            Err(error) => log::warn!("Could not clear the flow launch cache after {path}: {error}"),
         }
     }
 }

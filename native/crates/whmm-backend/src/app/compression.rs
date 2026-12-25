@@ -346,7 +346,7 @@ impl super::AppApi<'_> {
             let outcome = self.backend.run(None, |ctx| pack_compression_compress(ctx, compress)).await?;
             if outcome.success {
                 if let Some(path) = outcome.pack_path.as_deref() {
-                    self.forget_pack(path).await;
+                    self.state().forget_written_pack(path).await;
                 }
             }
             json_text(&outcome)

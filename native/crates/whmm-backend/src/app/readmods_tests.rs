@@ -40,6 +40,61 @@ const UPDATES: &str = r#"[
   {"timestamp": "1660000000"}
 ]"#;
 
+/// A flow cache with an entry for two games, as the launch run stores it; returns its path.
+fn write_launch_cache(user_data: &Path) -> PathBuf {
+    let cache = br#"{"version":17,"byGame":{"wh3":{"signatureHash":"a"},"wh2":{"signatureHash":"b"}}}"#;
+    let path = user_data.join("flow-execution-cache.bin");
+    std::fs::write(&path, whmm_core::zstd_codec::compress(cache, 1).unwrap()).unwrap();
+    path
+}
+
+fn cached_games(cache: &Path) -> Vec<String> {
+    let bytes = whmm_core::zstd_codec::decompress_complete(&std::fs::read(cache).unwrap()).unwrap();
+    let cache: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    let mut games: Vec<String> = cache["byGame"].as_object().unwrap().keys().cloned().collect();
+    games.sort();
+    games
+}
+
+#[tokio::test]
+async fn a_written_pack_drops_only_the_current_games_cached_flow_outputs() {
+    let fixture = Fixture::new("launch-cache");
+    let cache = write_launch_cache(&fixture.dir);
+    let pack = fixture.write("a.pack", &["db\\units_tables\\a"]);
+    // A new save-as and a launch's bookkeeping keep the entry.
+    fixture.state.forget_pack(&pack).await;
+    assert_eq!(cached_games(&cache), ["wh2", "wh3"]);
+    fixture.state.forget_written_pack(&pack).await;
+    assert_eq!(cached_games(&cache), ["wh2"]);
+}
+
+#[tokio::test]
+async fn a_launch_cache_that_cannot_be_cleared_does_not_fail_the_write() {
+    let fixture = Fixture::new("launch-cache-blocked");
+    let cache = write_launch_cache(&fixture.dir);
+    let pack = fixture.write("a.pack", &["db\\units_tables\\a"]);
+    // Readable, but it cannot be replaced.
+    #[cfg(windows)]
+    let held = {
+        use std::os::windows::fs::OpenOptionsExt;
+        std::fs::OpenOptions::new().read(true).share_mode(1).open(&cache).unwrap()
+    };
+    #[cfg(unix)]
+    let held = {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&fixture.dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+        fixture.dir.clone()
+    };
+    fixture.state.forget_written_pack(&pack).await;
+    assert_eq!(cached_games(&cache), ["wh2", "wh3"]);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&held, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    drop(held);
+}
+
 impl Fixture {
     fn new(tag: &str) -> Self {
         let dir = temp_dir(tag);

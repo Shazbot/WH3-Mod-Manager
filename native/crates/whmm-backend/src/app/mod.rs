@@ -587,6 +587,16 @@ impl AppApi<'_> {
         self.state().forget_pack(path).await;
     }
 
+    /// The viewer saved a pack to `path`. `replaced` says that the save went over a pack that was there, which also drops
+    /// the current game's cached flow outputs.
+    pub async fn viewer_saved_pack(&self, path: &str, replaced: bool) {
+        if replaced {
+            self.state().forget_written_pack(path).await;
+        } else {
+            self.state().forget_pack(path).await;
+        }
+    }
+
     /// Marks a successful app-owned pack write so the matching watcher event refreshes caches without marking its own
     /// open viewer tab stale. A subsequent external change has a different identity and still propagates.
     pub fn note_programmatic_pack_write(&self, path: &str) {
@@ -883,7 +893,8 @@ impl AppApi<'_> {
 
     /// Forgets what was read of a disk pack; its staged edits stay until [`AppApi::viewer_discard_pack`].
     pub async fn viewer_invalidate_pack(&self, path: String) -> Result<(), CommandError> {
-        self.backend.run(None, |ctx| pack_invalidate(ctx, PackPathArgs { path })).await?;
+        self.backend.run(None, |ctx| pack_invalidate(ctx, PackPathArgs { path: path.clone() })).await?;
+        self.state().forget_written_pack(&path).await;
         Ok(())
     }
 

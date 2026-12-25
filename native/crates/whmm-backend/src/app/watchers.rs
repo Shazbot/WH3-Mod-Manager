@@ -968,8 +968,8 @@ impl AppState {
         scope: &Scope,
     ) {
         self.packs.invalidate(path);
-        // The pack's customizable entry, its cache record and its analysis go too.
-        self.forget_pack(path).await;
+        // The pack's customizable entry, its cache record, its analysis and the cached flow outputs go too.
+        self.forget_written_pack(path).await;
         if !self.scope_is_valid(scope) {
             return;
         }
@@ -1064,7 +1064,7 @@ impl AppState {
             .filter(|alias| super::scan::physical_pack_path_key(alias) != path_key)
         {
             self.packs.invalidate(alias);
-            self.forget_pack(alias).await;
+            self.forget_written_pack(alias).await;
             if !self.scope_is_valid(scope) {
                 return;
             }

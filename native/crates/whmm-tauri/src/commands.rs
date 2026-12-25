@@ -463,7 +463,7 @@ pub async fn app_viewer_pack_save(backend: Backends<'_>, path: String) -> Member
         serde_json::from_str(&result).map_err(|error| error.to_string())?;
     if let Some(saved_path) = result.get("savedPath").and_then(serde_json::Value::as_str) {
         // The atomic writer replaced the on-disk identity; drop retained analysis/customizable state immediately.
-        backend.app().forget_pack(saved_path).await;
+        backend.app().viewer_saved_pack(saved_path, result["replacedOriginal"] == true).await;
         if result["replacedOriginal"] == true {
             let stem = std::path::Path::new(&path).file_stem().and_then(std::ffi::OsStr::to_str);
             backend.app().update_saved_pack_load_order_rules(saved_path, &staged, stem);
@@ -549,7 +549,7 @@ pub async fn app_viewer_pack_save_as(
         Ok(result) => {
             let saved: serde_json::Value = serde_json::from_str(&result).map_err(|error| error.to_string())?;
             if let Some(saved_path) = saved.get("savedPath").and_then(serde_json::Value::as_str) {
-                backend.app().forget_pack(saved_path).await;
+                backend.app().viewer_saved_pack(saved_path, overwrite_existing || saved["replacedOriginal"] == true).await;
                 backend.app().update_saved_pack_load_order_rules(saved_path, &staging.to_string(), None);
             }
             Ok(member_answer(serde_json::json!({"success": true, "savedPath": saved["savedPath"]}).to_string()))
