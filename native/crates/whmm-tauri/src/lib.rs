@@ -1,5 +1,5 @@
-//! WHMM Tauri shell (T0 scaffold): opens the unchanged React main window through the `window.api` shim.
-//! No orchestration is ported yet; see docs/NATIVE.md "Tauri shell (T0)".
+//! WHMM Tauri shell: the windows and webview commands around `whmm-backend`; the renderer reaches them through the
+//! `window.api` shim (docs/NATIVE.md).
 pub mod commands;
 mod asset_frame;
 mod asset_host;
@@ -568,7 +568,6 @@ pub fn run() {
                     schema_dir: schema_dir(),
                     asset_url_base: whmm_backend::app::asset_url::SHELL_BASE.to_owned(),
                     resources_dir: String::new(),
-                    app_path: String::new(),
                     // A built app uses only the host staged in its resources; `tauri dev` also searches the repository.
                     is_packaged: !tauri::is_dev(),
                 })

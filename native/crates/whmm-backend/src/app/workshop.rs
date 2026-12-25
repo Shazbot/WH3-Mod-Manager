@@ -1,5 +1,4 @@
-//! Workshop subscription actions for shells without the TypeScript main process (Tauri, T7). Electron keeps its own
-//! orchestration in `ipcMainListeners.ts` and `steamDownloadWait.ts`; this is the same behaviour on the Steam sidecar
+//! Workshop subscription actions (T7), with the behaviour of the former Electron main process, on the Steam sidecar
 //! that the Tauri host configures at start-up (`AppApi::configure_steam_sidecar`).
 //!
 //! Subscribe, unsubscribe, force download and force resubscribe (with its queue, replayed when the pack shows up

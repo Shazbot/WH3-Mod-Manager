@@ -1,6 +1,5 @@
-//! Where the control pipe or socket lives: `src/appControl/endpoint.ts` (which the CLI and MCP keep using to find it)
-//! computed in Rust. `test/fixtures/appControl/endpoint.json` freezes the TypeScript results; the Rust test below and a
-//! Vitest test replay it, so the two cannot drift.
+//! Where the control pipe or socket lives, for the app and for the CLI and MCP that look for it.
+//! `test/fixtures/appControl/endpoint.json` freezes the results of the former TypeScript; the Rust test below replays it.
 
 /// Name of the per-user pipe or socket: `wh3mm-control-<user name, lower-cased as JavaScript does>`.
 pub fn pipe_name(user_name: &str) -> String {

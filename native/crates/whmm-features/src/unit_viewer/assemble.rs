@@ -1,6 +1,6 @@
 //! `buildUnitViewerData` ported: units, groups, constants, lord options, agent subtype units, character experience,
 //! abilities and visual parts from the merged tables. Every rule (who wins a duplicated key, which sort, which
-//! fallback) is the TypeScript's; see `docs/NATIVE.md` ("S3c").
+//! fallback) is the TypeScript's.
 use super::extract::{RawUnits, Row};
 use super::Num;
 use crate::effects::{js_number, strip_loc_img_tags};

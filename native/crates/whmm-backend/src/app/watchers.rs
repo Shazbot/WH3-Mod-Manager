@@ -13,8 +13,7 @@
 //!   with the check (no wait in between), and only a link that points at the deleted pack;
 //! - the background re-scan after the watchers are ready never deletes a link.
 //!
-//! In Electron, TypeScript still owns pack, compat, viewer and optimizer caches and the Workshop resubscribe queue, so
-//! the watcher asks it through main-only hooks. Tauri receives viewer-stale events directly from Rust.
+//! Viewer-stale events go straight to the webview.
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};

@@ -514,7 +514,7 @@ export const targetHasPathButMatchesName = (
   target: string,
 ): boolean => targetMatch === "name" && /[\\/]/.test(target.trim());
 
-/** Mirrors TextFileEditRule in textFileEdits.ts, which the renderer must not import. */
+/** The text file edit rule as whmm-flows nodes/textedit.rs reads it. */
 export interface TextFileEditRuleData {
   id: string;
   targetMatch: "path" | "name" | "regex" | "input";
@@ -539,7 +539,7 @@ export interface PackFileOperationsNodeData extends NodeData {
   fileOperations: PackFileOperationRuleData[];
 }
 
-/** Mirrors PackFileOperationRule in packFileOperations.ts, which the renderer must not import. */
+/** The pack file operation rule as whmm-flows nodes/packops.rs reads it. */
 export interface PackFileOperationRuleData {
   id: string;
   operation: "copy" | "move" | "rename" | "delete";

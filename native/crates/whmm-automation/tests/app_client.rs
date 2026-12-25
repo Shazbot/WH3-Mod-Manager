@@ -305,7 +305,6 @@ fn the_server_of_the_app_answers_this_client() {
             schema_dir: String::new(),
             asset_url_base: String::new(),
             resources_dir: String::new(),
-            app_path: String::new(),
             is_packaged: false,
         })
         .unwrap();

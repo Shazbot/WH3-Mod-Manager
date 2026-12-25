@@ -25,7 +25,7 @@ const LOAD_TIMEOUT_MS = 10_000;
  * copy of that table (it indexes `rows[row][col]` directly), so a key is not enough - the row index
  * has to be resolved here first. `buildDBReferenceTree` does accept `{row: -1, col: -1}` and match on
  * a key, but taking that path also flips its `isStartingSearchIndirect` branch on, which changes the
- * traversal. Resolving the index in the renderer leaves `src/DBClone.ts` untouched.
+ * traversal. Resolving the index in the renderer leaves the DB Clone engine (whmm-backend `db_clone`) untouched.
  */
 export const useBuildingsDeepClone = (dbPackPath: string | undefined) => {
   const dispatch = useAppDispatch();

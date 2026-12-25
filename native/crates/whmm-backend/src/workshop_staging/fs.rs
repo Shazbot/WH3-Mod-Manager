@@ -1,5 +1,5 @@
-//! Workshop staging filesystem primitives (S6-3 step 1). Planning, compression, optimizer decisions, and the
-//! order of checkpoints remain in TypeScript. Paths cross N-API as UTF-16 units, as they do in Node on Windows.
+//! Workshop staging filesystem primitives (S6-3 step 1). Planning, compression, optimizer decisions, and the order of
+//! checkpoints are the callers'. Paths are taken as UTF-16 units, as Node did on Windows.
 use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};

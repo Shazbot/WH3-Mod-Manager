@@ -101,7 +101,6 @@ fn the_snapshot_follows_the_app_state() {
             schema_dir: String::new(),
             asset_url_base: String::new(),
             resources_dir: String::new(),
-            app_path: String::new(),
             is_packaged: false,
         })
         .unwrap();

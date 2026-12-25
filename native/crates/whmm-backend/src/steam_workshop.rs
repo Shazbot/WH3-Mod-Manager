@@ -1,5 +1,5 @@
-//! Local Steam Workshop operations (S6-2). Steam path resolution, HTTP lookup, and logging stay in TypeScript; Rust
-//! owns subscription-file reads and the checked materialization of a resolved legacy pack.
+//! Local Steam Workshop operations (S6-2): subscription-file reads and the checked materialization of a resolved legacy
+//! pack. Steam path resolution and the HTTP lookup are elsewhere.
 
 use std::collections::HashSet;
 use std::fs;

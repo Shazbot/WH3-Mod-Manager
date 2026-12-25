@@ -1,7 +1,6 @@
 //! The skills data on Rust (S3b-1): a model kept in backend state keyed by its signature, and the commands that build
 //! and query it. The builders live in `whmm-features` (`skills::*`); this module is the adapter: argument mapping,
 //! the vanilla readers from the F2 registry, the vanilla core disk cache, the icon bookkeeping and cancellation.
-//! See `docs/NATIVE.md` ("S3b-1") for the contract.
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, RwLock};
 

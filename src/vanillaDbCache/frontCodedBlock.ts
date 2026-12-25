@@ -5,8 +5,7 @@
  * prefixes (`wh_main_grn_greenskins_...`), and sorting brings those neighbours together. Measured over
  * the WH3 tables it takes the distinct-string pool from 14.4 MB to 5.2 MB.
  *
- * Deliberately not a node-per-segment trie. One object per node with a children array - what
- * `src/utility/trie.ts` does - costs more in V8 object overhead for this many strings than the plain
+ * Deliberately not a node-per-segment trie. One object per node with a children array costs more in V8 object overhead for this many strings than the plain
  * strings it was meant to save, and searching a node's children is linear. A flat block has no
  * per-node overhead, supports binary search, and gives prefix matches as a contiguous rank range.
  *

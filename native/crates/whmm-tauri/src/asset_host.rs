@@ -1,5 +1,5 @@
-//! The WH3AssetHost and Unit Painter commands of the Tauri shell (main window only, `capabilities/asset-host.json`):
-//! what `src/wh3AssetHostIpcNative.ts` does in Electron. The orchestration itself is `whmm_backend::app::asset_host`.
+//! The WH3AssetHost and Unit Painter commands of the Tauri shell (main window only, `capabilities/asset-host.json`).
+//! The orchestration itself is `whmm_backend::app::asset_host`.
 //!
 //! **Call order.** Async commands start in no particular order, so the page asks for an ordinal first, with the sync
 //! command [`app_asset_host_ordinal`]: sync commands run one by one on the main thread in the order their messages

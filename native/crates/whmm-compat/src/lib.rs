@@ -1,5 +1,5 @@
 //! Mod compatibility check engine (S1b-1, S1b-2): pack loading plus every check, including DB table reference resolution.
-//! Pure Rust; the backend wraps [`run`] as the `compat_check` command. See `docs/NATIVE.md` ("Compat check engine").
+//! Pure Rust; the backend wraps [`run`] as the `compat_check` command.
 #![forbid(unsafe_code)]
 
 pub mod analysis;

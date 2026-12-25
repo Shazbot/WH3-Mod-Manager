@@ -4,8 +4,7 @@
 //!
 //! Icon URLs: the TypeScript gave a URL only when `built.icons[exactPath]` existed, which missed the icons whose cell
 //! spells the path with `/` separators or another casing (`wh_main_vmp_vampire_counts/military_spending.png`,
-//! `ui\Flags\...`); here an icon has a URL when its NORMALISED path was loaded (intentional difference, listed in
-//! `docs/NATIVE.md`).
+//! `ui\Flags\...`); here an icon has a URL when its NORMALISED path was loaded (intentional difference, since the port).
 use super::derive::{resolve_foreign_slot_types, BuildingsForeignSlotTypeOption, BuildingsRegionView};
 use super::extract::variant_loc_key;
 use super::icons::{icon_base_name, BUILDING_FRAME_PATH};

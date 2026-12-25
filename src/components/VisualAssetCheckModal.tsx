@@ -269,8 +269,8 @@ const failureText = (
 
 /**
  * Shows the per-mod "Check visual assets" run: progress while the host works, then the findings grouped by
- * severity and category with the text report one click away. The main process owns the run (see
- * workshopModOptimizer/visualCheckIpc.ts); this only follows its state. Mounted once in the main window so
+ * severity and category with the text report one click away. The backend owns the run (see
+ * whmm-backend workshop_optimizer/visual_check.rs); this only follows its state. Mounted once in the main window so
  * it survives the context menu that started the check closing.
  */
 const VisualAssetCheckModal = memo(() => {

@@ -1,5 +1,5 @@
-//! Events of the asset-host manager. The Electron adapter forwards each to the renderer (`wh3AssetHostReset`,
-//! `wh3AssetHostDecisionRequest`, `wh3AssetHostDecisionCancelled`) or keeps it main-side (pid, vanilla cache request).
+//! Events of the asset-host manager. The shell forwards `wh3AssetHostReset`, `wh3AssetHostDecisionRequest` and
+//! `wh3AssetHostDecisionCancelled` to the renderer and keeps the others (pid, vanilla cache request) on its side.
 use serde::{Deserialize, Serialize};
 
 use crate::events::BackendEvent;

@@ -1,9 +1,8 @@
 //! Flow commands (S7): `flows_execute_graph` runs a node graph on the Rust flow engine (`whmm-flows`) and
-//! `flows_covered_node_types` lists the node types that engine runs. Both are main-only (`src/backend/main.ts`).
+//! `flows_covered_node_types` lists the node types that engine runs.
 //!
-//! The graph, node data, schemas and configs are free-form JSON (`unknown` in the bindings); the typed adapter is
-//! `src/utility/flowsNative.ts`. A graph with a node type the engine does not cover is refused with
-//! `UNSUPPORTED_NODE_TYPES` before anything runs (there is no TypeScript fallback with the addon on).
+//! The graph, node data, schemas and configs are free-form JSON (`unknown` in the bindings). A graph with a node type
+//! the engine does not cover is refused with `UNSUPPORTED_NODE_TYPES` before anything runs.
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
@@ -230,7 +229,7 @@ fn unsupported_node_types(types: &[String]) -> CommandError {
     CommandError::new(UNSUPPORTED_NODE_TYPES, format!("The Rust flow engine does not run these node types: {}", types.join(", ")))
 }
 
-/// The node types `flows_execute_graph` runs (`RUST_FLOW_NODE_TYPES` in `test/helpers/flowParity/coveredNodeTypes.ts` must equal this list).
+/// The node types `flows_execute_graph` runs.
 #[specta::specta]
 pub async fn flows_covered_node_types(_ctx: CommandContext, _args: FlowsCoveredNodeTypesArgs) -> Result<FlowsCoveredNodeTypes, CommandError> {
     Ok(FlowsCoveredNodeTypes { node_types: COVERED_NODE_TYPES.iter().map(|name| (*name).to_string()).collect() })

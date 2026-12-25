@@ -4,7 +4,7 @@
 //! * `campaign_save_read` = `readSaveForMap`'s native half: the slot-template resources come from the current
 //!   Buildings model when its signature resolves (otherwise the read goes on without them and logs), and `text` is
 //!   exactly `JSON.stringify({ regions, faction_to_chars })`.
-//! * `campaign_save_write` = `writeCampaignSave`: `campaignEditsToJson` stays in TypeScript. The output is a same
+//! * `campaign_save_write` = `writeCampaignSave`: the caller sends the edits as JSON. The output is a same
 //!   directory temp file renamed over the target, so a failure or cancel never truncates an existing file.
 use std::collections::HashMap;
 use std::path::Path;

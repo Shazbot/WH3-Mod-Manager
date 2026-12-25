@@ -1,4 +1,4 @@
-//! Visual asset check orchestration and runtime state (T6b2). Electron keeps only renderer IPC and report dialogs.
+//! Visual asset check orchestration and runtime state (T6b2).
 use std::fs;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};

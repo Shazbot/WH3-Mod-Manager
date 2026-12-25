@@ -1,14 +1,11 @@
 //! Launch option pack writer (C6a part 2): the `!!!!out.pack` the game loads first (units as generals, skipped intro
-//! movies, script logging, auto-start scripts, LuaSocket loader, Mixer startpos). TypeScript keeps the launch order,
-//! the lock check and retries (`src/launchOptionPack.ts`), reading the options, the Mixer worker and building the
-//! units-as-generals entry bytes from the in-memory pack data; this module owns the container (header, index, data),
-//! the entry order and the fixed entries. Bytes are pinned by `test/optionPackGoldens.node.test.ts`.
+//! movies, script logging, auto-start scripts, LuaSocket loader, Mixer startpos). This module owns the container (header,
+//! index, data), the entry order and the fixed entries; `app/launch_prep.rs` reads the options and builds the rest.
 //!
-//! C6b part 2 adds `launch_write_copy_pack`, the container of `writeCopyPack` (`src/packFileSerializer.ts`): the data
-//! overwrite packs and the fake-update copy. Rust reads the source's header and index itself, copies untouched entries
-//! from it and writes the replaced and added entries TypeScript sends, publishing through `whmm_core::fs_safe` (temp
-//! beside the target, sync, rename) so a failure never leaves a partial target. Bytes are pinned by
-//! `test/overwritePackGoldens.node.test.ts`.
+//! C6b part 2 adds `launch_write_copy_pack`: the data overwrite packs and the fake-update copy. It reads the source's
+//! header and index itself, copies untouched entries from it and writes the replaced and added entries it is given,
+//! publishing through `whmm_core::fs_safe` (temp beside the target, sync, rename) so a failure never leaves a partial
+//! target.
 //!
 //! The index size is name + NUL + 4 bytes per entry, plus the one-byte compression flag only for games that have it
 //! (`PackGame::supports_compression`); PFH3/PFH4 packs have no flag, so counting it made them unreadable.
@@ -63,8 +60,8 @@ pub struct OptionPackFlags {
     pub auto_start_new_campaign: bool,
 }
 
-/// The auto-start Lua texts (they stay in `src/helperPackData.ts`); TypeScript sends all three when either auto-start
-/// option is on and Rust picks by the option rules.
+/// The auto-start Lua texts: the caller sends all three when either auto-start option is on and this module picks by the
+/// option rules.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AutoStartScripts {

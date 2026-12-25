@@ -2,7 +2,7 @@
  * Wire format for the local control pipe between the running WHMM app and the CLI/MCP.
  * One JSON object per line in each direction. See docs/HEADLESS.md ("Control the running app").
  * Types and constants only, with no imports: the main window bundle, main and the headless tools
- * all share it. The pipe path lives in endpoint.ts because it needs Node's os/path.
+ * all share it. The pipe path is computed in Rust (whmm-backend app_control/endpoint.rs).
  */
 export const APP_CONTROL_PROTOCOL_VERSION = 1;
 

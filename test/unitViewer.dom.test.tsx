@@ -20,7 +20,7 @@ import { iconAssetUrl, unitAssetUrl } from "../src/assetUrls";
  * The catalogs the viewer receives, frozen from the retired TypeScript builder (`buildUnitViewerData`, S3c) on small
  * hand-made tables: `built` (two units with abilities, an attribute and stat icons), `variantBuilt` (a custom battle
  * mount name), `orderBuilt` (lord and commander ordering) and `largeBuilt` (120 units). The Rust builder's output has
- * the same shape (test/unitViewer/unitViewerNativeSynthetic.node.test.ts freezes that).
+ * the same shape.
  */
 const fromFixture = (name: "built" | "variantBuilt" | "orderBuilt" | "largeBuilt") => {
   const fixture = (

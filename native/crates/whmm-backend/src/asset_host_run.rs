@@ -4,7 +4,7 @@
 //! `asset_host_run` spawns the host, announces its pid (`asset_host_started`), streams every stdout line that is a
 //! JSON object as `asset_host_line` and reads stderr into a 16 KiB tail concurrently. It returns once both pipes are
 //! drained and the child is reaped, so every event precedes the result. The last other non-empty stdout line is the
-//! version text. Classifying the lines and the exit stays in TypeScript (`hostRunner.ts`). Cancellation kills the
+//! version text. Classifying the lines and the exit is the caller's job. Cancellation kills the
 //! child. Serve mode and its pipe are not part of this command.
 //!
 //! Main-only: the executable must be an absolute `WH3AssetHost.exe` and the first argument a one-shot verb.

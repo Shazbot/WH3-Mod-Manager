@@ -60,7 +60,7 @@ declare global {
 
   /** Per-mod results of the latest "Optimize mods" launch, see src/workshopModOptimizer/runReport.ts. */
   type WorkshopOptimizerRunReport = import("./workshopModOptimizer/runReport").OptimizerRunReport;
-  /** State of the per-mod "Check visual assets" action, see src/workshopModOptimizer/visualCheckIpc.ts. */
+  /** State of the per-mod "Check visual assets" action, see whmm-backend workshop_optimizer/visual_check.rs. */
   type VisualAssetCheckState = import("./workshopModOptimizer/visualCheckTypes").VisualAssetCheckState;
   type VisualAssetCheckReport = import("./workshopModOptimizer/visualCheckTypes").VisualCheckReport;
   type VisualAssetCheckFinding = import("./workshopModOptimizer/visualCheckTypes").VisualCheckFinding;

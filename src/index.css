@@ -601,10 +601,6 @@ body:not(.disable-row-hover) .row-hover-highlight:hover > div:not(.drop-ghost) {
   -webkit-user-select: none;
 }
 
-.electron-title-drag {
-  -webkit-app-region: drag;
-}
-
 .parent-unhide-child .hidden-child {
   display: none;
 }

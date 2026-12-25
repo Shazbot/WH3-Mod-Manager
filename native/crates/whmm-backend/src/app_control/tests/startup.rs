@@ -1,6 +1,6 @@
 //! The startup and shutdown cases of the fixture (`startups`), replayed on the real transport: a named pipe on Windows,
 //! a Unix socket elsewhere. Cases of the other platform are skipped. Endpoint naming (`endpoints`, runtime dir
-//! fallbacks) is `src/appControl/endpoint.ts`, which stays TypeScript, so Rust only receives the string (D-ENDPOINT).
+//! fallbacks) is tested in `app_control/endpoint.rs`; this test only takes the string.
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};

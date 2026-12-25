@@ -1,6 +1,5 @@
 //! The global search engine (S2a): `runGlobalSearch` and its DB, loc and file sources in Rust, matching over UTF-16 code
-//! units like JavaScript. The backend wraps [`run`] as the `global_search` command. See `docs/NATIVE.md`
-//! ("Global search engine (S2a)").
+//! units like JavaScript. The backend wraps [`run`] as the `global_search` command.
 #![forbid(unsafe_code)]
 
 pub mod engine;

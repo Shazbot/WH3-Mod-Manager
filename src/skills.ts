@@ -2,7 +2,7 @@ import { resolveTextReplacements } from "./utility/localizationText";
 
 export { resolveTextReplacements } from "./utility/localizationText";
 
-// The skills data itself is built by the Rust backend (`src/backend/skills.ts`, `docs/NATIVE.md` S3b-1). What stays here
+// The skills data itself is built by the Rust backend. What stays here
 // is what the renderer and the other features (buildings, ancillaries, unit viewer) still import.
 
 /**

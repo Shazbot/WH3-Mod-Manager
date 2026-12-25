@@ -1,7 +1,7 @@
 //! Mod file actions (S11-1): the file operations behind `copyToData`, `copyToDataAsSymbolicLink`, `copyModToData`,
-//! `makePackBackup`, the `updateMod` upload folder and the custom-folder copy, sync and status handlers. TypeScript
-//! (`src/utility/modFileActionsNative.ts`) keeps the selection from main's own list, the messages, toasts and replies;
-//! Rust only runs the file system calls, one blocking task per command, with the semantics Node had.
+//! `makePackBackup`, the `updateMod` upload folder and the custom-folder copy, sync and status handlers. The selection
+//! from the mod list, messages, toasts and replies are in `app/mod_actions.rs`; this module only runs the file system
+//! calls, one blocking task per command, with the semantics Node had.
 //!
 //! * **Copy** never writes the destination itself (T9g). The bytes go to a new temporary file in the destination
 //!   folder (`<name>.whmm-tmp-<pid>-<n>`, created exclusively), by `std::fs::copy` (`CopyFileExW` on Windows, so the

@@ -1,8 +1,7 @@
 //! `readMods` (renderer to main): which packs the renderer's enabled mods need read, and the three things the main window
 //! learns from a pack's index: `setPacksDataRead`, `setOverwrittenDataPackedFiles` (live db tables and Lua scripts of the
 //! vanilla packs a mod holds too) and `setOutdatedPackFiles` (files a WH3 patch since the mod's last change broke).
-//! What the TypeScript main process computed in `appendPacksData` from full `Pack` objects is computed here from the pack
-//! index. The TypeScript `readMods` handler only fills `appData.packsData` for its unported readers (until T4/T5).
+//! All of it is computed from the pack index.
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex, MutexGuard};

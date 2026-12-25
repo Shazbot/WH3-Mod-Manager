@@ -20,21 +20,13 @@ describe("title bar dragging", () => {
     delete window.whmmWindowControls;
   });
 
-  it("drags the Tauri strip through the Tauri attribute only, with the buttons outside it", () => {
+  it("drags the strip through the Tauri attribute only, with the buttons outside it", () => {
     window.whmmWindowControls = { minimize: () => {}, toggleMaximize: () => {}, close: () => {} };
     const { container } = renderTopBar();
 
-    expect(container.querySelector(".electron-title-drag")).toBeNull();
     const region = container.querySelector("[data-tauri-drag-region]");
     expect(region).not.toBeNull();
     for (const name of ["Minimize", "Maximize or restore", "Close"])
       expect(region?.contains(screen.getByRole("button", { name }))).toBe(false);
-  });
-
-  it("keeps the CSS drag area in Electron", () => {
-    const { container } = renderTopBar();
-
-    expect(container.querySelectorAll(".electron-title-drag")).toHaveLength(2);
-    expect(container.querySelector("[data-tauri-drag-region]")).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 //! The file actions on the user's mods (T9e): copy to data, symbolic links in data, clean data, delete, backup, fake
-//! update, and the custom folder copy and sync. Both shells use this; Electron's handlers only call the commands.
+//! update, and the custom folder copy and sync.
 //!
 //! Each action takes the game, its folders and main's mod list in ONE state read and then works from that snapshot,
 //! with no lock held across file work. A path from the renderer only picks an entry of main's own list (or of a fresh

@@ -295,7 +295,7 @@ export interface TauriAppCommands extends Pick<
   appUpdateCustomModSources(json: string): Promise<string>;
   appSelectContentFolder(game: string | null): Promise<unknown>;
   appSelectGameFolder(game: string | null): Promise<unknown>;
-  // Their answers are the `Game Log*Result` shapes of `gameLogIpc.ts`; the generated types read the u64 sizes as `number | null`.
+  // Their answers are the `Game Log*Result` shapes; the generated types read the u64 sizes as `number | null`.
   appGameLogList(): Promise<unknown>;
   appGameLogOpen(path: string | null): Promise<unknown>;
   appGameLogClose(): Promise<unknown>;

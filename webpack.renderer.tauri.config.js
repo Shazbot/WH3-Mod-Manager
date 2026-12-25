@@ -1,4 +1,4 @@
-// The renderer webpack config (docs/NATIVE.md "Tauri shell (T0)").
+// The renderer webpack config (docs/NATIVE.md, "Build and run").
 // Output: dist-tauri/renderer/{main_window,viewer,skills,tech_trees}/index.html + js/ + assets/.
 // The four HTML paths must keep `/main_window` and `/viewer` in them: TopBar.tsx and appSlice.ts route on
 // `window.location.pathname`.

@@ -3,7 +3,7 @@ import type { DeepCloneTreeNode, DeepCloneVariantAxis } from "./nodes/types";
 
 /**
  * Junction tables that describe DLC ownership rather than unit data. Following them explodes the
- * closure without ever producing anything a modder wants cloned. Mirrors schema.ts's tablesToIgnore.
+ * closure without ever producing anything a modder wants cloned.
  */
 export const deepCloneTablesToIgnore = [
   "main_unit_ownership_content_pack_junctions_tables",

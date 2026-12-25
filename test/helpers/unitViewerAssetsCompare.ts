@@ -1,7 +1,7 @@
 // The comparer of the S18 real-data parity runs. S18-0 dumps today's TypeScript behaviour of the `whmm://unit-asset`
 // protocol, the details icons and the prewarm (the oracle); S18-3 dumps the Rust path with the same harness and compares
-// the two with `compareAssetDumps`. A dump is a list of JSON records (`id`, `kind`, ...) from
-// test/unitViewer/unitViewerAssetsRealDump.node.test.ts. The decisions that change an answer (plan 14):
+// the two with `compareAssetDumps`. A dump is a list of JSON records (`id`, `kind`, ...); the harnesses that wrote them
+// were removed with the TypeScript backend. The decisions that change an answer (plan 14):
 //   D-PRIORITY        the first sorted mod wins. TypeScript already does, so the oracle matches the rule; the harness
 //                     recomputes the winner of every path from the pack list (`uvWinner`, stored as `model` with the
 //                     payload hash), and a record whose served bytes differ from `model.sha256` is a violation, never

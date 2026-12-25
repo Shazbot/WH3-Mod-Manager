@@ -1,8 +1,7 @@
 //! The Buildings tab data build on Rust (S3d-2 part 1): a model kept in backend state keyed by its signature, and the
 //! commands that build it and hand it out. The builders live in `whmm-features` (`buildings::*`); this module is the
 //! adapter: argument mapping, the vanilla readers from the F2 registry, the vanilla core disk cache, the finished model
-//! cache, the icon plan and cancellation. Part 2 adds the derived views on top of the model. See `docs/NATIVE.md`
-//! ("S3d-2 part 1") for the contract.
+//! cache, the icon plan and cancellation. Part 2 adds the derived views on top of the model.
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock};
 

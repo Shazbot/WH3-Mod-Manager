@@ -6,8 +6,7 @@
 //! - [`confirm`]: index confirmations, stamps and the cache generation that replaced `vanillaCacheGeneration`.
 //! - [`tables`]: the table lists and the prefixes the vanilla packs are chosen by.
 //!
-//! The TypeScript that still needs these (Skills and Technology until T8, global search, DB Clone, flows, compat, the
-//! viewer, the optimizer) keeps its function names as thin adapters over the commands and napi calls in [`commands`].
+//! [`commands`] exposes them to the webview and to the rest of the backend.
 pub(crate) mod ancillaries;
 pub mod assets;
 pub(crate) mod buildings;

@@ -1,7 +1,7 @@
 /**
  * What the renderer shares with the edit store of the Ancillaries tab: the key columns, the loc keys of an ancillary's
  * texts and the uniqueness colour. The data itself (rows, texts, sorts, catalog, detail, validation) is built in the
- * backend (`whmm-features/src/ancillaries/`, docs/NATIVE.md S3d-1).
+ * backend (`whmm-features/src/ancillaries/`).
  */
 import type { AncillaryUniquenessGrouping } from "./types";
 

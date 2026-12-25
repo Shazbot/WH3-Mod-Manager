@@ -66,8 +66,7 @@ export const BUILDINGS_TABLES = [
  * *replace* an earlier one. Keying on the first column alone would collapse whole tables:
  * `building_culture_variants` has four key columns, and every variant of one building shares the
  * first. The start-position slot-template table is the one exception: its rows are reconstructed
- * from ESF without the schema's per-instance index column. `test/buildingsData.node.test.ts` asserts
- * this against the shipped schema.
+ * from ESF without the schema's per-instance index column.
  */
 export const BUILDINGS_TABLE_KEY_COLUMNS: Record<string, string[]> = {
   building_superchains_tables: ["key"],

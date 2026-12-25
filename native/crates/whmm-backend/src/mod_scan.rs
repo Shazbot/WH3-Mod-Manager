@@ -1,8 +1,6 @@
-//! Read-only mod discovery records for the TypeScript `getMods` adapter.
-//!
-//! The filesystem enumeration stays here; TypeScript still constructs `Mod` objects, thumbnails, sidecar metadata and
-//! Workshop subscription values. Names are returned only when Rust can represent them losslessly as UTF-8. If not, the
-//! adapter falls back to its TypeScript scanner for the whole call.
+//! Read-only mod discovery records, from the filesystem enumeration only; `app/scan.rs` builds the mods from them
+//! (thumbnails, sidecar metadata, Workshop subscription values). Names are returned only when Rust can represent them
+//! losslessly as UTF-8.
 
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -45,7 +43,7 @@ pub enum ModScanKind {
     Data,
     /// A Workshop folder with a pack, fully described by the record.
     Workshop,
-    /// A Workshop folder TypeScript has to handle itself: no pack in it (legacy conversion) or it could not be listed.
+    /// A Workshop folder the caller has to handle itself: no pack in it (legacy conversion) or it could not be listed.
     WorkshopFallback,
     Custom,
 }

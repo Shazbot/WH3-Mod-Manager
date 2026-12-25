@@ -1,5 +1,5 @@
-//! Checked deletes of user mods (C5 part 3). TypeScript (`src/utility/userModDelete.ts`) keeps choosing the mod from
-//! main's own list, Steam, toasts and the IPC handlers; the checks and the removals run here, in one blocking task per
+//! Checked deletes of user mods (C5 part 3). The caller chooses the mod from the app's own list and does the Steam
+//! calls and toasts; the checks and the removals run here, in one blocking task per
 //! command, so nothing sits between a check and its delete beyond what the OS forces.
 //!
 //! Every comparison is lexical against the configured roots and mirrors Node's `path.win32` for absolute paths

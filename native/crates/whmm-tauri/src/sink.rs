@@ -1,6 +1,6 @@
 //! `EventSink` for Tauri: every backend event becomes one `backend_event` event to all webviews, carrying
 //! `{ name, payload }`. The payload is the JSON the backend serialised, embedded unchanged (not re-encoded).
-//! Nothing registers it for a feature group yet (T1+ routes per-window events with `emit_to`).
+//! Window channels (`emit_window`) are sent to their window with `emit_to` instead.
 use serde::Serialize;
 use serde_json::value::RawValue;
 use tauri::{AppHandle, Emitter, Manager, Runtime};

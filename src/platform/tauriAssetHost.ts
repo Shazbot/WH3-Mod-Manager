@@ -1,6 +1,6 @@
 /**
  * The WH3AssetHost, model preview and Unit Painter members of `window.api` under Tauri (`asset_host.rs`); what
- * `wh3AssetHostIpcNative.ts` does in Electron.
+ * `wh3AssetHostIpcNative.ts` did in Electron.
  */
 import { unitAssetUrl } from "../assetUrls";
 import {

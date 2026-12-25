@@ -5,7 +5,7 @@
 //! Differences from the TypeScript (user decisions): packs are published atomically through the shared pack writer
 //! (D-WRITE-ATOMIC, a temp file renamed over the target); folders and files sort with `whmm_core::collation`, so the
 //! append order of non-ASCII names can differ (D-APPEND-ORDER / D-COLLATION); conversion errors follow `rpfm_tsv`
-//! (D-TSV-*). `replaceEnabledModsWithGeneratedPacks` stays TypeScript glue: it works on `Mod` objects.
+//! (D-TSV-*).
 
 use std::collections::HashSet;
 use std::fs;

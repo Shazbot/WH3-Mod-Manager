@@ -1,4 +1,4 @@
-//! Forwards the `log` crate's records to a sink (the Node side routes them to electron-log or the console).
+//! Forwards the `log` crate's records to a sink (the app log file).
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 

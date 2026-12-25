@@ -1,6 +1,5 @@
 //! The watcher core (S11-4a): one long-lived main-only command, `watch_start`, that watches roots with `notify`
 //! (or polls one folder) and reports `added`/`changed`/`removed` the way the chokidar 6 watchers of the app did.
-//! See `docs/NATIVE.md` "S11-4a: watcher core".
 //!
 //! The `notify` callback only pushes into a channel. The command future owns the state ([`tree::RootState`]), decides
 //! every event by looking at the path (`lstat`/`stat` on `spawn_blocking`) and comparing with what it tracks, and

@@ -33,11 +33,11 @@ For non-UI work, do not read `docs/DESIGN.md` unless relevant.
 
 Before exploring code for these areas, consult the relevant sections of the matching document in `docs/`. Read the entire document only when necessary for understanding the task:
 
-- `IPC.md`: main ↔ renderer channels by feature, message conventions, adding a channel.
+- `IPC.md`: renderer ↔ backend commands and events, where each feature lives, adding a command.
 - `FLOWS.md`: node-graph flows: format, node catalogue, manual vs launch execution, adding a node type.
 - `CACHES.md`: every disk and memory cache: location, key, invalidation, adding a cache.
 - `WH3_ASSET_HOST.md`: WH3AssetHost pipe protocol, optimize/check modes, versioning.
-- `NATIVE.md`: Rust napi addon in `native/`: layout, build, loader, WHMM_NATIVE modes, adding a function, packaging.
+- `NATIVE.md`: the Rust workspace in `native/`: crates, builds, dev run, tests, packaging, updater.
 - `HEADLESS.md`: headless CLI and MCP pack tools.
 - `NATIVE_PATCHES.md`: native patch manifests, flow templates, launch behaviour.
 - `REACT_COMPILER.md`: React Compiler setup, what stops a component compiling and how to fix it, opt-outs, `yarn check:react-compiler`.
@@ -73,7 +73,7 @@ Use Codebase Memory MCP for architecture discovery and persistent project knowle
 - Avoid unrelated refactors, unnecessary abstractions, and new dependencies.
 - Preserve existing behavior unless the task requires changing it.
 - Run targeted tests or checks appropriate to the change.
-- After changes that touch imports across renderer/main/tools, run `yarn check:deps`; use `yarn deps:baseline` only to intentionally accept a new violation (renderer/tools boundary rules are never baselined).
+- After changes that touch imports in `src`, run `yarn check:deps`; use `yarn deps:baseline` only to intentionally accept a new violation.
 - Prefer targeted validation over expensive full-project checks when sufficient.
 
 Use native Windows Git for this repository, ideally from PowerShell or Windows Terminal.
@@ -88,13 +88,13 @@ Use native Windows Git for this repository, ideally from PowerShell or Windows T
 
 ## Rust development
 
+The app is Tauri (`native/crates/whmm-tauri`) over the Rust backend (`native/crates/whmm-backend`); there is no Electron and no Node addon.
+
 - For a checkout on a Windows drive, use Windows Cargo, Node, and Yarn.
 - Run Cargo commands from `native/` to use the pinned toolchain and configuration.
 - Prefer `cargo check -p <crate>` for compilation validation during implementation. It doesn't check crates that depend on `<crate>`. After changing a shared API, check those too or run `yarn check:rust` (whole workspace).
 - Run targeted Rust tests for affected crates (`cargo test -p <crate>`).
-- Avoid rebuilding the native addon when pure Rust validation is sufficient.
-- Use `yarn build:native:dev` when testing Rust changes through Vitest. First stop any process using the addon. The CLI and MCP server do not use the addon; build them with `yarn build:cli:dev`. `yarn start` (`yarn tauri:dev`) doesn't use or build the addon.
-- Use `yarn build:native` only for packaging, performance benchmarks, and final parity checks. Both builds write the same `.node` file, so run it before benchmarks or parity checks if the last build was a dev build.
+- `yarn start` (`yarn tauri:dev`) builds what it needs and runs the app. The CLI and MCP server are `yarn build:cli:dev`.
 
 ## Pack inspection and automation
 

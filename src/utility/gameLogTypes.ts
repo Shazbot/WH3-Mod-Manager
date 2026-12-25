@@ -1,4 +1,4 @@
-// Renderer-safe: types only. The listing itself is the Rust `game_log_list` command (`gameLogFilesNative.ts`).
+// Renderer-safe: types only. The listing itself is the Rust `game_log_list` command.
 
 export type GameLogEnvironment = "frontend" | "campaign" | "battle";
 

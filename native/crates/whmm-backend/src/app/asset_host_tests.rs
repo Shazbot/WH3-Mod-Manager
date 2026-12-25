@@ -76,21 +76,23 @@ fn the_executable_is_resolved_like_the_typescript() {
     let configured = configured.to_string_lossy().into_owned();
     let mut shell = facts(&dir);
     shell.resources_dir = resources.to_string_lossy().into_owned();
-    shell.app_path = root.to_string_lossy().into_owned();
 
-    // Development: the override first, then the repository and asset editor copies; the error lists them.
-    let found = resolve_executable(&shell, Some(format!("  {configured}  ")), Path::new("unused")).unwrap();
+    // Development: the override first, then the staged resources, the repository and asset editor copies; the error
+    // lists them.
+    let found = resolve_executable(&shell, Some(format!("  {configured}  ")), &root).unwrap();
     assert_eq!(found, PathBuf::from(&configured));
-    let error = resolve_executable(&shell, None, Path::new("unused")).unwrap_err();
+    let error = resolve_executable(&shell, None, &root).unwrap_err();
     assert!(error.starts_with("WH3AssetHost.exe was not found. Provide tools/WH3AssetHost/WH3AssetHost.exe or set WH3_ASSET_HOST_PATH. Checked: "), "{error}");
     let listed: Vec<&str> = error.split("Checked: ").nth(1).unwrap().split(" | ").collect();
-    assert_eq!(listed.len(), 5, "{error}");
-    assert_eq!(listed[0], node_join(&[&shell.app_path, "tools", "WH3AssetHost", "WH3AssetHost.exe"]));
+    let repository = root.to_string_lossy().into_owned();
+    assert_eq!(listed.len(), 6, "{error}");
+    assert_eq!(listed[0], node_join(&[&shell.resources_dir, "WH3AssetHost", "WH3AssetHost.exe"]));
+    assert_eq!(listed[1], node_join(&[&repository, "tools", "WH3AssetHost", "WH3AssetHost.exe"]));
     assert_eq!(
-        listed[1],
-        node_join(&[&shell.app_path, "..", "assedFork", "Tools", "WH3AssetHost", "bin", "Debug", "net10.0-windows", "WH3AssetHost.exe"])
+        listed[2],
+        node_join(&[&repository, "..", "assedFork", "Tools", "WH3AssetHost", "bin", "Debug", "net10.0-windows", "WH3AssetHost.exe"])
     );
-    assert!(listed[4].ends_with("publish\\WH3AssetHost.exe") || listed[4].ends_with("publish/WH3AssetHost.exe"), "{error}");
+    assert!(listed[5].ends_with("publish\\WH3AssetHost.exe") || listed[5].ends_with("publish/WH3AssetHost.exe"), "{error}");
 
     // Packaged: only the bundled host, whatever the override says.
     shell.is_packaged = true;
@@ -101,9 +103,8 @@ fn the_executable_is_resolved_like_the_typescript() {
     fs::write(&bundled, b"x").unwrap();
     assert_eq!(resolve_executable(&shell, None, Path::new("unused")).unwrap(), PathBuf::from(&bundled));
 
-    // A shell without an app path (Tauri) looks at its staged resources in development too.
+    // Development looks at the staged resources too.
     shell.is_packaged = false;
-    shell.app_path.clear();
     assert_eq!(resolve_executable(&shell, None, &root).unwrap(), PathBuf::from(&bundled));
 }
 

@@ -34,7 +34,6 @@ impl App {
             schema_dir: schema_dir().to_string_lossy().into_owned(),
             asset_url_base: String::new(),
             resources_dir: String::new(),
-            app_path: String::new(),
             is_packaged: false,
         };
         backend.app().state().init_with(facts, true, true).unwrap();

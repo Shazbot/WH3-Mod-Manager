@@ -137,8 +137,8 @@ fn build_snapshot(captured: &Captured, sorted_mods: &[Json]) -> AssetHostSnapsho
 }
 
 /// `resolveWh3AssetHostExecutablePath`. A packaged build uses only its bundled host; development takes
-/// `WH3_ASSET_HOST_PATH`, then the repository and asset editor copies. A shell that reports no app path (Tauri) also
-/// looks at its staged resources, and searches from the repository this binary was built from.
+/// `WH3_ASSET_HOST_PATH`, the staged resources, then the repository this binary was built from and the asset editor
+/// copies beside it.
 fn resolve_executable(facts: &PlatformFacts, configured: Option<String>, repository: &Path) -> Result<PathBuf, String> {
     let resources = if facts.resources_dir.is_empty() {
         node_join(&[&facts.exe_dir, "resources"])
@@ -152,14 +152,12 @@ fn resolve_executable(facts: &PlatformFacts, configured: Option<String>, reposit
         }
         return Err(format!("Bundled WH3AssetHost.exe was not found at '{bundled}'."));
     }
-    let app_root = if facts.app_path.is_empty() { repository.to_string_lossy().into_owned() } else { facts.app_path.clone() };
+    let app_root = repository.to_string_lossy().into_owned();
     let mut candidates = Vec::new();
     if let Some(configured) = configured.map(|path| path.trim().to_owned()).filter(|path| !path.is_empty()) {
         candidates.push(configured);
     }
-    if facts.app_path.is_empty() {
-        candidates.push(bundled);
-    }
+    candidates.push(bundled);
     candidates.push(node_join(&[&app_root, "tools", "WH3AssetHost", HOST_EXECUTABLE_NAME]));
     let builds = node_join(&[&app_root, "..", "assedFork", "Tools", "WH3AssetHost", "bin"]);
     for tail in [&["Debug"][..], &["Release"], &["Release", "net10.0-windows", "win-x64"], &["Release", "net10.0-windows", "win-x64", "publish"]] {

@@ -1,7 +1,7 @@
 //! The technology tree data on Rust (S3b-2): a model kept in backend state keyed by its signature, and the commands
 //! that build and query it. The builders live in `whmm-features` (`tech::*`); this module is the adapter: argument
 //! mapping, the vanilla readers from the F2 registry, the vanilla core disk cache, icon bookkeeping and
-//! cancellation. See `docs/NATIVE.md` ("S3b-2") for the contract.
+//! cancellation.
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 

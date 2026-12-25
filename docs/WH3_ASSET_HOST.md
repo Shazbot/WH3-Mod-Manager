@@ -7,7 +7,7 @@ This document describes the contract between WHMM and the host. It covers both s
 | Side                       | Where                                                                                                                                                                                                                              |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | WHMM client, pipe mode | `native/crates/whmm-backend/src/app/asset_host.rs` (orchestration), `asset_host_manager/` (lifecycle and operations), `asset_host_serve*.rs` and `asset_host_frame.rs` (transport). Adapters: `src/platform/tauriAssetHost.ts` and `whmm-tauri/src/asset_host.rs` |
-| WHMM client, one-shot mode | Rust `workshop_optimizer_*` and `workshop_visual_check_run` backend commands, called by `src/workshopModOptimizer/nativeOptimizer.ts`                                                                                                      |
+| WHMM client, one-shot mode | `native/crates/whmm-backend/src/workshop_optimizer/` (optimizer and visual check), `asset_host_run.rs` (process supervision) |
 | Host                       | `K:\projects\assedFork`, folder `Tools/WH3AssetHost/`: `Program.cs`, `AssetHostPipeServer.cs`, `AssetHostProtocol.cs`, `NamedPipeFrameProtocol.cs`, `HostMissingSkeletonDecision.cs`, `PaintedVariantExporter.cs`, `Optimize/*.cs` |
 | Bundled build              | `tools/WH3AssetHost/WH3AssetHost.exe` plus `host-build.txt` (commit, version, size, sha256)                                                                                                                                        |
 
@@ -28,12 +28,12 @@ Every mode writes a log under `%LOCALAPPDATA%\WH3AssetHost\Logs\WH3AssetHost-<da
 
 ## Finding and updating the executable
 
-The model preview and Unit Painter find the exe in Rust (`resolve_executable` in `app/asset_host.rs`); the workshop optimizer and visual check still use `resolveWh3AssetHostExecutablePath()` in `src/wh3AssetHostSetup.ts`. The renderer never supplies the path.
+The model preview and Unit Painter find the exe with `resolve_executable` (`app/asset_host.rs`); the workshop optimizer and visual check with `launch_resources::asset_host`, which takes the same locations. The renderer never supplies the path.
 
 - **Packaged builds** use only `<resources>/WH3AssetHost/WH3AssetHost.exe`. `yarn tauri:build` and `tauri:dev` stage it into `<exe folder>/resources` (`scripts/stage-tauri-onnx.cjs`).
 - **Development** uses the first of these that exists:
   1. `WH3_ASSET_HOST_PATH`
-  2. Tauri only: the staged `<exe folder>/resources/WH3AssetHost/WH3AssetHost.exe`
+  2. the staged `<exe folder>/resources/WH3AssetHost/WH3AssetHost.exe`
   3. `tools/WH3AssetHost/WH3AssetHost.exe`
   4. a sibling `../assedFork/Tools/WH3AssetHost/bin/{Debug,Release}/net10.0-windows[/win-x64[/publish]]/WH3AssetHost.exe`
 
@@ -48,7 +48,7 @@ To update the bundled host, run `scripts/update-wh3-asset-host.ps1 [-AssetEditor
 - WHMM spawns `serve --pipe wh3mm-asset-host-<pid>-<uuid> --parent-pid <WHMM pid>`. stdin and stdout are ignored. WHMM keeps the last 32 KiB of stderr and adds it to "process exited" errors.
 - The host creates `\\.\pipe\<name>` as a byte-mode server that accepts **one client** (`maxNumberOfServerInstances: 1`). It points its own stdout at null so nothing can corrupt a caller's capture.
 - WHMM retries the connection every 50 ms for up to 5 s (`connectTimeoutMs`, `connectRetryDelayMs`). If the host process errors or exits during that time, the start fails immediately.
-- **Which path runs.** The app always uses the Rust manager. The Rust session gives a child exit up to 800 ms to supply its stderr before reporting a pipe failure. On Linux start returns the S15 unsupported-platform message. See [NATIVE.md](NATIVE.md#s16-wh3assethost-ipc-and-unit-painter).
+- **Which path runs.** The session gives a child exit up to 800 ms to supply its stderr before reporting a pipe failure. On Linux start returns an unsupported-platform message.
 - The host exits when the client disconnects, after `shutdown`, or when the `--parent-pid` process exits.
 
 ### Framing
@@ -88,7 +88,7 @@ Response:
 
 The host runs **one serial read → dispatch → write loop**, and dispatch is synchronous. So `initialize`, exports and `shutdown` never overlap; a second request waits until the first one's response is written.
 
-WHMM serializes pack-dependent calls in one FIFO queue. The Rust manager admits calls in main-process ordinal order. The queue keeps `initialize(A)` and `export(A)` together so a mod-list change cannot slip `initialize(B)` in between. The missing-skeleton exchange below relies on the same queue.
+WHMM serializes pack-dependent calls in one FIFO queue. The Rust manager admits calls in the order of the ordinals the page asks for. The queue keeps `initialize(A)` and `export(A)` together so a mod-list change cannot slip `initialize(B)` in between. The missing-skeleton exchange below relies on the same queue.
 
 ### Session lifecycle
 
@@ -252,7 +252,7 @@ WHMM's reply carries the same `requestId`:
 
 1. The client calls `onDecisionRequest`.
 2. The Rust backend (`app/asset_host.rs`) sends `wh3AssetHostDecisionRequest` to the main window, which shows `Wh3AssetHostDecisionModal`.
-3. The renderer answers through IPC `respondWh3AssetHostDecision`.
+3. The renderer answers through `respondWh3AssetHostDecision`.
 4. If there is no window, no answer within 110 s, a malformed reply, or a host reset, WHMM sends `cancelExport`.
 
 The 110 s limit is deliberately shorter than the 120 s request timeout, so the export can still answer in time.
@@ -288,7 +288,7 @@ These modes never start the pipe server. Each run handles one job:
 | 2    | Invalid arguments or request                       |
 | 3    | Cancelled                                          |
 
-`runHost()` in `hostRunner.ts` maps a run to one outcome:
+A run maps to one outcome (`workshop_optimizer/host_lines.rs`):
 
 - **`canceled`**: exit code 3, a `status: "cancelled"` result or check line, or an abort from WHMM. An abort kills the process.
 - **On exit 0**, the first match wins:
@@ -341,7 +341,7 @@ The file is camelCase JSON; comments and trailing commas are allowed. Fields:
 
 The host writes `<output>.optimizing` and `<report>.optimizing` first, then moves them into place. On cancel it deletes the temp files. On failure it deletes the temp output but keeps the report next to the target.
 
-WHMM's saved advanced settings are normalized in `workshopModOptimizer/options.ts` and sent by both launch and background runs. The defaults reproduce `WORKSHOP_OPTIMIZER_HOST_OPTIONS` in `hostRunner.ts`:
+WHMM's saved advanced settings are normalized in `workshopModOptimizer/options.ts` and sent by both launch and background runs. The defaults reproduce `WORKSHOP_OPTIMIZER_HOST_OPTIONS` in `workshop_optimizer/host_lines.rs`:
 
 - `buildAtlases: false`. The fork's `ASSET_HOST_EXTRACTION_PLAN.md` keeps atlas building an experimental option in the Asset Editor only, citing its net memory cost.
 - `compressRigidModels` follows the user's rigid compression setting.
@@ -368,15 +368,15 @@ Texture atlas consolidation and cross-rigid merging are implemented in `Editors.
 
 ### How WHMM drives `optimize`
 
-The Rust workshop optimizer session, called by the TypeScript main adapter, does the following:
+The workshop optimizer session does the following:
 
 1. **Probe the host once per run** with `optimize --check-dds` and `--version`. If either fails, or the version line is missing `output=`/`scan=`, the run falls back to plain copies and shows a warning.
 2. **Batch probe** (`probeOnly` + `probeSources`) for every mod with visual assets and no cached answer. This finds which consumers are relevant, so the cache key can ignore unrelated mods.
-3. **One `optimize` per eligible mod, one host process at a time.** Results are cached under `whmm_optimized_mods`. The app does not automatically schedule background passes after settings changes or game exit; launch optimization creates cached results as needed. An explicitly invoked background job (`background.ts`) can still be joined by a launch that needs the same key, or preempted by one that needs a different key.
+3. **One `optimize` per eligible mod, one host process at a time.** Results are cached under `whmm_optimized_mods`. The app does not automatically schedule background passes after settings changes or game exit; launch optimization creates cached results as needed. An explicitly invoked background job (`workshop_optimizer/background/`) can still be joined by a launch that needs the same key, or preempted by one that needs a different key.
 
 Request files go in the optimizer cache's temp folder and are deleted after the run.
 
-Every one-shot run goes through Rust's `asset_host_run` implementation, which spawns the host without a console window, uses below-normal priority for background jobs, streams its JSON stdout lines, keeps the last 16 Ki characters of stderr and kills it on cancellation. The optimizer's line classification, progress, cache and visual-check behavior also run in Rust. The staging executor calls the optimizer in Rust. It joins or preempts background runs alongside the optimizer session. The optimizer still supplies the WVFC v4 path. If the addon is unavailable, launch uses Workshop paths and visual check returns `HOST_MISSING`.
+Every one-shot run goes through `asset_host_run`, which spawns the host without a console window (below-normal priority for background jobs), streams its JSON stdout lines, keeps the last 16 Ki characters of stderr and kills it on cancellation. Line classification, progress, cache and visual check are in `workshop_optimizer/`, and the launch staging executor joins or preempts background runs.
 
 ## Versioning
 
@@ -384,7 +384,7 @@ There are three version signals. Each has its own rule.
 
 1. **`protocolVersion`** (currently `1`) covers the pipe envelope and framing. Bump it on both sides only for incompatible envelope or framing changes. WHMM rejects a mismatched `hello` and mismatched responses; the host rejects mismatched requests.
 2. **Capabilities** (`hello`) are for adding pipe features. Add a capability string on the host. Add it to WHMM's `REQUIRED_CAPABILITIES` only once WHMM depends on it, because an older host then fails with `MissingCapabilities` rather than with an obscure export error. Prefer new optional fields with defaults over new commands.
-3. **`--version`** prints `<hostVersion> output=<n> scan=<n> check=<n>`, e.g. `0.6.0+20a0bc5ba446 output=3 scan=2 check=2`. `parseHostVersionLine()` reads it.
+3. **`--version`** prints `<hostVersion> output=<n> scan=<n> check=<n>`, e.g. `0.6.0+20a0bc5ba446 output=3 scan=2 check=2`. `workshop_optimizer/host_lines.rs` reads it.
    - `outputVersion` and `scanVersion` are part of the optimizer cache key, so bumping either one in `PackOptimizerVersions` invalidates cached optimized packs.
    - `check=` is optional for older hosts.
    - `WORKSHOP_OPTIMIZER_PROFILE_ID` (`wh3-visual-v1`) is WHMM's own key for its option set. Bump it when WHMM changes the options or what a result means.
@@ -396,10 +396,4 @@ Request files carry their own `schemaVersion` (1 for both `optimize` and `check`
 1. Change the host in the fork (`Tools/WH3AssetHost/`). For pipe mode, keep `AssetHostProtocol.cs` and the request fields in `asset_host_manager/` and `asset_host_serve.rs` in sync. For one-shot mode, keep `Optimize/OptimizeRequest.cs`/`CheckRequest.cs` and the Rust optimizer/visual-check implementation in sync.
 2. Decide which version signal changes (see above).
 3. Run `scripts/update-wh3-asset-host.ps1` and commit the exe together with `host-build.txt`.
-4. Run the targeted WHMM tests:
-   - pipe mode: the `asset_host` cargo tests of `whmm-backend` (frame, serve session and process, manager scenarios, painter goldens, app orchestration), `test/wh3AssetHostNativeIpc.node.test.ts`, `test/wh3AssetHostDecisionModal.dom.test.tsx`
-   - one-shot mode: Rust optimizer decision/request tests plus `test/workshopOptimizerNativeAdapter.node.test.ts`; the frozen TypeScript oracle stays under `test/helpers/legacyOptimizer/`.
-
-   Both clients take injectable `spawnProcess`/`connectPipe` (pipe) or `spawnProcess`/`runHost` (one-shot), so these tests do not need the real exe.
-
-5. Update this document.
+4. Run the targeted WHMM tests: the `asset_host` cargo tests of `whmm-backend` (frame, serve session and process, manager scenarios, painter goldens, app orchestration), its `workshop_optimizer` tests, `test/tauriAssetHost.node.test.ts` and `test/wh3AssetHostDecisionModal.dom.test.tsx`. These run without the real exe.

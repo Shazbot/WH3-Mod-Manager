@@ -47,12 +47,12 @@ yarn package
 
 This (`yarn package:tauri`) builds the package of the system it runs on (see [docs/NATIVE.md](docs/NATIVE.md)).
 
-For the Node-only pack CLI and MCP server, see [Headless pack tools](docs/HEADLESS.md).
+For the pack CLI and MCP server (`whmm-cli`), see [Headless pack tools](docs/HEADLESS.md).
 
 On Linux, build from an x86-64 desktop. Steam should be running when the manager uses Workshop features.
-The Linux build currently does not include an ARM64 Steamworks addon.
+The Linux build is x86-64 only.
 Source builds also need rustup, which installs the toolchain pinned in `native/rust-toolchain.toml`. For a checkout on a Windows drive, use native Windows Node, Yarn, and Cargo from PowerShell or Windows Terminal.
 
-I build with yarn 1.22.22 and node v20.18.1. You can try using `yarn install --frozen-lockfile --ignore-engines` if you end up with dependency errors.
+I build with yarn 1.22.22 and Node 24. You can try using `yarn install --frozen-lockfile --ignore-engines` if you end up with dependency errors.
 
 `yarn start` (`yarn tauri:dev`) hot-reloads the renderer and rebuilds and restarts the app after a Rust change.

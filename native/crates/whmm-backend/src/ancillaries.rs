@@ -1,7 +1,7 @@
 //! The Ancillaries tab data on Rust (S3d-1): a model kept in backend state keyed by its signature, and the commands that
 //! build and query it. The builders live in `whmm-features` (`ancillaries::*`); this module is the adapter: argument
 //! mapping, the vanilla readers from the F2 registry, the vanilla core disk cache, the finished model cache, the icon
-//! plan and cancellation. See `docs/NATIVE.md` ("S3d-1") for the contract.
+//! plan and cancellation.
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex, OnceLock};
 

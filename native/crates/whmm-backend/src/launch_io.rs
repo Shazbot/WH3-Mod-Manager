@@ -1,7 +1,6 @@
-//! Launch I/O (C7 part 1): the mod-list files, `steam_appid.txt` and the process checks. TypeScript keeps the launch
-//! order, building the mod-list text, the running-game poll, native patches, the outcome, toasts and `isClosedOnPlay`
-//! (`src/utility/gameLaunch.ts`, `src/utility/gameProcess.ts`); Rust writes the bytes and runs the same OS commands
-//! with the same arguments as the Node code did, parsing their output the same way.
+//! Launch I/O (C7 part 1): the mod-list files, `steam_appid.txt` and the process checks. The launch order, the outcome
+//! and toasts are in `app/launch.rs`; this module writes the bytes and runs the same OS commands with the same arguments
+//! as the former Node code did, parsing their output the same way.
 //!
 //! Part 2 starts the game: `launch_start_process` spawns one launch candidate detached with ignored stdio and applies
 //! the early-exit rule committed in `f704e097` (see `start_process`).

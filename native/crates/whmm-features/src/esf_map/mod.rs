@@ -1,5 +1,5 @@
 //! The campaign map's data load on Rust (S3e part 1): startpos and map asset discovery and selection ([`loader`]),
-//! the map payload ([`data`], [`geometry`]) and the DDS to PNG conversion ([`dds`]). See `docs/NATIVE.md` ("S3e part 1").
+//! the map payload ([`data`], [`geometry`]) and the DDS to PNG conversion ([`dds`]).
 pub mod data;
 pub mod decorate;
 pub mod cache;

@@ -1,7 +1,7 @@
 //! The Unit Viewer data on Rust (S3c): a model kept in backend state keyed by its signature, and the commands that
 //! build and query it. The builders live in `whmm-features` (`unit_viewer::*`); this module is the adapter: argument
 //! mapping, the vanilla readers from the F2 registry, the vanilla core disk cache, the stat icon plan and
-//! cancellation. See `docs/NATIVE.md` ("S3c") for the contract.
+//! cancellation.
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
