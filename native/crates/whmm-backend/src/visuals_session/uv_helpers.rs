@@ -255,7 +255,6 @@ pub struct UnitViewerHelperSessionOpenResult {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Opens (or replaces) a helper session. At most two are kept.
-#[specta::specta]
 pub async fn unit_viewer_helper_session_open(
     ctx: CommandContext,
     args: UnitViewerHelperSessionOpenArgs,
@@ -319,7 +318,6 @@ pub struct UnitViewerVmdCatalogResult {
 
 /// `getUnitViewerVariantMeshCatalog`: no `.variantmeshdefinition` completion (unlike the Visuals catalog), memoised per
 /// session by `normalize(assetPath).toLowerCase()`.
-#[specta::specta]
 pub async fn unit_viewer_vmd_catalog(
     ctx: CommandContext,
     args: UnitViewerVmdCatalogArgs,
@@ -404,7 +402,6 @@ fn bin_failure(error: &str) -> UnitViewerBinClipsResult {
 
 /// `getUnitViewerAnimationBinClips`. The checks run in the TypeScript's order: session, table name, the table (a bad
 /// profile on a missing table answers "not found"), then the profile.
-#[specta::specta]
 pub async fn unit_viewer_bin_clips(
     ctx: CommandContext,
     args: UnitViewerBinClipsArgs,
@@ -474,7 +471,6 @@ fn skeleton_failure(error: impl Into<String>) -> UnitViewerSkeletonAnimResult {
 }
 
 /// `getUnitViewerSkeletonAnim`: the animation's skeleton, with the single-sibling fallback inside a `\tech\` folder.
-#[specta::specta]
 pub async fn unit_viewer_skeleton_anim(
     ctx: CommandContext,
     args: UnitViewerSkeletonAnimArgs,
@@ -596,7 +592,6 @@ fn mask_bindings(session: &UvHelperSession, registry: &CacheRegistry, root_path:
 }
 
 /// `getUnitPainterFactionMaskBindings`.
-#[specta::specta]
 pub async fn unit_painter_faction_mask_bindings(
     ctx: CommandContext,
     args: UnitPainterFactionMaskBindingsArgs,

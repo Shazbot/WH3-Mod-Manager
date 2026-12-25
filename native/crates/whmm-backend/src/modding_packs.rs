@@ -258,7 +258,6 @@ pub struct ModdingFolderPacksResult {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `createModdingFolderPacks`: failures are `MODDING_PACKS` errors carrying the TypeScript message.
-#[specta::specta]
 pub async fn modding_folder_packs_create(
     ctx: CommandContext,
     args: ModdingFolderPacksArgs,

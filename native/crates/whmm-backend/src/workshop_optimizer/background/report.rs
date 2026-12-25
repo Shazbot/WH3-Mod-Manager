@@ -223,7 +223,6 @@ pub struct LaunchReportResult {
     pub report_json: String,
 }
 
-#[specta::specta]
 pub async fn workshop_optimizer_launch_report(
     ctx: crate::backend::CommandContext,
     args: LaunchReportArgs,

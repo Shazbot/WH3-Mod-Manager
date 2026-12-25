@@ -16,7 +16,6 @@ impl Drop for CancellationLink {
     }
 }
 
-#[specta::specta]
 pub async fn workshop_staging_stage(
     ctx: CommandContext,
     args: StageArgs,

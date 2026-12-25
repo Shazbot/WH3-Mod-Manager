@@ -483,7 +483,6 @@ fn ensure_pack_index_inner(
 
 /// Ensures a compatible WVPI v2 file for one captured game/data/manifest snapshot. Every filesystem operation runs on
 /// the backend CPU pool; an existing current TypeScript or Rust file is returned without rewriting it.
-#[specta::specta]
 pub async fn vanilla_pack_index_ensure(
     ctx: CommandContext,
     args: VanillaPackIndexEnsureArgs,
@@ -801,7 +800,6 @@ fn promote_feature_index(
 /// Opens (or reuses) the vanilla pack index at `path` (the zstd file the store writes) and keeps it open. Reuse
 /// requires the same file stamp and identity. `{ status: "miss" }` for any file `decodeVanillaPackIndex` rejects or
 /// whose identity is not current (`isVanillaPackIndexCurrent`), and for a file that does not exist.
-#[specta::specta]
 pub async fn vanilla_pack_index_open(
     ctx: CommandContext,
     args: VanillaPackIndexOpenArgs,
@@ -840,7 +838,6 @@ pub async fn vanilla_pack_index_open(
 }
 
 /// `findVanillaPackContaining` for each file.
-#[specta::specta]
 pub async fn vanilla_pack_index_find(ctx: CommandContext, args: VanillaPackIndexFindArgs) -> Result<VanillaPackIndexFound, CommandError> {
     on_pool(ctx, move |registry| {
         let index = index_reader(registry, &args.path)?;
@@ -853,7 +850,6 @@ pub async fn vanilla_pack_index_find(ctx: CommandContext, args: VanillaPackIndex
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `collectVanillaFilesUnderPrefix`.
-#[specta::specta]
 pub async fn vanilla_pack_index_files_under_prefix(
     ctx: CommandContext,
     args: VanillaPackIndexPrefixArgs,
@@ -896,7 +892,6 @@ fn tree_predicates(filter: &Option<PathFilter>) -> (impl Fn(&[u16]) -> bool, imp
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `collectVanillaPackTreeChildrenPageFromFlat`: one page of a folder's immediate children.
-#[specta::specta]
 pub async fn vanilla_pack_index_tree_children(
     ctx: CommandContext,
     args: VanillaPackIndexTreeArgs,
@@ -922,7 +917,6 @@ pub async fn vanilla_pack_index_tree_children(
 }
 
 /// `collectVanillaPackTreeChildren`: every immediate child of a folder, no paging.
-#[specta::specta]
 pub async fn vanilla_pack_index_tree_children_all(
     ctx: CommandContext,
     args: VanillaPackIndexTreeAllArgs,
@@ -937,7 +931,6 @@ pub async fn vanilla_pack_index_tree_children_all(
 }
 
 /// `searchVanillaPackFileTree`.
-#[specta::specta]
 pub async fn vanilla_pack_index_search(
     ctx: CommandContext,
     args: VanillaPackIndexSearchArgs,
@@ -957,7 +950,6 @@ pub async fn vanilla_pack_index_search(
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `findVanillaPacksUnderPrefix`: the distinct winning packs under a folder, in load order.
-#[specta::specta]
 pub async fn vanilla_pack_index_packs_under_prefix(
     ctx: CommandContext,
     args: VanillaPackIndexPrefixArgs,
@@ -971,7 +963,6 @@ pub async fn vanilla_pack_index_packs_under_prefix(
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `collectVanillaFilesMatching` with declarative matchers; walks every path.
-#[specta::specta]
 pub async fn vanilla_pack_index_files_matching(
     ctx: CommandContext,
     args: VanillaPackIndexMatchingArgs,
@@ -998,7 +989,6 @@ pub async fn vanilla_pack_index_files_matching(
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `selectVanillaPacksHoldingFiles`.
-#[specta::specta]
 pub async fn vanilla_pack_index_select_packs_holding_files(
     ctx: CommandContext,
     args: VanillaPackIndexSelectFilesArgs,
@@ -1012,7 +1002,6 @@ pub async fn vanilla_pack_index_select_packs_holding_files(
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `selectPackPathsToSearch`.
-#[specta::specta]
 pub async fn vanilla_pack_index_select_pack_paths_to_search(
     ctx: CommandContext,
     args: VanillaPackIndexSelectSearchArgs,
@@ -1028,7 +1017,6 @@ pub async fn vanilla_pack_index_select_pack_paths_to_search(
 }
 
 /// `selectVanillaPacksHoldingTables`.
-#[specta::specta]
 pub async fn vanilla_pack_index_select_packs_holding_tables(
     ctx: CommandContext,
     args: VanillaPackIndexSelectTablesArgs,
@@ -1152,7 +1140,6 @@ fn pack_info(record: &whmm_core::vanilla_pack_files_cache::RecordMeta) -> Vanill
 #[cfg(any(test, feature = "test-harness"))]
 /// Opens (or reuses) the vanilla pack files cache at `path` (the zstd file the store writes), reading the record
 /// directory once. `{ status: "miss" }` for any file `indexVanillaPackFilesCache` rejects, and a missing file.
-#[specta::specta]
 pub async fn vanilla_pack_files_cache_open(
     ctx: CommandContext,
     args: VanillaPackFilesCachePathArgs,
@@ -1187,7 +1174,6 @@ pub async fn vanilla_pack_files_cache_open(
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `inspectVanillaPackFilesCache`: the directory without decoding any record.
-#[specta::specta]
 pub async fn vanilla_pack_files_cache_inspect(
     ctx: CommandContext,
     args: VanillaPackFilesCachePathArgs,
@@ -1202,7 +1188,6 @@ pub async fn vanilla_pack_files_cache_inspect(
 #[cfg(any(test, feature = "test-harness"))]
 /// `decodeVanillaPackFilesCacheRecord` for one pack. `CACHE_MISS` when the pack is not in the cache, `CACHE_INVALID`
 /// when its record is malformed.
-#[specta::specta]
 pub async fn vanilla_pack_files_cache_pack(
     ctx: CommandContext,
     args: VanillaPackFilesCachePackArgs,
@@ -1246,7 +1231,6 @@ pub async fn vanilla_pack_files_cache_pack(
 #[cfg(any(test, feature = "test-harness"))]
 /// `decodeVanillaPackFilesCache` as a verdict: decodes every record (nothing is returned) and reports whether the
 /// whole cache is valid, with its totals.
-#[specta::specta]
 pub async fn vanilla_pack_files_cache_validate(
     ctx: CommandContext,
     args: VanillaPackFilesCachePathArgs,

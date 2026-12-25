@@ -85,7 +85,6 @@ pub struct NativePatchesDecodeEntryResult {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `readNativePatchPackEntry` on one entry: `{ok, length, sha256}` or `{ok: false, error}`.
-#[specta::specta]
 pub async fn native_patches_decode_entry(ctx: CommandContext, args: NativePatchesDecodeEntryArgs) -> Result<NativePatchesDecodeEntryResult, CommandError> {
     ctx.backend()
         .spawn_cpu(move || {
@@ -453,7 +452,6 @@ fn inspect_plan(args: NativePatchesInspectPlanArgs) -> NativePatchesInspectPlanR
 
 #[cfg(any(test, feature = "test-harness"))]
 /// The whole planner on a described set of packs (`buildNativePatchLaunchPlan`), reporting the plan as sizes and hashes.
-#[specta::specta]
 pub async fn native_patches_inspect_plan(ctx: CommandContext, args: NativePatchesInspectPlanArgs) -> Result<NativePatchesInspectPlanResult, CommandError> {
     ctx.backend().spawn_cpu(move || inspect_plan(args)).await
 }

@@ -1270,7 +1270,6 @@ pub(crate) async fn analyze_paths_with_callback(
     })
 }
 
-#[specta::specta]
 pub async fn pack_compression_analyze(
     ctx: CommandContext,
     args: AnalysisArgs,

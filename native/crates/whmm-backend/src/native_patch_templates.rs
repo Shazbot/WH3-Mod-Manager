@@ -89,7 +89,6 @@ fn list_templates(pack_path: &str, game: PackGame) -> Result<Value, String> {
     Ok(json!({ "success": true, "templates": templates, "errors": errors }))
 }
 
-#[specta::specta]
 pub async fn native_patches_list_flow_templates(ctx: CommandContext, args: NativePatchTemplatesArgs) -> Result<NativePatchTemplatesResult, CommandError> {
     let game = PackGame::from_id(&args.game).ok_or_else(|| CommandError::invalid_args(format!("Unknown pack game: {}", args.game)))?;
     ctx.backend().spawn_cpu(move || {

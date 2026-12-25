@@ -95,7 +95,6 @@ pub struct ReportLoadArgs {
 
 /// Return the validated JSON text so the desktop adapter can parse it without
 /// losing extra data, duplicate-key behavior or UTF-16 surrogate escapes.
-#[specta::specta]
 pub async fn workshop_optimizer_run_report_load(
     ctx: CommandContext,
     args: ReportLoadArgs,

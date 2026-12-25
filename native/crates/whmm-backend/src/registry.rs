@@ -7,10 +7,6 @@ use std::sync::Arc;
 
 use serde::de::DeserializeOwned;
 use serde::Serialize;
-#[cfg(any(test, feature = "test-harness"))]
-use specta::datatype::DataType;
-#[cfg(any(test, feature = "test-harness"))]
-use specta::{Type, Types};
 
 #[cfg(any(test, feature = "test-harness"))]
 use crate::backend::CommandContext;
@@ -43,19 +39,10 @@ pub(crate) fn args_from_json<A: DeserializeOwned>(json: &str) -> Result<A, Comma
 }
 
 #[cfg(any(test, feature = "test-harness"))]
-/// Type description of one command: its wire name and the arg / result datatypes (before serde mapping).
-pub struct CommandSignature {
-    pub name: &'static str,
-    pub args: DataType,
-    pub result: DataType,
-}
-
-#[cfg(any(test, feature = "test-harness"))]
 /// One registered command. Build with `collect_commands!`.
 pub struct Command {
     pub name: &'static str,
     pub(crate) invoke: Invoke,
-    pub(crate) describe: fn(&mut Types) -> (DataType, DataType),
 }
 
 #[cfg(any(test, feature = "test-harness"))]
@@ -65,8 +52,8 @@ impl Command {
     pub fn new<F, A, R, Fut>(name: &'static str, f: F) -> Self
     where
         F: Fn(CommandContext, A) -> Fut + Send + Sync + Copy + 'static,
-        A: DeserializeOwned + Type + Send + 'static,
-        R: Serialize + Type + 'static,
+        A: DeserializeOwned + Send + 'static,
+        R: Serialize + 'static,
         Fut: Future<Output = Result<R, CommandError>> + Send + 'static,
     {
         Command {
@@ -78,7 +65,6 @@ impl Command {
                     json_text(&result)
                 })
             })),
-            describe: |types| (types.define::<A>(), types.define::<R>()),
         }
     }
 
@@ -87,8 +73,8 @@ impl Command {
     pub fn new_buffers<F, A, R, Fut>(name: &'static str, f: F) -> Self
     where
         F: Fn(CommandContext, A, Vec<Vec<u8>>) -> Fut + Send + Sync + Copy + 'static,
-        A: DeserializeOwned + Type + Send + 'static,
-        R: Serialize + Type + 'static,
+        A: DeserializeOwned + Send + 'static,
+        R: Serialize + 'static,
         Fut: Future<Output = Result<(R, Vec<Vec<u8>>), CommandError>> + Send + 'static,
     {
         Command {
@@ -100,18 +86,12 @@ impl Command {
                     Ok((json_text(&result)?, returned))
                 })
             })),
-            describe: |types| (types.define::<A>(), types.define::<R>()),
         }
     }
 
     /// `true` for a command registered with `new_buffers`.
     pub fn takes_buffers(&self) -> bool {
         matches!(self.invoke, Invoke::Buffers(_))
-    }
-
-    pub fn signature(&self, types: &mut Types) -> CommandSignature {
-        let (args, result) = (self.describe)(types);
-        CommandSignature { name: self.name, args, result }
     }
 }
 
@@ -126,7 +106,7 @@ macro_rules! collect_buffer_commands {
 }
 
 #[cfg(any(test, feature = "test-harness"))]
-/// Builds the command table from `#[specta::specta] async fn` items in scope, like tauri-specta's `collect_commands!`.
+/// Builds the command table from the `async fn` items in scope.
 /// The wire name is the function name (`snake_case`).
 #[macro_export]
 macro_rules! collect_commands {

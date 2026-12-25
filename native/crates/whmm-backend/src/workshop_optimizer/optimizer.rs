@@ -714,7 +714,6 @@ async fn ensure_host(
     Ok(available)
 }
 
-#[specta::specta]
 pub async fn workshop_optimizer_open(
     ctx: CommandContext,
     args: WorkshopOptimizerOpenArgs,
@@ -2182,7 +2181,6 @@ async fn produce_with_runner(
     })
 }
 
-#[specta::specta]
 pub async fn workshop_optimizer_close(
     ctx: CommandContext,
     args: WorkshopOptimizerHandleArgs,
@@ -2248,7 +2246,6 @@ fn cache_for(
     ))
 }
 
-#[specta::specta]
 pub async fn workshop_optimizer_cache_info(
     _ctx: CommandContext,
     args: WorkshopOptimizerCacheArgs,
@@ -2261,7 +2258,6 @@ pub async fn workshop_optimizer_cache_info(
     })
 }
 
-#[specta::specta]
 pub async fn workshop_optimizer_cache_clear(
     _ctx: CommandContext,
     args: WorkshopOptimizerCacheArgs,
@@ -2272,7 +2268,6 @@ pub async fn workshop_optimizer_cache_clear(
     Ok(true)
 }
 
-#[specta::specta]
 pub async fn workshop_optimizer_cache_unpin_all(
     _ctx: CommandContext,
     args: WorkshopOptimizerCacheArgs,
@@ -2287,7 +2282,6 @@ pub struct WorkshopOptimizerEvictResult {
     pub removed_keys: Vec<String>,
 }
 
-#[specta::specta]
 pub async fn workshop_optimizer_cache_evict(
     _ctx: CommandContext,
     args: WorkshopOptimizerCacheArgs,
@@ -2303,7 +2297,6 @@ pub struct WorkshopOptimizerLegacyArgs {
     pub user_data_units: Vec<u16>,
 }
 
-#[specta::specta]
 pub async fn workshop_optimizer_cache_remove_legacy(
     _ctx: CommandContext,
     args: WorkshopOptimizerLegacyArgs,

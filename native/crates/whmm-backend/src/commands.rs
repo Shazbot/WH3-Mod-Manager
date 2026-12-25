@@ -1,5 +1,5 @@
-//! Backend commands. Each is a `#[specta::specta] async fn(CommandContext, Args) -> Result<Res, CommandError>`, the
-//! shape tauri-specta registers directly. Add new ones to `all_commands` and regenerate the bindings.
+//! The by-name table of the command functions, for the tests (`test-harness` feature). A command function is
+//! `async fn(CommandContext, Args) -> Result<Res, CommandError>`; add new ones to `all_commands`.
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -25,7 +25,6 @@ pub struct NativeStatus {
 }
 
 /// Addon version, platform and the registered command names.
-#[specta::specta]
 pub async fn native_status(
     ctx: CommandContext,
     _args: NativeStatusArgs,
@@ -54,7 +53,6 @@ pub struct DevTickerResult {
 }
 
 /// Emits `dev_tick` every `intervalMs`, `count` times. Exists to prove events and cancellation.
-#[specta::specta]
 pub async fn dev_ticker(
     ctx: CommandContext,
     args: DevTickerArgs,
@@ -76,7 +74,6 @@ pub async fn dev_ticker(
 
 /// Test hook: panics inside the command.
 #[cfg(test)]
-#[specta::specta]
 pub async fn panic_for_test(
     _ctx: CommandContext,
     _args: NativeStatusArgs,

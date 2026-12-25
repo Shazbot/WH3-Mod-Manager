@@ -375,7 +375,6 @@ async fn wait_with_options(
 #[cfg(any(test, feature = "test-harness"))]
 /// Waits for the campaign load time in the script logs, polling until a result, the game exiting or the timeout.
 /// Cancellable with the request id.
-#[specta::specta]
 pub async fn campaign_load_wait(
     ctx: CommandContext,
     args: CampaignLoadWaitArgs,

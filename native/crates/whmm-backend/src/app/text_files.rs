@@ -83,7 +83,6 @@ impl crate::app::AppApi<'_> {
     }
 }
 
-#[specta::specta]
 pub async fn app_write_text_files(
     ctx: CommandContext,
     args: WriteTextFilesArgs,

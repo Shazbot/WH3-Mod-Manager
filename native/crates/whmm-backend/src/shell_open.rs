@@ -464,7 +464,6 @@ use unix::SystemPlatform;
 
 /// `shell_open`. Opens run on a blocking thread (Windows: COM initialised on it); nothing is awaited that the user
 /// has to finish. A refusal or failure is the result `{ ok: false, error }`, never a rejection.
-#[specta::specta]
 pub async fn shell_open(_ctx: CommandContext, args: ShellOpenArgs) -> Result<ShellOpenResult, CommandError> {
     #[cfg(any(windows, unix))]
     {

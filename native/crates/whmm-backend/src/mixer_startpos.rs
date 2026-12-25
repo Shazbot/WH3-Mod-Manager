@@ -641,7 +641,6 @@ pub(crate) async fn trim_observed(
 
 #[cfg(any(test, feature = "test-harness"))]
 /// The Mixer startpos trim: see the module text.
-#[specta::specta]
 pub async fn mixer_startpos_trim(
     ctx: CommandContext,
     args: MixerStartposTrimArgs,

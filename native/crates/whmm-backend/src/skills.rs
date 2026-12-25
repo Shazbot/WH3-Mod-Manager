@@ -219,7 +219,6 @@ fn signature_of(args: &SkillsBuildArgs, db: &PackIdentity, mods: &[Option<PackId
 
 /// Builds the skills model (vanilla core from the disk cache or the vanilla packs, then the mods in order) and keeps
 /// it as the current one. A build for the signature that is already current is answered from memory.
-#[specta::specta]
 pub async fn skills_build(ctx: CommandContext, args: SkillsBuildArgs) -> Result<SkillsBuildResult, CommandError> {
     let game = PackGame::from_id(&args.game)
         .ok_or_else(|| CommandError::invalid_args(format!("Unknown game {}", args.game)))?;
@@ -410,7 +409,6 @@ pub struct SkillsTreeArgs {
 /// One tree's `SkillsData` (the JSON is the renderer's object, main forwards it as text). A subtype without a set at
 /// the index is `INVALID_ARGS`. Icons found for the first time (tooltips, tagged images) queue up for
 /// `skills_query` kind `pendingIcons`.
-#[specta::specta]
 pub async fn skills_tree(ctx: CommandContext, args: SkillsTreeArgs) -> Result<SkillsTree, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let backend = ctx.backend().clone();
@@ -446,7 +444,6 @@ pub struct SkillsEditorDataArgs {
 }
 
 /// `getSkillsEditorData`.
-#[specta::specta]
 pub async fn skills_editor_data(ctx: CommandContext, args: SkillsEditorDataArgs) -> Result<SkillsEditorData, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let backend = ctx.backend().clone();
@@ -473,7 +470,6 @@ pub struct AncillaryAbilityTooltipsArgs {
 }
 
 /// `getAncillaryAbilityTooltips`: `{ byEffect, icons }` for the abilities an ancillary's effects grant.
-#[specta::specta]
 pub async fn ancillary_ability_tooltips(
     ctx: CommandContext,
     args: AncillaryAbilityTooltipsArgs,
@@ -536,7 +532,6 @@ pub struct SkillsQueryResult {
 
 /// The small reads of the save paths and the icon queue. A `subtypeSets` or `setInfo` answer for an unknown subtype
 /// has the field missing (`setKey`) or empty (`sets`).
-#[specta::specta]
 pub async fn skills_query(ctx: CommandContext, args: SkillsQueryArgs) -> Result<SkillsQueryResult, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let core = model.core.read().expect("core lock");
@@ -590,7 +585,6 @@ pub struct SkillsStageSetResult {
 
 /// `createNewSkillTree`: adds an empty set to the subtype (the set row is copied from the subtype's first set). It
 /// lives in the model until the next build.
-#[specta::specta]
 pub async fn skills_stage_set(ctx: CommandContext, args: SkillsStageSetArgs) -> Result<SkillsStageSetResult, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let set_key = args.set_key.unwrap_or_else(|| {

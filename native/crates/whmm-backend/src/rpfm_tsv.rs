@@ -489,7 +489,6 @@ pub struct RpfmTsvMetadataResult {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `getRpfmTsvMetadata`: an unusable metadata line is an `RPFM_TSV` error carrying the TypeScript message.
-#[specta::specta]
 pub async fn rpfm_tsv_metadata(_ctx: CommandContext, args: RpfmTsvMetadataArgs) -> Result<RpfmTsvMetadataResult, CommandError> {
     let metadata = get_rpfm_tsv_metadata(&args.line, &args.fallback_packed_file_name)
         .map_err(|message| CommandError::new("RPFM_TSV", message))?;
@@ -531,7 +530,6 @@ pub struct RpfmTsvConvertResult {
 }
 
 /// `convertRpfmTsvToPackedFile`; errors are `RPFM_TSV` with the TypeScript messages (or the D-TSV ones).
-#[specta::specta]
 pub async fn rpfm_tsv_convert(ctx: CommandContext, args: RpfmTsvConvertArgs) -> Result<RpfmTsvConvertResult, CommandError> {
     ctx.backend()
         .spawn_heavy(move || {

@@ -383,7 +383,6 @@ pub struct SteamWorkerRunArgs {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Runs one Steam sidecar until it exits; needs a request id (events and cancellation are scoped to it).
-#[specta::specta]
 pub async fn steam_worker_run(
     ctx: CommandContext,
     args: SteamWorkerRunArgs,
@@ -578,7 +577,6 @@ pub struct SteamDownloadWaitStartResult {}
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Polls the waited-for Workshop IDs until cancelled; needs a request id, which `steam_download_wait_add` names.
-#[specta::specta]
 pub async fn steam_download_wait_start(
     ctx: CommandContext,
     args: SteamDownloadWaitStartArgs,
@@ -638,7 +636,6 @@ pub struct SteamDownloadWaitAddResult {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Adds Workshop IDs to a wait set (created if its start command has not registered yet).
-#[specta::specta]
 pub async fn steam_download_wait_add(
     ctx: CommandContext,
     args: SteamDownloadWaitAddArgs,

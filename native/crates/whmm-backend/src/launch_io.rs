@@ -91,7 +91,6 @@ pub(crate) fn write_mod_list(game_path: &Path, units: &[u16], game: &str) -> Res
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Writes the mod-list file the launch tells the game to read. Rejects with the OS error code when even the fallback fails.
-#[specta::specta]
 pub async fn launch_write_mod_list(ctx: CommandContext, args: WriteModListArgs) -> Result<WriteModListResult, CommandError> {
     ctx.backend()
         .spawn_cpu(move || {
@@ -411,7 +410,6 @@ pub struct ParsedProcessOutput {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// The pure parsers on given output, without running anything. Exists for the parity test against the Node parsers.
-#[specta::specta]
 pub async fn launch_parse_process_output(
     _ctx: CommandContext,
     args: ParseProcessOutputArgs,

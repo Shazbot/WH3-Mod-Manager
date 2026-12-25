@@ -161,7 +161,6 @@ fn byte_count(value: Option<f64>, default: usize) -> usize {
 #[cfg(any(test, feature = "test-harness"))]
 /// Runs a global search over resolved targets. Events: `global_search_progress`, `global_search_results`. A cancelled
 /// run returns `canceled: true` with the results so far, like the TypeScript; it is not a `CANCELLED` error.
-#[specta::specta]
 pub async fn global_search(ctx: CommandContext, args: GlobalSearchArgs) -> Result<SearchResponse, CommandError> {
     run_global_search(ctx, args, None).await
 }

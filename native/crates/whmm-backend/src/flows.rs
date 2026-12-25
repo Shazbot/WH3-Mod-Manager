@@ -192,7 +192,6 @@ pub struct FlowsExecuteGraphResult {
 
 /// Runs the graphs of the request on the Rust flow engine. Rejects with `UNSUPPORTED_NODE_TYPES` (the message lists the
 /// types) when a node type is not covered, `CANCELLED` when the request id was cancelled between two nodes.
-#[specta::specta]
 pub async fn flows_execute_graph(ctx: CommandContext, args: FlowsExecuteGraphArgs) -> Result<FlowsExecuteGraphResult, CommandError> {
     let request = ctx
         .backend()
@@ -235,7 +234,6 @@ fn unsupported_node_types(types: &[String]) -> CommandError {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// The node types `flows_execute_graph` runs.
-#[specta::specta]
 pub async fn flows_covered_node_types(_ctx: CommandContext, _args: FlowsCoveredNodeTypesArgs) -> Result<FlowsCoveredNodeTypes, CommandError> {
     Ok(FlowsCoveredNodeTypes { node_types: COVERED_NODE_TYPES.iter().map(|name| (*name).to_string()).collect() })
 }
@@ -264,7 +262,6 @@ pub struct FlowsOnnxProbeResult {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Runs a tiny model on the ONNX Runtime the adapter points at (S7-5): the coexistence and packaging probe of the ONNX node.
-#[specta::specta]
 pub async fn flows_onnx_probe(_ctx: CommandContext, args: FlowsOnnxProbeArgs) -> Result<FlowsOnnxProbeResult, CommandError> {
     let shape: Vec<i64> = args.shape.iter().map(|dimension| *dimension as i64).collect();
     let input: Vec<f32> = args.input.iter().map(|value| *value as f32).collect();
@@ -302,7 +299,6 @@ pub struct FlowsInspectOnnxPackArgs {
 pub struct FlowsInspectOnnxPackResult(#[specta(type = Unknown)] pub serde_json::Value);
 
 /// Reads ONNX metadata and derives the flow editor's binding options without executing the model.
-#[specta::specta]
 pub async fn flows_inspect_onnx_pack(ctx: CommandContext, args: FlowsInspectOnnxPackArgs) -> Result<FlowsInspectOnnxPackResult, CommandError> {
     use whmm_flows::nodes::onnx_flow::{BundlePaths, Schema};
     use whmm_flows::nodes::onnx_inspect::{inspect_pack, InspectMode};
@@ -417,7 +413,6 @@ impl crate::events::BackendEvent for FlowsLaunchProgress {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Runs the flow section of a launch, with the version 17 cache when supplied.
-#[specta::specta]
 pub async fn flows_run_launch(ctx: CommandContext, args: FlowsRunLaunchArgs) -> Result<FlowsRunLaunchResult, CommandError> {
     let progress_ctx = ctx.clone();
     run_launch_flows(

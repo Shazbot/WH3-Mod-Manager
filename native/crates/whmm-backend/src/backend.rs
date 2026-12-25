@@ -809,10 +809,3 @@ impl Future for CatchBufferPanic {
         }
     }
 }
-
-/// The context argument is injected by the router, so it is not part of a command's public signature.
-impl specta::function::FunctionArg for CommandContext {
-    fn to_datatype(_types: &mut specta::Types) -> Option<specta::datatype::DataType> {
-        None
-    }
-}

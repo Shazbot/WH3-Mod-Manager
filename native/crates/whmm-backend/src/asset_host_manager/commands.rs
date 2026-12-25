@@ -41,7 +41,6 @@ impl AssetHostManagerResult {
 }
 
 /// `stopWh3AssetHost`. Main-only.
-#[specta::specta]
 pub async fn asset_host_manager_stop(
     ctx: CommandContext,
     args: AssetHostOrdinalArgs,
@@ -55,7 +54,6 @@ pub async fn asset_host_manager_stop(
 }
 
 /// `stopHostForAppExit`. Main-only; idempotent.
-#[specta::specta]
 pub async fn asset_host_manager_app_exit(
     ctx: CommandContext,
     args: AssetHostOrdinalArgs,
@@ -79,7 +77,6 @@ pub struct AssetHostDecisionRespondArgs {
 }
 
 /// `respondWh3AssetHostDecision`. Main-only; no ordinal.
-#[specta::specta]
 pub async fn asset_host_decision_respond(
     ctx: CommandContext,
     args: AssetHostDecisionRespondArgs,
@@ -102,7 +99,6 @@ pub struct AssetHostPreviewReleaseArgs {
 }
 
 /// `releaseVisualsModelPreview`: always `{success:true}`. Main-only, ordinal-gated.
-#[specta::specta]
 pub async fn asset_host_preview_release(
     ctx: CommandContext,
     args: AssetHostPreviewReleaseArgs,
@@ -136,7 +132,6 @@ pub struct AssetHostPreviewTimingReportResult {
 }
 
 /// `reportVisualsModelPreviewTiming`. Main-only, ordinal-gated.
-#[specta::specta]
 pub async fn asset_host_preview_timing_report(
     ctx: CommandContext,
     args: AssetHostPreviewTimingReportArgs,
@@ -151,7 +146,6 @@ pub async fn asset_host_preview_timing_report(
 }
 
 /// `openUnitPainterProject`: dialog selection is in the adapter; decoded tile payloads are returned as attachments.
-#[specta::specta]
 pub async fn asset_host_painter_open(
     ctx: CommandContext,
     args: AssetHostPainterOpenArgs,
@@ -166,7 +160,6 @@ pub async fn asset_host_painter_open(
 
 /// Resolves or cancels an `asset_host_painter_save_path_request`. It is deliberately not ordinal-gated so the
 /// adapter can answer while the export owns the queue slot.
-#[specta::specta]
 pub async fn asset_host_painter_save_path_respond(
     ctx: CommandContext,
     args: AssetHostPainterSavePathRespondArgs,

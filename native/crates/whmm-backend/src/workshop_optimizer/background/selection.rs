@@ -149,7 +149,6 @@ pub fn select(args: SelectionArgs) -> Result<SelectionResult, CommandError> {
         folder_reasons: reasons,
     })
 }
-#[specta::specta]
 pub async fn workshop_optimizer_select_custom_folders(
     _ctx: CommandContext,
     args: SelectionArgs,

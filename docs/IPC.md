@@ -16,7 +16,7 @@ logic is Rust (`native/crates/whmm-backend`), and `native/crates/whmm-tauri` is 
 | Webview commands | `native/crates/whmm-tauri/src/commands.rs`, `dialogs.rs`, `asset_host.rs`, `update.rs`, `lib.rs` |
 | Permissions | `native/crates/whmm-tauri/build.rs` (`WEBVIEW_COMMANDS`), `capabilities/*.json` |
 | Backend events | `native/crates/whmm-backend/src/events.rs`, `native/crates/whmm-tauri/src/sink.rs` |
-| Payload types of backend commands (generated) | `src/backend/bindings.ts` |
+| Backend types the renderer imports (generated; listed in `whmm-backend/src/bindings.rs`) | `src/backend/bindings.ts` |
 
 ## Windows
 
@@ -78,6 +78,15 @@ register them once, at module scope in a `renderer*.ts`.
    `WINDOW_CHANNEL_MEMBERS` and call `emit_window` in Rust.
 
 Validate arguments in Rust: the webview is not trusted. Commands that must stay main-only are simply not registered.
+
+## Calling the backend by name (tests only)
+
+The shell calls typed methods (`Backend::app()`). Many backend functions have the shape
+`async fn(CommandContext, Args) -> Result<Res, CommandError>`, and tests can also call these by name with JSON:
+`Backend::call` and `call_with_buffers`, over the table in `commands.rs` and each module's `commands()`. The table, the
+calls and the functions only they reach are built with `cfg(any(test, feature = "test-harness"))`. The feature is
+enabled through dev-dependencies only (`whmm-backend` on itself for `tests/`, `whmm-automation` for its client test);
+no build or packaging step turns it on. A function the app needs must not be behind it: a normal build then fails.
 
 ## Where each feature lives
 

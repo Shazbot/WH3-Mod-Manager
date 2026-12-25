@@ -113,13 +113,6 @@ async fn spawn_cpu_runs_and_catches_panics() {
 }
 
 #[test]
-fn specta_signature_hides_context() {
-    let f = specta::function::fn_datatype!(crate::commands::native_status)(&mut specta::Types::default());
-    assert_eq!(f.name(), "native_status");
-    assert_eq!(f.args().len(), 1);
-}
-
-#[test]
 fn log_bridge_forwards_records() {
     struct Sink(Mutex<Vec<(String, String, String)>>);
     impl crate::LogSink for Sink {

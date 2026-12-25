@@ -287,7 +287,6 @@ pub struct PackImportPlanArgs {
 }
 
 /// `planPackImport`. Read errors of a folder are plan errors, not command errors.
-#[specta::specta]
 pub async fn pack_import_plan(ctx: CommandContext, args: PackImportPlanArgs) -> Result<PackImportPlan, CommandError> {
     ctx.backend()
         .spawn_cpu(move || plan_pack_import(&args.sources, &args.target_folder, &args.existing_pack_file_paths))

@@ -630,7 +630,6 @@ fn run_step(args: &NativePatchesProtocolRunArgs) -> Result<Json, CommandError> {
 }
 
 /// Runs one step of the helper protocol (see the module comment). Blocks on a worker thread: the launch steps wait.
-#[specta::specta]
 pub async fn native_patches_protocol_run(ctx: CommandContext, args: NativePatchesProtocolRunArgs) -> Result<NativePatchesProtocolRunResult, CommandError> {
     let result = ctx.backend().spawn_cpu(move || run_step(&args)).await??;
     Ok(NativePatchesProtocolRunResult { engine: "rust".into(), result_json: result.to_json_string() })

@@ -148,7 +148,6 @@ pub struct WriteTextArgs {
     pub path_units: Vec<u16>,
     pub contents: String,
 }
-#[specta::specta]
 pub async fn workshop_staging_write_text(
     ctx: CommandContext,
     args: WriteTextArgs,
@@ -287,7 +286,6 @@ fn copy_atomic(ctx: &CommandContext, args: CopyArgs) -> Result<CopyResult, Comma
     })
 }
 #[cfg(test)]
-#[specta::specta]
 pub async fn workshop_staging_copy(
     ctx: CommandContext,
     args: CopyArgs,
@@ -324,7 +322,6 @@ fn link_temp_path(dest: &Path, attempt: u64) -> PathBuf {
     dest.parent().unwrap_or_else(|| Path::new(".")).join(name)
 }
 #[cfg(test)]
-#[specta::specta]
 pub async fn workshop_staging_place_cached(
     ctx: CommandContext,
     args: PairArgs,
@@ -406,7 +403,6 @@ pub(crate) async fn workshop_staging_place_cached_with_progress(
         .await?
 }
 
-#[specta::specta]
 pub async fn workshop_staging_cleanup_root(
     ctx: CommandContext,
     args: PathArgs,
@@ -529,7 +525,6 @@ fn folder_file_size(root: &Path) -> Result<u64, CommandError> {
     }
     Ok(total)
 }
-#[specta::specta]
 pub async fn workshop_staging_folder_info(
     ctx: CommandContext,
     args: PathArgs,
@@ -613,7 +608,6 @@ pub struct SymlinkArgs {
     pub source_path_units: Vec<u16>,
     pub destination_path_units: Vec<u16>,
 }
-#[specta::specta]
 pub async fn workshop_staging_create_symlink(
     ctx: CommandContext,
     args: SymlinkArgs,

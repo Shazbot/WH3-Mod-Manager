@@ -235,7 +235,6 @@ pub(crate) fn prepare_flow_schema_data(
 }
 
 /// Full, ordered schema versions and the reference payloads used by the renderer and Deep Clone.
-#[specta::specta]
 pub async fn schema_db_versions(
     ctx: CommandContext,
     args: SchemaDbVersionsArgs,
@@ -378,7 +377,6 @@ fn save_store(path: &Path, store: &Json) -> Result<(), CommandError> {
 }
 
 /// Read or rebuild the zstd cache of vanilla DB preamble versions for one game.
-#[specta::specta]
 pub async fn default_table_versions(
     ctx: CommandContext,
     args: DefaultTableVersionsArgs,
@@ -481,7 +479,6 @@ pub(crate) fn select_table_schemas(schema: &ViewSchema, defaults: Option<&Json>,
 }
 
 /// The schema version each of `tables` is written with (no other table's versions are built).
-#[specta::specta]
 pub async fn table_schemas(ctx: CommandContext, args: TableSchemasArgs) -> Result<TableSchemasResult, CommandError> {
     ctx.backend()
         .spawn_cpu(move || {

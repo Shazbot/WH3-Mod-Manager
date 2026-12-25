@@ -193,7 +193,6 @@ fn ui_files(pack: &SortedPack) -> Vec<String> {
 
 /// Builds the technology model (vanilla core from the disk cache or the vanilla packs, then the mods in order) and
 /// keeps it as the current one. A build for the signature that is already current is answered from memory.
-#[specta::specta]
 pub async fn tech_build(ctx: CommandContext, args: TechBuildArgs) -> Result<TechBuildResult, CommandError> {
     let game = PackGame::from_id(&args.game)
         .ok_or_else(|| CommandError::invalid_args(format!("Unknown game {}", args.game)))?;
@@ -357,7 +356,6 @@ pub struct TechSignatureArgs {
 }
 
 /// `getTechnologyNodeSets`: the node sets sorted by name.
-#[specta::specta]
 pub async fn tech_node_sets(ctx: CommandContext, args: TechSignatureArgs) -> Result<Vec<SetRow>, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let backend = ctx.backend().clone();
@@ -379,7 +377,6 @@ pub struct TechTreeArgs {
 }
 
 /// `getTechnologyTree` of one set, without the catalogs; `null` for a set that does not exist.
-#[specta::specta]
 pub async fn tech_tree(ctx: CommandContext, args: TechTreeArgs) -> Result<Option<TechTree>, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let backend = ctx.backend().clone();
@@ -403,7 +400,6 @@ pub struct TechCatalogArgs {
 }
 
 /// `allTechnologies`, `allTechnologyIcons` and `allEffects`: the same for every set, so fetched once per model.
-#[specta::specta]
 pub async fn tech_catalog(ctx: CommandContext, args: TechCatalogArgs) -> Result<TechCatalog, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let backend = ctx.backend().clone();
@@ -435,7 +431,6 @@ pub struct TechQueryArgs {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// The reads of the save paths. Only the fields of the asked kind are present.
-#[specta::specta]
 pub async fn tech_query(ctx: CommandContext, args: TechQueryArgs) -> Result<TechQueryResult, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let backend = ctx.backend().clone();

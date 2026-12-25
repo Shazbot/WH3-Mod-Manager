@@ -545,7 +545,6 @@ fn ensure_inner(
 }
 
 /// Builds the current game's missing or stale WVFC records, then publishes at most once.
-#[specta::specta]
 pub async fn vanilla_pack_files_cache_ensure(
     ctx: CommandContext,
     args: VanillaPackFilesCacheEnsureArgs,

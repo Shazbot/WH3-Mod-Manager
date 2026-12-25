@@ -611,7 +611,6 @@ fn lead_loc_cache(
 /// Ensures the vanilla localisation cache (`WLCC` v4) for a pack set and returns the confirmed path and identity. Rust
 /// is the only writer of the `.bin` and its `.bin.id`. No progress events (the TypeScript store reports none). Cancel
 /// the request (or send a newer generation) to stop it.
-#[specta::specta]
 pub async fn vanilla_loc_cache_ensure(
     ctx: CommandContext,
     args: VanillaLocCacheEnsureArgs,

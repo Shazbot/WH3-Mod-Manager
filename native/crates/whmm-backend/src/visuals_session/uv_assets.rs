@@ -434,7 +434,6 @@ pub struct UnitViewerAssetsResolveResult {
 }
 
 /// `loadUnitViewerAssets(session, paths, false)`: prewarm (`warm`) and the details icons.
-#[specta::specta]
 pub async fn unit_viewer_assets_resolve(
     ctx: CommandContext,
     args: UnitViewerAssetsResolveArgs,

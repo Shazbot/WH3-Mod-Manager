@@ -733,7 +733,6 @@ pub struct PackOpenResult {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Opens the pack (or reuses the open one while the file is unchanged) and lists its files.
-#[specta::specta]
 pub async fn pack_open(
     ctx: CommandContext,
     args: PackOpenArgs,
@@ -1294,7 +1293,6 @@ fn build_view(
 /// The pack as the viewer shows it: the file list, plus the selected table files and (with `getLocs`) every loc file,
 /// each with its amended cells and schema. A table that failed part way carries the rows read before that,
 /// `parseError` and `readOnly: true`. `null` where `getPackViewData` returns `undefined`.
-#[specta::specta]
 pub async fn pack_view(
     ctx: CommandContext,
     args: PackViewArgs,
@@ -1333,7 +1331,6 @@ pub struct PackFilesListArgs {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `getPackFilesList`: the file names in `readPack` order.
-#[specta::specta]
 pub async fn pack_files_list(
     ctx: CommandContext,
     args: PackFilesListArgs,
@@ -1414,7 +1411,6 @@ pub struct PackBulkRenameResult {
 
 /// Immediate bulk filename rename, matching `renamePackedFilesWithOptions`: a timestamped backup is made before
 /// atomically replacing the pack. Staged edits are deliberately left untouched with their old source stamp.
-#[specta::specta]
 pub async fn pack_bulk_rename(
     ctx: CommandContext,
     args: PackBulkRenameArgs,
@@ -1742,7 +1738,6 @@ pub(crate) use whmm_core::db::base64_string as base64;
 
 /// The pack read of `readFileFromPack`: the file, found exactly or case and slash insensitively, and its bytes and/or
 /// text. Pending replacements and deletions take precedence over disk. Main handles the viewer kind and images.
-#[specta::specta]
 pub async fn pack_read_file(
     ctx: CommandContext,
     args: PackReadFileArgs,
@@ -1910,7 +1905,6 @@ fn collect_rows(data: &TableData, columns: &[Column], out: &mut Vec<Vec<(String,
 
 /// Resolved rows from the effective pack and its ordered file names.
 /// A partly readable table contributes the rows read before the failure.
-#[specta::specta]
 pub async fn pack_rows_for_save(
     ctx: CommandContext,
     args: PackRowsForSaveArgs,
@@ -2650,7 +2644,6 @@ fn encode_view_table(
     Ok((name, bytes))
 }
 
-#[specta::specta]
 pub async fn pack_stage(
     ctx: CommandContext,
     args: PackStageArgs,
@@ -2783,7 +2776,6 @@ fn original_text(pack: &OpenPack, name: &str) -> Option<String> {
     Some(String::from_utf16_lossy(&decode_packed_text(&bytes).0))
 }
 
-#[specta::specta]
 pub async fn pack_staging(
     ctx: CommandContext,
     args: PackPathArgs,
@@ -2803,7 +2795,6 @@ pub struct PackStagedViewArgs {
 
 /// The staged DB and LOC files among `names`, in the shape `pack_view` gives a file, for a page that did not stage
 /// them itself. Other files are left out: their readers ask for the content with `pack_read_file`.
-#[specta::specta]
 pub async fn pack_staged_view(
     ctx: CommandContext,
     args: PackStagedViewArgs,
@@ -2891,7 +2882,6 @@ fn staged_table_view(file: &StagedFile, schema: &Arc<ViewSchema>) -> Option<Pack
     })
 }
 
-#[specta::specta]
 pub async fn pack_discard(
     ctx: CommandContext,
     args: PackPathArgs,
@@ -2976,7 +2966,6 @@ pub struct PackCreateEmptyResult {
 }
 
 /// Creates an empty pack without replacing a path another writer created concurrently.
-#[specta::specta]
 pub async fn pack_create_empty(
     ctx: CommandContext,
     args: PackCreateEmptyArgs,
@@ -3105,7 +3094,6 @@ pub(crate) fn write_generated(
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Publishes a complete generated pack without discarding pending viewer edits.
-#[specta::specta]
 pub async fn pack_write_generated(
     ctx: CommandContext,
     args: PackWriteGeneratedArgs,
@@ -3148,7 +3136,6 @@ pub async fn pack_write_generated(
 }
 
 /// Atomically commits one text flow while leaving the viewer's staging overlay untouched.
-#[specta::specta]
 pub async fn pack_write_committed_flow(
     ctx: CommandContext,
     args: PackWriteCommittedFlowArgs,
@@ -3285,7 +3272,6 @@ pub(crate) fn writer_error(error: whmm_core::pack_write::PackSaveError) -> Comma
     }
 }
 
-#[specta::specta]
 pub async fn pack_save(
     ctx: CommandContext,
     args: PackSaveArgs,
@@ -3478,7 +3464,6 @@ pub struct PackClosed {
 }
 
 /// Drops the open pack: its file handle, parsed tables and staging.
-#[specta::specta]
 pub async fn pack_close(
     ctx: CommandContext,
     args: PackPathArgs,
@@ -3494,7 +3479,6 @@ pub async fn pack_close(
 
 /// Drops the parsed tables and reopens the file on the next command (the staging area is kept). For the caller that
 /// wrote the pack itself and wants the next read to see it even if size and time did not change.
-#[specta::specta]
 pub async fn pack_invalidate(
     ctx: CommandContext,
     args: PackPathArgs,

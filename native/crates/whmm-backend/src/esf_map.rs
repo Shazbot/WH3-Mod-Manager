@@ -131,7 +131,6 @@ fn game_of(id: &str) -> Result<PackGame, CommandError> {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Builds the map payload and images (the TypeScript `loadEsfMapData`). Errors carry the TypeScript messages.
-#[specta::specta]
 pub async fn esf_map_build(ctx: CommandContext, args: EsfMapBuildArgs) -> Result<EsfMapBuildResult, CommandError> {
     let game = game_of(&args.game)?;
     let backend = ctx.backend().clone();
@@ -200,7 +199,6 @@ pub struct EsfMapSlotTemplatesResult {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `loadStartposRegionSlotTemplates`: the Buildings startpos rows, keyed on the effective startpos files.
-#[specta::specta]
 pub async fn esf_map_slot_templates(ctx: CommandContext, args: EsfMapSlotTemplatesArgs) -> Result<EsfMapSlotTemplatesResult, CommandError> {
     let game = game_of(&args.game)?;
     let backend = ctx.backend().clone();
@@ -330,7 +328,6 @@ fn ms(since: Instant) -> f64 {
 /// The map payload for the enabled mods, decorated with the Buildings model's data (factions with flag URLs, climates,
 /// provinces, settlement types). Errors carry the TypeScript messages; `BUILDINGS_MODEL_MISSING` / `_STALE` when the
 /// Buildings model is not the one asked for.
-#[specta::specta]
 pub async fn esf_map(ctx: CommandContext, args: EsfMapArgs) -> Result<EsfMapResult, CommandError> {
     let game = game_of(&args.build.game)?;
     let model = model_for(&ctx, &args.buildings_signature)?;

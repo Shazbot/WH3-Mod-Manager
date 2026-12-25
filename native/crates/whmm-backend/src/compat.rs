@@ -149,7 +149,6 @@ impl Report for ProgressReporter {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Runs the mod compat check over real packs, including DB table reference resolution. Events: `compat_progress`.
-#[specta::specta]
 pub async fn compat_check(ctx: CommandContext, args: CompatCheckArgs) -> Result<PackCollisions, CommandError> {
     run_compat_check(ctx, args, false).await
 }

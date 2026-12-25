@@ -382,7 +382,6 @@ pub struct GameLogListArgs {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `listGameLogs`: a missing or unreadable folder is an error carrying Node's `scandir` text.
-#[specta::specta]
 pub async fn game_log_list(ctx: CommandContext, args: GameLogListArgs) -> Result<Vec<GameLogInfo>, CommandError> {
     let path = game_path(&args.game_path_units)?;
     ctx.backend()
@@ -407,7 +406,6 @@ pub struct GameLogFindLatestResult {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `findLatestScriptLog`.
-#[specta::specta]
 pub async fn game_log_find_latest_script(
     ctx: CommandContext,
     args: GameLogFindLatestArgs,
@@ -439,7 +437,6 @@ pub struct GameLogFileNameResult {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `isGameLogFileName` over a batch of names.
-#[specta::specta]
 pub async fn game_log_is_file_name(
     _ctx: CommandContext,
     args: GameLogFileNameArgs,

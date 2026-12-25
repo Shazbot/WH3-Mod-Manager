@@ -345,7 +345,6 @@ fn extract(session: &Arc<VisualsSession>, args: &VisualsExtractArgs, files: Vec<
 }
 
 /// `extractVisualsFilesToDirectory`: the checks in the handler's order, then [`extract`].
-#[specta::specta]
 pub async fn visuals_extract(
     ctx: CommandContext,
     args: VisualsExtractArgs,

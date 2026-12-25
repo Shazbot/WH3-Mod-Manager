@@ -94,7 +94,6 @@ fn file_contains(path: &str, matcher: &Matcher) -> std::io::Result<bool> {
 }
 
 /// Search each raw pack file in input order. Unreadable packs are ignored; duplicate paths keep their first position.
-#[specta::specta]
 pub async fn pack_search(
     ctx: CommandContext,
     args: PackSearchArgs,

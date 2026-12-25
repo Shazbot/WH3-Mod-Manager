@@ -209,7 +209,6 @@ impl WatchOut for RequestOut {
 #[cfg(any(test, feature = "test-harness"))]
 /// Watches the roots until the request is cancelled, then returns `Err(CANCELLED)`. Needs a request id: it names the
 /// watch for cancellation and scopes its events.
-#[specta::specta]
 pub async fn watch_start(ctx: CommandContext, args: WatchStartArgs) -> Result<WatchStartResult, CommandError> {
     let Some(request_id) = ctx.request_id().map(str::to_string) else {
         return Err(CommandError::invalid_args("watch_start needs a request id"));

@@ -58,7 +58,6 @@ pub struct VisualsSessionOpenResult {
 }
 
 /// Opens (or replaces) a session. The file list is not built here unless `prefill` finds it complete in the cache.
-#[specta::specta]
 pub async fn visuals_session_open(
     ctx: CommandContext,
     args: VisualsSessionOpenArgs,
@@ -96,7 +95,6 @@ pub struct VisualsResetResult {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Drops every session and pack index, the hover previews and the Unit Viewer helper sessions (a game switch).
-#[specta::specta]
 pub async fn visuals_reset(ctx: CommandContext, _args: VisualsResetArgs) -> Result<VisualsResetResult, CommandError> {
     let shared = &ctx.backend().shared;
     shared.visuals_sessions.clear();
@@ -126,7 +124,6 @@ pub struct VisualsSessionDiagnosticsResult {
 }
 
 /// The packs the session skipped so far.
-#[specta::specta]
 pub async fn visuals_session_diagnostics(
     ctx: CommandContext,
     args: VisualsSessionDiagnosticsArgs,
@@ -184,7 +181,6 @@ pub struct VisualsSearchResult {
 }
 
 /// `searchVisualsFiles`: a case-insensitive substring search over the merged file list, paged.
-#[specta::specta]
 pub async fn visuals_search(ctx: CommandContext, args: VisualsSearchArgs) -> Result<VisualsSearchResult, CommandError> {
     let Some(session) = session_of(&ctx, &args.session_id) else {
         return Ok(VisualsSearchResult { success: false, error: Some(EXPIRED.into()), total: 0, results: Vec::new() });
@@ -246,7 +242,6 @@ pub struct VisualsResolveResult {
 
 /// `resolveVisualsFileInSession`: which pack holds a file (mods in sorted order, then `data.pack`, then the
 /// `variants*.pack` files from the last down; a preferred pack first).
-#[specta::specta]
 pub async fn visuals_resolve(
     ctx: CommandContext,
     args: VisualsResolveArgs,
@@ -316,7 +311,6 @@ pub struct VisualsReadVmdResult {
 
 /// `readVariantMeshDefinition`: resolves with the `.variantmeshdefinition` completion and returns the file as text
 /// (`FF FE` UTF-16LE, a UTF-8 BOM stripped, anything else UTF-8).
-#[specta::specta]
 pub async fn visuals_read_vmd(
     ctx: CommandContext,
     args: VisualsReadVmdArgs,
@@ -375,7 +369,6 @@ pub struct VisualsVmdCatalogResult {
 
 /// `getVisualsVariantMeshCatalog`: the appearance catalog of a variantmeshdefinition over the session's packs
 /// (extension completion on, no preferred pack), memoised per session by `normalize(assetPath).toLowerCase()`.
-#[specta::specta]
 pub async fn visuals_vmd_catalog(
     ctx: CommandContext,
     args: VisualsVmdCatalogArgs,

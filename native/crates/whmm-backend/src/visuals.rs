@@ -72,7 +72,6 @@ impl ModSource<'_> {
 }
 
 /// The table and loc build of `getVisualsUnitsData`, sorted. Cancellable between packs.
-#[specta::specta]
 pub async fn visuals_units(ctx: CommandContext, args: VisualsUnitsArgs) -> Result<VisualsUnitsResult, CommandError> {
     let game = PackGame::from_id(&args.game)
         .ok_or_else(|| CommandError::invalid_args(format!("Unknown game {}", args.game)))?;

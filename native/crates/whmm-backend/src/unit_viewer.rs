@@ -234,7 +234,6 @@ pub(crate) fn ui_files(pack: &SortedPack) -> Vec<String> {
 
 /// Builds the unit viewer model (vanilla core from the disk cache or the vanilla packs, then the mods in order) and
 /// keeps it as the current one. A build for the signature that is already current is answered from memory.
-#[specta::specta]
 pub async fn unit_viewer_build(ctx: CommandContext, args: UnitViewerBuildArgs) -> Result<UnitViewerBuildResult, CommandError> {
     let mut result = unit_viewer_build_inner(ctx.clone(), args).await?;
     if result.ready {
@@ -527,7 +526,6 @@ pub struct UnitViewerCatalog {
 }
 
 /// `getUnitViewerCatalog` without the session: everything the picker and the stat panel need.
-#[specta::specta]
 pub async fn unit_viewer_catalog(ctx: CommandContext, args: UnitViewerCatalogArgs) -> Result<UnitViewerCatalog, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let backend = ctx.backend().clone();
@@ -566,7 +564,6 @@ pub struct UnitViewerDetails {
 }
 
 /// `getUnitViewerDetails`: one unit; `null` for an unknown key.
-#[specta::specta]
 pub async fn unit_viewer_details(ctx: CommandContext, args: UnitViewerDetailsArgs) -> Result<Option<UnitViewerDetails>, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let backend = ctx.backend().clone();
@@ -593,7 +590,6 @@ pub struct UnitViewerParts {
 }
 
 /// `getVisualsUnitParts`.
-#[specta::specta]
 pub async fn unit_viewer_parts(ctx: CommandContext, args: UnitViewerSignatureArgs) -> Result<UnitViewerParts, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let backend = ctx.backend().clone();

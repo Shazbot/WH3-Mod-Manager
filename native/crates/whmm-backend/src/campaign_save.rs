@@ -86,7 +86,6 @@ fn read_save(
 }
 
 /// Reads a campaign save or startpos (compressed or not) into the map state.
-#[specta::specta]
 pub async fn campaign_save_read(
     ctx: CommandContext,
     args: CampaignSaveReadArgs,
@@ -136,7 +135,6 @@ fn write_save(
 }
 
 /// Applies the edits to a copy of a save and writes it to `outputPath` (never the source: the caller refuses that).
-#[specta::specta]
 pub async fn campaign_save_write(
     ctx: CommandContext,
     args: CampaignSaveWriteArgs,

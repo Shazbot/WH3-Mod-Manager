@@ -571,7 +571,6 @@ request!(AssetHostCatalogRequest { asset_path, mods });
 request!(AssetHostPainterRequest { asset_path, mods, variant_selections, textures, project_state, target_pack_path });
 
 /// `startWh3AssetHost`: activates the lifecycle and starts (or joins, or reuses) the host. Main-only.
-#[specta::specta]
 pub async fn asset_host_manager_start(
     ctx: CommandContext,
     args: AssetHostOrdinalArgs,
@@ -580,7 +579,6 @@ pub async fn asset_host_manager_start(
 }
 
 /// `exportVisualsModel`. Main-only, ordinal-gated, queued (FIFO).
-#[specta::specta]
 pub async fn asset_host_export_model(
     ctx: CommandContext,
     args: AssetHostModelRequest,
@@ -589,7 +587,6 @@ pub async fn asset_host_export_model(
 }
 
 /// `exportVisualsModelAnimations`. Main-only, ordinal-gated, queued.
-#[specta::specta]
 pub async fn asset_host_export_animations(
     ctx: CommandContext,
     args: AssetHostAnimationsRequest,
@@ -598,7 +595,6 @@ pub async fn asset_host_export_animations(
 }
 
 /// `exportVisualsModelBatch`. Main-only, ordinal-gated, queued.
-#[specta::specta]
 pub async fn asset_host_export_batch(
     ctx: CommandContext,
     args: AssetHostBatchRequest,
@@ -607,7 +603,6 @@ pub async fn asset_host_export_batch(
 }
 
 /// `getVisualsModelAnimationCatalog`. Main-only, ordinal-gated, queued.
-#[specta::specta]
 pub async fn asset_host_animation_catalog(
     ctx: CommandContext,
     args: AssetHostCatalogRequest,
@@ -616,7 +611,6 @@ pub async fn asset_host_animation_catalog(
 }
 
 /// `exportUnitPainterTextures`: main-only, ordinal-gated and FIFO-queued. RGBA arrays are `$buffer` attachments.
-#[specta::specta]
 pub async fn asset_host_painter_export(
     ctx: CommandContext,
     args: AssetHostPainterRequest,

@@ -178,7 +178,6 @@ pub(crate) fn parse_collection_html(
     Ok(SteamCollectionLookupResult { title, mod_ids })
 }
 
-#[specta::specta]
 pub async fn steam_collection_lookup(
     ctx: CommandContext,
     args: SteamCollectionLookupArgs,

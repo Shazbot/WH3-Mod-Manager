@@ -658,7 +658,6 @@ pub(super) fn transaction(
     }
 }
 
-#[specta::specta]
 pub async fn pack_compression_compress(
     ctx: CommandContext,
     args: CompressArgs,

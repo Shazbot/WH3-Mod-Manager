@@ -310,7 +310,6 @@ fn not_ready() -> AncillariesBuildResult {
 
 /// Builds the ancillaries model (vanilla core from the disk cache or the vanilla packs, then the mods in order) and
 /// keeps it as the current one. A build for the signature that is already current is answered from memory.
-#[specta::specta]
 pub async fn ancillaries_build(ctx: CommandContext, args: AncillariesBuildArgs) -> Result<AncillariesBuildResult, CommandError> {
     let mut result = ancillaries_build_inner(ctx.clone(), args).await?;
     if result.ready {
@@ -588,7 +587,6 @@ fn derived(model: &AncillariesModel, pending: Option<&AncillariesPendingRows>) -
 }
 
 /// `getAncillariesCatalog` without the session fields main adds (`dbPackPath`, `tableSchemas`, `moddersPrefix`).
-#[specta::specta]
 pub async fn ancillaries_catalog(ctx: CommandContext, args: AncillariesCatalogArgs) -> Result<AncillariesCatalog, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let backend = ctx.backend().clone();
@@ -624,7 +622,6 @@ pub struct AncillariesDetailResult {
 }
 
 /// `getAncillariesDetail`: one ancillary with the pending rows applied, and the issues of the pending rows.
-#[specta::specta]
 pub async fn ancillaries_detail(ctx: CommandContext, args: AncillariesDetailArgs) -> Result<AncillariesDetailResult, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let backend = ctx.backend().clone();

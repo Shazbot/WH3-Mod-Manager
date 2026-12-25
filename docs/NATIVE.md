@@ -63,6 +63,8 @@ Other variables: `WHMM_SCHEMA_DIR` (schema folder, needed to run a bare debug ex
 - Flow tests load ONNX Runtime from `node_modules/onnxruntime-node`, or `WHMM_ONNXRUNTIME_PATH`.
 - Goldens recorded from the former TypeScript backend are frozen under `test/fixtures`; their writers are gone, so
   changing one is a deliberate, reviewed edit.
+- The `test-harness` feature of `whmm-backend` is for tests only ([IPC.md](IPC.md)): `cargo tree -p whmm-tauri -e
+  features,no-dev` (and `-p whmm-cli`) must not show it.
 - Generated bindings: `WHMM_UPDATE_BINDINGS=1 cargo test -p whmm-tauri tauri_bindings` and `-p whmm-backend bindings`.
 - `scripts/headless-parity.mjs` checks `whmm-cli` against recorded answers ([HEADLESS.md](HEADLESS.md)). Its
   `response_limit` cases need a short temporary folder path.

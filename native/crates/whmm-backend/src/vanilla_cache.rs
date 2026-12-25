@@ -567,7 +567,6 @@ fn summary(reader: &VanillaDbCache) -> VanillaDbCacheSummary {
 #[cfg(any(test, feature = "test-harness"))]
 /// Opens (or reuses) the vanilla DB cache at `path` and keeps it open. Reuse requires the same file stamp and the
 /// same identity; otherwise the file is reopened. `{ status: "miss" }` for any file `openVanillaDbCache` rejects.
-#[specta::specta]
 pub async fn vanilla_db_cache_open(
     ctx: CommandContext,
     args: VanillaDbCacheOpenArgs,
@@ -602,7 +601,6 @@ pub async fn vanilla_db_cache_open(
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Packed paths of every table, in cache order.
-#[specta::specta]
 pub async fn vanilla_db_cache_table_paths(
     ctx: CommandContext,
     args: VanillaCachePathArgs,
@@ -619,7 +617,6 @@ pub async fn vanilla_db_cache_table_paths(
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Column layout of one table (`getTableMeta`); `null` for an unknown table.
-#[specta::specta]
 pub async fn vanilla_db_cache_table_meta(
     ctx: CommandContext,
     args: VanillaDbCacheTableArgs,
@@ -636,7 +633,6 @@ pub async fn vanilla_db_cache_table_meta(
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `getTypedTableRows`: rows as objects of JSON-safe values; `null` for an unknown table.
-#[specta::specta]
 pub async fn vanilla_db_cache_typed_rows(
     ctx: CommandContext,
     args: VanillaDbCacheTableArgs,
@@ -655,7 +651,6 @@ pub async fn vanilla_db_cache_typed_rows(
 #[cfg(any(test, feature = "test-harness"))]
 /// One column: `getColumnStrings`, `getColumnNumbers` or `getColumnI64Strings`; `null` when the table or column
 /// does not exist or is of another kind.
-#[specta::specta]
 pub async fn vanilla_db_cache_column(
     ctx: CommandContext,
     args: VanillaDbCacheColumnArgs,
@@ -686,7 +681,6 @@ pub async fn vanilla_db_cache_column(
 #[cfg(any(test, feature = "test-harness"))]
 /// Opens (or reuses) the vanilla loc cache at `path` and keeps it open. `{ status: "miss" }` for any file
 /// `openVanillaLocCache` rejects.
-#[specta::specta]
 pub async fn vanilla_loc_cache_open(
     ctx: CommandContext,
     args: VanillaCachePathArgs,
@@ -726,7 +720,6 @@ pub async fn vanilla_loc_cache_open(
 
 #[cfg(any(test, feature = "test-harness"))]
 /// `get` for each key, in order.
-#[specta::specta]
 pub async fn vanilla_loc_cache_get(
     ctx: CommandContext,
     args: VanillaLocCacheGetArgs,
@@ -747,7 +740,6 @@ pub async fn vanilla_loc_cache_get(
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Entries `[offset, offset + limit)` in key order with their provenance (`forEachEntry`, paginated).
-#[specta::specta]
 pub async fn vanilla_loc_cache_entries(
     ctx: CommandContext,
     args: VanillaLocCacheEntriesArgs,
@@ -777,7 +769,6 @@ pub async fn vanilla_loc_cache_entries(
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Drops the open reader (DB or loc) for `path`, releasing its file handle.
-#[specta::specta]
 pub async fn vanilla_cache_close(
     ctx: CommandContext,
     args: VanillaCachePathArgs,
@@ -1570,7 +1561,6 @@ fn lead_db_cache(
 /// Ensures the current game's vanilla DB cache (`WDBC` v4) and returns the confirmed path and identity. Rust is the
 /// only writer: identity, entry selection, framing, validation, atomic publish, rebuild policy, generation and cancel.
 /// Progress goes out on `vanilla_db_cache_build_progress`. Cancel the request (or send a newer generation) to stop it.
-#[specta::specta]
 pub async fn vanilla_db_cache_ensure(
     ctx: CommandContext,
     args: VanillaDbCacheEnsureArgs,
@@ -1688,7 +1678,6 @@ pub(crate) fn discard_corrupt_cache(
 
 /// Discards a cache file a reader found corrupt (`kind` `db` or `loc`): records the failure, closes the registry handle
 /// and deletes the file so the next ensure rebuilds it.
-#[specta::specta]
 pub async fn vanilla_caches_discard_corrupt(
     ctx: CommandContext,
     args: VanillaCachesDiscardCorruptArgs,

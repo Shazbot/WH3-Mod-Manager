@@ -478,7 +478,6 @@ fn frame_pack_of(paths: &[String]) -> Option<String> {
 
 /// Builds the buildings model (vanilla core from the disk cache or the vanilla packs, then the mods in order) and keeps
 /// it as the current one. A build for the signature that is already current is answered from memory.
-#[specta::specta]
 pub async fn buildings_build(ctx: CommandContext, args: BuildingsBuildArgs) -> Result<BuildingsBuildResult, CommandError> {
     let mut result = buildings_build_inner(ctx.clone(), args).await?;
     if result.ready {
@@ -817,7 +816,6 @@ pub struct BuildingsSlotTemplateResourcesResult {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// The slot template to resource pairs of the merged `slot_templates_tables`.
-#[specta::specta]
 pub async fn buildings_slot_template_resources(
     ctx: CommandContext,
     args: BuildingsSlotTemplateResourcesArgs,
@@ -881,7 +879,6 @@ pub struct BuildingsCatalogArgs {
 
 /// `getBuildingsCatalog` without the session fields main adds (`dbPackPath`, `tableSchemas`, `moddersPrefix`), with the
 /// pending rows applied.
-#[specta::specta]
 pub async fn buildings_catalog(ctx: CommandContext, args: BuildingsCatalogArgs) -> Result<BuildingsCatalog, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let backend = ctx.backend().clone();
@@ -922,7 +919,6 @@ pub struct BuildingsRegionViewResult {
 
 /// `getBuildingsRegionView` without the catalog: the view with the pending rows applied and decorated, and the issues of
 /// the pending rows.
-#[specta::specta]
 pub async fn buildings_region_view(ctx: CommandContext, args: BuildingsRegionViewArgs) -> Result<BuildingsRegionViewResult, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let backend = ctx.backend().clone();
@@ -960,7 +956,6 @@ pub struct BuildingsCaiRowsArgs {
 }
 
 /// `getBuildingsCaiRows`: a chain's whole CAI rows (with the pending rows applied) and its superchain.
-#[specta::specta]
 pub async fn buildings_cai_rows(ctx: CommandContext, args: BuildingsCaiRowsArgs) -> Result<BuildingsCaiRows, CommandError> {
     let model = model_for(&ctx, &args.signature)?;
     let backend = ctx.backend().clone();

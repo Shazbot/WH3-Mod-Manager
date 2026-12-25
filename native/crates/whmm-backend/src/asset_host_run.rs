@@ -307,7 +307,6 @@ pub struct AssetHostRunArgs {
 
 #[cfg(any(test, feature = "test-harness"))]
 /// Runs one WH3AssetHost invocation until it exits; needs a request id (events and cancellation are scoped to it).
-#[specta::specta]
 pub async fn asset_host_run(
     ctx: CommandContext,
     args: AssetHostRunArgs,

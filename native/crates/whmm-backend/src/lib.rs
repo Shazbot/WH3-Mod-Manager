@@ -93,7 +93,7 @@ pub use error::{
 pub use events::{BackendEvent, EventSink, NullSink, WindowTarget};
 pub use log_bridge::LogSink;
 #[cfg(any(test, feature = "test-harness"))]
-pub use registry::{Command, CommandSignature};
+pub use registry::Command;
 
 #[cfg(test)]
 mod campaign_save_tests;

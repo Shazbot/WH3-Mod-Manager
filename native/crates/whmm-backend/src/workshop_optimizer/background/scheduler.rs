@@ -404,7 +404,6 @@ pub async fn workshop_optimizer_background_context(
     }
     Ok(())
 }
-#[specta::specta]
 pub async fn workshop_optimizer_background_update(
     ctx: CommandContext,
     _args: UpdateArgs,
@@ -433,7 +432,6 @@ pub async fn workshop_optimizer_background_update(
     );
     Ok(())
 }
-#[specta::specta]
 pub async fn workshop_optimizer_background_game_running(
     ctx: CommandContext,
     args: FlagArgs,
@@ -465,7 +463,6 @@ pub async fn workshop_optimizer_background_game_running(
     publish(&ctx, v);
     Ok(())
 }
-#[specta::specta]
 pub async fn workshop_optimizer_background_launch_active(
     ctx: CommandContext,
     args: FlagArgs,
@@ -490,7 +487,6 @@ pub async fn workshop_optimizer_background_launch_active(
     }
     Ok(())
 }
-#[specta::specta]
 pub async fn workshop_optimizer_background_staging_active(
     ctx: CommandContext,
     args: FlagArgs,
@@ -501,7 +497,6 @@ pub async fn workshop_optimizer_background_staging_active(
         .set_flag("staging", args.active);
     Ok(())
 }
-#[specta::specta]
 pub async fn workshop_optimizer_background_staging_completed(
     ctx: CommandContext,
     args: StagingCompletedArgs,
@@ -539,7 +534,6 @@ pub async fn workshop_optimizer_background_run_now(
         result: result.into(),
     })
 }
-#[specta::specta]
 pub async fn workshop_optimizer_background_cancel(
     ctx: CommandContext,
     _args: (),
@@ -561,7 +555,6 @@ pub async fn workshop_optimizer_background_cancel(
     );
     Ok(())
 }
-#[specta::specta]
 pub async fn workshop_optimizer_background_stop(
     ctx: CommandContext,
     _args: (),
@@ -608,7 +601,6 @@ pub async fn workshop_optimizer_background_disable(
     );
     Ok(())
 }
-#[specta::specta]
 pub async fn workshop_optimizer_background_mark_stale(
     ctx: CommandContext,
     _args: (),
@@ -623,7 +615,6 @@ pub async fn workshop_optimizer_background_mark_stale(
     }
     Ok(())
 }
-#[specta::specta]
 pub async fn workshop_optimizer_background_status(
     ctx: CommandContext,
     _args: (),
