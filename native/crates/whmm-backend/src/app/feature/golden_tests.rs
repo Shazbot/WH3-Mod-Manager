@@ -9,6 +9,9 @@ use serde_json::Value;
 use whmm_core::json::{Json, JsonObject};
 use whmm_core::sha256::sha256_hex;
 
+use super::args::*;
+use super::test_args::*;
+use crate::app::generated_tables::SaveKind;
 use crate::app::state::test_support::Recorder;
 use crate::app::state::PlatformFacts;
 use crate::golden_support::*;
@@ -63,8 +66,85 @@ impl App {
         self.set("gamesToGameFolderPaths", object([("wh3", paths)]));
     }
 
+    /// Calls the typed method `command` stands for with `args`, and answers the JSON text of its result.
     async fn call_text(&self, command: &str, args: &str) -> String {
-        self.backend.call(command, args, None).await.unwrap_or_else(|error| panic!("{command}: {}", error.message))
+        fn read<A: serde::de::DeserializeOwned>(command: &str, args: &str) -> A {
+            serde_json::from_str(args).unwrap_or_else(|error| panic!("{command}: {error}"))
+        }
+        fn saved(result: impl serde::Serialize) -> String {
+            serde_json::to_string(&result).unwrap()
+        }
+        fn ok<T>(command: &str, result: Result<T, crate::CommandError>) -> T {
+            result.unwrap_or_else(|error| panic!("{command}: {}", error.message))
+        }
+        let null = || "null".to_owned();
+        let app = self.backend.app();
+        let c = command;
+        match command {
+            "ancillaries_catalog" => {
+                let a: AppAncillariesCatalogArgs = read(c, args);
+                app.ancillaries_catalog_text(a.mods, a.pending_rows).await
+            }
+            "ancillaries_detail" => {
+                let a: AppAncillariesDetailArgs = read(c, args);
+                app.ancillaries_detail_text(a.mods, &a.key, a.pending_rows).await
+            }
+            "buildings_catalog" => {
+                let a: AppBuildingsCatalogArgs = read(c, args);
+                app.buildings_catalog_text(a.mods, a.pending_rows).await
+            }
+            "buildings_cai_rows" => {
+                let a: AppBuildingsCaiArgs = read(c, args);
+                app.buildings_cai_rows_text(a.mods, &a.chain_key, a.pending_rows).await
+            }
+            "buildings_region_view" => {
+                let a: AppBuildingsRegionArgs = read(c, args);
+                app.buildings_region_view_text(a.mods, a.query, a.pending_rows).await
+            }
+            "unit_viewer_details" => {
+                let a: AppUnitViewerDetailsArgs = read(c, args);
+                app.unit_viewer_details_text(&a.session_id, &a.unit_key).await
+            }
+            "unit_viewer_catalog" => app.unit_viewer_catalog_text(read::<AppModsArgs>(c, args).mods).await,
+            "visuals_unit_parts" => app.unit_viewer_parts_text(read::<AppModsArgs>(c, args).mods).await,
+            "visuals_units_data" => app.visuals_units_data_text(read::<AppModsArgs>(c, args).mods).await,
+            "prewarm_unit_viewer_assets" => {
+                let a: AppPrewarmArgs = read(c, args);
+                app.unit_viewer_prewarm_text(&a.session_id, a.asset_paths).await
+            }
+            "skills_request_data" => {
+                ok(c, app.skills_request_data(read::<AppModsArgs>(c, args).mods).await);
+                null()
+            }
+            "skills_prefetch" => {
+                let a: AppSubtypeArgs = read(c, args);
+                app.skills_prefetch(&a.subtype, a.subtype_index).await.unwrap_or_else(null)
+            }
+            "skills_create_tree" => {
+                let a: AppSkillsCreateTreeArgs = read(c, args);
+                ok(c, app.skills_create_tree(&a.subtype, a.enabled_mods).await);
+                null()
+            }
+            "skills_editor_data" => ok(c, app.skills_editor_data_text().await).unwrap_or_else(null),
+            "save_skills_pack" | "save_skills_changes" => {
+                let a: AppSaveSkillsArgs = read(c, args);
+                let kind = if command == "save_skills_pack" { SaveKind::Pack } else { SaveKind::Changes };
+                saved(app.save_skills(kind, a.data_json, a.now_ms).await)
+            }
+            "tech_node_sets" => ok(c, app.tech_node_sets_text(read::<AppTechArgs>(c, args).mods).await),
+            "tech_tree" => {
+                let a: AppTechTreeArgs = read(c, args);
+                ok(c, app.tech_tree_text(&a.set_key, a.mods).await).unwrap_or_else(null)
+            }
+            "tech_model_key" => saved(ok(c, app.tech_model_key(read::<AppTechArgs>(c, args).mods).await)),
+            "tech_catalog" => ok(c, app.tech_catalog_text(read::<AppTechArgs>(c, args).mods).await).unwrap_or_else(null),
+            "save_technology_pack" | "save_technology_changes" => {
+                let a: AppSaveTechnologyArgs = read(c, args);
+                let kind = if command == "save_technology_pack" { SaveKind::Pack } else { SaveKind::Changes };
+                saved(app.save_technology(kind, a.data_json, a.now_ms, a.mods).await)
+            }
+            other => panic!("no member {other}"),
+        }
     }
 
     async fn call(&self, command: &str, args: &str) -> Json {
@@ -102,7 +182,7 @@ fn assert_scenarios(results: &[(String, Json)], golden_name: &str) {
 // ---- Ancillaries ------------------------------------------------------------------------------------------------------
 
 async fn ancillaries_reads(app: &App, world: &World, mods: &str, with_pending: bool) -> Json {
-    let catalog = app.call("app_get_ancillaries_catalog", &with_mods(mods, &[])).await;
+    let catalog = app.call("ancillaries_catalog", &with_mods(mods, &[])).await;
     assert_eq!(at(&catalog, &["success"]), &Json::Bool(true), "{}", catalog.to_json_string());
     let catalog = at(&catalog, &["catalog"]).clone();
     let mut details = JsonObject::new();
@@ -110,7 +190,7 @@ async fn ancillaries_reads(app: &App, world: &World, mods: &str, with_pending: b
     entry_keys.push("no_such_ancillary".into());
     for key in &entry_keys {
         if !details.contains_key(key) {
-            let response = app.call("app_get_ancillaries_detail", &with_mods(mods, &[("key", &quoted(key))])).await;
+            let response = app.call("ancillaries_detail", &with_mods(mods, &[("key", &quoted(key))])).await;
             details.insert(key.clone(), without(&response, "catalog"));
         }
     }
@@ -122,13 +202,13 @@ async fn ancillaries_reads(app: &App, world: &World, mods: &str, with_pending: b
             let mut pending_catalog = None;
             for key in items(at(&world.inputs, &["pending", &name, "keys"])) {
                 let args = with_mods(mods, &[("key", &quoted(text(key))), ("pendingRows", &rows)]);
-                let response = app.call("app_get_ancillaries_detail", &args).await;
+                let response = app.call("ancillaries_detail", &args).await;
                 pending_catalog = pending_catalog.or_else(|| response.get("catalog").cloned());
                 states.insert(text(key), without(&response, "catalog"));
             }
             let pending_catalog = match pending_catalog {
                 Some(catalog) => catalog,
-                None => at(&app.call("app_get_ancillaries_catalog", &with_mods(mods, &[("pendingRows", &rows)])).await, &["catalog"]).clone(),
+                None => at(&app.call("ancillaries_catalog", &with_mods(mods, &[("pendingRows", &rows)])).await, &["catalog"]).clone(),
             };
             pending.insert(name, object([("catalog", pending_catalog), ("details", Json::Obj(states))]));
         }
@@ -198,7 +278,7 @@ fn cai_of(response: &Json) -> Json {
 }
 
 async fn buildings_reads(app: &App, world: &World, mods: &str, with_pending: bool) -> Json {
-    let response = app.call("app_get_buildings_catalog", &with_mods(mods, &[])).await;
+    let response = app.call("buildings_catalog", &with_mods(mods, &[])).await;
     assert_eq!(at(&response, &["success"]), &Json::Bool(true), "{}", response.to_json_string());
     let catalog = at(&response, &["catalog"]).clone();
     let queries = building_queries();
@@ -206,12 +286,12 @@ async fn buildings_reads(app: &App, world: &World, mods: &str, with_pending: boo
     chains.push("no_such_chain".into());
     let mut cai = JsonObject::new();
     for chain in &chains {
-        let response = app.call("app_get_buildings_cai_rows", &with_mods(mods, &[("chainKey", &quoted(chain))])).await;
+        let response = app.call("buildings_cai_rows", &with_mods(mods, &[("chainKey", &quoted(chain))])).await;
         cai.insert(chain.clone(), cai_of(&response));
     }
     let mut views = JsonObject::new();
     for query in &queries {
-        let response = app.call("app_get_buildings_region_view", &with_mods(mods, &[("query", query)])).await;
+        let response = app.call("buildings_region_view", &with_mods(mods, &[("query", query)])).await;
         views.insert(query.clone(), without(&response, "catalog"));
     }
     let mut pending = JsonObject::new();
@@ -221,18 +301,18 @@ async fn buildings_reads(app: &App, world: &World, mods: &str, with_pending: boo
             let mut state_views = JsonObject::new();
             let mut pending_catalog = None;
             for (_, query) in queries.iter().enumerate().filter(|(index, query)| index % 3 == 0 || query.contains("\"horde\"")) {
-                let response = app.call("app_get_buildings_region_view", &with_mods(mods, &[("query", query), ("pendingRows", &rows)])).await;
+                let response = app.call("buildings_region_view", &with_mods(mods, &[("query", query), ("pendingRows", &rows)])).await;
                 pending_catalog = pending_catalog.or_else(|| response.get("catalog").cloned());
                 state_views.insert(query.clone(), without(&response, "catalog"));
             }
             let pending_catalog = match pending_catalog {
                 Some(catalog) => catalog,
-                None => at(&app.call("app_get_buildings_catalog", &with_mods(mods, &[("pendingRows", &rows)])).await, &["catalog"]).clone(),
+                None => at(&app.call("buildings_catalog", &with_mods(mods, &[("pendingRows", &rows)])).await, &["catalog"]).clone(),
             };
             let mut state_cai = JsonObject::new();
             for chain in ["chain_a", "no_such_chain"] {
                 let args = with_mods(mods, &[("chainKey", &quoted(chain)), ("pendingRows", &rows)]);
-                state_cai.insert(chain, cai_of(&app.call("app_get_buildings_cai_rows", &args).await));
+                state_cai.insert(chain, cai_of(&app.call("buildings_cai_rows", &args).await));
             }
             pending.insert(
                 name,
@@ -273,11 +353,11 @@ async fn buildings_answers_are_the_golden_ones() {
 
 async fn unit_viewer_details(app: &App, session: &str, unit: &str) -> Json {
     let args = format!(r#"{{"sessionId":{},"unitKey":{}}}"#, quoted(session), quoted(unit));
-    app.call("app_get_unit_viewer_details", &args).await
+    app.call("unit_viewer_details", &args).await
 }
 
 async fn unit_viewer_reads(app: &App, world: &World, mods: &str) -> Json {
-    let catalog = app.call("app_get_unit_viewer_catalog", &with_mods(mods, &[])).await;
+    let catalog = app.call("unit_viewer_catalog", &with_mods(mods, &[])).await;
     let session = text(at(&catalog, &["sessionId"])).to_string();
     let mut units = JsonObject::new();
     let mut unit_keys = Vec::new();
@@ -290,7 +370,7 @@ async fn unit_viewer_reads(app: &App, world: &World, mods: &str) -> Json {
             units.insert(unit.clone(), unit_viewer_details(app, &session, unit).await);
         }
     }
-    let parts = app.call("app_get_visuals_unit_parts", &with_mods(mods, &[])).await;
+    let parts = app.call("visuals_unit_parts", &with_mods(mods, &[])).await;
     let expired = unit_viewer_details(app, "no-such-session", "u_inf").await;
     let answer = object([("catalog", without(&catalog, "sessionId")), ("units", Json::Obj(units)), ("parts", parts), ("expired", expired)]);
     map_strings(&normalised(world, &answer), &|text| text.replace(&session, "SESSION"))
@@ -328,7 +408,7 @@ async fn visuals_unit_lists_are_the_golden_ones() {
         // the second run of a user data folder is served by the contribution cache
         for run in 0..if name == "all" { 2 } else { 1 } {
             let app = App::new(&world, &user, &ANCILLARY_PACKS, "en", false);
-            let response = app.call("app_get_visuals_units_data", &with_mods(&mods, &[])).await;
+            let response = app.call("visuals_units_data", &with_mods(&mods, &[])).await;
             assert_eq!(response.get("success"), Some(&Json::Bool(true)), "{name}: {}", response.to_json_string());
             let mut units = items(at(&response, &["units"])).clone();
             for unit in &mut units {
@@ -439,11 +519,11 @@ fn args_of(payload: &Json, more: &[(&str, &str)]) -> String {
 // ---- Skills -----------------------------------------------------------------------------------------------------------
 
 async fn skills_request(app: &App, mods: &str) {
-    app.call_text("app_skills_request_data", &with_mods(mods, &[])).await;
+    app.call_text("skills_request_data", &with_mods(mods, &[])).await;
 }
 
 async fn skills_tree(app: &App, subtype: &str, index: usize) -> Json {
-    app.call("app_skills_prefetch", &format!(r#"{{"subtype":{},"subtypeIndex":{index}}}"#, quoted(subtype))).await
+    app.call("skills_prefetch", &format!(r#"{{"subtype":{},"subtypeIndex":{index}}}"#, quoted(subtype))).await
 }
 
 /// `new_skill_set_st1_<timestamp>` as `new_skill_set_st1_T`.
@@ -466,10 +546,10 @@ async fn skills_answers(app: &App, mods: &str) -> Json {
             trees.insert(format!("{subtype}#{index}"), skills_tree(app, &subtype, index).await);
         }
     }
-    let editor = app.call("app_skills_editor_data", "{}").await;
+    let editor = app.call("skills_editor_data", "{}").await;
     // a staged set is an empty tree on the subtype's next index
     let staged_index = items(at(&sets, &["st1"])).len();
-    app.call_text("app_skills_create_tree", &format!(r#"{{"subtype":"st1","enabledMods":{mods}}}"#)).await;
+    app.call_text("skills_create_tree", &format!(r#"{{"subtype":"st1","enabledMods":{mods}}}"#)).await;
     let staged = skills_tree(app, "st1", staged_index).await;
     let answer = object([("trees", Json::Obj(trees)), ("editor", editor), ("staged", staged)]);
     map_strings(&answer, &|text| without_timestamp(&without_icon_generation(text)))
@@ -500,8 +580,8 @@ async fn skills_saves_write_the_golden_packs() {
     for case in items(at(&world.inputs, &["cases"])) {
         let name = text(at(case, &["name"]));
         let command = match text(at(case, &["channel"])) {
-            "saveSkillsPack" => "app_save_skills_pack",
-            "saveSkillsChanges" => "app_save_skills_changes",
+            "saveSkillsPack" => "save_skills_pack",
+            "saveSkillsChanges" => "save_skills_changes",
             other => panic!("unknown channel {other}"),
         };
         app.set("moddersPrefix", case.get("prefix").cloned().unwrap_or(Json::Str(String::new())));
@@ -511,13 +591,13 @@ async fn skills_saves_write_the_golden_packs() {
             app.backend.release_memory();
         }
         if model == Some("none") {
-            app.call_text("app_skills_editor_data", "{}").await;
+            app.call_text("skills_editor_data", "{}").await;
         }
         let answer = app.call(command, &save_args(&world, name, &out, at(case, &["data"]), &[])).await;
         let mut result = JsonObject::new();
         result.insert("answer", answer.clone());
         if model == Some("stale") {
-            let editor = app.call("app_skills_editor_data", "{}").await;
+            let editor = app.call("skills_editor_data", "{}").await;
             result.insert("handleDropped", Json::Bool(editor == Json::Null));
         }
         if answer.get("success") == Some(&Json::Bool(true)) {
@@ -529,7 +609,7 @@ async fn skills_saves_write_the_golden_packs() {
         }
     }
     app.data_folder(&world, "");
-    for command in [("saveSkillsPack", "app_save_skills_pack"), ("saveSkillsChanges", "app_save_skills_changes")] {
+    for command in [("saveSkillsPack", "save_skills_pack"), ("saveSkillsChanges", "save_skills_changes")] {
         let payload = object([("packName", Json::Str("x".into()))]);
         let answer = app.call(command.1, &args_of(&payload, &[])).await;
         results.insert(format!("{}_no_data_folder", command.0), portable_save(&world, &answer));
@@ -544,9 +624,9 @@ async fn skills_saves_report_a_missing_destination() {
     skills_request(&app, "[]").await;
     let common = r#""subtype":"st1","subtypeIndex":0,"edges":[],"generationTimestamp":"123""#;
     for (command, name, data) in [
-        ("app_save_skills_pack", "saveSkillsPack.pack", format!(r#"{{{common},"nodes":[]}}"#)),
+        ("save_skills_pack", "saveSkillsPack.pack", format!(r#"{{{common},"nodes":[]}}"#)),
         (
-            "app_save_skills_changes",
+            "save_skills_changes",
             "saveSkillsChanges.pack",
             format!(r#"{{{common},"overrideNodes":[{{"originalNodeKey":"node","characterSkillKey":"skill","tier":0,"indent":0}}],"newNodes":[],"replacedNodes":[],"deletedNodeKeys":[]}}"#),
         ),
@@ -579,11 +659,11 @@ const TECH_PACKS: [&str; 3] = ["db.pack", "local_en.pack", "local_fr.pack"];
 const TECH_CATALOG_FIELDS: [&str; 3] = ["allTechnologies", "allTechnologyIcons", "allEffects"];
 
 async fn tech_tree(app: &App, mods: &str, set: &str) -> Json {
-    app.call("app_tech_tree", &with_mods(mods, &[("setKey", &quoted(set))])).await
+    app.call("tech_tree", &with_mods(mods, &[("setKey", &quoted(set))])).await
 }
 
 async fn tech_reads(app: &App, mods: &str) -> Json {
-    let sets = app.call("app_tech_node_sets", &with_mods(mods, &[])).await;
+    let sets = app.call("tech_node_sets", &with_mods(mods, &[])).await;
     let mut trees = JsonObject::new();
     let mut catalog = None;
     for set in items(&sets) {
@@ -605,10 +685,10 @@ async fn tech_reads(app: &App, mods: &str) -> Json {
     }
     let catalog = match catalog {
         Some(catalog) => catalog,
-        None => app.call("app_tech_catalog", &with_mods(mods, &[])).await,
+        None => app.call("tech_catalog", &with_mods(mods, &[])).await,
     };
     // the Vitest harness records this answer unparsed
-    let missing = Json::Str(app.call_text("app_tech_tree", &with_mods(mods, &[("setKey", "\"no_such_set\"")])).await);
+    let missing = Json::Str(app.call_text("tech_tree", &with_mods(mods, &[("setKey", "\"no_such_set\"")])).await);
     let answer = object([("sets", sets), ("trees", Json::Obj(trees)), ("catalog", catalog), ("missing", missing)]);
     map_strings(&answer, &|text| without_icon_generation(text))
 }
@@ -683,14 +763,14 @@ async fn tech_saves(app: &App, world: &World, mods: &str) -> Json {
     let mut results = JsonObject::new();
     for (name, entry) in ["changes", "cloneSet", "sameSet", "newSet", "lost_model"].into_iter().zip(sent) {
         let command = match text(at(entry, &["channel"])) {
-            "saveTechnologyPack" => "app_save_technology_pack",
-            "saveTechnologyChanges" => "app_save_technology_changes",
+            "saveTechnologyPack" => "save_technology_pack",
+            "saveTechnologyChanges" => "save_technology_changes",
             other => panic!("unknown channel {other}"),
         };
         let data = world.real(at(entry, &["data"]));
         let model_key = with_mods(mods, &[]);
         if matches!(name, "changes" | "cloneSet") {
-            app.call_text("app_tech_model_key", &model_key).await;
+            app.call_text("tech_model_key", &model_key).await;
             let mut missing = data.clone();
             let folder = world.path("out/missing");
             missing.as_obj_mut().unwrap().insert("packDirectory", Json::Str(folder.clone()));
@@ -699,7 +779,7 @@ async fn tech_saves(app: &App, world: &World, mods: &str) -> Json {
             assert!(!std::path::Path::new(&folder).exists());
         }
         if name == "lost_model" {
-            app.call_text("app_tech_model_key", &model_key).await;
+            app.call_text("tech_model_key", &model_key).await;
             app.backend.release_memory();
         }
         let answer = app.call(command, &args_of(&data, &[("mods", mods)])).await;
@@ -770,8 +850,8 @@ async fn technology_saves_write_the_golden_packs() {
     for case in items(at(&world.inputs, &["cases"])) {
         let name = text(at(case, &["name"]));
         let command = match text(at(case, &["channel"])) {
-            "saveTechnologyPack" => "app_save_technology_pack",
-            "saveTechnologyChanges" => "app_save_technology_changes",
+            "saveTechnologyPack" => "save_technology_pack",
+            "saveTechnologyChanges" => "save_technology_changes",
             other => panic!("unknown channel {other}"),
         };
         app.set("moddersPrefix", case.get("prefix").cloned().unwrap_or(Json::Str(String::new())));
@@ -785,7 +865,7 @@ async fn technology_saves_write_the_golden_packs() {
         results.insert(name, portable_save(&world, &Json::Obj(result)));
     }
     app.data_folder(&world, "");
-    for command in [("saveTechnologyPack", "app_save_technology_pack"), ("saveTechnologyChanges", "app_save_technology_changes")] {
+    for command in [("saveTechnologyPack", "save_technology_pack"), ("saveTechnologyChanges", "save_technology_changes")] {
         let payload = object([("packName", Json::Str("x".into()))]);
         let answer = app.call(command.1, &args_of(&payload, &[("mods", &mods)])).await;
         results.insert(format!("{}_no_data_folder", command.0), portable_save(&world, &answer));
@@ -798,7 +878,9 @@ async fn technology_saves_write_the_golden_packs() {
 /// One `whmm://` request as `unitViewerAssetsTsGolden` records it; `as_dds`: a 200 is compared by its decoded pixels.
 async fn fetch_record(app: &App, url: &str, as_dds: bool) -> Json {
     use super::assets::AssetReply;
-    let reply = crate::app::asset_url::serve_url(&app.backend.app(), url).await;
+    let path_and_query = format!("/{}", url.strip_prefix("whmm://").unwrap_or(url));
+    let (path, query) = path_and_query.split_once('?').map_or((path_and_query.as_str(), None), |(path, query)| (path, Some(query)));
+    let reply = crate::app::asset_url::serve_path(&app.backend.app(), path, query).await;
     let (status, mime, cache, body) = match reply {
         AssetReply::Bytes { body, mime, cache_control } => (200.0, Some(mime), Some(cache_control), body.into_vec()),
         AssetReply::NotFound => (404.0, None, None, Vec::new()),
@@ -868,7 +950,7 @@ fn unit_asset_url(session: &str, path: &str) -> String {
 }
 
 async fn assets_catalog(app: &App, mods: &str) -> String {
-    let answer = app.call("app_get_unit_viewer_catalog", &with_mods(mods, &[])).await;
+    let answer = app.call("unit_viewer_catalog", &with_mods(mods, &[])).await;
     assert_eq!(answer.get("success"), Some(&Json::Bool(true)), "{}", answer.to_json_string());
     text(at(&answer, &["sessionId"])).to_string()
 }
@@ -876,7 +958,7 @@ async fn assets_catalog(app: &App, mods: &str) -> String {
 async fn prewarm(app: &App, session: &str, paths: &[&str]) -> Json {
     let paths = Json::Arr(paths.iter().map(|path| Json::Str((*path).into())).collect());
     let args = format!(r#"{{"sessionId":{},"assetPaths":{}}}"#, quoted(session), paths.to_json_string());
-    app.call("app_prewarm_unit_viewer_assets", &args).await
+    app.call("prewarm_unit_viewer_assets", &args).await
 }
 
 /// `{success, error, resolved, resolvedSorted}` of a prewarm answer.

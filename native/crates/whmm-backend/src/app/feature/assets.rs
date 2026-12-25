@@ -165,11 +165,6 @@ impl AppApi<'_> {
         self.state().feature.icons.register(icons)
     }
 
-    /// `clearIconAssets`: drops every icon and returns the new generation.
-    pub fn clear_icons(&self) -> u32 {
-        self.state().feature.icons.clear()
-    }
-
     /// The registered icon of a path (any spelling): its bytes and mime type.
     pub fn icon_asset(&self, path: &str) -> Option<(Arc<[u8]>, String)> {
         self.state().feature.icons.get(path).map(|entry| (entry.bytes.clone(), entry.mime.clone()))

@@ -601,7 +601,7 @@ mod buffer_command_tests {
     use super::*;
 
     #[tokio::test]
-    async fn preview_read_returns_a_32_mib_attachment_and_enforces_transport_kind() {
+    async fn preview_read_returns_a_32_mib_body_and_the_transport_kind_is_enforced() {
         const SIZE: usize = 32 * 1024 * 1024;
         let backend = Backend::new("test", Arc::new(crate::events::NullSink));
         let directory = std::env::temp_dir().join(format!(
@@ -621,21 +621,16 @@ mod buffer_command_tests {
             .inner
             .register_preview("buffer-test", file.to_string_lossy().as_ref());
 
-        let args = r#"{"url":"whmm://model-preview/buffer-test/large.glb"}"#;
-        let (json, buffers) = backend
-            .call_with_buffers("app_asset_serve", args, Vec::new(), None)
-            .await
-            .unwrap();
-        assert_eq!(
-            serde_json::from_str::<serde_json::Value>(&json).unwrap()["status"],
-            200
-        );
-        assert_eq!(buffers.len(), 1);
-        assert_eq!(buffers[0].len(), SIZE);
-        assert!(buffers[0].iter().all(|byte| *byte == 0x5a));
+        let path = "/model-preview/buffer-test/large.glb";
+        let reply = crate::app::asset_url::serve_path(&backend.app(), path, None).await;
+        let crate::app::feature::assets::AssetReply::Bytes { body, .. } = reply else {
+            panic!("the preview is served from memory");
+        };
+        assert_eq!(body.as_slice().len(), SIZE);
+        assert!(body.as_slice().iter().all(|byte| *byte == 0x5a));
 
         let plain_error = backend
-            .call("app_asset_serve", args, None)
+            .call("unit_viewer_asset", "{}", None)
             .await
             .unwrap_err();
         assert!(plain_error.message.contains("takes buffers"));

@@ -4,10 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use serde_json::{json, Value};
-
 use super::assets::{map_cache_file, query_param, AssetReply, ESF_MAP_IMAGE_DIR};
-use crate::app::asset_url::{serve_path, serve_url};
+use crate::app::asset_url::serve_path;
 use crate::app::state::test_support::{facts, temp_dir};
 use crate::{Backend, NullSink};
 
@@ -68,7 +66,7 @@ async fn the_registry_generation_rules() {
     let (bytes, mime) = api.icon_asset("a.png").unwrap();
     assert_eq!((&bytes[..], mime.as_str()), (&b"second"[..], "image/gif"));
     // clear drops everything and bumps; what was registered before is a 404 afterwards
-    assert_eq!(api.clear_icons(), 4);
+    assert_eq!(b.app().state().feature.icons.clear(), 4);
     assert!(api.icon_asset("a.png").is_none() && api.icon_asset("b.png").is_none());
     assert_eq!(api.icon_generation(), 4);
     assert_eq!(api.register_icons(icons(&[("a.png", b"third", "image/png")])), 5);
@@ -177,21 +175,16 @@ async fn other_hosts_and_the_preview_host_are_404() {
 }
 
 #[tokio::test]
-async fn both_shells_reach_the_resolver_and_a_bad_escape_is_a_404() {
+async fn a_request_reaches_the_resolver_and_a_bad_escape_is_a_404() {
     let dir = temp_dir("assets-urls");
     let b = backend_in(&dir).await;
     let api = b.app();
     api.register_icons(icons(&[("ui\\campaign ui\\a b.png", b"icon", "image/png")]));
-    // Electron: `whmm://<host>/<generation>/<encoded path>`; the host is lower cased as a standard scheme does
-    let electron = expect_bytes(serve_url(&api, "whmm://ICON/3/ui%5Ccampaign%20ui%5Ca%20b.png").await);
-    assert_eq!(electron, (b"icon".to_vec(), "image/png".to_owned(), IMMUTABLE));
-    // Tauri: `http://whmm.localhost/<host>/...`, the request path and its query
-    let tauri = expect_bytes(serve_path(&api, "/icon/3/ui%5Ccampaign%20ui%5Ca%20b.png", None).await);
-    assert_eq!(tauri, electron);
-    // accepted difference (design 10 Q6): a malformed escape was a 500 in Electron, it is a 404 now
-    assert!(matches!(serve_url(&api, "whmm://icon/3/%E0%A4%A").await, AssetReply::NotFound));
+    // `http://whmm.localhost/<host>/...`, the request path and its query
+    let answer = expect_bytes(serve_path(&api, "/icon/3/ui%5Ccampaign%20ui%5Ca%20b.png", None).await);
+    assert_eq!(answer, (b"icon".to_vec(), "image/png".to_owned(), IMMUTABLE));
+    assert!(matches!(serve_path(&api, "/icon/3/%E0%A4%A", None).await, AssetReply::NotFound));
     assert!(matches!(serve_path(&api, "/icon/3/%FF", None).await, AssetReply::NotFound));
-    assert!(matches!(serve_url(&api, "https://icon/3/a").await, AssetReply::NotFound));
     assert!(matches!(serve_path(&api, "/", None).await, AssetReply::NotFound));
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -210,52 +203,36 @@ fn query_strings_are_read_like_url_search_params() {
     assert_eq!(query_param("p%61ck=v", "pack").as_deref(), Some("v"));
 }
 
-async fn serve_command(b: &Backend, url: &str) -> (Value, Vec<Vec<u8>>) {
-    let (json, buffers) = b.call_with_buffers("app_asset_serve", &json!({ "url": url }).to_string(), Vec::new(), None).await.unwrap();
-    (serde_json::from_str(&json).unwrap(), buffers)
-}
-
 #[tokio::test]
-async fn the_serve_command_answers_status_headers_and_the_body_or_a_file() {
+async fn a_served_request_answers_the_body_or_a_file_or_not_found() {
     let dir = temp_dir("assets-command");
     let b = backend_in(&dir).await;
     let images = dir.join(ESF_MAP_IMAGE_DIR);
     std::fs::create_dir_all(&images).unwrap();
     std::fs::write(images.join(format!("{HASH}.png")), b"map").unwrap();
-    b.app().register_icons(icons(&[("ui\\a.png", b"icon", "image/png")]));
+    let api = b.app();
+    api.register_icons(icons(&[("ui\\a.png", b"icon", "image/png")]));
 
-    let (answer, buffers) = serve_command(&b, "whmm://icon/1/ui%5Ca.png").await;
-    assert_eq!(answer, json!({"status": 200, "mime": "image/png", "cacheControl": IMMUTABLE}));
-    assert_eq!(buffers, vec![b"icon".to_vec()]);
-    let (answer, buffers) = serve_command(&b, &format!("whmm://map-cache/{HASH}/background.png")).await;
-    assert_eq!(
-        answer,
-        json!({"status": 200, "mime": "image/png", "cacheControl": IMMUTABLE, "filePath": images.join(format!("{HASH}.png")).to_string_lossy()})
-    );
-    assert!(buffers.is_empty(), "a file is streamed by the shell, not copied");
-    for url in ["whmm://icon/1/ui%5Cmissing.png", "whmm://icon/1/%FF", "whmm://model-preview/x/model.glb", "nonsense"] {
-        let (answer, buffers) = serve_command(&b, url).await;
-        assert_eq!((answer, buffers.len()), (json!({"status": 404}), 0), "{url}");
+    let answer = expect_bytes(serve_path(&api, "/icon/1/ui%5Ca.png", None).await);
+    assert_eq!(answer, (b"icon".to_vec(), "image/png".to_owned(), IMMUTABLE));
+    let AssetReply::File { path, mime, cache_control } = serve_path(&api, &format!("/map-cache/{HASH}/background.png"), None).await else {
+        panic!("a map image is streamed by the shell, not copied");
+    };
+    assert_eq!((path, mime, cache_control), (images.join(format!("{HASH}.png")), "image/png", IMMUTABLE));
+    for path in ["/icon/1/ui%5Cmissing.png", "/icon/1/%FF", "/model-preview/x/model.glb", "nonsense"] {
+        assert!(matches!(serve_path(&api, path, None).await, AssetReply::NotFound), "{path}");
     }
-    // a plain call of a buffer command is refused
-    assert!(b.call("app_asset_serve", &json!({"url": "whmm://icon/1/a"}).to_string(), None).await.is_err());
     let _ = std::fs::remove_dir_all(dir);
 }
 
 #[tokio::test]
-async fn the_register_and_clear_commands_move_the_generation() {
+async fn registering_and_clearing_icons_move_the_generation() {
     let dir = temp_dir("assets-register");
     let b = backend_in(&dir).await;
-    let args = json!({"icons": [{"path": "UI/A.png", "mimeType": "image/png"}, {"path": "ui\\b.jpg", "mimeType": "image/jpeg"}]}).to_string();
-    let (answer, returned) = b.call_with_buffers("app_icons_register", &args, vec![b"aa".to_vec(), b"bb".to_vec()], None).await.unwrap();
-    assert_eq!((answer.as_str(), returned.len()), (r#"{"generation":1}"#, 0));
+    assert_eq!(b.app().register_icons(icons(&[("UI/A.png", b"aa", "image/png"), ("ui\\b.jpg", b"bb", "image/jpeg")])), 1);
     assert_eq!(&b.app().icon_asset("ui\\a.png").unwrap().0[..], b"aa");
     assert_eq!(b.app().icon_asset("ui\\b.jpg").unwrap().1, "image/jpeg");
-    // one attachment per entry
-    let error = b.call_with_buffers("app_icons_register", &args, vec![b"aa".to_vec()], None).await.unwrap_err();
-    assert!(error.message.contains("2 icons but 1 attachments"), "{}", error.message);
-    assert_eq!(b.app().icon_generation(), 1, "a refused registration changes nothing");
-    assert_eq!(b.call("app_icons_clear", "{}", None).await.unwrap(), r#"{"generation":2}"#);
+    assert_eq!(b.app().state().feature.icons.clear(), 2);
     assert!(b.app().icon_asset("ui\\a.png").is_none());
     let _ = std::fs::remove_dir_all(dir);
 }

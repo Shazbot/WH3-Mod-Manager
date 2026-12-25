@@ -202,8 +202,8 @@ async fn a_decision_no_renderer_can_receive_is_cancelled() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn previews_are_served_by_the_asset_resolver_for_both_shells() {
-    use crate::app::asset_url::{serve_path, serve_url};
+async fn previews_are_served_by_the_asset_resolver() {
+    use crate::app::asset_url::serve_path;
     use crate::app::feature::assets::AssetReply;
 
     let app = app("asset-host-preview");
@@ -221,25 +221,25 @@ async fn previews_are_served_by_the_asset_resolver_for_both_shells() {
     };
     const IMMUTABLE: &str = "public, max-age=31536000, immutable";
     assert_eq!(
-        ok(serve_url(&api, "whmm://model-preview/p%201/model.glb").await),
+        ok(serve_path(&api, "/model-preview/p%201/model.glb", None).await),
         (b"glb".to_vec(), "model/gltf-binary".to_string(), IMMUTABLE)
     );
     assert_eq!(ok(serve_path(&api, "/model-preview/p%201/sub/t%20a.png", None).await).1, "image/png");
-    for url in [
-        "whmm://model-preview/",
-        "whmm://model-preview/p%201",
-        "whmm://model-preview/p%201/",
-        "whmm://model-preview/unknown/model.glb",
-        "whmm://model-preview/p%201/..%2Fsecret.txt",
-        "whmm://model-preview/p%201/%2E%2E/secret.txt",
-        "whmm://model-preview/p%201/missing.glb",
+    for path in [
+        "/model-preview/",
+        "/model-preview/p%201",
+        "/model-preview/p%201/",
+        "/model-preview/unknown/model.glb",
+        "/model-preview/p%201/..%2Fsecret.txt",
+        "/model-preview/p%201/%2E%2E/secret.txt",
+        "/model-preview/p%201/missing.glb",
     ] {
-        assert!(matches!(serve_url(&api, url).await, AssetReply::NotFound), "{url}");
+        assert!(matches!(serve_path(&api, path, None).await, AssetReply::NotFound), "{path}");
     }
-    assert!(matches!(serve_url(&api, "whmm://model-preview/p%201/%zz").await, AssetReply::Failed(_)));
+    assert!(matches!(serve_path(&api, "/model-preview/p%201/%zz", None).await, AssetReply::Failed(_)));
 
     app.backend.shared.asset_host_manager.release_preview(api.asset_host_ordinal(), &js(json!("p 1"))).await;
-    assert!(matches!(serve_url(&api, "whmm://model-preview/p%201/model.glb").await, AssetReply::NotFound));
+    assert!(matches!(serve_path(&api, "/model-preview/p%201/model.glb", None).await, AssetReply::NotFound));
 }
 
 #[tokio::test(flavor = "multi_thread")]

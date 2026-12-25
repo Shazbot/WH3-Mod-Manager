@@ -4,7 +4,7 @@ mod app_support;
 
 use std::time::{Duration, Instant};
 
-use app_support::{context, endpoint, ok, refused, run, unique, FakeApp, Folder, Reply};
+use app_support::{context, endpoint, ok, refused, run, FakeApp, Folder, Reply};
 use whmm_automation::app_client::Link;
 use whmm_automation::{Code, Context, Json};
 
@@ -310,10 +310,8 @@ fn the_server_of_the_app_answers_this_client() {
         .unwrap();
     let server = {
         let (backend, endpoint) = (backend.clone(), setup.endpoint.clone());
-        let args = format!(r#"{{"endpoint":{}}}"#, Json::Str(endpoint).to_json_string());
         runtime.spawn(async move {
-            let id = unique();
-            backend.call("app_control_serve", &args, Some(&id)).await
+            backend.app().app_control_serve_at(endpoint, false, std::future::pending()).await
         })
     };
     let status = || {
@@ -334,11 +332,10 @@ fn the_server_of_the_app_answers_this_client() {
     );
 
     // Not ready: the client keeps asking until the window reports.
-    let call = |name: &str, args: &str| runtime.block_on(backend.call(name, args, None)).unwrap();
     std::thread::scope(|scope| {
         let client = scope.spawn(|| run(&setup.context, r#"{"operation":"mods_list"}"#));
         std::thread::sleep(Duration::from_millis(200));
-        call("app_control_ready", r#"{"source":1}"#);
+        backend.app().app_control_ready(1);
         let deadline = Instant::now() + Duration::from_secs(5);
         let request = loop {
             let found = events
@@ -356,10 +353,9 @@ fn the_server_of_the_app_answers_this_client() {
         };
         assert_eq!(method(&request), "listMods");
         let id = request.get("id").unwrap().to_json_string();
-        call(
-            "app_control_forward_reply",
-            &format!(r#"{{"response":{{"v":1,"id":{id},"ok":true,"result":{{"mods":[]}}}}}}"#),
-        );
+        assert!(backend
+            .app()
+            .app_control_forward_reply(&format!(r#"{{"v":1,"id":{id},"ok":true,"result":{{"mods":[]}}}}"#)));
         let (data, _) = client.join().unwrap().unwrap();
         assert_eq!(data, r#"{"mods":[],"startedApp":false}"#);
     });

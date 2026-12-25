@@ -10,8 +10,8 @@
 pub(crate) mod ancillaries;
 pub mod assets;
 pub(crate) mod buildings;
+mod args;
 pub(crate) mod capture;
-pub(crate) mod commands;
 pub(crate) mod confirm;
 pub(crate) mod env;
 pub(crate) mod handles;
@@ -41,6 +41,8 @@ mod asset_tests;
 #[cfg(test)]
 mod feature_tests;
 #[cfg(test)]
+mod test_args;
+#[cfg(test)]
 mod golden_tests;
 #[cfg(test)]
 mod uv_tests;
@@ -58,7 +60,7 @@ use crate::error::CommandError;
 use crate::WindowTarget;
 use capture::RequestGeneration;
 pub use capture::{Feature, FeatureCapture, FeatureCaptureArgs, IndexRequest, ModArg};
-pub use commands::{
+pub use args::{
     AppAncillariesCatalogArgs, AppAncillariesDetailArgs, AppBuildingsCaiArgs,
     AppBuildingsCatalogArgs, AppBuildingsRegionArgs,
     AppSkillsCreateTreeArgs, AppSkillsForSubtypeArgs, AppSubtypeArgs, AppTechArgs, AppTechTreeArgs,

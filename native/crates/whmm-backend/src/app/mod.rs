@@ -1641,13 +1641,33 @@ impl AppApi<'_> {
         packaged: bool,
         shutdown: impl std::future::Future<Output = ()>,
     ) -> Result<bool, CommandError> {
+        self.serve_control(None, packaged, shutdown).await
+    }
+
+    /// [`AppApi::app_control_serve`] on another endpoint than the user's, so that a test does not meet a running app.
+    #[cfg(any(test, feature = "test-harness"))]
+    pub async fn app_control_serve_at(
+        &self,
+        endpoint: String,
+        packaged: bool,
+        shutdown: impl std::future::Future<Output = ()>,
+    ) -> Result<bool, CommandError> {
+        self.serve_control(Some(endpoint), packaged, shutdown).await
+    }
+
+    async fn serve_control(
+        &self,
+        endpoint: Option<String>,
+        packaged: bool,
+        shutdown: impl std::future::Future<Output = ()>,
+    ) -> Result<bool, CommandError> {
         let ctx = self.backend.standalone_context();
         let token = ctx.clone();
         let stop = async move {
             shutdown.await;
             token.cancel();
         };
-        crate::app_control::serve(ctx, None, packaged, stop).await
+        crate::app_control::serve(ctx, endpoint, packaged, stop).await
     }
 
     /// The main window's renderer reported ready; `source` is the page (Electron `webContents` id, 1 in Tauri).
@@ -1847,9 +1867,7 @@ fn existing_pack_units(paths: &[String]) -> Vec<Vec<u16>> {
 }
 
 pub(crate) fn commands() -> Vec<crate::registry::Command> {
-    let mut commands = text_files::commands();
-    commands.extend(feature::commands::commands());
-    commands
+    text_files::commands()
 }
 
 #[cfg(test)]

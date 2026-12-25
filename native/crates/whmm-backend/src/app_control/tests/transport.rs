@@ -1,9 +1,10 @@
-//! A real round trip through the commands and the OS transport: a named pipe on Windows, a Unix socket elsewhere.
+//! A real round trip through the app methods and the OS transport: a named pipe on Windows, a Unix socket elsewhere.
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use serde_json::{json, Value};
+use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+use tokio::sync::oneshot;
 
 use crate::app::PlatformFacts;
 use crate::backend::Backend;
@@ -116,11 +117,14 @@ async fn ask<S: AsyncRead + AsyncWrite + Unpin>(stream: &mut S, line: &str) -> S
     read_line(stream).await
 }
 
-async fn serve(backend: &Backend, endpoint: &str, request_id: &'static str) -> tokio::task::JoinHandle<Value> {
-    let (backend, args) = (backend.clone(), json!({ "endpoint": endpoint }).to_string());
-    tokio::spawn(async move {
-        serde_json::from_str(&backend.call("app_control_serve", &args, Some(request_id)).await.unwrap()).unwrap()
-    })
+/// Runs the server until the sender is used or dropped; the handle answers whether it listened.
+fn serve(backend: &Backend, endpoint: &str) -> (oneshot::Sender<()>, tokio::task::JoinHandle<bool>) {
+    let (backend, endpoint) = (backend.clone(), endpoint.to_owned());
+    let (stop, stopped) = oneshot::channel::<()>();
+    let server = tokio::spawn(async move {
+        backend.app().app_control_serve_at(endpoint, false, async { drop(stopped.await) }).await.unwrap()
+    });
+    (stop, server)
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -131,9 +135,9 @@ async fn requests_round_trip_over_the_real_endpoint() {
     let backend = booted(&root, "a-data", &events);
     // The snapshot comes from the app state: the version of the facts, the default game, two enabled mods.
     backend.app().set_enabled_mods("[{},{}]").unwrap();
-    backend.call("app_control_ready", r#"{"source":1}"#, None).await.unwrap();
+    backend.app().app_control_ready(1);
 
-    let server = serve(&backend, &endpoint, "serve-1").await;
+    let (stop, server) = serve(&backend, &endpoint);
     wait_for_log(&backend, "Listening on").await;
 
     let mut client = connect(&endpoint).await;
@@ -157,17 +161,16 @@ async fn requests_round_trip_over_the_real_endpoint() {
     let renderer_id = forwarded["id"].as_str().unwrap().to_owned();
     assert_ne!(renderer_id, "lm");
     // Written by hand: a `json!` value would sort the members, and the reply keeps the renderer's order.
-    let reply = format!(r#"{{"response":{{"v":1,"id":"{renderer_id}","ok":true,"result":{{"mods":[]}}}}}}"#);
-    let matched = backend.call("app_control_forward_reply", &reply, None).await.unwrap();
-    assert_eq!(matched, r#"{"matched":true}"#);
+    let reply = format!(r#"{{"v":1,"id":"{renderer_id}","ok":true,"result":{{"mods":[]}}}}"#);
+    assert!(backend.app().app_control_forward_reply(&reply));
     assert_eq!(read_line(&mut client).await, r#"{"v":1,"id":"lm","ok":true,"result":{"mods":[]}}"#);
     // A second reply for the same id matches nothing.
-    assert_eq!(backend.call("app_control_forward_reply", &reply, None).await.unwrap(), r#"{"matched":false}"#);
+    assert!(!backend.app().app_control_forward_reply(&reply));
 
     // A second server on the same endpoint is refused (D-PIPE-FIRST-INSTANCE / the stale-socket probe).
     let rival = booted(&root, "a-rival-data", &Capture::default());
-    let rival_result = serve(&rival, &endpoint, "serve-2").await.await.unwrap();
-    assert_eq!(rival_result, json!({ "listening": false }));
+    let (_stop_rival, rival_server) = serve(&rival, &endpoint);
+    assert!(!rival_server.await.unwrap());
     let rival_logs = control_logs(&rival);
     assert_eq!(rival_logs.len(), 1, "{rival_logs:?}");
     if cfg!(windows) {
@@ -181,12 +184,12 @@ async fn requests_round_trip_over_the_real_endpoint() {
     // The first server still answers, and its socket was not touched.
     assert!(ask(&mut client, r#"{"v":1,"id":"again","method":"status"}"#).await.contains(r#""id":"again""#));
     // One server per backend.
-    let again = backend.call("app_control_serve", &json!({ "endpoint": endpoint }).to_string(), Some("serve-3")).await;
+    let again = backend.app().app_control_serve_at(endpoint.clone(), false, std::future::pending()).await;
     assert!(again.unwrap_err().message.contains("already running"));
 
-    // Cancelling the serve command shuts the server down and removes the socket this run created.
-    backend.cancel("serve-1");
-    assert_eq!(tokio::time::timeout(Duration::from_secs(5), server).await.unwrap().unwrap(), json!({ "listening": true }));
+    // The shutdown future ends the server and removes the socket this run created.
+    stop.send(()).unwrap();
+    assert!(tokio::time::timeout(Duration::from_secs(5), server).await.unwrap().unwrap());
     #[cfg(unix)]
     assert!(!std::path::Path::new(&endpoint).exists());
 }
@@ -197,7 +200,7 @@ async fn a_line_over_the_limit_closes_the_connection_but_not_the_server() {
     let endpoint = endpoint_for(&root, "b");
     let events = Capture::default();
     let backend = booted(&root, "b-data", &events);
-    let server = serve(&backend, &endpoint, "serve-limit").await;
+    let (stop, server) = serve(&backend, &endpoint);
     wait_for_log(&backend, "Listening on").await;
 
     let mut client = connect(&endpoint).await;
@@ -209,6 +212,6 @@ async fn a_line_over_the_limit_closes_the_connection_but_not_the_server() {
 
     let mut fresh = connect(&endpoint).await;
     assert!(ask(&mut fresh, r#"{"v":1,"id":"1","method":"status"}"#).await.contains(r#""ok":true"#));
-    backend.cancel("serve-limit");
+    stop.send(()).unwrap();
     server.await.unwrap();
 }

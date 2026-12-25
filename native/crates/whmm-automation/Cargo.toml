@@ -27,6 +27,7 @@ libc = "0.2"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Console", "Win32_System_Threading"] }
 
 [dev-dependencies]
+whmm-backend = { path = "../whmm-backend", features = ["test-harness"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "sync"] }
 

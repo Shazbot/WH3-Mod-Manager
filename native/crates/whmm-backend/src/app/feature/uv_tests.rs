@@ -36,7 +36,7 @@ use whmm_features::buildings::icons::DiplomacyIcon;
 use whmm_features::{ancillaries::pending::AncillariesPendingRows, buildings::pending::BuildingsPendingRows};
 use super::feature_tests::{native, set_game, world, Shared, World};
 use super::inputs::{Fut, Ops};
-use super::commands::{AppAncillariesDetailArgs, AppBuildingsRegionArgs};
+use super::args::{AppAncillariesDetailArgs, AppBuildingsRegionArgs};
 use super::unit_viewer::{asset_pack_paths, handle_key, UnitViewer, EXPIRED};
 use super::visuals::{mod_label, pack_lists, visuals_session_id, ExtractArgs, Visuals};
 use crate::error::CommandError;
@@ -961,13 +961,6 @@ async fn closing_the_handles_drops_the_unit_viewer_handle_and_the_icons() {
     // The next call builds again.
     uv.parts(vec![a_mod("a.pack", 1.0, 5.0)]).await;
     assert_eq!(env.calls_of("unit_viewer_build").len(), 2);
-}
-
-#[test]
-fn a_members_wire_text_is_its_json_text_itself_not_a_string_holding_it() {
-    let text = r#"{"success":true,"units":[{"name":"q\"x\\y","é":1}]}"#;
-    assert_eq!(serde_json::to_string(&super::commands::JsonText(text.to_owned())).unwrap(), text);
-    assert!(serde_json::to_string(&super::commands::JsonText("{not json".to_owned())).is_err());
 }
 
 // ---- T3d: Buildings, Ancillaries and the campaign map on the same host -------------------------------------------------

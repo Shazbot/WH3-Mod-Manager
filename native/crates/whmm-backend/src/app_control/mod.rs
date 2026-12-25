@@ -6,14 +6,13 @@
 //!
 //! # Shell contract
 //!
-//! - Start `AppApi::app_control_serve(packaged, shutdown)` (Tauri) or the main-only command `app_control_serve {packaged}`
-//!   (Electron: long-lived, request id required, cancel it on `will-quit` and wait for it to settle, which removes the
-//!   Unix socket). Resolves `{listening}`; `listening: false` means the bind failed and the reason is in `main.log`.
-//!   `packaged` is the shell's `app.isPackaged`: only then the app path is recorded in `<userData>/app-control.json`.
-//! - `app_control_ready {source}` when the main window's renderer reports ready, `app_control_not_ready {source}` on a
+//! - Start `AppApi::app_control_serve(packaged, shutdown)`: it runs until `shutdown` resolves, which removes the Unix
+//!   socket, and answers whether it listened; `false` means the bind failed and the reason is in `main.log`. `packaged`:
+//!   only then the app path is recorded in `<userData>/app-control.json`.
+//! - `app_control_ready(source)` when the main window's renderer reports ready, `app_control_not_ready(source)` on a
 //!   reload (main frame, not a same-document navigation), a render-process crash or the window's destruction. `source`
 //!   identifies the page; a reset from another page than the ready one is ignored.
-//! - `app_control_forward_reply {response}`: every `appControlResponse` the renderer sends, unfiltered (matching by id,
+//! - `app_control_forward_reply(response)`: every `appControlResponse` the renderer sends, unfiltered (matching by id,
 //!   duplicates and unknown ids are ignored in Rust).
 //! - `app_control_launch_begin {launchId}` / `app_control_launch_outcome {launchId, started, message?}`: Electron's
 //!   `startGame` handler (`beginGameLaunch()` and its reporter). A shell without a game launch calls
@@ -35,18 +34,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use serde::{Deserialize, Serialize};
-use serde_json::value::RawValue;
-use specta_typescript::Unknown;
-
 use self::core::{timer_ms, Core, Env, Outbound};
 use self::transport::{InfoFile, ServeConfig};
 use crate::backend::{Backend, CommandContext};
 use crate::campaign_load::CampaignLoadResult;
-use crate::collect_commands;
 use crate::error::CommandError;
 use crate::events::WindowTarget;
-use crate::registry::Command;
 
 #[cfg(windows)]
 const PLATFORM: &str = "win32";
@@ -166,93 +159,4 @@ pub(crate) async fn serve(
     let listening = transport::run(core, ServeConfig { endpoint, info_file }, shutdown).await;
     hub.clear_pending();
     Ok(listening)
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Commands
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppControlServeArgs {
-    /// The shell's `app.isPackaged`: only then the app path is recorded for the CLI after listening.
-    #[serde(default)]
-    pub packaged: bool,
-    /// Replaces the per-user endpoint name (tests only).
-    #[serde(default)]
-    #[specta(optional)]
-    pub endpoint: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppControlServeResult {
-    /// False when the endpoint could not be bound (the app log says why).
-    pub listening: bool,
-}
-
-/// Serves the control endpoint until cancelled. Needs a request id.
-#[specta::specta]
-pub async fn app_control_serve(
-    ctx: CommandContext,
-    args: AppControlServeArgs,
-) -> Result<AppControlServeResult, CommandError> {
-    if ctx.request_id().is_none() {
-        return Err(CommandError::invalid_args("app_control_serve needs a request id"));
-    }
-    let listening = serve(ctx.clone(), args.endpoint, args.packaged, ctx.cancelled()).await?;
-    Ok(AppControlServeResult { listening })
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppControlSourceArgs {
-    /// The page: the Electron `webContents` id, 1 in Tauri.
-    #[specta(type = f64)]
-    pub source: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppControlEmptyResult {}
-
-/// The main window's renderer reports ready (`appControlReady`).
-#[specta::specta]
-pub async fn app_control_ready(
-    ctx: CommandContext,
-    args: AppControlSourceArgs,
-) -> Result<AppControlEmptyResult, CommandError> {
-    ctx.backend().shared.app_control.set_ready(args.source);
-    Ok(AppControlEmptyResult {})
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppControlMatched {
-    /// Whether the call changed anything (a reply matched a pending request, a reset cleared the ready flag...).
-    pub matched: bool,
-}
-
-#[derive(Debug, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppControlForwardReplyArgs {
-    /// The renderer's `AppControlResponse`, exactly as it sent it.
-    #[specta(type = Unknown)]
-    pub response: Box<RawValue>,
-}
-
-/// An `appControlResponse` from the renderer.
-#[specta::specta]
-pub async fn app_control_forward_reply(
-    ctx: CommandContext,
-    args: AppControlForwardReplyArgs,
-) -> Result<AppControlMatched, CommandError> {
-    Ok(AppControlMatched { matched: ctx.backend().shared.app_control.forward_reply(args.response.get()) })
-}
-
-pub fn commands() -> Vec<Command> {
-    collect_commands![
-        app_control_serve,
-        app_control_ready,
-        app_control_forward_reply,
-    ]
 }

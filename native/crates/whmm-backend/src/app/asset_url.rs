@@ -1,7 +1,7 @@
 //! The asset URLs of the renderer (`src/assetUrls.ts`) as the Rust side sees them. Electron serves
 //! `whmm://<host>/<path>`; the Tauri shell registers the `whmm` protocol ([`SHELL_BASE`]), which WebView2 reaches as
-//! `http://whmm.localhost/<host>/<path>`, so the host is the first path segment. Both shells serve a request through
-//! [`serve_url`] (Electron) or [`serve_path`] (Tauri), which parse it and ask the resolver in `feature::assets`.
+//! `http://whmm.localhost/<host>/<path>`, so the host is the first path segment. The shell serves a request through
+//! [`serve_path`], which parses it and asks the resolver in `feature::assets`.
 /// The asset address of the Tauri shell, for `whmm-tauri`.
 pub use whmm_features::asset_url::SHELL_BASE;
 use super::feature::assets::AssetReply;
@@ -62,14 +62,6 @@ pub fn parse_electron_url(url: &str) -> Option<ParsedAssetUrl> {
     let path = path.strip_prefix('/').unwrap_or(path);
     let segments = path.split('/').map(percent_decode).collect::<Option<Vec<_>>>()?;
     Some(ParsedAssetUrl { host: host.to_lowercase(), segments, query })
-}
-
-/// Serves an Electron URL. `None` parses as a 404.
-pub async fn serve_url(app: &AppApi<'_>, url: &str) -> AssetReply {
-    match parse_electron_url(url) {
-        Some(parsed) => serve_parsed(app, url, parsed).await,
-        None => unparseable(url.starts_with("whmm://model-preview/")),
-    }
 }
 
 /// A preview URL with a malformed escape was a 500 (`decodeURIComponent` threw); every other host answers 404.
