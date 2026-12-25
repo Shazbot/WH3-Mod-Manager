@@ -596,6 +596,61 @@ fn e12_active_output_handles_prune_the_other_branch_and_a_join_survives() {
     assert!(result.success);
 }
 
+/// Runs a graph whose "if" node continues through `yes` only.
+fn run_if(nodes: &[SerializedNode], connections: &[SerializedConnection]) -> GraphResult<Json> {
+    let mut stub = Stub::default();
+    stub.on("if", |_| {
+        let mut result = NodeResult::ok(None);
+        result.active_output_handles = Some(vec!["yes".to_string()]);
+        Ok(result)
+    });
+    run(&mut stub, nodes, connections)
+}
+
+#[test]
+fn e12_pruning_a_very_deep_chain_does_not_overflow_the_stack() {
+    let ids: Vec<String> = (0..100_000).map(|i| format!("n{i}")).collect();
+    let mut nodes = vec![node("if", "t")];
+    nodes.extend(ids.iter().map(|id| node(id, "t")));
+    let mut connections = vec![wire("if:no", &ids[0])];
+    connections.extend(ids.windows(2).map(|pair| wire(&pair[0], &pair[1])));
+    let result = run_if(&nodes, &connections);
+    assert_eq!(result.total_executed, 1);
+    assert_eq!(result.skipped_node_ids, ids);
+}
+
+#[test]
+fn e12_pruning_skips_depth_first_and_stops_at_live_parents_and_cycles() {
+    let nodes: Vec<_> = ["if", "live", "a", "b", "c", "d", "shared", "tail", "loop1", "loop2"]
+        .iter()
+        .map(|id| node(id, "t"))
+        .collect();
+    let connections = [
+        wire("if:no", "a"),
+        wire("if:yes", "live"),
+        wire("a", "b"),
+        wire("a", "c"),
+        // `d` has two dead parents: it is skipped after the second, before `a`'s next edge.
+        wire("b", "d"),
+        wire("c", "d"),
+        wire("a", "shared"),
+        wire("live", "shared"),
+        wire("shared", "tail"),
+        // A cycle: its back edge counts as a live way in.
+        wire("d", "loop1"),
+        wire("loop1", "loop2"),
+        wire("loop2", "loop1"),
+    ];
+    let result = run_if(&nodes, &connections);
+    // The cycle is neither skipped nor run.
+    assert_eq!(result.skipped_node_ids, ["a", "b", "c", "d"]);
+    assert_eq!(ids(&result), ["if", "live", "shared", "tail"]);
+
+    let entered_cycle = [wire("if:no", "loop1"), wire("loop1", "loop2"), wire("loop2", "loop1"), wire("if:yes", "live")];
+    let result = run_if(&nodes[..2].iter().chain(&nodes[8..]).cloned().collect::<Vec<_>>(), &entered_cycle);
+    assert!(result.skipped_node_ids.is_empty(), "the back edge keeps the cycle's entry alive");
+}
+
 #[test]
 fn e12_an_edge_with_no_source_handle_is_pruned_when_the_handle_list_does_not_contain_the_empty_handle() {
     let mut stub = Stub::default();

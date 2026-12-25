@@ -114,7 +114,8 @@ Rust paths are below `native/crates/whmm-backend/src/`.
   Saves are atomic; a locked target is retried as `<name>_modified.pack`.
 - **Thumbnails.** The data and custom folder watchers also see `.png`/`.jpg` files and send `setModThumbnails`
   (`{path, imgPath, imgVersion}[]`, `imgVersion` the image's mtime in ms) for listed mods whose thumbnail changed or whose
-  image was touched. Images in `whmm_backups` and `whmm_uploads_<id>` are ignored; Workshop images are not watched.
+  image was touched. Images in `whmm_backups` and `whmm_uploads_<id>` are ignored; Workshop images are not watched. Images are
+  refreshed in one batch after they pause, and at the latest ten such pauses after the first one.
 - **Viewer files changed on disk** send `viewerPackChangedOnDisk`, except for the app's own writes. A failed read sends
   `viewerPackLoadFailed` so the viewer shows the error.
 - **Flows** run only on the Rust engine; an unsupported node type is refused (`UNSUPPORTED_NODE_TYPES`).

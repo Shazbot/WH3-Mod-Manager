@@ -674,6 +674,68 @@ fn mini_startpos_errors_match_typescript() {
 
 use crate::compressed::{compress_esf_block, decompress_esf_block, CompressedEsfBlock};
 
+/// `data` compressed, laid out as `props + stream`, with a block that declares `size` bytes.
+fn lzma_block(data: &[u8], size: u32) -> (Vec<u8>, CompressedEsfBlock) {
+    let pieces = compress_esf_block(data).unwrap();
+    let mut outer = pieces.props.to_vec();
+    outer.extend_from_slice(&pieces.stream);
+    let block = CompressedEsfBlock { stream: (5, outer.len()), uncompressed_size: size, props: (0, 5) };
+    (outer, block)
+}
+
+#[test]
+fn lzma_output_longer_or_shorter_than_declared_is_refused_at_the_sentinel() {
+    // Longer than one decode chunk, all one match run, so the declared end falls inside a match.
+    let data = vec![0u8; 9 * 1024 * 1024];
+    let len = data.len() as u32;
+    let (outer, block) = lzma_block(&data, len);
+    assert_eq!(decompress_esf_block(&outer, &block).unwrap(), data);
+
+    for size in [1000, len - 10] {
+        let (outer, block) = lzma_block(&data, size);
+        let err = decompress_esf_block(&outer, &block).unwrap_err();
+        assert_eq!(err.0, format!("LZMA output size mismatch: got {} bytes, expected {size}.", size + 1));
+    }
+
+    // A huge declared size over a tiny stream: nothing of that size is allocated.
+    let (outer, block) = lzma_block(b"tiny", u32::MAX);
+    let err = decompress_esf_block(&outer, &block).unwrap_err();
+    assert_eq!(err.0, format!("LZMA output size mismatch: got 4 bytes, expected {}.", u32::MAX));
+}
+
+#[test]
+fn lzma_dictionary_is_limited_and_a_limit_failure_is_not_retried() {
+    let data = b"dictionary".repeat(100);
+    let (mut outer, block) = lzma_block(&data, data.len() as u32);
+    outer[1..5].copy_from_slice(&(3u32 << 29).to_le_bytes());
+    assert_eq!(decompress_esf_block(&outer, &block).unwrap(), data);
+    outer[1..5].copy_from_slice(&(1u32 << 31).to_le_bytes());
+    let err = decompress_esf_block(&outer, &block).unwrap_err();
+    assert!(err.0.starts_with("LZMA decompression needs more memory than is available or allowed: "), "{err}");
+}
+
+#[test]
+fn lzma_decompression_can_be_cancelled_before_and_during_the_decode_and_the_retry() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let data = b"cancel".repeat(1000);
+    // Declared too large, so the decode fails once and is retried with an unknown size.
+    let (outer, block) = lzma_block(&data, data.len() as u32 + 10);
+    let run = |allowed: usize| {
+        let calls = std::sync::Arc::new(AtomicUsize::new(0));
+        let seen = calls.clone();
+        let check: crate::cancel::CancelCheck =
+            std::sync::Arc::new(move || seen.fetch_add(1, Ordering::SeqCst) >= allowed);
+        let result = crate::cancel::with_cancel(check, || decompress_esf_block(&outer, &block));
+        (result.unwrap_err(), calls.load(Ordering::SeqCst))
+    };
+    let (uncancelled, checks) = run(usize::MAX);
+    assert!(!uncancelled.is_cancelled(), "{uncancelled}");
+    // `with_cancel` asks once itself; every later check is inside the decoder.
+    for allowed in 1..checks {
+        assert!(run(allowed).0.is_cancelled(), "cancel at check {allowed} of {checks}");
+    }
+}
+
 #[test]
 fn lzma_block_uses_the_vanilla_256k_dictionary_and_round_trips() {
     let data: Vec<u8> = (0..5000u32).flat_map(|i| (i % 97).to_le_bytes()).collect();

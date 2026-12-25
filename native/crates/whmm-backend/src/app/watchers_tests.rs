@@ -7,6 +7,7 @@ use whmm_core::json::Json;
 
 use super::state::test_support::*;
 use super::state::AppState;
+use super::watchers::{Kind, SetEvent, Watched};
 
 /// `until` returns as soon as its condition holds, so this only catches an event that never arrives. It is this long
 /// because a new pack is listed only after the pack header cache is written with `fsync`, under one process-wide lock:
@@ -691,5 +692,67 @@ async fn custom_folder_images_are_coalesced_and_upload_folders_are_ignored() {
         f.sent("setModThumbnails").len() == 1 && f.sent("addMod").is_empty() && f.sent("removeMod").is_empty()
     })
     .await;
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn sustained_image_events_still_refresh_and_pack_events_are_handled_in_between() {
+    let f = Fixture::new("watch-thumb-sustained");
+    let pack = f.data("wh3").join("a.pack");
+    let image = f.data("wh3").join("a.png");
+    write(&pack, b"a");
+    write(&image, b"one");
+    f.scan_and_watch().await;
+    let set = f.state.watchers.take_for_test_peek().expect("a watcher set");
+
+    // A second consumer, fed by hand: the same image again and again, never pausing for the quiet delay.
+    let (events, receiver) = tokio::sync::mpsc::unbounded_channel();
+    let consumer = tokio::spawn(f.state.clone().consume_events(set, receiver));
+    let send = |watched, kind, path: &Path| {
+        let path = path.to_string_lossy().into_owned();
+        let sent = events.send(SetEvent { watched, kind, path, is_directory: false });
+        assert!(sent.is_ok(), "the consumer is running");
+    };
+    let started = std::time::Instant::now();
+    let pack_copy = f.content("wh3").join("9").join("b.pack");
+    let mut sent_pack = false;
+    while f.sent("setModThumbnails").len() < 2 {
+        assert!(started.elapsed() < TIMEOUT, "the batch is never refreshed");
+        send(Watched::Data, Kind::Change, &image);
+        if !sent_pack && !f.sent("setModThumbnails").is_empty() {
+            write(&pack_copy, b"b");
+            send(Watched::Content, Kind::Add, &pack_copy);
+            sent_pack = true;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    f.until("the pack between the images is listed", |f| !f.sent("addMod").is_empty()).await;
+    assert_eq!(f.thumbnails(1).await.len(), 1);
+    drop(events);
+    consumer.await.unwrap();
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn a_thumbnail_goes_to_the_first_mod_listed_at_its_path() {
+    let f = Fixture::new("watch-thumb-duplicate");
+    let pack = f.data("wh3").join("a.pack");
+    write(&pack, b"a");
+    f.scan_and_watch().await;
+    f.state.txn(|tx| {
+        let mut all = tx.get("allMods").and_then(Json::as_arr).cloned().unwrap();
+        all.push(all[0].clone());
+        tx.set("allMods", Json::Arr(all));
+    });
+
+    let image = f.data("wh3").join("a.png");
+    write(&image, b"one");
+    // Both rows of the path report it; only the first row listed takes it.
+    assert_eq!(f.thumbnails(1).await.len(), 2);
+    let images: Vec<String> = f.state.read(|inner| {
+        let all = inner.fields.get("allMods").and_then(Json::as_arr).unwrap();
+        all.iter().map(|mod_| mod_.as_obj().unwrap().get("imgPath").and_then(Json::as_str).unwrap_or_default().to_owned()).collect()
+    });
+    assert_eq!(images, [image.to_string_lossy().into_owned(), String::new()]);
     f.finish().await;
 }

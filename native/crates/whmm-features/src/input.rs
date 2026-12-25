@@ -12,6 +12,7 @@ use std::collections::HashMap;
 use whmm_core::db::{parse_loc_rows, parse_table_lenient, DbVersion, FieldType, Schema};
 use whmm_core::js::{cmp_utf16, to_fixed};
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES};
+use whmm_core::physical_path::same_physical_path;
 use whmm_core::vanilla_db_cache::reader::{VanillaDbCache, TypedColumn};
 use whmm_core::vanilla_db_cache::resolve_parsed_db_version;
 
@@ -229,7 +230,7 @@ fn parsed_from_pack(pack: &SortedPack, entry: usize, file_name: &str, db_name: &
 /// (`db_pack_matches`) and holds the file with the consumer schema's layout, otherwise the pack is parsed.
 pub fn read_tables(pack: &SortedPack, specs: &[TableSpec], schema: &Schema, vanilla: Option<&VanillaDbCache>) -> PackTables {
     let serves = vanilla.is_some_and(|cache| {
-        cache.meta().db_pack_path.as_deref().is_some_and(|p| same_path(p, &pack.path))
+        cache.meta().db_pack_path.as_deref().is_some_and(|p| same_physical_path(p, &pack.path))
     });
     let mut out = PackTables::default();
     for (entry, name) in &pack.files {
@@ -253,11 +254,6 @@ pub fn read_tables(pack: &SortedPack, specs: &[TableSpec], schema: &Schema, vani
         }
     }
     out
-}
-
-fn same_path(a: &str, b: &str) -> bool {
-    let normalise = |p: &str| p.replace('/', "\\").to_lowercase();
-    normalise(a) == normalise(b)
 }
 
 // ---------------------------------------------------------------------------------------------------------------

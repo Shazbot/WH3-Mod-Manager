@@ -1,11 +1,11 @@
 //! Port of `tools/esf/src/esf/compressed.ts`: the LZMA `COMPRESSED_DATA` block of `startpos.esf`.
 //!
 //! LZMA is `lzma-rust2` 0.25.0, the encoder/decoder `@napi-rs/lzma` 1.5.3 embeds, driven the way its `lzma`
-//! namespace does (`LzmaWriter::new_use_header`, `LzmaReader::new_mem_limit(.., u32::MAX, None)`).
+//! namespace does (`LzmaWriter::new_use_header`, `LzmaReader::new_mem_limit(..)`), with a memory limit.
 
 use std::io::{Cursor, Read, Write};
 
-use lzma_rust2::{LzmaOptions, LzmaReader, LzmaWriter};
+use lzma_rust2::{lzma_get_memory_usage_by_props, LzmaOptions, LzmaReader, LzmaWriter};
 
 use crate::bail;
 use crate::cancel::{cancelled_error, checkpoint};
@@ -118,30 +118,64 @@ fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// `lzma.decompressSync` over `13 header bytes + stream`.
 /// Bytes decoded between two cancel checks (one chunk decodes in well under a second).
 const DECODE_CHUNK: usize = 8 * 1024 * 1024;
 
-/// What a failed decode reports: an I/O error, or the cancelled run.
+/// The largest dictionary a block may ask for. Only the first properties byte is fixed (`0x5d`); the dictionary size is
+/// free. The game and this app write 256 KiB, the usual presets stop at 64 MiB, and liblzma's encoder stops at 1.5 GiB,
+/// which is the limit here. (The decoder's window grows with the output, not with this number.)
+const MAX_DICTIONARY: u32 = 3 << 29;
+
+/// What a failed decode reports: an I/O error, too much memory, or the cancelled run.
 enum DecodeError {
     Io(std::io::Error),
+    Memory(String),
     Cancelled,
 }
 
-fn lzma_decompress(header: &[u8; 13], stream: &[u8], capacity: usize) -> std::result::Result<Vec<u8>, DecodeError> {
+impl From<std::io::Error> for DecodeError {
+    fn from(error: std::io::Error) -> Self {
+        if error.kind() == std::io::ErrorKind::OutOfMemory {
+            DecodeError::Memory(error.to_string())
+        } else {
+            DecodeError::Io(error)
+        }
+    }
+}
+
+/// `lzma.decompressSync` over `13 header bytes + stream`, stopping one byte past `size` so that a stream that does not
+/// end where it should cannot grow without bound.
+fn lzma_decompress(header: &[u8; 13], stream: &[u8], size: usize) -> std::result::Result<Vec<u8>, DecodeError> {
+    if checkpoint().is_err() {
+        return Err(DecodeError::Cancelled);
+    }
     let input = Cursor::new(header.to_vec()).chain(stream);
-    let mut reader = LzmaReader::new_mem_limit(input, u32::MAX, None).map_err(DecodeError::Io)?;
-    let mut out = Vec::with_capacity(capacity.min(1 << 31));
+    let mem_limit_kb = lzma_get_memory_usage_by_props(MAX_DICTIONARY, header[0])?;
+    let mut reader = LzmaReader::new_mem_limit(input, mem_limit_kb, None)?;
+    let limit = size.saturating_add(1);
+    let mut out = Vec::new();
     loop {
         if checkpoint().is_err() {
             return Err(DecodeError::Cancelled);
         }
+        let want = DECODE_CHUNK.min(limit - out.len());
+        if want == 0 {
+            return Ok(out);
+        }
+        // The declared size comes from the file, so memory is reserved as the output arrives.
+        if out.capacity() - out.len() < want {
+            let target = out.capacity().saturating_mul(2).clamp(out.len() + want, limit);
+            out.try_reserve_exact(target - out.len()).map_err(|e| DecodeError::Memory(e.to_string()))?;
+        }
         // `take(..).read_to_end` appends exactly what `read_to_end` over the whole stream would, chunk by chunk.
-        let read = (&mut reader).take(DECODE_CHUNK as u64).read_to_end(&mut out).map_err(DecodeError::Io)?;
-        if read < DECODE_CHUNK {
+        if (&mut reader).take(want as u64).read_to_end(&mut out)? < want {
             return Ok(out);
         }
     }
+}
+
+fn memory_error(reason: String) -> EsfError {
+    EsfError(format!("LZMA decompression needs more memory than is available or allowed: {reason}"))
 }
 
 /// `decompressEsfBlock`. `buf` is the outer file the block's ranges point into.
@@ -166,12 +200,14 @@ pub fn decompress_esf_block(buf: &[u8], block: &CompressedEsfBlock) -> Result<Ve
     let decompressed = match lzma_decompress(&header, stream, size) {
         Ok(out) => out,
         Err(DecodeError::Cancelled) => return Err(cancelled_error()),
+        Err(DecodeError::Memory(reason)) => return Err(memory_error(reason)),
         Err(DecodeError::Io(declared)) => {
             // Some blocks declare a size the stream does not reach; retry with the unknown-size marker.
             header[5..].copy_from_slice(&u64::MAX.to_le_bytes());
             match lzma_decompress(&header, stream, size) {
                 Ok(out) => out,
                 Err(DecodeError::Cancelled) => return Err(cancelled_error()),
+                Err(DecodeError::Memory(reason)) => return Err(memory_error(reason)),
                 Err(DecodeError::Io(_)) => bail!(
                     "LZMA decompression failed with both the declared size ({}) and an unknown size: {declared}",
                     block.uncompressed_size

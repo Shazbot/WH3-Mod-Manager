@@ -77,16 +77,44 @@ fn base_name(path: &str) -> String {
 // ---------------------------------------------------------------------------------------------------------------
 // Schema cache
 
-pub(crate) type Stamp = (u64, Option<SystemTime>);
+/// One version of a pack file: which file it is, its size and its modification time. Deliberately no ctime: launch
+/// staging hard-links packs, which changes it and would refuse valid saves.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Stamp {
+    dev: u64,
+    ino: u64,
+    size: u64,
+    mtime_ns: i128,
+}
+
+impl Stamp {
+    fn modified(&self) -> Option<SystemTime> {
+        let nanos = self.mtime_ns.unsigned_abs();
+        let offset = std::time::Duration::new(u64::try_from(nanos / 1_000_000_000).ok()?, (nanos % 1_000_000_000) as u32);
+        if self.mtime_ns < 0 {
+            SystemTime::UNIX_EPOCH.checked_sub(offset)
+        } else {
+            SystemTime::UNIX_EPOCH.checked_add(offset)
+        }
+    }
+}
+
+impl PartialEq for Stamp {
+    fn eq(&self, other: &Self) -> bool {
+        // A file system without file ids reports 0: then only the size and the time can be compared.
+        let same_file = self.ino == 0 || other.ino == 0 || (self.dev, self.ino) == (other.dev, other.ino);
+        same_file && self.size == other.size && self.mtime_ns == other.mtime_ns
+    }
+}
 
 pub(crate) fn stamp_of(path: &str) -> Result<Stamp, CommandError> {
-    std::fs::metadata(path)
-        .map(|m| (m.len(), m.modified().ok()))
+    crate::file_identity::stat(Path::new(path))
+        .map(|s| Stamp { dev: s.dev, ino: s.ino, size: s.size, mtime_ns: s.mtime_ns })
         .map_err(|e| CommandError::internal(format!("Cannot read pack {path}: {e}")))
 }
 
 pub(crate) fn view_schema(path: &str) -> Result<Arc<ViewSchema>, CommandError> {
-    type Cache = Mutex<HashMap<String, (Stamp, Arc<ViewSchema>)>>;
+    type Cache = Mutex<HashMap<String, ((u64, Option<SystemTime>), Arc<ViewSchema>)>>;
     static CACHE: OnceLock<Cache> = OnceLock::new();
     let cache = CACHE.get_or_init(Default::default);
     let stamp = std::fs::metadata(path)
@@ -898,7 +926,7 @@ fn vanilla_fill(
 ) -> Option<(VanillaFill, usize)> {
     let reader: Arc<VanillaDbCache> = db_reader(&ctx.backend().shared.caches, cache_path).ok()?;
     let meta = reader.meta();
-    let (size, modified) = pack_stamp;
+    let (size, modified) = (pack_stamp.size, pack_stamp.modified());
     if meta.game.as_deref() != Some(game.id())
         || !meta
             .db_pack_path
@@ -4134,7 +4162,7 @@ pub(crate) mod tests {
     }
 
     #[tokio::test]
-    async fn generated_write_reopens_same_stamp_and_keeps_staging_conflicted() {
+    async fn generated_write_reopens_and_keeps_staging_conflicted() {
         let dir = temp_dir("generated-write");
         let target = dir.join("generated.pack");
         let path = target.to_string_lossy().into_owned();
@@ -4223,9 +4251,10 @@ pub(crate) mod tests {
             .write(true)
             .open(&target)
             .unwrap()
-            .set_times(std::fs::FileTimes::new().set_modified(stamp.1.unwrap()))
+            .set_times(std::fs::FileTimes::new().set_modified(stamp.modified().unwrap()))
             .unwrap();
-        assert_eq!(stamp_of(&path).unwrap(), stamp);
+        // Same size and time, but another file.
+        assert_ne!(stamp_of(&path).unwrap(), stamp);
         assert_eq!(
             call(&b, "pack_read_file", read).await.unwrap()["bytesBase64"],
             "bmV3"
@@ -4258,6 +4287,86 @@ pub(crate) mod tests {
         call(&b, "pack_save", json!({"path": path, "game": "wh3"}))
             .await
             .unwrap();
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn stamps_compare_file_ids_only_when_both_are_known() {
+        let stamp = |ino| Stamp { dev: 1, ino, size: 10, mtime_ns: 5 };
+        assert_eq!(stamp(7), stamp(7));
+        assert_ne!(stamp(7), stamp(8));
+        assert_eq!(stamp(0), stamp(8));
+        assert_eq!(stamp(7), stamp(0));
+        assert_ne!(stamp(0), Stamp { size: 11, ..stamp(0) });
+        assert_ne!(stamp(0), Stamp { mtime_ns: 6, ..stamp(0) });
+    }
+
+    #[tokio::test]
+    async fn a_same_size_same_time_replacement_is_refused_and_keeps_the_edits() {
+        let dir = temp_dir("replaced-base");
+        let target = dir.join("base.pack");
+        let path = target.to_string_lossy().into_owned();
+        let other = dir.join("other.pack");
+        let b = backend();
+        for (pack, bytes) in [(&target, "b2xk"), (&other, "bmV3")] {
+            let files = json!([{"name": "a.txt", "bytesBase64": bytes}]);
+            call(&b, "pack_write_generated", json!({"path": pack, "game": "wh3", "files": files}))
+                .await
+                .unwrap();
+        }
+        let original = std::fs::metadata(&target).unwrap();
+        let replacement = std::fs::OpenOptions::new().write(true).open(&other).unwrap();
+        replacement.set_times(std::fs::FileTimes::new().set_modified(original.modified().unwrap())).unwrap();
+        drop(replacement);
+        assert_eq!(std::fs::metadata(&other).unwrap().len(), original.len());
+
+        let stage = json!({"path": path, "game": "wh3", "operations": [
+            {"kind": "upsertText", "name": "pending.txt", "text": "pending"}
+        ]});
+        call(&b, "pack_stage", stage).await.unwrap();
+        let staging = call(&b, "pack_staging", json!({"path": path})).await.unwrap();
+        let reader = b.shared.packs.open(&path, PackGame::Wh3).unwrap();
+        std::fs::rename(&other, &target).unwrap();
+        let replaced_bytes = std::fs::read(&target).unwrap();
+
+        let reopened = b.shared.packs.open(&path, PackGame::Wh3).unwrap();
+        assert!(!Arc::ptr_eq(&reader, &reopened), "the reader cache reopens");
+        let save_as = dir.join("copy.pack");
+        for args in [
+            json!({"path": path, "game": "wh3"}),
+            json!({"path": path, "game": "wh3", "destination": save_as}),
+        ] {
+            assert_eq!(call(&b, "pack_save", args).await.unwrap_err().code, "PACK_SOURCE_CHANGED");
+        }
+        assert!(!save_as.exists());
+        assert_eq!(std::fs::read(&target).unwrap(), replaced_bytes);
+        assert_eq!(call(&b, "pack_staging", json!({"path": path})).await.unwrap(), staging);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_hard_link_to_the_pack_does_not_refuse_the_save_or_save_as() {
+        let dir = temp_dir("hard-linked-base");
+        let target = dir.join("base.pack");
+        let path = target.to_string_lossy().into_owned();
+        let b = backend();
+        let files = json!([{"name": "a.txt", "bytesBase64": "b2xk"}]);
+        call(&b, "pack_write_generated", json!({"path": path, "game": "wh3", "files": files}))
+            .await
+            .unwrap();
+        let save_as = dir.join("copy.pack");
+        for (link, args) in [
+            ("one.pack", json!({"path": path, "game": "wh3", "destination": save_as})),
+            ("two.pack", json!({"path": path, "game": "wh3"})),
+        ] {
+            let stage = json!({"path": path, "game": "wh3", "operations": [
+                {"kind": "upsertText", "name": "pending.txt", "text": "pending"}
+            ]});
+            call(&b, "pack_stage", stage).await.unwrap();
+            std::fs::hard_link(&target, dir.join(link)).unwrap();
+            call(&b, "pack_save", args).await.unwrap();
+        }
+        assert!(save_as.is_file());
         std::fs::remove_dir_all(dir).unwrap();
     }
 

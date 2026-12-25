@@ -14,7 +14,7 @@
 //! - the background re-scan after the watchers are ready never deletes a link.
 //!
 //! Viewer-stale events go straight to the webview.
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::atomic::{AtomicU32, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -42,6 +42,8 @@ const CLOSE_WAIT: Duration = Duration::from_secs(2);
 const DEFAULT_STABILITY_MS: u32 = 2000;
 /// Longest wait after the last image event before the thumbnails are read again.
 const THUMBNAIL_QUIET_MS: u32 = 300;
+/// Images that never pause are refreshed this many quiet delays after the first one waiting.
+const THUMBNAIL_MAX_QUIET_DELAYS: u32 = 10;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Watched {
@@ -63,17 +65,55 @@ impl Watched {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Kind {
+pub(super) enum Kind {
     Add,
     Change,
     Unlink,
 }
 
-struct SetEvent {
-    watched: Watched,
-    kind: Kind,
-    path: String,
-    is_directory: bool,
+pub(super) struct SetEvent {
+    pub(super) watched: Watched,
+    pub(super) kind: Kind,
+    pub(super) path: String,
+    pub(super) is_directory: bool,
+}
+
+/// The image files waiting for a thumbnail refresh, each once, in the order first seen. The refresh is due when they
+/// pause for `quiet`, and at the latest `max_age` after the first one.
+struct ImageBatch {
+    quiet: Duration,
+    max_age: Duration,
+    paths: Vec<String>,
+    seen: HashSet<String>,
+    first: tokio::time::Instant,
+    due: tokio::time::Instant,
+}
+
+impl ImageBatch {
+    fn new(quiet: Duration) -> Self {
+        let now = tokio::time::Instant::now();
+        let max_age = quiet * THUMBNAIL_MAX_QUIET_DELAYS;
+        Self { quiet, max_age, paths: Vec::new(), seen: HashSet::new(), first: now, due: now }
+    }
+
+    fn push(&mut self, path: String, now: tokio::time::Instant) {
+        if self.paths.is_empty() {
+            self.first = now;
+        }
+        if self.seen.insert(path.clone()) {
+            self.paths.push(path);
+        }
+        self.due = (now + self.quiet).min(self.first + self.max_age);
+    }
+
+    fn is_empty(&self) -> bool {
+        self.paths.is_empty()
+    }
+
+    fn take(&mut self) -> Vec<String> {
+        self.seen.clear();
+        std::mem::take(&mut self.paths)
+    }
 }
 
 /// The game and folders a handler started with; it is valid while the app still has them.
@@ -558,30 +598,31 @@ impl AppState {
         set
     }
 
-    async fn consume_events(
+    pub(super) async fn consume_events(
         self: Arc<Self>,
         set: Arc<WatcherSet>,
         mut events: UnboundedReceiver<SetEvent>,
     ) {
-        // Image events are collected until they pause. The refresh runs between pack events, so it sees their result.
+        // Image events are collected until they pause (or have waited too long). The refresh runs between pack events, so
+        // it sees their result.
         let stability = self.watchers.stability_ms.load(Ordering::SeqCst);
         let quiet = Duration::from_millis(u64::from(stability.saturating_mul(2).min(THUMBNAIL_QUIET_MS)));
-        let mut images = Vec::new();
-        let mut deadline = tokio::time::Instant::now();
+        let mut images = ImageBatch::new(quiet);
         loop {
+            // Before further events, so a backlog cannot postpone a batch that is due.
+            if !images.is_empty() && tokio::time::Instant::now() >= images.due {
+                self.refresh_thumbnails(&set, images.take()).await;
+                continue;
+            }
             let event = tokio::select! {
                 biased;
                 event = events.recv() => event,
-                () = tokio::time::sleep_until(deadline), if !images.is_empty() => {
-                    self.refresh_thumbnails(&set, std::mem::take(&mut images)).await;
-                    continue;
-                }
+                () = tokio::time::sleep_until(images.due), if !images.is_empty() => continue,
             };
             let Some(event) = event else { break };
             if is_image_event(&event) {
                 if !is_ignored_image(&event.path) && self.watcher_is_live(&set) {
-                    images.push(event.path);
-                    deadline = tokio::time::Instant::now() + quiet;
+                    images.push(event.path, tokio::time::Instant::now());
                 }
                 continue;
             }
@@ -620,13 +661,16 @@ impl AppState {
                 return changed;
             }
             let mut all = tx.get("allMods").and_then(Json::as_arr).cloned().unwrap_or_default();
+            // The first mod listed at each path.
+            let mut listed_at = HashMap::new();
+            for (index, listed) in all.iter().enumerate() {
+                if let Json::Obj(known) = listed {
+                    listed_at.entry(pack_path_key(&text(known.get("path")))).or_insert(index);
+                }
+            }
             for update in updates {
-                let key = pack_path_key(&update.path);
-                let known = all.iter_mut().find_map(|listed| match listed {
-                    Json::Obj(known) if pack_path_key(&text(known.get("path"))) == key => Some(known),
-                    _ => None,
-                });
-                let Some(known) = known else { continue };
+                let Some(&index) = listed_at.get(&pack_path_key(&update.path)) else { continue };
+                let Some(Json::Obj(known)) = all.get_mut(index) else { continue };
                 if text(known.get("imgPath")) == update.img_path && !update.touched {
                     continue;
                 }
@@ -1148,5 +1192,39 @@ impl AppState {
                 self.pack_deleted(&path, false, &scope).await;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod image_batch_tests {
+    use super::*;
+
+    fn batch() -> (ImageBatch, tokio::time::Instant) {
+        (ImageBatch::new(Duration::from_millis(200)), tokio::time::Instant::now())
+    }
+
+    #[test]
+    fn repeats_are_kept_once_in_first_seen_order_and_postpone_the_quiet_delay() {
+        let (mut batch, start) = batch();
+        for (at, path) in [(0, "b.png"), (50, "a.png"), (100, "b.png"), (150, "A.png"), (300, "a.png")] {
+            batch.push(path.to_string(), start + Duration::from_millis(at));
+        }
+        assert_eq!(batch.due, start + Duration::from_millis(500));
+        assert_eq!(batch.take(), ["b.png", "a.png", "A.png"]);
+        assert!(batch.is_empty());
+        batch.push("b.png".to_string(), start);
+        assert_eq!(batch.take(), ["b.png"], "a taken batch forgets what it saw");
+    }
+
+    #[test]
+    fn images_that_never_pause_are_due_at_the_maximum_age() {
+        let (mut batch, start) = batch();
+        for step in 0..100 {
+            batch.push("a.png".to_string(), start + Duration::from_millis(step * 100));
+        }
+        assert_eq!(batch.due, start + Duration::from_secs(2));
+        batch.take();
+        batch.push("a.png".to_string(), start + Duration::from_secs(20));
+        assert_eq!(batch.due, start + Duration::from_millis(20_200), "the age starts again with the next batch");
     }
 }

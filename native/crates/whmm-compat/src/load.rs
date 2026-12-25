@@ -6,6 +6,7 @@ use std::sync::Arc;
 use rayon::prelude::*;
 use whmm_core::db::{parse_table_lenient, CellValue, DbVersion, FieldType, Schema};
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES};
+use whmm_core::physical_path::same_physical_path;
 use whmm_core::vanilla_db_cache::reader::{DbCacheMeta, TypedColumn, VanillaDbCache, DEFAULT_DECODED_CACHE_BYTES};
 use whmm_core::vanilla_db_cache::resolve_parsed_db_version;
 
@@ -90,7 +91,7 @@ impl VanillaCache {
 
     fn serves(&self, pack_path: &str) -> bool {
         match &self.db_pack_path {
-            Some(p) => normalize(p) == normalize(pack_path),
+            Some(p) => same_physical_path(p, pack_path),
             None => false,
         }
     }
@@ -115,10 +116,6 @@ impl VanillaCache {
         let version_number = meta.packed_file_version.map(|v| v as i32);
         Some(LoadedTable { file_name: file.name.clone(), db_name: db_name.to_string(), subname: subname.to_string(), version: version_number, rows, tail: Vec::new() })
     }
-}
-
-fn normalize(path: &str) -> String {
-    path.replace('/', "\\").to_lowercase()
 }
 
 fn typed_cell(column: &TypedColumn, field_type: &FieldType, row: usize) -> Option<CellValue> {
@@ -182,4 +179,74 @@ pub fn load_vanilla_tables(pack: &mut PackData, wanted: &HashSet<String>, schema
         eprintln!("[compat]   {}: {} wanted vanilla tables, {served} served by the DB cache", pack.name, targets.len());
     }
     pack.tables = tables.into_iter().flatten().map(Arc::new).collect();
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    use std::sync::atomic::AtomicBool;
+
+    use whmm_core::vanilla_db_cache::reader::DbCacheIdentity;
+    use whmm_core::vanilla_db_cache::{build_vanilla_db_cache, frame, EntrySpec};
+
+    use super::*;
+
+    const NAME: &str = "db\\units_tables\\data__";
+
+    /// A pack with one `units_tables` file of one row, `key`.
+    fn pack(path: &Path, key: &str) {
+        let mut table = vec![1, 1, 0, 0, 0];
+        table.extend_from_slice(&(key.len() as u16).to_le_bytes());
+        table.extend_from_slice(key.as_bytes());
+        let mut index = (table.len() as i32).to_le_bytes().to_vec();
+        index.push(0);
+        index.extend_from_slice(NAME.as_bytes());
+        index.push(0);
+        let mut bytes = b"PFH5".to_vec();
+        for value in [3, 0, 0, 1, index.len() as i32, 0x7fff_ffff] {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        bytes.extend_from_slice(&index);
+        bytes.extend_from_slice(&table);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    #[test]
+    fn folders_differing_only_in_case_do_not_share_the_vanilla_cache() {
+        let dir = std::env::temp_dir().join(format!("whmm-compat-case-{}", std::process::id()));
+        let (cached, other) = (dir.join("Data").join("db.pack"), dir.join("data").join("db.pack"));
+        pack(&cached, "cached");
+        pack(&other, "parsed");
+        let cached = cached.to_string_lossy().into_owned();
+        let schema = Schema::from_json_bytes(
+            br#"{"definitions":{"units_tables":[{"version":0,"fields":[{"name":"key","field_type":"StringU8","is_key":true}]}]}}"#,
+        )
+        .unwrap();
+        let entries = [EntrySpec { index: 0, name: NAME.to_string(), db_name: "units_tables".to_string() }];
+        let built = build_vanilla_db_cache(&cached, PackGame::Wh3, &entries, &schema, Some(1), &AtomicBool::new(false)).unwrap();
+        let identity = DbCacheIdentity {
+            game: "wh3".to_string(),
+            db_pack_path: cached.clone(),
+            db_pack_size: 0.0,
+            db_pack_mtime_ms: 0.0,
+            db_pack_mtime_ns: None,
+            db_pack_ctime_ns: None,
+            db_pack_dev: None,
+            db_pack_ino: None,
+            schema_hash: String::new(),
+            source_format: None,
+            decoder_revision: None,
+        };
+        let cache_path = dir.join("cache.bin");
+        std::fs::write(&cache_path, frame::assemble(&identity, &built.meta_json, &built.payload).unwrap()).unwrap();
+        let cache = VanillaCache::open(&cache_path.to_string_lossy()).expect("the built cache opens");
+        assert!(cache.serves(&cached));
+        assert!(!cache.serves(&other.to_string_lossy()));
+
+        let (mut loaded, error) = open_pack(&other.to_string_lossy(), PackGame::Wh3, true, false);
+        assert_eq!(error, None);
+        load_vanilla_tables(&mut loaded, &HashSet::from(["units_tables".to_string()]), &schema, Some(&cache));
+        assert!(matches!(&loaded.tables[0].rows[0][0], CellValue::StringU8(key) if key == "parsed"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -577,20 +577,23 @@ fn mark_connection_dead(
     dead: &mut HashSet<String>,
     skipped: &mut OrderedIds,
 ) {
-    if !dead.insert(connection.key()) {
-        return;
-    }
-    let target_id = connection.target_id.as_str();
-    if skipped.contains(target_id) || executed.contains(target_id) {
-        return;
-    }
-    let has_live_way_in =
-        incoming_by_target.get(target_id).into_iter().flatten().any(|incoming| !dead.contains(&incoming.key()));
-    if has_live_way_in {
-        return;
-    }
-    skipped.insert(target_id);
-    for outgoing in outgoing_by_source.get(target_id).into_iter().flatten() {
-        mark_connection_dead(outgoing, incoming_by_target, outgoing_by_source, executed, dead, skipped);
+    // An explicit stack, so a long branch cannot overflow the thread's. Depth first: each edge is checked when it is
+    // popped, after everything below its earlier siblings.
+    let mut pending = vec![connection];
+    while let Some(connection) = pending.pop() {
+        if !dead.insert(connection.key()) {
+            continue;
+        }
+        let target_id = connection.target_id.as_str();
+        if skipped.contains(target_id) || executed.contains(target_id) {
+            continue;
+        }
+        let has_live_way_in =
+            incoming_by_target.get(target_id).into_iter().flatten().any(|incoming| !dead.contains(&incoming.key()));
+        if has_live_way_in {
+            continue;
+        }
+        skipped.insert(target_id);
+        pending.extend(outgoing_by_source.get(target_id).into_iter().flatten().rev().copied());
     }
 }
