@@ -68,8 +68,17 @@ use whmm_core::json::Json;
 use whmm_core::json::JsonObject;
 
 use crate::backend::Backend;
+use crate::db_clone::{db_clone_execute, db_clone_indirect_refs, db_clone_tree};
 use crate::error::CommandError;
 use crate::log_bridge::LogSink;
+use crate::pack_import_plan::{pack_import_plan, PackImportPlanArgs};
+use crate::packs::{
+    pack_bulk_rename, pack_read_file, pack_stage, pack_staging, pack_view, PackBulkRenameArgs, PackPathArgs,
+    PackReadFileArgs, PackSelector, PackStageArgs, PackStageOperation, PackViewArgs,
+};
+use crate::registry::{args_from_json, json_text};
+use crate::rpfm_tsv::{rpfm_tsv_convert, RpfmTsvConvertArgs};
+use crate::vanilla_pack_cache::{vanilla_pack_index_find, VanillaPackIndexFindArgs};
 pub use diagnostics::FilesComparison;
 #[cfg(windows)]
 pub use folders::steam_path_from_registry;
@@ -191,8 +200,7 @@ impl AppApi<'_> {
             .to_owned();
         args.vanilla_pack_index = self.resolve_vanilla_index(&request, true).await.arg;
         args.schema_path = capture.schema_path;
-        let json = serde_json::to_string(&args).map_err(|error| invalid(error.to_string()))?;
-        self.backend.call("db_clone_tree", &json, None).await
+        json_text(&self.backend.run(None, |ctx| db_clone_tree(ctx, args)).await?)
     }
 
     /// Runs a DB Clone indirect-reference query through the shared engine.
@@ -220,10 +228,7 @@ impl AppApi<'_> {
             .to_owned();
         args.vanilla_pack_index = self.resolve_vanilla_index(&request, true).await.arg;
         args.schema_path = capture.schema_path;
-        let json = serde_json::to_string(&args).map_err(|error| invalid(error.to_string()))?;
-        self.backend
-            .call("db_clone_indirect_refs", &json, None)
-            .await
+        json_text(&self.backend.run(None, |ctx| db_clone_indirect_refs(ctx, args)).await?)
     }
 
     /// Runs a DB Clone execution with dispatcher-scoped cancellation and progress events.
@@ -259,25 +264,19 @@ impl AppApi<'_> {
         args.vanilla_pack_index = index.arg;
         args.vanilla_loc_cache_path = loc_cache;
         args.schema_path = capture.schema_path;
-        let json = serde_json::to_string(&args).map_err(|error| invalid(error.to_string()))?;
+        let destination = args.destination;
+        let execute = |ctx| db_clone_execute(ctx, args);
         let result = match ctx {
-            Some(ctx) => self.backend.call_in(ctx, "db_clone_execute", &json).await?,
-            None => self.backend.call("db_clone_execute", &json, request_id).await?,
+            Some(ctx) => self.backend.run_in(ctx, execute).await?,
+            None => self.backend.run(request_id, execute).await?,
         };
-        if args.destination == crate::db_clone::DbCloneDestination::Pack {
-            if let Ok(outcome) = serde_json::from_str::<serde_json::Value>(&result) {
-                if outcome.get("status").and_then(serde_json::Value::as_str) == Some("done") {
-                    if let Some(path) = outcome
-                        .get("outputPackPath")
-                        .and_then(serde_json::Value::as_str)
-                    {
-                        self.note_programmatic_pack_write(path);
-                        self.forget_pack(path).await;
-                    }
-                }
+        if destination == crate::db_clone::DbCloneDestination::Pack && result.status == crate::db_clone::DbCloneStatus::Done {
+            if let Some(path) = result.output_pack_path.as_deref() {
+                self.note_programmatic_pack_write(path);
+                self.forget_pack(path).await;
             }
         }
-        Ok(result)
+        json_text(&result)
     }
 
     /// Marks the viewer renderer ready and returns the tabs to replay after its listeners have registered.
@@ -822,21 +821,11 @@ impl AppApi<'_> {
         else {
             return pack_path.to_owned();
         };
-        let args = serde_json::json!({"path": index_path, "files": [file_name]}).to_string();
-        let Ok(result) = self
-            .backend
-            .call("vanilla_pack_index_find", &args, None)
-            .await
-        else {
+        let args = VanillaPackIndexFindArgs { path: index_path.to_owned(), files: vec![file_name.to_owned()] };
+        let Ok(result) = self.backend.run(None, |ctx| vanilla_pack_index_find(ctx, args)).await else {
             return pack_path.to_owned();
         };
-        let result: serde_json::Value = serde_json::from_str(&result).unwrap_or_default();
-        let Some(pack_name) = result
-            .get("packs")
-            .and_then(serde_json::Value::as_array)
-            .and_then(|packs| packs.first())
-            .and_then(serde_json::Value::as_str)
-        else {
+        let Some(pack_name) = result.packs.into_iter().next().flatten() else {
             return pack_path.to_owned();
         };
         let current = self
@@ -875,8 +864,8 @@ impl AppApi<'_> {
         is_dev: bool,
         path_filter: Option<String>,
     ) -> Result<String, CommandError> {
-        let args = serde_json::json!({"path": path, "searchPattern": search_pattern, "replaceTarget": replace_target, "useRegex": use_regex, "isDev": is_dev, "pathFilter": path_filter}).to_string();
-        self.backend.call("pack_bulk_rename", &args, None).await
+        let args = PackBulkRenameArgs { path, search_pattern, replace_target, use_regex, is_dev, path_filter };
+        json_text(&self.backend.run(None, |ctx| pack_bulk_rename(ctx, args)).await?)
     }
 
     /// Full viewer payload (`getPackData` / `getPackDataWithLocs`) as raw JSON text. Keeping the response text intact
@@ -901,9 +890,9 @@ impl AppApi<'_> {
         if let Some(selector) = selector {
             args["selector"] = selector;
         }
-        self.backend
-            .call("pack_view", &args.to_string(), None)
-            .await
+        // The selector is the renderer's: read (and refused) as the command reads its args.
+        let args: PackViewArgs = args_from_json(&args.to_string())?;
+        json_text(&self.backend.run(None, |ctx| pack_view(ctx, args)).await?)
     }
 
     /// Read a viewer file in its renderer shape, decoding DDS previews to PNG with the shared feature decoder.
@@ -915,11 +904,8 @@ impl AppApi<'_> {
         preview_image: bool,
     ) -> Result<String, CommandError> {
         let game = self.state().current_game();
-        let args = serde_json::json!({"path": path, "fileName": file_name, "game": game, "wantText": !want_bytes, "wantBytes": want_bytes});
-        let result = self
-            .backend
-            .call("pack_read_file", &args.to_string(), None)
-            .await?;
+        let args = PackReadFileArgs { path, file_name: file_name.clone(), game, want_text: !want_bytes, want_bytes };
+        let result = json_text(&self.backend.run(None, |ctx| pack_read_file(ctx, args)).await?)?;
         if !preview_image {
             return Ok(result);
         }
@@ -990,34 +976,13 @@ impl AppApi<'_> {
         } else {
             return Ok(serde_json::json!({"success": false, "writtenCount": 0, "skipped": [], "error": "Invalid export file list"}).to_string());
         };
-        let staging_json = self
-            .backend
-            .call(
-                "pack_staging",
-                &serde_json::json!({"path": path}).to_string(),
-                None,
-            )
-            .await?;
-        let staging: serde_json::Value =
-            serde_json::from_str(&staging_json).map_err(|error| invalid(error.to_string()))?;
+        let staging_args = PackPathArgs { path: path.clone() };
+        let staging = self.backend.run(None, |ctx| pack_staging(ctx, staging_args)).await?;
         let key = |name: &str| whmm_core::pack_write::normalize_pack_file_path_key(name);
-        let deleted: std::collections::HashSet<String> = staging
-            .get("deleted")
-            .and_then(serde_json::Value::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(serde_json::Value::as_str)
-            .map(key)
-            .collect();
+        let deleted: std::collections::HashSet<String> = staging.deleted.iter().map(|name| key(name)).collect();
         names.retain(|name| !deleted.contains(&key(name)));
         if all_files {
-            for name in staging
-                .get("upserts")
-                .and_then(serde_json::Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|file| file.get("name").and_then(serde_json::Value::as_str))
-            {
+            for name in staging.upserts.iter().map(|file| file.name.as_str()) {
                 if !names.iter().any(|existing| key(existing) == key(name)) {
                     names.push(name.to_owned());
                 }
@@ -1051,26 +1016,25 @@ impl AppApi<'_> {
                 skipped.push(serde_json::json!({"name": name, "reason": "Invalid output path"}));
                 continue;
             }
-            let args = serde_json::json!({"path": path, "game": game, "fileName": name, "wantBytes": true}).to_string();
-            let result = match self.backend.call("pack_read_file", &args, None).await {
-                Ok(result) => result,
+            let args = PackReadFileArgs {
+                path: path.clone(),
+                game: game.clone(),
+                file_name: name.clone(),
+                want_bytes: true,
+                want_text: false,
+            };
+            let value = match self.backend.run(None, |ctx| pack_read_file(ctx, args)).await {
+                Ok(value) => value,
                 Err(_) => {
                     skipped.push(serde_json::json!({"name": name, "reason": "Could not read payload"}));
                     continue;
                 }
             };
-            let value: serde_json::Value = match serde_json::from_str(&result) {
-                Ok(value) => value,
-                Err(error) => {
-                    skipped.push(serde_json::json!({"name": name, "reason": error.to_string()}));
-                    continue;
-                }
-            };
-            if value.get("found") == Some(&serde_json::Value::Bool(false)) {
+            if !value.found {
                 skipped.push(serde_json::json!({"name": name, "reason": "File was not found in the pack"}));
                 continue;
             }
-            let Some(encoded) = value.get("bytesBase64").and_then(serde_json::Value::as_str) else {
+            let Some(encoded) = value.bytes_base64.as_deref() else {
                 skipped.push(serde_json::json!({"name": name, "reason": "Packed-file bytes are unavailable"}));
                 continue;
             };
@@ -1095,15 +1059,17 @@ impl AppApi<'_> {
             }
         }
         for chunk in table_names.chunks(50) {
-            let args = serde_json::json!({
-                "path": path,
-                "game": game,
-                "schemaPath": schema_path,
-                "tsvExport": true,
-                "selector": {"kind": "files", "fileNames": chunk},
-            })
-            .to_string();
-            let view = match self.backend.call("pack_view", &args, None).await {
+            let args = PackViewArgs {
+                path: path.clone(),
+                game: game.clone(),
+                schema_path: schema_path.to_owned(),
+                selector: Some(PackSelector::Files { file_names: chunk.to_vec() }),
+                get_locs: false,
+                tsv_export: true,
+                vanilla_db_cache_path: None,
+            };
+            let view = self.backend.run(None, |ctx| pack_view(ctx, args)).await;
+            let view = match view.and_then(|view| json_text(&view)) {
                 Ok(view) => view,
                 Err(error) => {
                     for name in chunk {
@@ -1199,7 +1165,8 @@ impl AppApi<'_> {
         let existing: serde_json::Value =
             serde_json::from_str(existing_json).map_err(|error| invalid(error.to_string()))?;
         let args = serde_json::json!({"sources": sources, "targetFolder": target_folder, "existingPackFilePaths": existing}).to_string();
-        self.backend.call("pack_import_plan", &args, None).await
+        let args: PackImportPlanArgs = args_from_json(&args)?;
+        json_text(&self.backend.run(None, |ctx| pack_import_plan(ctx, args)).await?)
     }
 
     /// `planPackImportFromDisk`: the names already taken are those of the pack, without the staged deletions, and the
@@ -1212,17 +1179,12 @@ impl AppApi<'_> {
         unsaved_paths_json: &str,
     ) -> Result<String, CommandError> {
         let mut files = self.viewer_pack_files(path.clone()).await?;
-        let staging = self
-            .backend
-            .call("pack_staging", &serde_json::json!({"path": path}).to_string(), None)
-            .await?;
-        let staging: serde_json::Value = serde_json::from_str(&staging).map_err(|error| invalid(error.to_string()))?;
-        let deleted: std::collections::HashSet<String> = staging["deleted"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(serde_json::Value::as_str)
-            .map(whmm_core::pack_write::normalize_pack_file_path_key)
+        let staging_args = PackPathArgs { path: path.clone() };
+        let staging = self.backend.run(None, |ctx| pack_staging(ctx, staging_args)).await?;
+        let deleted: std::collections::HashSet<String> = staging
+            .deleted
+            .iter()
+            .map(|name| whmm_core::pack_write::normalize_pack_file_path_key(name))
             .collect();
         files.retain(|name| !deleted.contains(&whmm_core::pack_write::normalize_pack_file_path_key(name)));
         let unsaved: Vec<String> = serde_json::from_str(unsaved_paths_json).map_err(|error| invalid(error.to_string()))?;
@@ -1370,18 +1332,13 @@ impl AppApi<'_> {
             let mut final_name = pack_file_path.to_owned();
             let bytes = if item.get("isRpfmTsv").and_then(serde_json::Value::as_bool) == Some(true)
             {
-                let conversion_args = serde_json::json!({
-                    "contents": String::from_utf8_lossy(&contents),
-                    "fallbackPackedFileName": pack_file_path,
-                    "sourcePath": disk_path,
-                    "schemaPath": schema_path,
-                })
-                .to_string();
-                let conversion = match self
-                    .backend
-                    .call("rpfm_tsv_convert", &conversion_args, None)
-                    .await
-                {
+                let conversion_args = RpfmTsvConvertArgs {
+                    contents: String::from_utf8_lossy(&contents).into_owned(),
+                    fallback_packed_file_name: pack_file_path.to_owned(),
+                    source_path: disk_path.to_owned(),
+                    schema_path: schema_path.to_owned(),
+                };
+                let conversion = match self.backend.run(None, |ctx| rpfm_tsv_convert(ctx, conversion_args)).await {
                     Ok(result) => result,
                     Err(error) => {
                         errors.push(
@@ -1390,41 +1347,13 @@ impl AppApi<'_> {
                         continue;
                     }
                 };
-                let result: serde_json::Value = match serde_json::from_str(&conversion) {
-                    Ok(result) => result,
-                    Err(error) => {
-                        errors.push(serde_json::json!({"diskPath": disk_path, "message": error.to_string()}));
-                        continue;
+                match conversion.converted {
+                    Some(converted) => {
+                        final_name = converted.name;
+                        converted.table_bytes
                     }
-                };
-                match result.get("converted") {
-                    Some(serde_json::Value::Object(converted)) => {
-                        final_name = converted
-                            .get("name")
-                            .and_then(serde_json::Value::as_str)
-                            .unwrap_or(pack_file_path)
-                            .to_owned();
-                        match converted
-                            .get("tableBytes")
-                            .and_then(serde_json::Value::as_array)
-                        {
-                            Some(data) => data
-                                .iter()
-                                .filter_map(serde_json::Value::as_u64)
-                                .map(|byte| byte as u8)
-                                .collect::<Vec<u8>>(),
-                            None => {
-                                errors.push(serde_json::json!({"diskPath": disk_path, "message": "RPFM TSV conversion returned invalid table bytes"}));
-                                continue;
-                            }
-                        }
-                    }
-                    Some(serde_json::Value::Null) => {
+                    None => {
                         errors.push(serde_json::json!({"diskPath": disk_path, "message": "The TSV did not contain an RPFM table metadata line"}));
-                        continue;
-                    }
-                    _ => {
-                        errors.push(serde_json::json!({"diskPath": disk_path, "message": "RPFM TSV conversion returned an invalid result"}));
                         continue;
                     }
                 }
@@ -1433,9 +1362,14 @@ impl AppApi<'_> {
             };
             let mut encoded = String::new();
             whmm_core::db::base64_encode(&bytes, &mut encoded);
-            let operation = serde_json::json!([{"kind": "upsertBytes", "name": final_name, "bytesBase64": encoded}]);
-            let stage = serde_json::json!({"path": path, "game": self.state().current_game(), "operations": operation}).to_string();
-            if let Err(error) = self.backend.call("pack_stage", &stage, None).await {
+            let stage = PackStageArgs {
+                path: path.clone(),
+                game: self.state().current_game(),
+                schema_path: None,
+                rebase_source: false,
+                operations: vec![PackStageOperation::UpsertBytes { name: final_name.clone(), bytes_base64: encoded }],
+            };
+            if let Err(error) = self.backend.run(None, |ctx| pack_stage(ctx, stage)).await {
                 errors.push(serde_json::json!({"diskPath": disk_path, "message": error.message}));
             } else {
                 imported_count += 1;

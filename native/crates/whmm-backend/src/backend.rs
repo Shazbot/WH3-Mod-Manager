@@ -426,31 +426,6 @@ impl Backend {
         CatchPanic { fut }.await
     }
 
-    /// Runs one plain command under an already-registered context (same cancel token, request id and events), without
-    /// registering the request id a second time.
-    pub(crate) async fn call_in(
-        &self,
-        ctx: &CommandContext,
-        name: &str,
-        args_json: &str,
-    ) -> Result<String, CommandError> {
-        let command = self
-            .shared
-            .commands
-            .get(name)
-            .ok_or_else(|| CommandError::unknown_command(name))?;
-        let Invoke::Plain(invoke) = &command.invoke else {
-            return Err(CommandError::invalid_args(format!(
-                "Command '{name}' takes buffers: call it with commandWithBuffers."
-            )));
-        };
-        let fut = std::panic::catch_unwind(AssertUnwindSafe(|| {
-            invoke(ctx.clone(), args_json.to_string())
-        }))
-        .map_err(|p| CommandError::internal(panic_message(p.as_ref())))?;
-        CatchPanic { fut }.await
-    }
-
     /// [`Backend::call`] for a caller inside the backend: the typed command function instead of its name and JSON, under
     /// the same rules (the request id is registered while it runs and refused when in flight, and a panic is `INTERNAL`).
     pub(crate) async fn run<T, F>(
@@ -465,8 +440,8 @@ impl Backend {
         catch_command(ctx, command).await
     }
 
-    /// [`Backend::call_in`] likewise: the command shares the caller's context, so its request id is not registered again.
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// [`Backend::run`] under an already-registered context: the command shares its cancel token, request id and events,
+    /// and the request id is not registered again.
     pub(crate) async fn run_in<T, F>(
         &self,
         ctx: &CommandContext,

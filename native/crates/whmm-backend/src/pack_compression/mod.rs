@@ -7,8 +7,8 @@ mod transaction;
 
 pub(crate) use transaction::compress_for_staging_with_progress as compress_for_staging_with_progress_internal;
 
-use analyze::pack_compression_analyze;
-use transaction::pack_compression_compress;
+pub(crate) use analyze::pack_compression_analyze;
+pub(crate) use transaction::pack_compression_compress;
 
 pub(crate) fn commands() -> Vec<crate::registry::Command> {
     crate::collect_commands![pack_compression_analyze, pack_compression_compress]

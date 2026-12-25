@@ -28,6 +28,11 @@ pub(crate) fn json_text(result: &impl Serialize) -> Result<String, CommandError>
     serde_json::to_string(result).map_err(|e| CommandError::internal(format!("result failed to serialise: {e}")))
 }
 
+/// A command's args from their JSON text, refused as `call` refuses them.
+pub(crate) fn args_from_json<A: DeserializeOwned>(json: &str) -> Result<A, CommandError> {
+    serde_json::from_str(json).map_err(|e| CommandError::invalid_args(e.to_string()))
+}
+
 /// Type description of one command: its wire name and the arg / result datatypes (before serde mapping).
 pub struct CommandSignature {
     pub name: &'static str,
@@ -56,7 +61,7 @@ impl Command {
             name,
             invoke: Invoke::Plain(Arc::new(move |ctx, args_json| {
                 Box::pin(async move {
-                    let args: A = serde_json::from_str(&args_json).map_err(|e| CommandError::invalid_args(e.to_string()))?;
+                    let args: A = args_from_json(&args_json)?;
                     let result = f(ctx, args).await?;
                     json_text(&result)
                 })

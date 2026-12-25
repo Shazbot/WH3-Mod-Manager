@@ -7,7 +7,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::backend::{Backend, CommandContext};
 use crate::error::CommandError;
-use crate::registry::Command;
+use crate::pack_compression::policy::{AnalysisArgs, BackupOptions, CompressArgs};
+use crate::pack_compression::{pack_compression_analyze, pack_compression_compress};
+use crate::registry::{json_text, Command};
 use whmm_core::json::Json;
 
 #[derive(Debug, Clone, Deserialize, Serialize, specta::Type)]
@@ -164,21 +166,19 @@ pub(super) async fn compress_for_upload(backend: &Backend, pack_path: &str, incl
         return Err("This pack is already being compressed.".to_owned());
     }
     let result = async {
-        let args = serde_json::json!({
-            "packPath": pack_path,
-            "includeRigidModelV2": include_rigid_model_v2,
-            "allowNoEligible": true,
-            "backup": { "dir": PathBuf::from(game_folder).join("whmm_backups").to_string_lossy() },
-            "outputPath": null,
-            "csvPath": vanilla_csv_path().map_err(|error| error.message)?,
-        })
-        .to_string();
-        let answer = backend.call("pack_compression_compress", &args, None).await.map_err(|error| error.message)?;
-        let outcome: serde_json::Value = serde_json::from_str(&answer).map_err(|error| error.to_string())?;
-        if outcome["success"] != true {
-            return Err(outcome["error"].as_str().unwrap_or("Unknown compression error.").to_owned());
+        let args = CompressArgs {
+            pack_path: pack_path.to_owned(),
+            include_rigid_model_v2,
+            allow_no_eligible: true,
+            backup: Some(backup_options(game_folder)),
+            output_path: None,
+            csv_path: vanilla_csv_path().map_err(|error| error.message)?,
+        };
+        let outcome = backend.run(None, |ctx| pack_compression_compress(ctx, args)).await.map_err(|error| error.message)?;
+        if !outcome.success {
+            return Err(outcome.error.unwrap_or_else(|| "Unknown compression error.".to_owned()));
         }
-        if let Some(path) = outcome["packPath"].as_str() {
+        if let Some(path) = outcome.pack_path.as_deref() {
             backend.app().forget_pack(path).await;
         }
         Ok(())
@@ -188,6 +188,10 @@ pub(super) async fn compress_for_upload(backend: &Backend, pack_path: &str, incl
         active.remove(&key);
     }
     result
+}
+
+fn backup_options(game_folder: &str) -> BackupOptions {
+    BackupOptions { dir: PathBuf::from(game_folder).join("whmm_backups").to_string_lossy().into_owned() }
 }
 
 fn compression_lock() -> &'static Mutex<std::collections::HashSet<String>> {
@@ -260,16 +264,17 @@ impl super::AppApi<'_> {
                 .map_err(|error| CommandError::internal(error.to_string()));
             }
         }
-        let json = serde_json::json!({"packs": pack_paths, "csvPath": csv_path}).to_string();
+        let analysis = AnalysisArgs { packs: pack_paths, csv_path };
         let result = self
             .backend
-            .call("pack_compression_analyze", &json, Some(&args.request_id))
+            .run(Some(&args.request_id), |ctx| pack_compression_analyze(ctx, analysis))
             .await;
         if let Ok(mut active) = analysis_lock().lock() {
             active.remove(&args.request_id);
         }
         let result = result?;
-        let result: serde_json::Value = serde_json::from_str(&result)
+        // The renderer gets the report with its keys sorted, as a free value serialises.
+        let result: serde_json::Value = serde_json::from_str(&json_text(&result)?)
             .map_err(|error| CommandError::internal(error.to_string()))?;
         serde_json::to_string(&AnalysisStartResponse::accepted(result))
             .map_err(|error| CommandError::internal(error.to_string()))
@@ -328,24 +333,23 @@ impl super::AppApi<'_> {
                 Some(target.to_string_lossy().into_owned())
             } else { None };
             let backup = if output_path.is_none() {
-                Some(serde_json::json!({"dir": PathBuf::from(game_folder).join("whmm_backups").to_string_lossy()}))
+                Some(backup_options(&game_folder))
             } else { None };
-            let json = serde_json::json!({
-                "packPath": args.pack_path,
-                "includeRigidModelV2": args.include_rigid_model_v2,
-                "allowNoEligible": false,
-                "backup": backup,
-                "outputPath": output_path,
-                "csvPath": vanilla_csv_path()?,
-            }).to_string();
-            let result = self.backend.call("pack_compression_compress", &json, None).await?;
-            let outcome: serde_json::Value = serde_json::from_str(&result).map_err(|error| CommandError::internal(error.to_string()))?;
-            if outcome.get("success").and_then(serde_json::Value::as_bool) == Some(true) {
-                if let Some(path) = outcome.get("packPath").and_then(serde_json::Value::as_str) {
+            let compress = CompressArgs {
+                pack_path: args.pack_path.clone(),
+                include_rigid_model_v2: args.include_rigid_model_v2,
+                allow_no_eligible: false,
+                backup,
+                output_path,
+                csv_path: vanilla_csv_path()?,
+            };
+            let outcome = self.backend.run(None, |ctx| pack_compression_compress(ctx, compress)).await?;
+            if outcome.success {
+                if let Some(path) = outcome.pack_path.as_deref() {
                     self.forget_pack(path).await;
                 }
             }
-            Ok(result)
+            json_text(&outcome)
         }.await;
         if let Ok(mut active) = compression_lock().lock() {
             active.remove(&key);

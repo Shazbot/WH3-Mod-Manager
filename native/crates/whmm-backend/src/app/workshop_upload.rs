@@ -12,6 +12,7 @@ use whmm_core::json::{Json, JsonObject};
 use super::scan::text;
 use super::state::AppState;
 use crate::mod_files::{self, DeleteRootsArgs, ModFilesResult, RemoveFolderArgs};
+use crate::shell_open::{shell_open, ShellOpenArgs, ShellOpenKind};
 
 const THUMBNAIL_LIMIT: u64 = 1024 * 1024;
 
@@ -296,8 +297,8 @@ impl AppState {
 
     async fn open_in_steam(&self, url: &str) {
         let Some(backend) = self.workshop.backend() else { return };
-        let args = json!({ "kind": "url", "target": format!("steam://openurl/{url}") }).to_string();
-        if let Err(error) = backend.call("shell_open", &args, None).await {
+        let args = ShellOpenArgs { kind: ShellOpenKind::Url, target: format!("steam://openurl/{url}") };
+        if let Err(error) = backend.run(None, |ctx| shell_open(ctx, args)).await {
             self.workshop_log(format!("Failed to open Steam URL: {url} ({})", error.message));
         }
     }

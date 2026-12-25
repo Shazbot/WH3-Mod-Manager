@@ -1,9 +1,8 @@
 //! Rust-owned reactions to game process transitions.
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use serde_json::json;
-
 use crate::backend::Backend;
+use crate::workshop_optimizer::background::scheduler::{workshop_optimizer_background_game_running, FlagArgs};
 
 static REPORTED_PRIORITY_REFUSAL: AtomicBool = AtomicBool::new(false);
 
@@ -11,11 +10,7 @@ static REPORTED_PRIORITY_REFUSAL: AtomicBool = AtomicBool::new(false);
 pub(crate) async fn running_changed(backend: &Backend, running: bool) {
     let scheduler = backend.standalone_context();
     if let Err(error) = backend
-        .call_in(
-            &scheduler,
-            "workshop_optimizer_background_game_running",
-            &json!({ "active": running }).to_string(),
-        )
+        .run_in(&scheduler, |ctx| workshop_optimizer_background_game_running(ctx, FlagArgs { active: running }))
         .await
     {
         log::warn!(

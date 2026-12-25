@@ -1,10 +1,18 @@
 //! The parts of the Electron main handlers (`src/ipcMainListeners.ts`) that the Tauri shell has no TypeScript for:
 //! the startup staging cleanup, the rules of a saved pack, the optimizer cache and report, and the window title.
+use std::future::Future;
+
+use serde::Serialize;
 use serde_json::{Value, json};
 use whmm_core::json::Json;
 use whmm_core::pack::PackGame;
 
 use super::{AppApi, games, load_order_rules};
+use crate::backend::CommandContext;
+use crate::error::CommandError;
+use crate::workshop_optimizer::optimizer::{
+    workshop_optimizer_cache_clear, workshop_optimizer_cache_info, WorkshopOptimizerCacheArgs,
+};
 
 const LOAD_ORDER_RULES_FILE: &str = "whmm\\load_order.whmm";
 
@@ -116,7 +124,7 @@ impl AppApi<'_> {
         {
             None => json!({ "success": true, "size": 0, "hasContents": false }),
             Some(game_path) => match self
-                .optimizer_cache_command("workshop_optimizer_cache_info", &game_path)
+                .optimizer_cache_command(workshop_optimizer_cache_info, &game_path)
                 .await
             {
                 Ok(info) => {
@@ -155,7 +163,7 @@ impl AppApi<'_> {
             .filter(|path| !path.is_empty())
         {
             if let Err(error) = self
-                .optimizer_cache_command("workshop_optimizer_cache_clear", &game_path)
+                .optimizer_cache_command(workshop_optimizer_cache_clear, &game_path)
                 .await
             {
                 let message =
@@ -168,18 +176,21 @@ impl AppApi<'_> {
         json!({ "success": true })
     }
 
-    async fn optimizer_cache_command(
+    async fn optimizer_cache_command<R, Fut>(
         &self,
-        command: &str,
+        command: impl FnOnce(CommandContext, WorkshopOptimizerCacheArgs) -> Fut,
         game_path: &str,
-    ) -> Result<Value, String> {
-        let args = json!({ "gameFolderUnits": game_path.encode_utf16().collect::<Vec<_>>(), "cacheRootUnits": null });
-        let text = self
-            .backend
-            .call(command, &args.to_string(), None)
-            .await
-            .map_err(|error| error.message)?;
-        serde_json::from_str(&text).map_err(|error| error.to_string())
+    ) -> Result<Value, String>
+    where
+        R: Serialize,
+        Fut: Future<Output = Result<R, CommandError>> + Send + 'static,
+    {
+        let args = WorkshopOptimizerCacheArgs {
+            game_folder_units: game_path.encode_utf16().collect(),
+            cache_root_units: None,
+        };
+        let reply = self.backend.run(None, |ctx| command(ctx, args)).await.map_err(|error| error.message)?;
+        serde_json::to_value(reply).map_err(|error| error.to_string())
     }
 
     /// The optimizer report of `mod_name`. `Err` holds the message, which was also shown as a toast.

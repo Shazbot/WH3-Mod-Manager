@@ -7,18 +7,34 @@
 //! cancel or skip through [`AppApi::cancel_workshop_staging`] / [`AppApi::skip_workshop_optimization`]. Progress
 //! (`workshopModStagingProgress`) goes to the main window.
 use std::collections::HashSet;
+use std::future::Future;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use serde::Serialize;
 use serde_json::{json, Map, Value};
 use whmm_core::json::Json;
 
 use super::super::AppApi;
 use super::{Captured, Launch, LaunchMod, StartGameResult, WORKSHOP_MOD_STAGING_FOLDER};
-use crate::backend::{Backend, CancelToken, EventTap};
+use crate::backend::{Backend, CancelToken, CommandContext, EventTap};
 use crate::error::CommandError;
+use crate::registry::args_from_json;
+use crate::workshop_optimizer::background::report::workshop_optimizer_launch_report;
+use crate::workshop_optimizer::background::scheduler::{
+    workshop_optimizer_background_launch_active, workshop_optimizer_background_staging_active,
+    workshop_optimizer_background_staging_completed, FlagArgs, StagingCompletedArgs,
+};
+use crate::workshop_optimizer::background::selection::workshop_optimizer_select_custom_folders;
+use crate::workshop_optimizer::optimizer::{
+    workshop_optimizer_cache_evict, workshop_optimizer_cache_remove_legacy, workshop_optimizer_cache_unpin_all,
+    workshop_optimizer_close, workshop_optimizer_open, WorkshopOptimizerCacheArgs, WorkshopOptimizerHandleArgs,
+    WorkshopOptimizerLegacyArgs,
+};
+use crate::workshop_staging::fs::{workshop_staging_cleanup_root, workshop_staging_folder_info, PathArgs};
+use crate::workshop_staging::workshop_staging_stage;
 
 /// The message of a second launch that stages while one does.
 pub(super) const ALREADY_STAGING_MESSAGE: &str =
@@ -355,12 +371,8 @@ impl Launch<'_> {
 /// `cleanupWorkshopModStaging`.
 async fn cleanup_staging_folder(backend: &Backend, game_path: &str) -> Result<bool, CommandError> {
     let destination = Path::new(game_path).join(WORKSHOP_MOD_STAGING_FOLDER);
-    let args = json!({ "pathUnits": units(&destination.to_string_lossy()) });
-    let ctx = backend.standalone_context();
-    let reply = backend
-        .call_in(&ctx, "workshop_staging_cleanup_root", &args.to_string())
-        .await?;
-    Ok(reply.trim() == "true")
+    let args = PathArgs { path_units: units(&destination.to_string_lossy()) };
+    run_standalone(backend, |ctx| workshop_staging_cleanup_root(ctx, args)).await
 }
 
 fn units(text: &str) -> Vec<u16> {
@@ -639,28 +651,36 @@ pub(super) async fn finish(launch: &mut Launch<'_>, result: &StartGameResult) {
 }
 
 async fn release_background(launch: &mut Launch<'_>) {
-    for (flag, command) in [
-        (
-            std::mem::take(&mut launch.staging.background_launch_active),
-            "workshop_optimizer_background_launch_active",
-        ),
-        (
-            std::mem::take(&mut launch.staging.background_staging_active),
-            "workshop_optimizer_background_staging_active",
-        ),
+    for (flag, gate) in [
+        (std::mem::take(&mut launch.staging.background_launch_active), Gate::Launch),
+        (std::mem::take(&mut launch.staging.background_staging_active), Gate::Staging),
     ] {
         if flag {
-            background_gate(launch.backend, command, false).await;
+            background_gate(launch.backend, gate, false).await;
         }
     }
 }
 
-async fn background_gate(backend: &Backend, command: &str, active: bool) {
-    let ctx = backend.standalone_context();
-    if let Err(error) = backend
-        .call_in(&ctx, command, &json!({ "active": active }).to_string())
-        .await
-    {
+/// The optimizer scheduler's flags a launch holds.
+#[derive(Clone, Copy)]
+enum Gate {
+    Launch,
+    Staging,
+}
+
+async fn background_gate(backend: &Backend, gate: Gate, active: bool) {
+    let args = FlagArgs { active };
+    let (command, result) = match gate {
+        Gate::Launch => (
+            "workshop_optimizer_background_launch_active",
+            run_standalone(backend, |ctx| workshop_optimizer_background_launch_active(ctx, args)).await,
+        ),
+        Gate::Staging => (
+            "workshop_optimizer_background_staging_active",
+            run_standalone(backend, |ctx| workshop_optimizer_background_staging_active(ctx, args)).await,
+        ),
+    };
+    if let Err(error) = result {
         log::warn!(
             "Could not update the optimizer scheduler ({command}): {}",
             error.message
@@ -769,13 +789,9 @@ impl AppApi<'_> {
             return json!({ "success": true, "size": 0, "hasContents": false });
         };
         let destination = Path::new(&game_path).join(WORKSHOP_MOD_STAGING_FOLDER);
-        let args = json!({ "pathUnits": units(&destination.to_string_lossy()) });
-        match call_json(self.backend, "workshop_staging_folder_info", &args).await {
-            Ok(info) => json!({
-                "success": true,
-                "size": info.get("size").cloned().unwrap_or_else(|| json!(0)),
-                "hasContents": info.get("hasContents") == Some(&Value::Bool(true)),
-            }),
+        let args = PathArgs { path_units: units(&destination.to_string_lossy()) };
+        match run_standalone(self.backend, |ctx| workshop_staging_folder_info(ctx, args)).await {
+            Ok(info) => json!({ "success": true, "size": info.size, "hasContents": info.has_contents }),
             Err(error) => {
                 let message = self.translated("automaticWorkshopStagingFolderSizeFailed", &[("error", error.message)]);
                 log::error!("{message}");
@@ -1228,11 +1244,17 @@ fn format_saved_bytes(bytes: f64) -> String {
     }
 }
 
-/// Runs `command` in-process with a plain context and parses the reply.
-async fn call_json(backend: &Backend, command: &str, args: &Value) -> Result<Value, CommandError> {
-    let ctx = backend.standalone_context();
-    let reply = backend.call_in(&ctx, command, &args.to_string()).await?;
-    serde_json::from_str(&reply).map_err(|error| CommandError::internal(error.to_string()))
+/// Runs a command in-process with a plain context.
+async fn run_standalone<T, F>(backend: &Backend, command: impl FnOnce(CommandContext) -> F) -> Result<T, CommandError>
+where
+    F: Future<Output = Result<T, CommandError>> + Send + 'static,
+{
+    backend.run_in(&backend.standalone_context(), command).await
+}
+
+/// A reply the launch reads field by field, as the value its JSON text holds.
+fn reply_value(reply: &impl Serialize) -> Result<Value, CommandError> {
+    serde_json::to_value(reply).map_err(|error| CommandError::internal(error.to_string()))
 }
 
 /// What the optimizer part of the launch holds while staging runs.
@@ -1308,15 +1330,10 @@ pub(super) async fn stage_mods(
     {
         return Err(fail_staging(launch, StagingFailure::canceled()).await);
     }
-    background_gate(
-        backend,
-        "workshop_optimizer_background_staging_active",
-        true,
-    )
-    .await;
+    background_gate(backend, Gate::Staging, true).await;
     launch.staging.background_staging_active = true;
     if want_optimizer {
-        background_gate(backend, "workshop_optimizer_background_launch_active", true).await;
+        background_gate(backend, Gate::Launch, true).await;
         launch.staging.background_launch_active = true;
     }
     let real_data = real_data_pack_names(&state, &captured.data_folder);
@@ -1332,7 +1349,11 @@ pub(super) async fn stage_mods(
             "mods": sorted.iter().map(selection_mod).collect::<Vec<_>>(),
             "dataPackNames": real_data,
         });
-        match call_json(backend, "workshop_optimizer_select_custom_folders", &args).await {
+        let selected = match args_from_json(&args.to_string()) {
+            Ok(args) => run_standalone(backend, |ctx| workshop_optimizer_select_custom_folders(ctx, args)).await,
+            Err(error) => Err(error),
+        };
+        match selected.and_then(|selection| reply_value(&selection)) {
             Ok(selection) => {
                 for item in selection["mods"].as_array().into_iter().flatten() {
                     if let Some(path) = item["path"].as_str() {
@@ -1474,14 +1495,17 @@ pub(super) async fn stage_mods(
         launch.log(&message);
         launch.toast("warning", &message);
     }
-    let cache_args =
-        json!({ "gameFolderUnits": units(&captured.game_path), "cacheRootUnits": null });
-    if let Err(error) = call_json(backend, "workshop_optimizer_cache_unpin_all", &cache_args).await
+    let cache_args = WorkshopOptimizerCacheArgs {
+        game_folder_units: units(&captured.game_path),
+        cache_root_units: None,
+    };
+    let unpin_args = cache_args.clone();
+    if let Err(error) = run_standalone(backend, |ctx| workshop_optimizer_cache_unpin_all(ctx, unpin_args)).await
     {
         log::warn!("Optimizer cache unpin failed: {}", error.message);
     }
     if want_optimizer {
-        if let Err(error) = call_json(backend, "workshop_optimizer_cache_evict", &cache_args).await
+        if let Err(error) = run_standalone(backend, |ctx| workshop_optimizer_cache_evict(ctx, cache_args)).await
         {
             log::warn!("Optimizer cache eviction failed: {}", error.message);
         }
@@ -1535,14 +1559,8 @@ pub(super) async fn stage_mods(
         ],
     );
     if optimizer.as_ref().is_some_and(|opt| opt.opened) {
-        let ctx = backend.standalone_context();
-        let _ = backend
-            .call_in(
-                &ctx,
-                "workshop_optimizer_background_staging_completed",
-                &json!({ "success": true }).to_string(),
-            )
-            .await;
+        let args = StagingCompletedArgs { success: true };
+        let _ = run_standalone(backend, |ctx| workshop_optimizer_background_staging_completed(ctx, args)).await;
     }
     launch.staging.staged_mod_names = reply["stagedModNames"]
         .as_array()
@@ -1652,15 +1670,9 @@ async fn remove_legacy_cache_once(launch: &Launch<'_>) {
     let Some(facts) = launch.state.facts() else {
         return;
     };
-    let args = json!({ "userDataUnits": units(&facts.user_data_dir) });
-    match call_json(
-        launch.backend,
-        "workshop_optimizer_cache_remove_legacy",
-        &args,
-    )
-    .await
-    {
-        Ok(Value::Bool(true)) => {
+    let args = WorkshopOptimizerLegacyArgs { user_data_units: units(&facts.user_data_dir) };
+    match run_standalone(launch.backend, |ctx| workshop_optimizer_cache_remove_legacy(ctx, args)).await {
+        Ok(true) => {
             log::info!("Optimizer: removed the old optimized mods cache from the app data folder (it is not migrated).");
         }
         Ok(_) => {}
@@ -1731,8 +1743,12 @@ async fn open_optimizer(
         warnings: Vec::new(),
         records: Vec::new(),
     };
-    match call_json(launch.backend, "workshop_optimizer_open", &args).await {
-        Ok(reply) => optimizer.opened = reply["ok"].as_bool() == Some(true),
+    let opened = match args_from_json(&args.to_string()) {
+        Ok(args) => run_standalone(launch.backend, |ctx| workshop_optimizer_open(ctx, args)).await,
+        Err(error) => Err(error),
+    };
+    match opened {
+        Ok(reply) => optimizer.opened = reply.ok,
         Err(error) => log::warn!("Optimizer: could not open the session: {}", error.message),
     }
     if !optimizer.opened {
@@ -1747,8 +1763,9 @@ async fn close_optimizer(backend: &Backend, optimizer: &mut Optimizer) {
     if !optimizer.opened {
         return;
     }
-    let args = json!({ "handleId": optimizer.handle_id });
-    match call_json(backend, "workshop_optimizer_close", &args).await {
+    let args = WorkshopOptimizerHandleArgs { handle_id: optimizer.handle_id.clone() };
+    let closed = run_standalone(backend, |ctx| workshop_optimizer_close(ctx, args)).await;
+    match closed.and_then(|reply| reply_value(&reply)) {
         Ok(reply) => {
             for record in reply["records"].as_array().into_iter().flatten() {
                 if let Some(path) = record["path"].as_str().filter(|path| !path.is_empty()) {
@@ -1843,9 +1860,10 @@ async fn run_stage_command(
             }
         })
     };
-    let reply = backend
-        .call_in(&ctx, "workshop_staging_stage", &args.to_string())
-        .await;
+    let reply = match args_from_json(&args.to_string()) {
+        Ok(args) => backend.run_in(&ctx, |ctx| workshop_staging_stage(ctx, args)).await,
+        Err(error) => Err(error),
+    };
     finished.cancel();
     watchdog.abort();
     let reply = reply.map_err(|error| {
@@ -1855,8 +1873,7 @@ async fn run_stage_command(
             StagingFailure::plain("STAGING_FAILED", error.message)
         }
     })?;
-    let value: Value = serde_json::from_str(&reply)
-        .map_err(|error| StagingFailure::plain("STAGING_FAILED", error.to_string()))?;
+    let value = reply_value(&reply).map_err(|error| StagingFailure::plain("STAGING_FAILED", error.message))?;
     if let Some(code) = value.get("code").and_then(Value::as_str) {
         let known = [
             "INSUFFICIENT_SPACE",
@@ -1924,7 +1941,11 @@ async fn launch_report(
         })).collect::<Vec<_>>(),
         "userSkipped": user_skipped,
     });
-    if let Err(error) = call_json(launch.backend, "workshop_optimizer_launch_report", &args).await {
+    let written = match args_from_json(&args.to_string()) {
+        Ok(args) => run_standalone(launch.backend, |ctx| workshop_optimizer_launch_report(ctx, args)).await,
+        Err(error) => Err(error),
+    };
+    if let Err(error) = written {
         log::warn!(
             "Could not write the optimizer run report: {}",
             error.message

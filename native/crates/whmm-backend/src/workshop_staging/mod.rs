@@ -10,6 +10,7 @@ mod stage_tests;
 pub mod fs;
 
 pub use fs::*;
+pub(crate) use stage::workshop_staging_stage;
 
 pub fn commands() -> Vec<crate::registry::Command> {
     let mut commands = fs::commands();
