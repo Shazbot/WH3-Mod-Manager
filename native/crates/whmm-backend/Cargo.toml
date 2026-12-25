@@ -6,31 +6,30 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-whmm-core = { path = "../whmm-core" }
-whmm-compat = { path = "../whmm-compat" }
-whmm-search = { path = "../whmm-search" }
-whmm-features = { path = "../whmm-features" }
-whmm-esf = { path = "../whmm-esf" }
-whmm-flows = { path = "../whmm-flows" }
-whmm-native-patches = { path = "../whmm-native-patches" }
-serde = { version = "1", features = ["derive"] }
-# float_roundtrip as in whmm-core; never preserve_order.
-serde_json = { version = "1", features = ["float_roundtrip", "raw_value"] }
-specta = { version = "=2.0.0-rc.28", features = ["derive"] }
+whmm-core.workspace = true
+whmm-compat.workspace = true
+whmm-search.workspace = true
+whmm-features.workspace = true
+whmm-esf.workspace = true
+whmm-flows.workspace = true
+whmm-native-patches.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true, features = ["float_roundtrip", "raw_value"] }
+specta = { workspace = true, features = ["derive"] }
 # Applies serde attributes (rename_all, tag...) to the specta type graph; the exporter below needs it.
 specta-serde = "=0.0.15"
-specta-typescript = "=0.0.15"
-tokio = { version = "1", default-features = false, features = ["rt", "sync", "time", "macros", "process", "io-util", "net"] }
-log = "0.4"
-rayon = "1"
+specta-typescript.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "time", "macros", "process", "io-util", "net"] }
+log.workspace = true
+rayon.workspace = true
 # File watching (S11-4a). Exact pin; default features off drops fsevent and crossbeam-channel. Windows uses
 # ReadDirectoryChangesW, Linux inotify.
 notify = { version = "=8.2.0", default-features = false }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls-native-roots"] }
 scraper = { version = "0.22", default-features = false }
 semver = "=1.0.28"
-# The JavaScript regex engine of the other crates (WH3 patch rules are JavaScript regexes), same pin.
-regress = { version = "=0.12.0", features = ["utf16"] }
+# WH3 patch rules are JavaScript regexes.
+regress.workspace = true
 
 # The app updater (T10a): read-only zip (stored and deflated entries), the SHA-256 of the release asset.
 zip = { version = "=9.10.0", default-features = false, features = ["deflate-flate2"] }
@@ -39,12 +38,12 @@ sha2 = { version = "=0.11.1", default-features = false }
 
 [target.'cfg(unix)'.dependencies]
 # Already in Cargo.lock (locked 0.2.x); `statfs` for the free-space command.
-libc = "0.2"
+libc.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
 # Shell opens (S19-1): ShellExecuteExW, SHOpenWithDialog, SHOpenFolderAndSelectItems and COM. Already in Cargo.lock (0.61.2).
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Registry", "Win32_UI_Shell", "Win32_System_Time", "Win32_Globalization", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_System_WindowsProgramming", "Win32_System_Diagnostics_ToolHelp", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_Security"] }
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Registry", "Win32_UI_Shell", "Win32_System_Time", "Win32_Globalization", "Win32_UI_Shell_Common", "Win32_UI_WindowsAndMessaging", "Win32_System_WindowsProgramming", "Win32_System_Diagnostics_ToolHelp", "Win32_Storage_FileSystem", "Win32_System_Threading", "Win32_Security"] }
 
 [features]
 # T10e only: the updater reads the release URL from an environment variable and allows http on 127.0.0.1. Never in a release.
@@ -55,6 +54,9 @@ test-harness = []
 
 [dev-dependencies]
 # The integration tests of `tests/` call commands by name.
-whmm-backend = { path = ".", features = ["test-harness"] }
-whmm-features = { path = "../whmm-features", features = ["test-support"] }
-tokio = { version = "1", default-features = false, features = ["rt", "sync", "time", "macros", "rt-multi-thread", "net", "io-util"] }
+whmm-backend = { workspace = true, features = ["test-harness"] }
+whmm-features = { workspace = true, features = ["test-support"] }
+tokio = { workspace = true, features = ["rt", "sync", "time", "macros", "rt-multi-thread", "net", "io-util"] }
+
+[lints]
+workspace = true

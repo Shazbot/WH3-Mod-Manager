@@ -23,26 +23,26 @@ custom-protocol = ["tauri/custom-protocol"]
 update-test-endpoint = ["whmm-backend/update-test-endpoint"]
 
 [dependencies]
-whmm-backend = { path = "../whmm-backend" }
-mimalloc = "=3.7.3"
+whmm-backend.workspace = true
+mimalloc.workspace = true
 tauri = { version = "=2.13.1", features = ["specta"] }
 tauri-plugin-dialog = "=2.9.0"
 tauri-plugin-clipboard-manager = "=2.5.0"
 tauri-plugin-single-instance = "=2.5.5"
 tauri-plugin-window-state = "=2.5.1"
-tokio = { version = "1", default-features = false, features = ["sync", "time"] }
+tokio = { workspace = true, features = ["sync", "time"] }
 # Must stay on specta =2.0.0-rc.28 (the same pin whmm-backend uses), so the existing bindings do not change.
 tauri-specta = { version = "=2.0.0-rc.29", features = ["derive", "typescript"] }
-specta = { version = "=2.0.0-rc.28", features = ["derive", "function"] }
-specta-typescript = "=0.0.15"
-serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["float_roundtrip", "raw_value"] }
-log = "0.4"
+specta = { workspace = true, features = ["derive", "function"] }
+specta-typescript.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true, features = ["float_roundtrip", "raw_value"] }
+log.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 # The release wry uses (`PlatformWebview::controller`): the `ProcessFailed` event.
 webview2-com = "=0.39.1"
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_WinTrust", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Security_Cryptography_Catalog", "Win32_Security_Cryptography_Sip", "Win32_Security_WinTrust", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # The same release Tauri and wry use (`PlatformWebview::inner`). `v2_20`: the `web-process-terminated` signal.
@@ -50,3 +50,6 @@ webkit2gtk = { version = "=3.1.0", features = ["v2_20"] }
 
 [build-dependencies]
 tauri-build = { version = "=2.8.1", features = [] }
+
+[lints]
+workspace = true

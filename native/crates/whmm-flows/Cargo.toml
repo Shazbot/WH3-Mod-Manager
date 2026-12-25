@@ -6,15 +6,18 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-whmm-core = { path = "../whmm-core" }
-whmm-native-patches = { path = "../whmm-native-patches" }
-serde = { version = "1", features = ["derive"] }
-# float_roundtrip as in whmm-core; never preserve_order (flows use `Json`, which keeps insertion order itself).
-serde_json = { version = "1", features = ["float_roundtrip"] }
-# The JS-compatible regex engine of the global search (audit: `new RegExp(candidate, "i")` in the filter node).
-regress = { version = "=0.12.0", features = ["utf16"] }
-# Lua function ranges for Edit Text File (luaparse acceptance is replayed on top of it; whmm-core uses the same pin).
-full_moon = { version = "=3.0.0", default-features = false, features = ["lua52"] }
+whmm-core.workspace = true
+whmm-native-patches.workspace = true
+serde = { workspace = true, features = ["derive"] }
+# Flows use `Json`, which keeps insertion order itself.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+# The filter node builds `new RegExp(candidate, "i")`, as the global search does.
+regress.workspace = true
+# Lua function ranges for Edit Text File (luaparse acceptance is replayed on top of it).
+full_moon.workspace = true
 # The ONNX node (S7-5): ONNX Runtime is loaded at run time from the onnxruntime.dll that onnxruntime-node ships (one DLL,
 # never downloaded or bundled twice). Pin matches the 1.31.1 runtime of the `onnxruntime-node` dependency.
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["load-dynamic", "std"] }
+
+[lints]
+workspace = true

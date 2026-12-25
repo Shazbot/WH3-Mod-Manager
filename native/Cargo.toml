@@ -8,6 +8,46 @@ edition = "2021"
 rust-version = "1.92"
 license = "MIT"
 
+# Dependencies of two or more members. A member adds the features it needs; default features are decided here.
+[workspace.dependencies]
+whmm-backend = { path = "crates/whmm-backend" }
+whmm-compat = { path = "crates/whmm-compat" }
+whmm-core = { path = "crates/whmm-core" }
+whmm-esf = { path = "crates/whmm-esf" }
+whmm-features = { path = "crates/whmm-features" }
+whmm-flows = { path = "crates/whmm-flows" }
+whmm-native-patches = { path = "crates/whmm-native-patches" }
+whmm-search = { path = "crates/whmm-search" }
+
+flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
+# Exact pin; `lua52` enables goto/labels; no serde (default feature) needed.
+full_moon = { version = "=3.0.0", default-features = false, features = ["lua52"] }
+libc = "0.2"
+log = "0.4"
+mimalloc = "=3.7.3"
+rayon = "1"
+# The JavaScript regex engine (ECMAScript; S2a decision, 2026-11-24). Exact pin. `utf16` adds `find_from_ucs2`, matching
+# over UTF-16 code units like a non-unicode JS RegExp.
+regress = { version = "=0.12.0", features = ["utf16"] }
+serde = "1"
+# Members take `float_roundtrip` (values like 1.1 must parse to the same f64 JavaScript wrote). No `preserve_order`:
+# feature unification would reorder whmm-core's maps.
+serde_json = "1"
+specta = "=2.0.0-rc.28"
+specta-typescript = "=0.0.15"
+tokio = { version = "1", default-features = false }
+windows-sys = "0.61"
+# Pinned: sizes must equal the npm zstd package, which bundles libzstd 1.5.6 (see the version test in codec_bench.rs).
+zstd = "=0.13.2"
+
+[workspace.lints.clippy]
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
 [profile.release]
 lto = "thin"
 codegen-units = 1

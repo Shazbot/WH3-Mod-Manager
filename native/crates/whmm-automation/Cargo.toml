@@ -6,32 +6,35 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
-whmm-core = { path = "../whmm-core" }
-whmm-search = { path = "../whmm-search" }
-whmm-backend = { path = "../whmm-backend" }
-whmm-features = { path = "../whmm-features" }
-whmm-flows = { path = "../whmm-flows" }
-rayon = "1"
-serde = { version = "1", features = ["derive"] }
-serde_json = { version = "1", features = ["float_roundtrip", "raw_value"] }
-# Glob matching generates the same JavaScript regexes as minimatch (same pin as the other crates).
-regress = { version = "=0.12.0", features = ["utf16"] }
+whmm-core.workspace = true
+whmm-search.workspace = true
+whmm-backend.workspace = true
+whmm-features.workspace = true
+whmm-flows.workspace = true
+rayon.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true, features = ["float_roundtrip", "raw_value"] }
+# Glob matching generates the same JavaScript regexes as minimatch.
+regress.workspace = true
 
 # The control pipe of the running app: waits that a cancel ends at once.
-tokio = { version = "1", default-features = false, features = ["rt", "time", "macros", "net", "process", "io-util"] }
+tokio = { workspace = true, features = ["rt", "time", "macros", "net", "process", "io-util"] }
 
 [target.'cfg(unix)'.dependencies]
-libc = "0.2"
+libc.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Console", "Win32_System_Threading"] }
+windows-sys = { workspace = true, features = ["Win32_Foundation", "Win32_Security", "Win32_System_Console", "Win32_System_Threading"] }
 
 [dev-dependencies]
-whmm-backend = { path = "../whmm-backend", features = ["test-harness"] }
-serde_json = { version = "1", features = ["float_roundtrip"] }
-tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "sync"] }
+whmm-backend = { workspace = true, features = ["test-harness"] }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+tokio = { workspace = true, features = ["rt-multi-thread", "sync"] }
 
 # Its own `main`: a copy of it is the fake app that the client starts.
 [[test]]
 name = "app_start"
 harness = false
+
+[lints]
+workspace = true

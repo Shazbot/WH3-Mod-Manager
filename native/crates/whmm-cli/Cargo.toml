@@ -9,20 +9,23 @@ build = "build.rs"
 
 [dependencies]
 whmm-automation = { path = "../whmm-automation" }
-whmm-core = { path = "../whmm-core" }
-mimalloc = "=3.7.3"
-rayon = "1"
+whmm-core.workspace = true
+mimalloc.workspace = true
+rayon.workspace = true
 # `whmm-cli mcp`: the official MCP SDK, without HTTP, macros or the client.
 rmcp = { version = "=3.17.0", default-features = false, features = ["server"] }
-serde_json = { version = "1", features = ["float_roundtrip"] }
-tokio = { version = "1", default-features = false, features = ["rt", "time", "macros", "sync"] }
+serde_json = { workspace = true, features = ["float_roundtrip"] }
+tokio = { workspace = true, features = ["rt", "time", "macros", "sync"] }
 
 [target.'cfg(unix)'.dependencies]
-libc = "0.2"
+libc.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = ["Win32_System_Console"] }
+windows-sys = { workspace = true, features = ["Win32_System_Console"] }
 
 # The version resource and manifest of `whmm-cli.exe`; the same tool `tauri-build` uses for the app.
 [target.'cfg(windows)'.build-dependencies]
 tauri-winres = "=0.3.7"
+
+[lints]
+workspace = true

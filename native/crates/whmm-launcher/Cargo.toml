@@ -12,3 +12,6 @@ path = "src/main.rs"
 
 # Deliberately none: the launcher must start when GTK, WebKitGTK or another library of the app cannot be loaded.
 [dependencies]
+
+[lints]
+workspace = true
