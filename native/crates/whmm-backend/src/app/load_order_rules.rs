@@ -91,7 +91,7 @@ fn rule_key(rule: &LoadOrderRule) -> String {
 
 fn pair_key(rule: &LoadOrderRule) -> String {
     let mut keys = [pack_key(&rule.before), pack_key(&rule.after)];
-    keys.sort_by(|a, b| a.encode_utf16().cmp(b.encode_utf16()));
+    keys.sort_by(|a, b| whmm_core::js::cmp_utf16(a, b));
     keys.join("\t")
 }
 

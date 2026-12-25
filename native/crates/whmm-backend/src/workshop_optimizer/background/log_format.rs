@@ -1,5 +1,5 @@
 use serde::Serialize;
-use whmm_core::js::{number_to_string, to_fixed};
+use whmm_core::js::{civil_from_days, number_to_string, to_fixed};
 
 use super::report::{ReportInput, ReportOutcome, ReportOutcomeStatus};
 use crate::events::BackendEvent;
@@ -56,16 +56,7 @@ pub fn source_label(source_kind: &str) -> &'static str {
 fn utc_date(milliseconds: f64) -> String {
     // Convert days relative to the Unix epoch to the proleptic Gregorian date.
     let days = (milliseconds.trunc() / 86_400_000.0).floor() as i64;
-    let shifted = days + 719468;
-    let era = shifted.div_euclid(146097);
-    let day_of_era = shifted.rem_euclid(146097);
-    let year_of_era =
-        (day_of_era - day_of_era / 1460 + day_of_era / 36524 - day_of_era / 146096) / 365;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let month_index = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * month_index + 2) / 5 + 1;
-    let month = month_index + if month_index < 10 { 3 } else { -9 };
-    let year = year_of_era + era * 400 + i64::from(month <= 2);
+    let (year, month, day) = civil_from_days(days);
     let iso_year = if (0..=9999).contains(&year) {
         format!("{year:04}")
     } else {

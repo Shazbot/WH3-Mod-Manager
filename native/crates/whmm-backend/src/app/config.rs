@@ -2,7 +2,7 @@
 //! 3, defaults, the merge of a renderer payload into the stored config and the flat shape the renderer receives. The
 //! stored text is `JSON.stringify` of that value, so key order and number formatting are the TypeScript ones; the
 //! goldens in `tests/fixtures/config` were produced by the TypeScript implementation this replaces.
-use whmm_core::js::{is_js_whitespace_char, js_trim};
+use whmm_core::js::{cmp_utf16, is_js_whitespace_char, js_trim};
 use std::collections::HashSet;
 
 use whmm_core::json::{Json, JsonObject};
@@ -288,10 +288,6 @@ fn with_defaults(mut config: JsonObject) -> JsonObject {
 
 // ---- Legacy (before version 3) -------------------------------------------------------------------------------------
 
-fn compare_mod_names(first: &str, second: &str) -> std::cmp::Ordering {
-    first.encode_utf16().cmp(second.encode_utf16())
-}
-
 pub(crate) fn mod_name(value: &Json) -> String {
     value.get("name").map(Json::to_js_string).unwrap_or_default()
 }
@@ -317,7 +313,7 @@ pub(crate) fn sort_by_name_and_load_order(mods: Vec<Json>) -> Vec<Json> {
 /// pinned `loadOrder` mods spliced in. Pins are untouched by the rules.
 pub(crate) fn sort_by_name_and_load_order_with(mods: Vec<Json>, refine: &dyn Fn(Vec<Json>) -> Vec<Json>) -> Vec<Json> {
     let mut sorted = mods;
-    sorted.sort_by(|first, second| compare_mod_names(&mod_name(first), &mod_name(second)));
+    sorted.sort_by(|first, second| cmp_utf16(&mod_name(first), &mod_name(second)));
     let sorted = refine(sorted);
     let mut ordered: Vec<usize> = (0..sorted.len()).filter(|index| load_order(&sorted[*index]).is_some()).collect();
     if ordered.is_empty() {

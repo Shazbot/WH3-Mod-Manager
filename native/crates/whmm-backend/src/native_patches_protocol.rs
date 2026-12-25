@@ -409,7 +409,7 @@ fn snapshot_folder(directory: &Path) -> Json {
     }
     let mut files = Vec::new();
     walk(directory, directory, &mut files);
-    files.sort_by(|a, b| a.0.encode_utf16().cmp(b.0.encode_utf16()));
+    files.sort_by(|a, b| whmm_core::js::cmp_utf16(&a.0, &b.0));
     Json::Obj(files.into_iter().collect())
 }
 

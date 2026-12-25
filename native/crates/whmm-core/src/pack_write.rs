@@ -357,10 +357,8 @@ pub fn rewrite_pack_from_index(
     write_raw_pack(output_path, &entries, &metadata)
 }
 
-/// `comparePackedFileNames`: UTF-16 code unit order.
-pub fn compare_packed_file_names(a: &str, b: &str) -> std::cmp::Ordering {
-    a.encode_utf16().cmp(b.encode_utf16())
-}
+/// UTF-16 code unit order of packed file names.
+pub use crate::js::cmp_utf16 as compare_packed_file_names;
 
 /// Reserves a unique sibling so concurrent writes can each build a complete output before publishing.
 fn unique_temp(path: &str) -> Result<String, PackError> {

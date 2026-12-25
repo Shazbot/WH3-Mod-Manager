@@ -2,7 +2,9 @@
 use std::cmp::Ordering;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod date;
 mod trim;
+pub use date::{civil_from_days, days_from_civil};
 pub use trim::{is_js_whitespace, is_js_whitespace_char, js_trim, js_trim_end_units, js_trim_start_units, js_trim_units};
 
 /// Node's `stats.*timeMs`: whole seconds and nanoseconds are converted separately, then added, which keeps
@@ -132,6 +134,19 @@ pub fn cmp_utf16(a: &str, b: &str) -> Ordering {
     a.encode_utf16().cmp(b.encode_utf16())
 }
 
+/// `encodeURIComponent`: the UTF-8 bytes, all but `A-Z a-z 0-9 - _ . ! ~ * ' ( )` as `%XX`.
+pub fn encode_uri_component(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')') {
+            out.push(byte as char);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
 /// The own property names of `Object.prototype`. Reading one of them from a plain object that does not define it
 /// returns an inherited function (or `Object.prototype` itself for `__proto__`) instead of `undefined`.
 const OBJECT_PROTOTYPE_MEMBERS: &[&str] = &[
@@ -204,6 +219,14 @@ mod tests {
         assert_eq!(to_fixed(9.9996, 3), "10.000");
         assert_eq!(to_fixed(-0.0001, 3), "-0.000");
         assert_eq!(to_fixed(1e21, 3), "1e+21");
+    }
+
+    #[test]
+    fn uri_component_edges() {
+        assert_eq!(encode_uri_component(""), "");
+        assert_eq!(encode_uri_component("aZ09-_.!~*'()"), "aZ09-_.!~*'()");
+        assert_eq!(encode_uri_component("a b/+?#%\0"), "a%20b%2F%2B%3F%23%25%00");
+        assert_eq!(encode_uri_component("\u{FEFF}\u{85}\u{12000}"), "%EF%BB%BF%C2%85%F0%92%80%80");
     }
 
     #[test]

@@ -79,7 +79,7 @@ pub(crate) fn rewrite_file<R: CellRow>(
     }
     let mut keys = shape.identity_columns.clone();
     // JavaScript sorts column names by UTF-16 code units.
-    keys.sort_by(|left, right| left.encode_utf16().cmp(right.encode_utf16()));
+    keys.sort_by(|left, right| whmm_core::js::cmp_utf16(left, right));
     keys.dedup();
     let mut identity_indexes: Vec<_> = keys.iter().filter_map(|key| columns.iter().position(|column| column == key)).collect();
     if identity_indexes.is_empty() { identity_indexes.extend(0..columns.len()); }

@@ -142,18 +142,7 @@ pub(crate) fn basename(path: &str) -> String {
         .to_string()
 }
 
-/// `encodeURIComponent`.
-pub(crate) fn encode_uri_component(text: &str) -> String {
-    let mut out = String::new();
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
-            out.push(byte as char);
-        } else {
-            out.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    out
-}
+pub(crate) use whmm_core::js::encode_uri_component;
 
 /// `modelPreviewAssetUrl(previewId, fileName)`, in the shell's base (`whmm://` in Electron).
 pub(crate) fn model_preview_url(preview_id: &str, file_name: &str) -> String {

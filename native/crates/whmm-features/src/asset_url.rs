@@ -33,18 +33,7 @@ pub fn base() -> &'static str {
     BASE.get().map(String::as_str).unwrap_or("")
 }
 
-/// `encodeURIComponent`.
-pub fn encode_uri_component(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for byte in text.bytes() {
-        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')') {
-            out.push(byte as char);
-        } else {
-            out.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    out
-}
+pub use whmm_core::js::encode_uri_component;
 
 /// `normalizeAssetPath`: the lower cased `\`-separated form pack files are compared in.
 pub fn normalize_asset_path(path: &str) -> String {

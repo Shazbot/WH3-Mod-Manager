@@ -71,10 +71,6 @@ fn well_formed(units: &[u16]) -> bool {
     char::decode_utf16(units.iter().copied()).all(|r| r.is_ok())
 }
 
-fn u16_cmp(a: &str, b: &str) -> std::cmp::Ordering {
-    a.encode_utf16().cmp(b.encode_utf16())
-}
-
 pub fn build_vanilla_loc_cache(
     game: PackGame,
     packs: &[LocPackSpec],
@@ -145,7 +141,7 @@ pub fn build_vanilla_loc_cache(
 
     let used_labels: BTreeSet<usize> = keys.iter().map(|k| by_key[k].1).collect();
     let mut source_labels: Vec<&str> = used_labels.iter().map(|i| labels[*i]).collect();
-    source_labels.sort_by(|a, b| u16_cmp(a, b));
+    source_labels.sort_by(|a, b| crate::js::cmp_utf16(a, b));
     source_labels.dedup();
     let source_units: Vec<Vec<u16>> = source_labels.iter().map(|s| s.encode_utf16().collect()).collect();
     let source_block = build_front_coded_block(&source_units);
