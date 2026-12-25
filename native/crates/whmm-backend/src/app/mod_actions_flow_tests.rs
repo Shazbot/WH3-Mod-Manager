@@ -1043,14 +1043,21 @@ async fn update_mod_links_the_pack_and_its_own_thumbnail_into_an_emptied_upload_
         ("changed".into(), "changed too".into())
     );
 
-    // A thumbnail a scan registered is accepted although the listed mod keeps another one.
+    // The image beside the pack is looked up again and wins over another one a scan registered.
     let scanned = put(f.content.join("9").join("other.png"), "scanned");
     f.state.txn(|tx| {
         tx.inner.mod_thumbnails.insert(s(&scanned));
     });
+    std::fs::remove_dir_all(&folder).unwrap();
+    update(&f, &pack, &scanned, || folder.join("m.png").exists()).await;
+    assert_eq!(names(&folder), ["m.pack", "m.png"]);
+
+    // Without an image of its own the scanned thumbnail is accepted although the listed mod keeps another one.
+    assert!(image.is_file());
+    std::fs::remove_file(&image).unwrap();
     update(&f, &pack, &scanned, || folder.join("other.png").exists()).await;
     assert_eq!(names(&folder), ["m.pack", "other.png"]);
-    assert!(image.is_file() && scanned.is_file());
+    assert!(scanned.is_file());
     f.finish();
 }
 
