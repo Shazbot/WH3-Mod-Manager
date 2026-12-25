@@ -13,7 +13,8 @@ use whmm_core::db::{parse_loc_rows, parse_table_lenient, DbVersion, FieldType, S
 use whmm_core::js::{cmp_utf16, to_fixed};
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES};
 use whmm_core::physical_path::same_physical_path;
-use whmm_core::vanilla_db_cache::reader::{VanillaDbCache, TypedColumn};
+use whmm_core::table_problem::{self, TableProblem};
+use whmm_core::vanilla_db_cache::reader::{ReadError, TypedColumn, VanillaDbCache};
 use whmm_core::vanilla_db_cache::resolve_parsed_db_version;
 
 /// A pack with its entries in UTF-16 name order.
@@ -160,19 +161,21 @@ fn typed_column_text(column: &TypedColumn, field_type: &FieldType) -> Vec<String
 }
 
 /// Rows of one table file from the vanilla DB cache, when it holds the table with exactly the layout of `version`.
+/// `Err(None)` is a plain miss; `Err(Some(reason))` is a table the cache should have had but could not give.
 fn typed_from_cache(
     cache: &VanillaDbCache,
     file_name: &str,
     version: &DbVersion,
     columns: &[&str],
-) -> Option<TableRows> {
-    let meta = cache.table_meta(file_name)?;
+) -> Result<TableRows, Option<String>> {
+    let failed = |e: ReadError| Some(e.message());
+    let meta = cache.table_meta(file_name).ok_or(None)?;
     let fields = &version.fields;
     if meta.columns.len() != fields.len()
         || meta.columns.iter().zip(fields).any(|(c, f)| c.name != f.name || c.field_type != f.field_type.name())
         || meta.schema_version != f64::from(version.version)
     {
-        return None;
+        return Err(None);
     }
     let mut out = TableRows { file_name: file_name.to_string(), row_count: meta.row_count as usize, columns: Vec::new() };
     let all: Vec<&str> = if wants_all(columns) { fields.iter().map(|f| f.name.as_str()).collect() } else { Vec::new() };
@@ -182,57 +185,83 @@ fn typed_from_cache(
         let values = match &field.field_type {
             FieldType::I64 => cache
                 .column_i64_strings(file_name, name)
-                .ok()??
+                .map_err(failed)?
+                .ok_or(None)?
                 .iter()
                 .map(|v| to_fixed(v.parse::<f64>().unwrap_or(f64::NAN), 0))
                 .collect(),
-            FieldType::StringU8 | FieldType::StringU16 => cache.column_strings(file_name, name).ok()??,
+            FieldType::StringU8 | FieldType::StringU16 => cache.column_strings(file_name, name).map_err(failed)?.ok_or(None)?,
             FieldType::OptionalStringU8 => {
                 // Needs the presence column; the typed table gives both together.
-                let typed = cache.typed_table(file_name).ok()??;
-                let (_, column) = typed.columns.into_iter().find(|(n, _)| n == name)?;
+                let typed = cache.typed_table(file_name).map_err(failed)?.ok_or(None)?;
+                let (_, column) = typed.columns.into_iter().find(|(n, _)| n == name).ok_or(None)?;
                 typed_column_text(&column, &field.field_type)
             }
             other => {
-                let numbers = cache.column_numbers(file_name, name).ok()??;
+                let numbers = cache.column_numbers(file_name, name).map_err(failed)?.ok_or(None)?;
                 typed_column_text(&TypedColumn::Numbers(numbers.as_ref().clone()), other)
             }
         };
         if values.len() != out.row_count {
-            return None;
+            return Err(Some("row count mismatch".to_string()));
         }
         out.columns.push(((*name).to_string(), values));
     }
-    Some(out)
+    Ok(out)
 }
 
 /// Rows of one table file parsed from the pack with the lenient reader.
-fn parsed_from_pack(pack: &SortedPack, entry: usize, file_name: &str, db_name: &str, schema: &Schema, columns: &[&str]) -> Option<TableRows> {
-    let payload = pack.payload(entry)?;
-    let table = parse_table_lenient(&payload, db_name, schema)?;
+fn parsed_from_pack(
+    pack: &SortedPack,
+    entry: usize,
+    file_name: &str,
+    db_name: &str,
+    schema: &Schema,
+    columns: &[&str],
+) -> Result<TableRows, TableProblem> {
+    let payload = pack
+        .reader
+        .read_payload(entry, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES)
+        .map_err(|e| TableProblem::Io(e.0))?;
+    let table = parse_table_lenient(&payload, db_name, schema).ok_or_else(|| TableProblem::of_unparsed(&payload))?;
     let mut out = TableRows { file_name: file_name.to_string(), row_count: table.rows.len(), columns: Vec::new() };
     if wants_all(columns) {
         for (index, field) in table.fields.iter().enumerate() {
             out.columns.push((field.name.clone(), table.rows.iter().map(|row| cell_text(&row[index])).collect()));
         }
-        return Some(out);
+        return Ok(out);
     }
     for name in columns {
         let Some(index) = table.fields.iter().position(|f| f.name == *name) else { continue };
         out.columns.push(((*name).to_string(), table.rows.iter().map(|row| cell_text(&row[index])).collect()));
     }
-    Some(out)
+    Ok(out)
 }
 
 /// Reads the tables named in `specs` from a pack, every file under `db\<name>\` in pack order.
 ///
 /// `vanilla` is the game's DB cache; it is used for a table only when it was built from this very pack
 /// (`db_pack_matches`) and holds the file with the consumer schema's layout, otherwise the pack is parsed.
+/// A table neither route could give is left out, and one log line names what went wrong in the pack.
 pub fn read_tables(pack: &SortedPack, specs: &[TableSpec], schema: &Schema, vanilla: Option<&VanillaDbCache>) -> PackTables {
+    let (tables, problems) = read_tables_and_problems(pack, specs, schema, vanilla);
+    if let Some(line) = table_problem::summary(&problems) {
+        log::warn!("features: {}: {line}", pack.path);
+    }
+    tables
+}
+
+fn read_tables_and_problems(
+    pack: &SortedPack,
+    specs: &[TableSpec],
+    schema: &Schema,
+    vanilla: Option<&VanillaDbCache>,
+) -> (PackTables, Vec<(String, TableProblem)>) {
     let serves = vanilla.is_some_and(|cache| {
         cache.meta().db_pack_path.as_deref().is_some_and(|p| same_physical_path(p, &pack.path))
     });
     let mut out = PackTables::default();
+    let mut problems = Vec::new();
     for (entry, name) in &pack.files {
         let Some(spec) = wants(specs, name) else { continue };
         let Some(rest) = name.strip_prefix("db\\").and_then(|r| r.split_once('\\')) else { continue };
@@ -244,16 +273,22 @@ pub fn read_tables(pack: &SortedPack, specs: &[TableSpec], schema: &Schema, vani
                 let meta = cache.table_meta(name)?;
                 let version = resolve_parsed_db_version(meta.packed_file_version.map(|v| v as i32), schema.versions(spec.name))?;
                 typed_from_cache(cache, name, version, spec.columns)
+                    .map_err(|failure| problems.extend(failure.map(|reason| (name.clone(), TableProblem::Cache(reason)))))
+                    .ok()
             })
         } else {
             None
         };
-        let rows = from_cache.or_else(|| parsed_from_pack(pack, *entry, name, spec.name, schema, spec.columns));
-        if let Some(rows) = rows {
-            out.tables.entry(spec.name).or_default().push(rows);
+        let rows = match from_cache {
+            Some(rows) => Ok(rows),
+            None => parsed_from_pack(pack, *entry, name, spec.name, schema, spec.columns),
+        };
+        match rows {
+            Ok(rows) => out.tables.entry(spec.name).or_default().push(rows),
+            Err(problem) => problems.push((name.clone(), problem)),
         }
     }
-    out
+    (out, problems)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -379,6 +414,11 @@ pub fn loc_entries_from_rows<'a>(rows: impl IntoIterator<Item = (&'a str, &'a st
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::AtomicBool;
+
+    use whmm_core::vanilla_db_cache::reader::DbCacheIdentity;
+    use whmm_core::vanilla_db_cache::{build_vanilla_db_cache, frame, EntrySpec};
+
     use super::*;
 
     #[test]
@@ -399,6 +439,103 @@ mod tests {
         assert_eq!(map["a_"], "4");
         // only underscores: no path
         assert!(loc_entries_from_rows([("_", "x"), ("__", "y")]).is_empty());
+    }
+
+    const TABLE: &str = "db\\units_tables\\data__";
+    const SPECS: &[TableSpec] = &[TableSpec { name: "units_tables", columns: &["key"] }];
+
+    fn units_schema() -> Schema {
+        Schema::from_json_bytes(
+            br#"{"definitions":{"units_tables":[{"version":0,"fields":[{"name":"key","field_type":"StringU8","is_key":true}]}]}}"#,
+        )
+        .unwrap()
+    }
+
+    /// Writes a pack with the one table file `payload`.
+    fn write_pack(path: &std::path::Path, payload: &[u8]) {
+        let mut index = (payload.len() as i32).to_le_bytes().to_vec();
+        index.push(0);
+        index.extend_from_slice(TABLE.as_bytes());
+        index.push(0);
+        let mut bytes = b"PFH5".to_vec();
+        for value in [3, 0, 0, 1, index.len() as i32, 0x7fff_ffff] {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+        bytes.extend_from_slice(&index);
+        bytes.extend_from_slice(payload);
+        std::fs::write(path, bytes).unwrap();
+    }
+
+    /// A DB cache of the pack at `path`; `damaged` flips the last byte, which belongs to the table's column.
+    fn cache_of(path: &std::path::Path, damaged: bool) -> VanillaDbCache {
+        let pack_path = path.to_string_lossy().into_owned();
+        let entries = [EntrySpec { index: 0, name: TABLE.to_string(), db_name: "units_tables".to_string() }];
+        let built =
+            build_vanilla_db_cache(&pack_path, PackGame::Wh3, &entries, &units_schema(), Some(1), &AtomicBool::new(false))
+                .unwrap();
+        let identity = DbCacheIdentity {
+            game: "wh3".to_string(),
+            db_pack_path: pack_path,
+            db_pack_size: 0.0,
+            db_pack_mtime_ms: 0.0,
+            db_pack_mtime_ns: None,
+            db_pack_ctime_ns: None,
+            db_pack_dev: None,
+            db_pack_ino: None,
+            schema_hash: String::new(),
+            source_format: None,
+            decoder_revision: None,
+        };
+        let mut bytes = frame::assemble(&identity, &built.meta_json, &built.payload).unwrap();
+        if damaged {
+            *bytes.last_mut().unwrap() ^= 0xff;
+        }
+        let cache_path = path.with_extension("cache");
+        std::fs::write(&cache_path, bytes).unwrap();
+        VanillaDbCache::open_path(&cache_path, None, 1 << 20).expect("the cache opens")
+    }
+
+    fn keys(tables: &PackTables) -> Vec<&str> {
+        tables.files("units_tables").iter().flat_map(|t| t.column("key").unwrap()).map(String::as_str).collect()
+    }
+
+    #[test]
+    fn table_problems_are_reported_and_the_pack_is_still_read() {
+        let dir = std::env::temp_dir().join(format!("whmm-features-problems-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("db.pack");
+        let good = [1, 1, 0, 0, 0, 1, 0, b'k'];
+        write_pack(&path, &good);
+        let open = || SortedPack::open(&path.to_string_lossy(), PackGame::Wh3).unwrap();
+        let schema = units_schema();
+
+        let cache = cache_of(&path, false);
+        let (tables, problems) = read_tables_and_problems(&open(), SPECS, &schema, Some(&cache));
+        assert_eq!((keys(&tables), problems), (vec!["k"], vec![]));
+
+        let damaged = cache_of(&path, true);
+        let (tables, problems) = read_tables_and_problems(&open(), SPECS, &schema, Some(&damaged));
+        assert_eq!(keys(&tables), ["k"], "the pack serves as the fallback");
+        assert!(matches!(&problems[..], [(file, TableProblem::Cache(_))] if file == TABLE), "{problems:?}");
+
+        // Both routes fail.
+        write_pack(&path, &[1]);
+        let (tables, problems) = read_tables_and_problems(&open(), SPECS, &schema, Some(&damaged));
+        assert!(tables.files("units_tables").is_empty());
+        assert!(
+            matches!(&problems[..], [(_, TableProblem::Cache(_)), (_, TableProblem::Malformed)]),
+            "{problems:?}"
+        );
+
+        // An empty table is valid; a version the schema does not have is not.
+        write_pack(&path, &[1, 0, 0, 0, 0]);
+        let (tables, problems) = read_tables_and_problems(&open(), SPECS, &schema, None);
+        assert_eq!((tables.files("units_tables").len(), problems), (1, vec![]));
+        write_pack(&path, &[0xfc, 0xfd, 0xfe, 0xff, 7, 0, 0, 0, 1, 0, 0, 0, 0]);
+        let (tables, problems) = read_tables_and_problems(&open(), SPECS, &schema, None);
+        assert!(tables.files("units_tables").is_empty());
+        assert_eq!(problems, [(TABLE.to_string(), TableProblem::UnsupportedSchema)]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

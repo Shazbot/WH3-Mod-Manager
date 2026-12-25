@@ -322,25 +322,6 @@ fn push_unique(map: &mut OrdMap<Vec<String>>, key: &str, value: &str) {
 }
 
 impl AbilityTables {
-    pub fn reindex(&mut self) {
-        self.effect_to_unit_ability_enables.reindex();
-        self.unit_abilities_by_key.reindex();
-        self.unit_special_abilities_by_key.reindex();
-        self.bombardments_by_key.reindex();
-        self.projectiles_by_key.reindex();
-        self.explosions_by_key.reindex();
-        self.vortexes_by_key.reindex();
-        self.ability_to_phase_ids.reindex();
-        self.phases_by_id.reindex();
-        self.phase_stat_effects_by_phase_id.reindex();
-        self.ui_unit_stat_icons_by_stat.reindex();
-        self.ability_to_additional_ui_effect_keys.reindex();
-        self.additional_ui_effects_by_key.reindex();
-        self.ability_to_auto_deactivate_flags.reindex();
-        self.ability_to_group_keys.reindex();
-        self.special_ability_groups_by_key.reindex();
-    }
-
     /// Folds one pack's rows in.
     pub fn apply_pack(&mut self, tables: &PackTables) {
         for t in tables.files("effect_bonus_value_unit_ability_junctions_tables") {

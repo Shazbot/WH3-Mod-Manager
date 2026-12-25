@@ -216,21 +216,6 @@ pub struct RawCore {
     pub abilities: AbilityTables,
 }
 
-impl RawCore {
-    /// After deserialising.
-    pub fn reindex(&mut self) {
-        self.effects.reindex();
-        self.subtype_and_sets.reindex();
-        self.set_items.reindex();
-        self.node_links.reindex();
-        self.nodes.reindex();
-        self.skills.reindex();
-        self.locks.reindex();
-        self.skill_effects.reindex();
-        self.abilities.reindex();
-    }
-}
-
 /// `normalizeSkillIconPath`.
 pub fn normalize_skill_icon_path(icon_path: &str) -> String {
     if icon_path.is_empty() {

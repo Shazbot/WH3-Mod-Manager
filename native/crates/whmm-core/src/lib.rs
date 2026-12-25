@@ -19,6 +19,7 @@ pub mod safe_delete;
 pub mod search_text;
 pub mod sha1;
 pub mod sha256;
+pub mod table_problem;
 pub mod vanilla_db_cache;
 pub mod vanilla_loc_cache;
 pub mod vanilla_pack_files_cache;

@@ -171,10 +171,8 @@ pub(crate) fn source_rows(
             let Ok(pack) = shared.packs.open(path, game) else { continue };
             pack
         };
-        for (index, entry) in pack.sorted() {
-            let Some(("db", db_name, _)) = parse_db_table_path(&entry.name) else { continue };
-            if db_name != table_name { continue; }
-            let data = pack.table((index, schema.revision), || read_db_table(&pack, index, db_name, &schema));
+        for &index in pack.db_entries(table_name) {
+            let data = pack.table((index, schema.revision), || read_db_table(&pack, index, table_name, &schema));
             let (Some(parsed), Some(version_index)) = (&data.table, data.parse_version) else { continue };
             let Some(version) = versions.get(version_index) else { continue };
             let rows = parsed.rows.iter().filter_map(|row| {
@@ -223,10 +221,8 @@ pub(crate) fn column_values(
             let Ok(pack) = shared.packs.open(path, game) else { continue };
             pack
         };
-        for (index, entry) in pack.sorted() {
-            let Some(("db", db_name, _)) = parse_db_table_path(&entry.name) else { continue };
-            if db_name != table_name { continue; }
-            let data = pack.table((index, schema.revision), || read_db_table(&pack, index, db_name, &schema));
+        for &index in pack.db_entries(table_name) {
+            let data = pack.table((index, schema.revision), || read_db_table(&pack, index, table_name, &schema));
             let (Some(parsed), Some(version_index)) = (&data.table, data.parse_version) else { continue };
             let Some(version) = versions.get(version_index) else { continue };
             let Some(column) = version.db.fields.iter().rposition(|field| field.name == column_name) else { continue };

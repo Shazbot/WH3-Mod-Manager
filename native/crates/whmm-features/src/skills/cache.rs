@@ -77,9 +77,7 @@ pub fn load(path: &str, key: &CoreKey) -> Option<RawCore> {
     if file.header.magic != CACHE_MAGIC || file.header.version != CACHE_VERSION || file.header.key != *key {
         return None;
     }
-    let mut core = file.core;
-    core.reindex();
-    Some(core)
+    Some(file.core)
 }
 
 /// Writes the cache (temp file + rename).

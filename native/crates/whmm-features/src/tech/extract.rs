@@ -211,24 +211,6 @@ fn record(table: &TableRows, row: usize) -> Record {
 }
 
 impl RawTech {
-    /// Rebuilds the lookups after deserialising.
-    pub fn reindex(&mut self) {
-        self.sets.reindex();
-        self.nodes.reindex();
-        self.links.reindex();
-        self.ui_tabs.reindex();
-        self.ui_tab_to_nodes.reindex();
-        self.ui_groups.reindex();
-        self.group_bounds.reindex();
-        self.technologies.reindex();
-        self.effects.reindex();
-        self.tech_effects.reindex();
-        for inner in self.tech_effects.values_mut() {
-            inner.reindex();
-        }
-        self.effect_scopes.reindex();
-    }
-
     /// Applies one pack's rows, in file order. Called for vanilla packs first, then for each mod from the lowest to
     /// the highest priority.
     pub fn apply_pack(&mut self, tables: &PackTables) {

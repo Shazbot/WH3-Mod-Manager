@@ -471,3 +471,35 @@ fn composite_localization_keys_are_planned_and_duplicate_outputs_are_preserved()
     ];
     assert_eq!(planned, expected);
 }
+
+#[test]
+fn source_rows_and_column_values_read_only_the_tables_db_files_of_every_pack() {
+    let dir = temp_dir("db-clone-indexed-tables");
+    let schema = schema_file(&dir);
+    let row = |key: &str| things(&[(key, 1, 0.0, None)], 0);
+    let first = dir.join("first.pack");
+    let second = dir.join("second.pack");
+    std::fs::write(&first, build_pack(&[
+        Entry { name: "script\\db\\things_tables\\data__", payload: row("not_under_db") },
+        Entry { name: "db\\things_tables\\b", payload: row("b") },
+        Entry { name: "db\\Things_tables\\c", payload: row("other_case") },
+        Entry { name: "db\\things_tables_extra\\data__", payload: row("other_table") },
+        Entry { name: "text\\unrelated.loc", payload: b"unrelated".to_vec() },
+        Entry { name: "db\\things_tables\\a", payload: row("a") },
+    ])).unwrap();
+    std::fs::write(&second, build_pack(&[Entry { name: "db\\things_tables\\a", payload: row("z") }])).unwrap();
+    let paths = [first, second].map(|path| path.to_string_lossy().into_owned()).to_vec();
+    let b = backend();
+    let one = text("1");
+    let selection = [("n", one.as_slice())];
+    let found = |table: &str| {
+        let rows = super::source::source_rows(&b.shared, PackGame::Wh3, &paths, &schema, table, &selection).unwrap();
+        let keys: Vec<String> = rows.iter().flat_map(|file| &file.rows).map(|row| String::from_utf16(&row[0].value.0).unwrap()).collect();
+        let values = super::source::column_values(&b.shared, PackGame::Wh3, &paths, &schema, table, "key").unwrap();
+        (keys, values.iter().map(|value| String::from_utf16(&value.0).unwrap()).collect::<Vec<_>>())
+    };
+    let expected: Vec<String> = ["a", "b", "z"].map(String::from).to_vec();
+    assert_eq!(found("things_tables"), (expected.clone(), expected));
+    assert_eq!(found("unicode_tables"), (Vec::new(), Vec::new()), "a table none of the packs has");
+    let _ = std::fs::remove_dir_all(dir);
+}

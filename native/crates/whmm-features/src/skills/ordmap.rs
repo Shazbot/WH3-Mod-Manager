@@ -1,10 +1,9 @@
 //! An insertion-ordered string map: a repeated key keeps its first position and takes the last value (what the
 //! TypeScript's `findIndex` + `splice(index, 1, value)` dedupes do), in O(1) instead of a scan.
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use std::collections::HashMap;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(bound(serialize = "V: Serialize", deserialize = "V: Deserialize<'de>"))]
+#[derive(Debug, Clone, Serialize)]
 pub struct OrdMap<V> {
     items: Vec<(String, V)>,
     #[serde(skip)]
@@ -20,19 +19,29 @@ impl<V> Default for OrdMap<V> {
     }
 }
 
+/// The serialized shape; reading it builds the lookup, with a repeated key treated as `upsert` treats it.
+impl<'de, V: Deserialize<'de>> Deserialize<'de> for OrdMap<V> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(rename = "OrdMap")]
+        struct Items<V> {
+            items: Vec<(String, V)>,
+        }
+        Ok(Self::from_items(Items::deserialize(deserializer)?.items))
+    }
+}
+
 impl<V> OrdMap<V> {
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// Rebuilds the lookup after deserialising.
-    pub fn reindex(&mut self) {
-        self.index = self
-            .items
-            .iter()
-            .enumerate()
-            .map(|(i, (k, _))| (k.clone(), i))
-            .collect();
+    fn from_items(items: Vec<(String, V)>) -> Self {
+        let mut map = OrdMap { items: Vec::with_capacity(items.len()), index: HashMap::with_capacity(items.len()) };
+        for (key, value) in items {
+            map.upsert(&key, value);
+        }
+        map
     }
 
     /// Replaces in place or appends.
@@ -88,10 +97,6 @@ impl<V> OrdMap<V> {
     pub fn values(&self) -> impl Iterator<Item = &V> {
         self.items.iter().map(|(_, v)| v)
     }
-
-    pub fn values_mut(&mut self) -> impl Iterator<Item = &mut V> {
-        self.items.iter_mut().map(|(_, v)| v)
-    }
 }
 
 #[cfg(test)]
@@ -108,9 +113,19 @@ mod tests {
             m.iter().map(|(k, v)| (k.as_str(), *v)).collect::<Vec<_>>(),
             vec![("a", 3), ("b", 2)]
         );
-        let json = serde_json::to_string(&m).unwrap();
-        let mut back: OrdMap<i32> = serde_json::from_str(&json).unwrap();
-        back.reindex();
-        assert_eq!(back.get("b"), Some(&2));
+    }
+
+    #[test]
+    fn the_serialized_shape_is_unchanged_and_reads_back_ready_for_lookups() {
+        // As the cache files written before hold it.
+        let json = r#"{"items":[["b",{"items":[["y",1]]}],["a",{"items":[]}]]}"#;
+        let map: OrdMap<OrdMap<i32>> = serde_json::from_str(json).unwrap();
+        assert_eq!(map.get("b").and_then(|inner| inner.get("y")), Some(&1));
+        assert!(map.contains_key("a"));
+        assert_eq!(serde_json::to_string(&map).unwrap(), json);
+
+        let map: OrdMap<i32> = serde_json::from_str(r#"{"items":[["a",1],["b",2],["a",3]]}"#).unwrap();
+        assert_eq!((map.len(), map.get("a"), map.get("b")), (2, Some(&3), Some(&2)));
+        assert_eq!(serde_json::to_string(&map).unwrap(), r#"{"items":[["a",3],["b",2]]}"#);
     }
 }
