@@ -5,11 +5,11 @@ use std::sync::{Mutex, OnceLock};
 
 use serde::{Deserialize, Serialize};
 
-use crate::backend::{Backend, CommandContext};
+use crate::backend::Backend;
 use crate::error::CommandError;
 use crate::pack_compression::policy::{AnalysisArgs, BackupOptions, CompressArgs};
 use crate::pack_compression::{pack_compression_analyze, pack_compression_compress};
-use crate::registry::{json_text, Command};
+use crate::registry::json_text;
 use whmm_core::json::Json;
 
 #[derive(Debug, Clone, Deserialize, Serialize, specta::Type)]
@@ -356,43 +356,4 @@ impl super::AppApi<'_> {
         }
         result
     }
-}
-
-#[specta::specta]
-pub async fn app_compression_analysis(
-    ctx: CommandContext,
-    args: CompressionAnalysisArgs,
-) -> Result<String, CommandError> {
-    ctx.backend().app().compression_analysis(&args).await
-}
-
-#[specta::specta]
-pub async fn app_compress_pack(
-    ctx: CommandContext,
-    args: CompressPackArgs,
-) -> Result<String, CommandError> {
-    ctx.backend().app().compress_pack(&args).await
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct CancelCompressionArgs {
-    pub request_id: String,
-}
-
-#[specta::specta]
-pub async fn app_cancel_compression_analysis(
-    ctx: CommandContext,
-    args: CancelCompressionArgs,
-) -> Result<(), CommandError> {
-    ctx.backend().cancel(&args.request_id);
-    Ok(())
-}
-
-pub(crate) fn commands() -> Vec<Command> {
-    crate::collect_commands![
-        app_compression_analysis,
-        app_compress_pack,
-        app_cancel_compression_analysis
-    ]
 }

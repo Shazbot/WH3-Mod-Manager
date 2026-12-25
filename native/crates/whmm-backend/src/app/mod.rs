@@ -2,7 +2,6 @@
 //! config/game flows of the main window. Shells call [`AppApi`] (`Backend::app()`).
 pub(crate) mod asset_host;
 pub mod asset_url;
-pub mod commands;
 mod compatibility;
 mod compression;
 pub mod config;
@@ -1845,6 +1844,12 @@ fn existing_pack_units(paths: &[String]) -> Vec<Vec<u16>> {
         .filter(|path| std::path::Path::new(path).exists())
         .map(|path| path.encode_utf16().collect())
         .collect()
+}
+
+pub(crate) fn commands() -> Vec<crate::registry::Command> {
+    let mut commands = text_files::commands();
+    commands.extend(feature::commands::commands());
+    commands
 }
 
 #[cfg(test)]

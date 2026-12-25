@@ -5,9 +5,7 @@ use specta_typescript::Unknown;
 use whmm_features::{ancillaries::pending::AncillariesPendingRows, buildings::pending::BuildingsPendingRows};
 
 use super::capture::ModArg;
-use super::visuals::ExtractArgs;
 use crate::app::asset_url::serve_url;
-use crate::app::commands::AppNoArgs;
 use crate::app::feature::assets::AssetReply;
 use crate::app::state::AppState;
 use crate::backend::CommandContext;
@@ -18,6 +16,10 @@ use crate::registry::Command;
 
 impl AppState {
 }
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppNoArgs {}
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -187,15 +189,6 @@ pub struct AppAncillariesDetailArgs {
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub struct AppEsfMapArgs {
-    pub mods: Vec<ModArg>,
-    #[serde(default)]
-    #[specta(optional)]
-    pub campaign: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
 pub struct AppUnitViewerDetailsArgs {
     pub session_id: String,
     pub unit_key: String,
@@ -203,66 +196,9 @@ pub struct AppUnitViewerDetailsArgs {
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-pub struct AppSessionPathArgs {
-    pub session_id: String,
-    /// A missing or null path is the empty one (`assetPath || ""`).
-    #[serde(default)]
-    #[specta(optional)]
-    pub asset_path: Option<String>,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppBinClipsArgs {
-    pub session_id: String,
-    #[serde(default)]
-    #[specta(optional)]
-    pub table_name: Option<String>,
-    /// Any JSON value as the renderer sent it (an absent one is `ground`; `null` and other values are the backend's to refuse).
-    #[serde(default, deserialize_with = "crate::visuals_session::present")]
-    #[specta(optional, type = Unknown)]
-    pub profile: Option<serde_json::Value>,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
 pub struct AppPrewarmArgs {
     pub session_id: String,
     pub asset_paths: Vec<String>,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppReadVmdArgs {
-    pub session_id: String,
-    pub file_name: String,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppSearchVisualsArgs {
-    pub session_id: String,
-    #[serde(default)]
-    #[specta(optional)]
-    pub query: Option<String>,
-    /// Any JSON value: the backend reads it like the handler's JavaScript did (numeric strings work, null is the default).
-    #[serde(default)]
-    #[specta(optional, type = Unknown)]
-    pub offset: Option<serde_json::Value>,
-    #[serde(default)]
-    #[specta(optional, type = Unknown)]
-    pub limit: Option<serde_json::Value>,
-}
-
-#[derive(Debug, Clone, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct AppOpenInAssetEditorArgs {
-    pub session_id: String,
-    pub pack_internal_path: String,
-    pub mode: String,
-    #[serde(default)]
-    #[specta(optional)]
-    pub preferred_pack_path: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -343,27 +279,8 @@ pub async fn app_skills_request_data(ctx: CommandContext, args: AppModsArgs) -> 
 }
 
 #[specta::specta]
-pub async fn app_skills_show_cached(ctx: CommandContext, args: AppModsArgs) -> Result<bool, CommandError> {
-    ctx.backend().app().skills_show_cached(args.mods).await
-}
-
-#[specta::specta]
-pub async fn app_skills_for_subtype(ctx: CommandContext, args: AppSkillsForSubtypeArgs) -> Result<(), CommandError> {
-    ctx.backend()
-        .app()
-        .skills_for_subtype(&args.subtype, args.subtype_index, args.request_id.as_deref(), args.enabled_mods)
-        .await
-}
-
-#[specta::specta]
 pub async fn app_skills_prefetch(ctx: CommandContext, args: AppSubtypeArgs) -> Result<JsonText, CommandError> {
     Ok(json_or_null(ctx.backend().app().skills_prefetch(&args.subtype, args.subtype_index).await))
-}
-
-#[specta::specta]
-pub async fn app_skills_set_selection(ctx: CommandContext, args: AppSubtypeArgs) -> Result<(), CommandError> {
-    ctx.backend().app().skills_set_selection(&args.subtype, args.subtype_index);
-    Ok(())
 }
 
 #[specta::specta]
@@ -446,58 +363,10 @@ pub async fn app_get_unit_viewer_details(ctx: CommandContext, args: AppUnitViewe
     Ok(JsonText(ctx.backend().app().unit_viewer_details_text(&args.session_id, &args.unit_key).await))
 }
 
-/// `getUnitViewerAnimationBinClips`.
-#[specta::specta]
-pub async fn app_get_unit_viewer_animation_bin_clips(ctx: CommandContext, args: AppBinClipsArgs) -> Result<JsonText, CommandError> {
-    Ok(JsonText(ctx.backend().app().unit_viewer_bin_clips_text(&args.session_id, args.table_name.as_deref().unwrap_or(""), args.profile).await))
-}
-
-/// `getUnitViewerSkeletonAnim`.
-#[specta::specta]
-pub async fn app_get_unit_viewer_skeleton_anim(ctx: CommandContext, args: AppSessionPathArgs) -> Result<JsonText, CommandError> {
-    Ok(JsonText(ctx.backend().app().unit_viewer_skeleton_anim_text(&args.session_id, args.asset_path.as_deref().unwrap_or("")).await))
-}
-
-/// `getUnitViewerVariantMeshCatalog`.
-#[specta::specta]
-pub async fn app_get_unit_viewer_variant_mesh_catalog(ctx: CommandContext, args: AppSessionPathArgs) -> Result<JsonText, CommandError> {
-    Ok(JsonText(ctx.backend().app().unit_viewer_vmd_catalog_text(&args.session_id, args.asset_path.as_deref().unwrap_or("")).await))
-}
-
-/// `getVisualsVariantMeshCatalog`.
-#[specta::specta]
-pub async fn app_get_visuals_variant_mesh_catalog(ctx: CommandContext, args: AppSessionPathArgs) -> Result<JsonText, CommandError> {
-    Ok(JsonText(ctx.backend().app().visuals_vmd_catalog_text(&args.session_id, args.asset_path.as_deref().unwrap_or("")).await))
-}
-
 /// `prewarmUnitViewerAssets`.
 #[specta::specta]
 pub async fn app_prewarm_unit_viewer_assets(ctx: CommandContext, args: AppPrewarmArgs) -> Result<JsonText, CommandError> {
     Ok(JsonText(ctx.backend().app().unit_viewer_prewarm_text(&args.session_id, args.asset_paths).await))
-}
-
-/// `readVariantMeshDefinition`.
-#[specta::specta]
-pub async fn app_read_variant_mesh_definition(ctx: CommandContext, args: AppReadVmdArgs) -> Result<JsonText, CommandError> {
-    Ok(JsonText(ctx.backend().app().visuals_read_vmd_text(&args.session_id, &args.file_name).await))
-}
-
-/// `searchVisualsFiles`.
-#[specta::specta]
-pub async fn app_search_visuals_files(ctx: CommandContext, args: AppSearchVisualsArgs) -> Result<JsonText, CommandError> {
-    Ok(JsonText(ctx.backend().app().visuals_search_text(&args.session_id, args.query.as_deref().unwrap_or(""), args.offset, args.limit).await))
-}
-
-/// `openInAssetEditor`.
-#[specta::specta]
-pub async fn app_open_in_asset_editor(ctx: CommandContext, args: AppOpenInAssetEditorArgs) -> Result<JsonText, CommandError> {
-    Ok(JsonText(ctx.backend().app().open_in_asset_editor_text(&args.session_id, &args.pack_internal_path, &args.mode, args.preferred_pack_path.as_deref()).await))
-}
-
-/// `extractVisualsFilesToDirectory`.
-#[specta::specta]
-pub async fn app_extract_visuals_files_to_directory(ctx: CommandContext, args: ExtractArgs) -> Result<JsonText, CommandError> {
-    Ok(JsonText(ctx.backend().app().visuals_extract_text(args).await))
 }
 
 #[specta::specta]
@@ -524,11 +393,6 @@ pub async fn app_get_buildings_cai_rows(ctx: CommandContext, args: AppBuildingsC
     Ok(JsonText(ctx.backend().app().buildings_cai_rows_text(args.mods,&args.chain_key,args.pending_rows).await))
 }
 
-#[specta::specta]
-pub async fn app_get_esf_map(ctx: CommandContext, args: AppEsfMapArgs) -> Result<JsonText, CommandError> {
-    Ok(JsonText(ctx.backend().app().esf_map_text(args.mods, args.campaign).await))
-}
-
 pub(crate) fn commands() -> Vec<Command> {
     let mut commands = collect_commands![
         app_icons_clear,
@@ -536,25 +400,14 @@ pub(crate) fn commands() -> Vec<Command> {
         app_get_visuals_unit_parts,
         app_get_unit_viewer_catalog,
         app_get_unit_viewer_details,
-        app_get_unit_viewer_animation_bin_clips,
-        app_get_unit_viewer_skeleton_anim,
-        app_get_unit_viewer_variant_mesh_catalog,
-        app_get_visuals_variant_mesh_catalog,
         app_prewarm_unit_viewer_assets,
-        app_read_variant_mesh_definition,
-        app_search_visuals_files,
-        app_open_in_asset_editor,
-        app_extract_visuals_files_to_directory,
         app_get_buildings_catalog,
         app_get_buildings_region_view,
         app_get_buildings_cai_rows,
         app_get_ancillaries_catalog,
         app_get_ancillaries_detail,
         app_skills_request_data,
-        app_skills_show_cached,
-        app_skills_for_subtype,
         app_skills_prefetch,
-        app_skills_set_selection,
         app_skills_create_tree,
         app_skills_editor_data,
         app_save_skills_pack,
@@ -565,7 +418,6 @@ pub(crate) fn commands() -> Vec<Command> {
         app_tech_catalog,
         app_save_technology_pack,
         app_save_technology_changes,
-        app_get_esf_map,
     ];
     commands.extend(collect_buffer_commands![app_asset_serve, app_icons_register]);
     commands

@@ -46,7 +46,7 @@ pub(crate) use uv_assets::{
 use file_cache::FilesCache;
 pub(crate) use uv_helpers::{
     unit_painter_faction_mask_bindings,
-    open_helper_session, present, unit_viewer_bin_clips, unit_viewer_skeleton_anim, unit_viewer_vmd_catalog,
+    open_helper_session, unit_viewer_bin_clips, unit_viewer_skeleton_anim, unit_viewer_vmd_catalog,
     UnitViewerBinClipsArgs, UnitViewerHelperSessionOpenArgs, UnitViewerSkeletonAnimArgs, UnitViewerVmdCatalogArgs, UvHelperSessions,
 };
 

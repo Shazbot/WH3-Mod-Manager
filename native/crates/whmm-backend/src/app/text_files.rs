@@ -93,6 +93,10 @@ pub async fn app_write_text_files(
         .await?
 }
 
+pub(super) fn commands() -> Vec<crate::registry::Command> {
+    crate::collect_commands![app_write_text_files]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
