@@ -1731,11 +1731,7 @@ fn decode_packed_text(bytes: &[u8]) -> JsTextOwned {
     JsTextOwned(String::from_utf8_lossy(bytes).encode_utf16().collect())
 }
 
-pub(crate) fn base64(bytes: &[u8]) -> String {
-    let mut out = String::with_capacity(bytes.len() / 3 * 4 + 4);
-    whmm_core::db::base64_encode(bytes, &mut out);
-    out
-}
+pub(crate) use whmm_core::db::base64_string as base64;
 
 /// The pack read of `readFileFromPack`: the file, found exactly or case and slash insensitively, and its bytes and/or
 /// text. Pending replacements and deletions take precedence over disk. Main handles the viewer kind and images.

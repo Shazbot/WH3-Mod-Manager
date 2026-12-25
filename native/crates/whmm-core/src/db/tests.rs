@@ -688,3 +688,18 @@ fn strict_edge_values_of_both_codecs() {
     assert_eq!(patched.rows[0][2].value, CellValue::Boolean(0));
     assert_eq!(msg(patch_cells(&good, &table, &loc_schema, &[patch(9.0, 0.0, CellValue::StringU16(vec![]))])), "DB row index 9 is outside the parsed table");
 }
+
+#[test]
+fn base64_edges() {
+    use super::{base64_decode, base64_string};
+    for (bytes, text) in [(&b""[..], ""), (b"M", "TQ=="), (b"Ma", "TWE="), (b"Man", "TWFu"), (&[0xfb, 0xff, 0xfe], "+//+")] {
+        assert_eq!(base64_string(bytes), text);
+        assert_eq!(base64_decode(text).unwrap(), bytes);
+    }
+    for len in [1usize, 2, 3, 63, 64, 65, 200] {
+        let bytes: Vec<u8> = (0..len).map(|i| (i * 31 + 7) as u8).collect();
+        let text = base64_string(&bytes);
+        assert_eq!(text.len(), len.div_ceil(3) * 4);
+        assert_eq!(base64_decode(&text).unwrap(), bytes);
+    }
+}

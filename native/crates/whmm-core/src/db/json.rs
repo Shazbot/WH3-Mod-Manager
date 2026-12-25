@@ -21,6 +21,13 @@ pub fn base64_encode(bytes: &[u8], out: &mut String) {
     }
 }
 
+/// Standard alphabet with padding, as `Buffer#toString("base64")`.
+pub fn base64_string(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    base64_encode(bytes, &mut out);
+    out
+}
+
 fn push_str(s: &str, out: &mut String) {
     // serde_json escapes exactly like JSON.stringify for valid Unicode.
     out.push_str(&serde_json::to_string(s).expect("string serializes"));
