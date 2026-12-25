@@ -508,7 +508,6 @@ impl Serialize for RawText {
 /// TypeScript `AmendedSchemaField`; documents the shape of `schemaFields` (serialised from the parsed table).
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
-#[allow(dead_code)]
 pub struct AmendedSchemaField {
     pub name: String,
     pub resolved_key_value: String,
@@ -521,7 +520,6 @@ pub struct AmendedSchemaField {
 
 /// TypeScript `Field`.
 #[derive(Debug, Clone, Serialize, specta::Type)]
-#[allow(dead_code)]
 pub struct ViewField {
     #[serde(rename = "type")]
     pub kind: String,
@@ -529,9 +527,9 @@ pub struct ViewField {
     pub val: Option<ViewFieldValue>,
 }
 
+#[expect(dead_code, reason = "only describes the wire type for specta")]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(untagged)]
-#[allow(dead_code)]
 pub enum ViewFieldValue {
     Number(f64),
     Text(String),
@@ -539,14 +537,12 @@ pub enum ViewFieldValue {
 
 /// TypeScript `DBVersion` (the schema's own JSON; unlisted fields are passed through).
 #[derive(Debug, Clone, Serialize, specta::Type)]
-#[allow(dead_code)]
 pub struct DbVersionView {
     pub version: i32,
     pub fields: Vec<DbFieldView>,
 }
 
 #[derive(Debug, Clone, Serialize, specta::Type)]
-#[allow(dead_code)]
 pub struct DbFieldView {
     pub name: String,
     pub field_type: String,

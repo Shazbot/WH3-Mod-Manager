@@ -23,7 +23,6 @@ use whmm_core::json::{Json, JsonObject};
 use super::games;
 use super::mods::{self, BuiltMods, ScanSource};
 use super::state::{AppState, Inner};
-use crate::events::WindowTarget;
 use crate::http_lookup::{self, NeverCancel};
 use crate::mod_scan::ModScanKind;
 use crate::pack_headers::{self, PackHeadersScanArgs};
@@ -621,12 +620,6 @@ impl AppState {
             };
             state.send_to_main("setModData", &Json::Arr(batch));
         });
-    }
-
-    /// Routes a window event to everyone listening; used by the Tauri shell's tests.
-    #[allow(dead_code)]
-    pub(crate) fn window_all<T: Serialize>(&self, channel: &str, payload: &T) {
-        self.txn(|tx| tx.send_window(WindowTarget::All, channel, payload));
     }
 }
 

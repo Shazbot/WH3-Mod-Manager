@@ -1,5 +1,5 @@
 //! Packs with DB tables of the bundled schema and loc files, for the tests.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses a part of these helpers")]
 
 use serde_json::Value as J;
 use whmm_automation::tables::bundled_schema;

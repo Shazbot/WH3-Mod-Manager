@@ -1,6 +1,6 @@
 //! Shared by the S17-1a integration tests: the text decoder of the TypeScript, the faction mask walk over an
 //! in-memory reader (the session code comes later) and the S17-0 canonical JSON.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses a part of these helpers")]
 use std::collections::{HashSet, VecDeque};
 
 use serde_json::Value;

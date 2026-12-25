@@ -36,8 +36,6 @@ pub(crate) struct StartInputs {
     /// The resolved executable, or the text of the resolve error.
     pub(crate) executable: Result<PathBuf, String>,
     pub(crate) parent_pid: u32,
-    #[allow(dead_code)] // the exports carry their own output root in their snapshot
-    pub(crate) output_root: Option<String>,
 }
 
 /// `assertHostLifecycleActive`.
@@ -196,7 +194,6 @@ impl Inner {
             Ok((session_id, session)) => {
                 let (disposed_tx, _) = watch::channel(false);
                 let client = Arc::new(HostClient {
-                    id: start_id,
                     session_id,
                     session,
                     disposed: Default::default(),

@@ -19,7 +19,6 @@ fn inputs() -> StartInputs {
     StartInputs {
         executable: Ok(PathBuf::from("WH3AssetHost.exe")),
         parent_pid: 1,
-        output_root: None,
     }
 }
 
@@ -274,7 +273,6 @@ async fn an_unresolvable_executable_fails_inside_the_start_after_the_running_hos
             StartInputs {
                 executable: Err("not found".to_string()),
                 parent_pid: 1,
-                output_root: None,
             },
         )
         .await;

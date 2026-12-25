@@ -381,10 +381,9 @@ impl AppApi<'_> {
                 resolve_executable(&facts, configured, &repository)
                     .map_err(|error| if cfg!(windows) { error } else { self.windows_only_text() })
             });
-        let output_root = self.state().facts().map(|facts| node_join(&[&facts.user_data_dir, MODEL_PREVIEW_DIR]));
         Ok(self
             .manager()
-            .start(ordinal, StartInputs { executable, parent_pid: std::process::id(), output_root })
+            .start(ordinal, StartInputs { executable, parent_pid: std::process::id() })
             .await)
     }
 

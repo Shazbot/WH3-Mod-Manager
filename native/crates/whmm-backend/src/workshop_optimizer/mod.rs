@@ -1,7 +1,6 @@
 //! The Workshop optimizer's cache core and command orchestration.
 //! The TypeScript originals (`src/workshopModOptimizer/{cacheKey,cache,packInspection,hostRunner}.ts`) stay in
 //! `test/helpers/legacyOptimizer/`, and the S20-0 goldens in `test/fixtures/workshopOptimizer/` are the contract.
-#![allow(dead_code)]
 
 pub mod background;
 pub(crate) mod cache;

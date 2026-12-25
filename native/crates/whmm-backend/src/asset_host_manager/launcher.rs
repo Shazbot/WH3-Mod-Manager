@@ -100,7 +100,7 @@ pub(crate) fn disposed_error() -> CommandError {
 /// The real launcher: the S15 serve process and pipe.
 #[derive(Default)]
 pub(crate) struct RealLauncher {
-    #[cfg_attr(not(windows), allow(dead_code))]
+    #[cfg_attr(not(windows), expect(dead_code, reason = "the serve sessions are Windows only"))]
     registry: Arc<AssetHostSessions>,
 }
 
@@ -120,9 +120,9 @@ mod real {
     use crate::asset_host_serve::Session;
 
     pub(super) struct RealShared {
-        #[cfg_attr(not(windows), allow(dead_code))]
+        #[cfg_attr(not(windows), expect(dead_code, reason = "the serve sessions are Windows only"))]
         params: LaunchParams,
-        #[cfg_attr(not(windows), allow(dead_code))]
+        #[cfg_attr(not(windows), expect(dead_code, reason = "the serve sessions are Windows only"))]
         registry: Arc<AssetHostSessions>,
         session: Mutex<Option<Session>>,
         pid: AtomicU32,

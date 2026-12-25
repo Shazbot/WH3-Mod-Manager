@@ -71,6 +71,7 @@ impl<T> OrderedMap<T> {
     }
 }
 
+#[cfg(test)]
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct EnabledMod {
     pub(crate) name: String,
@@ -79,8 +80,8 @@ pub(crate) struct EnabledMod {
 }
 
 /// `sanitizeEnabledMods`. The adapter builds the pack path list from the sanitized mods before the call (it owns the
-/// load-order sort), so the export commands never read mods; this port exists for the adapter contract and its tests.
-#[cfg_attr(not(test), allow(dead_code))]
+/// load-order sort), so the export commands never read mods; this port exists to test the adapter contract.
+#[cfg(test)]
 pub(crate) fn sanitize_enabled_mods(value: &JsValue) -> Vec<EnabledMod> {
     let JsValue::Array(items) = value else {
         return Vec::new();

@@ -295,9 +295,9 @@ impl Indexer {
 /// What one planner run reports, whoever asked for it.
 struct CoreOutcome {
     result: Result<Option<NativePatchLaunchPlan>, PlanError>,
-    #[cfg_attr(not(any(test, feature = "test-harness")), allow(dead_code))] // read by `native_patches_inspect_plan` only
+    #[cfg_attr(not(any(test, feature = "test-harness")), expect(dead_code, reason = "read by `native_patches_inspect_plan` only"))]
     effective_calls: u32,
-    #[cfg_attr(not(any(test, feature = "test-harness")), allow(dead_code))] // read by `native_patches_inspect_plan` only
+    #[cfg_attr(not(any(test, feature = "test-harness")), expect(dead_code, reason = "read by `native_patches_inspect_plan` only"))]
     packs_read: Vec<String>,
 }
 

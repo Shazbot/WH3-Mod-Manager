@@ -19,6 +19,7 @@
 //!
 //! The decisions and argv building are pure functions over small traits, so the tests run on every OS without
 //! opening anything.
+#[cfg(any(unix, test))]
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -31,12 +32,11 @@ use crate::error::CommandError;
 use crate::registry::Command;
 
 /// How long `xdg-open` is watched for an immediate failure; a program that still runs then is left alone.
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg(unix)]
 const XDG_WAIT: Duration = Duration::from_secs(1);
 /// How long `gdbus` may take before the reveal falls back to `xdg-open <parent>`.
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg(any(unix, test))]
 const GDBUS_WAIT: Duration = Duration::from_secs(2);
-#[cfg_attr(unix, allow(dead_code))]
 const PATH_FAILED: &str = "Failed to open path";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, specta::Type)]
@@ -123,7 +123,7 @@ pub(crate) fn validate_path(target: &str) -> Result<(), String> {
 
 /// Percent-encodes a path as a `file://` URI (UTF-8 bytes; unreserved characters and `/` stay). A Windows path
 /// (`C:\x`) becomes `file:///C%3A/x`.
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg(any(unix, test))]
 pub(crate) fn file_uri(path: &str) -> String {
     let normalized = path.replace('\\', "/");
     let mut out = String::from(if normalized.starts_with('/') { "file://" } else { "file:///" });
@@ -182,19 +182,19 @@ pub(crate) fn dispatch(platform: &dyn Platform, args: &ShellOpenArgs) -> ShellOp
 // ---- Unix logic (pure over `Proc`) ----------------------------------------------------------------------------
 
 /// One program with its arguments.
+#[cfg(any(unix, test))]
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(windows, allow(dead_code))]
 pub(crate) struct Argv {
     pub program: &'static str,
     pub args: Vec<String>,
 }
 
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg(any(unix, test))]
 pub(crate) fn xdg_open_argv(target: &str) -> Argv {
     Argv { program: "xdg-open", args: vec![target.to_owned()] }
 }
 
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg(any(unix, test))]
 pub(crate) fn gdbus_show_items_argv(path: &str) -> Argv {
     Argv {
         program: "gdbus",
@@ -216,7 +216,7 @@ pub(crate) fn gdbus_show_items_argv(path: &str) -> Argv {
 }
 
 /// Process spawning, faked in the tests.
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg(any(unix, test))]
 pub(crate) trait Proc {
     /// Starts `argv` detached. A spawn failure or a failing exit within [`XDG_WAIT`] is an error; a program that
     /// still runs after that is not waited for.
@@ -225,13 +225,13 @@ pub(crate) trait Proc {
     fn run_waiting(&self, argv: &Argv, limit: Duration) -> std::io::Result<bool>;
 }
 
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg(any(unix, test))]
 pub(crate) fn open_with_xdg(proc: &dyn Proc, target: &str, failure: &str) -> Result<(), String> {
     proc.spawn_detached(&xdg_open_argv(target)).map_err(|_| failure.to_owned())
 }
 
 /// ShowItems through gdbus, then `xdg-open <parent>` when gdbus fails, times out or is missing.
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg(any(unix, test))]
 pub(crate) fn reveal_unix(proc: &dyn Proc, path: &str) -> Result<(), String> {
     if let Ok(true) = proc.run_waiting(&gdbus_show_items_argv(path), GDBUS_WAIT) {
         return Ok(());
@@ -311,7 +311,7 @@ mod unix {
 // ---- Windows logic (pure over `WinApi`) -----------------------------------------------------------------------
 
 /// The Win32 calls, faked in the tests. Every method runs with COM initialised on the calling thread.
-#[cfg_attr(unix, allow(dead_code))]
+#[cfg(any(windows, test))]
 pub(crate) trait WinApi {
     /// `ShellExecuteExW("open", target)`.
     fn execute_open(&self, target: &str) -> ExecuteOutcome;
@@ -321,15 +321,15 @@ pub(crate) trait WinApi {
     fn select_in_folder(&self, path: &str) -> bool;
 }
 
+#[cfg(any(windows, test))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(unix, allow(dead_code))]
 pub(crate) enum ExecuteOutcome {
     Opened,
     NoAssociation,
     Failed,
 }
 
-#[cfg_attr(unix, allow(dead_code))]
+#[cfg(any(windows, test))]
 pub(crate) fn open_path_windows(api: &dyn WinApi, path: &str) -> Result<(), String> {
     match api.execute_open(path) {
         ExecuteOutcome::Opened => Ok(()),
@@ -338,7 +338,7 @@ pub(crate) fn open_path_windows(api: &dyn WinApi, path: &str) -> Result<(), Stri
     }
 }
 
-#[cfg_attr(unix, allow(dead_code))]
+#[cfg(any(windows, test))]
 pub(crate) fn open_url_windows(api: &dyn WinApi, url: &str) -> Result<(), String> {
     match api.execute_open(url) {
         ExecuteOutcome::Opened => Ok(()),
@@ -347,7 +347,7 @@ pub(crate) fn open_url_windows(api: &dyn WinApi, url: &str) -> Result<(), String
 }
 
 /// Select the item in its folder; when that fails open the parent folder.
-#[cfg_attr(unix, allow(dead_code))]
+#[cfg(any(windows, test))]
 pub(crate) fn reveal_windows(api: &dyn WinApi, path: &str) -> Result<(), String> {
     if api.select_in_folder(path) {
         return Ok(());

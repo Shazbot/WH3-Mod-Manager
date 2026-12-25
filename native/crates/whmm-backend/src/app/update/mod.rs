@@ -44,7 +44,7 @@ pub(crate) struct UpdateContext {
     pub(crate) install_dir: PathBuf,
     pub(crate) exe_name: String,
     /// `wh3mm` of the Linux package that started this app.
-    #[cfg_attr(windows, allow(dead_code))]
+    #[cfg_attr(windows, expect(dead_code, reason = "only the Linux restart reads it"))]
     pub(crate) launcher: Option<PathBuf>,
     pub(crate) temp_root: PathBuf,
     pub(crate) log_path: PathBuf,

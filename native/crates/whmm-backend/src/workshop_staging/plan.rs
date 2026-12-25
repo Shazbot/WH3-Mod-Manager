@@ -22,7 +22,6 @@ pub struct StageMod {
 #[serde(rename_all = "camelCase")]
 pub struct StageArgs {
     pub game_folder: String,
-    #[allow(dead_code)]
     pub data_folder: String,
     pub mode: String,
     pub mods: Vec<StageMod>,

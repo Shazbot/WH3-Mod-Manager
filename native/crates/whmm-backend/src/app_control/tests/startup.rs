@@ -54,7 +54,7 @@ mod os {
     use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
 
     pub const PLATFORM: &str = "win32";
-    pub struct Occupant(#[allow(dead_code)] NamedPipeServer);
+    pub struct Occupant(#[expect(dead_code, reason = "held to keep the endpoint occupied")] NamedPipeServer);
 
     pub fn endpoint(_root: &Path, tag: &str) -> String {
         format!(r"\\.\pipe\whmm-s24-{tag}-{}", std::process::id())
@@ -73,7 +73,7 @@ mod os {
     use super::*;
 
     pub const PLATFORM: &str = "linux";
-    pub struct Occupant(#[allow(dead_code)] tokio::net::UnixListener);
+    pub struct Occupant(#[expect(dead_code, reason = "held to keep the endpoint occupied")] tokio::net::UnixListener);
 
     pub fn endpoint(root: &Path, _tag: &str) -> String {
         root.join("run").join("wh3mm-control-test.sock").to_string_lossy().into_owned()

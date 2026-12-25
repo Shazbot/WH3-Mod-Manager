@@ -18,7 +18,9 @@ use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use serde::Deserialize;
-use whmm_core::js::{number_to_string, string_to_number};
+#[cfg(test)]
+use whmm_core::js::number_to_string;
+use whmm_core::js::string_to_number;
 use whmm_core::json::{Json, JsonObject};
 
 use super::js_trim;
@@ -26,8 +28,6 @@ use super::key::OptionValue;
 
 /// Bumped when the option set or the meaning of an optimized result changes.
 pub(crate) const WORKSHOP_OPTIMIZER_PROFILE_ID: &str = "wh3-visual-v1";
-/// The tail of the host's stderr that is kept (characters).
-pub(crate) const MAX_STDERR_CHARS: usize = 16 * 1024;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Options and argv
@@ -323,6 +323,7 @@ pub(crate) fn parse_host_version_line(text: &str) -> Option<HostVersions> {
 
 impl HostVersions {
     /// The fixture shape: numbers as `String(n)` texts.
+    #[cfg(test)]
     pub(crate) fn to_json_texts(&self) -> Json {
         let mut object = JsonObject::new();
         object.insert("hostVersion", Json::Str(self.host_version.clone()));
@@ -400,12 +401,14 @@ pub(crate) enum HostLine {
     Error(Json),
 }
 
+#[cfg(test)]
 fn text_array(strings: &[String]) -> Json {
     Json::Arr(strings.iter().cloned().map(Json::Str).collect())
 }
 
 impl HostCheckLine {
     /// The object `JSON.stringify` prints for the TypeScript value (absent optional fields are dropped).
+    #[cfg(test)]
     pub(crate) fn to_json(&self) -> Json {
         let mut object = JsonObject::new();
         object.insert("type", Json::from("check"));
@@ -458,6 +461,7 @@ impl HostCheckLine {
 }
 
 impl HostLine {
+    #[cfg(test)]
     pub(crate) fn to_json(&self) -> Json {
         match self {
             HostLine::Progress(line) => {
@@ -684,6 +688,7 @@ impl HostProgressTracker {
         Self { bands, last: 0.0, last_stage: None, last_order: -1, occurrences: HashMap::new() }
     }
 
+    #[cfg(test)]
     pub(crate) fn fraction(&self) -> f64 {
         self.last
     }
@@ -708,6 +713,7 @@ impl HostProgressTracker {
     }
 
     /// The host reported its result.
+    #[cfg(test)]
     pub(crate) fn finish(&mut self) -> f64 {
         self.last = 1.0;
         1.0
@@ -744,6 +750,7 @@ impl HostRunOutcome {
     }
 
     /// The object `JSON.stringify` prints for the TypeScript outcome.
+    #[cfg(test)]
     pub(crate) fn to_json(&self) -> Json {
         let mut object = JsonObject::new();
         object.insert("kind", Json::from(self.kind()));

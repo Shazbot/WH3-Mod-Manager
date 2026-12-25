@@ -118,7 +118,6 @@ fn interpolate(template: &str, vars: &[(&str, String)]) -> String {
 
 /// `i18n.t(key, vars)` for the language `language` (`en` when unknown). `count` selects the plural form and is also
 /// available as `{{count}}`.
-#[allow(dead_code)] // The staging and optimizer messages arrive with T6a4; the launch core only has the table.
 pub fn translate(language: &str, key: &str, count: Option<u64>, vars: &[(&str, String)]) -> String {
     let language = if table(language).is_some() {
         language

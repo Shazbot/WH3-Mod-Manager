@@ -152,8 +152,6 @@ impl Default for ManagerConfig {
 /// One host client: the TypeScript `Wh3AssetHostClientApi` plus what the manager tracks around it. The same object is
 /// the starting client and, once published, the running host.
 pub(crate) struct HostClient {
-    #[allow(dead_code)]
-    pub(crate) id: u64,
     pub(crate) session_id: String,
     pub(crate) session: Arc<dyn HostSession>,
     disposed: AtomicBool,

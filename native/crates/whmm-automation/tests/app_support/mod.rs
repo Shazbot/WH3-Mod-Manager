@@ -1,6 +1,6 @@
 //! A fake app on a pipe or socket of its own, and a context that can only reach it. Nothing here may reach the signed-in
 //! user's app: every endpoint has a random name and every user folder is a temporary one.
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test binary uses a part of these helpers")]
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};

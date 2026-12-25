@@ -1007,12 +1007,10 @@ async fn run_row(row: &Row) -> Result<(), String> {
             match call {
                 "startWh3AssetHost" => {
                     let (ordinal, executable) = (next_ordinal(), resolve());
-                    let output_root = Some(output_root_text.clone());
                     tokio::spawn(async move {
                         let inputs = StartInputs {
                             executable,
                             parent_pid: 1,
-                            output_root,
                         };
                         let result = manager.start(ordinal, inputs).await;
                         results.lock().unwrap()[index] = serde_json::to_value(result).unwrap();

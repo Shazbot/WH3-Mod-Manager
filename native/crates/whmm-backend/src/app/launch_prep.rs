@@ -1228,8 +1228,6 @@ pub(super) struct Prepared {
     pub overwrite_entries: Vec<OverwritePack>,
     /// Original pack path -> the overwrite copy a flow should read in its place.
     pub pack_path_substitutes: HashMap<String, String>,
-    #[allow(dead_code)] // Read by the pack preparation only.
-    pub vanilla_mods: Vec<LaunchMod>,
     /// The option pack, when it was written (`startGameTempPackPath`, read by the native patch launch).
     pub temp_pack_path: Option<PathBuf>,
 }
@@ -1334,7 +1332,6 @@ pub(super) async fn prepare_packs(
         extras,
         overwrite_entries,
         pack_path_substitutes,
-        vanilla_mods,
         temp_pack_path: option_outcome.temp_pack_path,
     })
 }

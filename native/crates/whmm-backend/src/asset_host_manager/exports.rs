@@ -55,7 +55,6 @@ const NO_PACK_PATHS: &str = "No pack paths are available for WH3AssetHost.";
 #[serde(rename_all = "camelCase")]
 pub struct AssetHostPackPathsError {
     /// Preserved in the adapter snapshot for wire parity; the TypeScript handler throws using `message` only.
-    #[allow(dead_code)]
     pub code: String,
     pub message: String,
 }

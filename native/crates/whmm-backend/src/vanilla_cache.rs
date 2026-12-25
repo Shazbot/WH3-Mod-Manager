@@ -382,7 +382,7 @@ impl From<&TableMeta> for VanillaDbCacheTableInfo {
 
 /// One cell of `getTypedTableRows`: I64 as a decimal string, strings, finite numbers, booleans, `null` for an
 /// absent OptionalStringU8. Only describes the wire type: rows serialise straight from `TypedTable`.
-#[allow(dead_code)]
+#[expect(dead_code, reason = "only describes the wire type for specta")]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(untagged)]
 pub enum TypedValue {

@@ -89,7 +89,7 @@ enum EntryKind {
     Dir,
     Link,
     /// Sockets, pipes and devices; Windows has none.
-    #[cfg_attr(windows, allow(dead_code))]
+    #[cfg_attr(all(windows, not(test)), expect(dead_code, reason = "Windows has no sockets, pipes or devices to report"))]
     Other,
 }
 

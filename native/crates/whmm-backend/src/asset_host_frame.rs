@@ -143,7 +143,7 @@ impl FrameDecoder {
         }
     }
 
-    #[allow(dead_code)] // `reset()` of the TypeScript decoder; the session drops its decoder instead
+    #[cfg(test)]
     pub(crate) fn reset(&mut self) {
         self.buffered.clear();
     }

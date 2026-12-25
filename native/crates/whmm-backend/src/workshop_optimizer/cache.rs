@@ -85,10 +85,6 @@ fn read_json(path: &Path) -> Option<Json> {
     Json::parse(&String::from_utf8_lossy(&bytes)).ok()
 }
 
-fn modified_ms(path: &Path) -> Option<f64> {
-    node_mtime_ms(fs::metadata(path).ok()?.modified().ok()?)
-}
-
 /// Sorted names of a directory (UTF-16 order), `None` when it cannot be listed.
 fn list_names(directory: &Path) -> Option<Vec<String>> {
     let mut names: Vec<String> = fs::read_dir(directory).ok()?.filter_map(|entry| entry.ok()).map(|entry| entry.file_name().to_string_lossy().into_owned()).collect();
@@ -241,9 +237,6 @@ impl EntryMeta {
     pub(crate) fn source_path(&self) -> &str {
         string_of(self.0.get("sourcePath"))
     }
-    pub(crate) fn profile(&self) -> &str {
-        string_of(self.0.get("profile"))
-    }
     pub(crate) fn to_json(&self) -> Json {
         self.0.clone()
     }
@@ -321,6 +314,7 @@ impl HousekeepingResult {
     }
 
     /// `{"removed":{<reason>:{count,bytes},...},"skipped":n}`.
+    #[cfg(test)]
     pub(crate) fn to_json(&self) -> Json {
         let mut removed = JsonObject::new();
         for reason in HousekeepingReason::ALL {
@@ -476,9 +470,6 @@ impl WorkshopOptimizerCache {
         Arc::ptr_eq(&self.state, &other.state)
     }
 
-    pub(crate) fn root(&self) -> &Path {
-        &self.root
-    }
     pub(crate) fn entries_directory(&self) -> PathBuf {
         self.root.join("entries")
     }
@@ -530,6 +521,7 @@ impl WorkshopOptimizerCache {
     }
 
     /// Never evict the entries this launch uses.
+    #[cfg(test)]
     pub(crate) fn pin(&self, key: &str) {
         self.lock().pinned.insert(key.to_string());
     }
@@ -635,11 +627,6 @@ impl WorkshopOptimizerCache {
         Ok(final_path)
     }
 
-    pub(crate) fn store_report(&self, pack_name: &str, report_path: &Path) {
-        let _state = self.lock();
-        self.store_report_locked(pack_name, report_path);
-    }
-
     fn store_report_locked(&self, pack_name: &str, report_path: &Path) {
         // The report is a convenience; a missing one never fails the launch.
         if fs::create_dir_all(self.reports_directory()).is_ok() {
@@ -651,6 +638,7 @@ impl WorkshopOptimizerCache {
         self.reports_directory().join(format!("{}.report.txt", basename(pack_name)))
     }
 
+    #[cfg(test)]
     pub(crate) fn list_report_names(&self) -> Vec<String> {
         let _state = self.lock();
         self.list_report_names_locked()
@@ -692,6 +680,7 @@ impl WorkshopOptimizerCache {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn list_entries(&self) -> Vec<EntryMeta> {
         let _state = self.lock();
         self.list_entries_locked()

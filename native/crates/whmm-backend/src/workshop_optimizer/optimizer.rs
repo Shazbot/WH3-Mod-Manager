@@ -1641,15 +1641,6 @@ fn build_optimize_request_with(
     Ok(Json::Obj(request))
 }
 
-fn result_string(value: &Json, key: &str) -> Option<String> {
-    value.get(key).and_then(Json::as_str).map(str::to_string)
-}
-fn result_number(value: &Json, key: &str) -> Option<f64> {
-    value.get(key).and_then(|value| match value {
-        Json::Num(number) => Some(*number),
-        _ => None,
-    })
-}
 fn result_strings(value: &Json, key: &str) -> Option<Vec<String>> {
     value.get(key)?.as_arr().map(|items| {
         items
@@ -3605,29 +3596,6 @@ mod decision_fixture_tests {
                 .map(|value| normalize(value, cache_root, host_root))
         );
         serde_json::Value::Object(value)
-    }
-
-    async fn instance_value(
-        context: &CommandContext,
-        handle: &str,
-        cache_root: &str,
-        host_root: &str,
-    ) -> serde_json::Value {
-        let handle = get_handle(context, handle).unwrap();
-        let session = handle.lock().await;
-        let records = session
-            .records
-            .iter()
-            .map(|(path, record)| {
-                (
-                    normalize(path, cache_root, host_root)
-                        .replace('/', "\\")
-                        .to_lowercase(),
-                    record_value(record, cache_root, host_root),
-                )
-            })
-            .collect::<serde_json::Map<_, _>>();
-        serde_json::json!({"warnings":session.warnings,"records":records})
     }
 
     fn walk_files(root: &Path) -> Vec<PathBuf> {

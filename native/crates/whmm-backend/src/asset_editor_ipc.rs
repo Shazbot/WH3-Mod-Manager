@@ -31,7 +31,6 @@ use crate::error::CommandError;
 use crate::registry::Command;
 use crate::visuals_session::commands::{visuals_resolve, VisualsResolveArgs, VisualsResolveResult};
 
-#[cfg_attr(not(windows), allow(dead_code))]
 const PIPE_PATH: &str = r"\\.\pipe\TheAssetEditor.Ipc";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const RESPONSE_TIMEOUT: Duration = Duration::from_secs(60);
@@ -82,7 +81,7 @@ fn failure(error: impl Into<String>) -> AssetEditorOpenResult {
     AssetEditorOpenResult { success: false, resolved: None, response: None, error: Some(error.into()) }
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(windows), expect(dead_code, reason = "only the Windows named pipe client reads the timeouts"))]
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Timeouts {
     pub connect: Duration,
@@ -116,7 +115,7 @@ fn truthy(value: Option<&Value>) -> bool {
 }
 
 /// Parses the reply line; `Ok(value)` for any JSON value.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg(any(windows, test))]
 fn parse_line(line: &str) -> Result<Value, PipeError> {
     let line = js_trim(line);
     if line.is_empty() {
