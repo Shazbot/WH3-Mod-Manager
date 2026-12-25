@@ -17,14 +17,16 @@ pub const LOC_TABLE: &str = "__loc__";
 #[serde(rename_all = "camelCase")]
 pub struct AncillariesPendingRow {
     pub id: String,
-    /// Column to value, in the order the caller wrote them.
+    /// Column to value, in the order of the JSON read. From the renderer that is sorted by column: Tauri reads the invoke
+    /// body into a `serde_json::Value`. Nothing depends on the order.
     pub values: JsObject<String>,
     /// `newAncillary`, `editAncillary`, ...; only `editAncillary` matters (no "overrides existing" issue).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
 }
 
-/// The pending rows by table, tables and rows in insertion order (`newRowsByTable`).
+/// The pending rows by table (`newRowsByTable`). Rows keep their order; tables are in the order of the JSON read, which
+/// from the renderer is sorted (see `values`).
 pub type AncillariesPendingRows = JsObject<Vec<AncillariesPendingRow>>;
 
 impl AncillariesPendingRow {

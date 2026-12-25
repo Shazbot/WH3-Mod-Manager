@@ -134,7 +134,8 @@ pub struct AppModsArgs {
     pub mods: Vec<ModArg>,
 }
 
-/// The pending rows travel as the engines' ordered `JsObject`s: the table order decides the order of the row issues.
+/// The pending rows travel as the engines' ordered `JsObject`s, and the row issues follow their table order. The renderer's
+/// own order is already lost: Tauri reads the invoke body into a `serde_json::Value`, which sorts object keys.
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AppBuildingsCatalogArgs {

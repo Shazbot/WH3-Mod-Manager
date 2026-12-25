@@ -1226,15 +1226,15 @@ async fn the_ancillaries_catalog_text_has_the_same_three_fields_for_the_ancillar
 }
 
 #[tokio::test]
-async fn pending_rows_keep_the_renderers_table_order_all_the_way_to_the_backend_call() {
+async fn pending_rows_keep_the_order_of_the_json_they_are_read_from_up_to_the_backend_call() {
     let w = world("pending-order");
     let env = FakeEnv::new(&w);
     env.say("buildings_build", vec![build_answer(true, "SIG", 1, false)]);
     env.say("buildings_region_view", vec![Ok(r#"{"view":{}}"#.into())]);
     env.say("ancillaries_build", vec![build_answer(true, "ASIG", 1, false)]);
     env.say("ancillaries_detail", vec![Ok(r#"{"detail":null}"#.into())]);
-    // Neither the tables nor the values are sorted: `__loc__` last, and a sorted object would put it first, so the row issues
-    // would come in another order.
+    // Neither the tables nor the values are sorted, so an object that sorted its keys on the way would show. The text is read
+    // directly here: a real invoke body goes through `serde_json::Value` first and arrives sorted.
     let text = r#"{"building_levels_tables":[{"id":"a","values":{"zz":"1","aa":"2"}}],"__loc__":[{"id":"b","values":{"key":""}}]}"#;
     let renderer = format!(r#"{{"mods":[],"query":{{}},"key":"k","pendingRows":{text}}}"#);
     let region: AppBuildingsRegionArgs = serde_json::from_str(&renderer).unwrap();
