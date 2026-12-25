@@ -90,7 +90,7 @@ fn hash_target(path: &str, context: &PlanContext) -> Result<String, String> {
         }
         hasher.update(&chunk[..count]);
     }
-    Ok(hasher.finish_hex())
+    Ok(hasher.finalize_hex())
 }
 
 struct RunState {

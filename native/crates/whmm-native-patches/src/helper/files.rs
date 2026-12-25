@@ -254,7 +254,7 @@ pub(crate) fn hash_file(path: &Path) -> Result<String, String> {
         }
         hasher.update(&chunk[..count]);
     }
-    Ok(hasher.finish_hex())
+    Ok(hasher.finalize_hex())
 }
 
 /// `ensureHelperInAppData`: the helper copy in `<appData>/nativePatchHelper`, copied only when its SHA-256 differs.
