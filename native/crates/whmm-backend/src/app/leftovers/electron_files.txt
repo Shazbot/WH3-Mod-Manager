@@ -2540,6 +2540,10 @@ fd70edde	666	resources/app/package.json
 fdd870bf	829	resources/app/package.json
 ffbbdf21	6431	resources/app/package.json
 ffc5a6af	667	resources/app/package.json
+2bd5cd7a	1645479	resources/headless/cli/main.js
+2dd2c435	1645331	resources/headless/cli/main.js
+8a293b45	1638055	resources/headless/cli/main.js
+d7bc1997	1608724	resources/headless/cli/main.js
 37876c8b	636928	resources/headless/node_modules/@antoniomuso/lz4-napi-win32-x64-msvc/lz4-napi.win32-x64-msvc.node
 9d92256e	710	resources/headless/node_modules/@antoniomuso/lz4-napi-win32-x64-msvc/package.json
 d0e9b074	11304	resources/headless/node_modules/@mongodb-js/zstd/LICENSE.md
@@ -2552,6 +2556,7 @@ dbc11d64	617472	resources/headless/node_modules/@mongodb-js/zstd/build/Release/z
 19c2e273	1073	resources/headless/node_modules/lz4-napi/LICENSE
 34a5602e	17171	resources/headless/node_modules/lz4-napi/index.js
 de9e694c	4604	resources/headless/node_modules/lz4-napi/package.json
+79be86ca	209697	resources/headless/schema/schema_wh3.json.zst
 2a8f423f	374096	snapshot_blob.bin
 3db9a32c	316538	snapshot_blob.bin
 6111b1ce	374568	snapshot_blob.bin
