@@ -333,7 +333,10 @@ export type AncillariesPendingRow = AncillariesPendingRow_Serialize | Ancillarie
 /**  One pending row (`AncillariesNewRow`). */
 export type AncillariesPendingRow_Deserialize = {
 	id: string,
-	/**  Column to value, in the order the caller wrote them. */
+	/**
+	 *  Column to value, in the order of the JSON read. From the renderer that is sorted by column: Tauri reads the invoke
+	 *  body into a `serde_json::Value`. Nothing depends on the order.
+	 */
 	values: { [key in string]: string },
 	/**  `newAncillary`, `editAncillary`, ...; only `editAncillary` matters (no "overrides existing" issue). */
 	origin?: string | null,
@@ -342,7 +345,10 @@ export type AncillariesPendingRow_Deserialize = {
 /**  One pending row (`AncillariesNewRow`). */
 export type AncillariesPendingRow_Serialize = {
 	id: string,
-	/**  Column to value, in the order the caller wrote them. */
+	/**
+	 *  Column to value, in the order of the JSON read. From the renderer that is sorted by column: Tauri reads the invoke
+	 *  body into a `serde_json::Value`. Nothing depends on the order.
+	 */
 	values: { [key in string]: string },
 	/**  `newAncillary`, `editAncillary`, ...; only `editAncillary` matters (no "overrides existing" issue). */
 	origin?: string,
@@ -388,16 +394,25 @@ export type AppBuildingsCaiArgs_Serialize = {
 	pendingRows?: { [key in string]: BuildingsPendingRow_Serialize[] } | null,
 };
 
-/**  The pending rows travel as the engines' ordered `JsObject`s: the table order decides the order of the row issues. */
+/**
+ *  The pending rows travel as the engines' ordered `JsObject`s, and the row issues follow their table order. The renderer's
+ *  own order is already lost: Tauri reads the invoke body into a `serde_json::Value`, which sorts object keys.
+ */
 export type AppBuildingsCatalogArgs = AppBuildingsCatalogArgs_Serialize | AppBuildingsCatalogArgs_Deserialize;
 
-/**  The pending rows travel as the engines' ordered `JsObject`s: the table order decides the order of the row issues. */
+/**
+ *  The pending rows travel as the engines' ordered `JsObject`s, and the row issues follow their table order. The renderer's
+ *  own order is already lost: Tauri reads the invoke body into a `serde_json::Value`, which sorts object keys.
+ */
 export type AppBuildingsCatalogArgs_Deserialize = {
 	mods: ModArg_Deserialize[],
 	pendingRows?: { [key in string]: BuildingsPendingRow_Deserialize[] } | null,
 };
 
-/**  The pending rows travel as the engines' ordered `JsObject`s: the table order decides the order of the row issues. */
+/**
+ *  The pending rows travel as the engines' ordered `JsObject`s, and the row issues follow their table order. The renderer's
+ *  own order is already lost: Tauri reads the invoke body into a `serde_json::Value`, which sorts object keys.
+ */
 export type AppBuildingsCatalogArgs_Serialize = {
 	mods: ModArg_Serialize[],
 	pendingRows?: { [key in string]: BuildingsPendingRow_Serialize[] } | null,
@@ -545,7 +560,10 @@ export type BuildingsPendingRow = BuildingsPendingRow_Serialize | BuildingsPendi
 /**  One pending row (`BuildingsNewRow` without its table and group). */
 export type BuildingsPendingRow_Deserialize = {
 	id: string,
-	/**  Column to value, in the order the caller wrote them. */
+	/**
+	 *  Column to value, in the order of the JSON read. From the renderer that is sorted by column: Tauri reads the invoke
+	 *  body into a `serde_json::Value`. Nothing depends on the order.
+	 */
 	values: { [key in string]: string },
 	/**  `addBuilding`, `shiftBuildingLevel`, `moveBuilding`, ...; the two moves skip the "overrides existing" issue. */
 	origin?: string | null,
@@ -554,7 +572,10 @@ export type BuildingsPendingRow_Deserialize = {
 /**  One pending row (`BuildingsNewRow` without its table and group). */
 export type BuildingsPendingRow_Serialize = {
 	id: string,
-	/**  Column to value, in the order the caller wrote them. */
+	/**
+	 *  Column to value, in the order of the JSON read. From the renderer that is sorted by column: Tauri reads the invoke
+	 *  body into a `serde_json::Value`. Nothing depends on the order.
+	 */
 	values: { [key in string]: string },
 	/**  `addBuilding`, `shiftBuildingLevel`, `moveBuilding`, ...; the two moves skip the "overrides existing" issue. */
 	origin?: string,
