@@ -35,8 +35,10 @@ use whmm_features::visuals::variant_mesh::{build_variant_mesh_catalog, ReadResul
 use super::lock;
 use super::resolve::{load_pack_index, PackIndex};
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::vanilla_cache::CacheRegistry;
 use crate::vanilla_pack_cache::{resolve_index, VanillaPackIndexArg};
@@ -244,12 +246,14 @@ pub struct UnitViewerHelperSessionOpenArgs {
     pub vanilla_pack_index: Option<VanillaPackIndexArg>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UnitViewerHelperSessionOpenResult {
     pub success: bool,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Opens (or replaces) a helper session. At most two are kept.
 #[specta::specta]
 pub async fn unit_viewer_helper_session_open(
@@ -617,6 +621,7 @@ pub async fn unit_painter_faction_mask_bindings(
         .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(super) fn commands() -> Vec<Command> {
     collect_commands![
         unit_viewer_helper_session_open,

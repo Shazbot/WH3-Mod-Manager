@@ -26,9 +26,11 @@ use whmm_features::unit_viewer::parts::{unit_parts, UnitPartsInfo};
 
 use crate::visuals_session::mime_type;
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::compat::load_schema;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::vanilla_cache::{db_reader, loc_reader};
 use crate::vanilla_pack_cache::{degraded_for, degraded_model_hits, resolve_index, VanillaPackIndexArg};
@@ -603,6 +605,7 @@ pub async fn unit_viewer_parts(ctx: CommandContext, args: UnitViewerSignatureArg
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![unit_viewer_build, unit_viewer_catalog, unit_viewer_details, unit_viewer_parts]
 }

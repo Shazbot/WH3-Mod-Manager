@@ -17,13 +17,16 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 use whmm_core::vanilla_db_cache::reader::OpenFailure;
+#[cfg(any(test, feature = "test-harness"))]
 use whmm_core::vanilla_pack_files_cache::{Entry as PackEntry, VanillaPackFilesCache};
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES};
 use whmm_core::vanilla_pack_index::{self as pack_index, PackIndexIdentity, VanillaPackIndex};
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::vanilla_cache::{file_stamp, miss_error, registry_key, CacheRegistry, Entry, FeatureIndex, Reader};
 
@@ -232,6 +235,7 @@ fn stamp_of(path: &str) -> Option<(Option<(u64, Option<SystemTime>)>, String)> {
     Some((Some((meta.len(), Some(modified))), text))
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 fn files_cache_reader(registry: &CacheRegistry, path: &str) -> Result<Arc<VanillaPackFilesCache>, CommandError> {
     let key = registry_key(path);
     let stamp = file_stamp(Path::new(path));
@@ -550,6 +554,7 @@ pub struct VanillaPackIndexFound {
     pub packs: Vec<Option<String>>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaPackIndexPrefixArgs {
@@ -557,6 +562,7 @@ pub struct VanillaPackIndexPrefixArgs {
     pub prefix: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaPackIndexFile {
@@ -565,6 +571,7 @@ pub struct VanillaPackIndexFile {
     pub pack_name: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaPackIndexFiles {
@@ -572,6 +579,7 @@ pub struct VanillaPackIndexFiles {
     pub files: Vec<VanillaPackIndexFile>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaPackIndexPacks {
@@ -597,6 +605,7 @@ pub struct PathFilter {
     pub exclude_viewer_tables: Option<bool>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaPackIndexTreeArgs {
@@ -632,6 +641,7 @@ pub struct VanillaPackIndexTreeChild {
     pub is_branch: bool,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaPackIndexTreePage {
@@ -671,6 +681,7 @@ pub struct VanillaPackIndexSearchResult {
     pub truncated: bool,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// A path matches when ANY of the non-empty lists hits. No list at all matches nothing.
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -694,6 +705,7 @@ pub struct VanillaPackIndexMatchingArgs {
     pub contains: Option<Vec<String>>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaPackIndexSelectFilesArgs {
@@ -703,6 +715,7 @@ pub struct VanillaPackIndexSelectFilesArgs {
     pub pack_paths: Vec<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaPackIndexSelectSearchArgs {
@@ -742,6 +755,7 @@ fn tree_child(child: pack_index::TreeChild) -> VanillaPackIndexTreeChild {
     VanillaPackIndexTreeChild { path: text(&child.path), is_branch: child.is_branch }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 fn file_list(files: Vec<(Vec<u16>, &str)>) -> VanillaPackIndexFiles {
     VanillaPackIndexFiles { files: files.into_iter().map(|(path, pack)| VanillaPackIndexFile { path: text(&path), pack_name: pack.to_string() }).collect() }
 }
@@ -837,6 +851,7 @@ pub async fn vanilla_pack_index_find(ctx: CommandContext, args: VanillaPackIndex
     .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `collectVanillaFilesUnderPrefix`.
 #[specta::specta]
 pub async fn vanilla_pack_index_files_under_prefix(
@@ -879,6 +894,7 @@ fn tree_predicates(filter: &Option<PathFilter>) -> (impl Fn(&[u16]) -> bool, imp
     )
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `collectVanillaPackTreeChildrenPageFromFlat`: one page of a folder's immediate children.
 #[specta::specta]
 pub async fn vanilla_pack_index_tree_children(
@@ -939,6 +955,7 @@ pub async fn vanilla_pack_index_search(
     .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `findVanillaPacksUnderPrefix`: the distinct winning packs under a folder, in load order.
 #[specta::specta]
 pub async fn vanilla_pack_index_packs_under_prefix(
@@ -952,6 +969,7 @@ pub async fn vanilla_pack_index_packs_under_prefix(
     .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `collectVanillaFilesMatching` with declarative matchers; walks every path.
 #[specta::specta]
 pub async fn vanilla_pack_index_files_matching(
@@ -978,6 +996,7 @@ pub async fn vanilla_pack_index_files_matching(
     .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `selectVanillaPacksHoldingFiles`.
 #[specta::specta]
 pub async fn vanilla_pack_index_select_packs_holding_files(
@@ -991,6 +1010,7 @@ pub async fn vanilla_pack_index_select_packs_holding_files(
     .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `selectPackPathsToSearch`.
 #[specta::specta]
 pub async fn vanilla_pack_index_select_pack_paths_to_search(
@@ -1023,12 +1043,14 @@ pub async fn vanilla_pack_index_select_packs_holding_tables(
 // ---------------------------------------------------------------------------------------------------------------
 // WVFC wire types
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaPackFilesCachePathArgs {
     pub path: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// One directory entry (`VanillaPackFilesCacheMetadataEntry` plus its pack path).
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -1040,6 +1062,7 @@ pub struct VanillaPackFilesCachePack {
     pub has_expanded_index: bool,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(tag = "status", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum VanillaPackFilesCacheOpenResult {
@@ -1047,6 +1070,7 @@ pub enum VanillaPackFilesCacheOpenResult {
     Miss { reason: String },
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaPackFilesCacheInspect {
@@ -1054,6 +1078,7 @@ pub struct VanillaPackFilesCacheInspect {
     pub packs: Vec<VanillaPackFilesCachePack>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaPackFilesCachePackArgs {
@@ -1062,6 +1087,7 @@ pub struct VanillaPackFilesCachePackArgs {
     pub pack_path: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaCachedPackedFile {
@@ -1072,6 +1098,7 @@ pub struct VanillaCachedPackedFile {
     pub is_compressed: bool,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// The decoded record (`VanillaPackFilesCacheEntry`): expanded with header and file index, or legacy names only.
 /// `header` and `headerBuffer` are byte arrays (the `Buffer`s of `VanillaCachedPackHeader`).
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -1098,6 +1125,7 @@ pub enum VanillaPackFilesCacheRecord {
     },
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaPackFilesCacheValidation {
@@ -1108,6 +1136,7 @@ pub struct VanillaPackFilesCacheValidation {
     pub file_count: f64,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 fn pack_info(record: &whmm_core::vanilla_pack_files_cache::RecordMeta) -> VanillaPackFilesCachePack {
     VanillaPackFilesCachePack {
         pack_path: record.pack_path.clone(),
@@ -1120,6 +1149,7 @@ fn pack_info(record: &whmm_core::vanilla_pack_files_cache::RecordMeta) -> Vanill
 // ---------------------------------------------------------------------------------------------------------------
 // WVFC commands
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Opens (or reuses) the vanilla pack files cache at `path` (the zstd file the store writes), reading the record
 /// directory once. `{ status: "miss" }` for any file `indexVanillaPackFilesCache` rejects, and a missing file.
 #[specta::specta]
@@ -1155,6 +1185,7 @@ pub async fn vanilla_pack_files_cache_open(
     .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `inspectVanillaPackFilesCache`: the directory without decoding any record.
 #[specta::specta]
 pub async fn vanilla_pack_files_cache_inspect(
@@ -1168,6 +1199,7 @@ pub async fn vanilla_pack_files_cache_inspect(
     .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `decodeVanillaPackFilesCacheRecord` for one pack. `CACHE_MISS` when the pack is not in the cache, `CACHE_INVALID`
 /// when its record is malformed.
 #[specta::specta]
@@ -1211,6 +1243,7 @@ pub async fn vanilla_pack_files_cache_pack(
     .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `decodeVanillaPackFilesCache` as a verdict: decodes every record (nothing is returned) and reports whether the
 /// whole cache is valid, with its totals.
 #[specta::specta]
@@ -1239,6 +1272,7 @@ pub async fn vanilla_pack_files_cache_validate(
     .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![
         vanilla_pack_index_ensure,

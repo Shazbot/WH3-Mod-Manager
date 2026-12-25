@@ -24,8 +24,10 @@ use whmm_features::visuals::files::decode_packed_file_text;
 use super::resolve::{Found, PackIndex};
 use super::VisualsSession;
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 const EXPIRED: &str = "Visuals session expired or missing";
@@ -370,6 +372,7 @@ pub async fn visuals_extract(
     ctx.backend().spawn_heavy(move || extract(&session, &args, files)).await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(super) fn commands() -> Vec<Command> {
     collect_commands![visuals_extract]
 }

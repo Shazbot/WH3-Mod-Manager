@@ -1,6 +1,6 @@
-//! Tauri-shaped backend core: a long-lived `Backend`, a command router with serde in/out, events, cancellation, a
-//! log bridge and specta-generated TypeScript bindings. The Tauri shell calls the
-//! same `#[specta::specta]` commands through this registry.
+//! Tauri-shaped backend core: a long-lived `Backend`, events, cancellation, a log bridge and specta-generated
+//! TypeScript types. The Tauri shell calls the typed methods of `Backend::app()`. The command functions can also be
+//! called by name with JSON, through a registry that only tests build (`test-harness` feature).
 mod ancillaries;
 pub mod app;
 mod app_control;
@@ -20,6 +20,7 @@ pub mod bindings;
 mod buildings;
 mod campaign_load;
 mod campaign_save;
+#[cfg(any(test, feature = "test-harness"))]
 pub mod commands;
 mod compat;
 pub mod config_io;
@@ -48,6 +49,7 @@ mod modding_packs;
 mod native_patch_handles;
 mod native_patch_templates;
 mod native_patches;
+#[cfg(any(test, feature = "test-harness"))]
 mod native_patches_protocol;
 mod node_fs_error;
 mod pack_compression;
@@ -90,6 +92,7 @@ pub use error::{
 };
 pub use events::{BackendEvent, EventSink, NullSink, WindowTarget};
 pub use log_bridge::LogSink;
+#[cfg(any(test, feature = "test-harness"))]
 pub use registry::{Command, CommandSignature};
 
 #[cfg(test)]

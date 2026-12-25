@@ -10,6 +10,7 @@ use tokio::sync::{oneshot, watch};
 
 use crate::error::CommandError;
 use crate::events::{BackendEvent, EventSink};
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::{BufferFuture, Command, Invoke};
 
 /// Set once by a program whose allocator keeps freed memory: hands the calling thread's back to the system.
@@ -123,6 +124,7 @@ pub(crate) struct Shared {
     pub(crate) sink: Arc<dyn EventSink>,
     /// `request_id -> token` of in-flight requests.
     pub(crate) cancels: Mutex<HashMap<String, CancelToken>>,
+    #[cfg(any(test, feature = "test-harness"))]
     pub(crate) commands: HashMap<&'static str, Command>,
     pool: OnceLock<Arc<rayon::ThreadPool>>,
     /// Open vanilla cache readers (F2a), keyed by normalised path.
@@ -144,6 +146,7 @@ pub(crate) struct Shared {
     /// Open packs of the pack viewer (S4b-1).
     pub(crate) packs: Arc<crate::packs::PackRegistry>,
     /// Waited-for Workshop downloads of the running `steam_download_wait_start` commands (S13).
+    #[cfg(any(test, feature = "test-harness"))]
     pub(crate) download_waits: crate::steam_worker::DownloadWaits,
     /// The open Visuals sessions (S17-1b).
     pub(crate) visuals_sessions: crate::visuals_session::VisualsSessions,
@@ -194,24 +197,38 @@ impl Drop for CancelGuard<'_> {
 
 impl Backend {
     pub fn new(version: impl Into<String>, sink: Arc<dyn EventSink>) -> Self {
-        Self::with_commands(version, sink, crate::commands::all_commands())
+        #[cfg(any(test, feature = "test-harness"))]
+        return Self::with_commands(version, sink, crate::commands::all_commands());
+        #[cfg(not(any(test, feature = "test-harness")))]
+        Self::build(version.into(), sink)
     }
 
+    /// A backend whose by-name calls reach `commands` (tests).
+    #[cfg(any(test, feature = "test-harness"))]
     pub fn with_commands(
         version: impl Into<String>,
         sink: Arc<dyn EventSink>,
         commands: Vec<Command>,
     ) -> Self {
         let commands = commands.into_iter().map(|c| (c.name, c)).collect();
+        Self::build(version.into(), sink, commands)
+    }
+
+    fn build(
+        version: String,
+        sink: Arc<dyn EventSink>,
+        #[cfg(any(test, feature = "test-harness"))] commands: HashMap<&'static str, Command>,
+    ) -> Self {
         let asset_host_manager = crate::asset_host_manager::AssetHostManager::new(sink.clone());
         let packs = Arc::new(crate::packs::PackRegistry::default());
         let app = Arc::new(crate::app::AppState::with_packs(sink.clone(), packs.clone()));
         let app_control: Arc<crate::app_control::hub::Hub> = Arc::default();
         app.attach_control(app_control.clone());
         let shared = Arc::new(Shared {
-                version: version.into(),
+                version,
                 sink,
                 cancels: Mutex::new(HashMap::new()),
+                #[cfg(any(test, feature = "test-harness"))]
                 commands,
                 pool: OnceLock::new(),
                 caches: Default::default(),
@@ -223,6 +240,7 @@ impl Backend {
                 esf_map: Default::default(),
                 mixer_startpos: Default::default(),
                 packs,
+                #[cfg(any(test, feature = "test-harness"))]
                 download_waits: Default::default(),
                 visuals_sessions: Default::default(),
                 visuals_dds: Default::default(),
@@ -275,6 +293,7 @@ impl Backend {
         &self.shared.version
     }
 
+    #[cfg(any(test, feature = "test-harness"))]
     /// Sorted command names.
     pub fn command_names(&self) -> Vec<String> {
         let mut names: Vec<String> = self
@@ -402,6 +421,7 @@ impl Backend {
         ))
     }
 
+    #[cfg(any(test, feature = "test-harness"))]
     /// Runs one command. `args_json` is the serialised args struct; the result is the serialised return value. A buffer
     /// command is `INVALID_ARGS` here: use [`Backend::call_with_buffers`].
     pub async fn call(
@@ -453,6 +473,7 @@ impl Backend {
         catch_command(ctx.clone(), command).await
     }
 
+    #[cfg(any(test, feature = "test-harness"))]
     /// Runs one buffer command: `buffers` are the byte attachments the args refer to as `{"$buffer": i}` (owned copies:
     /// the caller copies them out of JavaScript before the call), and the result carries the buffers the command
     /// returns. A plain command is `INVALID_ARGS` here: use [`Backend::call`].
@@ -769,11 +790,13 @@ impl<T> Future for CatchPanic<T> {
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// [`CatchPanic`] for a buffer command.
 struct CatchBufferPanic {
     fut: BufferFuture,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 impl Future for CatchBufferPanic {
     type Output = Result<(String, Vec<Vec<u8>>), CommandError>;
 

@@ -14,10 +14,12 @@ use whmm_core::vanilla_pack_files_cache::{
 };
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::events::VanillaPackFilesCacheProgress;
 use crate::file_identity::node_resolve;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::vanilla_cache::{CacheRegistry, GuardedRename, registry_key};
 
@@ -601,6 +603,7 @@ pub async fn vanilla_pack_files_cache_ensure(
         .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![vanilla_pack_files_cache_ensure]
 }

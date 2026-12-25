@@ -2,7 +2,9 @@
 use serde_json::Value;
 use std::{sync::OnceLock, time::Duration};
 
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use reqwest::{redirect::Policy, Client, Method, Url};
 use scraper::{Html, Selector};
@@ -208,6 +210,7 @@ pub async fn steam_collection_lookup(
     parse_collection_html(&body, args.include_items)
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(crate) fn commands() -> Vec<Command> {
     collect_commands![
         steam_collection_lookup,

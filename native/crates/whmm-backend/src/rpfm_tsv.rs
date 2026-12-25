@@ -17,8 +17,10 @@ use whmm_core::db::{encode_db_table, encode_loc_table, CellValue, DbField, DbHea
 use whmm_flows::js_coerce::{js_trim, string_to_number};
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -459,6 +461,7 @@ pub fn convert_rpfm_tsv(
 // ---------------------------------------------------------------------------------------------------------------
 // Commands
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RpfmTsvMetadataArgs {
@@ -466,6 +469,7 @@ pub struct RpfmTsvMetadataArgs {
     pub fallback_packed_file_name: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RpfmTsvMetadataView {
@@ -475,6 +479,7 @@ pub struct RpfmTsvMetadataView {
     pub packed_file_name: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct RpfmTsvMetadataResult {
@@ -482,6 +487,7 @@ pub struct RpfmTsvMetadataResult {
     pub metadata: Option<RpfmTsvMetadataView>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `getRpfmTsvMetadata`: an unusable metadata line is an `RPFM_TSV` error carrying the TypeScript message.
 #[specta::specta]
 pub async fn rpfm_tsv_metadata(_ctx: CommandContext, args: RpfmTsvMetadataArgs) -> Result<RpfmTsvMetadataResult, CommandError> {
@@ -563,6 +569,7 @@ pub(crate) fn shared_schema(path: &str) -> Result<Arc<TsvSchema>, String> {
     Ok(schema)
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![rpfm_tsv_metadata, rpfm_tsv_convert]
 }

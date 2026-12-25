@@ -12,8 +12,10 @@ use whmm_features::visuals::variant_mesh::{build_variant_mesh_catalog, ReadResul
 
 use super::VisualsSession;
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 const EXPIRED: &str = "Visuals session expired or missing";
@@ -80,16 +82,19 @@ pub async fn visuals_session_open(
 // ---------------------------------------------------------------------------------------------------------------
 // visuals_reset
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Default, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VisualsResetArgs {}
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VisualsResetResult {
     pub success: bool,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Drops every session and pack index, the hover previews and the Unit Viewer helper sessions (a game switch).
 #[specta::specta]
 pub async fn visuals_reset(ctx: CommandContext, _args: VisualsResetArgs) -> Result<VisualsResetResult, CommandError> {
@@ -407,6 +412,7 @@ pub async fn visuals_vmd_catalog(
         .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![
         visuals_session_open,

@@ -12,9 +12,11 @@ use whmm_core::db::Schema;
 use whmm_core::pack::PackGame;
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::events::{BackendEvent, WindowTarget};
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 #[derive(Debug, Clone, Default, Deserialize, specta::Type)]
@@ -145,6 +147,7 @@ impl Report for ProgressReporter {
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Runs the mod compat check over real packs, including DB table reference resolution. Events: `compat_progress`.
 #[specta::specta]
 pub async fn compat_check(ctx: CommandContext, args: CompatCheckArgs) -> Result<PackCollisions, CommandError> {
@@ -180,6 +183,7 @@ pub(crate) async fn run_compat_check(ctx: CommandContext, args: CompatCheckArgs,
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![compat_check]
 }

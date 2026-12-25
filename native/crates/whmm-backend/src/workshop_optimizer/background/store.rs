@@ -6,10 +6,13 @@ use serde::{Deserialize, Deserializer};
 use serde_json::value::RawValue;
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(crate) fn commands() -> Vec<Command> {
     collect_commands![workshop_optimizer_run_report_load]
 }

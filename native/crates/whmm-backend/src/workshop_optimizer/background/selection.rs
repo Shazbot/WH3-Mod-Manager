@@ -1,5 +1,7 @@
 use crate::backend::CommandContext;
-use crate::{collect_commands, error::CommandError, registry::Command};
+use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
+use crate::{collect_commands, registry::Command};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 use std::path::Path;
@@ -154,6 +156,7 @@ pub async fn workshop_optimizer_select_custom_folders(
 ) -> Result<SelectionResult, CommandError> {
     select(args)
 }
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![workshop_optimizer_select_custom_folders]
 }

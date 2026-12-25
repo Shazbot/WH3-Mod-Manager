@@ -5,10 +5,13 @@ use serde::{Deserialize, Serialize};
 use whmm_core::json::{Json, JsonObject};
 
 use super::selection::SelectionMod;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::workshop_optimizer::optimizer::{OptimizerModRecord, OptimizerSummary};
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(crate) fn commands() -> Vec<Command> {
     collect_commands![workshop_optimizer_launch_report]
 }

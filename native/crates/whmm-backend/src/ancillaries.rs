@@ -23,9 +23,11 @@ use whmm_features::unit_viewer::extract::Chunk;
 
 use crate::visuals_session::mime_type;
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::compat::load_schema;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::unit_viewer::ui_files;
 use crate::vanilla_cache::{db_reader, loc_reader};
@@ -640,6 +642,7 @@ pub async fn ancillaries_detail(ctx: CommandContext, args: AncillariesDetailArgs
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![ancillaries_build, ancillaries_catalog, ancillaries_detail]
 }

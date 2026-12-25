@@ -11,22 +11,27 @@ use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::SystemTime;
 
+#[cfg(any(test, feature = "test-harness"))]
 use serde::ser::{SerializeMap, SerializeSeq, Serializer};
 use serde::{Deserialize, Serialize};
 use whmm_core::fs_safe::{RealFs, SafeFs};
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES};
 use whmm_core::vanilla_db_cache::{build_vanilla_db_cache, frame, BuildError, EntrySpec};
-use whmm_core::vanilla_db_cache::reader::{
-    DbCacheIdentity, OpenFailure, ReadError, TableMeta, TypedColumn, TypedTable, VanillaDbCache,
-    DEFAULT_DECODED_CACHE_BYTES,
-};
+use whmm_core::vanilla_db_cache::reader::{DbCacheIdentity, OpenFailure, VanillaDbCache, DEFAULT_DECODED_CACHE_BYTES};
+#[cfg(any(test, feature = "test-harness"))]
+use whmm_core::vanilla_db_cache::reader::{TableMeta, TypedColumn};
+#[cfg(any(test, feature = "test-harness"))]
+use whmm_core::vanilla_db_cache::reader::{ReadError, TypedTable};
 use whmm_core::vanilla_loc_cache::reader::VanillaLocCache;
+#[cfg(any(test, feature = "test-harness"))]
 use whmm_core::vanilla_pack_files_cache::VanillaPackFilesCache;
 use whmm_core::vanilla_pack_index::{PackIndexIdentity, VanillaPackIndex};
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -37,6 +42,7 @@ pub(crate) enum Reader {
     Db(Arc<VanillaDbCache>),
     Loc(Arc<VanillaLocCache>),
     PackIndex(Arc<VanillaPackIndex>),
+    #[cfg(any(test, feature = "test-harness"))]
     PackFiles(Arc<VanillaPackFilesCache>),
 }
 
@@ -148,6 +154,7 @@ pub(crate) fn miss_error(path: &str, reason: &str) -> CommandError {
     CommandError::new(crate::error::CACHE_MISS, format!("{path} is not a usable vanilla cache: {reason}"))
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 fn read_error(error: ReadError) -> CommandError {
     match &error {
         ReadError::Integrity(_) => CommandError::new(crate::error::CACHE_INTEGRITY, error.message()),
@@ -266,6 +273,7 @@ impl From<DbIdentity> for DbCacheIdentity {
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaDbCacheOpenArgs {
@@ -276,6 +284,7 @@ pub struct VanillaDbCacheOpenArgs {
     pub identity: Option<DbIdentity>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaDbCacheSummary {
@@ -298,6 +307,7 @@ pub struct VanillaDbCacheSummary {
     pub decoder_revision: Option<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `ready` carries the summary fields next to `status`.
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(tag = "status", rename_all = "camelCase")]
@@ -306,18 +316,21 @@ pub enum VanillaDbCacheOpenResult {
     Miss { reason: String },
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaCachePathArgs {
     pub path: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaDbCacheTablePaths {
     pub paths: Vec<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaDbCacheTableArgs {
@@ -326,6 +339,7 @@ pub struct VanillaDbCacheTableArgs {
     pub table: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaDbCacheColumnInfo {
@@ -334,6 +348,7 @@ pub struct VanillaDbCacheColumnInfo {
     pub is_key: bool,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaDbCacheTableInfo {
@@ -346,6 +361,7 @@ pub struct VanillaDbCacheTableInfo {
     pub columns: Vec<VanillaDbCacheColumnInfo>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 impl From<&TableMeta> for VanillaDbCacheTableInfo {
     fn from(t: &TableMeta) -> Self {
         Self {
@@ -376,9 +392,11 @@ pub enum TypedValue {
     Null,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Serialises the table as an array of `{ column: value }` objects without building them first.
 pub struct TypedRowsData(pub TypedTable);
 
+#[cfg(any(test, feature = "test-harness"))]
 impl Serialize for TypedRowsData {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let table = &self.0;
@@ -390,11 +408,13 @@ impl Serialize for TypedRowsData {
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 struct TypedRow<'a> {
     table: &'a TypedTable,
     row: usize,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 impl Serialize for TypedRow<'_> {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut map = serializer.serialize_map(Some(self.table.columns.len()))?;
@@ -417,6 +437,7 @@ impl Serialize for TypedRow<'_> {
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaDbCacheTypedRows {
@@ -425,6 +446,7 @@ pub struct VanillaDbCacheTypedRows {
     pub rows: TypedRowsData,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Copy, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum ColumnKind {
@@ -433,6 +455,7 @@ pub enum ColumnKind {
     I64Strings,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaDbCacheColumnArgs {
@@ -442,6 +465,7 @@ pub struct VanillaDbCacheColumnArgs {
     pub kind: ColumnKind,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// A decoded column. `numbers` holds `null` where the value is NaN or infinite (JSON cannot carry them), exactly
 /// what `JSON.stringify(Array.from(float64Array))` writes.
 #[derive(Debug, Clone, Serialize, specta::Type)]
@@ -452,6 +476,7 @@ pub enum VanillaDbCacheColumn {
     I64Strings(Vec<String>),
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(tag = "status", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum VanillaLocCacheOpenResult {
@@ -459,6 +484,7 @@ pub enum VanillaLocCacheOpenResult {
     Miss { reason: String },
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaLocCacheGetArgs {
@@ -466,6 +492,7 @@ pub struct VanillaLocCacheGetArgs {
     pub keys: Vec<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaLocCacheValues {
@@ -473,6 +500,7 @@ pub struct VanillaLocCacheValues {
     pub values: Vec<Option<String>>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaLocCacheEntriesArgs {
@@ -481,6 +509,7 @@ pub struct VanillaLocCacheEntriesArgs {
     pub limit: u32,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaLocCacheEntry {
@@ -492,6 +521,7 @@ pub struct VanillaLocCacheEntry {
     pub row_index: u32,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaLocCacheEntries {
@@ -499,6 +529,7 @@ pub struct VanillaLocCacheEntries {
     pub entries: Vec<VanillaLocCacheEntry>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VanillaCacheCloseResult {
@@ -509,6 +540,7 @@ pub struct VanillaCacheCloseResult {
 // ---------------------------------------------------------------------------------------------------------------
 // Commands
 
+#[cfg(any(test, feature = "test-harness"))]
 fn summary(reader: &VanillaDbCache) -> VanillaDbCacheSummary {
     let meta = reader.meta();
     VanillaDbCacheSummary {
@@ -532,6 +564,7 @@ fn summary(reader: &VanillaDbCache) -> VanillaDbCacheSummary {
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Opens (or reuses) the vanilla DB cache at `path` and keeps it open. Reuse requires the same file stamp and the
 /// same identity; otherwise the file is reopened. `{ status: "miss" }` for any file `openVanillaDbCache` rejects.
 #[specta::specta]
@@ -567,6 +600,7 @@ pub async fn vanilla_db_cache_open(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Packed paths of every table, in cache order.
 #[specta::specta]
 pub async fn vanilla_db_cache_table_paths(
@@ -583,6 +617,7 @@ pub async fn vanilla_db_cache_table_paths(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Column layout of one table (`getTableMeta`); `null` for an unknown table.
 #[specta::specta]
 pub async fn vanilla_db_cache_table_meta(
@@ -599,6 +634,7 @@ pub async fn vanilla_db_cache_table_meta(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `getTypedTableRows`: rows as objects of JSON-safe values; `null` for an unknown table.
 #[specta::specta]
 pub async fn vanilla_db_cache_typed_rows(
@@ -616,6 +652,7 @@ pub async fn vanilla_db_cache_typed_rows(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// One column: `getColumnStrings`, `getColumnNumbers` or `getColumnI64Strings`; `null` when the table or column
 /// does not exist or is of another kind.
 #[specta::specta]
@@ -646,6 +683,7 @@ pub async fn vanilla_db_cache_column(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Opens (or reuses) the vanilla loc cache at `path` and keeps it open. `{ status: "miss" }` for any file
 /// `openVanillaLocCache` rejects.
 #[specta::specta]
@@ -686,6 +724,7 @@ pub async fn vanilla_loc_cache_open(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `get` for each key, in order.
 #[specta::specta]
 pub async fn vanilla_loc_cache_get(
@@ -706,6 +745,7 @@ pub async fn vanilla_loc_cache_get(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Entries `[offset, offset + limit)` in key order with their provenance (`forEachEntry`, paginated).
 #[specta::specta]
 pub async fn vanilla_loc_cache_entries(
@@ -735,6 +775,7 @@ pub async fn vanilla_loc_cache_entries(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Drops the open reader (DB or loc) for `path`, releasing its file handle.
 #[specta::specta]
 pub async fn vanilla_cache_close(
@@ -1657,6 +1698,7 @@ pub async fn vanilla_caches_discard_corrupt(
     backend.spawn_cpu(move || discard_corrupt_cache(&state.shared.caches, &args)).await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![
         vanilla_db_cache_open,

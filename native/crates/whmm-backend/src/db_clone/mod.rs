@@ -21,8 +21,10 @@ mod tests;
 mod tree_tests;
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 pub use execute::*;
@@ -73,6 +75,7 @@ pub async fn db_clone_execute(ctx: CommandContext, args: DbCloneExecuteArgs) -> 
     backend.clone().spawn_heavy(move || execute_db_clone(&backend.shared, &args, &ContextReporter { ctx })).await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![db_clone_execute, db_clone_indirect_refs, db_clone_tree]
 }

@@ -1,6 +1,8 @@
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 use super::plan::{StageArgs, StageError, StageReply};
@@ -96,6 +98,7 @@ pub async fn workshop_staging_stage(
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![workshop_staging_stage]
 }

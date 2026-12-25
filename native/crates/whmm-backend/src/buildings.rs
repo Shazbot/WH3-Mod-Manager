@@ -30,9 +30,11 @@ use whmm_features::skills::cache::CoreKey;
 
 use crate::visuals_session::mime_type;
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::compat::load_schema;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::unit_viewer::{base64, ui_files};
 use crate::vanilla_cache::{db_reader, loc_reader};
@@ -790,6 +792,7 @@ const BUILDING_TABLE_SPECS_REF: &[whmm_features::input::TableSpec] = &BUILDINGS_
 // ---------------------------------------------------------------------------------------------------------------
 // buildings_slot_template_resources
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct BuildingsSlotTemplateResourcesArgs {
@@ -803,6 +806,7 @@ pub struct BuildingsSlotTemplateResource {
     pub resource: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct BuildingsSlotTemplateResourcesResult {
@@ -811,6 +815,7 @@ pub struct BuildingsSlotTemplateResourcesResult {
     pub resources: Vec<BuildingsSlotTemplateResource>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// The slot template to resource pairs of the merged `slot_templates_tables`.
 #[specta::specta]
 pub async fn buildings_slot_template_resources(
@@ -972,6 +977,7 @@ pub async fn buildings_cai_rows(ctx: CommandContext, args: BuildingsCaiRowsArgs)
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![buildings_build, buildings_slot_template_resources, buildings_catalog, buildings_region_view, buildings_cai_rows]
 }

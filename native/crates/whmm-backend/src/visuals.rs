@@ -11,9 +11,11 @@ use whmm_features::visuals::{
 };
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::compat::load_schema;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::vanilla_cache::{db_reader, loc_reader};
 
@@ -183,6 +185,7 @@ pub async fn visuals_units(ctx: CommandContext, args: VisualsUnitsArgs) -> Resul
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![visuals_units]
 }

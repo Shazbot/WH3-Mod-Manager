@@ -1866,6 +1866,7 @@ fn existing_pack_units(paths: &[String]) -> Vec<Vec<u16>> {
         .collect()
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(crate) fn commands() -> Vec<crate::registry::Command> {
     text_files::commands()
 }

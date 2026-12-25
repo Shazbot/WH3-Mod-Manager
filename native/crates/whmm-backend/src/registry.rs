@@ -1,19 +1,28 @@
+#[cfg(any(test, feature = "test-harness"))]
 use std::future::Future;
+#[cfg(any(test, feature = "test-harness"))]
 use std::pin::Pin;
+#[cfg(any(test, feature = "test-harness"))]
 use std::sync::Arc;
 
 use serde::de::DeserializeOwned;
 use serde::Serialize;
+#[cfg(any(test, feature = "test-harness"))]
 use specta::datatype::DataType;
+#[cfg(any(test, feature = "test-harness"))]
 use specta::{Type, Types};
 
+#[cfg(any(test, feature = "test-harness"))]
 use crate::backend::CommandContext;
 use crate::error::CommandError;
 
+#[cfg(any(test, feature = "test-harness"))]
 pub type BoxFuture = Pin<Box<dyn Future<Output = Result<String, CommandError>> + Send>>;
+#[cfg(any(test, feature = "test-harness"))]
 /// A buffer command resolves with its result JSON and the byte buffers it returns.
 pub type BufferFuture = Pin<Box<dyn Future<Output = Result<(String, Vec<Vec<u8>>), CommandError>> + Send>>;
 
+#[cfg(any(test, feature = "test-harness"))]
 /// How a command is invoked. A plain command takes and returns JSON text only. A buffer command also takes byte buffers
 /// (the JSON refers to them as `{"$buffer": i}`) and returns some: it is only reachable through
 /// `Backend::call_with_buffers` (the napi `commandWithBuffers`), and a plain call of it is `INVALID_ARGS`, as is the
@@ -33,6 +42,7 @@ pub(crate) fn args_from_json<A: DeserializeOwned>(json: &str) -> Result<A, Comma
     serde_json::from_str(json).map_err(|e| CommandError::invalid_args(e.to_string()))
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Type description of one command: its wire name and the arg / result datatypes (before serde mapping).
 pub struct CommandSignature {
     pub name: &'static str,
@@ -40,6 +50,7 @@ pub struct CommandSignature {
     pub result: DataType,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// One registered command. Build with `collect_commands!`.
 pub struct Command {
     pub name: &'static str,
@@ -47,6 +58,7 @@ pub struct Command {
     pub(crate) describe: fn(&mut Types) -> (DataType, DataType),
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 impl Command {
     /// `f` is `async fn(CommandContext, Args) -> Result<Res, CommandError>`: deserialises the args JSON, runs it and
     /// serialises the result. `collect_commands!` calls this.
@@ -103,6 +115,7 @@ impl Command {
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Like `collect_commands!`, for buffer commands (`async fn(CommandContext, Args, Vec<Vec<u8>>) -> Result<(Res,
 /// Vec<Vec<u8>>), CommandError>`).
 #[macro_export]
@@ -112,6 +125,7 @@ macro_rules! collect_buffer_commands {
     };
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Builds the command table from `#[specta::specta] async fn` items in scope, like tauri-specta's `collect_commands!`.
 /// The wire name is the function name (`snake_case`).
 #[macro_export]

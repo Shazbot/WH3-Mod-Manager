@@ -13,9 +13,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::backend::CommandContext;
 use crate::buildings::{model_for, slot_template_resources};
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::esf_common::{cancel_check, esf_error, node_read_error, node_write_error};
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -143,6 +145,7 @@ pub async fn campaign_save_write(
     backend.spawn_heavy(move || write_save(&ctx, &args)).await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(crate) fn commands() -> Vec<Command> {
     collect_commands![campaign_save_read, campaign_save_write]
 }

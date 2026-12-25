@@ -17,14 +17,19 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
+#[cfg(any(test, feature = "test-harness"))]
+use serde::Deserialize;
 use whmm_flows::js_coerce::string_to_number;
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::game_log_list::{list_game_logs_with, mtime_ms, SystemClock};
+#[cfg(any(test, feature = "test-harness"))]
 use crate::game_paths::path_from_units;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 pub const DEFAULT_POLL_INTERVAL_MS: f64 = 1000.0;
@@ -298,6 +303,7 @@ impl CampaignEnv for FsEnv {
 // ---------------------------------------------------------------------------------------------------------------
 // Commands
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct CampaignLoadWaitArgs {
@@ -366,6 +372,7 @@ async fn wait_with_options(
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Waits for the campaign load time in the script logs, polling until a result, the game exiting or the timeout.
 /// Cancellable with the request id.
 #[specta::specta]
@@ -383,6 +390,7 @@ pub async fn campaign_load_wait(
     wait_with_options(&ctx, game_path, args.since_ms, options).await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![campaign_load_wait, ]
 }

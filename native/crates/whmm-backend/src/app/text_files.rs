@@ -93,6 +93,7 @@ pub async fn app_write_text_files(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(super) fn commands() -> Vec<crate::registry::Command> {
     crate::collect_commands![app_write_text_files]
 }

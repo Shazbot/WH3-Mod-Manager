@@ -6,19 +6,28 @@ use std::cell::RefCell;
 use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use whmm_native_patches::decode::{read_native_patch_pack_entry_with, PackedFile, ReadHooks, MAX_TOTAL_PAYLOAD_BYTES};
+use whmm_native_patches::decode::PackedFile;
+#[cfg(any(test, feature = "test-harness"))]
+use whmm_native_patches::decode::{read_native_patch_pack_entry_with, ReadHooks, MAX_TOTAL_PAYLOAD_BYTES};
 use whmm_native_patches::failure::{NativePatchIdentity, PlanError, SkippedNotice};
 use whmm_native_patches::flow_merge::{EnabledPack, RuntimeContribution};
+#[cfg(any(test, feature = "test-harness"))]
 use whmm_native_patches::hashing::{base64_decode_lenient, sha256_hex};
 use whmm_native_patches::index::{index_native_patch_pack, path_identity, NativePatchPack};
 use whmm_native_patches::helper::LaunchOutcome;
 use whmm_native_patches::messages::{native_patch_user_message, Outcome};
-use whmm_native_patches::plan::{build_native_patch_launch_plan, manifest_json_string, NativePatchLaunchPlan, PlanContext, PlanInput};
+use whmm_native_patches::plan::{build_native_patch_launch_plan, NativePatchLaunchPlan, PlanContext, PlanInput};
+#[cfg(any(test, feature = "test-harness"))]
+use whmm_native_patches::plan::manifest_json_string;
 
+#[cfg(any(test, feature = "test-harness"))]
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::native_patch_templates::native_patches_list_flow_templates;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 /// A `PackedFile` of the planner's index. The numbers are `f64` because a hand-made index can hold what JavaScript holds.
@@ -37,6 +46,7 @@ impl From<NativePatchEntryArgs> for PackedFile {
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct NativePatchesDecodeEntryArgs {
@@ -55,6 +65,7 @@ pub struct NativePatchesDecodeEntryArgs {
     pub simulate_short_read_by: Option<u32>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct NativePatchesDecodeEntryResult {
@@ -72,6 +83,7 @@ pub struct NativePatchesDecodeEntryResult {
     pub error: Option<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `readNativePatchPackEntry` on one entry: `{ok, length, sha256}` or `{ok: false, error}`.
 #[specta::specta]
 pub async fn native_patches_decode_entry(ctx: CommandContext, args: NativePatchesDecodeEntryArgs) -> Result<NativePatchesDecodeEntryResult, CommandError> {
@@ -106,6 +118,7 @@ pub struct InspectPackArgs {
     pub entries: Option<Vec<NativePatchEntryArgs>>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct InspectContributionArgs {
@@ -116,6 +129,7 @@ pub struct InspectContributionArgs {
     pub bytes_base64: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct NativePatchesInspectPlanArgs {
@@ -128,6 +142,7 @@ pub struct NativePatchesInspectPlanArgs {
     pub runtime_contributions: Vec<InspectContributionArgs>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct InspectBytes {
@@ -135,6 +150,7 @@ pub struct InspectBytes {
     pub sha256: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct InspectBlock {
@@ -145,6 +161,7 @@ pub struct InspectBlock {
     pub bytes: InspectBytes,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct InspectPackage {
@@ -163,6 +180,7 @@ pub struct InspectPackage {
     pub blocks: Vec<InspectBlock>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct InspectPlan {
@@ -175,6 +193,7 @@ pub struct InspectPlan {
     pub packages: Vec<InspectPackage>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct InspectNotice {
@@ -217,6 +236,7 @@ pub struct InspectError {
     pub packages: Vec<InspectIdentity>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct NativePatchesInspectPlanResult {
@@ -276,7 +296,9 @@ impl Indexer {
 /// What one planner run reports, whoever asked for it.
 struct CoreOutcome {
     result: Result<Option<NativePatchLaunchPlan>, PlanError>,
+    #[cfg_attr(not(any(test, feature = "test-harness")), allow(dead_code))] // read by `native_patches_inspect_plan` only
     effective_calls: u32,
+    #[cfg_attr(not(any(test, feature = "test-harness")), allow(dead_code))] // read by `native_patches_inspect_plan` only
     packs_read: Vec<String>,
 }
 
@@ -329,6 +351,7 @@ fn plan_core(
     CoreOutcome { result, effective_calls: calls, packs_read: context.packs_read() }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Internal bridge for the inert helper-protocol diagnostic. Prepared payload bytes stay in Rust and are never added
 /// to the public planner diagnostic response.
 pub(super) fn plan_for_protocol(args: NativePatchesInspectPlanArgs) -> Result<Option<NativePatchLaunchPlan>, String> {
@@ -349,6 +372,7 @@ pub(super) fn plan_for_protocol(args: NativePatchesInspectPlanArgs) -> Result<Op
     })
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 fn notice_view(notice: SkippedNotice) -> InspectNotice {
     InspectNotice {
         package_id: notice.identity.package_id,
@@ -368,6 +392,7 @@ fn error_view(error: PlanError) -> InspectError {
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 fn inspect_plan(args: NativePatchesInspectPlanArgs) -> NativePatchesInspectPlanResult {
     let runtime_contributions: Vec<RuntimeContribution> = args
         .runtime_contributions
@@ -426,6 +451,7 @@ fn inspect_plan(args: NativePatchesInspectPlanArgs) -> NativePatchesInspectPlanR
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// The whole planner on a described set of packs (`buildNativePatchLaunchPlan`), reporting the plan as sizes and hashes.
 #[specta::specta]
 pub async fn native_patches_inspect_plan(ctx: CommandContext, args: NativePatchesInspectPlanArgs) -> Result<NativePatchesInspectPlanResult, CommandError> {
@@ -741,6 +767,7 @@ pub(crate) fn launch_with_host(
     launch_result_view(outcome)
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![native_patches_decode_entry, native_patches_inspect_plan, native_patches_list_flow_templates]
 }

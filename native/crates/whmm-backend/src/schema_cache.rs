@@ -11,9 +11,11 @@ use whmm_core::pack::{
 };
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::pack_view::ViewSchema;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 const DEFAULT_VERSIONS_FILE: &str = "default-table-versions-cache.bin";
@@ -496,6 +498,7 @@ pub async fn table_schemas(ctx: CommandContext, args: TableSchemasArgs) -> Resul
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(crate) fn commands() -> Vec<Command> {
     collect_commands![schema_db_versions, default_table_versions, table_schemas]
 }

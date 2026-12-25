@@ -31,6 +31,7 @@ use whmm_core::vanilla_db_cache::reader::{TypedColumn, TypedTable, VanillaDbCach
 use whmm_features::input::cell_text;
 
 use crate::backend::{Backend, CommandContext};
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::pack_view::{
@@ -38,6 +39,7 @@ use crate::pack_view::{
     PackViewJson, PackedFileEntry, PackedFileView, PackedFilesMap, RawText, Rows, TableData,
     VanillaPackedFileView, ViewSchema, LOC_VERSION_JSON,
 };
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::vanilla_cache::{db_reader, registry_key};
 
@@ -710,6 +712,7 @@ fn table_path(db_name: &str, db_subname: &str, db_folder: Option<&str>) -> Strin
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PackOpenArgs {
@@ -718,6 +721,7 @@ pub struct PackOpenArgs {
     pub game: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PackOpenResult {
@@ -727,6 +731,7 @@ pub struct PackOpenResult {
     pub tables: Vec<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Opens the pack (or reuses the open one while the file is unchanged) and lists its files.
 #[specta::specta]
 pub async fn pack_open(
@@ -1318,6 +1323,7 @@ pub async fn pack_view(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PackFilesListArgs {
@@ -1325,6 +1331,7 @@ pub struct PackFilesListArgs {
     pub game: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `getPackFilesList`: the file names in `readPack` order.
 #[specta::specta]
 pub async fn pack_files_list(
@@ -3014,6 +3021,7 @@ pub async fn pack_create_empty(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GeneratedPackFile {
@@ -3022,6 +3030,7 @@ pub struct GeneratedPackFile {
     bytes_base64: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct PackWriteGeneratedArgs {
@@ -3094,6 +3103,7 @@ pub(crate) fn write_generated(
     write_entries(backend, &path, game, entries)
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Publishes a complete generated pack without discarding pending viewer edits.
 #[specta::specta]
 pub async fn pack_write_generated(
@@ -3494,6 +3504,7 @@ pub async fn pack_invalidate(
     })
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![
         pack_open,

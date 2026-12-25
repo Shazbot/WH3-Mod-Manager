@@ -18,6 +18,7 @@ mod real_data_tests;
 
 pub(crate) use whmm_core::js::js_trim;
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(crate) fn commands() -> Vec<crate::registry::Command> {
     let mut commands = optimizer::commands();
     commands.extend(background::commands());

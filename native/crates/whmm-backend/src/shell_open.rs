@@ -24,8 +24,10 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 /// How long `xdg-open` is watched for an immediate failure; a program that still runs then is left alone.
@@ -477,6 +479,7 @@ pub async fn shell_open(_ctx: CommandContext, args: ShellOpenArgs) -> Result<She
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![shell_open]
 }

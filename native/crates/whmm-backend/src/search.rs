@@ -9,10 +9,12 @@ use whmm_search::{
 };
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::compat::load_schema;
 use crate::error::CommandError;
 use crate::events::{BackendEvent, WindowTarget};
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::vanilla_cache::{db_reader, loc_reader};
 use crate::vanilla_pack_cache::{resolve_index, VanillaPackIndexArg};
@@ -156,6 +158,7 @@ fn byte_count(value: Option<f64>, default: usize) -> usize {
     value.filter(|v| v.is_finite() && *v >= 0.0).map_or(default, |v| v as usize)
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Runs a global search over resolved targets. Events: `global_search_progress`, `global_search_results`. A cancelled
 /// run returns `canceled: true` with the results so far, like the TypeScript; it is not a `CANCELLED` error.
 #[specta::specta]
@@ -209,6 +212,7 @@ pub(crate) async fn run_global_search(ctx: CommandContext, args: GlobalSearchArg
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![global_search]
 }

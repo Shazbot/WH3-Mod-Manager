@@ -6,8 +6,10 @@ use specta::Type;
 use whmm_search::matcher::Matcher;
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 const CHUNK_BYTES: usize = 4 * 1024 * 1024;
@@ -137,6 +139,7 @@ pub async fn pack_search(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![pack_search]
 }

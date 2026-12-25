@@ -6,12 +6,14 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::config_io::error_code;
 use crate::error::CommandError;
 #[cfg(test)]
 use crate::events::WorkshopStagingCopyProgress;
 use crate::game_paths::path_from_units;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use serde::{Deserialize, Serialize};
 
@@ -664,6 +666,7 @@ pub async fn workshop_staging_create_symlink(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![workshop_staging_cleanup_root, workshop_staging_folder_info]
 }

@@ -18,12 +18,16 @@ use whmm_core::collation;
 use whmm_core::js::civil_from_days;
 use whmm_core::js::days_from_civil;
 
+#[cfg(any(test, feature = "test-harness"))]
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::config_io::error_code;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::game_paths::path_from_units;
 use crate::node_fs_error::node_fs_error_message;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 const SCRIPT_LOG_PREFIX: &str = "script_log_";
@@ -364,16 +368,19 @@ pub(crate) fn list_error(error: &io::Error, syscall: &str, path: &Path) -> Comma
     CommandError::new(error_code(error).unwrap_or_else(|| "IO".to_owned()), node_fs_error_message(error, syscall, path))
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 fn game_path(units: &[u16]) -> Result<PathBuf, CommandError> {
     path_from_units(units).ok_or_else(|| CommandError::new("INVALID_PATH", "The path is not valid on this platform"))
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GameLogListArgs {
     pub game_path_units: Vec<u16>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `listGameLogs`: a missing or unreadable folder is an error carrying Node's `scandir` text.
 #[specta::specta]
 pub async fn game_log_list(ctx: CommandContext, args: GameLogListArgs) -> Result<Vec<GameLogInfo>, CommandError> {
@@ -383,12 +390,14 @@ pub async fn game_log_list(ctx: CommandContext, args: GameLogListArgs) -> Result
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GameLogFindLatestArgs {
     pub game_path_units: Vec<u16>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GameLogFindLatestResult {
@@ -396,6 +405,7 @@ pub struct GameLogFindLatestResult {
     pub path: Option<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `findLatestScriptLog`.
 #[specta::specta]
 pub async fn game_log_find_latest_script(
@@ -412,12 +422,14 @@ pub async fn game_log_find_latest_script(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GameLogFileNameArgs {
     pub names: Vec<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct GameLogFileNameResult {
@@ -425,6 +437,7 @@ pub struct GameLogFileNameResult {
     pub is_game_log_file_name: Vec<bool>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `isGameLogFileName` over a batch of names.
 #[specta::specta]
 pub async fn game_log_is_file_name(
@@ -434,6 +447,7 @@ pub async fn game_log_is_file_name(
     Ok(GameLogFileNameResult { is_game_log_file_name: args.names.iter().map(|name| is_game_log_file_name(name)).collect() })
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![game_log_list, game_log_find_latest_script, game_log_is_file_name]
 }

@@ -18,12 +18,15 @@ use whmm_features::skills::cache::CoreKey;
 use whmm_features::tech::assemble::{self, Ctx, TechCatalog, TechTree, TECHNOLOGY_ICON_PREFIX};
 use whmm_features::tech::cache as core_cache;
 use whmm_features::tech::extract::{RawTech, SetRow, Tech, TECH_TABLES};
+#[cfg(any(test, feature = "test-harness"))]
 use whmm_features::tech::query::{self, TechQueryResult};
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::compat::load_schema;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::vanilla_cache::{db_reader, loc_reader};
 use crate::vanilla_pack_cache::{degraded_for, degraded_model_hits, resolve_index, VanillaPackIndexArg};
@@ -416,6 +419,7 @@ pub async fn tech_catalog(ctx: CommandContext, args: TechCatalogArgs) -> Result<
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct TechQueryArgs {
@@ -429,6 +433,7 @@ pub struct TechQueryArgs {
     pub keys: Option<Vec<String>>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// The reads of the save paths. Only the fields of the asked kind are present.
 #[specta::specta]
 pub async fn tech_query(ctx: CommandContext, args: TechQueryArgs) -> Result<TechQueryResult, CommandError> {
@@ -444,6 +449,7 @@ pub async fn tech_query(ctx: CommandContext, args: TechQueryArgs) -> Result<Tech
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![tech_build, tech_node_sets, tech_tree, tech_catalog, tech_query]
 }

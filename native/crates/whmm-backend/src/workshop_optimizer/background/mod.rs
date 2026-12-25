@@ -7,7 +7,9 @@ pub mod selection;
 pub(crate) mod session_input;
 pub(crate) mod store;
 
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
+#[cfg(any(test, feature = "test-harness"))]
 pub(crate) fn commands() -> Vec<Command> {
     let mut commands = scheduler::commands();
     commands.extend(selection::commands());

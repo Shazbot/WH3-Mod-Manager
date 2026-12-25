@@ -21,10 +21,15 @@ use notify::{EventKind, RecommendedWatcher, Watcher};
 use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
-use crate::backend::{CancelToken, CommandContext};
+use crate::backend::CancelToken;
+#[cfg(any(test, feature = "test-harness"))]
+use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::events::BackendEvent;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 use fsops::{Attach, Filters, Observed, ScanCtx, WatchSet};
@@ -72,6 +77,7 @@ pub struct WatchStartArgs {
     pub file_extensions: Vec<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct WatchStartResult {}
@@ -99,6 +105,7 @@ pub struct WatchEventItem {
     pub mtime_ms: f64,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Once per root, after its initial scan (also for a root that does not exist yet).
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -106,10 +113,12 @@ pub struct WatchReady {
     pub request_id: String,
     pub root_id: String,
 }
+#[cfg(any(test, feature = "test-harness"))]
 impl BackendEvent for WatchReady {
     const NAME: &'static str = "watch_ready";
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// A batch of events of one root, in the order they were decided.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -118,10 +127,12 @@ pub struct WatchEvents {
     pub root_id: String,
     pub events: Vec<WatchEventItem>,
 }
+#[cfg(any(test, feature = "test-harness"))]
 impl BackendEvent for WatchEvents {
     const NAME: &'static str = "watch_events";
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// A non-fatal problem (the chokidar `error` event): the watcher keeps running.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -131,6 +142,7 @@ pub struct WatchError {
     pub code: String,
     pub message: String,
 }
+#[cfg(any(test, feature = "test-harness"))]
 impl BackendEvent for WatchError {
     const NAME: &'static str = "watch_error";
 }
@@ -174,12 +186,14 @@ pub(crate) trait WatchOut: Send + Sync {
     fn error(&self, root_id: &str, code: String, message: String);
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// The events of one `watch_start` request.
 struct RequestOut {
     ctx: CommandContext,
     request_id: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 impl WatchOut for RequestOut {
     fn ready(&self, root_id: &str) {
         self.ctx.emit(&WatchReady { request_id: self.request_id.clone(), root_id: root_id.to_owned() });
@@ -192,6 +206,7 @@ impl WatchOut for RequestOut {
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Watches the roots until the request is cancelled, then returns `Err(CANCELLED)`. Needs a request id: it names the
 /// watch for cancellation and scopes its events.
 #[specta::specta]
@@ -589,6 +604,7 @@ impl Run {
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![watch_start]
 }

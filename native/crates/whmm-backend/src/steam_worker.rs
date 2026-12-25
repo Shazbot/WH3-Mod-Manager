@@ -21,13 +21,19 @@ use serde_json::value::RawValue;
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
 use tokio::process::Command as ProcessCommand;
 
+#[cfg(any(test, feature = "test-harness"))]
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::events::BackendEvent;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::game_paths::path_from_units;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
+#[cfg(any(test, feature = "test-harness"))]
 #[cfg(windows)]
 const SIDECAR_FILE_NAME: &str = "whmm-steam.exe";
 #[cfg(not(windows))]
@@ -40,6 +46,7 @@ const INVALID_ENVELOPE: &str = "expected a JSON object with a \"msg\" field";
 // ---------------------------------------------------------------------------------------------------------------
 // Events
 
+#[cfg(any(test, feature = "test-harness"))]
 /// One message of a running sidecar. `msgJson` is the envelope's `msg` value, byte for byte.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -47,10 +54,12 @@ pub struct SteamWorkerMessage {
     pub request_id: String,
     pub msg_json: String,
 }
+#[cfg(any(test, feature = "test-harness"))]
 impl BackendEvent for SteamWorkerMessage {
     const NAME: &'static str = "steam_worker_message";
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// A stdout line that is not a `{"msg": …}` envelope; `line` is cut to 512 UTF-16 units.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -59,10 +68,12 @@ pub struct SteamWorkerProtocolError {
     pub line: String,
     pub error: String,
 }
+#[cfg(any(test, feature = "test-harness"))]
 impl BackendEvent for SteamWorkerProtocolError {
     const NAME: &'static str = "steam_worker_protocol_error";
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// The wait set changed: `readyIds` now have a pack and left the set, `pendingIds` is what is still waited for.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -71,6 +82,7 @@ pub struct SteamDownloadWaitUpdate {
     pub ready_ids: Vec<String>,
     pub pending_ids: Vec<String>,
 }
+#[cfg(any(test, feature = "test-harness"))]
 impl BackendEvent for SteamDownloadWaitUpdate {
     const NAME: &'static str = "steam_download_wait_update";
 }
@@ -334,6 +346,7 @@ impl Sidecars {
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// The path must be absolute and name the sidecar, so this main-only command never runs another program.
 pub(crate) fn sidecar_path(units: &[u16]) -> Result<PathBuf, CommandError> {
     let path = path_from_units(units)
@@ -359,6 +372,7 @@ pub(crate) fn sidecar_path(units: &[u16]) -> Result<PathBuf, CommandError> {
 // ---------------------------------------------------------------------------------------------------------------
 // steam_worker_run
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct SteamWorkerRunArgs {
@@ -367,6 +381,7 @@ pub struct SteamWorkerRunArgs {
     pub args: Vec<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Runs one Steam sidecar until it exits; needs a request id (events and cancellation are scoped to it).
 #[specta::specta]
 pub async fn steam_worker_run(
@@ -404,12 +419,14 @@ pub async fn steam_worker_run(
 // ---------------------------------------------------------------------------------------------------------------
 // Download wait
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Waited-for IDs per running `steam_download_wait_start`, keyed by its request id.
 #[derive(Default)]
 pub(crate) struct DownloadWaits {
     sets: Mutex<HashMap<String, Arc<Mutex<Vec<String>>>>>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 impl DownloadWaits {
     fn entry(&self, request_id: &str) -> Arc<Mutex<Vec<String>>> {
         let mut sets = self
@@ -427,6 +444,7 @@ impl DownloadWaits {
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 fn is_workshop_id(id: &str) -> bool {
     !id.is_empty() && id.len() <= 20 && id.bytes().all(|b| b.is_ascii_digit())
 }
@@ -543,6 +561,7 @@ pub(crate) async fn download_wait_loop(
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct SteamDownloadWaitStartArgs {
@@ -552,10 +571,12 @@ pub struct SteamDownloadWaitStartArgs {
     pub interval_ms: u32,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct SteamDownloadWaitStartResult {}
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Polls the waited-for Workshop IDs until cancelled; needs a request id, which `steam_download_wait_add` names.
 #[specta::specta]
 pub async fn steam_download_wait_start(
@@ -600,6 +621,7 @@ pub async fn steam_download_wait_start(
     Err(CommandError::cancelled())
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct SteamDownloadWaitAddArgs {
@@ -607,12 +629,14 @@ pub struct SteamDownloadWaitAddArgs {
     pub ids: Vec<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct SteamDownloadWaitAddResult {
     pub pending_ids: Vec<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Adds Workshop IDs to a wait set (created if its start command has not registered yet).
 #[specta::specta]
 pub async fn steam_download_wait_add(
@@ -641,6 +665,7 @@ pub async fn steam_download_wait_add(
     })
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(crate) fn commands() -> Vec<Command> {
     collect_commands![
         steam_worker_run,

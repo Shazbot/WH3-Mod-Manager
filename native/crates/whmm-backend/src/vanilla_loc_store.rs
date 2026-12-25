@@ -19,9 +19,11 @@ use whmm_core::vanilla_loc_cache::{build_vanilla_loc_cache, LocBuildError, LocPa
 use whmm_core::{js::{self, js_trim}, sha1::sha1_hex, sha256::sha256_hex};
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::file_identity::{canonical_file_identity, canonical_path, node_resolve};
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::vanilla_cache::{
     file_stamp, registry_key, wdbc_generation_current, wdbc_register_generation, wdbc_state, CacheRegistry, Entry,
@@ -619,6 +621,7 @@ pub async fn vanilla_loc_cache_ensure(
     backend.spawn_heavy(move || ensure_loc_cache(&args, &state.shared.caches, &|| ctx.is_cancelled())).await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![vanilla_loc_cache_ensure]
 }

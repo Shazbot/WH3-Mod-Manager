@@ -4,6 +4,7 @@
 //! CPU work on the rayon pool. `esf_map` (S3e part 2) is the app's command: the selection is planned on every call
 //! (cheap), the undecorated payload and its images are cached by the plan's inputs (memory, then disk), and the
 //! decoration over the buildings model runs per call. `esf_map_build` is the raw load without cache or decoration.
+#[cfg(any(test, feature = "test-harness"))]
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -15,19 +16,21 @@ use whmm_features::buildings::view::IconUrls;
 use whmm_features::esf_map::cache::{
     cache_key, cleanup_images, read_entry, store_image, touch_images, write_entry, MapEntry,
 };
+#[cfg(any(test, feature = "test-harness"))]
 use whmm_features::esf_map::data::base64;
 use whmm_features::esf_map::decorate::{decorate_payload, DecorInput};
-use whmm_features::esf_map::loader::{
-    build_planned_esf_map, load_esf_map_data, load_startpos_region_slot_templates, plan_esf_map, LoadArgs, MapPng, SlotArgs,
-    SlotSource, DEFAULT_ESF_CAMPAIGN,
-};
+use whmm_features::esf_map::loader::{build_planned_esf_map, plan_esf_map, LoadArgs, MapPng, DEFAULT_ESF_CAMPAIGN};
+#[cfg(any(test, feature = "test-harness"))]
+use whmm_features::esf_map::loader::{load_esf_map_data, load_startpos_region_slot_templates, SlotArgs, SlotSource};
 use whmm_features::skills::JsObject;
 
 use crate::buildings::{base_data, model_for};
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::vanilla_pack_cache::{resolve_index, VanillaPackIndexArg};
 
@@ -61,6 +64,7 @@ pub struct EsfMapBuildArgs {
     pub campaign: Option<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// A PNG the map shows.
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -70,6 +74,7 @@ pub struct EsfMapPngImage {
     pub png_base64: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// A file the answer depended on.
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -93,6 +98,7 @@ pub struct EsfMapTiming {
     pub ms: f64,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct EsfMapBuildResult {
@@ -114,6 +120,7 @@ pub struct EsfMapBuildResult {
     pub timings: Vec<EsfMapTiming>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 fn png_image(png: Option<MapPng>) -> Option<EsfMapPngImage> {
     png.map(|p| EsfMapPngImage { width: p.width as u32, height: p.height as u32, png_base64: base64(&p.png) })
 }
@@ -122,6 +129,7 @@ fn game_of(id: &str) -> Result<PackGame, CommandError> {
     PackGame::from_id(id).ok_or_else(|| CommandError::invalid_args(format!("Unknown game {id}")))
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Builds the map payload and images (the TypeScript `loadEsfMapData`). Errors carry the TypeScript messages.
 #[specta::specta]
 pub async fn esf_map_build(ctx: CommandContext, args: EsfMapBuildArgs) -> Result<EsfMapBuildResult, CommandError> {
@@ -163,6 +171,7 @@ pub async fn esf_map_build(ctx: CommandContext, args: EsfMapBuildArgs) -> Result
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct EsfMapSlotTemplatesArgs {
@@ -176,6 +185,7 @@ pub struct EsfMapSlotTemplatesArgs {
     pub cache_path: Option<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct EsfMapSlotTemplatesResult {
@@ -188,6 +198,7 @@ pub struct EsfMapSlotTemplatesResult {
     pub source: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `loadStartposRegionSlotTemplates`: the Buildings startpos rows, keyed on the effective startpos files.
 #[specta::specta]
 pub async fn esf_map_slot_templates(ctx: CommandContext, args: EsfMapSlotTemplatesArgs) -> Result<EsfMapSlotTemplatesResult, CommandError> {
@@ -389,6 +400,7 @@ pub async fn esf_map(ctx: CommandContext, args: EsfMapArgs) -> Result<EsfMapResu
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![esf_map, esf_map_build, esf_map_slot_templates]
 }

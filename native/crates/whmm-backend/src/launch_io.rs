@@ -17,11 +17,14 @@ use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(any(test, feature = "test-harness"))]
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::config_io::error_code;
 use crate::error::CommandError;
 use crate::game_paths::path_from_units;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 /// `MINIMUM_GAME_RSS_KB` in `src/utility/gameProcess.ts`.
@@ -43,6 +46,7 @@ fn io_error(error: &io::Error) -> CommandError {
 
 // ---- mod-list files -------------------------------------------------------------------------------------------
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct WriteModListArgs {
@@ -85,6 +89,7 @@ pub(crate) fn write_mod_list(game_path: &Path, units: &[u16], game: &str) -> Res
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Writes the mod-list file the launch tells the game to read. Rejects with the OS error code when even the fallback fails.
 #[specta::specta]
 pub async fn launch_write_mod_list(ctx: CommandContext, args: WriteModListArgs) -> Result<WriteModListResult, CommandError> {
@@ -375,6 +380,7 @@ pub(crate) fn terminate_game_process(process_name: &str, platform: &str) -> Resu
     run_tool(program, &args, DEFAULT_MAX_BUFFER).map(|_| ())
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum ProcessOutputKind {
@@ -386,6 +392,7 @@ pub enum ProcessOutputKind {
     TasklistRunning,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ParseProcessOutputArgs {
@@ -394,6 +401,7 @@ pub struct ParseProcessOutputArgs {
     pub process_name: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ParsedProcessOutput {
@@ -401,6 +409,7 @@ pub struct ParsedProcessOutput {
     pub running: bool,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// The pure parsers on given output, without running anything. Exists for the parity test against the Node parsers.
 #[specta::specta]
 pub async fn launch_parse_process_output(
@@ -509,6 +518,7 @@ pub(crate) fn start_process(command: &str, args: &[String], cwd: &Path, early_ex
     StartProcessResult::Started
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![
         launch_write_mod_list,

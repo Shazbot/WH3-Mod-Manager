@@ -49,9 +49,12 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_
 [features]
 # T10e only: the updater reads the release URL from an environment variable and allows http on 127.0.0.1. Never in a release.
 update-test-endpoint = []
-# Test-only: hooks for the tests of other crates and of `tests/`. Enabled through dev-dependencies, never by a build.
+# Test-only: the command registry with its by-name calls, and hooks for the tests of other crates and of `tests/`.
+# Enabled through dev-dependencies, never by a build.
 test-harness = []
 
 [dev-dependencies]
+# The integration tests of `tests/` call commands by name.
+whmm-backend = { path = ".", features = ["test-harness"] }
 whmm-features = { path = "../whmm-features", features = ["test-support"] }
 tokio = { version = "1", default-features = false, features = ["rt", "sync", "time", "macros", "rt-multi-thread", "net", "io-util"] }

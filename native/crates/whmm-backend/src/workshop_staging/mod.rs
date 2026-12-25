@@ -12,6 +12,7 @@ pub mod fs;
 pub use fs::*;
 pub(crate) use stage::workshop_staging_stage;
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<crate::registry::Command> {
     let mut commands = fs::commands();
     commands.extend(stage::commands());

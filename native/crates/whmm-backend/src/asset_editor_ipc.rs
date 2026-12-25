@@ -24,8 +24,10 @@ use specta_typescript::Unknown;
 use whmm_core::js::js_trim;
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::visuals_session::commands::{visuals_resolve, VisualsResolveArgs, VisualsResolveResult};
 
@@ -312,6 +314,7 @@ pub async fn asset_editor_open(ctx: CommandContext, args: AssetEditorOpenArgs) -
     .await)
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![asset_editor_open]
 }

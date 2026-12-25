@@ -5622,6 +5622,7 @@ dependencies = [
  "specta-serde",
  "specta-typescript",
  "tokio",
+ "whmm-backend",
  "whmm-compat",
  "whmm-core",
  "whmm-esf",

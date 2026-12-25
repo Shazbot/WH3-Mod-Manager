@@ -13,19 +13,27 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+#[cfg(any(test, feature = "test-harness"))]
 use serde::{Deserialize, Serialize};
 use whmm_core::collation;
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES};
 use whmm_core::pack_write::{write_pack_append_fast, write_pack_sorted, PackType, PackWriteEntry, RewriteOptions};
 use whmm_flows::js_coerce::js_trim;
 
+#[cfg(any(test, feature = "test-harness"))]
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::game_paths::path_from_units;
 use crate::node_fs_error::node_fs_error_message;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
-use crate::rpfm_tsv::{convert_rpfm_tsv, shared_schema, TsvSchema};
+use crate::rpfm_tsv::{convert_rpfm_tsv, TsvSchema};
+#[cfg(any(test, feature = "test-harness"))]
+use crate::rpfm_tsv::shared_schema;
 
 const BACKUPS_FOLDER: &str = "whmm_backups";
 
@@ -205,6 +213,7 @@ pub fn create_modding_folder_packs(
 // ---------------------------------------------------------------------------------------------------------------
 // Command
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ModdingEnabledMod {
@@ -212,6 +221,7 @@ pub struct ModdingEnabledMod {
     pub path_units: Vec<u16>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ModdingFolderPacksArgs {
@@ -226,6 +236,7 @@ pub struct ModdingFolderPacksArgs {
     pub schema_path: Option<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ModdingFolderPackView {
@@ -238,12 +249,14 @@ pub struct ModdingFolderPackView {
     pub source_mod_index: Option<u32>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct ModdingFolderPacksResult {
     pub packs: Vec<ModdingFolderPackView>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `createModdingFolderPacks`: failures are `MODDING_PACKS` errors carrying the TypeScript message.
 #[specta::specta]
 pub async fn modding_folder_packs_create(
@@ -283,6 +296,7 @@ pub async fn modding_folder_packs_create(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![modding_folder_packs_create]
 }

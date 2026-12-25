@@ -75,9 +75,11 @@ mod sanitize;
 mod tests;
 mod win32;
 
+#[cfg(any(test, feature = "test-harness"))]
+pub(crate) use commands::commands;
 pub(crate) use commands::{
     asset_host_decision_respond, asset_host_manager_app_exit, asset_host_manager_stop, asset_host_painter_open,
-    asset_host_painter_save_path_respond, asset_host_preview_release, asset_host_preview_timing_report, commands,
+    asset_host_painter_save_path_respond, asset_host_preview_release, asset_host_preview_timing_report,
     AssetHostManagerResult, AssetHostOrdinalArgs,
 };
 pub(crate) use exports::{

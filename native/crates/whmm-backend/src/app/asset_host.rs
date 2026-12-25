@@ -35,8 +35,10 @@ use crate::asset_host_manager::{
 };
 use crate::registry::{args_from_json, json_text};
 use crate::visuals_session::unit_painter_faction_mask_bindings;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::vanilla_pack_files_store::{vanilla_pack_files_cache_ensure, VanillaPackFilesCacheEnsureArgs};
+#[cfg(any(test, feature = "test-harness"))]
 use crate::{collect_buffer_commands, collect_commands};
 
 const HOST_EXECUTABLE_NAME: &str = "WH3AssetHost.exe";
@@ -623,6 +625,7 @@ pub async fn asset_host_painter_export(
     Ok((ctx.backend().app().asset_host_painter_export(args, buffers).await?, Vec::new()))
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(crate) fn commands() -> Vec<Command> {
     let mut commands = collect_commands![
         asset_host_manager_start,

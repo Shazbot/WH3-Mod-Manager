@@ -50,6 +50,7 @@ pub(crate) use uv_helpers::{
     UnitViewerBinClipsArgs, UnitViewerHelperSessionOpenArgs, UnitViewerSkeletonAnimArgs, UnitViewerVmdCatalogArgs, UvHelperSessions,
 };
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Every command of the Visuals session (S17-1b), extract, hover and the Unit Viewer helpers (S17-1c).
 pub(crate) fn commands() -> Vec<crate::Command> {
     let mut all = commands::commands();

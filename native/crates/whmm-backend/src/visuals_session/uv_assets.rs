@@ -34,8 +34,10 @@ use super::lock;
 use super::uv_helpers::{asset_candidates, session_of, UvHelperSession};
 use crate::backend::{Backend, CommandContext};
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::vanilla_cache::CacheRegistry;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::{collect_buffer_commands, collect_commands};
 
 /// `UNIT_VIEWER_ASSET_CACHE_MAX_BYTES`.
@@ -346,6 +348,7 @@ fn is_dds(resolved_path: &str) -> bool {
 // ---------------------------------------------------------------------------------------------------------------
 // unit_viewer_asset
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UnitViewerAssetArgs {
@@ -354,6 +357,7 @@ pub struct UnitViewerAssetArgs {
     pub path: String,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UnitViewerAssetResult {
@@ -393,6 +397,7 @@ pub(crate) async fn unit_viewer_asset_inner(
         .await?
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `resolveUnitViewerAsset`. A buffer command: call it through `commandWithBuffers`; the bytes are `buffers[0]` (a
 /// DDS as PNG, anything else raw). A DDS that cannot be encoded (a zero-length one included) is an error: the adapter
 /// answers 500.
@@ -455,10 +460,12 @@ pub async fn unit_viewer_assets_resolve(
         .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(super) fn buffer_commands() -> Vec<Command> {
     collect_buffer_commands![unit_viewer_asset]
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(super) fn commands() -> Vec<Command> {
     collect_commands![unit_viewer_assets_resolve]
 }

@@ -13,8 +13,10 @@ use whmm_flows::request::{execute_request, ExecuteGraphRequest, FlowsError, RunR
 use whmm_flows::{EngineNodes, COVERED_NODE_TYPES};
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::vanilla_pack_cache::VanillaPackIndexArg;
 
@@ -214,10 +216,12 @@ pub async fn flows_execute_graph(ctx: CommandContext, args: FlowsExecuteGraphArg
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Default, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FlowsCoveredNodeTypesArgs {}
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FlowsCoveredNodeTypes {
@@ -229,12 +233,14 @@ fn unsupported_node_types(types: &[String]) -> CommandError {
     CommandError::new(UNSUPPORTED_NODE_TYPES, format!("The Rust flow engine does not run these node types: {}", types.join(", ")))
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// The node types `flows_execute_graph` runs.
 #[specta::specta]
 pub async fn flows_covered_node_types(_ctx: CommandContext, _args: FlowsCoveredNodeTypesArgs) -> Result<FlowsCoveredNodeTypes, CommandError> {
     Ok(FlowsCoveredNodeTypes { node_types: COVERED_NODE_TYPES.iter().map(|name| (*name).to_string()).collect() })
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FlowsOnnxProbeArgs {
@@ -247,6 +253,7 @@ pub struct FlowsOnnxProbeArgs {
     pub intra_op_num_threads: Option<f64>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct FlowsOnnxProbeResult {
@@ -255,6 +262,7 @@ pub struct FlowsOnnxProbeResult {
     pub output_shape: Vec<f64>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Runs a tiny model on the ONNX Runtime the adapter points at (S7-5): the coexistence and packaging probe of the ONNX node.
 #[specta::specta]
 pub async fn flows_onnx_probe(_ctx: CommandContext, args: FlowsOnnxProbeArgs) -> Result<FlowsOnnxProbeResult, CommandError> {
@@ -407,6 +415,7 @@ impl crate::events::BackendEvent for FlowsLaunchProgress {
     const NAME: &'static str = "flows_launch_progress";
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Runs the flow section of a launch, with the version 17 cache when supplied.
 #[specta::specta]
 pub async fn flows_run_launch(ctx: CommandContext, args: FlowsRunLaunchArgs) -> Result<FlowsRunLaunchResult, CommandError> {
@@ -505,28 +514,9 @@ pub(crate) async fn run_launch_flows(
     }
 }
 
-#[derive(Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct FlowsInvalidateLaunchCacheArgs {
-    pub user_data_path: String,
-    pub game: String,
-}
-
-/// Drops one game's cached flow outputs from the stored cache index.
-#[specta::specta]
-pub async fn flows_invalidate_launch_cache(ctx: CommandContext, args: FlowsInvalidateLaunchCacheArgs) -> Result<bool, CommandError> {
-    let path = std::path::PathBuf::from(args.user_data_path);
-    if !path.is_absolute() {
-        return Err(CommandError::invalid_args("Expected an absolute user data directory"));
-    }
-    ctx.backend()
-        .spawn_cpu(move || whmm_flows::launch::invalidate_launch_cache(&path, &args.game))
-        .await?
-        .map_err(|message| CommandError::new("FLOW_CACHE_INVALIDATION", message))
-}
-
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
-    collect_commands![flows_execute_graph, flows_covered_node_types, flows_onnx_probe, flows_inspect_onnx_pack, flows_run_launch, flows_invalidate_launch_cache]
+    collect_commands![flows_execute_graph, flows_covered_node_types, flows_onnx_probe, flows_inspect_onnx_pack, flows_run_launch]
 }
 
 #[cfg(test)]
@@ -546,7 +536,7 @@ mod tests {
     #[test]
     fn commands_are_registered() {
         let names: Vec<&str> = commands().iter().map(|command| command.name).collect();
-        assert_eq!(names, ["flows_execute_graph", "flows_covered_node_types", "flows_onnx_probe", "flows_inspect_onnx_pack", "flows_run_launch", "flows_invalidate_launch_cache"]);
+        assert_eq!(names, ["flows_execute_graph", "flows_covered_node_types", "flows_onnx_probe", "flows_inspect_onnx_pack", "flows_run_launch"]);
     }
 
     #[tokio::test]

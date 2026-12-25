@@ -9,26 +9,35 @@
 //!
 //! Main-only: the executable must be an absolute `WH3AssetHost.exe` and the first argument a one-shot verb.
 use std::future::Future;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(any(test, feature = "test-harness"))]
+use std::path::PathBuf;
 use std::process::Stdio;
 
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, BufReader};
 use tokio::process::Command as ProcessCommand;
 
+#[cfg(any(test, feature = "test-harness"))]
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::events::BackendEvent;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::game_paths::path_from_units;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::steam_worker::{exit_of, spawn_error};
 
+#[cfg(any(test, feature = "test-harness"))]
 const HOST_FILE_NAME: &str = "WH3AssetHost.exe";
 const VERBS: [&str; 3] = ["optimize", "check", "--version"];
 /// `MAX_STDERR_CHARS` of `hostRunner.ts`.
 const MAX_STDERR_CHARS: usize = 16 * 1024;
 
+#[cfg(any(test, feature = "test-harness"))]
 /// The host started; `pid` is absent only if the platform cannot report it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -36,10 +45,12 @@ pub struct AssetHostStarted {
     pub request_id: String,
     pub pid: Option<u32>,
 }
+#[cfg(any(test, feature = "test-harness"))]
 impl BackendEvent for AssetHostStarted {
     const NAME: &'static str = "asset_host_started";
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// One stdout line that starts with `{` (after trimming), without its line ending; TypeScript parses it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -47,6 +58,7 @@ pub struct AssetHostLine {
     pub request_id: String,
     pub line_json: String,
 }
+#[cfg(any(test, feature = "test-harness"))]
 impl BackendEvent for AssetHostLine {
     const NAME: &'static str = "asset_host_line";
 }
@@ -70,6 +82,7 @@ pub(crate) enum HostEvent {
     Line(String),
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// The absolute path of `WH3AssetHost.exe`; nothing else can be run through this main-only command.
 pub(crate) fn host_path(units: &[u16]) -> Result<PathBuf, CommandError> {
     let path = path_from_units(units)
@@ -282,6 +295,7 @@ pub(crate) async fn run_host(
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct AssetHostRunArgs {
@@ -291,6 +305,7 @@ pub struct AssetHostRunArgs {
     pub low_priority: bool,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// Runs one WH3AssetHost invocation until it exits; needs a request id (events and cancellation are scoped to it).
 #[specta::specta]
 pub async fn asset_host_run(
@@ -325,6 +340,7 @@ pub async fn asset_host_run(
     .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(crate) fn commands() -> Vec<Command> {
     collect_commands![asset_host_run]
 }

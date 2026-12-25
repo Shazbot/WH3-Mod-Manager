@@ -6,7 +6,9 @@ use super::js::JsValue;
 use super::painter::{AssetHostPainterOpenArgs, AssetHostPainterSavePathRespondArgs, PainterOpenResult};
 use crate::backend::CommandContext;
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::{collect_buffer_commands, collect_commands};
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -176,6 +178,7 @@ pub async fn asset_host_painter_save_path_respond(
         .respond_painter_save_path(args))
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(crate) fn commands() -> Vec<Command> {
     let mut commands = collect_commands![
         asset_host_manager_stop,

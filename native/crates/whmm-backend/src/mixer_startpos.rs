@@ -31,11 +31,13 @@ use whmm_esf::edit::startpos::{remove_factions_from_startpos_with, StartposOptio
 use whmm_features::input::{read_tables, SortedPack, TableSpec};
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::compat::load_schema;
 use crate::error::CommandError;
 use crate::esf_common::{cancel_check, esf_error};
 use crate::events::BackendEvent;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 
 /// `MIXER_STARTPOS_CACHE_VERSION` and `ESF_EDITOR_REVISION`: the first two numbers of the cache key.
@@ -543,6 +545,7 @@ fn built_result(plan: &BuildPlan, built: &Built, logs: Vec<String>) -> MixerStar
 /// Receives the build's progress in place of the `mixer_startpos_progress` event (the launch shows it as a toast).
 pub(crate) type ProgressObserver = Arc<dyn Fn(&MixerStartposProgress) + Send + Sync>;
 
+#[cfg(any(test, feature = "test-harness"))]
 async fn trim(
     ctx: CommandContext,
     args: MixerStartposTrimArgs,
@@ -636,6 +639,7 @@ pub(crate) async fn trim_observed(
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// The Mixer startpos trim: see the module text.
 #[specta::specta]
 pub async fn mixer_startpos_trim(
@@ -645,6 +649,7 @@ pub async fn mixer_startpos_trim(
     trim(ctx, args).await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(crate) fn commands() -> Vec<Command> {
     collect_commands![mixer_startpos_trim]
 }

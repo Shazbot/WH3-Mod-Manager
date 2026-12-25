@@ -7,9 +7,11 @@ use std::sync::Mutex;
 
 use crate::asset_host_run::{AssetHostExit, HostEvent, host_command, run_host};
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::events::BackendEvent;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use serde::{Deserialize, Serialize};
 use whmm_core::js::civil_from_days;
@@ -2323,6 +2325,7 @@ pub async fn workshop_optimizer_game_identity(
     Ok(super::inspect::compute_game_identity(&paths))
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(crate) fn commands() -> Vec<Command> {
     collect_commands![
         workshop_optimizer_open,

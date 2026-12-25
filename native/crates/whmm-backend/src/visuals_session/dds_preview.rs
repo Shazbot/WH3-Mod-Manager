@@ -14,6 +14,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
+#[cfg(any(test, feature = "test-harness"))]
 use serde::{Deserialize, Serialize};
 use tokio::sync::OnceCell;
 use whmm_core::js::lower;
@@ -21,10 +22,15 @@ use whmm_features::esf_map::dds::dds_hover_png;
 use whmm_features::visuals::normalize_pack_file_path;
 
 use super::{lock, VisualsSession};
+#[cfg(any(test, feature = "test-harness"))]
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::error::CommandError;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
-use crate::{collect_buffer_commands, Backend};
+#[cfg(any(test, feature = "test-harness"))]
+use crate::collect_buffer_commands;
+use crate::Backend;
 
 /// Previews kept (`VISUALS_DDS_PREVIEW_CACHE_LIMIT`).
 pub(crate) const CAPACITY: usize = 48;
@@ -141,6 +147,7 @@ fn build(session: &Arc<VisualsSession>, path: &str, preferred: Option<&str>) -> 
     }
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VisualsDdsPreviewArgs {
@@ -152,6 +159,7 @@ pub struct VisualsDdsPreviewArgs {
     pub preferred_pack_path: Option<String>,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct VisualsDdsPreviewResult {
@@ -159,6 +167,7 @@ pub struct VisualsDdsPreviewResult {
     pub found: bool,
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 /// `getVisualsDdsPreview`. A buffer command: call it through `commandWithBuffers`; the PNG is `buffers[0]`.
 pub async fn visuals_dds_preview(
     ctx: CommandContext,
@@ -177,6 +186,7 @@ pub async fn visuals_dds_preview(
     })
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub(super) fn commands() -> Vec<Command> {
     collect_buffer_commands![visuals_dds_preview]
 }

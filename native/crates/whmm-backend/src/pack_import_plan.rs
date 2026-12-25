@@ -18,9 +18,11 @@ use whmm_core::pack_write::normalize_pack_file_path_key;
 use whmm_flows::js_coerce::js_trim;
 
 use crate::backend::CommandContext;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::collect_commands;
 use crate::error::CommandError;
 use crate::node_fs_error::node_fs_error_message;
+#[cfg(any(test, feature = "test-harness"))]
 use crate::registry::Command;
 use crate::rpfm_tsv::get_rpfm_tsv_metadata;
 
@@ -292,6 +294,7 @@ pub async fn pack_import_plan(ctx: CommandContext, args: PackImportPlanArgs) -> 
         .await
 }
 
+#[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
     collect_commands![pack_import_plan]
 }
