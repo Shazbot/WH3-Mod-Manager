@@ -18,7 +18,7 @@ use serde_json::{json, Map, Value};
 use whmm_core::json::Json;
 
 use super::super::AppApi;
-use super::{Captured, Launch, LaunchMod, StartGameResult, WORKSHOP_MOD_STAGING_FOLDER};
+use super::{Captured, Launch, LaunchMod, LaunchOptions, StartGameResult, WORKSHOP_MOD_STAGING_FOLDER};
 use crate::backend::{Backend, CancelToken, CommandContext, EventTap};
 use crate::error::CommandError;
 use crate::registry::args_from_json;
@@ -511,15 +511,6 @@ pub(super) fn progress_event(
 // ---------------------------------------------------------------------------------------------------------------
 // The run: begin, cancel, skip, finish
 
-/// The staging mode the request asks for: `copy`, `symlink`, or `disabled`.
-pub(super) fn requested_mode(options: &Json) -> &'static str {
-    match options.get("workshopModStagingMode").and_then(Json::as_str) {
-        Some("copy") => "copy",
-        Some("symlink") => "symlink",
-        _ => "disabled",
-    }
-}
-
 /// The run id of a launch that stages: the renderer's when it is usable, else a new one.
 pub(super) fn run_id_for(requested: Option<&str>) -> String {
     match requested {
@@ -566,20 +557,20 @@ pub(super) fn send_already_running(state: &super::AppState, run_id: &str) -> Val
 /// active).
 pub(super) fn begin_run(
     launch: &mut Launch<'_>,
-    options: &Json,
+    options: &LaunchOptions,
     run_id: Option<&str>,
     sender: Option<&str>,
     external_run_active: bool,
 ) -> Result<(), StartGameResult> {
-    if requested_mode(options) == "disabled" {
+    if options.staging_mode == "disabled" {
         return Ok(());
     }
     let run_id = run_id_for(run_id);
     // A launch that optimizes takes over a foreground optimizer run: its open command preempts the pass, so the run is
     // only marked here (cancelling it would cancel the scheduler's job, which the launch joins).
-    let takes_over = requested_mode(options) == "copy"
+    let takes_over = options.staging_mode == "copy"
         && launch.state.current_game() == "wh3"
-        && matches!(options.get("optimizeWorkshopModsOnStart"), Some(Json::Bool(true)));
+        && options.optimize_on_start;
     if external_run_active || launch.state.launch.staging.refuses_launch(takes_over) {
         send_already_running(launch.state, &run_id);
         return Err(StartGameResult::failed(ALREADY_STAGING_MESSAGE));
@@ -1043,7 +1034,7 @@ const DEFAULT_OPTION_FLAGS: [(&str, bool); 15] = [
 ];
 
 /// `normalizeWorkshopOptimizerOptions`: unknown keys and invalid values fall back to the defaults.
-fn normalize_optimizer_options(value: Option<&Json>) -> Value {
+pub(super) fn normalize_optimizer_options(value: Option<&Json>) -> Value {
     let get = |key: &str| value.and_then(|options| options.get(key));
     let mut result = Map::new();
     let mut flag = |key: &str, default: bool| {
@@ -1088,32 +1079,19 @@ fn string_pairs(value: Option<&Json>) -> Value {
     value.map_or(Value::Null, as_serde)
 }
 
-/// `getModSourceKind`.
-fn source_kind(value: &Json) -> String {
-    match value.get("sourceKind") {
-        Some(kind) if kind.is_truthy() => kind.to_js_string(),
-        _ => if value.get("isInData").is_some_and(Json::is_truthy) {
-            "data"
-        } else {
-            "workshop"
-        }
-        .to_owned(),
-    }
-}
-
 /// A `SelectionMod` of the optimizer commands.
-fn selection_mod(value: &Json) -> Value {
+pub(super) fn selection_mod(m: &LaunchMod) -> Value {
     json!({
-        "name": text_of(value, "name"),
-        "path": text_of(value, "path"),
-        "modDirectory": text_of(value, "modDirectory"),
-        "sourceKind": source_kind(value),
-        "isInModding": value.get("isInModding").is_some_and(Json::is_truthy),
-        "isInData": value.get("isInData").is_some_and(Json::is_truthy),
-        "humanName": value.get("humanName").filter(|name| name.is_truthy()).map_or(Value::Null, as_serde),
-        "workshopId": value.get("workshopId").filter(|id| id.is_truthy()).map_or(Value::Null, as_serde),
-        "reqModIdToName": string_pairs(value.get("reqModIdToName").filter(|v| !matches!(v, Json::Null))),
-        "dependencyPacks": string_pairs(value.get("dependencyPacks").filter(|v| !matches!(v, Json::Null))),
+        "name": m.name,
+        "path": m.path,
+        "modDirectory": m.mod_directory,
+        "sourceKind": m.source_kind,
+        "isInModding": m.is_in_modding,
+        "isInData": m.is_in_data,
+        "humanName": m.truthy_value("humanName").map_or(Value::Null, as_serde),
+        "workshopId": m.truthy_value("workshopId").map_or(Value::Null, as_serde),
+        "reqModIdToName": string_pairs(m.non_null("reqModIdToName")),
+        "dependencyPacks": string_pairs(m.non_null("dependencyPacks")),
     })
 }
 
@@ -1271,26 +1249,17 @@ struct Optimizer {
 pub(super) async fn stage_mods(
     launch: &mut Launch<'_>,
     captured: &Captured,
-    options: &Json,
-    sorted: &[Json],
+    options: &LaunchOptions,
+    sorted: &[LaunchMod],
 ) -> Result<(), StartGameResult> {
     // The run is recorded, so no cleanup starts any more; one that is under way finishes first.
     if launch.staging.run.is_some() {
         drop(launch.state.launch.staging.cleanup_lock.lock().await);
     }
-    let mode = requested_mode(options);
+    let mode = options.staging_mode;
     let game = captured.game.as_str();
-    let optimize = game == "wh3"
-        && mode == "copy"
-        && options
-            .get("optimizeWorkshopModsOnStart")
-            .is_some_and(|value| matches!(value, Json::Bool(true)));
-    let compress = game == "wh3"
-        && mode == "copy"
-        && (options
-            .get("compressWorkshopModsOnStart")
-            .is_some_and(|value| matches!(value, Json::Bool(true)))
-            || optimize);
+    let optimize = game == "wh3" && mode == "copy" && options.optimize_on_start;
+    let compress = game == "wh3" && mode == "copy" && (options.compress_on_start || optimize);
     let backend = launch.backend;
     let state = launch.state.clone();
     if optimize {
@@ -1390,10 +1359,8 @@ pub(super) async fn stage_mods(
     };
     let to_stage: Vec<Value> = sorted
         .iter()
-        .filter(|item| {
-            LaunchMod::from_json(item).is_workshop || staged_custom_paths.contains(&text_of(item, "path"))
-        })
-        .map(|item| json!({ "name": text_of(item, "name"), "path": text_of(item, "path"), "isEnabled": true }))
+        .filter(|item| item.is_workshop || staged_custom_paths.contains(&item.path))
+        .map(|item| json!({ "name": item.name, "path": item.path, "isEnabled": true }))
         .collect();
     let exe_dir = state.facts().map(|facts| facts.exe_dir).unwrap_or_default();
     let is_packaged = launch.state.facts().is_some_and(|facts| facts.is_packaged);
@@ -1414,19 +1381,14 @@ pub(super) async fn stage_mods(
                 .is_some_and(Json::is_truthy),
         )
     });
-    let include_rigid = match options.get("isRigidModelV2CompressionEnabled") {
-        Some(Json::Null) | None => rigid_default,
-        Some(value) => value.is_truthy(),
-    };
+    let include_rigid = options.rigid_compression.unwrap_or(rigid_default);
     let handle = optimizer
         .as_ref()
         .filter(|opt| opt.opened)
         .map(|opt| opt.handle_id.clone());
     let skip_request_id = handle.as_ref().map(|_| new_id());
     let run = launch.staging.run.clone();
-    let cleanup_after_exit = options
-        .get("cleanUpWorkshopModStagingAfterGameExit")
-        .is_some_and(Json::is_truthy);
+    let cleanup_after_exit = options.clean_up_staging_after_exit;
     let args = json!({
         "gameFolder": captured.game_path,
         "dataFolder": captured.data_folder,
@@ -1525,10 +1487,7 @@ pub(super) async fn stage_mods(
         )
         .await;
         report_summary(launch, &outcomes);
-    } else if options
-        .get("optimizeWorkshopModsOnStart")
-        .is_some_and(|value| matches!(value, Json::Bool(true)))
-    {
+    } else if options.optimize_on_start {
         let reason = if game != "wh3" {
             "only available for Warhammer III".to_owned()
         } else if mode != "copy" {
@@ -1686,8 +1645,8 @@ async fn remove_legacy_cache_once(launch: &Launch<'_>) {
 async fn open_optimizer(
     launch: &Launch<'_>,
     captured: &Captured,
-    options: &Json,
-    sorted: &[Json],
+    options: &LaunchOptions,
+    sorted: &[LaunchMod],
     host: Option<&Path>,
 ) -> Option<Optimizer> {
     let host = host?;
@@ -1703,20 +1662,17 @@ async fn open_optimizer(
         }),
         state.feature.cache_generation(),
     );
-    let compress_rigid = match options.get("isRigidModelV2CompressionEnabled") {
-        Some(value) if !matches!(value, Json::Null) => value.is_truthy(),
-        _ => rigid_default,
-    };
+    let compress_rigid = options.rigid_compression.unwrap_or(rigid_default);
     let handle_id = new_id();
     let load_order: Vec<Value> = sorted
         .iter()
         .map(|item| {
             json!({
-                "name": text_of(item, "name"),
-                "pathUnits": units(&text_of(item, "path")),
-                "workshopId": item.get("workshopId").filter(|id| id.is_truthy()).map_or(Value::Null, as_serde),
-                "reqModIdToName": string_pairs(item.get("reqModIdToName").filter(|v| !matches!(v, Json::Null))),
-                "dependencyPacks": string_pairs(item.get("dependencyPacks").filter(|v| !matches!(v, Json::Null))),
+                "name": item.name,
+                "pathUnits": units(&item.path),
+                "workshopId": item.truthy_value("workshopId").map_or(Value::Null, as_serde),
+                "reqModIdToName": string_pairs(item.non_null("reqModIdToName")),
+                "dependencyPacks": string_pairs(item.non_null("dependencyPacks")),
             })
         })
         .collect();
@@ -1731,7 +1687,7 @@ async fn open_optimizer(
         "game": captured.game,
         "vanillaPackNames": existing_vanilla_pack_names(state, &captured.data_folder),
         "wvfcGeneration": generation,
-        "options": normalize_optimizer_options(options.get("workshopOptimizerOptions")),
+        "options": normalize_optimizer_options(options.optimizer.as_ref()),
         "compressRigidModels": compress_rigid,
         "lowPriority": false,
         "parentPid": std::process::id(),
@@ -1902,7 +1858,7 @@ async fn run_stage_command(
 async fn launch_report(
     launch: &Launch<'_>,
     captured: &Captured,
-    sorted: &[Json],
+    sorted: &[LaunchMod],
     optimizer: Option<&Optimizer>,
     selection: Option<&Value>,
     outcomes: &[Value],
@@ -1914,7 +1870,7 @@ async fn launch_report(
     let records: Vec<Value> = sorted
         .iter()
         .filter_map(|item| {
-            let key = comparable_record_path(&text_of(item, "path"));
+            let key = comparable_record_path(&item.path);
             optimizer?
                 .records
                 .iter()

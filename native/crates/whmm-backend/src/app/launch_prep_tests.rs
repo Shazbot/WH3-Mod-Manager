@@ -234,16 +234,15 @@ fn unsupported_options_are_switched_off_per_game_like_the_table_in_supported_gam
         seen += 1;
     }
     assert!(seen >= 9, "parsed {seen} games");
-    let mut options = json!({ "isMakeUnitsGeneralsEnabled": true, "isScriptLoggingEnabled": true, "isClosedOnPlay": true });
-    let mut options_json = Json::parse(&options.to_string()).unwrap();
-    prep::strip_unsupported_options(&mut options_json, "attila");
-    options = serde_json::from_str(&options_json.to_json_string()).unwrap();
-    assert_eq!(options["isMakeUnitsGeneralsEnabled"], false);
-    assert_eq!(options["isScriptLoggingEnabled"], true);
-    assert_eq!(
-        options["isClosedOnPlay"], true,
-        "only the supported options are touched"
-    );
+    let options = json!({ "isMakeUnitsGeneralsEnabled": true, "isScriptLoggingEnabled": true, "isClosedOnPlay": true });
+    let mut options = LaunchOptions::from_json(&Json::parse(&options.to_string()).unwrap());
+    options.strip_unsupported("attila");
+    assert!(!options.units_as_generals);
+    assert!(options.script_logging);
+    assert!(options.closed_on_play, "only the supported options are touched");
+    for (_, key) in games::SUPPORTED_GAME_OPTIONS {
+        assert!(options.supported_switch(key).is_some(), "{key}");
+    }
 }
 
 #[test]
@@ -257,7 +256,8 @@ fn a_replaced_modding_pack_takes_the_overwrites_and_flow_options_of_its_source()
     )
     .unwrap();
     for key in ["packDataOverwrites", "userFlowOptions"] {
-        prep::rekey_option_map(&mut options, key, "src", "gen");
+        let map = options.as_obj_mut().and_then(|object| object.get_mut(key));
+        prep::rekey_option_map(map, "src", "gen");
     }
     let options: Value = serde_json::from_str(&options.to_json_string()).unwrap();
     // The generated pack keeps what it had; a missing one gets the source's; the source is gone.

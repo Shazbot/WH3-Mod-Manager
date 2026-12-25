@@ -27,6 +27,7 @@ use super::AppApi;
 use crate::app_control::hub::{LaunchOutcome, LaunchSlot};
 use crate::backend::{Backend, CancelToken};
 use crate::error::CommandError;
+use types::{LaunchMod, LaunchOptions};
 use crate::launch_io::{
     self, ExtraModListLine, ModdingPackCopy, StageModdingPacksArgs, StageModdingPacksResult,
     StartProcessResult,
@@ -138,9 +139,8 @@ impl LaunchEnv {
 /// The renderer's arguments of `startGame`.
 pub struct StartGameRequest {
     /// The renderer's `Mod[]` (every mod; the enabled ones launch).
-    pub mods: Vec<Json>,
-    /// `StartGameOptions`.
-    pub options: Json,
+    mods: Vec<LaunchMod>,
+    options: LaunchOptions,
     /// A save to load (`game_startup_mode campaign_load <save> ;`).
     pub save_name: Option<String>,
     /// The staging run id the preload generated.
@@ -165,9 +165,11 @@ impl StartGameRequest {
         let mods = value
             .get("mods")
             .and_then(Json::as_arr)
-            .cloned()
-            .ok_or_else(|| CommandError::invalid_args("The launch request has no mods array"))?;
-        let options = value.get("options").cloned().unwrap_or(Json::Null);
+            .ok_or_else(|| CommandError::invalid_args("The launch request has no mods array"))?
+            .iter()
+            .map(LaunchMod::from_json)
+            .collect();
+        let options = LaunchOptions::from_json(value.get("options").unwrap_or(&Json::Null));
         let text_of = |key: &str| value.get(key).and_then(Json::as_str).map(str::to_owned);
         Ok(Self {
             mods,
@@ -183,10 +185,6 @@ impl StartGameRequest {
                 _ => None,
             },
         })
-    }
-
-    fn option(&self, key: &str) -> bool {
-        self.options.get(key).is_some_and(Json::is_truthy)
     }
 }
 
@@ -460,7 +458,7 @@ pub(crate) async fn start_game(
         let toast = serde_json::json!({ "type": "warning", "messages": [LAUNCH_IN_PROGRESS_MESSAGE], "startTime": super::log::now_ms() });
         state.send_to_main("addToast", &toast);
         // A launch that stages tells its progress card too (`alreadyRunning`), as the second staging run did.
-        if staging::requested_mode(&request.options) != "disabled" {
+        if request.options.staging_mode != "disabled" {
             let run_id = staging::run_id_for(request.run_id.as_deref());
             staging::send_already_running(state, &run_id);
         }
@@ -502,7 +500,7 @@ pub(crate) async fn start_game(
         crate::native_patch_handles::discard(&handle);
     }
     let started = result.started;
-    let close_on_play = started && request.option("isClosedOnPlay");
+    let close_on_play = started && request.options.closed_on_play;
     let token = launch.token.clone();
     let result = launch.finish(result);
     if close_on_play {
@@ -555,17 +553,16 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
     launch.env.at("captured");
     // The options the game does not support are switched off for this launch.
     let mut options = request.options.clone();
-    prep::strip_unsupported_options(&mut options, &captured.game);
+    options.strip_unsupported(&captured.game);
 
     // 3. The mods to load, in load order (the load order rules refine the name sort).
-    let sorted = state.sort_by_name_and_load_order(
-        request
-            .mods
-            .iter()
-            .filter(|m| m.get("isEnabled").is_some_and(Json::is_truthy))
-            .cloned()
-            .collect(),
-    );
+    let enabled_in_ui: Vec<LaunchMod> = request
+        .mods
+        .iter()
+        .filter(|m| m.is_enabled)
+        .cloned()
+        .collect();
+    let sorted = LaunchMod::sorted(&state, enabled_in_ui.clone());
     // Workshop staging, compression and the optimizer (the working-directory lines change with what was staged).
     if let Err(early) = staging::stage_mods(launch, &captured, &options, &sorted).await {
         return early;
@@ -577,12 +574,6 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
     };
     // Flows (they read `prepared.sorted_mods` and `prepared.pack_path_substitutes`), then the packs they replaced leave
     // the list.
-    let enabled_in_ui: Vec<Json> = request
-        .mods
-        .iter()
-        .filter(|m| m.get("isEnabled").is_some_and(Json::is_truthy))
-        .cloned()
-        .collect();
     let flows = match flow::run_flows(launch, &captured, &enabled_in_ui, &prepared, &options).await
     {
         Ok(flows) => flows,
@@ -592,12 +583,11 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
     let replaced_pack_paths: HashSet<String> = flows.replaced_pack_paths.iter().cloned().collect();
     let (loaded, held_back) = apply_flow_replacements(
         &prepared.mods_to_load,
-        |m| m.get("path").and_then(Json::as_str).unwrap_or_default(),
+        |m| m.path_str().unwrap_or_default(),
         &prepared.overwrite_entries,
         |entry| entry.source_path.as_str(),
         &replaced_pack_paths,
     );
-    let mods_to_load: Vec<LaunchMod> = loaded.iter().map(LaunchMod::from_json).collect();
     let mut extras: Vec<ExtraModListLine> = prepared.extras;
     for entry in &held_back {
         extras.push(ExtraModListLine::Mod {
@@ -644,11 +634,11 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
         real_data_pack_names: &launch.staging.real_data_pack_names,
         path_prefix: linux_bit,
         staged_directories: &launch.staging.staged_directories,
-        mods: &mods_to_load,
+        mods: &loaded,
     });
 
     // 5. Modding-folder packs are copied into the data folder; a newer copy there stops the launch.
-    if let Some(early) = stage_modding_packs(launch, &captured, &mods_to_load).await {
+    if let Some(early) = stage_modding_packs(launch, &captured, &loaded).await {
         return early;
     }
 
@@ -664,7 +654,7 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
             .iter()
             .map(|line| line.encode_utf16().collect())
             .collect();
-        let names: Vec<Vec<u16>> = mods_to_load
+        let names: Vec<Vec<u16>> = loaded
             .iter()
             .map(|m| m.name.encode_utf16().collect())
             .collect();
@@ -964,36 +954,6 @@ async fn start_candidates(
 // ---------------------------------------------------------------------------------------------------------------
 // Mods and the mod list
 
-struct LaunchMod {
-    name: String,
-    path: String,
-    mod_directory: String,
-    is_in_modding: bool,
-    is_workshop: bool,
-}
-
-impl LaunchMod {
-    fn from_json(value: &Json) -> Self {
-        let text = |key: &str| value.get(key).map(Json::to_js_string).unwrap_or_default();
-        let source_kind = match value.get("sourceKind") {
-            Some(kind) if kind.is_truthy() => kind.to_js_string(),
-            _ => if value.get("isInData").is_some_and(Json::is_truthy) {
-                "data"
-            } else {
-                "workshop"
-            }
-            .to_owned(),
-        };
-        Self {
-            name: text("name"),
-            path: text("path"),
-            mod_directory: text("modDirectory"),
-            is_in_modding: value.get("isInModding").is_some_and(Json::is_truthy),
-            is_workshop: source_kind == "workshop",
-        }
-    }
-}
-
 struct WorkingDirectoryInput<'a> {
     data_folder: &'a str,
     destination_path: &'a str,
@@ -1275,7 +1235,12 @@ mod native;
 mod prep;
 #[path = "launch_staging.rs"]
 mod staging;
+#[path = "launch_types.rs"]
+mod types;
 
 #[cfg(test)]
 #[path = "launch_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "launch_types_tests.rs"]
+mod types_tests;

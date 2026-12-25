@@ -26,7 +26,9 @@ use whmm_core::pack::{
 };
 use whmm_core::pack_write::compare_packed_file_names;
 
-use super::{Captured, Launch, LaunchEnv, LaunchPlatform, StartGameResult, STOPPED_MESSAGE};
+use super::{
+    Captured, Launch, LaunchEnv, LaunchMod, LaunchOptions, LaunchPlatform, StartGameResult, STOPPED_MESSAGE,
+};
 use crate::app::games;
 use crate::launch_io::ExtraModListLine;
 use crate::launch_packs::{
@@ -54,11 +56,6 @@ fn truthy(value: &Json, key: &str) -> bool {
     value.get(key).is_some_and(Json::is_truthy)
 }
 
-/// `startGameOptions[key]` as JavaScript truthiness.
-fn option(options: &Json, key: &str) -> bool {
-    truthy(options, key)
-}
-
 /// `Path#join` with a trailing separator, as `nodePath.join(gamePath, "/whmm_overwrites/")` gives.
 fn with_trailing_separator(path: &Path) -> String {
     let mut text = path.to_string_lossy().into_owned();
@@ -66,23 +63,6 @@ fn with_trailing_separator(path: &Path) -> String {
         text.push(std::path::MAIN_SEPARATOR);
     }
     text
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Options the game does not support
-
-/// The first lines of the TypeScript `try`: every supported option the current game lacks is switched off.
-pub(super) fn strip_unsupported_options(options: &mut Json, game: &str) {
-    let supported = games::supported_game_options(game);
-    let Some(object) = options.as_obj_mut() else {
-        return;
-    };
-    for (name, key) in games::SUPPORTED_GAME_OPTIONS {
-        if !supported.contains(name) {
-            log::info!("setting startGameOption {key} to false");
-            object.insert(*key, Json::Bool(false));
-        }
-    }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -169,25 +149,21 @@ fn generated_modding_mod(pack: &modding_packs::ModdingFolderPack, source: Option
 /// `replaceEnabledModsWithGeneratedPacks`.
 fn replace_enabled_mods_with_generated_packs(
     launch: &Launch<'_>,
-    enabled: Vec<Json>,
-    generated: Vec<Json>,
-) -> Vec<Json> {
-    let generated_names: HashSet<String> = generated.iter().map(|m| text(m, "name")).collect();
-    let mut merged: Vec<Json> = enabled
+    enabled: Vec<LaunchMod>,
+    generated: Vec<LaunchMod>,
+) -> Vec<LaunchMod> {
+    let generated_names: HashSet<String> = generated.iter().map(|m| m.name.clone()).collect();
+    let mut merged: Vec<LaunchMod> = enabled
         .into_iter()
-        .filter(|m| !generated_names.contains(&text(m, "name")))
+        .filter(|m| !generated_names.contains(&m.name))
         .collect();
     merged.extend(generated);
-    launch.state.sort_by_name_and_load_order(merged)
+    LaunchMod::sorted(launch.state, merged)
 }
 
 /// `packDataOverwrites[source]` / `userFlowOptions[source]` follow the pack a modding folder replaced.
-pub(super) fn rekey_option_map(options: &mut Json, map_key: &str, source: &str, generated: &str) {
-    let Some(map) = options
-        .as_obj_mut()
-        .and_then(|object| object.get_mut(map_key))
-        .and_then(Json::as_obj_mut)
-    else {
+pub(super) fn rekey_option_map(map: Option<&mut Json>, source: &str, generated: &str) {
+    let Some(map) = map.and_then(Json::as_obj_mut) else {
         return;
     };
     let moved = map.get(source).filter(|value| value.is_truthy()).cloned();
@@ -204,17 +180,17 @@ pub(super) fn rekey_option_map(options: &mut Json, map_key: &str, source: &str, 
 async fn modding_folder_packs(
     launch: &mut Launch<'_>,
     captured: &Captured,
-    options: &mut Json,
-    sorted: Vec<Json>,
-) -> Result<Vec<Json>, StartGameResult> {
+    options: &mut LaunchOptions,
+    sorted: Vec<LaunchMod>,
+) -> Result<Vec<LaunchMod>, StartGameResult> {
     let Some(pack_game) = PackGame::from_id(&captured.game) else {
         return Ok(sorted);
     };
     let enabled: Vec<EnabledMod> = sorted
         .iter()
         .map(|m| EnabledMod {
-            name: text(m, "name"),
-            path: text(m, "path"),
+            name: m.name.clone(),
+            path: m.path.clone(),
         })
         .collect();
     let modding_path = Path::new(&captured.data_folder).join("modding");
@@ -242,13 +218,11 @@ async fn modding_folder_packs(
     if packs.is_empty() {
         return Ok(sorted);
     }
-    let generated: Vec<Json> = packs
+    let generated: Vec<LaunchMod> = packs
         .iter()
         .map(|pack| {
-            generated_modding_mod(
-                pack,
-                pack.source_mod_index.and_then(|index| sorted.get(index)),
-            )
+            let source = pack.source_mod_index.and_then(|index| sorted.get(index));
+            LaunchMod::from_json(&generated_modding_mod(pack, source.map(|m| &m.raw)))
         })
         .collect();
     for pack in &packs {
@@ -256,12 +230,12 @@ async fn modding_folder_packs(
             continue;
         };
         let (source_path, generated_path) =
-            (text(source, "path"), pack.pack_path.to_string_lossy());
+            (source.path.as_str(), pack.pack_path.to_string_lossy());
         if source_path == generated_path {
             continue;
         }
-        for map_key in ["packDataOverwrites", "userFlowOptions"] {
-            rekey_option_map(options, map_key, &source_path, &generated_path);
+        for map in [&mut options.pack_data_overwrites, &mut options.user_flow_options] {
+            rekey_option_map(map.as_mut(), source_path, &generated_path);
         }
     }
     let count = generated.len();
@@ -545,7 +519,7 @@ fn is_lock_error(error: &crate::error::CommandError) -> bool {
 }
 
 /// The vanilla packs as `Mod` objects (`gameToVanillaPacksData`).
-fn vanilla_pack_mods(game: &str, data_folder: &str) -> Vec<Json> {
+fn vanilla_pack_mods(game: &str, data_folder: &str) -> Vec<LaunchMod> {
     games::vanilla_packs(game)
         .iter()
         .map(|name| {
@@ -565,7 +539,7 @@ fn vanilla_pack_mods(game: &str, data_folder: &str) -> Vec<Json> {
             object.insert("modDirectory", Json::Str(data_folder.to_owned()));
             object.insert("isInData", Json::Bool(true));
             object.insert("isInModding", Json::Bool(false));
-            Json::Obj(object)
+            LaunchMod::from_json(&Json::Obj(object))
         })
         .collect()
 }
@@ -626,30 +600,27 @@ impl Launch<'_> {
     /// `getTrimmedMixerStartpos`: the cached trimmed startpos file, or `None` (a failure never blocks the launch).
     async fn trimmed_mixer_startpos(
         &self,
-        sorted: &[Json],
-        vanilla: &[Json],
+        sorted: &[LaunchMod],
+        vanilla: &[LaunchMod],
         user_data: &Path,
     ) -> Option<String> {
         let mixer = sorted
             .iter()
-            .find(|m| text(m, "name").to_lowercase() == "!b_mixer.pack");
+            .find(|m| m.name.to_lowercase() == "!b_mixer.pack");
         let args = crate::mixer_startpos::MixerStartposTrimArgs {
             game: "wh3".to_owned(),
             schema_path: self.schema_path("wh3"),
-            mixer_path: mixer.map(|m| text(m, "path")),
+            mixer_path: mixer.map(|m| m.path.clone()),
             sorted_mods: sorted
                 .iter()
                 .map(|m| crate::mixer_startpos::MixerModArg {
-                    name: text(m, "name"),
-                    path: text(m, "path"),
-                    has_startpos: m.get("hasStartpos").map(Json::is_truthy),
-                    last_changed_local: match m.get("lastChangedLocal") {
-                        Some(Json::Num(number)) => Some(*number),
-                        _ => None,
-                    },
+                    name: m.name.clone(),
+                    path: m.path.clone(),
+                    has_startpos: m.has_startpos,
+                    last_changed_local: m.last_changed_local,
                 })
                 .collect(),
-            vanilla_pack_paths: vanilla.iter().map(|m| text(m, "path")).collect(),
+            vanilla_pack_paths: vanilla.iter().map(|m| m.path.clone()).collect(),
             cache_dir: user_data
                 .join(MIXER_CACHE_DIR)
                 .to_string_lossy()
@@ -767,23 +738,19 @@ impl Launch<'_> {
 async fn option_pack(
     launch: &mut Launch<'_>,
     captured: &Captured,
-    options: &Json,
-    sorted: &[Json],
-    vanilla: &[Json],
+    options: &LaunchOptions,
+    sorted: &[LaunchMod],
+    vanilla: &[LaunchMod],
     linux_bit: &str,
 ) -> Result<OptionPackOutcome, StartGameResult> {
     let mut extras = Vec::new();
-    let wanted = [
-        "isMakeUnitsGeneralsEnabled",
-        "isScriptLoggingEnabled",
-        "isSkipIntroMoviesEnabled",
-        "isAutoStartCustomBattleEnabled",
-        "isAutoStartNewCampaignEnabled",
-        "isRemoveUnusedMixerFactionsEnabled",
-        "isLuaSocketEnabled",
-    ]
-    .iter()
-    .any(|key| option(options, key));
+    let wanted = options.units_as_generals
+        || options.skip_intro_movies
+        || options.script_logging
+        || options.auto_start_custom_battle
+        || options.auto_start_new_campaign
+        || options.remove_unused_mixer_factions
+        || options.lua_socket;
     if !wanted {
         return Ok(OptionPackOutcome {
             extras,
@@ -795,7 +762,7 @@ async fn option_pack(
     let is_packaged = launch.state.facts().is_some_and(|f| f.is_packaged);
 
     let mut lua_loader: Option<String> = None;
-    if option(options, "isLuaSocketEnabled") {
+    if options.lua_socket {
         let source = lua_socket_dll_source(launch.env, &exe_dir, is_packaged);
         let (data, platform) = (user_data.clone(), launch.env.platform);
         let prepared = launch
@@ -824,13 +791,13 @@ async fn option_pack(
     launch.log("getting start game dbs");
     let pack_game = PackGame::from_id(&captured.game);
     let mut units_as_generals: Option<String> = None;
-    if option(options, "isMakeUnitsGeneralsEnabled") {
+    if options.units_as_generals {
         launch.toast("info", "loc:processingMods");
         if let Some(pack_game) = pack_game {
             let combined: Vec<(String, String)> = sorted
                 .iter()
                 .chain(vanilla)
-                .map(|m| (text(m, "path"), text(m, "name")))
+                .map(|m| (m.path.clone(), m.name.clone()))
                 .collect();
             let schema_path = launch.schema_path(&captured.game);
             let entry = launch
@@ -859,7 +826,7 @@ async fn option_pack(
                 .map(|bytes| crate::packs::base64(&bytes));
         }
     }
-    let mixer_path = if option(options, "isRemoveUnusedMixerFactionsEnabled") {
+    let mixer_path = if options.remove_unused_mixer_factions {
         launch
             .trimmed_mixer_startpos(sorted, vanilla, &user_data)
             .await
@@ -867,16 +834,16 @@ async fn option_pack(
         None
     };
     launch.log("writing start game pack");
-    let auto_start = option(options, "isAutoStartCustomBattleEnabled")
-        || option(options, "isAutoStartNewCampaignEnabled");
+    let auto_start = options.auto_start_custom_battle
+        || options.auto_start_new_campaign;
     let args = WriteOptionPackArgs {
         path_units: Vec::new(),
         game: captured.game.clone(),
         flags: OptionPackFlags {
-            skip_intro_movies: option(options, "isSkipIntroMoviesEnabled"),
-            script_logging: option(options, "isScriptLoggingEnabled"),
-            auto_start_custom_battle: option(options, "isAutoStartCustomBattleEnabled"),
-            auto_start_new_campaign: option(options, "isAutoStartNewCampaignEnabled"),
+            skip_intro_movies: options.skip_intro_movies,
+            script_logging: options.script_logging,
+            auto_start_custom_battle: options.auto_start_custom_battle,
+            auto_start_new_campaign: options.auto_start_new_campaign,
         },
         auto_start_scripts: auto_start.then(auto_start_scripts),
         mixer_startpos_path: mixer_path,
@@ -1253,16 +1220,16 @@ fn prepare_overwrite_packs(
 /// What the pack preparation hands back to the orchestrator.
 pub(super) struct Prepared {
     /// The enabled mods after the modding-folder packs replaced theirs (what flows read).
-    pub sorted_mods: Vec<Json>,
+    pub sorted_mods: Vec<LaunchMod>,
     /// The mods that load as themselves: without a data overwrite, or whose overwrite pack was not made.
-    pub mods_to_load: Vec<Json>,
+    pub mods_to_load: Vec<LaunchMod>,
     pub extras: Vec<ExtraModListLine>,
     /// Overwrite packs, held back until flows have decided which packs they replace (`overwriteModEntries`).
     pub overwrite_entries: Vec<OverwritePack>,
     /// Original pack path -> the overwrite copy a flow should read in its place.
     pub pack_path_substitutes: HashMap<String, String>,
     #[allow(dead_code)] // Read by the pack preparation only.
-    pub vanilla_mods: Vec<Json>,
+    pub vanilla_mods: Vec<LaunchMod>,
     /// The option pack, when it was written (`startGameTempPackPath`, read by the native patch launch).
     pub temp_pack_path: Option<PathBuf>,
 }
@@ -1271,8 +1238,8 @@ pub(super) struct Prepared {
 pub(super) async fn prepare_packs(
     launch: &mut Launch<'_>,
     captured: &Captured,
-    options: &mut Json,
-    sorted: Vec<Json>,
+    options: &mut LaunchOptions,
+    sorted: Vec<LaunchMod>,
 ) -> Result<Prepared, StartGameResult> {
     let linux_bit = if launch.env.platform == LaunchPlatform::Linux {
         "Z:"
@@ -1288,7 +1255,8 @@ pub(super) async fn prepare_packs(
 
     // Data overwrites: mods with overwrites leave the normal list (JS truthiness: an empty array counts).
     let overwrites: HashMap<String, Vec<Json>> = options
-        .get("packDataOverwrites")
+        .pack_data_overwrites
+        .as_ref()
         .and_then(Json::as_obj)
         .map(|object| {
             object
@@ -1298,13 +1266,13 @@ pub(super) async fn prepare_packs(
                 .collect()
         })
         .unwrap_or_default();
-    let with_overwrites: Vec<&Json> = sorted
+    let with_overwrites: Vec<&LaunchMod> = sorted
         .iter()
-        .filter(|m| overwrites.contains_key(&text(m, "path")))
+        .filter(|m| overwrites.contains_key(&m.path))
         .collect();
-    let mut mods_to_load: Vec<Json> = sorted
+    let mut mods_to_load: Vec<LaunchMod> = sorted
         .iter()
-        .filter(|m| !overwrites.contains_key(&text(m, "path")))
+        .filter(|m| !overwrites.contains_key(&m.path))
         .cloned()
         .collect();
     let mut overwrite_entries: Vec<OverwritePack> = Vec::new();
@@ -1313,7 +1281,7 @@ pub(super) async fn prepare_packs(
         let directory = Path::new(&captured.game_path).join(OVERWRITES_FOLDER);
         let mods: Vec<(String, String)> = with_overwrites
             .iter()
-            .map(|m| (text(m, "path"), text(m, "name")))
+            .map(|m| (m.path.clone(), m.name.clone()))
             .collect();
         let (schema_path, game, dir) = (
             launch.schema_path(&captured.game),
@@ -1344,9 +1312,8 @@ pub(super) async fn prepare_packs(
         mods_to_load = sorted
             .iter()
             .filter(|m| {
-                let path = text(m, "path");
-                !with_overwrites.iter().any(|w| text(w, "path") == path)
-                    || !overwritten.contains(path.as_str())
+                !with_overwrites.iter().any(|w| w.path == m.path)
+                    || !overwritten.contains(m.path.as_str())
             })
             .cloned()
             .collect();

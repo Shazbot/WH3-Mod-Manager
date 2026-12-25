@@ -401,6 +401,57 @@ mod game {
     }
 
     #[tokio::test]
+    async fn oddly_typed_mods_and_options_launch_by_the_javascript_rules() {
+        let fixture = Fixture::new("odd-input", true);
+        let with = |name: &str, changes: Value| {
+            let mut value = mod_json(name, &fixture.content, true, false);
+            for (key, change) in changes.as_object().unwrap() {
+                value[key.as_str()] = change.clone();
+            }
+            value
+        };
+        let mut unmarked = mod_json("unmarked.pack", &fixture.content, true, false);
+        unmarked.as_object_mut().unwrap().remove("isEnabled");
+        let mods = vec![
+            with("text.pack", json!({ "isEnabled": "false", "isInModding": 0, "isInData": "", "sourceKind": "" })),
+            with("zero.pack", json!({ "isEnabled": 0 })),
+            with("empty.pack", json!({ "isEnabled": "" })),
+            unmarked,
+            with("pinned.pack", json!({ "loadOrder": 0 })),
+            with("unpinned.pack", json!({ "loadOrder": "0", "humanName": null })),
+        ];
+        for m in &mods {
+            prep_tests::write_pack(Path::new(m["path"].as_str().unwrap()), vec![]);
+        }
+        let options = json!({
+            "isClosedOnPlay": "0",
+            "workshopModStagingMode": "COPY",
+            "isSkipIntroMoviesEnabled": 0,
+            "isLuaSocketEnabled": "",
+            "packDataOverwrites": "false",
+            "userFlowOptions": null,
+        });
+        let (result, _) = fixture
+            .launch(fixture.request(mods, options, None), fixture.env())
+            .await;
+        assert!(result.started, "{result:?}");
+        let (_, _, _, text) = fixture.recorded_launch();
+        let content = fixture.content.to_string_lossy();
+        assert_eq!(
+            text,
+            format!("add_working_directory \"{content}\";\nmod \"pinned.pack\";\nmod \"text.pack\";\nmod \"unpinned.pack\";")
+        );
+        assert!(fixture.sent("workshopModStagingProgress").is_empty());
+        tokio::time::timeout(Duration::from_secs(5), async {
+            while fixture.sink.exits.load(Ordering::SeqCst) == 0 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .expect("closes on play");
+    }
+
+    #[tokio::test]
     async fn an_unwritable_used_mods_falls_back_to_my_mods_like_the_golden() {
         let fixture = Fixture::new("fallback", true);
         // A directory in the way makes `used_mods.txt` unwritable, as the baseline fixture did.
@@ -1081,6 +1132,7 @@ fn the_working_directory_lines_follow_the_typescript_rules() {
         mod_directory: directory.into(),
         is_in_modding: modding,
         is_workshop: workshop,
+        ..LaunchMod::from_json(&whmm_core::json::Json::Null)
     };
     let mods = [
         // A Workshop mod that was staged: no line of its own.
@@ -1154,7 +1206,7 @@ fn the_request_must_have_a_mods_array() {
         "{\"mods\":[],\"options\":{\"isClosedOnPlay\":true},\"saveName\":\"s\",\"runId\":\"r\"}",
     )
     .unwrap();
-    assert!(request.option("isClosedOnPlay"));
+    assert!(request.options.closed_on_play);
     assert_eq!(
         (request.save_name.as_deref(), request.run_id.as_deref()),
         (Some("s"), Some("r"))

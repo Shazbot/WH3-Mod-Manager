@@ -13,7 +13,8 @@ use whmm_core::json::Json;
 use whmm_flows::launch::{LaunchOptions, LaunchTestFailures};
 
 use super::prep::Prepared;
-use super::{games, Captured, Launch, StartGameResult, CANCELED_MESSAGE};
+use super::{games, Captured, Launch, LaunchMod, StartGameResult, CANCELED_MESSAGE};
+use super::LaunchOptions as StartOptions;
 use crate::error::CANCELLED;
 use crate::flows::{
     run_launch_flows, FlowAppDataArgs, FlowModRefArgs, FlowRunContext, FlowsExecuteGraphArgs,
@@ -41,17 +42,31 @@ fn mod_ref(value: &Json) -> Option<FlowModRefArgs> {
     })
 }
 
+/// [`mod_ref`] of a launch mod.
+fn launch_ref(m: &LaunchMod) -> Option<FlowModRefArgs> {
+    Some(FlowModRefArgs {
+        name: m.name_str()?.to_owned(),
+        path: m.path_str()?.to_owned(),
+    })
+}
+
 fn as_serde(value: &Json) -> serde_json::Value {
     serde_json::from_str(&value.to_json_string()).unwrap_or(serde_json::Value::Null)
+}
+
+/// `userFlowOptions` and `packDataOverwrites`, passed to the flow run whole (absent: an empty object).
+pub(super) fn flow_option_values(options: &StartOptions) -> (serde_json::Value, serde_json::Value) {
+    let value = |option: &Option<Json>| option.as_ref().map_or(json!({}), as_serde);
+    (value(&options.user_flow_options), value(&options.pack_data_overwrites))
 }
 
 /// Runs the launch flows. `Err` is the finished launch.
 pub(super) async fn run_flows(
     launch: &mut Launch<'_>,
     captured: &Captured,
-    enabled_in_ui: &[Json],
+    enabled_in_ui: &[LaunchMod],
     prepared: &Prepared,
-    options: &Json,
+    options: &StartOptions,
 ) -> Result<FlowOutput, StartGameResult> {
     let state = launch.state.clone();
     let backend = launch.backend;
@@ -61,7 +76,7 @@ pub(super) async fn run_flows(
     let paths: Vec<String> = prepared
         .sorted_mods
         .iter()
-        .filter_map(|m| m.get("path").and_then(Json::as_str).map(str::to_owned))
+        .filter_map(|m| m.path_str().map(str::to_owned))
         .collect();
     let pack_game = whmm_core::pack::PackGame::from_id(&game);
     let any_flows = match pack_game {
@@ -165,11 +180,10 @@ pub(super) async fn run_flows(
     }
 
     let launch_mods: Vec<FlowModRefArgs> =
-        prepared.sorted_mods.iter().filter_map(mod_ref).collect();
-    let mod_load_order: Vec<String> = state
-        .sort_by_name_and_load_order(enabled_in_ui.to_vec())
+        prepared.sorted_mods.iter().filter_map(launch_ref).collect();
+    let mod_load_order: Vec<String> = LaunchMod::sorted(&state, enabled_in_ui.to_vec())
         .iter()
-        .filter_map(mod_ref)
+        .filter_map(launch_ref)
         .map(|m| m.path)
         .collect();
     let native_patch_packs: Vec<FlowModRefArgs> = {
@@ -192,18 +206,12 @@ pub(super) async fn run_flows(
     let load_orders: serde_json::Map<String, serde_json::Value> = prepared
         .sorted_mods
         .iter()
-        .filter_map(|m| match m.get("loadOrder") {
-            Some(Json::Num(order)) => Some((
-                m.get("path")?.as_str()?.to_owned(),
-                serde_json::Value::from(*order),
-            )),
-            _ => None,
+        .filter_map(|m| {
+            let order = serde_json::Value::from(m.load_order?);
+            Some((m.path_str()?.to_owned(), order))
         })
         .collect();
-    let pack_data_overwrites = options
-        .get("packDataOverwrites")
-        .map_or(json!({}), as_serde);
-    let user_flow_options = options.get("userFlowOptions").map_or(json!({}), as_serde);
+    let (user_flow_options, pack_data_overwrites) = flow_option_values(options);
     let launch_options: LaunchOptions = match serde_json::from_value(json!({
         "userFlowOptions": user_flow_options,
         "packPathSubstitutes": prepared.pack_path_substitutes,
@@ -232,7 +240,7 @@ pub(super) async fn run_flows(
             mods_folder,
             app_data: FlowAppDataArgs {
                 current_game: game.clone(),
-                enabled_mods: enabled_in_ui.iter().filter_map(mod_ref).collect(),
+                enabled_mods: enabled_in_ui.iter().filter_map(launch_ref).collect(),
                 all_mods,
                 all_vanilla_pack_names: index.pack_names.clone(),
                 modders_prefix,

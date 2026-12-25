@@ -8,12 +8,12 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
 
-use whmm_core::json::Json;
 use whmm_native_patches::helper::host::random_uuid;
 use whmm_native_patches::helper::SystemHost;
 
 use super::prep::OverwritePack;
 use super::{
+    LaunchMod,
     game_arguments, normalize_path, Captured, Launch, StartGameResult, CANCELED_MESSAGE,
     PROCESS_PLATFORM,
 };
@@ -31,14 +31,14 @@ pub(super) struct NativeInput<'a> {
     pub mod_list_file: &'a str,
     pub save_name: Option<&'a str>,
     /// The mods that load as themselves, after the flow replacements (`enabledModsToLoad`).
-    pub mods: &'a [Json],
+    pub mods: &'a [LaunchMod],
     /// The overwrite packs no flow replaced.
     pub overwrite_entries: &'a [OverwritePack],
     pub substitutes: &'a HashMap<String, String>,
     pub temp_pack: Option<&'a Path>,
     pub created_flow_packs: &'a [String],
     /// Every mod of the request (`mods` of `startGame`), for the display names.
-    pub request_mods: &'a [Json],
+    pub request_mods: &'a [LaunchMod],
     /// What Workshop staging left (the staged mods' folder and names).
     pub staging: &'a super::staging::StagedView,
 }
@@ -58,13 +58,12 @@ pub(super) enum NativeResult {
 }
 
 /// `getModSortName` without the HTML entity decoding of `decodeModText`.
-fn sort_name(value: &Json) -> String {
-    let text = |key: &str| value.get(key).map(Json::to_js_string).unwrap_or_default();
-    let human = text("humanName");
-    if human.trim().is_empty() {
-        text("name")
+pub(super) fn sort_name(m: &LaunchMod) -> String {
+    let human = m.human_name.trim();
+    if human.is_empty() {
+        m.name.clone()
     } else {
-        human.trim().to_owned()
+        human.to_owned()
     }
 }
 
@@ -116,32 +115,24 @@ pub(super) async fn launch_wh3(launch: &mut Launch<'_>, input: &NativeInput<'_>)
         .mods
         .iter()
         .map(|m| {
-            let name = m.get("name").map(Json::to_js_string).unwrap_or_default();
-            let path = m.get("path").map(Json::to_js_string).unwrap_or_default();
             // A staged Workshop mod loads from the staging folder, a data pack from the data folder.
             let staging = input.staging;
-            let lower = name.to_lowercase();
+            let lower = m.name.to_lowercase();
             if let (true, Some(destination)) = (
                 staging.staged_mod_names.contains(&lower),
                 staging.destination_path.as_deref(),
             ) {
-                return join(destination, &name);
+                return join(destination, &m.name);
             }
-            let is_workshop = super::LaunchMod::from_json(m).is_workshop;
             let in_staged_directory = staging.staged_directories.contains(
-                &crate::file_identity::node_resolve(
-                    &m.get("modDirectory")
-                        .map(Json::to_js_string)
-                        .unwrap_or_default(),
-                )
-                .to_lowercase(),
+                &crate::file_identity::node_resolve(&m.mod_directory).to_lowercase(),
             );
-            let shadows_data_pack = (is_workshop || in_staged_directory)
+            let shadows_data_pack = (m.is_workshop || in_staged_directory)
                 && staging.real_data_pack_names.contains(&lower);
-            if shadows_data_pack || m.get("isInModding").is_some_and(Json::is_truthy) {
-                join(&captured.data_folder, &name)
+            if shadows_data_pack || m.is_in_modding {
+                join(&captured.data_folder, &m.name)
             } else {
-                path
+                m.path.clone()
             }
         })
         .collect();
@@ -170,22 +161,14 @@ pub(super) async fn launch_wh3(launch: &mut Launch<'_>, input: &NativeInput<'_>)
     let names_by_file: HashMap<String, String> = input
         .request_mods
         .iter()
-        .map(|m| {
-            (
-                m.get("name")
-                    .map(Json::to_js_string)
-                    .unwrap_or_default()
-                    .to_lowercase(),
-                sort_name(m),
-            )
-        })
+        .map(|m| (m.name.to_lowercase(), sort_name(m)))
         .collect();
     let mut source_paths: HashMap<String, Vec<String>> = HashMap::new();
     for (path, m) in mod_pack_paths.iter().zip(input.mods) {
         source_paths
             .entry(normalize_path(path))
             .or_default()
-            .push(m.get("path").map(Json::to_js_string).unwrap_or_default());
+            .push(m.path.clone());
     }
     for entry in input.overwrite_entries {
         let sources = source_paths
