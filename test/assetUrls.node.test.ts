@@ -110,6 +110,14 @@ describe("the shared asset URL vectors", () => {
     delete (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
   });
 
+  it("versions only the protocol address of a thumbnail, so an overwritten image is fetched again", () => {
+    const mod = { imgPath: "C:\\mods\\a.png", imgVersion: 17 } as Mod;
+    expect(getModThumbnailSrc(mod, false)).toBe(mod.imgPath);
+    (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__ = "http://whmm.localhost";
+    expect(getModThumbnailSrc(mod, false)).toBe("http://whmm.localhost/mod-thumbnail/C%3A%5Cmods%5Ca.png?v=17");
+    delete (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
+  });
+
   it("builds the URL of every host the way the Rust builders do (the same vectors)", () => {
     const build = (vector: Vector) => {
       const [first, second] = vector.segments;

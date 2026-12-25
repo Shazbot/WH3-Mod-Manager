@@ -25,5 +25,8 @@ const getDefaultModThumbnailSrc = (): string => {
  */
 export const getModThumbnailSrc = (mod: Mod, isDev: boolean) => {
   if (!mod.imgPath) return getDefaultModThumbnailSrc();
-  return isDev || httpAssetBase() ? modThumbnailUrl(mod.imgPath) : mod.imgPath;
+  if (!isDev && !httpAssetBase()) return mod.imgPath;
+  // The version makes an overwritten image a new address: the answers are cached for a minute.
+  const version = mod.imgVersion ? `?v=${mod.imgVersion}` : "";
+  return `${modThumbnailUrl(mod.imgPath)}${version}`;
 };

@@ -112,6 +112,9 @@ Rust paths are below `native/crates/whmm-backend/src/`.
 - **Pack staging.** DB, LOC and text edits are staged in one Rust overlay. Every change is reported to all windows as
   `packStagingChanged` (names, sizes, revisions, never contents); each page applies it in `applyStaging` (`tauriApi.ts`).
   Saves are atomic; a locked target is retried as `<name>_modified.pack`.
+- **Thumbnails.** The data and custom folder watchers also see `.png`/`.jpg` files and send `setModThumbnails`
+  (`{path, imgPath, imgVersion}[]`, `imgVersion` the image's mtime in ms) for listed mods whose thumbnail changed or whose
+  image was touched. Images in `whmm_backups` and `whmm_uploads_<id>` are ignored; Workshop images are not watched.
 - **Viewer files changed on disk** send `viewerPackChangedOnDisk`, except for the app's own writes. A failed read sends
   `viewerPackLoadFailed` so the viewer shows the error.
 - **Flows** run only on the Rust engine; an unsupported node type is refused (`UNSUPPORTED_NODE_TYPES`).

@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use whmm_core::json::{Json, JsonObject};
 
 use super::game_manifests::fallback_vanilla_pack_names;
+use super::scan::pack_path_key;
 use crate::mod_scan::{scan_mods, ModScanArgs, ModScanCustomFolder, ModScanKind, ModScanRecord};
 
 /// What a scan lists: the game's folders as they were when it started.
@@ -112,6 +113,32 @@ fn push_opt(object: &mut JsonObject, key: &str, value: Option<Json>) {
     }
 }
 
+/// A data folder pack's own thumbnail (`<stem>.png` or `.jpg` in the data folder), or "".
+fn data_thumbnail(data_folder: &str, file_name: &str) -> String {
+    let png = join(data_folder, &replace_pack_extension(file_name, ".png"));
+    let jpg = join(data_folder, &replace_pack_extension(file_name, ".jpg"));
+    [png, jpg].into_iter().find(|candidate| readable(candidate)).unwrap_or_default()
+}
+
+/// A custom folder pack's thumbnail: `<stem>.png` or `.jpg` beside it, else any image there, or "".
+fn custom_thumbnail(directory: &str, file_name: &str) -> String {
+    let stem = match file_name.strip_suffix(".pack").or_else(|| file_name.strip_suffix(".PACK")) {
+        Some(stem) => stem.to_owned(),
+        None => file_name.to_owned(),
+    };
+    let base = join(directory, &stem);
+    let own = [format!("{base}.png"), format!("{base}.jpg")].into_iter().find(|candidate| readable(candidate));
+    if let Some(own) = own {
+        return own;
+    }
+    let Ok(entries) = fs::read_dir(directory) else { return String::new() };
+    let fallback = entries.filter_map(Result::ok).map(|entry| entry.file_name().to_string_lossy().into_owned()).find(|name| {
+        let lower = name.to_ascii_lowercase();
+        lower.ends_with(".png") || lower.ends_with(".jpg")
+    });
+    fallback.map(|fallback| join(directory, &fallback)).unwrap_or_default()
+}
+
 /// `getDataMod`. The thumbnail is looked up next to the data folder's packs, also for `data/modding` packs.
 pub(crate) fn data_mod(
     file_path: &str,
@@ -123,15 +150,7 @@ pub(crate) fn data_mod(
     let path = Path::new(file_path);
     let file_name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let stat = stat_pack(file_path, record, log);
-    let png = join(data_folder, &replace_pack_extension(&file_name, ".png"));
-    let jpg = join(data_folder, &replace_pack_extension(&file_name, ".jpg"));
-    let thumbnail = if readable(&png) {
-        Some(png)
-    } else if readable(&jpg) {
-        Some(jpg)
-    } else {
-        None
-    };
+    let thumbnail = data_thumbnail(data_folder, &file_name);
     let directory = path.parent().map(path_string).unwrap_or_default();
     let in_modding = path.parent().and_then(Path::file_name).is_some_and(|name| name == "modding");
     let mut mod_ = JsonObject::new();
@@ -139,7 +158,7 @@ pub(crate) fn data_mod(
     mod_.insert("name", file_name.clone().into());
     mod_.insert("path", file_path.into());
     mod_.insert("modDirectory", format!("{}{directory}", linux_bit()).into());
-    mod_.insert("imgPath", thumbnail.unwrap_or_default().into());
+    mod_.insert("imgPath", thumbnail.into());
     mod_.insert("workshopId", file_name.into());
     mod_.insert("isEnabled", false.into());
     mod_.insert("isInData", true.into());
@@ -230,23 +249,7 @@ pub(crate) fn custom_mod(file_path: &str, source_id: &str, record: Option<&ModSc
     let file_name = path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
     let directory = path.parent().map(path_string).unwrap_or_default();
     let stat = stat_pack(file_path, record, log);
-    let stem = match file_name.strip_suffix(".pack").or_else(|| file_name.strip_suffix(".PACK")) {
-        Some(stem) => stem.to_owned(),
-        None => file_name.clone(),
-    };
-    let base = join(&directory, &stem);
-    let mut img_path = [format!("{base}.png"), format!("{base}.jpg")].into_iter().find(|candidate| fs::metadata(candidate).is_ok()).unwrap_or_default();
-    if img_path.is_empty() {
-        if let Ok(entries) = fs::read_dir(&directory) {
-            let fallback = entries.filter_map(Result::ok).map(|entry| entry.file_name().to_string_lossy().into_owned()).find(|name| {
-                let lower = name.to_ascii_lowercase();
-                lower.ends_with(".png") || lower.ends_with(".jpg")
-            });
-            if let Some(fallback) = fallback {
-                img_path = join(&directory, &fallback);
-            }
-        }
-    }
+    let img_path = custom_thumbnail(&directory, &file_name);
     let mut mod_ = JsonObject::new();
     mod_.insert("humanName", "".into());
     mod_.insert("name", file_name.clone().into());
@@ -363,6 +366,69 @@ fn share_thumbnails(mods: &mut [JsonObject]) {
             mod_.insert("imgPath", Json::from(img.as_str()));
         }
     }
+}
+
+/// A listed mod's thumbnail as it is now.
+pub(crate) struct ThumbnailUpdate {
+    /// The pack.
+    pub path: String,
+    pub img_path: String,
+    /// The image's modification time in ms; 0 without one.
+    pub img_version: f64,
+    /// The image is one of the files that changed.
+    pub touched: bool,
+}
+
+/// The thumbnails, by the scan's rules, of the listed mods that could use one of the `touched` image files: data packs
+/// (also in `data/modding`) named like an image in the data folder, custom folder packs beside one, and data packs
+/// sharing the name of such a custom mod.
+pub(crate) fn thumbnail_updates(data_folder: &str, mut mods: Vec<JsonObject>, touched: &[String]) -> Vec<ThumbnailUpdate> {
+    let text = |mod_: &JsonObject, key: &str| mod_.get(key).and_then(Json::as_str).unwrap_or_default().to_owned();
+    let flag = |mod_: &JsonObject, key: &str| matches!(mod_.get(key), Some(Json::Bool(true)));
+    let parent = |path: &str| Path::new(path).parent().map(|parent| pack_path_key(&parent.to_string_lossy()));
+    let stem = |path: &str| Path::new(path).file_stem().map(|stem| stem.to_string_lossy().to_lowercase());
+
+    let data = parent(&join(data_folder, "x"));
+    let data_stems: HashSet<_> = touched.iter().filter(|image| parent(image) == data).filter_map(|image| stem(image)).collect();
+    let directories: HashSet<_> = touched.iter().filter_map(|image| parent(image)).collect();
+    let touched: HashSet<_> = touched.iter().map(|image| pack_path_key(image)).collect();
+
+    let mut affected = vec![false; mods.len()];
+    let mut custom_names = HashSet::new();
+    for (mod_, affected) in mods.iter_mut().zip(&mut affected) {
+        let path = text(mod_, "path");
+        if text(mod_, "sourceKind") != "custom" || !parent(&path).is_some_and(|directory| directories.contains(&directory)) {
+            continue;
+        }
+        let directory = Path::new(&path).parent().map(path_string).unwrap_or_default();
+        let name = text(mod_, "name");
+        mod_.insert("imgPath", custom_thumbnail(&directory, &name).into());
+        custom_names.insert(name);
+        *affected = true;
+    }
+    for (mod_, affected) in mods.iter_mut().zip(&mut affected) {
+        let name = text(mod_, "name");
+        if flag(mod_, "isInData") && (custom_names.contains(&name) || stem(&name).is_some_and(|stem| data_stems.contains(&stem))) {
+            mod_.insert("imgPath", data_thumbnail(data_folder, &name).into());
+            *affected = true;
+        }
+    }
+    share_thumbnails(&mut mods);
+
+    mods.iter()
+        .zip(affected)
+        .filter(|(mod_, affected)| *affected && !flag(mod_, "isDeleted"))
+        .map(|(mod_, _)| {
+            let img_path = text(mod_, "imgPath");
+            let modified = (!img_path.is_empty()).then(|| fs::metadata(&img_path).and_then(|metadata| metadata.modified()).ok()).flatten();
+            ThumbnailUpdate {
+                path: text(mod_, "path"),
+                touched: !img_path.is_empty() && touched.contains(&pack_path_key(&img_path)),
+                img_version: modified.and_then(whmm_core::js::node_mtime_ms).unwrap_or(0.0),
+                img_path,
+            }
+        })
+        .collect()
 }
 
 /// The thumbnails the asset protocol may serve: every `imgPath` of the mods listed.

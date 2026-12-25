@@ -569,3 +569,127 @@ async fn a_vanilla_pack_name_is_ignored_in_the_data_folder_only() {
     f.stays("only the mod", |f| f.listed() == ["mine.pack"] && f.sent("addMod").len() == 1).await;
     f.finish().await;
 }
+
+impl Fixture {
+    /// Scans and waits until the watchers see new files; an image written during their first walk is not an event.
+    async fn scan_and_watch(&self) {
+        self.scan().await;
+        let set = self.state.watchers.take_for_test_peek().expect("a watcher set");
+        assert!(self.state.watchers.when_ready(&set).await);
+    }
+
+    /// The `imgPath` of the listed pack.
+    fn thumbnail(&self, pack: &Path) -> String {
+        let all = self.state.read(|inner| inner.fields.get("allMods").and_then(Json::as_arr).cloned().unwrap_or_default());
+        let listed = all.iter().find(|mod_| mod_.get("path").and_then(Json::as_str) == Some(&*pack.to_string_lossy()));
+        listed.and_then(|mod_| mod_.get("imgPath")).and_then(Json::as_str).expect("a listed pack").to_owned()
+    }
+
+    fn thumbnail_messages(&self) -> Vec<Vec<serde_json::Value>> {
+        self.sent("setModThumbnails").iter().map(|message| serde_json::from_str(message).unwrap()).collect()
+    }
+
+    /// Waits for message number `count` and returns its `(path, imgPath, imgVersion)` entries, sorted.
+    async fn thumbnails(&self, count: usize) -> Vec<(String, String, f64)> {
+        self.until(&format!("thumbnail message {count}"), |f| f.sent("setModThumbnails").len() >= count).await;
+        let mut entries: Vec<_> = self.thumbnail_messages()[count - 1]
+            .iter()
+            .map(|entry| {
+                let text = |key: &str| entry[key].as_str().unwrap().to_owned();
+                (text("path"), text("imgPath"), entry["imgVersion"].as_f64().unwrap())
+            })
+            .collect();
+        entries.sort_by(|a, b| a.0.cmp(&b.0));
+        entries
+    }
+}
+
+#[tokio::test]
+async fn an_image_in_the_data_folder_updates_the_listed_packs_thumbnail() {
+    let f = Fixture::new("watch-thumb");
+    let pack = f.data("wh3").join("a.pack");
+    let modding = f.data("wh3").join("modding").join("m.pack");
+    let copy = f.content("wh3").join("123").join("a.pack");
+    let workshop_image = f.content("wh3").join("123").join("thumb.png");
+    write(&pack, b"a");
+    write(&modding, b"m");
+    write(&copy, b"a");
+    write(&workshop_image, b"workshop");
+    f.scan_and_watch().await;
+    let shared = workshop_image.to_string_lossy().into_owned();
+    assert_eq!(f.thumbnail(&pack), shared);
+
+    let image = f.data("wh3").join("a.png");
+    let text = image.to_string_lossy().into_owned();
+    let pack_text = pack.to_string_lossy().into_owned();
+    write(&image, b"one");
+    let added = f.thumbnails(1).await;
+    assert_eq!((added[0].0.as_str(), added[0].1.as_str(), added.len()), (pack_text.as_str(), text.as_str(), 1));
+    assert!(added[0].2 > 0.0);
+    assert_eq!(f.thumbnail(&pack), text);
+    assert!(f.state.is_mod_thumbnail(&text));
+
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    write(&image, b"two, longer");
+    let overwritten = f.thumbnails(2).await;
+    assert_eq!(overwritten[0].1, text);
+    assert!(overwritten[0].2 > added[0].2);
+
+    // Without its own image the data copy shows the Workshop one again.
+    std::fs::remove_file(&image).unwrap();
+    assert_eq!(f.thumbnails(3).await[0].1, shared);
+    assert_eq!(f.thumbnail(&pack), shared);
+
+    // A data/modding pack looks for its image in data; without one the thumbnail is cleared.
+    let image = f.data("wh3").join("m.jpg");
+    write(&image, b"m");
+    assert_eq!(f.thumbnails(4).await[0].1, image.to_string_lossy());
+    std::fs::remove_file(&image).unwrap();
+    assert_eq!(f.thumbnails(5).await, [(modding.to_string_lossy().into_owned(), String::new(), 0.0)]);
+    assert_eq!(f.thumbnail(&modding), "");
+
+    // An image of no listed mod says nothing, and no image is ever a pack.
+    write(&f.data("wh3").join("nobody.png"), b"x");
+    f.stays("only the thumbnail messages", |f| {
+        f.sent("setModThumbnails").len() == 5 && f.sent("addMod").is_empty() && f.sent("removeMod").is_empty()
+    })
+    .await;
+    assert!(f.sent("addToast").is_empty());
+    f.finish().await;
+}
+
+#[tokio::test]
+async fn custom_folder_images_are_coalesced_and_upload_folders_are_ignored() {
+    let f = Fixture::new("watch-thumb-custom");
+    let custom = f.dir.join("custom");
+    let (one, two) = (custom.join("one.pack"), custom.join("sub").join("two.pack"));
+    write(&one, b"1");
+    write(&two, b"2");
+    f.state.txn(|tx| {
+        let mut all = tx.get("gamesToGameFolderPaths").and_then(Json::as_obj).cloned().unwrap();
+        let mut paths = all.get("wh3").and_then(Json::as_obj).cloned().unwrap();
+        let folders = serde_json::json!([{ "id": "c1", "path": custom.to_string_lossy() }]).to_string();
+        paths.insert("customModFolders", Json::parse(&folders).unwrap());
+        all.insert("wh3", Json::Obj(paths));
+        tx.set("gamesToGameFolderPaths", Json::Obj(all));
+    });
+    f.scan_and_watch().await;
+
+    write(&custom.join("whmm_uploads_5").join("one.png"), b"linked");
+    f.stays("our upload folder is not watched for images", |f| f.sent("setModThumbnails").is_empty()).await;
+
+    // Any image beside a custom pack counts; one of its own name wins.
+    let own = custom.join("one.png");
+    let other = custom.join("sub").join("Cover.JPG");
+    write(&own, b"one");
+    write(&other, b"cover");
+    let entries = f.thumbnails(1).await;
+    let pairs: Vec<_> = entries.iter().map(|(path, image, _)| (path.clone(), image.clone())).collect();
+    let text = |path: &Path| path.to_string_lossy().into_owned();
+    assert_eq!(pairs, [(text(&one), text(&own)), (text(&two), text(&other))]);
+    f.stays("one message for the burst", |f| {
+        f.sent("setModThumbnails").len() == 1 && f.sent("addMod").is_empty() && f.sent("removeMod").is_empty()
+    })
+    .await;
+    f.finish().await;
+}

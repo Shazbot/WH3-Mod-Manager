@@ -40,6 +40,8 @@ use crate::watch::{
 const CLOSE_WAIT: Duration = Duration::from_secs(2);
 /// `awaitWriteFinish`: a file counts once its size stayed the same this long.
 const DEFAULT_STABILITY_MS: u32 = 2000;
+/// Longest wait after the last image event before the thumbnails are read again.
+const THUMBNAIL_QUIET_MS: u32 = 300;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Watched {
@@ -302,6 +304,22 @@ fn is_legacy_bin(path: &str) -> bool {
     path.to_lowercase().ends_with("_legacy.bin")
 }
 
+/// A thumbnail candidate in the data or a custom folder. These never take the pack handlers.
+fn is_image_event(event: &SetEvent) -> bool {
+    let lower = event.path.to_lowercase();
+    matches!(event.watched, Watched::Data | Watched::Custom)
+        && !event.is_directory
+        && (lower.ends_with(".png") || lower.ends_with(".jpg"))
+}
+
+/// Images of backups and of our own upload folders (hard links of the mod's image) are nobody's thumbnail.
+fn is_ignored_image(path: &str) -> bool {
+    path.contains("whmm_backups")
+        || Path::new(path)
+            .components()
+            .any(|part| part.as_os_str().to_string_lossy().starts_with("whmm_uploads_"))
+}
+
 fn root(
     index: usize,
     path: &Path,
@@ -391,6 +409,8 @@ impl AppState {
                 file_extensions: extensions.clone(),
             },
         ];
+        // Data and custom folders also report the images a mod's thumbnail comes from.
+        let with_images = || vec![".pack".to_owned(), ".png".to_owned(), ".jpg".to_owned()];
         let data_roots: Vec<_> = [
             Path::new(set_data).to_path_buf(),
             Path::new(set_data).join("modding"),
@@ -404,7 +424,7 @@ impl AppState {
             watched: Watched::Data,
             roots: data_roots,
             ignore_substrings: ignore.clone(),
-            file_extensions: extensions.clone(),
+            file_extensions: with_images(),
         });
         let custom_roots: Vec<_> = custom
             .iter()
@@ -417,7 +437,7 @@ impl AppState {
                 watched: Watched::Custom,
                 roots: custom_roots,
                 ignore_substrings: ignore,
-                file_extensions: extensions,
+                file_extensions: with_images(),
             });
         }
         plans
@@ -543,11 +563,90 @@ impl AppState {
         set: Arc<WatcherSet>,
         mut events: UnboundedReceiver<SetEvent>,
     ) {
-        while let Some(event) = events.recv().await {
+        // Image events are collected until they pause. The refresh runs between pack events, so it sees their result.
+        let stability = self.watchers.stability_ms.load(Ordering::SeqCst);
+        let quiet = Duration::from_millis(u64::from(stability.saturating_mul(2).min(THUMBNAIL_QUIET_MS)));
+        let mut images = Vec::new();
+        let mut deadline = tokio::time::Instant::now();
+        loop {
+            let event = tokio::select! {
+                biased;
+                event = events.recv() => event,
+                () = tokio::time::sleep_until(deadline), if !images.is_empty() => {
+                    self.refresh_thumbnails(&set, std::mem::take(&mut images)).await;
+                    continue;
+                }
+            };
+            let Some(event) = event else { break };
+            if is_image_event(&event) {
+                if !is_ignored_image(&event.path) && self.watcher_is_live(&set) {
+                    images.push(event.path);
+                    deadline = tokio::time::Instant::now() + quiet;
+                }
+                continue;
+            }
             if self.watcher_event_is_ignored(&set, &event) || !self.watcher_is_live(&set) {
                 continue;
             }
             self.handle_watcher_event(&set, event).await;
+        }
+    }
+
+    /// Gives the listed mods that could use one of the `touched` images their thumbnail of now, and tells the renderer
+    /// about those that changed or whose image file was touched.
+    async fn refresh_thumbnails(self: &Arc<Self>, set: &WatcherSet, touched: Vec<String>) {
+        if !self.watcher_is_live(set) {
+            return;
+        }
+        let listed: Vec<JsonObject> = self.read(|inner| {
+            let all = inner.fields.get("allMods").and_then(Json::as_arr);
+            all.into_iter()
+                .flatten()
+                .filter_map(|mod_| match mod_ {
+                    Json::Obj(mod_) => Some(mod_.clone()),
+                    _ => None,
+                })
+                .collect()
+        });
+        let data_folder = set.data_folder.clone();
+        let updates = tokio::task::spawn_blocking(move || {
+            super::mods::thumbnail_updates(&data_folder, listed, &touched)
+        });
+        let Ok(updates) = updates.await else { return };
+        let scope = set.scope();
+        let changed = self.txn(|tx| {
+            let mut changed = Vec::new();
+            if !tx.inner.scope_is_valid(&scope) {
+                return changed;
+            }
+            let mut all = tx.get("allMods").and_then(Json::as_arr).cloned().unwrap_or_default();
+            for update in updates {
+                let key = pack_path_key(&update.path);
+                let known = all.iter_mut().find_map(|listed| match listed {
+                    Json::Obj(known) if pack_path_key(&text(known.get("path"))) == key => Some(known),
+                    _ => None,
+                });
+                let Some(known) = known else { continue };
+                if text(known.get("imgPath")) == update.img_path && !update.touched {
+                    continue;
+                }
+                known.insert("imgPath", Json::from(update.img_path.as_str()));
+                changed.push(json!({
+                    "path": text(known.get("path")),
+                    "imgPath": update.img_path,
+                    "imgVersion": update.img_version,
+                }));
+                if !update.img_path.is_empty() {
+                    tx.inner.mod_thumbnails.insert(update.img_path);
+                }
+            }
+            if !changed.is_empty() {
+                tx.set("allMods", Json::Arr(all));
+            }
+            changed
+        });
+        if !changed.is_empty() {
+            self.send_to_main("setModThumbnails", &changed);
         }
     }
 

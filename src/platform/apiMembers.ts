@@ -130,6 +130,7 @@ export const API_MEMBER_KINDS: Record<keyof WhmmApi, ApiMemberKind> = {
   sendAppControlReady: "send",
   sendMainPageReady: "send",
   addMod: "on",
+  setModThumbnails: "on",
   removeMod: "on",
   setModData: "on",
   setPackHeaderData: "on",

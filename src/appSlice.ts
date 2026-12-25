@@ -848,6 +848,16 @@ const appSlice = createSlice({
       const mods = action.payload;
       setCurrentPresetToMods(state, mods);
     },
+    /** Thumbnails that changed on disk. An empty `imgPath` removes the image. */
+    setModThumbnails: (state: AppState, action: PayloadAction<ModThumbnail[]>) => {
+      const thumbnails = new Map(action.payload.map((thumbnail) => [thumbnail.path, thumbnail]));
+      for (const mod of [...state.currentPreset.mods, ...state.allMods]) {
+        const thumbnail = thumbnails.get(mod.path);
+        if (!thumbnail) continue;
+        mod.imgPath = thumbnail.imgPath;
+        mod.imgVersion = thumbnail.imgVersion;
+      }
+    },
     addMod: (state: AppState, action: PayloadAction<Mod>) => {
       const mod = action.payload;
 
@@ -880,6 +890,7 @@ const appSlice = createSlice({
         mod.isEnabled = alreadyExistsByName.isEnabled;
         mod.author = alreadyExistsByName.author;
         mod.imgPath = alreadyExistsByName.imgPath;
+        mod.imgVersion = alreadyExistsByName.imgVersion;
         mod.humanName = alreadyExistsByName.humanName;
         mod.categories = alreadyExistsByName.categories;
         mod.loadOrder = alreadyExistsByName.loadOrder;
@@ -2278,6 +2289,7 @@ export const {
   setNodeEditorFavorites,
   orderImportedMods,
   addMod,
+  setModThumbnails,
   removeMod,
   importSteamCollection,
   enableModsByName,

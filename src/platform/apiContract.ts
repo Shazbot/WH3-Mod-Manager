@@ -235,6 +235,7 @@ export interface WhmmApi {
   sendAppControlReady: () => void;
   sendMainPageReady: () => void;
   addMod: (callback: (event: RendererEvent, mod: Mod) => void) => void;
+  setModThumbnails: (callback: (event: RendererEvent, thumbnails: ModThumbnail[]) => void) => void;
   removeMod: (callback: (event: RendererEvent, modPath: string) => void) => void;
   setModData: (callback: (event: RendererEvent, modDatas: ModData[]) => void) => void;
   setPackHeaderData: (callback: (event: RendererEvent, packHeaderData: PackHeaderData[]) => void) => void;

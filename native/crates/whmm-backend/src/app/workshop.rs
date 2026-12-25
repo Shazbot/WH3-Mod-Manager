@@ -907,6 +907,50 @@ esac
         assert!(pack.exists() && image.exists());
     }
 
+    /// A listed data mod that had no image when it was scanned.
+    fn listed_without_image(tag: &str) -> (Fixture, std::path::PathBuf, std::path::PathBuf) {
+        let f = Fixture::new(tag);
+        let data = f.dir.join("data");
+        std::fs::create_dir_all(&data).unwrap();
+        let pack = data.join("my.pack");
+        std::fs::write(&pack, b"pack").unwrap();
+        f.state.txn(|tx| {
+            tx.set("compressModsOnUpload", Json::Bool(false));
+            tx.set("gamesToGameFolderPaths", Json::parse(&json!({"wh3":{"dataFolder": data}}).to_string()).unwrap());
+            let listed = json!([{"name":"my.pack","path": pack, "imgPath": "", "isInData": true}]);
+            tx.set("allMods", Json::parse(&listed.to_string()).unwrap());
+        });
+        (f, data, pack)
+    }
+
+    #[tokio::test]
+    async fn an_image_created_after_the_scan_is_used_by_upload_and_update() {
+        for (tag, workshop_id, id) in [("workshop-new-image", None, "555"), ("workshop-update-image", Some("321"), "321")] {
+            let (f, data, pack) = listed_without_image(tag);
+            let image = data.join("my.png");
+            std::fs::write(&image, b"png").unwrap();
+
+            f.state.publish_mod(publish(&pack, std::path::Path::new(""), workshop_id));
+            let folder = data.join(format!("whmm_uploads_{id}"));
+            f.until("the upload and its cleanup", |f| {
+                !folder.exists() && f.sent("addToast").iter().any(|toast| toast["messages"][0] == "loc:modUpdated")
+            })
+            .await;
+            let title = if workshop_id.is_none() { " my.pack" } else { "" };
+            let update = format!("1142710 update {id} {} {} mod;units{title}", folder.display(), image.display());
+            assert_eq!(f.calls().last(), Some(&update));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_mod_without_an_image_creates_no_workshop_item() {
+        let (f, _, pack) = listed_without_image("workshop-no-image");
+        f.state.publish_mod(publish(&pack, std::path::Path::new(""), None));
+        f.until("the warning", |f| !f.sent("addToast").is_empty()).await;
+        assert_eq!(f.sent("addToast")[0]["messages"][0], "loc:missingModThumbnail");
+        assert!(f.calls().is_empty());
+    }
+
     #[tokio::test]
     async fn a_resubscribed_pack_starts_the_next_queue_entry() {
         let f = Fixture::new("workshop-queue");
