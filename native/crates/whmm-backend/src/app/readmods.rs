@@ -288,6 +288,7 @@ impl AppState {
         if pending.is_empty() {
             return;
         }
+        let _collect = crate::backend::CollectAfter;
         let updates: Vec<Json> = self.read(|inner| inner.fields.get("gameUpdates").and_then(Json::as_arr).cloned().unwrap_or_default());
         let state = self.clone();
         let work_game = scope.game.clone();

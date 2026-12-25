@@ -158,7 +158,7 @@ pub(crate) async fn run_compat_check(ctx: CommandContext, args: CompatCheckArgs,
         args.schema_path.clone().ok_or_else(|| CommandError::invalid_args("schemaPath is required"))?;
     let backend = ctx.backend().clone();
     backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let schema = load_schema(&schema_path)?;
             let input = CompatInput {
                 mod_pack_paths: args.mod_pack_paths,

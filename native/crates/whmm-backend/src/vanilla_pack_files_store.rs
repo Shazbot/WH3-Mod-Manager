@@ -582,7 +582,7 @@ pub async fn vanilla_pack_files_cache_ensure(
     let game = args.game.clone();
     let generation = args.generation;
     backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             if ctx.is_cancelled() || !generation_current(&user_data_path, &game, generation) {
                 return VanillaPackFilesCacheEnsureResult {
                     status: "cancelled".into(),

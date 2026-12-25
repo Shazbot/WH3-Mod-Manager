@@ -10,6 +10,8 @@ build = "build.rs"
 [dependencies]
 whmm-automation = { path = "../whmm-automation" }
 whmm-core = { path = "../whmm-core" }
+mimalloc = "=3.7.3"
+rayon = "1"
 # `whmm-cli mcp`: the official MCP SDK, without HTTP, macros or the client.
 rmcp = { version = "=3.17.0", default-features = false, features = ["server"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }

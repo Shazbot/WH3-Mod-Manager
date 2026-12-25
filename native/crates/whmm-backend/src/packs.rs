@@ -736,7 +736,7 @@ pub async fn pack_open(
     let game = game_of(&args.game)?;
     let backend = ctx.backend().clone();
     backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let pack = ctx.backend().shared.packs.open(&args.path, game)?;
             Ok(PackOpenResult {
                 pack_name: base_name(&args.path),
@@ -1303,7 +1303,7 @@ pub async fn pack_view(
     let game = game_of(&args.game)?;
     let backend = ctx.backend().clone();
     backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let schema = view_schema(&args.schema_path)?;
             let pack = ctx.backend().shared.packs.open(&args.path, game)?;
             ctx.check_cancelled()?;
@@ -1416,7 +1416,7 @@ pub async fn pack_bulk_rename(
     let backend = ctx.backend().clone();
     backend
         .clone()
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             if args.path.starts_with("memory://") {
                 return Err(CommandError::invalid_args(
                     "Bulk rename requires a disk pack",
@@ -3108,7 +3108,7 @@ pub async fn pack_write_generated(
     let backend = ctx.backend().clone();
     backend
         .clone()
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let path = args.path;
             let mut entries = Vec::with_capacity(args.files.len());
             for file in args.files {
@@ -3151,7 +3151,7 @@ pub async fn pack_write_committed_flow(
     let backend = ctx.backend().clone();
     backend
         .clone()
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let path = args.path;
             let slot = backend.shared.packs.slot(&path)?;
             let _saving = backend
@@ -3288,7 +3288,7 @@ pub async fn pack_save(
     let backend = ctx.backend().clone();
     backend
         .clone()
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let source_is_memory = args.path.starts_with("memory://");
             let destination = args
                 .destination

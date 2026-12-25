@@ -1105,7 +1105,7 @@ pub(crate) async fn analyze_paths_with_callback(
         let path2 = path.clone();
         let result = ctx
             .backend()
-            .spawn_cpu(move || {
+            .spawn_heavy(move || {
                 let size = std::fs::metadata(&path2).map(|m| m.len()).unwrap_or(0);
                 let result = analyze_pack(
                     &ctx2,

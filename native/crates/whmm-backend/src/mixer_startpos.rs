@@ -559,7 +559,7 @@ pub(crate) async fn trim_observed(
     let backend = ctx.backend().clone();
     let planned = {
         let (ctx, args) = (ctx.clone(), args.clone());
-        backend.spawn_cpu(move || plan(&ctx, &args)).await??
+        backend.spawn_heavy(move || plan(&ctx, &args)).await??
     };
     let plan = match planned {
         Plan::Done(result) => return Ok(result),
@@ -618,7 +618,7 @@ pub(crate) async fn trim_observed(
             let result = {
                 let (ctx, args, plan) = (ctx.clone(), args.clone(), plan.clone());
                 backend
-                    .spawn_cpu(move || {
+                    .spawn_heavy(move || {
                         build(&ctx, &args, &plan, cancel_check(&ctx), observer.as_ref())
                     })
                     .await

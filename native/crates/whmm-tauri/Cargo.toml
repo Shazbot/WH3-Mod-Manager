@@ -24,6 +24,7 @@ update-test-endpoint = ["whmm-backend/update-test-endpoint"]
 
 [dependencies]
 whmm-backend = { path = "../whmm-backend" }
+mimalloc = "=3.7.3"
 tauri = { version = "=2.13.1", features = ["specta"] }
 tauri-plugin-dialog = "=2.9.0"
 tauri-plugin-clipboard-manager = "=2.5.0"

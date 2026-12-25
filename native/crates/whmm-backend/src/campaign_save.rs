@@ -90,7 +90,7 @@ pub async fn campaign_save_read(
     args: CampaignSaveReadArgs,
 ) -> Result<CampaignSaveReadResult, CommandError> {
     let backend = ctx.backend().clone();
-    backend.spawn_cpu(move || read_save(&ctx, &args)).await?
+    backend.spawn_heavy(move || read_save(&ctx, &args)).await?
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
@@ -140,7 +140,7 @@ pub async fn campaign_save_write(
     args: CampaignSaveWriteArgs,
 ) -> Result<CampaignSaveWriteResult, CommandError> {
     let backend = ctx.backend().clone();
-    backend.spawn_cpu(move || write_save(&ctx, &args)).await?
+    backend.spawn_heavy(move || write_save(&ctx, &args)).await?
 }
 
 pub(crate) fn commands() -> Vec<Command> {

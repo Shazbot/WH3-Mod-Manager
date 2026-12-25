@@ -489,7 +489,7 @@ pub async fn vanilla_pack_index_ensure(
     let game = args.game.clone();
     let build_id = ctx.request_id().map(str::to_string).unwrap_or_else(|| format!("{}-packIndex-{}", game, args.generation));
     let request_id = ctx.request_id().map(str::to_string);
-    backend.spawn_cpu(move || ensure_pack_index_inner(args, &state.shared.caches, |phase, percent, status, detail| {
+    backend.spawn_heavy(move || ensure_pack_index_inner(args, &state.shared.caches, |phase, percent, status, detail| {
         ctx.emit(&crate::events::VanillaPackIndexBuildProgress {
             request_id: request_id.clone(), build_id: build_id.clone(), game: game.clone(), phase: phase.into(), percent,
             status: status.into(), detail,

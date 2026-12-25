@@ -281,6 +281,7 @@ impl AppState {
     }
 
     async fn run_scan(self: &Arc<Self>, run: u64, game: &str) {
+        let _collect = crate::backend::CollectAfter;
         let started = tokio::time::Instant::now();
         let is_current = |state: &AppState| state.read(|inner| inner.scan_is_current(run, game));
         let has_worker = self.has_steam_worker();

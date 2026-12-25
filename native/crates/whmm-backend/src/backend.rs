@@ -4,12 +4,92 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::task::{Context, Poll};
+use std::time::Duration;
 
 use tokio::sync::{oneshot, watch};
 
 use crate::error::CommandError;
 use crate::events::{BackendEvent, EventSink};
 use crate::registry::{BufferFuture, Command, Invoke};
+
+/// Set once by a program whose allocator keeps freed memory: hands the calling thread's back to the system.
+static ALLOCATOR_COLLECT: OnceLock<fn()> = OnceLock::new();
+/// The backend pool, whose threads each have freed memory of their own to hand back.
+static COLLECT_POOL: OnceLock<Arc<rayon::ThreadPool>> = OnceLock::new();
+static COLLECTOR: Collector = Collector::new();
+
+/// Long enough for the caller of a heavy job to have sent and dropped its result.
+const ALLOCATOR_COLLECT_DELAY: Duration = Duration::from_secs(2);
+
+pub fn set_allocator_collect(collect: fn()) {
+    let _ = ALLOCATOR_COLLECT.set(collect);
+}
+
+/// Runs the collect hook, when one is set, shortly afterwards on every pool thread and on a helper thread. Requests are
+/// coalesced; pool threads take it between their jobs and only the helper thread waits for them.
+pub(crate) fn collect_allocator_later() {
+    let Some(&collect) = ALLOCATOR_COLLECT.get() else { return };
+    COLLECTOR.request(ALLOCATOR_COLLECT_DELAY, move || {
+        if let Some(pool) = COLLECT_POOL.get() {
+            pool.broadcast(|_| collect());
+        }
+        collect();
+    });
+}
+
+/// Calls [`collect_allocator_later`] when dropped: for a heavy job that ends on any path.
+pub(crate) struct CollectAfter;
+
+impl Drop for CollectAfter {
+    fn drop(&mut self) {
+        collect_allocator_later();
+    }
+}
+
+/// At most one thread and one pending run, with a run after the last request.
+struct Collector {
+    state: Mutex<CollectorState>,
+}
+
+struct CollectorState {
+    requested: bool,
+    running: bool,
+}
+
+impl Collector {
+    const fn new() -> Self {
+        Self { state: Mutex::new(CollectorState { requested: false, running: false }) }
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, CollectorState> {
+        self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Runs `collect` after `delay` on the helper thread, which is started if none is waiting or running. A request made
+    /// while it runs makes it run once more. The thread is detached: it delays neither the caller nor the exit.
+    fn request(&'static self, delay: Duration, collect: impl Fn() + Send + 'static) {
+        {
+            let mut state = self.state();
+            state.requested = true;
+            if std::mem::replace(&mut state.running, true) {
+                return;
+            }
+        }
+        let spawned = std::thread::Builder::new().name("whmm-allocator-collect".into()).spawn(move || loop {
+            std::thread::sleep(delay);
+            self.state().requested = false;
+            collect();
+            let mut state = self.state();
+            if !state.requested {
+                state.running = false;
+                return;
+            }
+        });
+        if spawned.is_err() {
+            self.state().running = false;
+        }
+    }
+}
 
 /// Cancellation handle shared by `Backend::cancel` and the running command.
 #[derive(Clone)]
@@ -210,13 +290,17 @@ impl Backend {
     /// The pool for CPU-heavy command work. Created on first use with whmm-core's default thread count.
     pub fn pool(&self) -> &Arc<rayon::ThreadPool> {
         self.shared.pool.get_or_init(|| {
-            Arc::new(
+            let pool = Arc::new(
                 rayon::ThreadPoolBuilder::new()
                     .num_threads(whmm_core::codec_bench::default_threads())
                     .thread_name(|i| format!("whmm-backend-{i}"))
                     .build()
                     .expect("backend rayon pool"),
-            )
+            );
+            if ALLOCATOR_COLLECT.get().is_some() {
+                let _ = COLLECT_POOL.set(pool.clone());
+            }
+            pool
         })
     }
 
@@ -234,6 +318,20 @@ impl Backend {
             Ok(Err(payload)) => Err(CommandError::internal(panic_message(payload.as_ref()))),
             Err(_) => Err(CommandError::internal("CPU task was dropped")),
         }
+    }
+
+    /// [`Backend::spawn_cpu`] for a job that can allocate a lot (a build, search, check or save): what it freed goes back
+    /// to the system shortly afterwards.
+    pub(crate) async fn spawn_heavy<T: Send + 'static>(
+        &self,
+        f: impl FnOnce() -> T + Send + 'static,
+    ) -> Result<T, CommandError> {
+        let after = CollectAfter;
+        self.spawn_cpu(move || {
+            let _after = after;
+            f()
+        })
+        .await
     }
 
     /// Drops every model, the cached map and every open vanilla reader; the backend stays usable and rebuilds on
@@ -406,6 +504,64 @@ impl Backend {
         }))
         .map_err(|p| CommandError::internal(panic_message(p.as_ref())))?;
         CatchBufferPanic { fut }.await
+    }
+}
+
+#[cfg(test)]
+mod allocator_collect_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    fn collector() -> &'static Collector {
+        Box::leak(Box::new(Collector::new()))
+    }
+
+    fn idle(collector: &Collector) {
+        for _ in 0..500 {
+            if !collector.state().running {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        panic!("the collect thread did not end");
+    }
+
+    #[test]
+    fn requests_before_the_run_are_one_run_and_a_request_during_it_is_one_more() {
+        let collector = collector();
+        let runs = Arc::new(AtomicUsize::new(0));
+        let (entered_tx, entered) = std::sync::mpsc::channel();
+        let (release, gate) = std::sync::mpsc::channel::<()>();
+        let counted = runs.clone();
+        let gate = Mutex::new(gate);
+        let collect = move || {
+            counted.fetch_add(1, Ordering::SeqCst);
+            entered_tx.send(()).unwrap();
+            gate.lock().unwrap().recv().unwrap();
+        };
+        collector.request(Duration::from_millis(50), collect);
+        for _ in 0..20 {
+            collector.request(Duration::from_millis(50), || panic!("a second thread was started"));
+        }
+        entered.recv_timeout(Duration::from_secs(5)).unwrap();
+        // Jobs that end while the collect runs: the requester does not wait, and one more run follows.
+        for _ in 0..20 {
+            collector.request(Duration::from_millis(50), || panic!("a second thread was started"));
+        }
+        release.send(()).unwrap();
+        entered.recv_timeout(Duration::from_secs(5)).unwrap();
+        release.send(()).unwrap();
+        idle(collector);
+        assert_eq!(runs.load(Ordering::SeqCst), 2);
+    }
+
+    #[test]
+    fn without_a_hook_nothing_is_started() {
+        assert!(ALLOCATOR_COLLECT.get().is_none());
+        drop(CollectAfter);
+        collect_allocator_later();
+        assert!(!COLLECTOR.state().running);
+        assert!(!COLLECTOR.state().requested);
     }
 }
 

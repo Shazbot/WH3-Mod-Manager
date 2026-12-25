@@ -128,7 +128,7 @@ pub async fn esf_map_build(ctx: CommandContext, args: EsfMapBuildArgs) -> Result
     let game = game_of(&args.game)?;
     let backend = ctx.backend().clone();
     backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             ctx.check_cancelled()?;
             let registry = &ctx.backend().shared.caches;
             let used = resolve_index(registry, args.vanilla_pack_index.as_ref());
@@ -194,7 +194,7 @@ pub async fn esf_map_slot_templates(ctx: CommandContext, args: EsfMapSlotTemplat
     let game = game_of(&args.game)?;
     let backend = ctx.backend().clone();
     backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             ctx.check_cancelled()?;
             let mods: Vec<String> = args.mods.iter().map(|m| m.path.clone()).collect();
             let loaded = load_startpos_region_slot_templates(&SlotArgs {
@@ -325,7 +325,7 @@ pub async fn esf_map(ctx: CommandContext, args: EsfMapArgs) -> Result<EsfMapResu
     let model = model_for(&ctx, &args.buildings_signature)?;
     let backend = ctx.backend().clone();
     backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             ctx.check_cancelled()?;
             let mut timings: Vec<EsfMapTiming> = Vec::new();
             let registry = &ctx.backend().shared.caches;

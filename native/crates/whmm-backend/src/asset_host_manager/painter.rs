@@ -1711,6 +1711,7 @@ impl AssetHostManager {
         args: AssetHostPainterExportArgs,
         buffers: Vec<Vec<u8>>,
     ) -> Result<PainterResult, CommandError> {
+        let _collect = crate::backend::CollectAfter;
         let inner = &self.inner;
         let (_slot, _queued_at, generation) = inner.enter_queue(args.ordinal).await.turn().await;
         let asset_value = match &args.asset_path {
@@ -2788,6 +2789,7 @@ impl AssetHostManager {
         &self,
         args: AssetHostPainterOpenArgs,
     ) -> Result<(PainterOpenResult, Vec<Vec<u8>>), CommandError> {
+        let _collect = crate::backend::CollectAfter;
         tokio::task::spawn_blocking(move || read_open_project(&args.pack_path))
             .await
             .map_err(|error| CommandError::new("Error", error.to_string()))?

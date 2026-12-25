@@ -420,7 +420,7 @@ pub(crate) async fn run(
     };
     let backend = ctx.backend().clone();
     let done = backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let mut model_gone = false;
             let result = (|| {
                 let context = save_context(&ctx)?;

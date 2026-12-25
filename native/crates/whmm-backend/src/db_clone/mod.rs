@@ -33,14 +33,14 @@ pub use tree::*;
 #[specta::specta]
 pub async fn db_clone_tree(ctx: CommandContext, args: DbCloneTreeArgs) -> Result<Option<Vec<DbCloneTreeWireNode>>, CommandError> {
     let backend = ctx.backend().clone();
-    backend.clone().spawn_cpu(move || build_tree(&backend.shared, &args)).await?
+    backend.clone().spawn_heavy(move || build_tree(&backend.shared, &args)).await?
 }
 
 /// Finds the indirect references of one node (`buildDBIndirectReferences`), in order, as parentless nodes.
 #[specta::specta]
 pub async fn db_clone_indirect_refs(ctx: CommandContext, args: DbCloneIndirectRefsArgs) -> Result<Vec<DbCloneTreeWireNode>, CommandError> {
     let backend = ctx.backend().clone();
-    backend.clone().spawn_cpu(move || build_indirect_refs(&backend.shared, &args)).await?
+    backend.clone().spawn_heavy(move || build_indirect_refs(&backend.shared, &args)).await?
 }
 
 /// Reports the non-terminal progress of a run as `db_clone_progress` events and reads the request's cancellation.
@@ -70,7 +70,7 @@ impl Reporter for ContextReporter {
 #[specta::specta]
 pub async fn db_clone_execute(ctx: CommandContext, args: DbCloneExecuteArgs) -> Result<DbCloneExecuteResult, CommandError> {
     let backend = ctx.backend().clone();
-    backend.clone().spawn_cpu(move || execute_db_clone(&backend.shared, &args, &ContextReporter { ctx })).await?
+    backend.clone().spawn_heavy(move || execute_db_clone(&backend.shared, &args, &ContextReporter { ctx })).await?
 }
 
 pub fn commands() -> Vec<Command> {

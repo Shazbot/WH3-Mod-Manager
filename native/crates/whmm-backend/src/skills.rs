@@ -223,7 +223,7 @@ pub async fn skills_build(ctx: CommandContext, args: SkillsBuildArgs) -> Result<
         .ok_or_else(|| CommandError::invalid_args(format!("Unknown game {}", args.game)))?;
     let backend = ctx.backend().clone();
     backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let registry = &ctx.backend().shared.caches;
             let db_identity = PackIdentity::of(&args.db_pack_path)
                 .ok_or_else(|| CommandError::internal(format!("Cannot read {}", args.db_pack_path)))?;

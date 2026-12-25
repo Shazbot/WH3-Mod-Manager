@@ -76,7 +76,7 @@ pub async fn visuals_units(ctx: CommandContext, args: VisualsUnitsArgs) -> Resul
         .ok_or_else(|| CommandError::invalid_args(format!("Unknown game {}", args.game)))?;
     let backend = ctx.backend().clone();
     backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let registry = &ctx.backend().shared.caches;
             let schema = load_schema(&args.schema_path)?;
             let schema_bytes = std::fs::read(&args.schema_path)

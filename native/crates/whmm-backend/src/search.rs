@@ -172,7 +172,7 @@ pub(crate) async fn run_global_search(ctx: CommandContext, args: GlobalSearchArg
     }
     let backend = ctx.backend().clone();
     backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let registry = &ctx.backend().shared.caches;
             let schema = match args.schema_path.as_deref() {
                 Some(path) => Some(load_schema(path)?),

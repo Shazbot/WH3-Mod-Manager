@@ -528,7 +528,7 @@ pub struct RpfmTsvConvertResult {
 #[specta::specta]
 pub async fn rpfm_tsv_convert(ctx: CommandContext, args: RpfmTsvConvertArgs) -> Result<RpfmTsvConvertResult, CommandError> {
     ctx.backend()
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let schema = shared_schema(&args.schema_path).map_err(|message| CommandError::new("RPFM_TSV", message))?;
             convert_rpfm_tsv(&args.contents, &args.fallback_packed_file_name, &schema, &args.source_path)
                 .map(|converted| RpfmTsvConvertResult {

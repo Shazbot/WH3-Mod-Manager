@@ -453,6 +453,8 @@ pub(crate) async fn start_game(
     env: LaunchEnv,
 ) -> StartGameResult {
     let state = &backend.shared.app;
+    // Preparing a launch reads and writes packs, off the pool as well.
+    let _collect = crate::backend::CollectAfter;
     let Some(slot) = backend.shared.app_control.try_begin_launch() else {
         state.send_to_main("handleLog", &LAUNCH_IN_PROGRESS_MESSAGE);
         let toast = serde_json::json!({ "type": "warning", "messages": [LAUNCH_IN_PROGRESS_MESSAGE], "startTime": super::log::now_ms() });

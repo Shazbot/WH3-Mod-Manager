@@ -367,7 +367,7 @@ pub async fn visuals_extract(
     if args.recursive == Some(true) && files.len() != 1 {
         return Ok(failure(0, Vec::new(), "Recursive Visuals extraction requires exactly one root file"));
     }
-    ctx.backend().spawn_cpu(move || extract(&session, &args, files)).await
+    ctx.backend().spawn_heavy(move || extract(&session, &args, files)).await
 }
 
 pub(super) fn commands() -> Vec<Command> {

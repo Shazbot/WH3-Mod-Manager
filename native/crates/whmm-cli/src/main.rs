@@ -24,6 +24,9 @@ use whmm_automation::references::disk::DiskReferences;
 use whmm_automation::registry::{execute, not_ported, success};
 use whmm_automation::{AutomationError, CancelToken, Code, Context, Json, Result, Value};
 
+#[global_allocator]
+static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
 const HELP: &str = include_str!("help.txt");
 
 fn out(text: &str) {

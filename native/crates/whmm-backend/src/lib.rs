@@ -82,7 +82,7 @@ pub use app_control::{
     endpoint as control_endpoint, wire::PROTOCOL_VERSION as CONTROL_PROTOCOL_VERSION,
     INFO_FILE_NAME as CONTROL_INFO_FILE_NAME,
 };
-pub use backend::{Backend, CancelToken, CommandContext};
+pub use backend::{set_allocator_collect, Backend, CancelToken, CommandContext};
 pub use whmm_core::host_env;
 pub use error::{
     CommandError, CACHE_INTEGRITY, CACHE_INVALID, CACHE_MISS, CANCELLED, INTERNAL, INVALID_ARGS,

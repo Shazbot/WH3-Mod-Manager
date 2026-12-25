@@ -143,7 +143,7 @@ impl VisualsSession {
         self.file_list
             .get_or_try_init(|| async {
                 let session = self.clone();
-                backend.spawn_cpu(move || Arc::new(session.build_file_list())).await
+                backend.spawn_heavy(move || Arc::new(session.build_file_list())).await
             })
             .await
             .cloned()
@@ -156,7 +156,7 @@ impl VisualsSession {
             return Ok(true);
         }
         let session = self.clone();
-        let list = backend.spawn_cpu(move || session.prefill_list()).await?;
+        let list = backend.spawn_heavy(move || session.prefill_list()).await?;
         Ok(match list {
             Some(list) => {
                 let _ = self.file_list.set(Arc::new(list));

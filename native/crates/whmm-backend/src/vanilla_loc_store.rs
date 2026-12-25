@@ -620,7 +620,7 @@ pub async fn vanilla_loc_cache_ensure(
 ) -> Result<VanillaLocCacheEnsureResult, CommandError> {
     let backend = ctx.backend().clone();
     let state = backend.clone();
-    backend.spawn_cpu(move || ensure_loc_cache(&args, &state.shared.caches, &|| ctx.is_cancelled())).await?
+    backend.spawn_heavy(move || ensure_loc_cache(&args, &state.shared.caches, &|| ctx.is_cancelled())).await?
 }
 
 pub fn commands() -> Vec<Command> {

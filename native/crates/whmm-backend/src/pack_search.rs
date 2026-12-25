@@ -99,7 +99,7 @@ pub async fn pack_search(
 ) -> Result<Vec<String>, CommandError> {
     let backend = ctx.backend().clone();
     backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let regex = Matcher::new_unbounded(
                 &args.search_term.encode_utf16().collect::<Vec<_>>(),
                 false,

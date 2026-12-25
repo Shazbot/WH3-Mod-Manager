@@ -323,7 +323,7 @@ async fn compress_with_progress_mode(
     let ctx2 = ctx.clone();
     let result = ctx
         .backend()
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let codec = whmm_core::codec_bench::compress_frame;
             transaction(&ctx2, &source, &target, same, &pack, args, callback, &codec)
         })

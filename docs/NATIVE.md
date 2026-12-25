@@ -28,6 +28,10 @@ Also: [IPC.md](IPC.md), [CACHES.md](CACHES.md), [FLOWS.md](FLOWS.md), [HEADLESS.
 the module docs of the code. The Buildings and Ancillaries queries take pending (unsaved) table rows from the renderer and
 apply them to a copy; the built model itself is never changed.
 
+`whmm-tauri` and `whmm-cli` use mimalloc (`#[global_allocator]` in their `main.rs`; libraries do not). It keeps freed memory,
+so the backend schedules a collect about 2 s after a heavy job (`Backend::spawn_heavy`, `CollectAfter`; hook set by
+`set_allocator_collect`), and `whmm-cli mcp` collects after each job. New heavy jobs should use them.
+
 ## Build and run
 
 For a checkout on a Windows drive use Windows Node, Yarn and the MSVC Rust toolchain; run Cargo from `native/`.

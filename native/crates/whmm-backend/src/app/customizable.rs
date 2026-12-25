@@ -113,6 +113,7 @@ impl AppState {
     /// `getCustomizableMods`: the customizable tables of `paths`. The map replaces the entries of `paths` (a pack that no
     /// longer holds a table loses its entry) and goes to the renderer when it changed.
     pub(crate) async fn get_customizable_mods(self: &Arc<Self>, paths: Vec<String>, tables: Vec<String>) {
+        let _collect = crate::backend::CollectAfter;
         if paths.is_empty() {
             return;
         }

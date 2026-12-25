@@ -1538,7 +1538,7 @@ pub async fn vanilla_db_cache_ensure(
     let state = backend.clone();
     let request_id = ctx.request_id().map(str::to_string);
     backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let game = args.game.clone();
             let mut build_id = None::<String>;
             ensure_db_cache(

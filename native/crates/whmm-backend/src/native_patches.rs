@@ -578,7 +578,7 @@ pub(crate) async fn prepare_plan(backend: &crate::backend::Backend, args: Native
         None => Vec::new(),
     };
     let result = backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let packs: Vec<InspectPackArgs> = args.packs.into_iter().map(Into::into).collect();
             let effective: Vec<InspectPackArgs> = args.effective.into_iter().map(Into::into).collect();
             plan_core(&args.run_id, &args.target_path, &packs, &effective, contributions, &mut |notice| on_skipped(notice)).result

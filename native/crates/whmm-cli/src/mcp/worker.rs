@@ -57,7 +57,12 @@ pub fn start(options: Arc<Options>, session: Arc<Session>) -> Worker {
         // Ends when the reader drops the queue, or at the first job after the shutdown.
         loop {
             match jobs.recv_timeout(Duration::from_millis(100)) {
-                Ok(job) => runner.run(job),
+                Ok(job) => {
+                    runner.run(job);
+                    // The server lives on: give back what the job freed (mimalloc keeps it otherwise).
+                    rayon::broadcast(|_| mimalloc::collect(true));
+                    mimalloc::collect(true);
+                }
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
                 Err(mpsc::RecvTimeoutError::Disconnected) => break,
             }

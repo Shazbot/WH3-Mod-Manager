@@ -199,7 +199,7 @@ pub async fn flows_execute_graph(ctx: CommandContext, args: FlowsExecuteGraphArg
     let cancel = ctx.clone();
     let outcome = ctx
         .backend()
-        .spawn_cpu(move || execute_request(request, COVERED_NODE_TYPES, &mut EngineNodes, &|| cancel.is_cancelled()))
+        .spawn_heavy(move || execute_request(request, COVERED_NODE_TYPES, &mut EngineNodes, &|| cancel.is_cancelled()))
         .await?;
     match outcome {
         Ok(response) => Ok(FlowsExecuteGraphResult {
@@ -301,7 +301,7 @@ pub async fn flows_inspect_onnx_pack(ctx: CommandContext, args: FlowsInspectOnnx
 
     let result = ctx
         .backend()
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             fn nonempty(value: Option<String>, fallback: &str) -> String {
                 value
                     .filter(|text| !text.is_empty())
@@ -449,7 +449,7 @@ pub(crate) async fn run_launch_flows(
     let as_handle = native_patch_contributions_as_handle;
     let outcome = ctx
         .backend()
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             whmm_flows::launch::run_launch(
                 flow_ctx,
                 &mods,

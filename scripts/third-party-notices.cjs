@@ -74,6 +74,7 @@ const REVIEWED = {
   "crate:selectors": sameTextAs("crate:cssparser"),
   "crate:fxhash": mit("cbreeden"),
   "crate:mac": mit("Jonathan Reem"),
+  "crate:mimalloc": sameTextAs("crate:libmimalloc-sys"),
   "crate:specta": mit("Oscar Beaumont"),
   "crate:specta-serde": mit("Oscar Beaumont"),
   "crate:specta-typescript": mit("Oscar Beaumont"),

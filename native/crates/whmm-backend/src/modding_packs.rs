@@ -261,7 +261,7 @@ pub async fn modding_folder_packs_create(
     }
     let schema_path = args.schema_path;
     ctx.backend()
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let mut schema = || match &schema_path {
                 Some(path) => shared_schema(path),
                 None => Err("No schema is available for RPFM TSV conversion".to_owned()),

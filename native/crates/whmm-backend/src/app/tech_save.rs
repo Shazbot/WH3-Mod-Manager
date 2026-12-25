@@ -1083,7 +1083,7 @@ pub(crate) async fn run(
     };
     let backend = ctx.backend().clone();
     backend
-        .spawn_cpu(move || {
+        .spawn_heavy(move || {
             let failed = |error: String| {
                 log::error!("Failed to save {label}: {error}");
                 SaveResult::failed(error)

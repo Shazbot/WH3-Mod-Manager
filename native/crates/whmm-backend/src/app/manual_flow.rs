@@ -212,6 +212,7 @@ impl AppApi<'_> {
         utc_offset_minutes: f64,
         onnx_runtime_path: Option<String>,
     ) -> Result<String, CommandError> {
+        let _collect = crate::backend::CollectAfter;
         let request: ManualGraph = serde_json::from_str(request_json)
             .map_err(|error| CommandError::invalid_args(error.to_string()))?;
         let state = self.state();
