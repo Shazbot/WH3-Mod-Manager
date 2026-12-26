@@ -2388,6 +2388,13 @@
   "epicNativePatchesUnsupported": "Os patches nativos não são suportados na versão da Epic Games Store; o jogo inicia sem eles.",
   "switchGame": "Trocar de jogo",
   "gamesNotFound": "Não encontrados: clique para localizar",
+  "createShortcut": "Criar atalho",
+  "addShortcutToDesktop": "Adicionar à área de trabalho",
+  "addShortcutToStartMenu": "Adicionar ao menu Iniciar",
+  "addShortcutToApplicationsMenu": "Adicionar ao menu de aplicativos",
+  "shortcutCreated": "Atalho criado:",
+  "shortcutPinHint": "Para fixá-lo na barra de tarefas, clique com o botão direito no atalho e escolha Fixar na barra de tarefas.",
+  "shortcutFailed": "Não foi possível criar o atalho:",
   "lookingForGames": "Procurando jogos...",
   "gameLookupFailed": "Não foi possível verificar quais jogos estão instalados."
 }

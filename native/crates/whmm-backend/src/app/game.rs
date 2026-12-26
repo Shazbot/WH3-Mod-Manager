@@ -13,6 +13,7 @@ use super::config_store::{self, ReadResult};
 use super::epic;
 use super::folders;
 use super::games;
+use super::shortcuts;
 use super::state::{AppState, AppStateDelta, Txn};
 use crate::events::WindowTarget;
 
@@ -421,9 +422,18 @@ impl AppState {
 
     // ---- Reading the config ------------------------------------------------------------------------------------
 
-    /// `readConfig`'s state half: applies a read config and returns the flat shape for the renderer.
-    async fn apply_read_config(self: &Arc<Self>, config: Json, path_is_user_data: bool) -> Json {
-        let Json::Obj(mut config) = config else { return Json::Null };
+    /// The game of `--game`, the first time only: a reload keeps the game the user has switched to since.
+    fn take_launch_game(&self) -> Option<String> {
+        if self.txn(|tx| std::mem::replace(&mut tx.inner.launch_game_taken, true)) {
+            return None;
+        }
+        shortcuts::requested_game(&self.facts()?.start_args)
+    }
+
+    /// `readConfig`'s state half: applies a read config and returns the flat shape for the renderer, with the
+    /// `launch_game` whose folders are nowhere (the saved game stays then).
+    async fn apply_read_config(self: &Arc<Self>, config: Json, path_is_user_data: bool, launch_game: Option<&str>) -> (Json, Option<String>) {
+        let Json::Obj(mut config) = config else { return (Json::Null, None) };
         // What is on disk now (before the fixes below), so an identical first payload is not written again.
         if !self.read(|inner| inner.has_read_config) {
             self.config_io.set_starting_json(Json::Obj(config.clone()).to_json_string(), path_is_user_data);
@@ -448,6 +458,21 @@ impl AppState {
             let order = folders::normalize_mod_source_order(&epic::mod_source_ids(&paths), &string_list(paths.get("modSourceOrder")), features_for_modders);
             paths.insert("modSourceOrder", strings_json(&order));
             folder_paths.insert(game.id, Json::Obj(paths));
+        }
+        // Replaces the saved game only now: change detection still compares with what is on disk.
+        let mut missing_launch_game = None;
+        if let Some(game) = launch_game.filter(|game| *game != text(config.get("currentGame"))) {
+            // The folder lookup works on the state.
+            self.txn(|tx| {
+                tx.set_bool("isFeaturesForModdersEnabled", features_for_modders);
+                tx.set("gamesToGameFolderPaths", Json::Obj(folder_paths.clone()));
+            });
+            if self.has_game_folder(game).await || self.find_folder_paths_again(game).await {
+                folder_paths.insert(game, Json::Obj(self.folders_of(game)));
+                config.insert("currentGame", game.into());
+            } else {
+                missing_launch_game = Some(game.to_owned());
+            }
         }
         let current_game = text(config.get("currentGame"));
         if let Some(Json::Obj(paths)) = folder_paths.get_mut(&current_game) {
@@ -523,7 +548,7 @@ impl AppState {
                 json!({ "currentGame": current_game, "cleanUpWorkshopModStagingAfterGameExit": cleanup.is_truthy(), "appFolderPaths": app_paths }),
             )
             .await;
-        renderer
+        (renderer, missing_launch_game)
     }
 
     fn vanilla_names(&self) -> Vec<String> {
@@ -535,13 +560,16 @@ impl AppState {
     /// `readAppConfig`: the first thing the renderer asks after the handshake.
     pub(crate) async fn read_app_config(self: &Arc<Self>) {
         let mut does_config_exist = true;
+        let launch_game = self.take_launch_game();
+        let mut missing_launch_game = None;
         let state = self.clone();
         let result = tokio::task::spawn_blocking(move || config_store::read_app_config(&state)).await;
         let result = result.unwrap_or_else(|error| ReadResult::Unreadable { path: Default::default(), error: error.to_string() });
         let user_data = self.facts().map(|facts| std::path::PathBuf::from(facts.user_data_dir).join("config.json"));
         match result {
             ReadResult::Ok { config, path } => {
-                let renderer = self.apply_read_config(config, Some(&path) == user_data.as_ref()).await;
+                let (renderer, missing) = self.apply_read_config(config, Some(&path) == user_data.as_ref(), launch_game.as_deref()).await;
+                missing_launch_game = missing;
                 self.send_to_main("fromAppConfig", &renderer);
             }
             other => {
@@ -561,7 +589,11 @@ impl AppState {
                 does_config_exist = false;
             }
         }
-        let games_to_check: Vec<String> = if does_config_exist { vec![self.current_game()] } else { games::GAMES.iter().map(|game| game.id.to_owned()).collect() };
+        let mut games_to_check: Vec<String> = if does_config_exist { vec![self.current_game()] } else { games::GAMES.iter().map(|game| game.id.to_owned()).collect() };
+        // A first run tries the game of `--game` before the others.
+        if !does_config_exist {
+            games_to_check.sort_by_key(|game| launch_game.as_deref() != Some(game.as_str()));
+        }
         for game in games_to_check {
             log::info!("checking game: {game}");
             let paths = self.folders_of(&game);
@@ -608,6 +640,10 @@ impl AppState {
         }
         let language = self.read(|inner| inner.fields.get("currentLanguage").cloned().unwrap_or(Json::Null));
         self.send_to_main("setCurrentLanguage", &language);
+        // After `fromAppConfig`, so the page can show the folder setup.
+        if let Some(game) = missing_launch_game {
+            self.request_folder_paths(&game);
+        }
         #[cfg(test)]
         self.hooks.run(&self.sink, "afterConfigRead", json!({ "game": current })).await;
     }
@@ -744,6 +780,31 @@ impl AppState {
         self.write_app_config(&payload_game, &config);
         self.switch_to_game(game).await;
         Ok(())
+    }
+
+    // ---- Games asked for by a second launch ----------------------------------------------------------------------
+
+    /// A second launch with `--game`: the main page switches, so unsaved edits are saved first. Until it is ready the
+    /// latest request waits.
+    pub(crate) fn request_game_from_launch(&self, args: &[String]) {
+        let Some(game) = shortcuts::requested_game(args) else { return };
+        self.txn(|tx| {
+            if tx.inner.game_requests_ready {
+                tx.send_main("requestShortcutGame", &game);
+            } else {
+                tx.inner.pending_game_request = Some(game);
+            }
+        });
+    }
+
+    /// Whether the main page has its config and listens; false again when it reloads.
+    pub(crate) fn set_game_requests_ready(&self, ready: bool) {
+        self.txn(|tx| {
+            tx.inner.game_requests_ready = ready;
+            if let Some(game) = ready.then(|| tx.inner.pending_game_request.take()).flatten() {
+                tx.send_main("requestShortcutGame", &game);
+            }
+        });
     }
 
     // ---- Settings the renderer syncs ---------------------------------------------------------------------------

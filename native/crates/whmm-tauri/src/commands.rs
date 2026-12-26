@@ -199,6 +199,13 @@ pub async fn app_get_installed_games(backend: Backends<'_>) -> Result<Vec<String
     backend.app().installed_games().await.map_err(|e| e.message)
 }
 
+/// `createGameShortcut`: `location` is `desktop` or `menu`; answers the shortcut's path.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_create_game_shortcut(backend: Backends<'_>, game: String, location: String) -> Result<String, String> {
+    backend.app().create_game_shortcut(&game, &location).await.map_err(|e| e.message)
+}
+
 /// `requestLanguageChange`.
 #[tauri::command]
 #[specta::specta]
@@ -1615,11 +1622,13 @@ pub fn app_control_ready(backend: Backends<'_>) {
     backend.app().app_control_ready(crate::MAIN_PAGE_SOURCE);
 }
 
-/// The main page has its first state (`sendMainPageReady`), with or without a game folder. Only Linux acts on it: the
-/// launcher takes the start for good, and a later web process death reloads the window.
+/// The main page has its first state (`sendMainPageReady`), with or without a game folder. It takes game requests of
+/// later launches from now on. On Linux the launcher also takes the start for good, and a later web process death
+/// reloads the window.
 #[tauri::command]
 #[specta::specta]
-pub fn app_main_page_ready() {
+pub fn app_main_page_ready(backend: Backends<'_>) {
+    backend.app().set_game_requests_ready(true);
     #[cfg(target_os = "linux")]
     crate::linux::main_page_ready();
 }

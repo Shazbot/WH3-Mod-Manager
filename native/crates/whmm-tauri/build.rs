@@ -37,6 +37,7 @@ const WEBVIEW_COMMANDS: &[&str] = &[
     "app_save_config",
     "app_request_game_change",
     "app_get_installed_games",
+    "app_create_game_shortcut",
     "app_request_language_change",
     "app_sync_features_for_modders",
     "app_sync_modders_prefix",

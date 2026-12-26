@@ -2388,6 +2388,13 @@
   "epicNativePatchesUnsupported": "Native Patches werden mit der Version aus dem Epic Games Store nicht unterstützt; das Spiel startet ohne sie.",
   "switchGame": "Spiel wechseln",
   "gamesNotFound": "Nicht gefunden: zum Suchen klicken",
+  "createShortcut": "Verknüpfung erstellen",
+  "addShortcutToDesktop": "Zum Desktop hinzufügen",
+  "addShortcutToStartMenu": "Zum Startmenü hinzufügen",
+  "addShortcutToApplicationsMenu": "Zum Anwendungsmenü hinzufügen",
+  "shortcutCreated": "Verknüpfung erstellt:",
+  "shortcutPinHint": "Um sie an die Taskleiste anzuheften, klicke mit der rechten Maustaste auf die Verknüpfung und wähle „An Taskleiste anheften“.",
+  "shortcutFailed": "Die Verknüpfung konnte nicht erstellt werden:",
   "lookingForGames": "Spiele werden gesucht...",
   "gameLookupFailed": "Es konnte nicht geprüft werden, welche Spiele installiert sind."
 }

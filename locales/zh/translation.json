@@ -2390,6 +2390,13 @@
   "epicNativePatchesUnsupported": "Epic Games Store 版本不支持原生补丁；游戏将在不应用补丁的情况下启动。",
   "switchGame": "切换游戏",
   "gamesNotFound": "未找到：点击指定位置",
+  "createShortcut": "创建快捷方式",
+  "addShortcutToDesktop": "添加到桌面",
+  "addShortcutToStartMenu": "添加到开始菜单",
+  "addShortcutToApplicationsMenu": "添加到应用程序菜单",
+  "shortcutCreated": "已创建快捷方式：",
+  "shortcutPinHint": "要固定到任务栏，请右键单击该快捷方式并选择“固定到任务栏”。",
+  "shortcutFailed": "无法创建快捷方式：",
   "lookingForGames": "正在查找游戏...",
   "gameLookupFailed": "无法检查已安装的游戏。"
 }

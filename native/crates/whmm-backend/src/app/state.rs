@@ -117,6 +117,11 @@ pub(crate) struct Inner {
     /// What the config read last asked of the Workshop staging cleanup (`enabled`, game folder), until the shell-less
     /// (Tauri) config read has run it.
     pub(crate) staging_cleanup_check: Option<(bool, Option<String>)>,
+    /// The `--game` of the start arguments has been applied or ignored.
+    pub(crate) launch_game_taken: bool,
+    /// The main page takes game requests of later launches; otherwise the latest one waits here.
+    pub(crate) game_requests_ready: bool,
+    pub(crate) pending_game_request: Option<String>,
 }
 
 /// One state transaction: field changes plus queued window events.
@@ -325,6 +330,9 @@ impl AppState {
                 mod_thumbnails: Default::default(),
                 offline: false,
                 staging_cleanup_check: None,
+                launch_game_taken: false,
+                game_requests_ready: false,
+                pending_game_request: None,
             }),
             log: OnceLock::new(),
             poll_started: AtomicBool::new(false),

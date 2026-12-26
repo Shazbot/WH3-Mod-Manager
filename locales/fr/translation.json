@@ -2388,6 +2388,13 @@
   "epicNativePatchesUnsupported": "Les patchs natifs ne sont pas pris en charge avec la version de l'Epic Games Store ; le jeu démarre sans eux.",
   "switchGame": "Changer de jeu",
   "gamesNotFound": "Introuvables : cliquez pour localiser",
+  "createShortcut": "Créer un raccourci",
+  "addShortcutToDesktop": "Ajouter au bureau",
+  "addShortcutToStartMenu": "Ajouter au menu Démarrer",
+  "addShortcutToApplicationsMenu": "Ajouter au menu des applications",
+  "shortcutCreated": "Raccourci créé :",
+  "shortcutPinHint": "Pour l’épingler à la barre des tâches, faites un clic droit sur le raccourci et choisissez Épingler à la barre des tâches.",
+  "shortcutFailed": "Impossible de créer le raccourci :",
   "lookingForGames": "Recherche des jeux...",
   "gameLookupFailed": "Impossible de vérifier quels jeux sont installés."
 }

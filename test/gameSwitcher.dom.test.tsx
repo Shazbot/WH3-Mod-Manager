@@ -1,7 +1,7 @@
 import React from "react";
 import { configureStore } from "@reduxjs/toolkit";
 import { Provider } from "react-redux";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import appReducer from "../src/appSlice";
@@ -12,7 +12,11 @@ import GameSwitcher from "../src/components/GameSwitcher";
 const previousApi = window.api;
 
 const renderSwitcher = (getInstalledGames: () => Promise<string[]>) => {
-  const api = { getInstalledGames: vi.fn(getInstalledGames), requestGameChange: vi.fn() };
+  const api = {
+    getInstalledGames: vi.fn(getInstalledGames),
+    requestGameChange: vi.fn(),
+    createGameShortcut: vi.fn(async () => "C:\\Desktop\\wh2.lnk"),
+  };
   window.api = api as unknown as NonNullable<Window["api"]>;
   const store = configureStore({
     reducer: { app: appReducer },
@@ -25,7 +29,7 @@ const renderSwitcher = (getInstalledGames: () => Promise<string[]>) => {
       </localizationContext.Provider>
     </Provider>,
   );
-  return api;
+  return Object.assign(api, { store });
 };
 
 const switcher = () => screen.getByRole("button", { name: "Switch game: Warhammer 3" });
@@ -59,6 +63,31 @@ describe("game switcher", () => {
     fireEvent.click(screen.getByRole("button", { name: "Warhammer 3" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(api.requestGameChange).not.toHaveBeenCalled();
+  });
+
+  it("creates a shortcut from a tile's menu and says where it is", async () => {
+    const api = renderSwitcher(async () => ["wh2"]);
+    fireEvent.click(switcher());
+    await screen.findByText("Not found: click to locate");
+    const corner = screen.getByRole("button", { name: "Create shortcut: Warhammer 2" });
+    expect(corner.parentElement?.closest("button")).toBeNull();
+
+    fireEvent.click(corner);
+    expect(screen.getByRole("menuitem", { name: "Add to desktop" })).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    expect(corner).toHaveFocus();
+
+    fireEvent.click(corner);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Add to Start menu" }));
+    expect(api.createGameShortcut).toHaveBeenCalledWith("wh2", "menu");
+    expect(api.requestGameChange).not.toHaveBeenCalled();
+    await waitFor(() => expect(api.store.getState().app.toasts).toHaveLength(1));
+    expect(api.store.getState().app.toasts[0].messages).toEqual([
+      "Shortcut created: C:\\Desktop\\wh2.lnk",
+      "To pin it to the taskbar, right-click the shortcut and choose Pin to taskbar.",
+    ]);
   });
 
   it("keeps every game selectable when the lookup fails", async () => {

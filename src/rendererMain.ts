@@ -238,6 +238,12 @@ window.api?.requestGameFolderPaths((event, request) => {
   store.dispatch(requestGameFolderPaths(request));
 });
 
+// A game shortcut opened while the app runs: the same request as the switcher, so unsaved edits are saved first.
+window.api?.requestShortcutGame((_event, game) => {
+  const appState = store.getState().app;
+  if (game !== appState.currentGame) window.api?.requestGameChange(game, selectConfigSavePayload(appState));
+});
+
 window.api?.failedReadingConfig(() => {
   if (!isSubscribedToStoreChanges) {
     store.dispatch(setIsOnboardingToRun(true));

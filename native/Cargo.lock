@@ -5632,6 +5632,7 @@ dependencies = [
  "whmm-native-patches",
  "whmm-platform",
  "whmm-search",
+ "windows",
  "windows-sys 0.61.2",
  "winreg",
  "zip",

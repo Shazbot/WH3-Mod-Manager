@@ -164,6 +164,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_save_config,
             commands::app_request_game_change,
             commands::app_get_installed_games,
+            commands::app_create_game_shortcut,
             commands::app_request_language_change,
             commands::app_sync_features_for_modders,
             commands::app_sync_modders_prefix,
@@ -478,7 +479,11 @@ pub fn run() {
     #[cfg(windows)]
     let app_builder = app_builder.plugin(web_process::plugin());
     let result = app_builder
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            // A game shortcut opened while the app runs.
+            if let Some(backend) = app.try_state::<whmm_backend::Backend>() {
+                backend.app().request_game_from_launch(args.get(1..).unwrap_or_default());
+            }
             if let Some(window) = app.get_webview_window(MAIN_WINDOW) {
                 let _ = window.unminimize();
                 let _ = window.set_focus();
@@ -628,6 +633,7 @@ pub fn run() {
                     .on_page_load(move |_webview, payload| {
                         if payload.event() == PageLoadEvent::Started {
                             page_backend.app().app_control_not_ready(MAIN_PAGE_SOURCE);
+                            page_backend.app().set_game_requests_ready(false);
                         }
                     })
                     .data_directory(webview_dir)
@@ -1077,6 +1083,7 @@ mod tests {
                 "app_save_config",
                 "app_request_game_change",
                 "app_get_installed_games",
+                "app_create_game_shortcut",
                 "app_request_language_change",
                 "app_sync_features_for_modders",
                 "app_sync_modders_prefix",

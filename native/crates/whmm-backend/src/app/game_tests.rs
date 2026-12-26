@@ -1011,3 +1011,108 @@ async fn a_folder_picked_for_another_game_leaves_the_current_games_paths_alone()
     assert_eq!(asked["folderPaths"]["gamePath"], "");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+// ---- `--game` --------------------------------------------------------------------------------------------------
+
+/// A config saved with `wh3`, both games' folders on disk, and an app started with `--game <game>`.
+fn launch_state(tag: &str, game: &str) -> (Arc<AppState>, Arc<Recorder>, std::path::PathBuf) {
+    let dir = temp_dir(tag);
+    let recorder = Arc::new(Recorder::default());
+    let state = Arc::new(AppState::new(recorder.clone()));
+    let mut facts = facts(&dir);
+    facts.start_args = vec!["--game".into(), game.into()];
+    state.init_with(facts, true, true).unwrap();
+    state.epic_program_data_override.set(dir.join("pd")).unwrap();
+    state.hooks.set_enabled(true);
+    state.send_api_exists().unwrap();
+    let folders = |game: &str| {
+        let root = dir.join(game);
+        std::fs::create_dir_all(root.join("data")).unwrap();
+        std::fs::create_dir_all(root.join("content")).unwrap();
+        serde_json::json!({ "gamePath": root.to_string_lossy(), "dataFolder": root.join("data").to_string_lossy(), "contentFolder": root.join("content").to_string_lossy() })
+    };
+    let config = serde_json::json!({
+        "configVersion": 3,
+        "currentGame": "wh3",
+        "gameFolderPaths": { "wh3": folders("wh3"), "wh2": folders("wh2") },
+        "games": { "wh2": { "currentPreset": { "name": "two", "mods": [], "version": 2 } } },
+    });
+    std::fs::write(dir.join("config.json"), config.to_string()).unwrap();
+    (state, recorder, dir)
+}
+
+async fn read(state: &Arc<AppState>, recorder: &Arc<Recorder>) {
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    let reading = {
+        let state = state.clone();
+        tokio::spawn(async move { state.read_app_config().await })
+    };
+    driver.until("the read", |_| reading.is_finished()).await;
+}
+
+fn last_config(recorder: &Recorder) -> serde_json::Value {
+    serde_json::from_str(windows(recorder, "fromAppConfig").last().unwrap()).unwrap()
+}
+
+#[tokio::test]
+async fn the_game_of_the_launch_replaces_the_saved_one_once() {
+    let (state, recorder, dir) = launch_state("launch-game", "wh2");
+    read(&state, &recorder).await;
+    assert_eq!(state.current_game(), "wh2");
+    assert_eq!(last_config(&recorder)["currentGame"], "wh2");
+    assert_eq!(last_config(&recorder)["currentPreset"]["name"], "two");
+    let on_disk = state.read(|inner| inner.last_accepted_config.clone()).unwrap();
+    assert_eq!(on_disk.get("currentGame").and_then(Json::as_str), Some("wh3"), "change detection compares with the file");
+    // A reload: the file still says wh3 here, and the argument is not used again.
+    read(&state, &recorder).await;
+    assert_eq!(last_config(&recorder)["currentGame"], "wh3");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_launch_game_without_its_folder_keeps_the_saved_game_and_asks_for_it() {
+    let (state, recorder, dir) = launch_state("launch-gone", "wh2");
+    std::fs::remove_dir_all(dir.join("wh2")).unwrap();
+    read(&state, &recorder).await;
+    assert_eq!(state.current_game(), "wh3");
+    assert_eq!(last_config(&recorder)["currentGame"], "wh3");
+    assert_eq!(state.folders_of("wh2").get("gamePath").and_then(Json::as_str), Some(dir.join("wh2").to_string_lossy().as_ref()));
+    let order: Vec<String> = recorder.0.lock().unwrap().iter().map(|event| event.1.clone()).filter(|name| name == "fromAppConfig" || name == "requestGameFolderPaths").collect();
+    assert_eq!(order, ["fromAppConfig", "requestGameFolderPaths"]);
+    let asked: serde_json::Value = serde_json::from_str(&windows(&recorder, "requestGameFolderPaths")[0]).unwrap();
+    assert_eq!(asked["game"], "wh2");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_first_run_tries_the_launch_game_first() {
+    let (state, recorder, dir) = launch_state("launch-first-run", "wh2");
+    std::fs::remove_file(dir.join("config.json")).unwrap();
+    give_folders(&state, &dir);
+    read(&state, &recorder).await;
+    assert_eq!(state.current_game(), "wh2");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_second_launchs_game_waits_for_the_page_and_the_latest_wins() {
+    let (state, recorder, dir) = external_state("second-launch");
+    let launch = |game: &str| state.request_game_from_launch(&["--game".to_owned(), game.to_owned()]);
+    launch("wh2");
+    launch("troy");
+    state.request_game_from_launch(&[]);
+    launch("nope");
+    assert!(windows(&recorder, "requestShortcutGame").is_empty());
+    state.set_game_requests_ready(true);
+    assert_eq!(windows(&recorder, "requestShortcutGame"), [r#""troy""#]);
+    launch("wh2");
+    assert_eq!(windows(&recorder, "requestShortcutGame").len(), 2);
+    // The page reloads.
+    state.set_game_requests_ready(false);
+    launch("attila");
+    assert_eq!(windows(&recorder, "requestShortcutGame").len(), 2);
+    state.set_game_requests_ready(true);
+    assert_eq!(windows(&recorder, "requestShortcutGame").last().unwrap(), r#""attila""#);
+    assert_eq!(state.current_game(), "wh3", "the backend never switches by itself");
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -2395,6 +2395,13 @@
   "epicNativePatchesUnsupported": "Native patches are not supported with the Epic Games Store version; the game starts without them.",
   "switchGame": "Switch game",
   "gamesNotFound": "Not found: click to locate",
+  "createShortcut": "Create shortcut",
+  "addShortcutToDesktop": "Add to desktop",
+  "addShortcutToStartMenu": "Add to Start menu",
+  "addShortcutToApplicationsMenu": "Add to applications menu",
+  "shortcutCreated": "Shortcut created:",
+  "shortcutPinHint": "To pin it to the taskbar, right-click the shortcut and choose Pin to taskbar.",
+  "shortcutFailed": "Could not create the shortcut:",
   "lookingForGames": "Looking for games...",
   "gameLookupFailed": "Could not check which games are installed."
 }

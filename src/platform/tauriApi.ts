@@ -114,6 +114,7 @@ export const WINDOW_CHANNEL_MEMBERS = {
   addToast: "addToast",
   setAppFolderPaths: "setAppFolderPaths",
   requestGameFolderPaths: "requestGameFolderPaths",
+  requestShortcutGame: "requestShortcutGame",
   setContentFolder: "setContentFolder",
   setWarhammer3Folder: "setWarhammer3Folder",
   setCurrentLanguage: "setCurrentLanguage",
@@ -280,6 +281,7 @@ export interface TauriAppCommands extends Pick<
   appSaveConfig(payloadJson: string): Promise<unknown>;
   appRequestGameChange(game: string, payloadJson: string): Promise<unknown>;
   appGetInstalledGames(): Promise<string[]>;
+  appCreateGameShortcut(game: string, location: string): Promise<string>;
   appRequestLanguageChange(language: string): Promise<unknown>;
   appSyncFeaturesForModders(enabled: boolean): Promise<unknown>;
   appSyncModdersPrefix(prefix: string): Promise<unknown>;
@@ -1098,6 +1100,9 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     getInstalledGames: invoke(
       "getInstalledGames",
       async (commands) => (await commands.appGetInstalledGames()) as SupportedGames[],
+    ),
+    createGameShortcut: invoke("createGameShortcut", (commands, game: SupportedGames, location: ShortcutLocation) =>
+      commands.appCreateGameShortcut(game, location),
     ),
     requestGameChange: send("requestGameChange", (commands, game: string, payload: ConfigSavePayload) =>
       commands.appRequestGameChange(game, settingsJson(payload)),

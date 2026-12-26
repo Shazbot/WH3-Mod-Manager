@@ -111,6 +111,7 @@ Rust paths are below `native/crates/whmm-backend/src/`.
 | Unit viewer, visuals, asset host | `unit_viewer.rs`, `visuals_session/`, `asset_host_manager/`, `app/asset_host.rs` |
 | Game log tab | `app/game_logs.rs`, `game_log_list.rs` |
 | Opening paths and links | `shell_open.rs` |
+| Game shortcuts (`createGameShortcut`, `requestShortcutGame`) | `app/shortcuts.rs`, `app/game.rs` |
 
 ## Behaviour worth knowing
 
@@ -121,6 +122,12 @@ Rust paths are below `native/crates/whmm-backend/src/`.
   icons and viewer work of the previous game are reset. A switch to another game whose folders are missing on disk
   looks for it again; when it is nowhere, `requestGameFolderPaths` sends `{ game, folderPaths }` and nothing switches.
   Picks for a game other than the current one answer with the same event, not `setContentFolder`/`setWarhammer3Folder`.
+- **Game shortcuts.** `--game <id>` (or `=<id>`) starts with that game. The first config read applies it over the saved
+  `currentGame` (after recording what is on disk for change detection); a reload ignores it. When its folders are nowhere
+  the saved game stays and `requestGameFolderPaths` follows `fromAppConfig`; a first run tries it before the other games.
+  A second launch only focuses the window and, with `--game`, sends `requestShortcutGame` to the main page, which calls
+  `requestGameChange` like the switcher. Until `sendMainPageReady` (and again while the page reloads) the latest request
+  waits in the backend. `createGameShortcut(game, "desktop" | "menu")` builds every path itself and returns the file's.
 - **Checked deletes.** The renderer's `Mod` is only an identifier: Rust looks it up in its own list, compares paths
   lexically against the game's configured folders (never resolving links) and refuses anything else (`mod_files.rs`).
 - **Pack staging.** DB, LOC and text edits are staged in one Rust overlay. Every change is reported to all windows as

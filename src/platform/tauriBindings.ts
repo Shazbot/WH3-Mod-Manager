@@ -52,8 +52,9 @@ export const commands = {
 	/**  The main window's renderer is ready for the CLI and MCP (`sendAppControlReady`). The one main webview is page 1. */
 	appControlReady: (options?: InvokeOptions) => __TAURI_INVOKE<void>("app_control_ready", undefined, options),
 	/**
-	 *  The main page has its first state (`sendMainPageReady`), with or without a game folder. Only Linux acts on it: the
-	 *  launcher takes the start for good, and a later web process death reloads the window.
+	 *  The main page has its first state (`sendMainPageReady`), with or without a game folder. It takes game requests of
+	 *  later launches from now on. On Linux the launcher also takes the start for good, and a later web process death
+	 *  reloads the window.
 	 */
 	appMainPageReady: (options?: InvokeOptions) => __TAURI_INVOKE<void>("app_main_page_ready", undefined, options),
 	/**  An `appControlResponse` of the renderer: its JSON text, so the member order the CLI sees stays the renderer's. */
@@ -69,6 +70,8 @@ export const commands = {
 	appRequestGameChange: (game: string, payloadJson: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_request_game_change", { game, payloadJson }, options),
 	/**  `getInstalledGames`: the ids of the games found on this machine. */
 	appGetInstalledGames: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("app_get_installed_games", undefined, options),
+	/**  `createGameShortcut`: `location` is `desktop` or `menu`; answers the shortcut's path. */
+	appCreateGameShortcut: (game: string, location: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_create_game_shortcut", { game, location }, options),
 	/**  `requestLanguageChange`. */
 	appRequestLanguageChange: (language: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_request_language_change", { language }, options),
 	/**  `syncIsFeaturesForModdersEnabled`. */

@@ -739,6 +739,9 @@ declare global {
 
   type ToastType = "info" | "success" | "warning";
 
+  /** Where `createGameShortcut` puts the shortcut; `menu` is the Start menu or the applications menu. */
+  type ShortcutLocation = "desktop" | "menu";
+
   interface Toast {
     type: ToastType;
     messages: string[];

@@ -253,6 +253,7 @@ export interface WhmmApi {
   setDBDuplicationProgress: (callback: (event: RendererEvent, progress: DBDuplicationProgress) => void) => void;
   setAppFolderPaths: (callback: (event: RendererEvent, appFolderPaths: GameFolderPaths) => void) => void;
   requestGameFolderPaths: (callback: (event: RendererEvent, request: GameFolderPathsRequest) => void) => void;
+  requestShortcutGame: (callback: (event: RendererEvent, game: SupportedGames) => void) => void;
   getAllModData: (ids: string[]) => void;
   getCustomizableMods: ((modPaths: string[], tables: string[]) => void) & {
     cancel: () => void;
@@ -274,6 +275,8 @@ export interface WhmmApi {
   requestLanguageChange: (language: string) => void;
   requestGameChange: (game: string, payload: ConfigSavePayload) => void;
   getInstalledGames: () => Promise<SupportedGames[]>;
+  /** Answers the shortcut's path. */
+  createGameShortcut: (game: SupportedGames, location: ShortcutLocation) => Promise<string>;
   setCurrentLanguage: (callback: (event: RendererEvent, language: string) => void) => void;
   setCurrentGame: (callback: (event: RendererEvent, payload: SetCurrentGamePayload) => void) => void;
   setCurrentGameNaive: (callback: (event: RendererEvent, game: SupportedGames) => void) => void;

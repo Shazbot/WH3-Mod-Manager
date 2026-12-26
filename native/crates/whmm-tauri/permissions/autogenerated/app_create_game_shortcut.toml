@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-create-game-shortcut"
+description = "Enables the app_create_game_shortcut command without any pre-configured scope."
+commands.allow = ["app_create_game_shortcut"]
+
+[[permission]]
+identifier = "deny-app-create-game-shortcut"
+description = "Denies the app_create_game_shortcut command without any pre-configured scope."
+commands.deny = ["app_create_game_shortcut"]

@@ -2388,6 +2388,13 @@
   "epicNativePatchesUnsupported": "Natywne łatki nie są obsługiwane w wersji z Epic Games Store; gra uruchomi się bez nich.",
   "switchGame": "Zmień grę",
   "gamesNotFound": "Nie znaleziono: kliknij, aby wskazać",
+  "createShortcut": "Utwórz skrót",
+  "addShortcutToDesktop": "Dodaj na pulpit",
+  "addShortcutToStartMenu": "Dodaj do menu Start",
+  "addShortcutToApplicationsMenu": "Dodaj do menu aplikacji",
+  "shortcutCreated": "Utworzono skrót:",
+  "shortcutPinHint": "Aby przypiąć go do paska zadań, kliknij skrót prawym przyciskiem myszy i wybierz Przypnij do paska zadań.",
+  "shortcutFailed": "Nie udało się utworzyć skrótu:",
   "lookingForGames": "Wyszukiwanie gier...",
   "gameLookupFailed": "Nie udało się sprawdzić, które gry są zainstalowane."
 }

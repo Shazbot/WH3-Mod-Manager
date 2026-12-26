@@ -2388,6 +2388,13 @@
   "epicNativePatchesUnsupported": "네이티브 패치는 Epic Games Store 버전에서 지원되지 않습니다. 패치 없이 게임을 실행합니다.",
   "switchGame": "게임 전환",
   "gamesNotFound": "찾지 못함: 클릭하여 위치 지정",
+  "createShortcut": "바로 가기 만들기",
+  "addShortcutToDesktop": "바탕 화면에 추가",
+  "addShortcutToStartMenu": "시작 메뉴에 추가",
+  "addShortcutToApplicationsMenu": "응용 프로그램 메뉴에 추가",
+  "shortcutCreated": "바로 가기를 만들었습니다:",
+  "shortcutPinHint": "작업 표시줄에 고정하려면 바로 가기를 마우스 오른쪽 버튼으로 클릭하고 작업 표시줄에 고정을 선택하세요.",
+  "shortcutFailed": "바로 가기를 만들 수 없습니다:",
   "lookingForGames": "게임을 찾는 중...",
   "gameLookupFailed": "설치된 게임을 확인할 수 없습니다."
 }

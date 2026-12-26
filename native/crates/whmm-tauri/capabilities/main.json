@@ -39,6 +39,7 @@
     "allow-app-save-config",
     "allow-app-request-game-change",
     "allow-app-get-installed-games",
+    "allow-app-create-game-shortcut",
     "allow-app-request-language-change",
     "allow-app-sync-features-for-modders",
     "allow-app-sync-modders-prefix",

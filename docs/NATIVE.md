@@ -81,6 +81,19 @@ Other variables: `WHMM_SCHEMA_DIR` (schema folder, needed to run a bare debug ex
 - Unsaved DB/LOC and text edits are one staging overlay in the backend ([IPC.md](IPC.md)).
 - A web view process failure is logged (`web_process.rs`, Windows; `webview2-com` must stay on the release wry uses).
 
+## Game shortcuts
+
+`app/shortcuts.rs` writes them; the argument and the switch are in [IPC.md](IPC.md#behaviour-worth-knowing). Creating one
+again replaces it, which repairs it after the app's folder moved. Icons are the switcher's pictures (embedded from
+`src/assets/game_icons`), written to `shortcut_icons/` in the user data folder.
+
+- **Windows:** `WH3 Mod Manager - <game>.lnk` on the desktop or in the user's Start menu (`Programs`), both asked for as
+  known folders (the Desktop may be in OneDrive), made with `IShellLinkW`. The icon is the PNG in an `.ico` container.
+  Nothing is pinned to the taskbar: Windows has no supported way for an app to do it.
+- **Linux:** `wh3mm-<id>.desktop` (mode 0755) in `$XDG_DATA_HOME/applications` or the desktop folder of
+  `user-dirs.dirs`. `Exec` runs the launcher (`WHMM_LAUNCHER`), not `wh3mm-app`. Some desktops show no desktop icons or
+  ask the user to trust the file first.
+
 ## Steam sidecar
 
 `whmm-steam` owns every Steamworks call; the backend starts it (`steam_worker.rs`) from `resources/` with the vendored

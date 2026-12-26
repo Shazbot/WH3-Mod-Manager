@@ -2388,6 +2388,13 @@
   "epicNativePatchesUnsupported": "Los parches nativos no son compatibles con la versión de Epic Games Store; el juego se inicia sin ellos.",
   "switchGame": "Cambiar de juego",
   "gamesNotFound": "No encontrados: haz clic para localizar",
+  "createShortcut": "Crear acceso directo",
+  "addShortcutToDesktop": "Añadir al escritorio",
+  "addShortcutToStartMenu": "Añadir al menú Inicio",
+  "addShortcutToApplicationsMenu": "Añadir al menú de aplicaciones",
+  "shortcutCreated": "Acceso directo creado:",
+  "shortcutPinHint": "Para anclarlo a la barra de tareas, haz clic derecho en el acceso directo y elige Anclar a la barra de tareas.",
+  "shortcutFailed": "No se pudo crear el acceso directo:",
   "lookingForGames": "Buscando juegos...",
   "gameLookupFailed": "No se pudo comprobar qué juegos están instalados."
 }

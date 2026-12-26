@@ -39,6 +39,7 @@ mod readmods;
 mod saves;
 mod scan;
 mod shell_actions;
+mod shortcuts;
 pub(crate) mod skills_save;
 pub mod state;
 pub(crate) mod tech_save;
@@ -422,6 +423,25 @@ impl AppApi<'_> {
 
     pub async fn installed_games(&self) -> Result<Vec<String>, CommandError> {
         self.state().installed_games().await.map_err(invalid)
+    }
+
+    /// `createGameShortcut`: returns the path of the shortcut.
+    pub async fn create_game_shortcut(&self, game: &str, location: &str) -> Result<String, CommandError> {
+        let user_data = self.state().facts().ok_or_else(|| invalid("The app state was not initialised"))?.user_data_dir;
+        let (game, location) = (game.to_owned(), location.to_owned());
+        tokio::task::spawn_blocking(move || shortcuts::create(std::path::Path::new(&user_data), &game, &location))
+            .await
+            .map_err(|error| invalid(format!("Could not create the shortcut: {error}")))?
+            .map_err(invalid)
+    }
+
+    /// The arguments of a second launch (without the program name).
+    pub fn request_game_from_launch(&self, args: &[String]) {
+        self.state().request_game_from_launch(args);
+    }
+
+    pub fn set_game_requests_ready(&self, ready: bool) {
+        self.state().set_game_requests_ready(ready);
     }
 
     pub fn request_language_change(&self, language: &str) {

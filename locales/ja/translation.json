@@ -2388,6 +2388,13 @@
   "epicNativePatchesUnsupported": "ネイティブパッチはEpic Games Store版ではサポートされていません。パッチなしでゲームを起動します。",
   "switchGame": "ゲームを切り替え",
   "gamesNotFound": "未検出：クリックして場所を指定",
+  "createShortcut": "ショートカットを作成",
+  "addShortcutToDesktop": "デスクトップに追加",
+  "addShortcutToStartMenu": "スタートメニューに追加",
+  "addShortcutToApplicationsMenu": "アプリケーションメニューに追加",
+  "shortcutCreated": "ショートカットを作成しました:",
+  "shortcutPinHint": "タスクバーにピン留めするには、ショートカットを右クリックして「タスク バーにピン留めする」を選んでください。",
+  "shortcutFailed": "ショートカットを作成できませんでした:",
   "lookingForGames": "ゲームを検索中...",
   "gameLookupFailed": "インストール済みのゲームを確認できませんでした。"
 }

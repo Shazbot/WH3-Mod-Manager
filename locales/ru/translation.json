@@ -2388,6 +2388,13 @@
   "epicNativePatchesUnsupported": "Нативные патчи не поддерживаются в версии из Epic Games Store; игра запустится без них.",
   "switchGame": "Сменить игру",
   "gamesNotFound": "Не найдены: нажмите, чтобы указать папку",
+  "createShortcut": "Создать ярлык",
+  "addShortcutToDesktop": "Добавить на рабочий стол",
+  "addShortcutToStartMenu": "Добавить в меню «Пуск»",
+  "addShortcutToApplicationsMenu": "Добавить в меню приложений",
+  "shortcutCreated": "Ярлык создан:",
+  "shortcutPinHint": "Чтобы закрепить его на панели задач, щёлкните ярлык правой кнопкой мыши и выберите «Закрепить на панели задач».",
+  "shortcutFailed": "Не удалось создать ярлык:",
   "lookingForGames": "Поиск игр...",
   "gameLookupFailed": "Не удалось проверить, какие игры установлены."
 }

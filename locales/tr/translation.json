@@ -2388,6 +2388,13 @@
   "epicNativePatchesUnsupported": "Yerel yamalar Epic Games Store sürümünde desteklenmiyor; oyun yamalar olmadan başlar.",
   "switchGame": "Oyun değiştir",
   "gamesNotFound": "Bulunamadı: konumunu belirtmek için tıklayın",
+  "createShortcut": "Kısayol oluştur",
+  "addShortcutToDesktop": "Masaüstüne ekle",
+  "addShortcutToStartMenu": "Başlat menüsüne ekle",
+  "addShortcutToApplicationsMenu": "Uygulama menüsüne ekle",
+  "shortcutCreated": "Kısayol oluşturuldu:",
+  "shortcutPinHint": "Görev çubuğuna sabitlemek için kısayola sağ tıklayıp Görev çubuğuna sabitle'yi seçin.",
+  "shortcutFailed": "Kısayol oluşturulamadı:",
   "lookingForGames": "Oyunlar aranıyor...",
   "gameLookupFailed": "Hangi oyunların yüklü olduğu denetlenemedi."
 }
