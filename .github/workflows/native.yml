@@ -1,7 +1,8 @@
 name: native
 
-# Builds and tests the Rust backend on Windows and Linux, and builds the two Tauri packages. Nothing is released or
-# published: the zips are kept for a few days as workflow artifacts.
+# Builds and tests the Rust backend on Windows and Linux, and builds the two Tauri packages. The zips are kept for a few
+# days as workflow artifacts. A pushed `v<version>` tag also puts them in a draft GitHub release, which a person
+# publishes (docs/NATIVE.md, "Release checklist"). Path filters do not apply to tags, so a tag always runs everything.
 
 on:
   push:
@@ -42,8 +43,27 @@ env:
   CARGO_BUILD_WARNINGS: deny
 
 jobs:
+  # Before the slow jobs: the places that carry the version agree, and a release tag names that version.
+  version:
+    name: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the version
+        shell: bash
+        run: |
+          version=$(node -p 'require("./scripts/package-tauri.cjs").appVersion()')
+          echo "version $version"
+          if [[ "$GITHUB_REF" == refs/tags/v* && "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match version $version"
+            exit 1
+          fi
+
   native:
     name: native (${{ matrix.os }})
+    needs: version
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -113,6 +133,7 @@ jobs:
   # The oldest target: the package takes WebKitGTK, GTK and their data from this system.
   package-linux:
     name: package (ubuntu-22.04)
+    needs: version
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:
@@ -191,6 +212,7 @@ jobs:
   # LuaSocket, Steam libraries, schemas); the WebView2 bootstrapper is downloaded and checked.
   package-windows:
     name: package (windows-latest)
+    needs: version
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
@@ -223,3 +245,48 @@ jobs:
           path: out/make/zip/win32/x64/wh3mm-win32-x64-*.zip
           retention-days: 5
           if-no-files-found: error
+
+  # Only for a release tag, and only when everything above passed. Never changes a published release.
+  draft-release:
+    name: draft release
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [version, native, package-linux, package-windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: wh3mm-*-x64
+          path: zips
+          merge-multiple: true
+
+      - name: Create or refresh the draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd zips
+          version=${GITHUB_REF_NAME#v}
+          expected=("wh3mm-linux-x64-$version.zip" "wh3mm-win32-x64-$version.zip")
+          if [ "$(ls -A | LC_ALL=C sort)" != "$(printf '%s\n' "${expected[@]}")" ]; then
+            echo "::error::expected exactly ${expected[*]}, found:"
+            ls -lA
+            exit 1
+          fi
+          sha256sum "${expected[@]}"
+          # Fails to find a release the first time; `create` itself refuses a tag that already has one.
+          draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft || true)
+          case "$draft" in
+            true) gh release upload "$GITHUB_REF_NAME" "${expected[@]}" --clobber ;;
+            false)
+              echo "::error::$GITHUB_REF_NAME is already published"
+              exit 1
+              ;;
+            *)
+              gh release create "$GITHUB_REF_NAME" "${expected[@]}" --draft --verify-tag \
+                --title "WH3MM $GITHUB_REF_NAME" --notes "" ;;
+          esac

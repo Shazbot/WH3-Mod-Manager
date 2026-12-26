@@ -69,7 +69,7 @@ Other variables: `WHMM_SCHEMA_DIR` (schema folder, needed to run a bare debug ex
 - Generated bindings: `WHMM_UPDATE_BINDINGS=1 cargo test -p whmm-tauri tauri_bindings` and `-p whmm-backend bindings`.
 - `scripts/headless-parity.mjs` checks `whmm-cli` against recorded answers ([HEADLESS.md](HEADLESS.md)). Its
   `response_limit` cases need a short temporary folder path.
-- CI (`.github/workflows/native.yml`) runs the Rust tests and the Tauri Vitest suites and builds both zips.
+- CI (`.github/workflows/native.yml`) runs the Rust tests and the Tauri Vitest suites and builds both zips. For a pushed `v<version>` tag it also makes a draft release ("Release checklist").
 
 ## Shell
 
@@ -162,11 +162,23 @@ same version.
 
 ## Release checklist
 
-1. Every release carries **both** zips, `wh3mm-win32-x64-<version>.zip` and `wh3mm-linux-x64-<version>.zip`: the updater treats a release without a zip for its system as no update.
-2. Same version in `package.json` and the Cargo workspace; the package scripts refuse a difference.
-3. Build the Linux zip on a fresh, fully updated Ubuntu 22.04. Release again when WebKitGTK or GTK get security updates: the zip carries its own copies.
-4. Try the Linux zip on a real Linux desktop or Steam Deck (it has only run under WSL): start, window move and resize with a real mouse, Steam, game launch, clipboard under Wayland.
-5. Licence points still open before the first public release: the notices for the Valve (Steamworks) and Microsoft components (those of WH3AssetHost.exe, .NET included, are done), FontAwesome's CC BY attribution, the end-user terms and SmartScreen notice Microsoft asks for with WebView2, and whether the bundled LGPL libraries of the Linux zip (WebKitGTK, GTK and others) need a source offer beside their notices.
+Before the tag:
+
+1. Set the same version in `package.json` and the Cargo workspace (`native/Cargo.toml`, then `native/Cargo.lock`); CI and the package scripts refuse a difference.
+2. Licence points still open before the first public release: the notices for the Valve (Steamworks) and Microsoft components (those of WH3AssetHost.exe, .NET included, are done), FontAwesome's CC BY attribution, the end-user terms and SmartScreen notice Microsoft asks for with WebView2, and whether the bundled LGPL libraries of the Linux zip (WebKitGTK, GTK and others) need a source offer beside their notices.
+
+The release:
+
+3. Push the tag of the commit to release: `git tag v<version>`, `git push origin v<version>`. CI first checks that the tag names the version, then runs all tests, builds both zips (Linux on an updated Ubuntu 22.04, the oldest target) and, only if everything passed, creates a **draft** release with them (job `draft-release`). Users see nothing yet: the updater reads `releases/latest`, which leaves out drafts.
+4. Test the zips of the draft: start, a game launch, and on Windows the in-app update from the previous release, which needs a fake release server because the updater cannot see a draft. Try the Linux zip on a real Linux desktop or Steam Deck (it has only run under WSL): start, window move and resize with a real mouse, Steam, game launch, clipboard under Wayland.
+5. Write the release notes in the draft and publish it as the latest release. From then on the updater offers it.
+
+If something goes wrong: after a random CI failure, re-run the failed jobs; a re-run replaces the zips of a draft and refuses a published release. For a bug, delete the draft and the tag, fix it, and tag the new commit. Once published, never reuse a version.
+
+Always:
+
+- Every release carries **both** zips, `wh3mm-win32-x64-<version>.zip` and `wh3mm-linux-x64-<version>.zip`: the updater treats a release without a zip for its system as no update, and the one of 2.33.0 takes the only zip of a release whatever its system. So never publish by hand with one zip and add the other later.
+- Release again when WebKitGTK or GTK get security updates: the Linux zip carries its own copies.
 
 ## App updater
 
