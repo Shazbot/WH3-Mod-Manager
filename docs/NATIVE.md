@@ -165,7 +165,7 @@ same version.
 Before the tag:
 
 1. Set the same version in `package.json` and the Cargo workspace (`native/Cargo.toml`, then `native/Cargo.lock`); CI and the package scripts refuse a difference.
-2. Licence points still open before the first public release: the notices for the Valve (Steamworks) and Microsoft components (those of WH3AssetHost.exe, .NET included, are done), FontAwesome's CC BY attribution, the end-user terms and SmartScreen notice Microsoft asks for with WebView2, and whether the bundled LGPL libraries of the Linux zip (WebKitGTK, GTK and others) need a source offer beside their notices.
+2. Licences: read the "licences to check" the package scripts print. Nothing else is open; what ships and why is under "Licences" below.
 
 The release:
 
@@ -179,6 +179,14 @@ Always:
 
 - Every release carries **both** zips, `wh3mm-win32-x64-<version>.zip` and `wh3mm-linux-x64-<version>.zip`: the updater treats a release without a zip for its system as no update, and the one of 2.33.0 takes the only zip of a release whatever its system. So never publish by hand with one zip and add the other later.
 - Release again when WebKitGTK or GTK get security updates: the Linux zip carries its own copies.
+
+## Licences
+
+- **Notices.** `scripts/third-party-notices.cjs` writes `licenses/THIRD-PARTY-NOTICES.txt`; texts that no installed package has are in `scripts/licences/`. A new version of `onnxruntime-node` needs its own `ThirdPartyNotices.txt` there, a new react-icons set an entry in `ICON_SETS`, a new Game Icons icon its author in `GAME_ICON_AUTHORS`; the build or `test/packageTauri.node.test.ts` stops until then.
+- **Icons.** Font Awesome and VS Code icons are CC BY 4.0, Game Icons CC BY 3.0: the notices name the authors.
+- **Steamworks.** Only the redistributable library ships, unmodified, under section 1.1(b) of Valve's SDK Access Agreement.
+- **WebView2.** Microsoft's terms (sections 2 and 9) want users to accept them and to be told about data collection: the question before the installation (`webview2.rs`), the notices and the README do that.
+- **Linux libraries.** The zip has LGPL and other copyleft libraries, WebKitGTK with a changed path. `licenses/LINUX-LIBRARIES.txt` names the exact Ubuntu version of each with its Launchpad source address and the script that changes WebKitGTK, and promises the source to anyone whose address stops working. The sources are not attached to a release (about 400 MB); keep that promise as long as a release is offered.
 
 ## App updater
 

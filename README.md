@@ -34,6 +34,17 @@ as experimental and keep a backup of your saves and mod lists.
 - Native Steam, Flatpak Steam and Snap Steam are supported for starting the game, with protontricks as a fallback.
 - `./whmm-cli --help` lists the [headless pack tools](docs/HEADLESS.md).
 
+## Licences and privacy
+
+WH3 Mod Manager is under the [MIT licence](LICENSE). The software it includes is listed in `licenses/` of each release;
+for the libraries in the Linux version, `licenses/LINUX-LIBRARIES.txt` says where their source code is.
+
+On Windows the app uses the Microsoft Edge WebView2 Runtime, under
+[Microsoft's terms](https://developer.microsoft.com/microsoft-edge/api/eula/webview2). It includes Microsoft Defender
+SmartScreen and may collect information and send it to Microsoft, as described in the
+[Microsoft Privacy Statement](https://aka.ms/privacy) and the
+[Microsoft Edge Privacy Whitepaper](https://learn.microsoft.com/en-us/microsoft-edge/privacy-whitepaper#smartscreen).
+
 ## Run in development
 
 ```bash

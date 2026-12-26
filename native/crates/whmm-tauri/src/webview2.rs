@@ -6,6 +6,11 @@ use std::path::PathBuf;
 
 /// Where the user can get the runtime by hand.
 pub const DOWNLOAD_ADDRESS: &str = "https://developer.microsoft.com/microsoft-edge/webview2/";
+/// Asked with the question: Microsoft wants the user to accept its terms.
+const INSTALL_QUESTION: &str = "Install it now? This needs an internet connection.\n\n\
+     By choosing Yes you accept Microsoft's licence terms for the WebView2 Runtime:\n\
+     https://developer.microsoft.com/microsoft-edge/api/eula/webview2\n\
+     The Runtime may send information about its use to Microsoft: https://aka.ms/privacy";
 /// Set for the one restart after an installation; that process asks nothing.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub const RETRIED_ENV: &str = "WHMM_WEBVIEW2_RETRIED";
@@ -84,7 +89,7 @@ pub fn ensure_runtime(system: &dyn System, retried: bool) -> Outcome {
     if retried {
         return give_up(system, &format!("{MISSING} It is still not found after the installation."));
     }
-    if !system.ask(&format!("{MISSING}\n\nInstall it now? This needs an internet connection.")) {
+    if !system.ask(&format!("{MISSING}\n\n{INSTALL_QUESTION}")) {
         return give_up(system, MISSING);
     }
     match install(system) {
@@ -100,7 +105,7 @@ pub fn window_failed(system: &dyn System, error: &str, retried: bool) -> Outcome
         "WH3 Mod Manager could not open its window. The Microsoft Edge WebView2 Runtime may be missing or damaged.\n\n\
          ({error})"
     );
-    if retried || !system.ask(&format!("{failed}\n\nInstall it now? This needs an internet connection.")) {
+    if retried || !system.ask(&format!("{failed}\n\n{INSTALL_QUESTION}")) {
         return give_up(system, &failed);
     }
     // Either way a new process: this one has already loaded the runtime that failed.

@@ -16,12 +16,16 @@ const { manifest, checkManifest, appVersion, checkReleaseExe, checkSignature, pr
     verifyZip: (zip: string, stage: string, expected: string[]) => Promise<void>;
     WEBVIEW2: { file: string };
   };
-const { render, isAllowed, packageFolder, stylePackages } = require("../scripts/third-party-notices.cjs") as {
-  render: (components: object[], reviewed: object) => string;
-  isAllowed: (expression: string) => boolean;
-  packageFolder: (file: string) => string | undefined;
-  stylePackages: () => string[];
-};
+const { render, isAllowed, packageFolder, stylePackages, iconComponents, ICON_SETS, GAME_ICON_AUTHORS } =
+  require("../scripts/third-party-notices.cjs") as {
+    iconComponents: (inputs: string[]) => { name: string; note: string }[];
+    ICON_SETS: Record<string, object>;
+    GAME_ICON_AUTHORS: Record<string, string>;
+    render: (components: object[], reviewed: object) => string;
+    isAllowed: (expression: string) => boolean;
+    packageFolder: (file: string) => string | undefined;
+    stylePackages: () => string[];
+  };
 const { SCHEMA_FILES, runtimeFiles } = require("../scripts/tauri-runtime-files.cjs") as {
   SCHEMA_FILES: string[];
   runtimeFiles: (platform: string, arch: string) => { source: string; target: string }[];
@@ -213,6 +217,28 @@ describe("third-party notices", () => {
   it("stops for a component with neither a licence text nor a reviewed entry", () => {
     expect(() => render([component("bare", "MIT", [])], {})).toThrow("crate:bare 1.0.0 (MIT)");
     expect(render([component("bare", "MIT", [])], { "crate:bare": { note: "checked" } })).toContain("note: checked");
+  });
+
+  it("credits every icon set and every Game Icons icon the app uses", async () => {
+    const sets = new Set<string>();
+    const gameIcons = new Set<string>();
+    for (const file of await fs.readdir("src", { recursive: true })) {
+      if (!/\.tsx?$/.test(file)) continue;
+      const source = await fs.readFile(path.join("src", file), "utf8");
+      for (const [, names, set] of source.matchAll(/import\s*\{([^}]*)\}\s*from\s*"react-icons\/(\w+)"/g)) {
+        sets.add(set);
+        if (set === "gi") for (const name of names.match(/\bGi\w+/g) ?? []) gameIcons.add(name);
+      }
+    }
+    expect(sets.size).toBeGreaterThan(0);
+    expect(Object.keys(ICON_SETS)).toEqual(expect.arrayContaining([...sets]));
+    expect(Object.keys(GAME_ICON_AUTHORS).sort()).toEqual([...gameIcons].sort());
+
+    const file = (set: string) => `node_modules/react-icons/${set}/index.mjs`;
+    const [gi] = iconComponents([file("gi"), file("lib")]);
+    expect(gi.note).toContain("CrossedSwords by Lorc");
+    expect(render([gi], {})).toContain("Game Icons (icon set)");
+    expect(() => iconComponents([file("wi")])).toThrow("react-icons/wi is not in ICON_SETS");
   });
 
   it("has notices for the bundled WH3AssetHost.exe, checked again for every new one", async () => {

@@ -2,9 +2,9 @@
 
 /**
  * `licenses/THIRD-PARTY-NOTICES.txt` of the Tauri package: the Rust crates linked into the shipped programs (from
- * `cargo metadata`), the npm packages bundled into the renderer, and ONNX Runtime. Everything is
- * read from what is installed; nothing is downloaded. A component without a licence text stops the build unless
- * `REVIEWED` names it.
+ * `cargo metadata`), the npm packages bundled into the renderer, the icon sets of react-icons, ONNX Runtime and the
+ * Valve and Microsoft files. Everything is read from what is installed and from `scripts/licences`; nothing is
+ * downloaded. A component without a licence text stops the build unless `REVIEWED` names it.
  */
 const fs = require("node:fs");
 const path = require("node:path");
@@ -37,6 +37,45 @@ COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER I
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 `;
 
+const licenceText = (name) => fs.readFileSync(path.join(__dirname, "licences", name), "utf8");
+
+const CC_BY = "Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/";
+const FONT_AWESOME = {
+  name: "Font Awesome Free",
+  by: "Fonticons, Inc., https://fontawesome.com",
+  licence: CC_BY,
+  file: "cc-by-4.0.txt",
+};
+/** The icon sets the app uses from react-icons, by import folder: that package only names their licences. */
+const ICON_SETS = {
+  bs: { name: "Bootstrap Icons", by: "The Bootstrap Authors", licence: "MIT", file: "bs.txt" },
+  fa: { ...FONT_AWESOME, name: "Font Awesome Free 5" },
+  fa6: { ...FONT_AWESOME, name: "Font Awesome Free 6" },
+  fi: { name: "Feather", by: "Cole Bemis", licence: "MIT", file: "fi.txt" },
+  gi: {
+    name: "Game Icons",
+    by: "Lorc and Delapouite, https://game-icons.net",
+    licence: "Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/",
+  },
+  go: { name: "Octicons", by: "GitHub Inc.", licence: "MIT", file: "go.txt" },
+  hi: { name: "Heroicons", by: "Refactoring UI Inc.", licence: "MIT", file: "hi.txt" },
+  io: { name: "Ionicons 4", by: "Ionic", licence: "MIT", file: "io.txt" },
+  io5: { name: "Ionicons 5", by: "Ionic", licence: "MIT", file: "io.txt" },
+  lu: { name: "Lucide", by: "Lucide Icons and Contributors", licence: "ISC", file: "lu.txt" },
+  md: { name: "Material Design icons", by: "Google", licence: "Apache-2.0", file: "md.txt" },
+  pi: { name: "Phosphor Icons", by: "Phosphor Icons", licence: "MIT", file: "pi.txt" },
+  tb: { name: "Tabler Icons", by: "Paweł Kuna", licence: "MIT", file: "tb.txt" },
+  vsc: { name: "VS Code Codicons", by: "Microsoft Corporation", licence: CC_BY, file: "cc-by-4.0.txt" },
+};
+/** Game Icons asks for the author of each icon; the folder of the icon in github.com/game-icons/icons names it. */
+const GAME_ICON_AUTHORS = {
+  GiCastle: "Delapouite",
+  GiClassicalKnowledge: "Delapouite",
+  GiCrossedSwords: "Lorc",
+  GiSettingsKnobs: "Delapouite",
+  GiSwapBag: "Lorc",
+};
+
 const NO_FILE = "The published package has no licence file.";
 /** A package that declares MIT (alone or as a choice): the standard text, naming its declared authors. */
 const mit = (holder, note = "") => ({
@@ -55,16 +94,26 @@ const sameTextAs = (component) => ({
  */
 const REVIEWED = {
   "other:ONNX Runtime": {
-    note: "onnxruntime.dll comes from the onnxruntime-node npm package, which has no licence file.",
-    text: MIT_TEXT("Microsoft Corporation"),
+    note: "onnxruntime.dll (Linux: libonnxruntime.so.1) comes from the onnxruntime-node npm package, which has no licence file. Second text: the notices of what it contains.",
   },
   "other:Microsoft Edge WebView2 Bootstrapper": {
     note: "resources/MicrosoftEdgeWebview2Setup.exe, installs the Microsoft Edge WebView2 Runtime the app needs.",
     text:
       "Copyright (c) Microsoft Corporation. Distributed unmodified. The Microsoft Edge WebView2 Runtime is licensed\n" +
-      "under Microsoft's terms: https://developer.microsoft.com/microsoft-edge/api/eula/webview2\n" +
+      "under Microsoft's terms, which apply to everyone who installs or uses it:\n" +
+      "https://developer.microsoft.com/microsoft-edge/api/eula/webview2\n" +
       "The Runtime includes Microsoft Defender SmartScreen, which collects information and sends it to Microsoft, see\n" +
-      "https://aka.ms/privacy",
+      "https://aka.ms/privacy and\n" +
+      "https://learn.microsoft.com/en-us/microsoft-edge/privacy-whitepaper#smartscreen",
+  },
+  "other:Steamworks SDK Redistributables": {
+    note: "resources/steam_api64.dll (Windows) or resources/libsteam_api.so (Linux).",
+    text:
+      "Copyright (c) Valve Corporation. All rights reserved. Not open source: distributed unmodified, in object code\n" +
+      "form, under section 1.1(b) of the Valve Corporation Steamworks SDK Access Agreement:\n" +
+      "https://partner.steamgames.com/documentation/sdk_access_agreement\n" +
+      "Steam and Steamworks are trademarks of Valve Corporation. WH3 Mod Manager is not affiliated with or endorsed by\n" +
+      "Valve.",
   },
   "crate:alloc-stdlib": sameTextAs("crate:alloc-no-stdlib"),
   "crate:clipboard-win": sameTextAs("crate:error-code"),
@@ -81,10 +130,7 @@ const REVIEWED = {
   "crate:specta-util": mit("Oscar Beaumont"),
   "crate:steamworks-sys": mit("Thinkofname", "The Steamworks SDK it links to has Valve's own terms."),
   "crate:webview2-com": mit("the webview2-rs authors (github.com/wravery/webview2-rs)"),
-  "crate:webview2-com-sys": mit(
-    "the webview2-rs authors (github.com/wravery/webview2-rs)",
-    "The WebView2 loader it links has Microsoft's own terms.",
-  ),
+  "crate:webview2-com-sys": mit("the webview2-rs authors (github.com/wravery/webview2-rs)"),
   "npm:@headless-tree/core": mit("Lukas Bach"),
   "npm:@headless-tree/react": mit("Lukas Bach"),
   "npm:@uiw/codemirror-extensions-basic-setup": mit("kenny wong"),
@@ -235,7 +281,59 @@ function npmComponents(inputs) {
 
 function onnxRuntimeComponent() {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "node_modules", "onnxruntime-node", "package.json"), "utf8"));
-  return { kind: "other", name: "ONNX Runtime", version: pkg.version, licence: "MIT", texts: [] };
+  const thirdParty = `onnxruntime-${pkg.version}-third-party.txt`;
+  if (!fs.existsSync(path.join(__dirname, "licences", thirdParty))) {
+    fail(`scripts/licences/${thirdParty} is missing: save ThirdPartyNotices.txt of onnxruntime v${pkg.version} there`);
+  }
+  return {
+    kind: "other",
+    name: "ONNX Runtime",
+    version: pkg.version,
+    licence: "MIT",
+    texts: [MIT_TEXT("Microsoft Corporation").trim(), licenceText(thirdParty).replace(/\r\n?/g, "\n").trim()],
+  };
+}
+
+function steamworksComponent() {
+  return {
+    kind: "other",
+    name: "Steamworks SDK Redistributables",
+    version: "",
+    licence: "Valve Corporation Steamworks SDK Access Agreement",
+    texts: [],
+  };
+}
+
+/** The static loader library that `webview2-com-sys` links into the Windows app. */
+function webview2LoaderComponent() {
+  return {
+    kind: "other",
+    name: "Microsoft Edge WebView2 Loader",
+    version: "",
+    licence: "BSD-3-Clause",
+    texts: [licenceText("webview2-loader.txt").replace(/\r\n?/g, "\n").trim()],
+  };
+}
+
+/** The icon sets among the bundled files; a set nobody looked at stops the build. */
+function iconComponents(inputs) {
+  const folders = new Set(inputs.map((file) => /[\\/]react-icons[\\/](\w+)[\\/]index\.m?js$/.exec(file)?.[1]));
+  return [...folders]
+    .filter((folder) => folder && folder !== "lib")
+    .map((folder) => {
+      const set = ICON_SETS[folder] ?? fail(`react-icons/${folder} is not in ICON_SETS: add its author and licence`);
+      const authors = Object.entries(GAME_ICON_AUTHORS).map(([icon, author]) => `${icon.slice(2)} by ${author}`);
+      return {
+        kind: "icons",
+        name: set.name,
+        version: "",
+        licence: set.licence,
+        texts: set.file ? [licenceText(`icons/${set.file}`).replace(/\r\n?/g, "\n").trim()] : [],
+        note:
+          `Icons by ${set.by}. Converted to JavaScript by react-icons; the app sets their size and colour.` +
+          (folder === "gi" ? ` Icons made by their authors: ${authors.join(", ")}.` : ""),
+      };
+    });
 }
 
 /** Shipped unmodified in `resources`; its licence asks for the SmartScreen notice (section 9). */
@@ -260,7 +358,7 @@ function render(components, reviewed = REVIEWED) {
   const lines = [];
   const missing = [];
   for (const component of sorted) {
-    const entry = reviewed[`${component.kind}:${component.name}`];
+    const entry = reviewed[`${component.kind}:${component.name}`] ?? (component.note ? component : undefined);
     let own = component.texts;
     if (own.length === 0 && entry?.text) own = [entry.text.trim()];
     if (own.length === 0 && entry?.component) {
@@ -275,11 +373,11 @@ function render(components, reviewed = REVIEWED) {
       if (!texts.includes(text)) texts.push(text);
       return `[${texts.indexOf(text) + 1}]`;
     });
-    const kind = { crate: "Rust crate", npm: "npm package", other: "library" }[component.kind];
+    const kind = { crate: "Rust crate", npm: "npm package", icons: "icon set", other: "library" }[component.kind];
     lines.push(
-      `${component.name} ${component.version} (${kind})`,
+      `${[component.name, component.version].filter(Boolean).join(" ")} (${kind})`,
       `  licence: ${component.licence || "not declared"}`,
-      `  text: ${numbers.join(" ") || "none in the published package"}`,
+      `  text: ${numbers.join(" ") || (component.kind === "icons" ? "at the licence's address" : "none in the published package")}`,
       ...(entry?.note ? [`  note: ${entry.note}`] : []),
       "",
     );
@@ -292,6 +390,8 @@ function render(components, reviewed = REVIEWED) {
     "",
     "Each component names the licence texts that belong to it by number; the texts follow the list.",
     "LuaSocket has its licence in its own file, and resources/WH3AssetHost/THIRD-PARTY-NOTICES.txt covers WH3AssetHost.exe.",
+    "The source code of a Rust crate is at https://crates.io/crates/<name>/<version>, that of an npm package at",
+    "https://www.npmjs.com/package/<name>/v/<version>. Crates under MPL-2.0 are used unmodified.",
     "",
     ...lines,
     ...texts.flatMap((text, index) => [`${"=".repeat(20)} [${index + 1}] ${"=".repeat(20)}`, "", text, ""]),
@@ -304,8 +404,10 @@ function thirdPartyNotices(inputs, platform = "win32") {
   const components = [
     ...crateComponents(cargoMetadata(platform)),
     ...npmComponents([...inputs, ...styles]),
+    ...iconComponents(inputs),
     onnxRuntimeComponent(),
-    ...(platform === "win32" ? [webview2Component()] : []),
+    steamworksComponent(),
+    ...(platform === "win32" ? [webview2Component(), webview2LoaderComponent()] : []),
   ];
   const unusual = components
     .filter((component) => !isAllowed(component.licence))
@@ -313,4 +415,15 @@ function thirdPartyNotices(inputs, platform = "win32") {
   return { text: render(components), components, unusual: [...new Set(unusual)].sort() };
 }
 
-module.exports = { thirdPartyNotices, render, isAllowed, linkedCrates, packageFolder, stylePackages, REVIEWED };
+module.exports = {
+  thirdPartyNotices,
+  render,
+  isAllowed,
+  linkedCrates,
+  packageFolder,
+  stylePackages,
+  iconComponents,
+  REVIEWED,
+  ICON_SETS,
+  GAME_ICON_AUTHORS,
+};

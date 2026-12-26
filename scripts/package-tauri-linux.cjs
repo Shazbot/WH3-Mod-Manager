@@ -389,7 +389,7 @@ const packageFiles = (name) =>
  * Licence files of the bundled packages: each package's `copyright`, the common licence texts they refer to, and the
  * list with versions and where the sources are. Returns target -> content.
  */
-function libraryNotices(libraries, host) {
+function libraryNotices(libraries, host, version) {
   const packages = new Map();
   for (const [soname, source] of libraries) {
     const name = packageOf(source);
@@ -402,9 +402,13 @@ function libraryNotices(libraries, host) {
   const lines = [
     "Libraries of the system bundled in this package, unchanged Ubuntu 22.04 builds except where noted.",
     "Source code of every one: the address beside it, or `apt-get source <source package>=<version>`.",
+    "If an address stops working, ask at https://github.com/Shazbot/WH3-Mod-Manager/issues and the source is provided.",
     "libwebkit2gtk-4.1.so.0 is modified: the folder it was compiled with,",
     `${WEBKIT_FOLDER}, is replaced by ${WEBKIT_RELOCATED}`,
     "so that it finds its helper programs inside this folder. Library search paths were set with patchelf.",
+    "The script that makes these changes is scripts/package-tauri-linux.cjs of this version, in",
+    `https://github.com/Shazbot/WH3-Mod-Manager/tree/v${version}`,
+    "You may replace any library in lib/ with your own build of it.",
     "",
   ];
   for (const facts of [...packages.values()].sort((a, b) => a.name.localeCompare(b.name))) {
@@ -657,7 +661,7 @@ async function main() {
     put(stage, "licenses/THIRD-PARTY-NOTICES.txt", notices.text);
 
     const { bundled, host } = stageSystemFiles(stage, work);
-    const licences = libraryNotices(bundled, host);
+    const licences = libraryNotices(bundled, host, version);
     for (const [name, content] of licences) put(stage, name, content);
 
     const expected = [...fixedManifest(), ...iconFiles().keys(), ...licences.keys()].sort();
