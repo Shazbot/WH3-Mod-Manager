@@ -1,7 +1,8 @@
-import { AmendedSchemaField, Pack, PackedFile, PackCollisions } from "./packFileTypes";
+import { AmendedSchemaField, Pack, PackedFile, PackCollisions, SCHEMA_FIELD_TYPE } from "./packFileTypes";
 import type { GameFolderPaths } from "./gameFolderPaths";
 import type { WhmmApi } from "./platform/apiContract";
-import { SupportedGames } from "./supportedGames";
+import { SupportedGames, SupportedLanguage } from "./supportedGames";
+import type { SortingType } from "./utility/modRowSorting";
 
 export {};
 
@@ -378,7 +379,7 @@ declare global {
      */
     enabledModsPaneSortingType: SortingType;
 
-    currentLanguage?: SupportedLanguages;
+    currentLanguage?: SupportedLanguage;
     currentLocalization: Record<string, string>;
     packDataOverwrites: Record<string, PackDataOverwrite[]>;
     modBeingCustomized: Mod | undefined;
@@ -585,7 +586,7 @@ declare global {
   interface ModLoadOrderRelativeTo {
     modNameToChange: string;
     modNameRelativeTo: string;
-    visualModList: Mods[];
+    visualModList: Mod[];
     setAfterMod?: boolean;
   }
 
@@ -892,7 +893,7 @@ declare global {
     currentSubtype: string;
     currentSubtypeIndex: number;
     currentSkills: Skill[];
-    subtypeToNumSets: subtypeToNumSets;
+    subtypeToNumSets: Record<string, number>;
     subtypesToSet?: Record<string, string[]>;
     setToCulture?: Record<string, string>;
     culturesToLocalizedNames?: Record<string, string>;

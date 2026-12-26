@@ -9,10 +9,11 @@ import initialState from "../src/initialAppState";
 import localizationContext from "../src/localizationContext";
 import GamePathsSetup from "../src/components/GamePathsSetup";
 import { rendererStaticText } from "../src/rendererLocalization";
+import type { SupportedLanguage } from "../src/supportedGames";
 
-const languages = ["de", "en", "es", "fr", "ja", "ko", "pl", "pt", "ru", "tr", "zh"];
+const languages: SupportedLanguage[] = ["de", "en", "es", "fr", "ja", "ko", "pl", "pt", "ru", "tr", "zh"];
 
-const renderSetup = (userAgent: string, language: string) => {
+const renderSetup = (userAgent: string, language: SupportedLanguage) => {
   vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(userAgent);
   const app = { ...initialState, currentGame: "wh3" as const, currentLanguage: language };
   render(
