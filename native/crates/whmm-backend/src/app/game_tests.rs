@@ -919,3 +919,95 @@ async fn a_picked_folder_sets_the_store() {
     }
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+/// A state whose Epic data is an empty folder, so no store of this machine is searched.
+fn lookup_state(tag: &str) -> (Arc<AppState>, Arc<Recorder>, std::path::PathBuf) {
+    let (state, recorder, dir) = external_state(tag);
+    state.epic_program_data_override.set(dir.join("pd")).unwrap();
+    (state, recorder, dir)
+}
+
+#[tokio::test]
+async fn installed_games_are_those_with_configured_folders_that_exist() {
+    let (state, _recorder, dir) = lookup_state("installed-configured");
+    give_folders(&state, &dir);
+    assert_eq!(state.installed_games().await.unwrap(), ["wh3", "wh2"]);
+    std::fs::remove_dir_all(dir.join("wh2")).unwrap();
+    assert_eq!(state.installed_games().await.unwrap(), ["wh3"], "a configured folder that is gone is not found");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn looking_for_installed_games_changes_and_sends_nothing() {
+    let (state, recorder, dir) = lookup_state("installed-read-only");
+    give_folders(&state, &dir);
+    let fields = state.read(|inner| Json::Obj(inner.fields.clone()).to_json_string());
+    let events = recorder.0.lock().unwrap().len();
+    state.installed_games().await.unwrap();
+    assert_eq!(state.read(|inner| Json::Obj(inner.fields.clone()).to_json_string()), fields);
+    assert_eq!(recorder.0.lock().unwrap().len(), events);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_switch_to_a_game_whose_folder_is_gone_asks_for_it_and_stays() {
+    let (state, recorder, dir) = lookup_state("switch-gone");
+    give_folders(&state, &dir);
+    let saved = state.folders_of("wh2");
+    std::fs::remove_dir_all(dir.join("wh2")).unwrap();
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    switch(&state, &driver, "wh2").await;
+    assert_eq!(state.current_game(), "wh3");
+    assert_eq!(state.folders_of("wh2"), saved, "an unplugged drive keeps its folders");
+    assert!(windows(&recorder, "setCurrentGame").is_empty());
+    let asked = windows(&recorder, "requestGameFolderPaths");
+    let asked: serde_json::Value = serde_json::from_str(&asked[0]).unwrap();
+    assert_eq!(asked["game"], "wh2");
+    assert_eq!(asked["folderPaths"]["gamePath"], dir.join("wh2").to_string_lossy().as_ref());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_moved_game_is_found_again_past_the_remembered_steam_folder() {
+    let (state, recorder, dir) = lookup_state("switch-moved");
+    set_folders(&state, &steam_wh3_and_epic_troy(&dir));
+    let troy = dir.join("moved").join("Troy");
+    std::fs::create_dir_all(troy.join("data")).unwrap();
+    std::fs::write(troy.join("Troy.exe"), b"").unwrap();
+    std::fs::write(troy.join("data/manifest.txt"), b"").unwrap();
+    std::fs::create_dir_all(dir.join("pd/Epic/UnrealEngineLauncher")).unwrap();
+    std::fs::write(
+        dir.join("pd/Epic/UnrealEngineLauncher/LauncherInstalled.dat"),
+        serde_json::json!({ "InstallationList": [{ "InstallLocation": troy.to_string_lossy(), "AppName": "a" }] }).to_string(),
+    )
+    .unwrap();
+    std::fs::remove_dir_all(dir.join("troy")).unwrap();
+    state.txn(|tx| tx.set("gamesToSteamAppsFolderPaths", Json::parse(r#"{"troy":"S:\\steamapps"}"#).unwrap()));
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    switch(&state, &driver, "troy").await;
+    assert_eq!(state.current_game(), "troy");
+    assert_eq!(state.folders_of("troy").get("gamePath").and_then(Json::as_str), Some(troy.to_string_lossy().as_ref()));
+    assert!(windows(&recorder, "requestGameFolderPaths").is_empty());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_folder_picked_for_another_game_leaves_the_current_games_paths_alone() {
+    let (state, recorder, dir) = lookup_state("pick-other");
+    give_folders(&state, &dir);
+    let picked = dir.join("picked");
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    let running = {
+        let (state, path) = (state.clone(), picked.to_string_lossy().into_owned());
+        tokio::spawn(async move { state.set_content_folder(Some("troy"), &path).await })
+    };
+    driver.until("the pick", |_| running.is_finished()).await;
+    assert!(windows(&recorder, "setContentFolder").is_empty());
+    assert_eq!(state.current_game(), "wh3");
+    let asked = windows(&recorder, "requestGameFolderPaths");
+    let asked: serde_json::Value = serde_json::from_str(asked.last().unwrap()).unwrap();
+    assert_eq!(asked["game"], "troy");
+    assert_eq!(asked["folderPaths"]["contentFolder"], picked.to_string_lossy().as_ref());
+    assert_eq!(asked["folderPaths"]["gamePath"], "");
+    std::fs::remove_dir_all(dir).unwrap();
+}

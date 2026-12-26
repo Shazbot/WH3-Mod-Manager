@@ -234,8 +234,8 @@ window.api?.setAppFolderPaths((event, appFolderPaths) => {
   store.dispatch(setAppFolderPaths(appFolderPaths));
 });
 
-window.api?.requestGameFolderPaths((event, game: SupportedGames) => {
-  store.dispatch(requestGameFolderPaths(game));
+window.api?.requestGameFolderPaths((event, request) => {
+  store.dispatch(requestGameFolderPaths(request));
 });
 
 window.api?.failedReadingConfig(() => {

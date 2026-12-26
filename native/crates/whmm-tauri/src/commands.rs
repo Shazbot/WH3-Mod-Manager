@@ -192,6 +192,13 @@ pub async fn app_request_game_change(
         .map_err(|e| e.message)
 }
 
+/// `getInstalledGames`: the ids of the games found on this machine.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_installed_games(backend: Backends<'_>) -> Result<Vec<String>, String> {
+    backend.app().installed_games().await.map_err(|e| e.message)
+}
+
 /// `requestLanguageChange`.
 #[tauri::command]
 #[specta::specta]

@@ -2385,5 +2385,9 @@
   "epicAppNameNotFound": "Não foi possível identificar a instalação do jogo da Epic Games Store, por isso não é possível iniciá-lo através da Epic.",
   "epicOpenFailed": "Não foi possível abrir o Epic Games Launcher.",
   "epicLaunchTimeout": "A Epic não iniciou o jogo a tempo. Verifique se o Epic Games Launcher está aberto e com sessão iniciada e tente novamente.",
-  "epicNativePatchesUnsupported": "Os patches nativos não são suportados na versão da Epic Games Store; o jogo inicia sem eles."
+  "epicNativePatchesUnsupported": "Os patches nativos não são suportados na versão da Epic Games Store; o jogo inicia sem eles.",
+  "switchGame": "Trocar de jogo",
+  "gamesNotFound": "Não encontrados: clique para localizar",
+  "lookingForGames": "Procurando jogos...",
+  "gameLookupFailed": "Não foi possível verificar quais jogos estão instalados."
 }

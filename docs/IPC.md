@@ -94,7 +94,7 @@ Rust paths are below `native/crates/whmm-backend/src/`.
 
 | Feature (`window.api` examples) | Rust |
 | --- | --- |
-| App shell, settings, folders (`readAppConfig`, `saveConfig`, `requestGameChange`) | `app/config*.rs`, `app/folders.rs`, `app/game.rs` |
+| App shell, settings, folders (`readAppConfig`, `saveConfig`, `requestGameChange`, `getInstalledGames`) | `app/config*.rs`, `app/folders.rs`, `app/game.rs` |
 | Updates (`getUpdateData`, `downloadAndInstallUpdate`) | `app/update/`, `whmm-tauri/src/update.rs` |
 | Mod list, rules, watchers (`readMods`, `getCustomizableMods`) | `app/scan.rs`, `app/mods.rs`, `app/readmods.rs`, `app/watchers.rs`, `app/load_order_rules.rs` |
 | Mod file actions and deletes (`copyToData`, `cleanData`, `deletePack`) | `app/mod_actions.rs`, `mod_files.rs`, `mod_file_actions.rs` |
@@ -118,7 +118,9 @@ Rust paths are below `native/crates/whmm-backend/src/`.
   `contentFolder` and no Workshop: the backend makes no Steam sidecar calls for it, and the renderer hides the Steam
   actions. See [NATIVE.md](NATIVE.md#epic-games-store).
 - **Game switch.** Each request is numbered; one that finds a later one already activated a game stops. Feature handles,
-  icons and viewer work of the previous game are reset.
+  icons and viewer work of the previous game are reset. A switch to another game whose folders are missing on disk
+  looks for it again; when it is nowhere, `requestGameFolderPaths` sends `{ game, folderPaths }` and nothing switches.
+  Picks for a game other than the current one answer with the same event, not `setContentFolder`/`setWarhammer3Folder`.
 - **Checked deletes.** The renderer's `Mod` is only an identifier: Rust looks it up in its own list, compares paths
   lexically against the game's configured folders (never resolving links) and refuses anything else (`mod_files.rs`).
 - **Pack staging.** DB, LOC and text edits are staged in one Rust overlay. Every change is reported to all windows as

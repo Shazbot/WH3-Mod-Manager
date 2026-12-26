@@ -165,6 +165,7 @@ export const API_MEMBER_KINDS: Record<keyof WhmmApi, ApiMemberKind> = {
   getSteamCollectionName: "invoke",
   requestLanguageChange: "send",
   requestGameChange: "send",
+  getInstalledGames: "invoke",
   setCurrentLanguage: "on",
   setCurrentGame: "on",
   setCurrentGameNaive: "on",

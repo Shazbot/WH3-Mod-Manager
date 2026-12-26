@@ -67,6 +67,8 @@ export const commands = {
 	appSaveConfig: (payloadJson: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_save_config", { payloadJson }, options),
 	/**  `requestGameChange`. */
 	appRequestGameChange: (game: string, payloadJson: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_request_game_change", { game, payloadJson }, options),
+	/**  `getInstalledGames`: the ids of the games found on this machine. */
+	appGetInstalledGames: (options?: InvokeOptions) => __TAURI_INVOKE<string[]>("app_get_installed_games", undefined, options),
 	/**  `requestLanguageChange`. */
 	appRequestLanguageChange: (language: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_request_language_change", { language }, options),
 	/**  `syncIsFeaturesForModdersEnabled`. */

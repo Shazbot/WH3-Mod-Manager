@@ -2385,5 +2385,9 @@
   "epicAppNameNotFound": "ゲームのEpic Games Storeインストールを特定できないため、Epicから起動できません。",
   "epicOpenFailed": "Epic Games Launcherを開けませんでした。",
   "epicLaunchTimeout": "Epicが時間内にゲームを起動しませんでした。Epic Games Launcherが起動していてサインインしていることを確認して、もう一度お試しください。",
-  "epicNativePatchesUnsupported": "ネイティブパッチはEpic Games Store版ではサポートされていません。パッチなしでゲームを起動します。"
+  "epicNativePatchesUnsupported": "ネイティブパッチはEpic Games Store版ではサポートされていません。パッチなしでゲームを起動します。",
+  "switchGame": "ゲームを切り替え",
+  "gamesNotFound": "未検出：クリックして場所を指定",
+  "lookingForGames": "ゲームを検索中...",
+  "gameLookupFailed": "インストール済みのゲームを確認できませんでした。"
 }

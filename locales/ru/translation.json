@@ -2385,5 +2385,9 @@
   "epicAppNameNotFound": "Не удалось определить установку игры из Epic Games Store, поэтому запустить игру через Epic невозможно.",
   "epicOpenFailed": "Не удалось открыть Epic Games Launcher.",
   "epicLaunchTimeout": "Epic не запустил игру вовремя. Убедитесь, что Epic Games Launcher открыт и выполнен вход, и повторите попытку.",
-  "epicNativePatchesUnsupported": "Нативные патчи не поддерживаются в версии из Epic Games Store; игра запустится без них."
+  "epicNativePatchesUnsupported": "Нативные патчи не поддерживаются в версии из Epic Games Store; игра запустится без них.",
+  "switchGame": "Сменить игру",
+  "gamesNotFound": "Не найдены: нажмите, чтобы указать папку",
+  "lookingForGames": "Поиск игр...",
+  "gameLookupFailed": "Не удалось проверить, какие игры установлены."
 }

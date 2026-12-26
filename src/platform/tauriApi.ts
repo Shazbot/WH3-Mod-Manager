@@ -20,6 +20,7 @@ import { createTauriAssetHostMembers, type TauriAssetHostCommands } from "./taur
 import type { CampaignSaveEdits } from "../esfMap/campaignSaveTypes";
 import type { commands as generatedCommands } from "./tauriBindings";
 import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "../utility/gameLogTypes";
+import type { SupportedGames } from "../supportedGames";
 import { hasParentSegment, normalizePackFilePath, normalizePackFilePathKey } from "../utility/packFilePathUtils";
 import { getPackedFileMimeType, getPackedFileViewerKind } from "../utility/packFileViewing";
 import { describeDBCloneSaveError } from "../utility/dbCloneSave";
@@ -278,6 +279,7 @@ export interface TauriAppCommands extends Pick<
   appReadConfig(): Promise<unknown>;
   appSaveConfig(payloadJson: string): Promise<unknown>;
   appRequestGameChange(game: string, payloadJson: string): Promise<unknown>;
+  appGetInstalledGames(): Promise<string[]>;
   appRequestLanguageChange(language: string): Promise<unknown>;
   appSyncFeaturesForModders(enabled: boolean): Promise<unknown>;
   appSyncModdersPrefix(prefix: string): Promise<unknown>;
@@ -1092,6 +1094,10 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     readAppConfig: () => afterListeners("readAppConfig", (commands) => commands.appReadConfig()),
     saveConfig: send("saveConfig", (commands, payload: ConfigSavePayload) =>
       commands.appSaveConfig(settingsJson(payload)),
+    ),
+    getInstalledGames: invoke(
+      "getInstalledGames",
+      async (commands) => (await commands.appGetInstalledGames()) as SupportedGames[],
     ),
     requestGameChange: send("requestGameChange", (commands, game: string, payload: ConfigSavePayload) =>
       commands.appRequestGameChange(game, settingsJson(payload)),

@@ -16,6 +16,19 @@ use super::games;
 use super::state::{AppState, AppStateDelta, Txn};
 use crate::events::WindowTarget;
 
+enum Install {
+    Steam(String),
+    Epic(std::path::PathBuf),
+}
+
+/// A test with its own Epic data must not find this machine's Steam games either.
+fn searches_steam(_program_data: Option<&std::path::Path>) -> bool {
+    #[cfg(test)]
+    return _program_data.is_none();
+    #[cfg(not(test))]
+    true
+}
+
 fn text(value: Option<&Json>) -> String {
     value.and_then(Json::as_str).unwrap_or_default().to_owned()
 }
@@ -126,8 +139,12 @@ impl AppState {
             self.get_epic_folder_paths(game).await;
             return;
         };
-        let content = folders::node_join(&[&steam_apps, "workshop", "content", info.steam_id]);
-        let game_path = folders::node_join(&[&steam_apps, "common", info.folder]);
+        self.put_steam_folder_paths(game, info, &steam_apps);
+    }
+
+    fn put_steam_folder_paths(&self, game: &str, info: &games::GameInfo, steam_apps: &str) {
+        let content = folders::node_join(&[steam_apps, "workshop", "content", info.steam_id]);
+        let game_path = folders::node_join(&[steam_apps, "common", info.folder]);
         let data = folders::node_join(&[&game_path, "data"]);
         log::info!("Content folder is at {content}");
         log::info!("Game path is at {game_path}");
@@ -155,6 +172,10 @@ impl AppState {
         let name = game.to_owned();
         let found = tokio::task::spawn_blocking(move || epic::find_game_install(&program_data, &name)).await.ok().flatten();
         let Some(install) = found else { return };
+        self.put_epic_folder_paths(game, &install);
+    }
+
+    fn put_epic_folder_paths(&self, game: &str, install: &std::path::Path) {
         let game_path = install.to_string_lossy().into_owned();
         let data = folders::node_join(&[&game_path, "data"]);
         log::info!("Epic Games Store install at {game_path}");
@@ -168,8 +189,76 @@ impl AppState {
         });
     }
 
+    /// Whether `game`'s folders are configured and its game folder is on disk.
+    async fn has_game_folder(&self, game: &str) -> bool {
+        let paths = self.folders_of(game);
+        if !epic::folders_are_configured(&paths) {
+            return false;
+        }
+        let game_path = std::path::PathBuf::from(text(paths.get("gamePath")));
+        tokio::task::spawn_blocking(move || game_path.is_dir()).await.unwrap_or(false)
+    }
+
+    /// Looks for `game` afresh, past the remembered `steamapps` folder, which may be the one that went away. The saved
+    /// folders stay when it is nowhere: its drive may only be unplugged.
+    async fn find_folder_paths_again(&self, game: &str) -> bool {
+        let Some(info) = games::game(game) else { return false };
+        let program_data = self.epic_program_data();
+        let search_steam = searches_steam(program_data.as_deref());
+        let name = game.to_owned();
+        let found = tokio::task::spawn_blocking(move || {
+            let steam = if search_steam { folders::discover_installed_steam_games() } else { Vec::new() };
+            steam
+                .into_iter()
+                .find(|(found, _)| *found == name)
+                .map(|(_, steam_apps)| Install::Steam(steam_apps))
+                .or_else(|| epic::find_game_install(&program_data?, &name).map(Install::Epic))
+        })
+        .await
+        .ok()
+        .flatten();
+        match found {
+            Some(Install::Steam(steam_apps)) => {
+                self.txn(|tx| {
+                    let mut all = tx.get("gamesToSteamAppsFolderPaths").and_then(Json::as_obj).cloned().unwrap_or_default();
+                    all.insert(game, Json::Str(steam_apps.clone()));
+                    tx.set("gamesToSteamAppsFolderPaths", Json::Obj(all));
+                });
+                self.put_steam_folder_paths(game, info, &steam_apps);
+                true
+            }
+            Some(Install::Epic(install)) => {
+                self.put_epic_folder_paths(game, &install);
+                true
+            }
+            None => false,
+        }
+    }
+
     pub(crate) fn folders_of(&self, game: &str) -> JsonObject {
         self.read(|inner| inner.fields.get("gamesToGameFolderPaths").and_then(|all| all.get(game)).and_then(Json::as_obj).cloned().unwrap_or_default())
+    }
+
+    /// The ids of the games installed here, in `GAMES` order: configured with a game folder that exists, or found in a
+    /// Steam library or an Epic install. It only looks: nothing is stored or sent.
+    pub(crate) async fn installed_games(&self) -> Result<Vec<String>, String> {
+        let configured: Vec<(&str, JsonObject)> = games::GAMES.iter().map(|game| (game.id, self.folders_of(game.id))).collect();
+        let program_data = self.epic_program_data();
+        let search_steam = searches_steam(program_data.as_deref());
+        tokio::task::spawn_blocking(move || {
+            let steam = if search_steam { folders::discover_installed_steam_games() } else { Vec::new() };
+            configured
+                .into_iter()
+                .filter(|(game, paths)| {
+                    (epic::folders_are_configured(paths) && std::path::Path::new(&text(paths.get("gamePath"))).is_dir())
+                        || steam.iter().any(|(found, _)| found == game)
+                        || program_data.as_deref().is_some_and(|data| epic::find_game_install(data, game).is_some())
+                })
+                .map(|(game, _)| game.to_owned())
+                .collect()
+        })
+        .await
+        .map_err(|error| format!("Could not look for installed games: {error}"))
     }
 
     // ---- Switching -------------------------------------------------------------------------------------------
@@ -214,6 +303,12 @@ impl AppState {
         self.read(|inner| inner.last_activated)
     }
 
+    /// Asks the window for `game`'s folders, with the ones saved for it.
+    fn request_folder_paths(&self, game: &str) {
+        let payload = json!({ "game": game, "folderPaths": app_folder_paths_payload(&self.folders_of(game)) });
+        self.send_to_main("requestGameFolderPaths", &payload);
+    }
+
     fn send_app_folder_paths(&self, game: &str) {
         let payload = app_folder_paths_payload(&self.folders_of(game));
         self.send_to_main("setAppFolderPaths", &payload);
@@ -231,6 +326,14 @@ impl AppState {
         self.global_search.cancel(true);
         #[cfg(test)]
         self.hooks.run(&self.sink, "closeHandles", json!({ "game": new_game })).await;
+        // A switch to a game whose folder is not there (moved, unplugged or never looked up) looks for it first, and
+        // stays on the current game when it is nowhere.
+        if new_game != self.current_game() && !self.has_game_folder(new_game).await && !self.find_folder_paths_again(new_game).await {
+            if self.last_activated() <= request {
+                self.request_folder_paths(new_game);
+            }
+            return false;
+        }
         // The sessions read the game's packs, so they only go when the game or its data folder changed.
         let key = session_key(new_game, &text(self.folders_of(new_game).get("dataFolder")));
         let changed = self.read(|inner| {
@@ -282,7 +385,7 @@ impl AppState {
                 did_switch = true;
             }
         } else {
-            self.send_to_main("requestGameFolderPaths", &new_game);
+            self.request_folder_paths(new_game);
         }
         did_switch
     }
@@ -731,8 +834,13 @@ impl AppState {
             let mut paths = folder_paths_of(tx, &game);
             paths.insert("contentFolder", path.into());
             put_folder_paths(tx, &game, paths);
-            tx.send_main("setContentFolder", &path);
+            if game == tx.get_str("currentGame") {
+                tx.send_main("setContentFolder", &path);
+            }
         });
+        if requested.is_some() {
+            self.request_folder_paths(&game);
+        }
         self.refresh_mods_if_folders_valid(requested).await;
     }
 
@@ -758,21 +866,29 @@ impl AppState {
             let store = if is_epic { epic::STORE_EPIC } else { epic::STORE_STEAM };
             set_store(&mut paths, store, tx.get_bool("isFeaturesForModdersEnabled"));
             put_folder_paths(tx, &game, paths);
-            tx.send_main("setWarhammer3Folder", &path);
+            let is_current = game == tx.get_str("currentGame");
+            if is_current {
+                tx.send_main("setWarhammer3Folder", &path);
+            }
             if let Some(calculated) = &calculated {
                 if std::path::Path::new(calculated).exists() {
                     let mut paths = folder_paths_of(tx, &game);
                     paths.insert("contentFolder", calculated.as_str().into());
                     put_folder_paths(tx, &game, paths);
-                    tx.send_main("setContentFolder", calculated);
+                    if is_current {
+                        tx.send_main("setContentFolder", calculated);
+                    }
                 }
             }
             // The window shows one game's folders, so a change of store reaches it only for that game.
-            if was_epic != is_epic && game == tx.get_str("currentGame") {
+            if was_epic != is_epic && is_current {
                 let paths = folder_paths_of(tx, &game);
                 tx.send_main("setAppFolderPaths", &app_folder_paths_payload(&paths));
             }
         });
+        if requested.is_some() {
+            self.request_folder_paths(&game);
+        }
         self.refresh_mods_if_folders_valid(requested).await;
     }
 

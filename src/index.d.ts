@@ -329,6 +329,7 @@ declare global {
     appFolderPaths: GameFolderPaths;
     isSetAppFolderPathsDone: boolean;
     requestFolderPathsForGame: SupportedGames | undefined;
+    requestedGameFolderPaths?: GameFolderPaths;
     overwrittenDataPackedFiles: Record<string, string[]>;
     outdatedPackFiles: Record<string, string[]>;
     dataModLastChangedLocal?: number;

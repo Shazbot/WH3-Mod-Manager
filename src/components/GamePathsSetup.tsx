@@ -97,9 +97,15 @@ const GamePathsSetup = memo(({ isOpen, setIsOpen }: GamePathsSetupProps) => {
   const isSetAppFolderPathsDone = useAppSelector((state) => state.app.isSetAppFolderPathsDone);
   const appFolderPaths = useAppSelector((state) => state.app.appFolderPaths);
   const isAnyPathEmpty = !areGameFoldersConfigured(appFolderPaths);
-  const isEpic = isEpicGame(appFolderPaths);
   const appStateCurrentGame = useAppSelector((state) => state.app.currentGame);
   const requestFolderPathsForGame = useAppSelector((state) => state.app.requestFolderPathsForGame);
+  const requestedGameFolderPaths = useAppSelector((state) => state.app.requestedGameFolderPaths);
+  // Another game's folders are its own. Once it is the current one, appFolderPaths holds them.
+  const shownPaths =
+    requestFolderPathsForGame && requestFolderPathsForGame !== appStateCurrentGame
+      ? requestedGameFolderPaths
+      : appFolderPaths;
+  const isEpic = isEpicGame(shownPaths ?? {});
 
   const currentGame = requestFolderPathsForGame ? requestFolderPathsForGame : appStateCurrentGame;
 
@@ -158,7 +164,7 @@ const GamePathsSetup = memo(({ isOpen, setIsOpen }: GamePathsSetupProps) => {
                     <input
                       type="text"
                       disabled
-                      value={appFolderPaths.gamePath}
+                      value={shownPaths?.gamePath ?? ""}
                       className="cursor-not-allowed bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
                     ></input>
                   </span>
@@ -171,7 +177,7 @@ const GamePathsSetup = memo(({ isOpen, setIsOpen }: GamePathsSetupProps) => {
                     <span className="uppercase">{localized[supportedGameToSelectFolderLocalization[currentGame]]}</span>
                   </button>
                 </div>
-                {appFolderPaths.gamePath && (
+                {shownPaths?.gamePath && (
                   <p className="mt-2 text-center text-sm text-gray-400">
                     {localized.gameStore}: {isEpic ? "Epic Games Store" : "Steam"}
                   </p>
@@ -191,7 +197,7 @@ const GamePathsSetup = memo(({ isOpen, setIsOpen }: GamePathsSetupProps) => {
                       <input
                         type="text"
                         disabled
-                        value={appFolderPaths.contentFolder}
+                        value={shownPaths?.contentFolder ?? ""}
                         className="cursor-not-allowed bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
                       ></input>
                     </span>

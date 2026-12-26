@@ -1,4 +1,4 @@
-import type { GameFolderPaths } from "./gameFolderPaths";
+import type { GameFolderPaths, GameFolderPathsRequest } from "./gameFolderPaths";
 import { PackCollisions } from "./packFileTypes";
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import hash from "object-hash";
@@ -1229,8 +1229,9 @@ const appSlice = createSlice({
       reconcileCurrentPresetModSources(state);
       state.isSetAppFolderPathsDone = true;
     },
-    requestGameFolderPaths: (state: AppState, action: PayloadAction<SupportedGames | undefined>) => {
-      state.requestFolderPathsForGame = action.payload;
+    requestGameFolderPaths: (state: AppState, action: PayloadAction<GameFolderPathsRequest | undefined>) => {
+      state.requestFolderPathsForGame = action.payload?.game;
+      state.requestedGameFolderPaths = action.payload?.folderPaths;
     },
     setFromConfig: (state: AppState, action: PayloadAction<ConfigForRenderer>) => {
       const fromConfigAppState = action.payload;

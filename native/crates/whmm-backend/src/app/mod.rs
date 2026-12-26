@@ -420,6 +420,10 @@ impl AppApi<'_> {
             .map_err(invalid)
     }
 
+    pub async fn installed_games(&self) -> Result<Vec<String>, CommandError> {
+        self.state().installed_games().await.map_err(invalid)
+    }
+
     pub fn request_language_change(&self, language: &str) {
         self.state().request_language_change(language);
     }

@@ -830,11 +830,6 @@ body:not(.disable-row-hover) .row-hover-highlight:hover > div:not(.drop-ghost) {
   }
 }
 
-/* for the game icon in Other Options that opens the game select dropdown */
-#gameSelect .css-mwdn4m-control {
-  cursor: pointer;
-}
-
 .color-disabled {
   color: #666666;
 }

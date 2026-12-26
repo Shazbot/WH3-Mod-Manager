@@ -1,4 +1,5 @@
 // What the renderer and the backend both know about a game's folders.
+import type { SupportedGames } from "./supportedGames";
 
 export type GameFolderPaths = {
   gamePath: string | undefined;
@@ -9,6 +10,9 @@ export type GameFolderPaths = {
   /** A missing store means Steam. */
   store?: "steam" | "epic";
 };
+
+/** The backend asking for the folders of `game`, with the ones it has saved for it. */
+export type GameFolderPathsRequest = { game: SupportedGames; folderPaths: GameFolderPaths };
 
 /** The implicit mod source of an Epic game, `<game>\mods` (`epic::MODS_SOURCE_ID` in the backend). */
 export const EPIC_MODS_SOURCE_ID = "epicMods";

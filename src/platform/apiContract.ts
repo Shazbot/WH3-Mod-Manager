@@ -4,7 +4,7 @@
  */
 import type { VisualsUnitPartsInfo } from "../visuals/unitParts";
 import type { DBFieldName, DBFileName, DBVersion, PackCollisions, PackedFile } from "../packFileTypes";
-import type { GameFolderPaths } from "../gameFolderPaths";
+import type { GameFolderPaths, GameFolderPathsRequest } from "../gameFolderPaths";
 import type { SupportedGames } from "../supportedGames";
 import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "../utility/gameLogTypes";
 import type { UnitViewerAssetsPrewarmResponse, UnitViewerCatalogResponse, UnitViewerDetailsResponse } from "../unitViewer/types";
@@ -252,7 +252,7 @@ export interface WhmmApi {
   addToast: (callback: (event: RendererEvent, toast: Toast) => void) => void;
   setDBDuplicationProgress: (callback: (event: RendererEvent, progress: DBDuplicationProgress) => void) => void;
   setAppFolderPaths: (callback: (event: RendererEvent, appFolderPaths: GameFolderPaths) => void) => void;
-  requestGameFolderPaths: (callback: (event: RendererEvent, game: SupportedGames) => void) => void;
+  requestGameFolderPaths: (callback: (event: RendererEvent, request: GameFolderPathsRequest) => void) => void;
   getAllModData: (ids: string[]) => void;
   getCustomizableMods: ((modPaths: string[], tables: string[]) => void) & {
     cancel: () => void;
@@ -273,6 +273,7 @@ export interface WhmmApi {
   getSteamCollectionName: (url: string) => Promise<string>;
   requestLanguageChange: (language: string) => void;
   requestGameChange: (game: string, payload: ConfigSavePayload) => void;
+  getInstalledGames: () => Promise<SupportedGames[]>;
   setCurrentLanguage: (callback: (event: RendererEvent, language: string) => void) => void;
   setCurrentGame: (callback: (event: RendererEvent, payload: SetCurrentGamePayload) => void) => void;
   setCurrentGameNaive: (callback: (event: RendererEvent, game: SupportedGames) => void) => void;

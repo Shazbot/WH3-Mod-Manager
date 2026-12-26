@@ -2385,5 +2385,9 @@
   "epicAppNameNotFound": "Oyunun Epic Games Store kurulumu belirlenemediği için oyun Epic üzerinden başlatılamıyor.",
   "epicOpenFailed": "Epic Games Launcher açılamadı.",
   "epicLaunchTimeout": "Epic oyunu zamanında başlatmadı. Epic Games Launcher'ın açık ve oturumun açılmış olduğunu kontrol edip tekrar deneyin.",
-  "epicNativePatchesUnsupported": "Yerel yamalar Epic Games Store sürümünde desteklenmiyor; oyun yamalar olmadan başlar."
+  "epicNativePatchesUnsupported": "Yerel yamalar Epic Games Store sürümünde desteklenmiyor; oyun yamalar olmadan başlar.",
+  "switchGame": "Oyun değiştir",
+  "gamesNotFound": "Bulunamadı: konumunu belirtmek için tıklayın",
+  "lookingForGames": "Oyunlar aranıyor...",
+  "gameLookupFailed": "Hangi oyunların yüklü olduğu denetlenemedi."
 }

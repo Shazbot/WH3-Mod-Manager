@@ -1,5 +1,5 @@
 import { rendererLanguages } from "../rendererLocalization";
-import Select, { ActionMeta, OptionProps, SingleValue, SingleValueProps, components } from "react-select";
+import Select, { ActionMeta, SingleValue } from "react-select";
 import { hasEnabledMixer } from "../mixerStartpos/mixerPack";
 import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -58,8 +58,7 @@ import { useLocalizations } from "../localizationContext";
 import OptimizeNowButton from "./OptimizeNowButton";
 import OptimizerRunReportButton from "./OptimizerRunReportButton";
 import ISO6391 from "iso-639-1";
-import { gameToSupportedGameOptions, supportedGames } from "../supportedGames";
-import store from "../store";
+import { gameToSupportedGameOptions } from "../supportedGames";
 import PackSearcher from "./PackSearcher";
 import {
   DATA_MOD_SOURCE_ID,
@@ -70,7 +69,6 @@ import {
   WORKSHOP_MOD_SOURCE_ID,
 } from "../modSources";
 import { EPIC_MODS_SOURCE_ID, getEpicModsFolder, isEpicGame } from "../gameFolderPaths";
-import { selectConfigSavePayload } from "../config/configSavePayload";
 import { hideableMainWindowTabs } from "../utility/frontend/mainWindowTabs";
 import CompressionAnalysis from "./CompressionAnalysis";
 import WorkshopOptimizerOptions from "./WorkshopOptimizerOptions";
@@ -109,14 +107,6 @@ type OptionType = {
   value: string;
   label: string;
 };
-
-const gameToImageSrc = supportedGames.reduce(
-  (acc, currentGame) => {
-    acc[currentGame as string] = require(`../assets/game_icons/${currentGame}.png`);
-    return acc;
-  },
-  {} as Record<string, string>,
-);
 
 /**
  * Builds select options for stored mod names, labelled with the installed mod's human name when we still have it.
@@ -587,8 +577,6 @@ const OptionsDrawer = memo(() => {
     [],
   );
 
-  const availableGames = supportedGames.map((gameKey) => ({ value: gameKey, label: localized[gameKey] }) as OptionType);
-
   const [areOptionsOpen, setAreOptionsOpen] = useState(false);
 
   const modListDensityOptions: { value: ModListDensity; label: string }[] = [
@@ -684,19 +672,6 @@ const OptionsDrawer = memo(() => {
     [dispatch],
   );
 
-  const onGameChange = useCallback(
-    (newValue: SingleValue<OptionType>, actionMeta: ActionMeta<OptionType>) => {
-      if (!newValue) return;
-      console.log(newValue.label, newValue.value, actionMeta.action);
-      const game = supportedGames.find((game) => game == newValue.value);
-      if (!game) return;
-      if (actionMeta.action === "select-option") {
-        window.api?.requestGameChange(game, selectConfigSavePayload(store.getState().app));
-      }
-    },
-    [supportedGames],
-  );
-
   const onLanguageChange = useCallback(
     (newValue: SingleValue<OptionType>, actionMeta: ActionMeta<OptionType>) => {
       if (!newValue) return;
@@ -744,21 +719,6 @@ const OptionsDrawer = memo(() => {
       }
     },
     [dispatch, enabledMods],
-  );
-
-  const SingleValue = ({ children, ...props }: SingleValueProps<OptionType, false>) => (
-    <components.SingleValue {...props}>
-      <img className="mt-[5px]" src={gameToImageSrc[props.data.value]} />
-    </components.SingleValue>
-  );
-
-  const GameOption = ({ children, ...props }: OptionProps<OptionType, false>) => (
-    <components.Option {...props}>
-      <div className="flex items-center gap-2">
-        <img className="h-6 w-6 shrink-0 object-contain" src={gameToImageSrc[props.data.value]} alt="" />
-        <span>{children}</span>
-      </div>
-    </components.Option>
   );
 
   return (
@@ -886,36 +846,6 @@ const OptionsDrawer = memo(() => {
               >
                 ×
               </button>
-            </div>
-
-            <div className="flex justify-center relative">
-              <div className="absolute flex font-normal text-lg items-center bg-gray-800 justify-center w-22 h-6 top-[-12px] rounded mt-[-0.05rem] cursor-default">
-                {localized.Game}
-                <span className="text-xs pl-2">▼</span>
-              </div>
-              <div className="rounded border border-slate-400 h-32 w-32 flex justify-center items-center">
-                <Select
-                  className="aspect-square m-2 mt-5 cursor-pointer"
-                  id="gameSelect"
-                  options={availableGames}
-                  maxMenuHeight={window.innerHeight}
-                  menuPlacement="auto"
-                  styles={{
-                    ...selectStyle,
-                    menu: (base) => ({
-                      ...selectStyle.menu(base),
-                      width: "175%",
-                      left: "50%",
-                      transform: "translateX(-50%)",
-                    }),
-                  }}
-                  onChange={onGameChange}
-                  isClearable={false}
-                  isSearchable={false}
-                  components={{ SingleValue, Option: GameOption, DropdownIndicator: null }}
-                  value={{ value: currentGame, label: currentGame } as OptionType}
-                ></Select>
-              </div>
             </div>
 
             <div className="flex mt-8">

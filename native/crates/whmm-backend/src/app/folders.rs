@@ -71,17 +71,9 @@ pub fn find_steam_app_location(
     platform: &str,
     home: &Path,
 ) -> Option<SteamAppLocation> {
-    let installs: Vec<PathBuf> = match steam_install_path {
-        Some(path) if !path.is_empty() => vec![PathBuf::from(path)],
-        _ => steam_install_candidates(platform, home),
-    };
-    for install in installs {
-        let library_file = install.join("steamapps").join("libraryfolders.vdf");
-        let mut roots = vec![install.clone()];
-        roots.extend(read_steam_library_folders(&library_file).into_iter().map(PathBuf::from));
-        for root in unique(roots) {
-            let manifest = root.join("steamapps").join(format!("appmanifest_{app_id}.acf"));
-            if steam_app_manifest_exists(&manifest) {
+    for install in steam_installs(steam_install_path, platform, home) {
+        for root in library_roots(&install) {
+            if has_app_manifest(&root, app_id) {
                 return Some(SteamAppLocation {
                     steam_install_path: install.to_string_lossy().into_owned(),
                     steam_apps_folder: root.join("steamapps").to_string_lossy().into_owned(),
@@ -90,6 +82,25 @@ pub fn find_steam_app_location(
         }
     }
     None
+}
+
+fn steam_installs(steam_install_path: Option<&str>, platform: &str, home: &Path) -> Vec<PathBuf> {
+    match steam_install_path {
+        Some(path) if !path.is_empty() => vec![PathBuf::from(path)],
+        _ => steam_install_candidates(platform, home),
+    }
+}
+
+/// The libraries of one Steam install, itself included.
+fn library_roots(install: &Path) -> Vec<PathBuf> {
+    let library_file = install.join("steamapps").join("libraryfolders.vdf");
+    let mut roots = vec![install.to_path_buf()];
+    roots.extend(read_steam_library_folders(&library_file).into_iter().map(PathBuf::from));
+    unique(roots)
+}
+
+fn has_app_manifest(library: &Path, app_id: &str) -> bool {
+    steam_app_manifest_exists(&library.join("steamapps").join(format!("appmanifest_{app_id}.acf")))
 }
 
 pub fn home_dir() -> PathBuf {
@@ -120,6 +131,29 @@ pub fn discover_steam_apps_folder(game: &str) -> Option<String> {
     let install = if cfg!(windows) { Some(registry_steam_install_path()?) } else { None };
     let location = find_steam_app_location(info.steam_id, install.as_deref(), platform, &home_dir())?;
     Some(location.steam_apps_folder)
+}
+
+/// The games a Steam library has, each with that library's `steamapps` folder. Reads the library list only once.
+pub fn discover_installed_steam_games() -> Vec<(&'static str, String)> {
+    let install = if cfg!(windows) { registry_steam_install_path() } else { None };
+    if cfg!(windows) && install.is_none() {
+        return Vec::new();
+    }
+    let roots: Vec<PathBuf> = steam_installs(install.as_deref(), platform_name(), &home_dir()).iter().flat_map(|install| library_roots(install)).collect();
+    installed_games_in(&roots)
+}
+
+/// A manifest alone can outlive the install, so the game's folder has to be there too.
+fn installed_games_in(libraries: &[PathBuf]) -> Vec<(&'static str, String)> {
+    games::GAMES
+        .iter()
+        .filter_map(|game| {
+            let library = libraries
+                .iter()
+                .find(|library| has_app_manifest(library, game.steam_id) && library.join("steamapps").join("common").join(game.folder).is_dir())?;
+            Some((game.id, library.join("steamapps").to_string_lossy().into_owned()))
+        })
+        .collect()
 }
 
 /// Lexical `path.join`/`path.resolve` normalisation: joins the parts with the platform separator, resolves `.` and
@@ -265,6 +299,18 @@ mod tests {
         assert_eq!(found.steam_install_path, install.to_string_lossy());
         assert!(find_steam_app_location("999", Some(install.to_str().unwrap()), "win32", &root).is_none());
         std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_manifest_without_its_game_folder_is_not_an_installed_game() {
+        let library = std::env::temp_dir().join(format!("whmm-installed-{}", std::process::id()));
+        std::fs::create_dir_all(library.join("steamapps/common/Total War WARHAMMER III")).unwrap();
+        for id in ["1142710", "594570"] {
+            std::fs::write(library.join(format!("steamapps/appmanifest_{id}.acf")), b"").unwrap();
+        }
+        let found = installed_games_in(std::slice::from_ref(&library));
+        assert_eq!(found, [("wh3", library.join("steamapps").to_string_lossy().into_owned())]);
+        std::fs::remove_dir_all(library).unwrap();
     }
 
     #[test]

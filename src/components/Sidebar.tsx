@@ -20,6 +20,7 @@ import {
 } from "../appSlice";
 import { UpdateNotification } from "./UpdateNotification";
 import OptionsDrawer from "./OptionsDrawer";
+import GameSwitcher from "./GameSwitcher";
 import selectStyle, { wrappedValueSelectStyle } from "../styles/selectStyle";
 import SaveGames from "./SaveGames";
 import SidebarTooltip from "./SidebarTooltip";
@@ -787,6 +788,7 @@ const Sidebar = memo(() => {
         modDependencies={allMissingModDependencies}
       />
       <div className="fixed h-[min(90vh,calc(100vh-5rem))] max-h-[min(90vh,calc(100vh-5rem))] overflow-y-auto z-40 flex flex-col scrollbar scrollbar-track-gray-700 scrollbar-thumb-blue-700 [&>div.mt-4_.text-center.mt-4]:mt-0">
+        <GameSwitcher />
         <div id="presetSection">
           <SidebarTooltip
             placement="left"

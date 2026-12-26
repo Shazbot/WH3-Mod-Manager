@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-get-installed-games"
+description = "Enables the app_get_installed_games command without any pre-configured scope."
+commands.allow = ["app_get_installed_games"]
+
+[[permission]]
+identifier = "deny-app-get-installed-games"
+description = "Denies the app_get_installed_games command without any pre-configured scope."
+commands.deny = ["app_get_installed_games"]
