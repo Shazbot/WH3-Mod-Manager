@@ -26,6 +26,7 @@
     "lint:rust": "cd native && cargo clippy --workspace --all-targets",
     "test:rust": "cd native && cargo test --workspace",
     "start": "yarn tauri:dev",
+    "build": "yarn tauri:build",
     "package": "yarn package:tauri",
     "lint": "oxlint src",
     "format": "oxfmt",

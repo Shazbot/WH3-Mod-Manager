@@ -41,7 +41,7 @@ For a checkout on a Windows drive use Windows Node, Yarn and the MSVC Rust toolc
 | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `yarn start` (`yarn tauri:dev`)        | Builds the Steam sidecar, stages the runtime files beside the debug exe, serves the renderer on port 3100 and runs the app; rebuilds after Rust changes |
 | `yarn build:renderer:tauri`            | Renderer only, into `dist-tauri/renderer` (`webpack.renderer.tauri.config.js` through webpack's Node API)                                               |
-| `yarn tauri:build`                     | Release `native/target/release/wh3mm(.exe)`, no installer. A plain `cargo build` binary loads the dev server                                            |
+| `yarn tauri:build` (`yarn build`)      | Release `native/target/release/wh3mm(.exe)` with its runtime files and `schema/`, no zip. A plain `cargo build` binary loads the dev server             |
 | `yarn package:tauri` (`yarn package`)  | The release zip (below)                                                                                                                                 |
 | `yarn build:cli`, `yarn build:cli:dev` | `whmm-cli`                                                                                                                                              |
 | `yarn build:steam-worker[:dev]`        | The sidecar into `native/whmm-steam-pkg/`, checked against the vendored Steamworks library                                                              |
