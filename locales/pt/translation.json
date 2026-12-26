@@ -2328,6 +2328,7 @@
   "visualCheckCategoryAudit": "Verifique a cobertura",
   "automaticWorkshopStagingOptimizeFailed": "Não foi possível otimizar {{mod}}; foi copiado sem otimização. {{error}}",
   "windowsOnlyFeature": "Este recurso está disponível apenas no Windows.",
+  "protontricksRequired": "É necessário o Protontricks para usar este recurso no Linux.",
   "automaticWorkshopStagingOptimizeUnavailable": "O otimizador de mod não está disponível; mods são copiados sem otimização.",
   "modListWidth": "Largura da lista de mods",
   "modListWidthDefault": "Padrão (1600px)",

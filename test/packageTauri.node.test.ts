@@ -244,6 +244,7 @@ describe("Tauri package for Linux", () => {
     }
     for (const file of runtimeFiles("linux", "x64")) expect(names).toContain(file.target);
     expect(names).toContain("resources/WH3NativePatchHelper.exe");
+    expect(names).toContain("resources/WH3AssetHost/WH3AssetHost.exe");
     expect(names).toContain("resources/luaSocket/WH3LuaSocketLate.dll");
     for (const library of linux.BUNDLED_LIBRARIES) expect(linux.HOST_LIBRARIES).not.toContain(library);
     for (const library of ["libwebkit2gtk-4.1.so.0", "libgtk-3.so.0", "libselinux.so.1"]) {

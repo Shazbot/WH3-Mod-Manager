@@ -2328,6 +2328,7 @@
   "visualCheckCategoryAudit": "適用範囲を確認する",
   "automaticWorkshopStagingOptimizeFailed": "{{mod}} を最適化できませんでした。最適化されずにコピーされました。 {{error}}",
   "windowsOnlyFeature": "この機能は Windows でのみ利用できます。",
+  "protontricksRequired": "Linux でこの機能を使うには Protontricks が必要です。",
   "automaticWorkshopStagingOptimizeUnavailable": "Mod オプティマイザーは使用できません。 MOD は最適化されずにコピーされます。",
   "modListWidth": "Modリストの幅",
   "modListWidthDefault": "デフォルト (1600px)",

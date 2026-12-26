@@ -26,13 +26,13 @@ function runtimeFiles(platform = process.platform, arch = process.arch) {
   add(`steamworks/dist/${windows ? "win64" : "linux64"}/${library}`, `resources/${library}`);
   if (windows) {
     add("node_modules/onnxruntime-node/bin/napi-v6/win32/x64/onnxruntime.dll", "onnxruntime.dll");
-    for (const name of ASSET_HOST_FILES) add(`tools/WH3AssetHost/${name}`, `resources/WH3AssetHost/${name}`);
   } else {
     add("node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime.so.1", "libonnxruntime.so.1");
   }
-  // The LuaSocket DLL and the native patch helper are Windows programs on Linux too: the game runs under Proton.
+  // The LuaSocket DLL, the native patch helper and the asset host are Windows programs on Linux too: they run under Proton.
   for (const name of LUA_SOCKET_FILES) add(`tools/luaSocket/${name}`, `resources/luaSocket/${name}`);
   add("tools/nativePatchHelper/WH3NativePatchHelper.exe", "resources/WH3NativePatchHelper.exe");
+  for (const name of ASSET_HOST_FILES) add(`tools/WH3AssetHost/${name}`, `resources/WH3AssetHost/${name}`);
   const csv = "scripts/out/vanilla-pack-compression-by-extension.csv";
   add(csv, `resources/${csv}`);
   return files;

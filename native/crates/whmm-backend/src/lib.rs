@@ -9,6 +9,7 @@ mod asset_editor_ipc;
 mod asset_host_frame;
 #[cfg_attr(not(windows), expect(dead_code, reason = "the serve client is Windows only (named pipe); its codec and session core build everywhere"))]
 mod asset_host_manager;
+mod asset_host_proton;
 mod asset_host_run;
 #[cfg_attr(not(windows), expect(dead_code, reason = "the serve client is Windows only (named pipe); its codec and session core build everywhere"))]
 mod asset_host_serve;

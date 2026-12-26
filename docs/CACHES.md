@@ -33,6 +33,7 @@ These caches depend only on the game's own files, not on the mod list. They are 
 | `default-table-versions-cache.bin` | Each vanilla table's DB version | Per game: DB pack size + mtime; zstd JSON. | `schema_cache.rs` |
 
 - **WH3AssetHost** reads `vanilla-pack-files-cache.bin` in every mode; WHMM passes its path to the host and `warm_vanilla_cache` (`app/asset_host.rs`) first fills in every vanilla pack.
+- **Linux copy.** `<userData>/vanilla-pack-files-cache.wine.bin` is the same file with `Z:\` pack paths, which the host under Proton looks up (`asset_host_proton::derived_index`). It carries the original's modification time and is written again, atomically, when that differs. `<userData>/assetHost/WH3AssetHost.exe` is the copy of the host that runs, replaced when the bundled file's size or time differs.
 - **Ownership.** The builds are commands of `app/feature/` (`capture.rs`, `confirm.rs`, `commands.rs`), run with the game, folders and user data folder read from the app state in one step. A confirmed reader is reused only while path, size, times and file id of `db.pack` and the schema's stamp still match, so a game update is noticed without a restart. The publisher closes its own handle before replacing a file.
 - **The cache generation and the pack-index confirmations** (`AppState.feature`) are in memory only.
 - **The headless CLI and MCP server** read none of these; their only disk cache is the visual reference files (`docs/HEADLESS.md`, "Automation caches").

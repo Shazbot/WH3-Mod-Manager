@@ -29,7 +29,8 @@ as experimental and keep a backup of your saves and mod lists.
 
 - **Blank or broken window:** start `./wh3mm --safe-graphics` (or `--system-webkit` to use the system's WebKitGTK).
 - **After an interrupted update:** `./wh3mm --repair-update` restores the previous version.
-- **Only on Windows:** 3D previews, the Unit Painter, the mod optimizer, "Check visual assets" and opening files in AssetEditor. Each says so.
+- **Only on Windows:** 3D previews, the Unit Painter and opening files in AssetEditor. Each says so.
+- **Mod optimizer and "Check visual assets" (experimental):** they need [Protontricks](https://github.com/Matoking/protontricks) (your distribution's package or the Flatpak) and a game that has been started once with Proton. Without Protontricks, launching copies mods without optimizing them.
 - Native Steam, Flatpak Steam and Snap Steam are supported for starting the game, with protontricks as a fallback.
 - `./whmm-cli --help` lists the [headless pack tools](docs/HEADLESS.md).
 

@@ -743,6 +743,10 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
         launch.clean_staging_after_failed_launch().await;
         return StartGameResult::failed(launch.last_error().unwrap_or_default());
     }
+    // Steam may wait for the game's prefix to be free: nothing of ours may be running in it.
+    if launch.env.platform == LaunchPlatform::Linux {
+        stop_prefix_runs(backend).await;
+    }
     // WH3 hands the packs to the native patch helper, which starts the game itself when a patch applies.
     let mut failure_user_message: Option<String> = None;
     let started = if captured.game == "wh3" {
@@ -868,6 +872,26 @@ async fn stage_modding_packs(
             Some(StartGameResult::failed(STOPPED_MESSAGE))
         }
     }
+}
+
+/// Stops the background optimizer and a visual check, and waits for their WH3AssetHost processes to end.
+async fn stop_prefix_runs(backend: &Backend) {
+    let scheduler = &backend.shared.workshop_optimizer_background;
+    scheduler.hold_for_launch();
+    crate::workshop_optimizer::visual_check::cancel_running();
+    let done = scheduler.cancel();
+    let stopped = async {
+        if let Some(mut done) = done {
+            let _ = done.wait_for(|finished| *finished).await;
+        }
+        while crate::asset_host_proton::active_runs() > 0 {
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+    };
+    if tokio::time::timeout(std::time::Duration::from_secs(15), stopped).await.is_err() {
+        log::warn!("A WH3AssetHost run did not stop before the game launch.");
+    }
+    tokio::time::sleep(crate::asset_host_proton::settle_time()).await;
 }
 
 async fn write_steam_appid(launch: &Launch<'_>, captured: &Captured, steam_id: &str) {

@@ -33,9 +33,27 @@ pub(crate) trait HostRunner: Send + Sync {
         on_event: HostEventHandler,
         cancel: CancelFuture<'a>,
     ) -> HostRunFuture<'a>;
+
+    /// Why `executable` cannot be run at all on this machine.
+    fn unavailable(&self, _executable: &Path) -> Option<&'static str> {
+        None
+    }
 }
 
-pub(crate) struct ProcessHostRunner;
+/// `app_data`: where the Linux run keeps its copy of the host (see `asset_host_proton`).
+pub(crate) struct ProcessHostRunner {
+    #[cfg_attr(windows, allow(dead_code))]
+    app_data: Option<PathBuf>,
+}
+
+impl ProcessHostRunner {
+    pub(crate) fn of(ctx: &CommandContext) -> Self {
+        let app_data = ctx.backend().shared.app.facts().map(|facts| facts.user_data_dir).filter(|dir| !dir.is_empty());
+        Self { app_data: app_data.map(PathBuf::from) }
+    }
+}
+
+const PROTONTRICKS_REQUIRED: &str = "Protontricks is required to run WH3AssetHost.exe on Linux";
 
 impl HostRunner for ProcessHostRunner {
     fn run<'a>(
@@ -63,9 +81,24 @@ impl HostRunner for ProcessHostRunner {
                 ));
             }
             crate::asset_host_run::check_verb(args)?;
+            #[cfg(unix)]
+            if crate::asset_host_proton::needs_proton(executable) {
+                let protontricks = tokio::task::spawn_blocking(crate::asset_host_proton::find)
+                    .await
+                    .ok()
+                    .flatten()
+                    .ok_or_else(|| CommandError::internal(PROTONTRICKS_REQUIRED))?;
+                return crate::asset_host_proton::run(protontricks, self.app_data.clone(), executable, args, low_priority, on_event, cancel)
+                    .await;
+            }
             let command = host_command(executable, args, low_priority);
             run_host(command, executable, low_priority, on_event, cancel).await
         })
+    }
+
+    fn unavailable(&self, executable: &Path) -> Option<&'static str> {
+        (crate::asset_host_proton::needs_proton(executable) && crate::asset_host_proton::find().is_none())
+            .then_some(PROTONTRICKS_REQUIRED)
     }
 }
 
@@ -667,6 +700,11 @@ async fn ensure_host(
         );
         return Ok(false);
     }
+    if let Some(reason) = runner.unavailable(&host) {
+        session.host_available = Some(false);
+        session.warnings.push(format!("{reason}; plain copies are used."));
+        return Ok(false);
+    }
     let check = run_collected(
         ctx,
         runner,
@@ -710,6 +748,12 @@ async fn ensure_host(
     session.host_available = Some(available);
     if !available {
         session.warnings.push("The installed WH3AssetHost does not support mod optimization (or its native library failed to load); plain copies are used.".into());
+        // Under Proton the run itself may have failed; say how.
+        if let Err(error) = &version {
+            if !cfg!(windows) {
+                session.warnings.push(error.error.message.clone());
+            }
+        }
     }
     Ok(available)
 }
@@ -771,7 +815,8 @@ pub async fn workshop_optimizer_prepare(
     ctx: CommandContext,
     args: WorkshopOptimizerPrepareArgs,
 ) -> Result<WorkshopOptimizerSnapshot, CommandError> {
-    prepare_with_runner(ctx, args, &ProcessHostRunner).await
+    let runner = ProcessHostRunner::of(&ctx);
+    prepare_with_runner(ctx, args, &runner).await
 }
 
 async fn prepare_with_runner(
@@ -1281,7 +1326,8 @@ pub async fn workshop_optimizer_plan(
     ctx: CommandContext,
     args: WorkshopOptimizerPlanArgs,
 ) -> Result<WorkshopOptimizerPlanResult, CommandError> {
-    plan_with_runner(ctx, args, &ProcessHostRunner).await
+    let runner = ProcessHostRunner::of(&ctx);
+    plan_with_runner(ctx, args, &runner).await
 }
 
 async fn plan_with_runner(
@@ -1753,7 +1799,8 @@ pub async fn workshop_optimizer_produce(
         backend: ctx.backend().clone(),
         run,
     });
-    produce_with_runner(ctx, args, &ProcessHostRunner).await
+    let runner = ProcessHostRunner::of(&ctx);
+    produce_with_runner(ctx, args, &runner).await
 }
 
 struct BackgroundRunGuard {

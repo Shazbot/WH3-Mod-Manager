@@ -298,14 +298,19 @@ pub async fn workshop_visual_check_run(
     args: WorkshopVisualCheckRunArgs,
 ) -> Result<WorkshopVisualCheckResult, CommandError> {
     let args = resolve_app_context(&ctx, args);
-    // WH3AssetHost is a Windows program.
-    if !cfg!(windows) && !path(&args.host_exe_units)?.is_file() {
+    // WH3AssetHost is a Windows program: elsewhere it needs Protontricks.
+    let host = path(&args.host_exe_units)?;
+    let blocked = tokio::task::spawn_blocking(move || {
+        crate::asset_host_proton::needs_proton(&host) && crate::asset_host_proton::find().is_none()
+    });
+    if blocked.await.unwrap_or(false) {
         return Ok(WorkshopVisualCheckResult::Failed {
-            code: "WINDOWS_ONLY".into(),
-            message: ctx.backend().app().windows_only_text(),
+            code: "PROTONTRICKS_REQUIRED".into(),
+            message: ctx.backend().app().protontricks_required_text(),
         });
     }
-    run_visual_check(&ctx, &args, &ProcessHostRunner, None, current_time_ms).await
+    let runner = ProcessHostRunner::of(&ctx);
+    run_visual_check(&ctx, &args, &runner, None, current_time_ms).await
 }
 
 pub async fn workshop_visual_check_start(
@@ -363,6 +368,13 @@ pub async fn workshop_visual_check_cancel(
         publish_state(&ctx, WorkshopVisualCheckState::Idle);
     }
     Ok(())
+}
+
+/// Stops a check that is running, if any (a game launch on Linux must not find one in the game's prefix).
+pub(crate) fn cancel_running() {
+    if let Some(token) = runtime().lock().ok().and_then(|state| state.token.clone()) {
+        token.cancel();
+    }
 }
 
 pub async fn workshop_visual_check_state(
@@ -423,7 +435,7 @@ fn current_time_ms() -> f64 {
         .map_or(0.0, |elapsed| elapsed.as_millis() as f64)
 }
 
-async fn run_visual_check(
+pub(super) async fn run_visual_check(
     ctx: &CommandContext,
     args: &WorkshopVisualCheckRunArgs,
     runner: &dyn HostRunner,

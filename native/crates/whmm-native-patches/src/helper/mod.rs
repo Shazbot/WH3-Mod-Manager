@@ -13,6 +13,7 @@ pub mod files;
 pub mod host;
 pub mod invocation;
 pub mod launch;
+pub mod protontricks;
 pub mod status;
 
 pub use files::{ensure_helper_in_app_data, node_path_resolve, to_wine_path, write_launch_files, WriteFilesInput};

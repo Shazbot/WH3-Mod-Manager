@@ -14,6 +14,8 @@ pub mod visual_check;
 mod tests;
 #[cfg(test)]
 mod real_data_tests;
+#[cfg(all(test, unix))]
+mod proton_real_tests;
 
 pub(crate) use whmm_core::js::js_trim;
 

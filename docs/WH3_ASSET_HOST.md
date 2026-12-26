@@ -41,6 +41,25 @@ To update the bundled host, run `scripts/update-wh3-asset-host.ps1 [-AssetEditor
 
 `yarn verify:asset-host` (`scripts/verify-wh3-asset-host.cjs`) checks only that the exe (and `WH3NativePatchHelper.exe`) exists and is not empty. It does not compare against `host-build.txt`.
 
+## Linux: one-shot modes through Proton (experimental)
+
+The optimizer (launch and background) and the visual check run the same Windows exe on Linux, in the game's Proton prefix (`asset_host_proton.rs`, used by `ProcessHostRunner`). Pipe mode is not run there: 3D previews, the Unit Painter and AssetEditor stay Windows-only. A host that is not a Windows program (no `MZ` header: a development build or a test double) is started directly.
+
+```
+protontricks --no-background-wineserver -c "exec wine 'Z:\...\WH3AssetHost.exe' 'optimize' '--request' 'Z:\...'" 1142710
+flatpak run --filesystem=... --command=protontricks com.github.Matoking.protontricks <the same arguments>
+```
+
+- **Why not `protontricks-launch`** (which the native patch helper uses): it starts the program with `wine start`, which gives it a console of its own, so its standard output never reaches the manager. `--no-bwrap` must not be passed: Wine did not start with it.
+- **Lookup.** `protontricks` on `PATH`, else the Flatpak. Without either, the visual check says `protontricksRequired` and a launch continues with plain copies.
+- **Exe.** Copied to `<userData>/assetHost/`, which the Flatpak can be given access to. Flatpak gets `--filesystem` for the folders of the run only, `:ro` where nothing is written; Workshop items are granted as their common `content/1142710` folder.
+- **Paths.** The request file is rewritten with `Z:\` paths, and every `Z:\` value in the answered lines is turned back, so the planning, cache keys and comparisons see only Linux paths. Virtual pack paths are unchanged. Report files written by the host show `Z:\` paths.
+- **Vanilla index.** The host looks packs up by the path it sees, so it gets `vanilla-pack-files-cache.wine.bin` (see `CACHES.md`).
+- **No `--parent-pid`.** The host cancels at once when it cannot find that process. A run whose manager crashed finishes on its own.
+- **Output.** Only protocol lines and the version line are taken from stdout. Exit code 0 without the `result`, `probe`, `check` or version line of the verb is a failure (Proton can lose output). On failure the message is built from stderr without Wine and container noise, then from other stdout lines (Protontricks prints its errors there).
+- **Cancel.** Each run is a process group of its own: `SIGINT` to the group (Protontricks then removes its temporary folder), `SIGKILL` after 3 s. Flatpak is not verified to pass this on to the processes in its sandbox.
+- **Game launch.** Before the game starts, the background pass and a running visual check are stopped, the runs are waited for, then up to 2.5 s for the wineserver and container of a run that just ended. No background pass starts for 120 s, or until the game is seen running.
+
 ## Pipe mode (`serve`)
 
 ### Transport

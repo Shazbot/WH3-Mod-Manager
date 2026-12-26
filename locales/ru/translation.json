@@ -2328,6 +2328,7 @@
   "visualCheckCategoryAudit": "Проверить покрытие",
   "automaticWorkshopStagingOptimizeFailed": "Не удалось оптимизировать {{mod}}; он был скопирован неоптимизированным. {{error}}",
   "windowsOnlyFeature": "Эта функция доступна только в Windows.",
+  "protontricksRequired": "Для работы этой функции в Linux требуется Protontricks.",
   "automaticWorkshopStagingOptimizeUnavailable": "Оптимизатор мода недоступен; моды копируются без оптимизации.",
   "modListWidth": "Ширина списка модов",
   "modListWidthDefault": "По умолчанию (1600 пикселей)",

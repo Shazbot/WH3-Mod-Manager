@@ -369,6 +369,13 @@ impl AppApi<'_> {
         super::launch_i18n::translate(&language, "windowsOnlyFeature", None, &[])
     }
 
+    pub(crate) fn protontricks_required_text(&self) -> String {
+        let language = self.state().read(|inner| {
+            inner.fields.get("currentLanguage").and_then(Json::as_str).unwrap_or("en").to_owned()
+        });
+        super::launch_i18n::translate(&language, "protontricksRequired", None, &[])
+    }
+
     pub async fn asset_host_start(&self, ordinal: u32) -> Result<AssetHostManagerResult, CommandError> {
         let executable = self
             .state()
@@ -380,6 +387,10 @@ impl AppApi<'_> {
                 let repository = super::launch_resources::development_root(facts.is_packaged).unwrap_or_default();
                 resolve_executable(&facts, configured, &repository)
                     .map_err(|error| if cfg!(windows) { error } else { self.windows_only_text() })
+                    // Previews and the painter do not run under Proton, though the Linux package has the host.
+                    .and_then(|path| {
+                        if crate::asset_host_proton::needs_proton(&path) { Err(self.windows_only_text()) } else { Ok(path) }
+                    })
             });
         Ok(self
             .manager()

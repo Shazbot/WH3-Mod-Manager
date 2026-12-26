@@ -693,11 +693,6 @@ mod optimizer {
         }
         let result = launch_optimized(&fixture, env, json!({}), false).await;
         assert!(result.started, "{result:?}");
-        // Off Windows the toast also says why.
-        let why = if cfg!(windows) { "" } else { " This feature is available only on Windows." };
-        assert_eq!(
-            fixture.toasts(),
-            [format!("The mod optimizer is unavailable; mods are copied without optimization.{why}")]
-        );
+        assert_eq!(fixture.toasts(), ["The mod optimizer is unavailable; mods are copied without optimization."]);
     }
 }

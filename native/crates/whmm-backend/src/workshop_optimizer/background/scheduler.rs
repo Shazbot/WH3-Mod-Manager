@@ -27,6 +27,8 @@ pub struct BackgroundStatus {
 impl BackendEvent for BackgroundStatus {
     const NAME: &'static str = "workshop_optimizer_background_status";
 }
+const LAUNCH_HOLD: std::time::Duration = std::time::Duration::from_secs(120);
+
 #[derive(Default)]
 pub struct Scheduler {
     inner: Mutex<State>,
@@ -41,6 +43,8 @@ struct State {
     pub game_running: bool,
     pub launch_active: bool,
     pub staging_active: bool,
+    /// Linux: no pass starts before this, so none holds the game's prefix while the game is starting.
+    pub launch_hold: Option<std::time::Instant>,
     pub cancel: Option<CancelToken>,
     pub done: Option<watch::Sender<bool>>,
     pub housekeeping_running: bool,
@@ -83,6 +87,13 @@ impl Scheduler {
     #[cfg(test)]
     fn pass_running(&self) -> bool {
         self.inner.lock().is_ok_and(|state| state.running)
+    }
+
+    /// Holds back new passes until the game is seen running, at most for [`LAUNCH_HOLD`].
+    pub(crate) fn hold_for_launch(&self) {
+        if let Ok(mut s) = self.inner.lock() {
+            s.launch_hold = Some(std::time::Instant::now() + LAUNCH_HOLD);
+        }
     }
 
     pub fn try_startup_timer(&self) -> bool {
@@ -161,6 +172,7 @@ impl Scheduler {
                 _ => {}
             }
             if which == "game" && value {
+                s.launch_hold = None;
                 if let Some(token) = &s.cancel {
                     token.cancel();
                 }
@@ -210,6 +222,7 @@ impl Scheduler {
             if s.running
                 || s.game_running
                 || s.launch_active
+                || s.launch_hold.is_some_and(|until| std::time::Instant::now() < until)
                 || s.update.is_none()
                 || s.context.is_none()
             {

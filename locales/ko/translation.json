@@ -2328,6 +2328,7 @@
   "visualCheckCategoryAudit": "적용 범위 확인",
   "automaticWorkshopStagingOptimizeFailed": "{{mod}}을(를) 최적화할 수 없습니다. 최적화되지 않은 상태로 복사되었습니다. {{error}}",
   "windowsOnlyFeature": "이 기능은 Windows에서만 사용할 수 있습니다.",
+  "protontricksRequired": "Linux에서 이 기능을 사용하려면 Protontricks가 필요합니다.",
   "automaticWorkshopStagingOptimizeUnavailable": "모드 최적화 프로그램을 사용할 수 없습니다. 모드는 최적화 없이 복사됩니다.",
   "modListWidth": "모드 목록 너비",
   "modListWidthDefault": "기본값(1600px)",

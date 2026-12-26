@@ -1266,16 +1266,24 @@ pub(super) async fn stage_mods(
     let host = if optimize {
         let exe_dir = state.facts().map(|facts| facts.exe_dir).unwrap_or_default();
         let is_packaged = state.facts().is_some_and(|facts| facts.is_packaged);
-        // WH3AssetHost is a Windows program: elsewhere only a path given by the shell is looked at.
         let explicit = launch.env.asset_host.as_deref();
-        let found = (cfg!(windows) || explicit.is_some())
-            .then(|| super::super::launch_resources::asset_host(explicit, &exe_dir, is_packaged))
-            .flatten();
+        let mut found = super::super::launch_resources::asset_host(explicit, &exe_dir, is_packaged);
+        // WH3AssetHost is a Windows program: elsewhere it needs Protontricks.
+        let needed = found.clone();
+        let no_protontricks = backend
+            .spawn_cpu(move || {
+                needed.is_some_and(|host| crate::asset_host_proton::needs_proton(&host) && crate::asset_host_proton::find().is_none())
+            })
+            .await
+            .unwrap_or(false);
+        if no_protontricks {
+            found = None;
+        }
         if found.is_none() {
             let mut message =
                 launch.translate("automaticWorkshopStagingOptimizeUnavailable", None, &[]);
-            if !cfg!(windows) {
-                message = format!("{message} {}", launch.translate("windowsOnlyFeature", None, &[]));
+            if no_protontricks {
+                message = format!("{message} {}", launch.translate("protontricksRequired", None, &[]));
             }
             launch.toast("warning", &message);
         }
