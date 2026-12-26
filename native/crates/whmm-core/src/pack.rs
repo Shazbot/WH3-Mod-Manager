@@ -7,7 +7,9 @@ use std::fs::File;
 use std::io;
 use std::sync::Arc;
 
-use crate::compression::{decompress_packed_payload, decompress_packed_payload_head, PayloadHead};
+use crate::compression::{
+    decompress_packed_payload, decompress_packed_payload_head, decompress_usual_payload, PayloadHead,
+};
 
 pub const PFH_HEADER_SIZE: usize = 28;
 pub const PFH_FILENAME_HASH_MASK: i32 = 0x40;
@@ -471,6 +473,45 @@ impl PackReader {
     pub fn read_payload(&self, i: usize, max_logical: u64) -> Result<Vec<u8>, PackError> {
         read_payload_from(&self.file, &self.index, i, max_logical)
     }
+
+    /// [`Self::read_payload`] for a caller that only looks at the bytes. Reading many entries is much faster this way:
+    /// the thread's buffers are reused, where a new one for every entry costs more than the decompression.
+    pub fn with_payload<T>(&self, i: usize, max_logical: u64, run: impl FnOnce(&[u8]) -> T) -> Result<T, PackError> {
+        let entry = entry_at(&self.index, i)?;
+        if u64::from(entry.file_size) > max_logical.min(REUSED_MAX as u64) {
+            return self.read_payload(i, max_logical).map(|data| run(&data));
+        }
+        // Taken, not borrowed: `run` may read another entry.
+        let mut buffers = REUSED.take();
+        let result = (|| {
+            read_raw_into(&self.file, &self.index, i, &mut buffers.stored)?;
+            if !entry.is_compressed {
+                return Ok(run(&buffers.stored));
+            }
+            let max = usize::try_from(max_logical).unwrap_or(usize::MAX).min(REUSED_MAX);
+            match decompress_usual_payload(&mut buffers.zstd, &buffers.stored, &mut buffers.logical, max) {
+                Some(size) => Ok(run(&buffers.logical[..size])),
+                None => self.read_payload(i, max_logical).map(|data| run(&data)),
+            }
+        })();
+        REUSED.set(buffers);
+        result
+    }
+}
+
+/// The largest stored or logical payload [`PackReader::with_payload`] keeps a buffer for. A 4096x4096 BC7 texture with
+/// its mips fits.
+const REUSED_MAX: usize = 32 << 20;
+
+#[derive(Default)]
+struct Reused {
+    zstd: Option<zstd::bulk::Decompressor<'static>>,
+    stored: Vec<u8>,
+    logical: Vec<u8>,
+}
+
+thread_local! {
+    static REUSED: std::cell::RefCell<Reused> = std::cell::RefCell::new(Reused::default());
 }
 
 fn entry_at(index: &PackIndex, i: usize) -> Result<&PackEntry, PackError> {
@@ -785,6 +826,50 @@ mod tests {
         drop(r);
         std::fs::remove_file(&path).unwrap();
         assert!(PackReader::open(path.to_str().unwrap(), PackGame::Wh3, 1).unwrap_err().0.starts_with("ENOENT"));
+    }
+
+    #[test]
+    fn with_payload_gives_what_read_payload_gives() {
+        let packed = |data: &[u8], declared: usize, tail: &[u8]| {
+            let mut out = (declared as u32).to_le_bytes().to_vec();
+            out.extend(zstd::bulk::compress(data, 3).unwrap());
+            out.extend_from_slice(tail);
+            out
+        };
+        let (long, short) = (b"hello ".repeat(5000), b"bye".repeat(40));
+        let second_frame = zstd::bulk::compress(&short, 3).unwrap();
+        let mut entries = vec![entry("a", b"abc")];
+        for (name, payload) in [
+            ("b", packed(&long, long.len(), &[])),
+            // after a longer one: nothing of that is left in the result
+            ("c", packed(&short, short.len(), &[])),
+            ("d", packed(&long, long.len() - 1, &[])),
+            ("e", packed(&long, long.len() + 1, &[])),
+            ("f", packed(&long, u32::MAX as usize, &[])),
+            ("g", packed(&long, long.len(), b"trailing")),
+            ("h", packed(&long, long.len() + short.len(), &second_frame)),
+            ("i", zstd::bulk::compress(&long, 3).unwrap()),
+            ("j", b"not compressed at all".to_vec()),
+            ("k", packed(&[], 0, &[])),
+        ] {
+            let mut e = entry(name, &payload);
+            e.compressed = true;
+            entries.push(e);
+        }
+        let path = temp_file(&build(PackGame::Wh3, 3, &[], &entries, &[]));
+        let r = PackReader::open(path.to_str().unwrap(), PackGame::Wh3, 1 << 20).unwrap();
+        for max in [1 << 20, long.len() as u64, 200, 2] {
+            for i in 0..=entries.len() {
+                assert_eq!(r.with_payload(i, max, <[u8]>::to_vec), r.read_payload(i, max), "entry {i}, limit {max}");
+            }
+        }
+        let nested = r.with_payload(1, 1 << 20, |outer| {
+            let inner = r.with_payload(2, 1 << 20, <[u8]>::to_vec).unwrap();
+            (outer.to_vec(), inner)
+        });
+        assert_eq!(nested.unwrap(), (long, short));
+        drop(r);
+        std::fs::remove_file(&path).unwrap();
     }
 
     proptest! {

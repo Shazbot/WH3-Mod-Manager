@@ -239,9 +239,8 @@ fn build_inner(
             let reader = &readers[job.pack].1;
             let name = &reader.index().entries[job.entry].name;
             let outcome = reader
-                .read_payload(job.entry, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES)
-                .map_err(|_| "unreadable")
-                .and_then(|data| transform(job.group, name, &data));
+                .with_payload(job.entry, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES, |data| transform(job.group, name, data))
+                .unwrap_or(Err("unreadable"));
             match outcome {
                 Ok(data) => {
                     let mut spool = spooled.lock().unwrap_or_else(|p| p.into_inner());

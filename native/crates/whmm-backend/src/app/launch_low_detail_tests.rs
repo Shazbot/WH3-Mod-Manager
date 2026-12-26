@@ -211,3 +211,8 @@ fn the_pack_is_the_last_of_the_mod_list() {
          add_working_directory \"Z:/u/lowDetailAssets\";\nmod \"zzzz_whmm_low_detail.pack\";"
     );
 }
+
+#[test]
+fn a_build_leaves_two_processor_threads_free() {
+    assert_eq!([1, 2, 4, 6, 8, 12, 32].map(build_threads), [1, 2, 4, 4, 6, 10, 16]);
+}

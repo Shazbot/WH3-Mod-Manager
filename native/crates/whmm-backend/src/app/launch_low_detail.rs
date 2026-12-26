@@ -33,7 +33,8 @@ const SPOOL_TEMP: &str = "spool.tmp";
 const UNUSED_AFTER: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 /// The pack is about 700 MB and as much again is needed while it is written.
 const FREE_SPACE_NEEDED: u64 = 2 << 30;
-const BUILD_THREADS: usize = 4;
+/// More would mostly add memory.
+const MAX_BUILD_THREADS: usize = 16;
 const BUILD_FAILED: &str = "Couldn't build the low-detail assets; launching without them";
 
 /// One cache folder: a build and a cleanup never run at once.
@@ -197,6 +198,11 @@ fn use_cached(dir: &Path, key: &Key, now: u64) -> Option<PathBuf> {
     Some(dir.join(PACK_NAME))
 }
 
+/// All but two of the processor's threads, so the PC stays usable; all of them on a small processor.
+fn build_threads(available: usize) -> usize {
+    available.saturating_sub(2).max(available.min(4)).min(MAX_BUILD_THREADS)
+}
+
 struct BuildRequest<'a> {
     dir: &'a Path,
     sources: &'a [(Group, PathBuf)],
@@ -229,7 +235,7 @@ fn build(
             )));
         }
         let (pack, spool, target) = (dir.join(PACK_TEMP), dir.join(SPOOL_TEMP), dir.join(PACK_NAME));
-        let threads = std::thread::available_parallelism().map_or(1, usize::from).min(BUILD_THREADS);
+        let threads = build_threads(std::thread::available_parallelism().map_or(1, usize::from));
         let stats = low_detail::build(request.sources, &pack, &spool, threads, canceled, progress)?;
         log::info!("Built the low-detail assets: {stats:?}");
         fs::rename(&pack, &target).map_err(failed)?;

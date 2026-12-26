@@ -84,7 +84,7 @@ The flow cache is read and written by the launch run (`whmm-flows/src/launch_cac
 
 `<userData>/lowDetailAssets/` (the "low-detail assets" launch option, WH3 only; `whmm-backend/src/app/launch_low_detail.rs`, `whmm-features/src/low_detail/`):
 
-- `zzzz_whmm_low_detail.pack`: small copies of the game's own textures and models, about 700 MB. A mod pack that is only ever the last two lines of the mod list (`add_working_directory`, `mod`), so every other pack wins over it. It is not in the mod list UI, presets, compatibility checks or Workshop staging. A build takes about a minute and needs 2 GB free.
+- `zzzz_whmm_low_detail.pack`: small copies of the game's own textures and models, about 700 MB. A mod pack that is only ever the last two lines of the mod list (`add_working_directory`, `mod`), so every other pack wins over it. It is not in the mod list UI, presets, compatibility checks or Workshop staging. A build reads about 32 GB of game packs, uses all but two of the processor's threads (at most 16), and needs 2 GB free; about 26 seconds on a 6-core PC with an NVMe drive.
 - `cache.json`: the key, the pack's size and when a launch last used it. Key: generator version (`GENERATOR_VERSION`: bump it when the rules change), group list, data folder, and name, size and mtime of every source pack (the `manifest.txt` packs of the six groups, `Group::of_pack`).
 - `pack.tmp`, `spool.tmp`: exist only during a build; removed on failure or cancel, and at the next cleanup.
 

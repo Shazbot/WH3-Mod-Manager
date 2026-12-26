@@ -199,6 +199,34 @@ pub fn decompress_packed_payload(input: &[u8], max_output: usize) -> Result<Vec<
     decompress(input, max_output)
 }
 
+/// Decodes the usual pack payload (the logical size, then exactly one zstd frame) into the start of `out`, which only
+/// ever grows, and gives the logical size. `None`: anything else, or more than `max_output` bytes; the caller then uses
+/// [`decompress_packed_payload`].
+pub(crate) fn decompress_usual_payload(
+    decoder: &mut Option<zstd::bulk::Decompressor<'static>>,
+    input: &[u8],
+    out: &mut Vec<u8>,
+    max_output: usize,
+) -> Option<usize> {
+    let (size, frame) = input.split_first_chunk::<4>()?;
+    let size = u32::from_le_bytes(*size) as usize;
+    if size > max_output
+        || !frame.starts_with(&ZSTD_MAGIC)
+        || zstd::zstd_safe::find_frame_compressed_size(frame) != Ok(frame.len())
+    {
+        return None;
+    }
+    if out.len() < size {
+        out.resize(size, 0);
+    }
+    let decoder = match decoder {
+        Some(decoder) => decoder,
+        empty => empty.insert(zstd::bulk::Decompressor::new().ok()?),
+    };
+    let written = decoder.decompress_to_buffer(frame, &mut out[..size]).ok()?;
+    (written == size).then_some(size)
+}
+
 /// [`decompress_packed_payload`] for a caller that wants the first `N` bytes and the length: the whole payload is still
 /// decoded, so it fails on exactly the same inputs, but it is not kept.
 pub fn decompress_packed_payload_head<const N: usize>(
