@@ -11,8 +11,8 @@ use std::hash::{BuildHasher as _, Hasher as _};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use whmm_backend::control_endpoint::{current_user_name, endpoint_for};
-use whmm_backend::CONTROL_PROTOCOL_VERSION;
+use whmm_platform::endpoint::{current_user_name, endpoint_for};
+use whmm_platform::PROTOCOL_VERSION as CONTROL_PROTOCOL_VERSION;
 use whmm_core::json::{Json, JsonObject};
 
 use crate::context::{Context, Progress};

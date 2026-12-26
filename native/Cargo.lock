@@ -5598,6 +5598,7 @@ dependencies = [
  "whmm-core",
  "whmm-features",
  "whmm-flows",
+ "whmm-platform",
  "whmm-search",
  "windows-sys 0.61.2",
 ]
@@ -5629,6 +5630,7 @@ dependencies = [
  "whmm-features",
  "whmm-flows",
  "whmm-native-patches",
+ "whmm-platform",
  "whmm-search",
  "windows-sys 0.61.2",
  "winreg",
@@ -5714,6 +5716,7 @@ dependencies = [
  "serde_json",
  "whmm-core",
  "whmm-native-patches",
+ "whmm-platform",
 ]
 
 [[package]]
@@ -5730,6 +5733,17 @@ dependencies = [
  "serde_json",
  "whmm-core",
  "zstd",
+]
+
+[[package]]
+name = "whmm-platform"
+version = "3.0.0"
+dependencies = [
+ "libc",
+ "serde_json",
+ "whmm-core",
+ "windows-sys 0.61.2",
+ "winreg",
 ]
 
 [[package]]

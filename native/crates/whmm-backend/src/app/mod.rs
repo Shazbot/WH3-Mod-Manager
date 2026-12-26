@@ -4,7 +4,7 @@ pub(crate) mod asset_host;
 pub mod asset_url;
 mod compatibility;
 mod compression;
-pub mod config;
+pub use whmm_platform::config;
 mod config_store;
 mod customizable;
 mod diagnostics;
@@ -15,7 +15,7 @@ mod game_runtime;
 pub mod game;
 mod game_logs;
 pub(crate) mod game_manifests;
-pub mod games;
+pub use whmm_platform::games;
 pub(crate) mod generated_tables;
 mod global_search;
 #[cfg(test)]

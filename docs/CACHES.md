@@ -14,7 +14,7 @@ Every cache here is **disposable**. A missing, corrupt or outdated file is treat
 ## Shared conventions
 
 - **Format.** Most caches are zstd-compressed JSON written at level 1 (`whmm_core::zstd_codec`). The large vanilla caches have custom binary formats, each starting with a 4-byte magic and a version. The formats did not change when the TypeScript backend was removed, so existing files stay valid.
-- **Keys.** A cache is keyed on the **identity of the files it was built from**, usually `size` + `mtime` per pack. The vanilla DB and loc caches use a canonical identity: real path, size, nanosecond mtime and ctime, device and inode (`whmm-backend/src/file_identity.rs`), so a replaced file is detected even if its mtime is reused.
+- **Keys.** A cache is keyed on the **identity of the files it was built from**, usually `size` + `mtime` per pack. The vanilla DB and loc caches use a canonical identity: real path, size, nanosecond mtime and ctime, device and inode (`whmm-platform/src/file_identity.rs`), so a replaced file is detected even if its mtime is reused.
 - **Versions.** Each cache carries a version constant. Bump it whenever the extraction rules or the stored shape change; every existing file then misses.
 - **Writes.** Temporary file beside the target, then rename. A cache is published without `fsync`; a torn file fails its check and is rebuilt.
 - **Repeated failures.** The vanilla DB cache retries once for an identity and then gives up for the session (`vanilla_cache.rs`).
@@ -162,7 +162,7 @@ The desktop compatibility host keeps the latest collision result in memory. Its 
 
 ## Adding a cache
 
-1. Key it on the identity of every input file: size + mtime at least, or `file_identity.rs` for vanilla inputs. Include the game and any schema hash the output depends on.
+1. Key it on the identity of every input file: size + mtime at least, or `whmm-platform/src/file_identity.rs` for vanilla inputs. Include the game and any schema hash the output depends on.
 2. Add a version constant and bump it whenever the extraction rules or the stored shape change.
 3. If the data has a vanilla part and a per-mod part, use a vanilla core cache plus a finished-model cache (Buildings, Ancillaries, Unit Viewer) instead of one signature over every pack, which throws away the vanilla work whenever a mod changes.
 4. Treat every read failure as a miss; write to a temporary file and rename (`whmm_core::fs_safe`).

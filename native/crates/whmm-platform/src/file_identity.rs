@@ -201,14 +201,14 @@ fn real_path(resolved: &str) -> Option<String> {
 }
 
 /// `canonicalizeExistingPath`: `path.resolve`, then the native real path, falling back to the resolved path.
-pub(crate) fn canonical_path(path: &str) -> String {
+pub fn canonical_path(path: &str) -> String {
     let resolved = node_resolve(path);
     real_path(&resolved).unwrap_or(resolved)
 }
 
 /// `getCanonicalFileIdentity`: the canonical path and the stat of a regular file there.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct FileIdentity {
+pub struct FileIdentity {
     pub path: String,
     pub stat: RawStat,
 }
@@ -220,7 +220,7 @@ impl FileIdentity {
     }
 }
 
-pub(crate) fn canonical_file_identity(path: &str) -> Option<FileIdentity> {
+pub fn canonical_file_identity(path: &str) -> Option<FileIdentity> {
     let canonical = canonical_path(path);
     let stat = stat(Path::new(&canonical)).ok()?;
     stat.is_file.then_some(FileIdentity { path: canonical, stat })

@@ -8,7 +8,7 @@ license.workspace = true
 [dependencies]
 whmm-core.workspace = true
 whmm-search.workspace = true
-whmm-backend.workspace = true
+whmm-platform.workspace = true
 whmm-features.workspace = true
 whmm-flows.workspace = true
 rayon.workspace = true

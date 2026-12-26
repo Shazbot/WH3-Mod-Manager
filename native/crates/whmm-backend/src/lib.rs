@@ -32,7 +32,7 @@ mod error;
 mod esf_common;
 mod esf_map;
 pub mod events;
-pub mod file_identity;
+pub use whmm_platform::file_identity;
 mod flows;
 mod game_log_list;
 pub mod game_logs;

@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use rayon::prelude::*;
-use whmm_backend::file_identity::{self, RawStat};
+use whmm_platform::file_identity::{self, RawStat};
 use whmm_core::db::read_preamble;
 use whmm_core::js::lower;
 use whmm_core::json::{Json, JsonObject};

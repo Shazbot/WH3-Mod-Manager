@@ -17,11 +17,12 @@ Also: [IPC.md](IPC.md), [CACHES.md](CACHES.md), [FLOWS.md](FLOWS.md), [HEADLESS.
 | `whmm-features` | Feature builders (Skills, Technology, Buildings, Ancillaries, Unit Viewer, Visuals, campaign map) and their caches |
 | `whmm-flows` | Flow engine |
 | `whmm-native-patches` | Native patch planning and helper protocol |
+| `whmm-platform` | What the headless tools share with the app: file identity, config and game tables, Steam install roots, control pipe endpoint. `whmm-backend` re-exports it |
 | `whmm-backend` | The app: state, commands, launch, updater, asset host, watchers |
 | `whmm-tauri` | The shell (binary `wh3mm`): windows, webview commands, dialogs, asset protocol |
 | `whmm-steam` | Sidecar process that owns the Steamworks calls |
 | `whmm-launcher` | `wh3mm` of the Linux package |
-| `whmm-automation`, `whmm-cli` | Headless pack tools and MCP server ([HEADLESS.md](HEADLESS.md)) |
+| `whmm-automation`, `whmm-cli` | Headless pack tools and MCP server ([HEADLESS.md](HEADLESS.md)). Neither builds `whmm-backend` (a dev-dependency of `whmm-automation` only) |
 
 `rust-toolchain.toml` pins the toolchain; `.cargo/config.toml` links the MSVC CRT statically. `whmm-core`, `whmm-esf`,
 `whmm-compat`, `whmm-search`, `whmm-features` and `whmm-flows` are `#![forbid(unsafe_code)]`. Feature-level contracts are in

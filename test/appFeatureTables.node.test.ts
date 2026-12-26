@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import { BUILDINGS_TABLES } from "../src/buildingsData/data";
 import { gameToPackWithDBTablesName, type SupportedGames } from "../src/supportedGames";
 
-// The Rust feature layer (`native/crates/whmm-backend/src/app/feature/tables.rs`, `app/games.rs`) chooses the vanilla packs
-// a build reads by these lists and names the db pack of each game. They are copies of the TypeScript tables: any drift
-// is a build that reads other packs than it should.
+// The Rust feature layer (`native/crates/whmm-backend/src/app/feature/tables.rs`, `whmm-platform/src/games.rs`)
+// chooses the vanilla packs a build reads by these lists and names the db pack of each game. They are copies of the
+// TypeScript tables: any drift is a build that reads other packs than it should.
 const crates = path.resolve(__dirname, "../native/crates");
 const read = (file: string) => fs.readFileSync(path.join(crates, file), "utf8");
 
@@ -94,8 +94,8 @@ describe("the Rust game tables are the TypeScript ones", () => {
   const games = Object.keys(gameToPackWithDBTablesName) as SupportedGames[];
 
   it("names the pack with the DB tables of every game", () => {
-    const source = read("whmm-flows/src/nodes/sources.rs");
-    const body = /pub fn base_pack_name[\s\S]*?\n}\n/.exec(source)?.[0] ?? "";
+    const source = read("whmm-platform/src/games.rs");
+    const body = /pub fn db_pack_name[\s\S]*?\n}\n/.exec(source)?.[0] ?? "";
     const rust: Record<string, string> = {};
     for (const line of body.matchAll(/((?:"\w+"(?: \| )?)+) => "([^"]+)"/g))
       for (const game of line[1].matchAll(/"(\w+)"/g)) rust[game[1]] = line[2];

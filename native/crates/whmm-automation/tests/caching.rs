@@ -16,7 +16,7 @@ use whmm_automation::references::disk::DiskReferences;
 use whmm_automation::registry::execute;
 use whmm_automation::tables::cached_table;
 use whmm_automation::{AutomationError, CancelToken, Code, Context, Json};
-use whmm_backend::file_identity;
+use whmm_platform::file_identity;
 use whmm_core::pack::PackGame;
 use whmm_core::pack_write::{write_raw_pack, PackWriteEntry, PackWriteMetadata};
 

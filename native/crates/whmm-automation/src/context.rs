@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use whmm_backend::file_identity::{self, RawStat};
+use whmm_platform::file_identity::{self, RawStat};
 use whmm_core::pack::DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES;
 
 use crate::app_client::AppHost;

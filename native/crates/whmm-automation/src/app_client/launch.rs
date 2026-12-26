@@ -3,7 +3,7 @@
 use std::io;
 use std::path::Path;
 
-use whmm_backend::CONTROL_INFO_FILE_NAME;
+use whmm_platform::INFO_FILE_NAME as CONTROL_INFO_FILE_NAME;
 use whmm_core::json::Json;
 
 use super::{relay, AppHost, Link};

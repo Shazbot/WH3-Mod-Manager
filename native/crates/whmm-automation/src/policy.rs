@@ -6,7 +6,7 @@ use std::hash::{BuildHasher, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-use whmm_backend::file_identity::{self, RawStat};
+use whmm_platform::file_identity::{self, RawStat};
 
 use crate::context::CancelToken;
 use crate::error::{fs_error, fs_error2, AutomationError, Code, Result};

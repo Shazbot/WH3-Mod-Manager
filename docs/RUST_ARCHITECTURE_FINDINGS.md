@@ -13,7 +13,7 @@ The review below describes the code before these changes; its line numbers are n
 - **A01 native numeric columns, not built:** at most 1.7% of a Skills build and 2.3% of a Unit Viewer build.
 - **A10, not built:** every table of `db.pack` weighs 532 MB, under the 768 MB budget, so nothing is evicted with one schema revision. A duplicate miss costs at most about 52 ms; whether any occur was not measured.
 - **A12 protocol, not built:** serializing and parsing the final result is at most about 1.5% of a search. Transfer through Tauri was not measured.
-- **A14, measured only (dev profile):** a clean CLI build takes 109 s, 45% of it `whmm-backend`; after a backend change 53 s, nearly all of it `whmm-backend`. The backend is 1.8% of the program's code, so a split could shorten builds but not the program.
+- **A14, done later (dev profile):** a clean CLI build takes 109 s, 45% of it `whmm-backend`; after a backend change 53 s, nearly all of it `whmm-backend`. The backend is 1.8% of the program's code, so a split could shorten builds but not the program. The shared parts are now in `whmm-platform`, and the CLI no longer builds the backend: a clean build takes 77 s, and a backend change recompiles nothing.
 
 ## Executive summary
 

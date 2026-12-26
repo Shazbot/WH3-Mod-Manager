@@ -146,7 +146,7 @@ impl Host for SystemHost<'_> {
         {
             WindowsMetadata {
                 app_data: self.0.env("APPDATA").map(str::to_string),
-                steam_path: whmm_backend::app::steam_path_from_registry(),
+                steam_path: whmm_platform::steam::steam_path_from_registry(),
                 ..Default::default()
             }
         }
@@ -245,7 +245,7 @@ impl Discovery<'_> {
         self.searched.push(config_path.clone());
         let text = self.read_text(&config_path)?;
         // The stored config is read and migrated by the app's own code.
-        let folders = whmm_backend::app::config::game_folders_from_config(&text, "wh3")?;
+        let folders = whmm_platform::config::game_folders_from_config(&text, "wh3")?;
         let data = folders
             .get("dataFolder")
             .and_then(Json::as_str)
@@ -310,7 +310,7 @@ impl Discovery<'_> {
             Platform::Win32 => "win32",
         };
         let mut steam_roots: Vec<String> =
-            whmm_backend::app::steam_install_candidates(platform_name, std::path::Path::new(&home))
+            whmm_platform::steam::steam_install_candidates(platform_name, std::path::Path::new(&home))
                 .into_iter()
                 .map(|path| path.to_string_lossy().into_owned())
                 .collect();

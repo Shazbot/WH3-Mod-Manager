@@ -8,7 +8,7 @@
 const ASSET_HOST_FILES = ["WH3AssetHost.exe", "host-build.txt", "readme.txt", "THIRD-PARTY-NOTICES.txt"];
 const LUA_SOCKET_FILES = ["WH3LuaSocketLate.dll", "LUA-LICENSE", "LUASOCKET-LICENSE", "readme.txt"];
 
-/** `getSchemaFileName` of whmm-backend: the only schema files the app reads. */
+/** `getSchemaFileName` of whmm-platform: the only schema files the app reads. */
 const SCHEMA_FILES = ["wh3", "wh2", "3k", "att", "troy", "ph", "ph_dyn", "rom2", "sho2", "tob"].map(
   (game) => `schema_${game}.json.zst`,
 );

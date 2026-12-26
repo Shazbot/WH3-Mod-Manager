@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/whmm-core", "crates/whmm-esf", "crates/whmm-compat", "crates/whmm-search", "crates/whmm-features", "crates/whmm-native-patches", "crates/whmm-flows", "crates/whmm-backend", "crates/whmm-steam", "crates/whmm-launcher", "crates/whmm-tauri", "crates/whmm-automation", "crates/whmm-cli"]
+members = ["crates/whmm-core", "crates/whmm-platform", "crates/whmm-esf", "crates/whmm-compat", "crates/whmm-search", "crates/whmm-features", "crates/whmm-native-patches", "crates/whmm-flows", "crates/whmm-backend", "crates/whmm-steam", "crates/whmm-launcher", "crates/whmm-tauri", "crates/whmm-automation", "crates/whmm-cli"]
 
 [workspace.package]
 version = "3.0.0"
@@ -17,6 +17,7 @@ whmm-esf = { path = "crates/whmm-esf" }
 whmm-features = { path = "crates/whmm-features" }
 whmm-flows = { path = "crates/whmm-flows" }
 whmm-native-patches = { path = "crates/whmm-native-patches" }
+whmm-platform = { path = "crates/whmm-platform" }
 whmm-search = { path = "crates/whmm-search" }
 
 flate2 = { version = "1", default-features = false, features = ["zlib-rs"] }
@@ -37,6 +38,7 @@ specta = "=2.0.0-rc.28"
 specta-typescript = "=0.0.15"
 tokio = { version = "1", default-features = false }
 windows-sys = "0.61"
+winreg = "0.56"
 # Pinned: sizes must equal the npm zstd package, which bundles libzstd 1.5.6 (see the version test in codec_bench.rs).
 zstd = "=0.13.2"
 

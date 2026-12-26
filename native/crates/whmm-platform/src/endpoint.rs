@@ -91,7 +91,7 @@ pub fn current_endpoint() -> String {
 mod tests {
     use super::*;
 
-    const FIXTURE: &str = include_str!("../../../../../test/fixtures/appControl/endpoint.json");
+    const FIXTURE: &str = include_str!("../../../../test/fixtures/appControl/endpoint.json");
 
     #[test]
     fn matches_the_typescript_results() {

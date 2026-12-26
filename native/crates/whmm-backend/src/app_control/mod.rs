@@ -1,5 +1,5 @@
 //! Command-line control server: the Rust host of the local control pipe for the headless CLI and MCP.
-//! It owns the named pipe or Unix socket, the endpoint name (`endpoint.rs`, identical to `src/appControl/endpoint.ts`),
+//! It owns the named pipe or Unix socket, the endpoint name (`whmm_platform::endpoint`, identical to `src/appControl/endpoint.ts`),
 //! the line protocol with its gates, the stop-game loop, the launch outcome wait, the campaign-load wait and the
 //! endpoint info file. The snapshot `status` reports is built from `AppState` (`app/state.rs` refreshes it on every
 //! change, see `Hub::apply_app_fields`); the shells only report what Rust cannot see.
@@ -21,7 +21,6 @@
 //!   file; the post-exit work of a stopped game is the `afterGameExit` app hook.
 
 pub mod core;
-pub mod endpoint;
 pub mod hub;
 pub mod transport;
 pub mod wire;
@@ -40,14 +39,14 @@ use crate::backend::{Backend, CommandContext};
 use crate::campaign_load::CampaignLoadResult;
 use crate::error::CommandError;
 use crate::events::WindowTarget;
+pub use whmm_platform::endpoint;
 
 #[cfg(windows)]
 const PLATFORM: &str = "win32";
 #[cfg(not(windows))]
 const PLATFORM: &str = if cfg!(target_os = "macos") { "darwin" } else { "linux" };
 
-/// Name of the file that tells the CLI where to find the app (`APP_CONTROL_INFO_FILE_NAME` in `protocol.ts`).
-pub const INFO_FILE_NAME: &str = "app-control.json";
+pub use whmm_platform::INFO_FILE_NAME;
 
 // ---------------------------------------------------------------------------------------------------------------
 // Production environment

@@ -7,7 +7,7 @@ use serde_json::value::RawValue;
 use serde_json::Value;
 use whmm_core::js::number_to_string;
 
-pub const PROTOCOL_VERSION: u32 = 1;
+pub use whmm_platform::PROTOCOL_VERSION;
 
 /// `String(value)` of a parsed JSON value (`None` is `undefined`).
 pub fn js_string(value: Option<&Value>) -> String {

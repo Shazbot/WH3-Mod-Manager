@@ -57,7 +57,7 @@ register them once, at module scope in a `renderer*.ts`.
    `setCanCreateSymbolicLinks` and starts the running-game poll. `sendMainPageReady` follows once the page is mounted
    (Linux uses it for the launcher's start-up check).
 2. `readAppConfig` → `app_read_config` answers `fromAppConfig` or `failedReadingConfig`, then folders, language and mods.
-   `config.json` in the user data folder is classified in `app/config_store.rs`/`app/config.rs`: `missing` (first run; an
+   `config.json` in the user data folder is classified in `app/config_store.rs`/`whmm-platform/src/config.rs`: `missing` (first run; an
    empty file counts), `unreadable` (saving is blocked for the session, so nothing is overwritten), `invalid` (copied to
    `config_invalid_<time>.json`, then first run) or `ok`. Writes are temp file + rename, queued, retried.
 3. After `setFromConfig` the renderer subscribes to the store and calls `saveConfig` on changes (debounced) and
@@ -94,7 +94,7 @@ Rust paths are below `native/crates/whmm-backend/src/`.
 
 | Feature (`window.api` examples) | Rust |
 | --- | --- |
-| App shell, settings, folders (`readAppConfig`, `saveConfig`, `requestGameChange`, `getInstalledGames`) | `app/config*.rs`, `app/folders.rs`, `app/game.rs` |
+| App shell, settings, folders (`readAppConfig`, `saveConfig`, `requestGameChange`, `getInstalledGames`) | `app/config_store.rs`, `app/folders.rs`, `app/game.rs`; config rules and the game table in `whmm-platform/src/{config,games}.rs` |
 | Updates (`getUpdateData`, `downloadAndInstallUpdate`) | `app/update/`, `whmm-tauri/src/update.rs` |
 | Mod list, rules, watchers (`readMods`, `getCustomizableMods`) | `app/scan.rs`, `app/mods.rs`, `app/readmods.rs`, `app/watchers.rs`, `app/load_order_rules.rs` |
 | Mod file actions and deletes (`copyToData`, `cleanData`, `deletePack`) | `app/mod_actions.rs`, `mod_files.rs`, `mod_file_actions.rs` |

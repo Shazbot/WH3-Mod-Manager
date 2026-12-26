@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use whmm_backend::file_identity::RawStat;
+use whmm_platform::file_identity::RawStat;
 use whmm_core::pack::{PackEntry, PackIndex};
 
 use crate::error::{fs_error, AutomationError, Code, Result};

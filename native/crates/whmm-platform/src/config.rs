@@ -288,7 +288,7 @@ fn with_defaults(mut config: JsonObject) -> JsonObject {
 
 // ---- Legacy (before version 3) -------------------------------------------------------------------------------------
 
-pub(crate) fn mod_name(value: &Json) -> String {
+pub fn mod_name(value: &Json) -> String {
     value.get("name").map(Json::to_js_string).unwrap_or_default()
 }
 
@@ -305,13 +305,13 @@ fn load_order(value: &Json) -> Option<f64> {
 }
 
 /// `sortByNameAndLoadOrder` with no load order rules in force (nothing is loaded when a config is migrated).
-pub(crate) fn sort_by_name_and_load_order(mods: Vec<Json>) -> Vec<Json> {
+pub fn sort_by_name_and_load_order(mods: Vec<Json>) -> Vec<Json> {
     sort_by_name_and_load_order_with(mods, &|sorted| sorted)
 }
 
 /// `sortByNameAndLoadOrder`: the name sort, `refine` (the load order rules, `getModsSortedByNameAndRules`), then the
 /// pinned `loadOrder` mods spliced in. Pins are untouched by the rules.
-pub(crate) fn sort_by_name_and_load_order_with(mods: Vec<Json>, refine: &dyn Fn(Vec<Json>) -> Vec<Json>) -> Vec<Json> {
+pub fn sort_by_name_and_load_order_with(mods: Vec<Json>, refine: &dyn Fn(Vec<Json>) -> Vec<Json>) -> Vec<Json> {
     let mut sorted = mods;
     sorted.sort_by(|first, second| cmp_utf16(&mod_name(first), &mod_name(second)));
     let sorted = refine(sorted);

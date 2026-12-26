@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
-use whmm_backend::file_identity::RawStat;
+use whmm_platform::file_identity::RawStat;
 use whmm_core::sha256::sha256_hex;
 
 use crate::context::{Context, CACHE_CONTENT};

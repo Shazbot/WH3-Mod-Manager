@@ -15,19 +15,7 @@ use crate::nodes::{config_field, config_string, get_node_config, object_of};
 use crate::paths::{basename, join};
 use crate::taint::{DataTaint, ResultTaint};
 
-/// `gameToPackWithDBTablesName`.
-pub fn base_pack_name(game: &str) -> Option<&'static str> {
-    Some(match game {
-        "wh2" => "data.pack",
-        "wh3" => "db.pack",
-        "threeKingdoms" => "database.pack",
-        "attila" | "troy" | "pharaoh" | "thrones" => "data.pack",
-        "dynasties" => "data_db.pack",
-        "rome2" => "data_rome2.pack",
-        "shogun2" => "data.exe",
-        _ => return None,
-    })
-}
+pub use whmm_platform::games::db_pack_name as base_pack_name;
 
 const CONDITIONAL_BRANCH_TRUE_HANDLE: &str = "output-true";
 const CONDITIONAL_BRANCH_FALSE_HANDLE: &str = "output-false";
@@ -424,12 +412,5 @@ mod tests {
         // A selector with a folder only matches that path.
         assert!(!is_pack_source("a.pack", "C:\\other\\a.pack", "C:\\m\\a.pack"));
         assert!(!is_pack_source("a.pack", "C:\\m\\a.pack", ""));
-    }
-
-    #[test]
-    fn base_pack_names_match_the_game_table() {
-        assert_eq!(base_pack_name("wh3"), Some("db.pack"));
-        assert_eq!(base_pack_name("shogun2"), Some("data.exe"));
-        assert_eq!(base_pack_name("nope"), None);
     }
 }

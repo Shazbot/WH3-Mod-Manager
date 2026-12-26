@@ -3,7 +3,7 @@ use std::fs::File;
 use std::path::Path;
 use std::sync::Arc;
 
-use whmm_backend::file_identity::{self, RawStat};
+use whmm_platform::file_identity::{self, RawStat};
 use whmm_core::pack::{
     read_pack_index_from, PackEntry, PackError, PackGame, PackIndex, PackReader,
     DEFAULT_MAX_INDEX_BYTES,

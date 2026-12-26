@@ -229,7 +229,7 @@ mod tests {
         let (source, output) = (text("source"), text("output"));
         std::fs::write(&source, b"one").unwrap();
         let context = Context::new(FilesystemPolicy::new(None, None, CancelToken::default()));
-        let stat = whmm_backend::file_identity::stat(std::path::Path::new(&source)).unwrap();
+        let stat = whmm_platform::file_identity::stat(std::path::Path::new(&source)).unwrap();
         context.check_later(&source, &stat);
         std::fs::write(&source, b"other").unwrap();
         let error = publish(&context, &output, false, &[], b"result").unwrap_err();

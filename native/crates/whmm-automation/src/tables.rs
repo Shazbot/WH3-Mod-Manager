@@ -5,7 +5,7 @@ use std::sync::{Arc, OnceLock};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
-use whmm_backend::file_identity::RawStat;
+use whmm_platform::file_identity::RawStat;
 use whmm_core::db::{
     parse_db_table_ctx, parse_loc_table, read_preamble, CellValue, DbVersion, FieldType,
     ParsedTable, Schema,

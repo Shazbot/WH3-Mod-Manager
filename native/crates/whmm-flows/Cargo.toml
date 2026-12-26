@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 whmm-core.workspace = true
 whmm-native-patches.workspace = true
+whmm-platform.workspace = true
 serde = { workspace = true, features = ["derive"] }
 # Flows use `Json`, which keeps insertion order itself.
 serde_json = { workspace = true, features = ["float_roundtrip"] }

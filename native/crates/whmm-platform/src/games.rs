@@ -85,7 +85,16 @@ pub fn process_name(id: &str) -> Option<&'static str> {
 
 /// `gameToPackWithDBTablesName`: the pack that holds a game's DB tables (`db.pack` for WH3, `data.exe` for Shogun 2).
 pub fn db_pack_name(id: &str) -> Option<&'static str> {
-    whmm_flows::nodes::sources::base_pack_name(id)
+    Some(match id {
+        "wh2" => "data.pack",
+        "wh3" => "db.pack",
+        "threeKingdoms" => "database.pack",
+        "attila" | "troy" | "pharaoh" | "thrones" => "data.pack",
+        "dynasties" => "data_db.pack",
+        "rome2" => "data_rome2.pack",
+        "shogun2" => "data.exe",
+        _ => return None,
+    })
 }
 
 /// `getSchemaFileName`: the bundled schema file of a game (a `.json.zst` in the schema folder).
@@ -135,6 +144,13 @@ pub fn supported_game_options(id: &str) -> &'static [&'static str] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn base_pack_names_match_the_game_table() {
+        assert_eq!(db_pack_name("wh3"), Some("db.pack"));
+        assert_eq!(db_pack_name("shogun2"), Some("data.exe"));
+        assert_eq!(db_pack_name("nope"), None);
+    }
 
     /// `schemaFileMapping`: a game mapping to a file that is not bundled silently loads an empty schema (Rome II did).
     #[test]

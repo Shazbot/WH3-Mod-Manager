@@ -118,7 +118,7 @@ describe("Tauri package manifest", () => {
   );
 
   it("ships exactly the schema files the backend reads", async () => {
-    const source = await fs.readFile("native/crates/whmm-backend/src/app/games.rs", "utf8");
+    const source = await fs.readFile("native/crates/whmm-platform/src/games.rs", "utf8");
     const read = [...source.matchAll(/"(schema_\w+\.json\.zst)"/g)].map((match) => match[1]);
     expect([...SCHEMA_FILES].sort()).toEqual([...new Set(read)].sort());
   });
