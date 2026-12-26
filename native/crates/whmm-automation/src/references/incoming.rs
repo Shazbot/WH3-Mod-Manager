@@ -15,7 +15,7 @@ use super::visual_roots::UnitRoot;
 use super::xml::Extraction;
 use super::{is_ambiguous, resolve_asset, winner_of, Candidate, Resolution, Status};
 use crate::context::Progress;
-use crate::error::Result;
+use crate::error::{Code, Result};
 use crate::object;
 use crate::policy::pack_file_path_key;
 use crate::value::Value;
@@ -121,7 +121,12 @@ impl Builder {
         let resolution = match self.resolutions.get(&requested) {
             Some(resolution) => resolution.clone(),
             None => {
-                let resolution = Rc::new(resolve_asset(&store.env, path, false)?);
+                let resolution = match resolve_asset(&store.env, path, false) {
+                    Ok(resolution) => Rc::new(resolution),
+                    // A path that names no packed file cannot reach a target.
+                    Err(error) if error.code == Code::InvalidArgument => return Ok(()),
+                    Err(error) => return Err(error),
+                };
                 self.resolutions.insert(requested, resolution.clone());
                 resolution
             }

@@ -1,6 +1,7 @@
 //! Vertex layouts, the UV ranges of a part and the differences between two parts' geometry.
+use super::material::BILLBOARD_MATERIAL;
 use super::model::Part;
-use super::read::{float_at, half_at, u16_at};
+use super::read::{float_at, half_at, raw_half_at, u16_at};
 use super::Result;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,16 +84,10 @@ const LAYOUTS: [(u16, VertexLayout); 7] = [
         5,
         layout("Position16_bit", 16, 16, Position::Float4, None, &[]),
     ),
+    // Bytes 16..28 are three packed `u8` unit vectors, which have no value to check, and 32..36 are zero.
     (
         6,
-        layout(
-            "CustomTerrain",
-            36,
-            36,
-            Position::Float4,
-            Some((16, 4)),
-            &[32],
-        ),
+        layout("CustomTerrain", 36, 36, Position::Float4, None, &[28]),
     ),
     (
         13,
@@ -107,7 +102,18 @@ const LAYOUTS: [(u16, VertexLayout); 7] = [
     ),
 ];
 
-pub(super) fn vertex_layout(format: u16) -> Option<&'static VertexLayout> {
+/// Tree billboards: a position, then one UV pair. Format 7 means this for material 89 only.
+const BILLBOARD: VertexLayout = layout("Billboard", 12, 12, Position::Half4, None, &[8]);
+
+pub(super) fn part_layout(material_type_id: u16, format: u16) -> Option<&'static VertexLayout> {
+    match (material_type_id, format) {
+        (BILLBOARD_MATERIAL, 7) => Some(&BILLBOARD),
+        (BILLBOARD_MATERIAL, _) => None,
+        _ => vertex_layout(format),
+    }
+}
+
+fn vertex_layout(format: u16) -> Option<&'static VertexLayout> {
     LAYOUTS
         .iter()
         .find(|(id, _)| *id == format)
@@ -138,15 +144,16 @@ fn js_max(a: f64, b: f64) -> f64 {
     }
 }
 
-/// `scanGeometry`: checks every vertex and returns the UV ranges. The vertices start at `start` in `bytes` and the
-/// caller has checked that `count` of them fit.
+/// `scanGeometry`: checks every vertex and returns the UV ranges, with the number of vertex/channel pairs whose UV
+/// is not finite. Those values are left out of the ranges, and so is a channel without a finite value on an axis.
+/// The vertices start at `start` in `bytes` and the caller has checked that `count` of them fit.
 pub(super) fn scan_geometry(
     bytes: &[u8],
     start: usize,
     layout: &VertexLayout,
     stride: usize,
     count: usize,
-) -> Result<Vec<UvRange>> {
+) -> Result<(Vec<UvRange>, usize)> {
     let mut ranges: Vec<UvRange> = (0..layout.uv_offsets.len())
         .map(|channel| UvRange {
             channel,
@@ -154,6 +161,7 @@ pub(super) fn scan_geometry(
             max: [f64::NEG_INFINITY; 2],
         })
         .collect();
+    let mut non_finite = 0;
     for vertex in 0..count {
         let base = start + vertex * stride;
         if let Some((offset, components)) = layout.normal {
@@ -166,19 +174,21 @@ pub(super) fn scan_geometry(
         }
         for (range, offset) in ranges.iter_mut().zip(layout.uv_offsets) {
             let uv = [
-                half_at(bytes, base + offset, "vertex UV")?,
-                half_at(bytes, base + offset + 2, "vertex UV")?,
+                raw_half_at(bytes, base + offset, "vertex UV")?,
+                raw_half_at(bytes, base + offset + 2, "vertex UV")?,
             ];
+            non_finite += usize::from(!uv.iter().all(|value| value.is_finite()));
             for (axis, value) in uv.into_iter().enumerate() {
-                range.min[axis] = js_min(range.min[axis], value);
-                range.max[axis] = js_max(range.max[axis], value);
+                if value.is_finite() {
+                    range.min[axis] = js_min(range.min[axis], value);
+                    range.max[axis] = js_max(range.max[axis], value);
+                }
             }
         }
     }
-    if count == 0 {
-        ranges.clear();
-    }
-    Ok(ranges)
+    // A channel with no finite value on an axis (or no vertex at all) still holds its starting infinities.
+    ranges.retain(|range| range.min.iter().all(|value| value.is_finite()));
+    Ok((ranges, non_finite))
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -195,8 +205,11 @@ pub fn compare_part_geometry(
     (before_version, before, before_bytes): (u8, &Part, &[u8]),
     (after_version, after, after_bytes): (u8, &Part, &[u8]),
 ) -> Result<GeometryChanges> {
-    let before_layout = before.vertex_format_id.and_then(vertex_layout);
-    let after_layout = after.vertex_format_id.and_then(vertex_layout);
+    let layout_of = |part: &Part| {
+        part.vertex_format_id
+            .and_then(|format| part_layout(part.material_type_id, format))
+    };
+    let (before_layout, after_layout) = (layout_of(before), layout_of(after));
     let comparable = match (before_layout, after_layout) {
         (Some(a), Some(b))
             if before.vertex_format_id == after.vertex_format_id

@@ -151,11 +151,36 @@ fn payload_checks(
                         continue;
                     }
                 };
+                if part.non_finite_uvs > 0 {
+                    found.diagnostics.push(diagnostic(
+                        "NON_FINITE_RMV2_UV",
+                        format!(
+                            "LOD {} part {}: {} vertex UVs are not finite",
+                            lod.lod_index, part.part_index, part.non_finite_uvs
+                        ),
+                        Some(name),
+                    ));
+                }
                 for (slot, texture) in textures.iter().enumerate() {
                     if texture.path.trim().is_empty() {
                         continue;
                     }
-                    let status = resolve_asset(&store.env, &texture.path, false)?.status;
+                    let status = match resolve_asset(&store.env, &texture.path, false) {
+                        Ok(resolved) => resolved.status,
+                        Err(error) if is_fatal(&error) => return Err(error),
+                        Err(_) => {
+                            found.unresolved_textures += 1;
+                            found.diagnostics.push(diagnostic(
+                                "INVALID_RMV2_TEXTURE_PATH",
+                                format!(
+                                    "invalid embedded texture path at LOD {} part {} slot {slot}: {}",
+                                    lod.lod_index, part.part_index, texture.path
+                                ),
+                                Some(name),
+                            ));
+                            continue;
+                        }
+                    };
                     let (code, status) = match status {
                         Status::Found => continue,
                         Status::Missing => ("MISSING_RMV2_TEXTURE", "missing"),

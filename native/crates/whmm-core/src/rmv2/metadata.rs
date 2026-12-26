@@ -1,11 +1,12 @@
 //! `parseRmv2TextureMetadata`: the texture slots of a model, reading only what names them. Geometry, index buffers and
 //! section padding are skipped using validated lengths.
 use super::material::{
-    self, material_layout, weighted_header, MaterialLayout, Texture, WEIGHTED_FIXED_SIZE,
+    self, material_layout, weighted_header, MaterialLayout, Texture, BLEND_MATERIAL,
+    SHORT_BLEND_SIZE, WEIGHTED_FIXED_SIZE,
 };
 use super::model::{
     check_lod, check_lod_totals, check_ranges, check_signature, common_header, lod_header_size,
-    lod_headers, material_and_geometry, version_and_lod_count, COMMON_HEADER_SIZE,
+    lod_headers, material_and_geometry, version_and_lod_count, Totals, COMMON_HEADER_SIZE,
     FILE_HEADER_SIZE,
 };
 use super::read::{details, fixed_string, malformed, range_bounds, slice, unsupported};
@@ -170,6 +171,12 @@ impl<S: RangeSource> Reader<'_, S> {
             Some(MaterialLayout::TerrainTiles) => {
                 return self.read(start, 88, "terrain tile material")
             }
+            // Refused by `read_material` without looking at its bytes.
+            Some(MaterialLayout::Weighted)
+                if type_id == BLEND_MATERIAL && available == SHORT_BLEND_SIZE =>
+            {
+                return Ok(Vec::new())
+            }
             Some(MaterialLayout::Weighted) => {}
             None => return Ok(Vec::new()),
         }
@@ -311,7 +318,7 @@ pub fn parse_rmv2_texture_metadata<S: RangeSource>(
         }
         let first = u64::from(lod.first_mesh_offset);
         let mut cursor = first;
-        let (mut vertex_bytes, mut index_bytes) = (0u64, 0u64);
+        let mut totals = Totals::default();
         for part_index in 0..lod.mesh_count as usize {
             reader.block = Some(0);
             let common = reader.read(cursor, COMMON_HEADER_SIZE, "common part header")?;
@@ -339,7 +346,7 @@ pub fn parse_rmv2_texture_metadata<S: RangeSource>(
                     ]),
                 )?);
             }
-            let available = header.vertex_offset as usize - COMMON_HEADER_SIZE;
+            let available = header.material_end() as usize - COMMON_HEADER_SIZE;
             let bytes = reader.material(cursor, available, header.material_type_id)?;
             let span = material::Span {
                 bytes: &bytes,
@@ -354,7 +361,17 @@ pub fn parse_rmv2_texture_metadata<S: RangeSource>(
                 version,
                 true,
             )?;
-            section_bytes += u64::from(header.section_size);
+            if geometry.extent > length - cursor {
+                return Ok(malformed(
+                    "Mesh section is outside the RMV2 payload",
+                    details([
+                        ("offset", cursor),
+                        ("length", geometry.extent),
+                        ("payloadLength", length),
+                    ]),
+                )?);
+            }
+            section_bytes += geometry.extent;
             // As in `parse_rmv2`: a model this long is refused below, so its parts need not be kept.
             if section_bytes <= length {
                 parts[lod.lod_index].push(MetadataPart {
@@ -365,11 +382,17 @@ pub fn parse_rmv2_texture_metadata<S: RangeSource>(
                     textures: geometry.material.map(|m| m.textures),
                 });
             }
-            vertex_bytes += geometry.vertex_bytes as u64;
-            index_bytes += geometry.index_bytes as u64;
-            cursor = end;
+            totals.add(
+                header.material_type_id,
+                (geometry.vertex_bytes, geometry.index_bytes),
+                (
+                    u64::from(header.vertex_count),
+                    u64::from(header.index_count),
+                ),
+            );
+            cursor += geometry.extent;
         }
-        check_lod_totals(lod, vertex_bytes, index_bytes)?;
+        check_lod_totals(lod, &totals)?;
         ranges.push((first, cursor));
     }
     reader.block = None;

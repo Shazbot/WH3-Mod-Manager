@@ -19,6 +19,8 @@ use crate::pack_access::{open_source_pack, read_payload};
 use crate::policy::{normalize_internal_pack_path, pack_file_path_key};
 use crate::value::Value;
 
+const TREE_BILLBOARD: u16 = 89;
+
 struct TextureEdit {
     /// `None` is the terrain texture path.
     type_id: Option<i32>,
@@ -194,6 +196,15 @@ fn check_part(part: &Part, edit: &Edit) -> Result<()> {
             .unwrap_or("unsupported layout");
         return Err(unsupported(format!(
             "Cannot patch unsupported RMV2 material at {at}: {reason}"
+        )));
+    }
+    // Its indices come before its vertices, which the rebuild of an edited part does not write.
+    let billboard = |type_id: u16| type_id == TREE_BILLBOARD;
+    if billboard(part.material_type_id)
+        || edit.material_type.is_some_and(|(id, _, _)| billboard(id))
+    {
+        return Err(unsupported(format!(
+            "Cannot patch a tree_billboard_material part, or change a part to that type, at {at}"
         )));
     }
     let Some(layout) = material_layout(part.material_type_id) else {
@@ -461,12 +472,14 @@ fn codec(error: Rmv2Error) -> AutomationError {
 
 /// Appends the rebuilt section of a part to `out`.
 fn rebuild_part(out: &mut Vec<u8>, bytes: &[u8], part: &Part, edits: &[&Edit]) -> Result<()> {
+    if edits.is_empty() {
+        let whole = bytes.get(part.common.offset..part.common.offset + part.extent());
+        out.extend_from_slice(whole.ok_or_else(|| validation("RMV2 part is out of range"))?);
+        return Ok(());
+    }
     let mut common = part.common.of(bytes).map_err(codec)?.to_vec();
     let original = part.material.of(bytes).map_err(codec)?;
-    let (type_id, material) = match edits.is_empty() {
-        true => (part.material_type_id, original.to_vec()),
-        false => material(part, original, edits)?,
-    };
+    let (type_id, material) = material(part, original, edits)?;
     let vertices = part.vertices.of(bytes).map_err(codec)?;
     let indices = part.indices.of(bytes).map_err(codec)?;
     let padding = part.padding.of(bytes).map_err(codec)?;
@@ -502,7 +515,7 @@ fn rebuild_model(context: &Context, bytes: &[u8], model: &Model, plans: &Plans) 
         .filter(|lod| lod.mesh_count > 0)
         .map(|lod| {
             let start = lod.first_mesh_offset as usize;
-            let length: usize = lod.parts.iter().map(|p| p.section_size as usize).sum();
+            let length: usize = lod.parts.iter().map(Part::extent).sum();
             (start, start + length, lod)
         })
         .collect();

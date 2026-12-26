@@ -1,6 +1,8 @@
 //! `parseRmv2`: the whole model.
-use super::geometry::{scan_geometry, vertex_layout, UvRange, VertexLayout};
-use super::material::{self, material_name, read_material, AlphaMode, Material, Texture};
+use super::geometry::{part_layout, scan_geometry, UvRange, VertexLayout};
+use super::material::{
+    self, material_name, read_material, AlphaMode, Material, Texture, BILLBOARD_MATERIAL,
+};
 use super::read::{
     details, finite, fixed_string, float_at, malformed, range_bounds, signature, slice, u16_at,
     u32_at, unsupported,
@@ -51,6 +53,8 @@ pub struct Part {
     pub vec4_params: Option<Vec<(i32, [f64; 4])>>,
     pub alpha_mode: Option<AlphaMode>,
     pub uv_ranges: Option<Vec<UvRange>>,
+    /// Vertex/channel pairs whose UV is not finite, which `uv_ranges` leaves out.
+    pub non_finite_uvs: usize,
     pub common: Span,
     pub material: Span,
     pub vertices: Span,
@@ -65,6 +69,12 @@ impl Part {
 
     pub fn material_type_name(&self) -> &'static str {
         material_name(self.material_type_id).unwrap_or("unknown")
+    }
+
+    /// The bytes the part takes in the file. A tree billboard's vertices run past its section.
+    pub fn extent(&self) -> usize {
+        let vertices_end = self.vertices.offset + self.vertices.length - self.common.offset;
+        vertices_end.max(self.section_size as usize)
     }
 }
 
@@ -152,6 +162,24 @@ pub(super) fn common_header(common: &[u8], part_offset: u64) -> Result<CommonHea
     })
 }
 
+impl CommonHeader {
+    /// A tree billboard stores its indices first, and its vertices right after them.
+    fn indices_first(&self) -> bool {
+        self.material_type_id == BILLBOARD_MATERIAL
+            && self.index_offset as usize >= COMMON_HEADER_SIZE
+            && u64::from(self.index_offset) + u64::from(self.index_count) * 2
+                == u64::from(self.vertex_offset)
+    }
+
+    /// Where the material ends, from the start of the part.
+    pub(super) fn material_end(&self) -> u32 {
+        match self.indices_first() {
+            true => self.index_offset,
+            false => self.vertex_offset,
+        }
+    }
+}
+
 pub(super) struct PartGeometry {
     pub material: Option<Material>,
     pub unsupported_reason: Option<String>,
@@ -159,6 +187,8 @@ pub(super) struct PartGeometry {
     pub stride: Option<usize>,
     pub vertex_bytes: usize,
     pub index_bytes: usize,
+    /// The bytes the part takes in the file.
+    pub extent: u64,
 }
 
 /// `readPartMaterialAndValidateGeometry`.
@@ -203,7 +233,7 @@ pub(super) fn material_and_geometry(
     }
     let layout = material
         .as_ref()
-        .and_then(|m| vertex_layout(m.vertex_format_id));
+        .and_then(|m| part_layout(header.material_type_id, m.vertex_format_id));
     if let (Some(material), None) = (&material, layout) {
         unsupported_reason = Some(format!(
             "Unsupported RMV2 vertex format {}",
@@ -212,7 +242,9 @@ pub(super) fn material_and_geometry(
     }
     let stride = layout.map(|layout| layout.stride(version));
     let known_bytes = stride.map(|stride| u64::from(header.vertex_count) * stride as u64);
-    if index_offset < vertex_offset || index_offset > section_size {
+    // Only a billboard with a known stride may keep its vertices after its indices.
+    let billboard_bytes = known_bytes.filter(|_| header.indices_first());
+    if billboard_bytes.is_none() && (index_offset < vertex_offset || index_offset > section_size) {
         return malformed(
             "Index offset is outside the mesh section",
             details([
@@ -223,7 +255,9 @@ pub(super) fn material_and_geometry(
             ]),
         );
     }
-    if known_bytes.is_some_and(|bytes| vertex_offset + bytes != index_offset) {
+    if billboard_bytes.is_none()
+        && known_bytes.is_some_and(|bytes| vertex_offset + bytes != index_offset)
+    {
         return malformed(
             "Vertex and index offsets do not match the registered vertex stride",
             details([
@@ -262,8 +296,11 @@ pub(super) fn material_and_geometry(
         unsupported_reason,
         layout,
         stride,
-        vertex_bytes: (index_offset - vertex_offset) as usize,
+        vertex_bytes: billboard_bytes.unwrap_or_else(|| index_offset - vertex_offset) as usize,
         index_bytes: (index_count * 2) as usize,
+        extent: billboard_bytes.map_or(section_size, |bytes| {
+            section_size.max(vertex_offset + bytes)
+        }),
     })
 }
 
@@ -288,7 +325,7 @@ fn parse_part(
     let span = material::Span {
         bytes,
         offset: material_start,
-        limit: offset + header.vertex_offset as usize,
+        limit: offset + header.material_end() as usize,
     };
     let geometry = material_and_geometry(
         &span,
@@ -298,6 +335,13 @@ fn parse_part(
         version,
         slots_only,
     )?;
+    range_bounds(
+        offset as u64,
+        geometry.extent,
+        bytes.len() as u64,
+        "mesh section",
+    )?;
+    let extent = geometry.extent as usize;
     let vertex_offset = header.vertex_offset as usize;
     let index_offset = header.index_offset as usize;
     let vertices = Span {
@@ -311,15 +355,13 @@ fn parse_part(
     let vertex_count = header.vertex_count as usize;
     let index_count = header.index_count as usize;
     let mut uv_ranges = None;
+    let mut non_finite_uvs = 0;
     if !slots_only {
         if let (Some(layout), Some(stride)) = (geometry.layout, geometry.stride) {
-            uv_ranges = Some(scan_geometry(
-                bytes,
-                vertices.offset,
-                layout,
-                stride,
-                vertex_count,
-            )?);
+            let (ranges, non_finite) =
+                scan_geometry(bytes, vertices.offset, layout, stride, vertex_count)?;
+            uv_ranges = Some(ranges);
+            non_finite_uvs = non_finite;
         }
         for index in 0..index_count {
             let value = usize::from(u16_at(bytes, indices.offset + index * 2, "index buffer")?);
@@ -337,6 +379,9 @@ fn parse_part(
             }
         }
     }
+    // After whichever of the two buffers is stored last, so that it never overlaps either.
+    let data_end = (vertices.offset + vertices.length).max(indices.offset + indices.length);
+    let material_length = header.material_end() as usize - COMMON_HEADER_SIZE;
     let format_name = geometry.layout.map(|layout| layout.name);
     let (name, format_id, textures, params) = match geometry.material {
         Some(m) => (
@@ -380,19 +425,20 @@ fn parse_part(
         vec4_params,
         alpha_mode,
         uv_ranges,
+        non_finite_uvs,
         common: Span {
             offset,
             length: COMMON_HEADER_SIZE,
         },
         material: Span {
             offset: material_start,
-            length: vertex_offset - COMMON_HEADER_SIZE,
+            length: material_length,
         },
         vertices,
         indices,
         padding: Span {
-            offset: offset + index_offset + geometry.index_bytes,
-            length: section_size - index_offset - geometry.index_bytes,
+            offset: data_end,
+            length: offset + extent - data_end,
         },
     })
 }
@@ -516,8 +562,41 @@ pub(super) fn check_lod(lod: &Lod, headers_end: u64) -> Result<bool> {
     Ok(true)
 }
 
-/// Checks the byte totals of a LOD's meshes against its header.
-pub(super) fn check_lod_totals(lod: &Lod, vertex_bytes: u64, index_bytes: u64) -> Result<()> {
+/// The geometry of a LOD's meshes, added up.
+#[derive(Default)]
+pub(super) struct Totals {
+    vertex_bytes: u64,
+    index_bytes: u64,
+    vertex_count: u64,
+    index_count: u64,
+    other_materials: bool,
+}
+
+impl Totals {
+    pub(super) fn add(
+        &mut self,
+        material_type_id: u16,
+        (vertex_bytes, index_bytes): (usize, usize),
+        (vertex_count, index_count): (u64, u64),
+    ) {
+        self.vertex_bytes += vertex_bytes as u64;
+        self.index_bytes += index_bytes as u64;
+        self.vertex_count += vertex_count;
+        self.index_count += index_count;
+        self.other_materials |= material_type_id != BILLBOARD_MATERIAL;
+    }
+}
+
+/// Checks the byte totals of a LOD's meshes against its header. A LOD of tree billboards may hold counts instead.
+pub(super) fn check_lod_totals(lod: &Lod, totals: &Totals) -> Result<()> {
+    let counted = (
+        u64::from(lod.total_vertex_bytes),
+        u64::from(lod.total_index_bytes),
+    );
+    if !totals.other_materials && counted == (totals.vertex_count, totals.index_count) {
+        return Ok(());
+    }
+    let (vertex_bytes, index_bytes) = (totals.vertex_bytes, totals.index_bytes);
     let mismatch = |what: &str, header: u32, actual: u64| {
         malformed(
             format!("LOD {what} byte total does not match its mesh records"),
@@ -588,7 +667,7 @@ pub fn parse_rmv2(bytes: &[u8], options: ParseOptions) -> Result<Model> {
         let first = lod.first_mesh_offset as usize;
         slice(bytes, first, COMMON_HEADER_SIZE, "first mesh header")?;
         let mut cursor = first;
-        let (mut vertex_bytes, mut index_bytes) = (0u64, 0u64);
+        let mut totals = Totals::default();
         for part_index in 0..lod.mesh_count as usize {
             let part = parse_part(
                 bytes,
@@ -598,15 +677,18 @@ pub fn parse_rmv2(bytes: &[u8], options: ParseOptions) -> Result<Model> {
                 version,
                 options.texture_slots_only,
             )?;
-            cursor += part.section_size as usize;
-            section_bytes += u64::from(part.section_size);
-            vertex_bytes += part.vertices.length as u64;
-            index_bytes += part.indices.length as u64;
+            cursor += part.extent();
+            section_bytes += part.extent() as u64;
+            totals.add(
+                part.material_type_id,
+                (part.vertices.length, part.indices.length),
+                (part.vertex_count as u64, part.index_count as u64),
+            );
             if section_bytes <= bytes.len() as u64 {
                 lod.parts.push(part);
             }
         }
-        check_lod_totals(lod, vertex_bytes, index_bytes)?;
+        check_lod_totals(lod, &totals)?;
         ranges.push((first as u64, cursor as u64));
     }
 

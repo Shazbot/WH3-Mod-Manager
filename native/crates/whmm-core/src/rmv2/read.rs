@@ -105,12 +105,13 @@ fn half_to_float(bits: u16) -> f64 {
     }
 }
 
+/// A half float that may be infinite or NaN.
+pub(super) fn raw_half_at(bytes: &[u8], offset: usize, label: &str) -> Result<f64> {
+    u16_at(bytes, offset, label).map(half_to_float)
+}
+
 pub(super) fn half_at(bytes: &[u8], offset: usize, label: &str) -> Result<f64> {
-    finite(
-        half_to_float(u16_at(bytes, offset, label)?),
-        offset as u64,
-        label,
-    )
+    finite(raw_half_at(bytes, offset, label)?, offset as u64, label)
 }
 
 /// A NUL-terminated field of a fixed size, as `Buffer.toString("utf8")` reads it.

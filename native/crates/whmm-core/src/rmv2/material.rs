@@ -74,6 +74,7 @@ const WEIGHTED: &[&str] = &[
     "decal",
     "dirtmap",
     "decal_dirtmap",
+    "tree_billboard_material",
 ];
 
 const TEXTURE_NAMES: &[(i32, &str)] = &[
@@ -92,6 +93,13 @@ const TEXTURE_NAMES: &[(i32, &str)] = &[
     (27, "BaseColour"),
     (29, "MaterialMap"),
 ];
+
+/// `tree_billboard_material`: a weighted material whose part stores indices before vertices.
+pub(super) const BILLBOARD_MATERIAL: u16 = 89;
+/// `weighted_texture_blend`, which terrain packs also store as a short material of [`SHORT_BLEND_SIZE`] bytes.
+pub(super) const BLEND_MATERIAL: u16 = 96;
+/// A 64-byte name and 24 more bytes. Not the weighted layout, and not read.
+pub(super) const SHORT_BLEND_SIZE: usize = 88;
 
 /// The bytes of a weighted material before its record lists.
 pub const WEIGHTED_FIXED_SIZE: usize = 860;
@@ -348,6 +356,15 @@ pub(super) fn weighted_header(span: &Span) -> Result<(u16, String, Counts)> {
 pub(super) fn read_material(span: &Span, type_id: u16, slots_only: bool) -> Result<Material> {
     let layout = material_layout(type_id);
     let (bytes, start) = (span.bytes, span.offset);
+    if type_id == BLEND_MATERIAL && span.limit.saturating_sub(start) == SHORT_BLEND_SIZE {
+        return unsupported(
+            "Unsupported short RMV2 weighted_texture_blend terrain material",
+            details([
+                ("materialTypeId", u64::from(type_id)),
+                ("materialLength", SHORT_BLEND_SIZE as u64),
+            ]),
+        );
+    }
     let terrain = |format: u16, name: String, textures: Vec<Texture>, size: usize| Material {
         vertex_format_id: format,
         name,

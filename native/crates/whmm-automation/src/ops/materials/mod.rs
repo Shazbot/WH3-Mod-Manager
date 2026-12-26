@@ -10,7 +10,7 @@ use super::localization::environment_inputs;
 use super::rigid::texture_value;
 use super::{count, optional_text, page, report, strings, Outcome};
 use crate::context::Context;
-use crate::error::{AutomationError, Result};
+use crate::error::{AutomationError, Code, Result};
 use crate::object;
 use crate::policy::pack_file_path_key;
 use crate::references::graph::{path_extension, Builder, Graph, Options, Root};
@@ -52,7 +52,14 @@ fn resolve_texture(store: &Store, path: &str) -> Result<Value> {
     if path.trim().is_empty() {
         return Ok(object!("status" => "empty", "path" => path));
     }
-    let resolved = resolve_asset(&store.env, path, false)?;
+    let resolved = match resolve_asset(&store.env, path, false) {
+        Ok(resolved) => resolved,
+        // Pack contents are untrusted data: a path that names no packed file is evidence, not a failure.
+        Err(error) if error.code == Code::InvalidArgument => {
+            return Ok(object!("status" => "invalid", "path" => path))
+        }
+        Err(error) => return Err(error),
+    };
     let mut value = object!(
         "status" => match resolved.status {
             Status::Found => "found",

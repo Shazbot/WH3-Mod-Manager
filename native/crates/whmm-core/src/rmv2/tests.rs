@@ -7,7 +7,10 @@ use super::*;
 use crate::json::Json;
 use crate::pack::{read_pack_index_from, PackGame};
 
-use super::testmodel::{model, TestPart};
+use super::testmodel::{
+    billboard, billboard_model, custom_terrain_model, model, non_finite_uv_model, raw_model,
+    short_material_model, TestPart, BILLBOARD_INDICES, BILLBOARD_VERTICES,
+};
 
 const CORPUS: &[u8] =
     include_bytes!("../../../../../test/fixtures/headlessParity/corpus/rigid.pack");
@@ -22,6 +25,13 @@ fn seeds() -> Vec<(String, Vec<u8>)> {
         1 << 24,
     )
     .expect("corpus pack");
+    let built = [
+        ("billboard", billboard_model(0)),
+        ("billboard below", billboard_model(24)),
+        ("non-finite uv", non_finite_uv_model()),
+        ("short blend", short_material_model(96)),
+        ("custom terrain", custom_terrain_model()),
+    ];
     index
         .entries
         .iter()
@@ -30,6 +40,11 @@ fn seeds() -> Vec<(String, Vec<u8>)> {
             let bytes = CORPUS[start..start + entry.file_size as usize].to_vec();
             (entry.name.clone(), bytes)
         })
+        .chain(
+            built
+                .into_iter()
+                .map(|(name, bytes)| (name.to_string(), bytes)),
+        )
         .collect()
 }
 
@@ -330,4 +345,186 @@ fn an_unsupported_alpha_value_is_kept_raw() {
     assert_eq!(alpha.raw_value, Some(12));
     assert!(!alpha.supported);
     assert_eq!(alpha.reason, Some("unsupportedValue"));
+}
+
+fn parsed(bytes: &[u8]) -> Model {
+    parse_rmv2(bytes, ParseOptions::default()).expect("model")
+}
+
+fn metadata(bytes: &[u8]) -> MetadataFile {
+    parse_rmv2_texture_metadata(&mut Slice(bytes), MetadataLimits::default()).expect("metadata")
+}
+
+/// Both parsers refuse the model with this message, up to the case of its first letter.
+fn both_refuse(bytes: &[u8], expected: &str) {
+    assert_eq!(message(bytes).to_lowercase(), expected.to_lowercase());
+    let read = parse_rmv2_texture_metadata(&mut Slice(bytes), MetadataLimits::default());
+    match read {
+        Err(MetadataError::Model(error)) => {
+            assert_eq!(error.message.to_lowercase(), expected.to_lowercase())
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn non_finite_uvs_are_counted_and_left_out_of_the_ranges() {
+    let mut bytes = non_finite_uv_model();
+    let part = parsed(&bytes).lods[0].parts[0].clone();
+    assert_eq!(part.non_finite_uvs, 2);
+    let range = &part.uv_ranges.as_ref().unwrap()[0];
+    assert!(range.min.iter().chain(&range.max).all(|v| v.is_finite()));
+    assert!(metadata(&bytes).validation_complete);
+    // A channel without a finite value on an axis has no range.
+    let vertices = part.vertices.offset;
+    for vertex in 0..3 {
+        let at = vertices + vertex * 32 + 16;
+        bytes[at..at + 2].copy_from_slice(&0xfc00u16.to_le_bytes());
+    }
+    let part = parsed(&bytes).lods[0].parts[0].clone();
+    assert_eq!((part.non_finite_uvs, part.uv_ranges.unwrap().len()), (3, 0));
+    bytes[vertices..vertices + 2].copy_from_slice(&0x7c00u16.to_le_bytes());
+    assert_eq!(
+        message(&bytes),
+        "vertex position contains a non-finite number"
+    );
+}
+
+#[test]
+fn tree_billboards_are_read_by_both_parsers() {
+    for below in [0, 24] {
+        let bytes = billboard_model(below);
+        let model = parsed(&bytes);
+        let part = &model.lods[1].parts[0];
+        assert!(model.validation_complete);
+        assert_eq!(part.vertex_format_id, Some(7));
+        assert_eq!(part.vertices.length, BILLBOARD_VERTICES * 12);
+        assert_eq!(part.indices.length, BILLBOARD_INDICES.len() * 2);
+        assert_eq!(
+            part.indices.offset + part.indices.length,
+            part.vertices.offset
+        );
+        assert_eq!(
+            part.material.offset + part.material.length,
+            part.indices.offset
+        );
+        assert_eq!(part.padding.length, 0);
+        assert_eq!(part.common.offset + part.extent(), bytes.len());
+        assert_eq!(model.trailing.length, 0);
+        let range = &part.uv_ranges.as_ref().unwrap()[0];
+        assert_eq!((range.min, range.max), ([0.5, 0.0], [1.0, 0.0]));
+        assert_eq!(part.textures.as_ref().unwrap().len(), 3);
+        let read = metadata(&bytes);
+        assert!(read.validation_complete);
+        assert_eq!(read.lods[1][0].textures, part.textures);
+        let side = (model.version, part, &bytes[..]);
+        let changes = compare_part_geometry(side, side).unwrap();
+        assert!(changes.layout_comparable);
+        assert_eq!((changes.vertex_changed, changes.index_changed), (0, 0));
+    }
+}
+
+#[test]
+fn broken_tree_billboards_are_refused() {
+    let lod = |part: Vec<u8>| raw_model(&[(vec![part], BILLBOARD_VERTICES, 6)]);
+    let bytes = billboard_model(0);
+    both_refuse(
+        &bytes[..bytes.len() - 1],
+        "mesh section is outside the RMV2 payload",
+    );
+    let at = 140 + 28;
+    let index_offset = u32::from_le_bytes(billboard(0, 7)[16..20].try_into().unwrap()) as usize;
+    let mut outside = lod(billboard(0, 7));
+    outside[at + index_offset] = 4;
+    assert_eq!(
+        message(&outside),
+        "Index buffer references a vertex outside the part"
+    );
+    // Vertices that do not start where the indices end get the ordinary checks.
+    let mut moved = lod(billboard(24, 7));
+    let vertex_offset = index_offset as u32 + 12 + 4;
+    put(&mut moved, at + 8, vertex_offset);
+    both_refuse(&moved, "Index offset is outside the mesh section");
+    // A stride past any file does not overflow.
+    let mut huge = lod(billboard(0, 7));
+    put(&mut huge, at + 12, u32::MAX);
+    both_refuse(&huge, "mesh section is outside the RMV2 payload");
+    // Byte totals are right too, counts only for billboards.
+    let part = billboard(0, 7);
+    assert!(parse_rmv2(
+        &raw_model(&[(vec![part.clone()], 48, 12)]),
+        ParseOptions::default()
+    )
+    .is_ok());
+    both_refuse(
+        &raw_model(&[(vec![part], BILLBOARD_VERTICES, 12)]),
+        "LOD vertex byte total does not match its mesh records",
+    );
+    both_refuse(
+        &raw_model(&[(vec![TestPart::new().build()], 3, 3)]),
+        "LOD vertex byte total does not match its mesh records",
+    );
+}
+
+#[test]
+fn format_7_belongs_to_tree_billboards_only() {
+    let mut bytes = model(&[vec![TestPart::new()]], &[0], 0, &[], None);
+    bytes[PART + 80..PART + 82].copy_from_slice(&7u16.to_le_bytes());
+    let part = parsed(&bytes).lods[0].parts[0].clone();
+    assert_eq!(
+        part.unsupported_reason.as_deref(),
+        Some("Unsupported RMV2 vertex format 7")
+    );
+}
+
+#[test]
+fn only_the_88_byte_blend_material_is_unsupported() {
+    let bytes = short_material_model(96);
+    let model = parsed(&bytes);
+    let reason = "Unsupported short RMV2 weighted_texture_blend terrain material";
+    assert_eq!(
+        model.lods[0].parts[0].unsupported_reason.as_deref(),
+        Some(reason)
+    );
+    let read = metadata(&bytes);
+    assert_eq!(read.lods[0][0].unsupported_reason.as_deref(), Some(reason));
+    both_refuse(
+        &short_material_model(65),
+        "weighted material header exceeds the material span",
+    );
+    let mut full = one_part(TestPart::new());
+    full[PART..PART + 2].copy_from_slice(&96u16.to_le_bytes());
+    assert!(parsed(&full).validation_complete);
+    assert!(metadata(&full).validation_complete);
+}
+
+#[test]
+fn custom_terrain_has_packed_normals_and_its_uv_at_28() {
+    let bytes = custom_terrain_model();
+    let model = parsed(&bytes);
+    let part = &model.lods[0].parts[0];
+    assert!(model.validation_complete);
+    let range = &part.uv_ranges.as_ref().unwrap()[0];
+    assert_eq!((range.min, range.max), ([0.5, -0.5], [2.0, -0.5]));
+    let mut edited = bytes.clone();
+    edited[part.vertices.offset + 28] = 1;
+    let after = parsed(&edited);
+    let changes = compare_part_geometry(
+        (model.version, part, &bytes),
+        (after.version, &after.lods[0].parts[0], &edited),
+    )
+    .unwrap();
+    assert_eq!(
+        (
+            changes.vertex_changed,
+            changes.position_changed,
+            changes.uv_changed
+        ),
+        (1, 0, 1)
+    );
+    edited[part.vertices.offset..part.vertices.offset + 4].copy_from_slice(&f32::NAN.to_le_bytes());
+    assert_eq!(
+        message(&edited),
+        "vertex position contains a non-finite number"
+    );
 }
