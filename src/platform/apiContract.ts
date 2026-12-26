@@ -7,29 +7,62 @@ import type { DBFieldName, DBFileName, DBVersion, PackCollisions, PackedFile } f
 import type { GameFolderPaths, GameFolderPathsRequest } from "../gameFolderPaths";
 import type { SupportedGames } from "../supportedGames";
 import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "../utility/gameLogTypes";
-import type { UnitViewerAssetsPrewarmResponse, UnitViewerCatalogResponse, UnitViewerDetailsResponse } from "../unitViewer/types";
+import type {
+  UnitViewerAssetsPrewarmResponse,
+  UnitViewerCatalogResponse,
+  UnitViewerDetailsResponse,
+} from "../unitViewer/types";
 import type { VariantMeshCatalogResponse } from "../visuals/variantMesh";
 import type { AppControlRequest, AppControlResponse } from "../appControl/protocol";
-import type { BuildingsCaiRowsResponse, BuildingsCatalogResponse, BuildingsRegionQuery, BuildingsRegionViewResponse } from "../buildingsData/types";
+import type {
+  BuildingsCaiRowsResponse,
+  BuildingsCatalogResponse,
+  BuildingsRegionQuery,
+  BuildingsRegionViewResponse,
+} from "../buildingsData/types";
 import type { BuildingsEditState } from "../buildingsData/edits";
 import type { AncillariesCatalogResponse, AncillariesDetailResponse } from "../ancillariesData/types";
 import type { AncillariesEditState } from "../ancillariesData/edits";
-import type { GlobalSearchProgress, GlobalSearchRequest, GlobalSearchResponse, GlobalSearchResultBatch } from "../globalSearch/types";
+import type {
+  GlobalSearchProgress,
+  GlobalSearchRequest,
+  GlobalSearchResponse,
+  GlobalSearchResultBatch,
+} from "../globalSearch/types";
 import type { EsfMapResponse } from "../esfMap/types";
 import type { PackRowsForSave } from "../utility/packRowsForSave";
 import type { PackFileRenameEntry } from "../utility/packFileRenamePlan";
-import type { CompressionAnalysisProgress, CompressionAnalysisRequest, CompressionAnalysisStartResponse, CompressPackRequest, CompressPackResponse } from "../compressionAnalysis";
+import type {
+  CompressionAnalysisProgress,
+  CompressionAnalysisRequest,
+  CompressionAnalysisStartResponse,
+  CompressPackRequest,
+  CompressPackResponse,
+} from "../compressionAnalysis";
 import type { Wh3AssetHostDecisionAction, Wh3AssetHostDecisionRequest } from "../wh3AssetHostDecision";
 
 /** The first argument of an event callback; the renderer does not read it. */
 export type RendererEvent = unknown;
 
 export interface WhmmApi {
-  startGame: (mods: Mod[], areModsInOrder: boolean, startGameOptions: StartGameOptions, name?: string) => string | undefined;
+  startGame: (
+    mods: Mod[],
+    areModsInOrder: boolean,
+    startGameOptions: StartGameOptions,
+    name?: string,
+  ) => string | undefined;
   exportModsToClipboard: (mods: Mod[], availableMods: Mod[]) => void;
   exportModNamesToClipboard: (mods: Mod[]) => void;
   createSteamCollection: (mods: Mod[]) => void;
-  importSteamCollection: (steamCollectionURL: string, isImmediateImport: boolean, doDisableOtherMods: boolean, isLoadOrdered: boolean, doCreatePreset: boolean, presetName: string, isPresetLoadOrdered: boolean) => void;
+  importSteamCollection: (
+    steamCollectionURL: string,
+    isImmediateImport: boolean,
+    doDisableOtherMods: boolean,
+    isLoadOrdered: boolean,
+    doCreatePreset: boolean,
+    presetName: string,
+    isPresetLoadOrdered: boolean,
+  ) => void;
   subscribeToMods: (ids: string[]) => void;
   openFolderInExplorer: (path: string) => void;
   openDirectoryInExplorer: (path: string) => void;
@@ -40,7 +73,10 @@ export interface WhmmApi {
   requestSaves: () => void;
   putPathInClipboard: (path: string) => void;
   copyModToData: (path: string) => void;
-  compareModsByteForByte: (modPath: string, workshopModPath: string) => Promise<{
+  compareModsByteForByte: (
+    modPath: string,
+    workshopModPath: string,
+  ) => Promise<{
     success: boolean;
     identical?: boolean;
     error?: string;
@@ -59,7 +95,9 @@ export interface WhmmApi {
   handleLog: (callback: (event: RendererEvent, msg: string) => void) => void;
   workshopUpdateCheck: (callback: (event: RendererEvent, message: WorkshopUpdateCheckMessage) => void) => void;
   subscribedToMods: (callback: (event: RendererEvent, ids: string[]) => void) => void;
-  importSteamCollectionResponse: (callback: (event: RendererEvent, importSteamCollection: ImportSteamCollection) => void) => void;
+  importSteamCollectionResponse: (
+    callback: (event: RendererEvent, importSteamCollection: ImportSteamCollection) => void,
+  ) => void;
   setIsDev: (callback: (event: RendererEvent, isDev: boolean) => void) => void;
   setIsAdmin: (callback: (event: RendererEvent, isAdmin: boolean) => void) => void;
   setCanCreateSymbolicLinks: (callback: (event: RendererEvent, canCreate: boolean) => void) => void;
@@ -83,10 +121,15 @@ export interface WhmmApi {
   openModInViewer: (callback: (event: RendererEvent, modPath: string) => void) => void;
   viewerPackChangedOnDisk: (callback: (event: RendererEvent, packPath: string) => void) => void;
   /** Only the Tauri shim sends this: reading a pack for the viewer failed (or, without `error`, is being read). */
-  viewerPackLoadFailed: (callback: (event: RendererEvent, failure: {
-    packPath: string;
-    error?: string;
-  }) => void) => void;
+  viewerPackLoadFailed: (
+    callback: (
+      event: RendererEvent,
+      failure: {
+        packPath: string;
+        error?: string;
+      },
+    ) => void,
+  ) => void;
   onSkillsViewOptions: (callback: (event: RendererEvent, skillsViewOptions: SkillsViewOptions) => void) => void;
   readAppConfig: () => void;
   copyToData: (modPathsToCopy?: string[]) => void;
@@ -107,7 +150,10 @@ export interface WhmmApi {
   }>;
   getPackData: (packPath: string, table?: DBTable) => void;
   getPackDataWithLocs: (packPath: string, table?: DBTable) => void;
-  getVanillaPackFileTree: (packPath: string, prefix: string) => Promise<{
+  getVanillaPackFileTree: (
+    packPath: string,
+    prefix: string,
+  ) => Promise<{
     success: boolean;
     children?: {
       path: string;
@@ -115,7 +161,10 @@ export interface WhmmApi {
     }[];
     error?: string;
   }>;
-  searchVanillaPackFiles: (packPath: string, query: string) => Promise<{
+  searchVanillaPackFiles: (
+    packPath: string,
+    query: string,
+  ) => Promise<{
     success: boolean;
     filePaths?: string[];
     folderPaths?: string[];
@@ -123,7 +172,11 @@ export interface WhmmApi {
     error?: string;
   }>;
   saveConfig: (payload: ConfigSavePayload) => void;
-  readMods: ((mods: Mod[], skipCollisionCheck?: boolean | undefined, canUseCustomizableCache?: boolean | undefined) => void) & {
+  readMods: ((
+    mods: Mod[],
+    skipCollisionCheck?: boolean | undefined,
+    canUseCustomizableCache?: boolean | undefined,
+  ) => void) & {
     cancel: () => void;
     flush: () => void;
   };
@@ -142,45 +195,68 @@ export interface WhmmApi {
     lastRun?: string;
     error?: string;
   }>;
-  updateWorkshopOptimizerBackground: (enabledMods: Pick<Mod, "name" | "path" | "modDirectory" | "isEnabled" | "isInModding" | "isInData" | "loadOrder" | "humanName" | "sourceKind" | "sourceId" | "workshopId" | "reqModIdToName" | "dependencyPacks">[], settings: {
-    optimize: boolean;
-    workshopModStagingMode: string;
-    optimizerOptions: WorkshopOptimizerOptions;
-    compressRigidModels: boolean;
-  }) => void;
+  updateWorkshopOptimizerBackground: (
+    enabledMods: Pick<
+      Mod,
+      | "name"
+      | "path"
+      | "modDirectory"
+      | "isEnabled"
+      | "isInModding"
+      | "isInData"
+      | "loadOrder"
+      | "humanName"
+      | "sourceKind"
+      | "sourceId"
+      | "workshopId"
+      | "reqModIdToName"
+      | "dependencyPacks"
+    >[],
+    settings: {
+      optimize: boolean;
+      workshopModStagingMode: string;
+      optimizerOptions: WorkshopOptimizerOptions;
+      compressRigidModels: boolean;
+    },
+  ) => void;
   getWorkshopOptimizerBackgroundStatus: () => Promise<WorkshopOptimizerBackgroundStatus | undefined>;
   cancelWorkshopOptimizerBackground: () => void;
   runWorkshopOptimizerBackgroundNow: () => void;
-  onWorkshopOptimizerBackgroundStatus: (callback: (event: RendererEvent, status: WorkshopOptimizerBackgroundStatus) => void) => () => void;
+  onWorkshopOptimizerBackgroundStatus: (
+    callback: (event: RendererEvent, status: WorkshopOptimizerBackgroundStatus) => void,
+  ) => () => void;
   onWorkshopOptimizerLastRun: (callback: (event: RendererEvent, text: string) => void) => () => void;
   /** `stopBackground`: stop background optimization first (used when leaving copy mode). */
-  clearWorkshopOptimizerCache: (options?: {
-    stopBackground?: boolean;
-  }) => Promise<{
+  clearWorkshopOptimizerCache: (options?: { stopBackground?: boolean }) => Promise<{
     success: boolean;
     code?: "STAGING_ACTIVE" | "CLEAR_FAILED";
     error?: string;
   }>;
   getWorkshopOptimizerRunReport: () => Promise<WorkshopOptimizerRunReport | undefined>;
-  onWorkshopOptimizerRunReport: (callback: (event: RendererEvent, report: WorkshopOptimizerRunReport) => void) => () => void;
+  onWorkshopOptimizerRunReport: (
+    callback: (event: RendererEvent, report: WorkshopOptimizerRunReport) => void,
+  ) => () => void;
   openWorkshopOptimizerReport: (modName: string) => Promise<{
     success: boolean;
     error?: string;
   }>;
-  startVisualAssetCheck: (mod: {
-    name: string;
-    path: string;
-    workshopId?: string;
-    reqModIdToName?: [string, string][];
-    dependencyPacks?: string[];
-  }, enabledMods: {
-    name: string;
-    path: string;
-    loadOrder?: number;
-    workshopId?: string;
-    reqModIdToName?: [string, string][];
-    dependencyPacks?: string[];
-  }[]) => Promise<{
+  startVisualAssetCheck: (
+    mod: {
+      name: string;
+      path: string;
+      workshopId?: string;
+      reqModIdToName?: [string, string][];
+      dependencyPacks?: string[];
+    },
+    enabledMods: {
+      name: string;
+      path: string;
+      loadOrder?: number;
+      workshopId?: string;
+      reqModIdToName?: [string, string][];
+      dependencyPacks?: string[];
+    }[],
+  ) => Promise<{
     success: boolean;
     code?: "BUSY" | "NOT_A_PACK" | "NO_GAME" | "HOST_MISSING";
   }>;
@@ -198,16 +274,8 @@ export interface WhmmApi {
   gameLogStopWatching: () => Promise<{
     success: boolean;
   }>;
-  gameLogSearch: (request: {
-    query: string;
-    isRegex: boolean;
-    caseSensitive: boolean;
-  }) => Promise<GameLogSearchResult>;
-  onGameLogAppend: (callback: (payload: {
-    path: string;
-    lines: string[];
-    isReset: boolean;
-  }) => void) => () => void;
+  gameLogSearch: (request: { query: string; isRegex: boolean; caseSensitive: boolean }) => Promise<GameLogSearchResult>;
+  onGameLogAppend: (callback: (payload: { path: string; lines: string[]; isReset: boolean }) => void) => () => void;
   onGameLogErrorCounts: (callback: (counts: Record<string, number>) => void) => () => void;
   onGameLogListChanged: (callback: () => void) => () => void;
   openVisualAssetCheckReport: () => Promise<{
@@ -224,8 +292,12 @@ export interface WhmmApi {
     savedPath?: string;
     error?: string;
   }>;
-  onWorkshopModStagingProgress: (callback: (event: RendererEvent, progress: WorkshopModStagingProgressEvent) => void) => () => void;
-  onCompressionAnalysisProgress: (callback: (event: RendererEvent, progress: CompressionAnalysisProgress) => void) => () => void;
+  onWorkshopModStagingProgress: (
+    callback: (event: RendererEvent, progress: WorkshopModStagingProgressEvent) => void,
+  ) => () => void;
+  onCompressionAnalysisProgress: (
+    callback: (event: RendererEvent, progress: CompressionAnalysisProgress) => void,
+  ) => () => void;
   fromAppConfig: (callback: (event: RendererEvent, config: ConfigForRenderer) => void) => void;
   failedReadingConfig: (callback: (event: RendererEvent) => void) => void;
   importModsFromUsedMods: (callback: (event: RendererEvent, modNames: string[]) => void) => void;
@@ -239,14 +311,24 @@ export interface WhmmApi {
   removeMod: (callback: (event: RendererEvent, modPath: string) => void) => void;
   setModData: (callback: (event: RendererEvent, modDatas: ModData[]) => void) => void;
   setPackHeaderData: (callback: (event: RendererEvent, packHeaderData: PackHeaderData[]) => void) => void;
-  setModLoadOrderRules: (callback: (event: RendererEvent, modLoadOrderRules: Record<string, LoadOrderRule[]>) => void) => void;
+  setModLoadOrderRules: (
+    callback: (event: RendererEvent, modLoadOrderRules: Record<string, LoadOrderRule[]>) => void,
+  ) => void;
   setPacksData: (callback: (event: RendererEvent, packsData: PackViewData[]) => void) => void;
   applySavedPackData: (callback: (event: RendererEvent, payload: ApplySavedPackDataPayload) => void) => void;
-  setUnsavedPacksData: (callback: (event: RendererEvent, packPath: string, unsavedFileData: PackedFile[]) => void) => void;
-  setDeletedPackFilePaths: (callback: (event: RendererEvent, packPath: string, deletedFilePaths: string[]) => void) => void;
+  setUnsavedPacksData: (
+    callback: (event: RendererEvent, packPath: string, unsavedFileData: PackedFile[]) => void,
+  ) => void;
+  setDeletedPackFilePaths: (
+    callback: (event: RendererEvent, packPath: string, deletedFilePaths: string[]) => void,
+  ) => void;
   setSkillsData: (callback: (event: RendererEvent, skillsData: SkillsData) => void) => void;
-  setPackCollisionsCheckProgress: (callback: (event: RendererEvent, progressData: PackCollisionsCheckProgressData) => void) => void;
-  onVanillaDbCacheBuildProgress: (callback: (event: RendererEvent, progress: VanillaDbCacheBuildProgress) => void) => () => void;
+  setPackCollisionsCheckProgress: (
+    callback: (event: RendererEvent, progressData: PackCollisionsCheckProgressData) => void,
+  ) => void;
+  onVanillaDbCacheBuildProgress: (
+    callback: (event: RendererEvent, progress: VanillaDbCacheBuildProgress) => void,
+  ) => () => void;
   setPacksDataRead: (callback: (event: RendererEvent, packPaths: string[]) => void) => void;
   setPackCollisions: (callback: (event: RendererEvent, packCollisions: PackCollisions) => void) => void;
   addToast: (callback: (event: RendererEvent, toast: Toast) => void) => void;
@@ -266,7 +348,9 @@ export interface WhmmApi {
   savesPopulated: (callback: (event: RendererEvent, saves: GameSave[]) => void) => void;
   setContentFolder: (callback: (event: RendererEvent, path: string) => void) => void;
   setWarhammer3Folder: (callback: (event: RendererEvent, path: string) => void) => void;
-  setOverwrittenDataPackedFiles: (callback: (event: RendererEvent, overwrittenDataPackedFiles: Record<string, string[]>) => void) => void;
+  setOverwrittenDataPackedFiles: (
+    callback: (event: RendererEvent, overwrittenDataPackedFiles: Record<string, string[]>) => void,
+  ) => void;
   setOutdatedPackFiles: (callback: (event: RendererEvent, outdatedPackFiles: Record<string, string[]>) => void) => void;
   setDataModLastChangedLocal: (callback: (event: RendererEvent, dataModLastChangedLocal: number) => void) => void;
   setCurrentlyReadingMod: (callback: (event: RendererEvent, modName: string) => void) => void;
@@ -307,10 +391,25 @@ export interface WhmmApi {
   }>;
   getBuildingsCatalog: (enabledMods: Mod[], pendingEdits?: BuildingsEditState) => Promise<BuildingsCatalogResponse>;
   onBuildingsDataRebuild: (callback: (event: RendererEvent, isRebuilding: boolean) => void) => () => void;
-  getBuildingsRegionView: (enabledMods: Mod[], query: BuildingsRegionQuery, pendingEdits?: BuildingsEditState) => Promise<BuildingsRegionViewResponse>;
-  getBuildingsCaiRows: (enabledMods: Mod[], chainKey: string, pendingEdits?: BuildingsEditState) => Promise<BuildingsCaiRowsResponse>;
-  getAncillariesCatalog: (enabledMods: Mod[], pendingEdits?: AncillariesEditState) => Promise<AncillariesCatalogResponse>;
-  getAncillariesDetail: (enabledMods: Mod[], key: string, pendingEdits?: AncillariesEditState) => Promise<AncillariesDetailResponse>;
+  getBuildingsRegionView: (
+    enabledMods: Mod[],
+    query: BuildingsRegionQuery,
+    pendingEdits?: BuildingsEditState,
+  ) => Promise<BuildingsRegionViewResponse>;
+  getBuildingsCaiRows: (
+    enabledMods: Mod[],
+    chainKey: string,
+    pendingEdits?: BuildingsEditState,
+  ) => Promise<BuildingsCaiRowsResponse>;
+  getAncillariesCatalog: (
+    enabledMods: Mod[],
+    pendingEdits?: AncillariesEditState,
+  ) => Promise<AncillariesCatalogResponse>;
+  getAncillariesDetail: (
+    enabledMods: Mod[],
+    key: string,
+    pendingEdits?: AncillariesEditState,
+  ) => Promise<AncillariesDetailResponse>;
   getEsfMap: (enabledMods: Mod[], campaignName?: string) => Promise<EsfMapResponse>;
   searchInsidePacks: (searchTerm: string, mods: Mod[]) => void;
   setPackSearchResults: (callback: (event: RendererEvent, packNames: string[]) => void) => void;
@@ -319,14 +418,40 @@ export interface WhmmApi {
   onGlobalSearchProgress: (callback: (event: RendererEvent, progress: GlobalSearchProgress) => void) => () => void;
   onGlobalSearchResults: (callback: (event: RendererEvent, batch: GlobalSearchResultBatch) => void) => () => void;
   terminateGame: () => void;
-  setDBNameToDBVersions: (callback: (event: RendererEvent, DBNameToDBVersions: Record<string, DBVersion[]>, DBFieldsThatReference: Record<DBFileName, Record<DBFieldName, string[]>>, referencedColums: Record<string, string[]>) => void) => void;
-  executeDBDuplication: (packPath: string, nodesNamesToDuplicate: string[], nodeNameToRef: Record<string, IViewerTreeNodeWithData>, nodeNameToRenameValue: Record<string, string>, defaultNodeNameToRenameValue: Record<string, string>, treeData: IViewerTreeNodeWithData, DBCloneSaveOptions: DBCloneSaveOptions) => Promise<DBCloneExecutionResult>;
+  setDBNameToDBVersions: (
+    callback: (
+      event: RendererEvent,
+      DBNameToDBVersions: Record<string, DBVersion[]>,
+      DBFieldsThatReference: Record<DBFileName, Record<DBFieldName, string[]>>,
+      referencedColums: Record<string, string[]>,
+    ) => void,
+  ) => void;
+  executeDBDuplication: (
+    packPath: string,
+    nodesNamesToDuplicate: string[],
+    nodeNameToRef: Record<string, IViewerTreeNodeWithData>,
+    nodeNameToRenameValue: Record<string, string>,
+    defaultNodeNameToRenameValue: Record<string, string>,
+    treeData: IViewerTreeNodeWithData,
+    DBCloneSaveOptions: DBCloneSaveOptions,
+  ) => Promise<DBCloneExecutionResult>;
   cancelDBDuplication: () => void;
-  buildDBIndirectReferences: (packPath: string, selectedNode: IViewerTreeNodeWithData, existingRefs: DBCell[]) => Promise<IViewerTreeNodeWithData[]>;
-  buildDBReferenceTree: (packPath: string, currentDBTableSelection: DBTableSelection, deepCloneTarget: {
-    row: number;
-    col: number;
-  }, existingRefs: DBCell[], selectedNodesByName: IViewerTreeNodeWithData[], existingTree?: IViewerTreeNodeWithData) => Promise<IViewerTreeNodeWithData | undefined>;
+  buildDBIndirectReferences: (
+    packPath: string,
+    selectedNode: IViewerTreeNodeWithData,
+    existingRefs: DBCell[],
+  ) => Promise<IViewerTreeNodeWithData[]>;
+  buildDBReferenceTree: (
+    packPath: string,
+    currentDBTableSelection: DBTableSelection,
+    deepCloneTarget: {
+      row: number;
+      col: number;
+    },
+    existingRefs: DBCell[],
+    selectedNodesByName: IViewerTreeNodeWithData[],
+    existingTree?: IViewerTreeNodeWithData,
+  ) => Promise<IViewerTreeNodeWithData | undefined>;
   getDBNameToDBVersions: () => Promise<Record<string, DBVersion[]>>;
   getDefaultTableVersions: () => Promise<Record<string, number>>;
   getListOfPacksInSave: (saveName: string) => Promise<string[]>;
@@ -344,7 +469,13 @@ export interface WhmmApi {
     }>;
     error?: string;
   }>;
-  copyPackedFileToPack: (sourcePackPath: string, filePath: string, targetPackPath: string, overwriteExisting?: boolean, destinationFilePath?: string) => Promise<{
+  copyPackedFileToPack: (
+    sourcePackPath: string,
+    filePath: string,
+    targetPackPath: string,
+    overwriteExisting?: boolean,
+    destinationFilePath?: string,
+  ) => Promise<{
     success: boolean;
     targetPackPath?: string;
     filePath?: string;
@@ -354,13 +485,26 @@ export interface WhmmApi {
     error?: string;
   }>;
   getPackRowsForSave: (packPath: string, tableNames: string[], includeLocs: boolean) => Promise<PackRowsForSave>;
-  renamePackedFiles: (packPath: string, searchRegex: string, replaceText: string, useRegex: boolean, isDev?: boolean, pathFilter?: string) => Promise<void>;
-  deletePackedFiles: (packPath: string, filePaths: string[]) => Promise<{
+  renamePackedFiles: (
+    packPath: string,
+    searchRegex: string,
+    replaceText: string,
+    useRegex: boolean,
+    isDev?: boolean,
+    pathFilter?: string,
+  ) => Promise<void>;
+  deletePackedFiles: (
+    packPath: string,
+    filePaths: string[],
+  ) => Promise<{
     success: boolean;
     removedPaths?: string[];
     error?: string;
   }>;
-  renamePackedFilesInPack: (packPath: string, entries: PackFileRenameEntry[]) => Promise<{
+  renamePackedFilesInPack: (
+    packPath: string,
+    entries: PackFileRenameEntry[],
+  ) => Promise<{
     success: boolean;
     removedPaths?: string[];
     error?: string;
@@ -392,28 +536,44 @@ export interface WhmmApi {
     };
   }) => Promise<{
     success: boolean;
-    executionResults: Array<[string, {
-      success: boolean;
-      data?: any;
-      error?: string;
-      warnings?: string[];
-    }]>;
+    executionResults: Array<
+      [
+        string,
+        {
+          success: boolean;
+          data?: any;
+          error?: string;
+          warnings?: string[];
+        },
+      ]
+    >;
     totalExecuted: number;
     successCount: number;
     failureCount: number;
     skippedNodeIds?: string[];
     error?: string;
   }>;
-  saveNodeFlow: (flowName: string, flowData: string, packPath: string) => Promise<{
+  saveNodeFlow: (
+    flowName: string,
+    flowData: string,
+    packPath: string,
+  ) => Promise<{
     success: boolean;
     filePath?: string;
     error?: string;
   }>;
-  saveDBTableEdits: (packPath: string, packedFile: PackedFile) => Promise<{
+  saveDBTableEdits: (
+    packPath: string,
+    packedFile: PackedFile,
+  ) => Promise<{
     success: boolean;
     error?: string;
   }>;
-  saveTextPackedFileEdits: (packPath: string, filePath: string, text: string) => Promise<{
+  saveTextPackedFileEdits: (
+    packPath: string,
+    filePath: string,
+    text: string,
+  ) => Promise<{
     success: boolean;
     error?: string;
   }>;
@@ -424,7 +584,12 @@ export interface WhmmApi {
     warning?: string;
     error?: string;
   }>;
-  savePackAsWithUnsavedFiles: (packPath: string, newPackName: string, newPackDirectory: string, overwriteExisting?: boolean) => Promise<{
+  savePackAsWithUnsavedFiles: (
+    packPath: string,
+    newPackName: string,
+    newPackDirectory: string,
+    overwriteExisting?: boolean,
+  ) => Promise<{
     success: boolean;
     savedPath?: string;
     /** A pack is already at savedPath and overwriteExisting was not set. Nothing was written. */
@@ -460,7 +625,11 @@ export interface WhmmApi {
   }>;
   getUnitViewerCatalog: (enabledMods: Mod[]) => Promise<UnitViewerCatalogResponse>;
   getUnitViewerDetails: (sessionId: string, unitKey: string) => Promise<UnitViewerDetailsResponse>;
-  getUnitViewerAnimationBinClips: (sessionId: string, tableName: string, profile?: "ground" | "rider" | "flying" | "riderFlying") => Promise<{
+  getUnitViewerAnimationBinClips: (
+    sessionId: string,
+    tableName: string,
+    profile?: "ground" | "rider" | "flying" | "riderFlying",
+  ) => Promise<{
     success: boolean;
     clips?: string[];
     standingClip?: string;
@@ -468,7 +637,10 @@ export interface WhmmApi {
     fragmentPath?: string;
     error?: string;
   }>;
-  getUnitViewerSkeletonAnim: (sessionId: string, assetPath: string) => Promise<{
+  getUnitViewerSkeletonAnim: (
+    sessionId: string,
+    assetPath: string,
+  ) => Promise<{
     success: boolean;
     resolvedPath?: string;
     bones?: Array<{
@@ -481,11 +653,21 @@ export interface WhmmApi {
   }>;
   getUnitViewerVariantMeshCatalog: (sessionId: string, assetPath: string) => Promise<VariantMeshCatalogResponse>;
   getVisualsVariantMeshCatalog: (sessionId: string, assetPath: string) => Promise<VariantMeshCatalogResponse>;
-  onWh3AssetHostDecisionRequest: (callback: (event: RendererEvent, request: Wh3AssetHostDecisionRequest) => void) => () => void;
-  onWh3AssetHostDecisionCancelled: (callback: (event: RendererEvent, value: {
-    requestId: string;
-  }) => void) => () => void;
-  respondWh3AssetHostDecision: (requestId: string, action: Wh3AssetHostDecisionAction) => Promise<{
+  onWh3AssetHostDecisionRequest: (
+    callback: (event: RendererEvent, request: Wh3AssetHostDecisionRequest) => void,
+  ) => () => void;
+  onWh3AssetHostDecisionCancelled: (
+    callback: (
+      event: RendererEvent,
+      value: {
+        requestId: string;
+      },
+    ) => void,
+  ) => () => void;
+  respondWh3AssetHostDecision: (
+    requestId: string,
+    action: Wh3AssetHostDecisionAction,
+  ) => Promise<{
     success: boolean;
     error?: string;
   }>;
@@ -497,17 +679,44 @@ export interface WhmmApi {
     success: boolean;
   }>;
   onWh3AssetHostReset: (callback: () => void) => () => void;
-  exportVisualsModel: (assetPath: string, mods: unknown[], animationPaths: unknown[], variantSelections: unknown[], ddsTextures: boolean) => Promise<any>;
-  exportVisualsModelAnimations: (assetPath: string, mods: unknown[], animationSelections: unknown[], variantSelections: unknown[]) => Promise<any>;
-  exportVisualsModelBatch: (assetPath: string, mods: unknown[], animationPaths: unknown[], items: unknown[], ddsTextures: boolean) => Promise<any>;
+  exportVisualsModel: (
+    assetPath: string,
+    mods: unknown[],
+    animationPaths: unknown[],
+    variantSelections: unknown[],
+    ddsTextures: boolean,
+  ) => Promise<any>;
+  exportVisualsModelAnimations: (
+    assetPath: string,
+    mods: unknown[],
+    animationSelections: unknown[],
+    variantSelections: unknown[],
+  ) => Promise<any>;
+  exportVisualsModelBatch: (
+    assetPath: string,
+    mods: unknown[],
+    animationPaths: unknown[],
+    items: unknown[],
+    ddsTextures: boolean,
+  ) => Promise<any>;
   getVisualsModelAnimationCatalog: (assetPath: string, mods: unknown[]) => Promise<any>;
   reportVisualsModelPreviewTiming: (report: unknown) => Promise<any>;
   releaseVisualsModelPreview: (previewId: string) => Promise<any>;
   getUnitPainterFactionMaskBindings: (sessionId: string, assetPath: string) => Promise<any>;
-  exportUnitPainterTextures: (assetPath: string, mods: unknown[], variantSelections: unknown[], textures: unknown[], projectState: unknown, targetPackPath?: string) => Promise<any>;
+  exportUnitPainterTextures: (
+    assetPath: string,
+    mods: unknown[],
+    variantSelections: unknown[],
+    textures: unknown[],
+    projectState: unknown,
+    targetPackPath?: string,
+  ) => Promise<any>;
   openUnitPainterProject: (packPath?: string) => Promise<any>;
   prewarmUnitViewerAssets: (sessionId: string, assetPaths: string[]) => Promise<UnitViewerAssetsPrewarmResponse>;
-  readVariantMeshDefinition: (sessionId: string, fileName: string) => Promise<{
+  readVariantMeshDefinition: (
+    sessionId: string,
+    fileName: string,
+  ) => Promise<{
     success: boolean;
     text?: string;
     resolved?: {
@@ -516,7 +725,12 @@ export interface WhmmApi {
     };
     error?: string;
   }>;
-  searchVisualsFiles: (sessionId: string, query: string, offset?: number, limit?: number) => Promise<{
+  searchVisualsFiles: (
+    sessionId: string,
+    query: string,
+    offset?: number,
+    limit?: number,
+  ) => Promise<{
     success: boolean;
     total?: number;
     results?: {
@@ -525,7 +739,12 @@ export interface WhmmApi {
     }[];
     error?: string;
   }>;
-  openInAssetEditor: (sessionId: string, packInternalPath: string, mode: "new" | "existing", preferredPackPath?: string) => Promise<{
+  openInAssetEditor: (
+    sessionId: string,
+    packInternalPath: string,
+    mode: "new" | "existing",
+    preferredPackPath?: string,
+  ) => Promise<{
     success: boolean;
     resolved?: {
       packPath: string;
@@ -538,7 +757,10 @@ export interface WhmmApi {
     };
     error?: string;
   }>;
-  readFileFromPack: (packPath: string, fileName: string) => Promise<{
+  readFileFromPack: (
+    packPath: string,
+    fileName: string,
+  ) => Promise<{
     success: boolean;
     text?: string;
     base64?: string;
@@ -671,17 +893,25 @@ export interface WhmmApi {
   }>;
   selectFlowPackFile: () => Promise<string | undefined>;
   selectFlowPackSavePath: (suggestedName?: string) => Promise<string | undefined>;
-  saveFlowToPack: (packPath: string, flowName: string, flowData: string, overwriteExisting?: boolean) => Promise<{
+  saveFlowToPack: (
+    packPath: string,
+    flowName: string,
+    flowData: string,
+    overwriteExisting?: boolean,
+  ) => Promise<{
     success: boolean;
     alreadyExists?: boolean;
     packPath?: string;
     flowName?: string;
     error?: string;
   }>;
-  writeTextFilesToDirectory: (baseDirectory: string, files: {
-    relativePath: string;
-    content: string;
-  }[]) => Promise<{
+  writeTextFilesToDirectory: (
+    baseDirectory: string,
+    files: {
+      relativePath: string;
+      content: string;
+    }[],
+  ) => Promise<{
     success: boolean;
     writtenFiles?: string[];
     error?: string;
@@ -689,18 +919,40 @@ export interface WhmmApi {
   selectDirectory: (defaultPath?: string) => Promise<string | undefined>;
   selectImportFiles: () => Promise<string[]>;
   selectImportFolders: () => Promise<string[]>;
-  planPackImportFromDisk: (packPath: string, sources: PackImportSource[], targetFolder: string) => Promise<PackImportPlan>;
+  planPackImportFromDisk: (
+    packPath: string,
+    sources: PackImportSource[],
+    targetFolder: string,
+  ) => Promise<PackImportPlan>;
   applyPackImportFromDisk: (packPath: string, items: PackImportItem[]) => Promise<PackImportApplyResult>;
-  exportPackedFilesToDirectory: (packPath: string, outputDirectory: string, filePaths: string[] | "all") => Promise<PackExportResult>;
-  extractVisualsFilesToDirectory: (sessionId: string, outputDirectory: string, filePaths: string[], preserveFolders: boolean, preferredPackPath?: string, excludeCommonTextures?: boolean, recursive?: boolean) => Promise<PackExportResult>;
+  exportPackedFilesToDirectory: (
+    packPath: string,
+    outputDirectory: string,
+    filePaths: string[] | "all",
+  ) => Promise<PackExportResult>;
+  extractVisualsFilesToDirectory: (
+    sessionId: string,
+    outputDirectory: string,
+    filePaths: string[],
+    preserveFolders: boolean,
+    preferredPackPath?: string,
+    excludeCommonTextures?: boolean,
+    recursive?: boolean,
+  ) => Promise<PackExportResult>;
   getDataFolder: () => Promise<string | undefined>;
-  exportCompatReport: (reportText: string, suggestedName: string) => Promise<{
+  exportCompatReport: (
+    reportText: string,
+    suggestedName: string,
+  ) => Promise<{
     success: boolean;
     savedPath?: string;
     canceled?: boolean;
     error?: string;
   }>;
-  exportRegionOwnership: (json: string, suggestedName: string) => Promise<{
+  exportRegionOwnership: (
+    json: string,
+    suggestedName: string,
+  ) => Promise<{
     success: boolean;
     savedPath?: string;
     canceled?: boolean;
@@ -718,10 +970,13 @@ export interface WhmmApi {
     error?: string;
   }>;
   /** Writes the map edits into a copy of the save `sourcePath` (save dialog; never overwrites the source). */
-  exportCampaignSave: (sourcePath: string, edits: {
-    ownership?: Record<string, string | null>;
-    actions: unknown[];
-  }) => Promise<{
+  exportCampaignSave: (
+    sourcePath: string,
+    edits: {
+      ownership?: Record<string, string | null>;
+      actions: unknown[];
+    },
+  ) => Promise<{
     success: boolean;
     savedPath?: string;
     applied?: string[];
@@ -739,11 +994,7 @@ export interface WhmmApi {
     error?: string;
   }>;
   getCustomModFolderStatuses: (folderPaths: string[]) => Promise<Record<string, boolean>>;
-  copyModsToNewCustomFolder: (data: {
-    destinationPath: string;
-    modPaths: string[];
-    overwrite: boolean;
-  }) => Promise<{
+  copyModsToNewCustomFolder: (data: { destinationPath: string; modPaths: string[]; overwrite: boolean }) => Promise<{
     success: boolean;
     copied?: string[];
     failed?: Array<{
@@ -755,10 +1006,7 @@ export interface WhmmApi {
     folderPaths?: GameFolderPaths;
     error?: string;
   }>;
-  syncWorkshopModsToCustomFolder: (data: {
-    customSourceId: string;
-    enabledWorkshopModNames: string[];
-  }) => Promise<{
+  syncWorkshopModsToCustomFolder: (data: { customSourceId: string; enabledWorkshopModNames: string[] }) => Promise<{
     success: boolean;
     updated?: string[];
     added?: string[];
@@ -768,7 +1016,10 @@ export interface WhmmApi {
     }>;
     error?: string;
   }>;
-  createNewPack: (packName: string, packDirectory: string) => Promise<{
+  createNewPack: (
+    packName: string,
+    packDirectory: string,
+  ) => Promise<{
     success: boolean;
     packPath?: string;
     error?: string;

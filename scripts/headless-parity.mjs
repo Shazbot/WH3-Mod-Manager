@@ -790,7 +790,9 @@ const main = async () => {
   // The tools start the app they find beside them, and some app cases let them look for it.
   for (const program of [commands.cli?.[0], commands.mcp?.[0]]) {
     if (!isWindows && program?.includes("/") && fs.existsSync(path.join(path.dirname(program), "wh3mm")))
-      throw new Error(`There is a wh3mm beside ${program}, which the app cases would start; run a copy from its own folder`);
+      throw new Error(
+        `There is a wh3mm beside ${program}, which the app cases would start; run a copy from its own folder`,
+      );
   }
   if (values.real) {
     if (!values["real-dir"]) throw new Error("--real requires --real-dir <directory outside the repository>");

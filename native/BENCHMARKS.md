@@ -500,153 +500,153 @@ Windows, real `tools/WH3AssetHost/WH3AssetHost.exe` (host build 9e57c82a), relea
 
 Same host and inputs.
 
-| ms | native median (p10 / p90) | Node median (p10 / p90) | native - Node median |
-|---|---|---|---|
-| hello | 0.254 (0.227 / 0.315) | 0.229 (0.184 / 0.311) | +0.025 |
-| initialize | 287.4 (239.9 / 441.6) | 281.5 (239.4 / 438.0) | +5.9 |
+| ms         | native median (p10 / p90) | Node median (p10 / p90) | native - Node median |
+| ---------- | ------------------------- | ----------------------- | -------------------- |
+| hello      | 0.254 (0.227 / 0.315)     | 0.229 (0.184 / 0.311)   | +0.025               |
+| initialize | 287.4 (239.9 / 441.6)     | 281.5 (239.4 / 438.0)   | +5.9                 |
 
 ## S16: WH3AssetHost IPC manager
 
 Windows, real `tools/WH3AssetHost/WH3AssetHost.exe` (host build 9e57c82a), release addon `19ea47c9e842` (S16-3b later rebuilt it as `3bc6b8b06dd6` for the painter case-only slot dedupe; the numbers below were taken with `19ea47c9e842`).
 
-| Step                         | S16-A baseline | S16 native / node |
-| ---------------------------- | -------------- | ----------------- |
-| start                        | 338.9          | 400.8 / 349.4     |
-| first export (with prepare)  | 1654.8         | 10698.5 / 12277.9 |
-| warm export                  | 222.8          | 383.4 / 265.5     |
-| animation catalog            | 2082.4         | 2871.2 / 2698.2   |
-| animations export            | n/a            | 839.2 / 750.0     |
-| batch of 4                   | 1512.6         | 1950.8 / 3135.3   |
-| preview reads, 11 files      | 321.6          | 485.6 / 596.2     |
-| preview read, GLB only       | 5.1            | 3.3 / 3.5         |
-| release                      | 24.5           | 18.2 / 21.9       |
-| painter export               | 2005.0         | 1747.6 / 1761.1   |
-| painter open                 | 5.7            | 4.9 / 12.9        |
-| stop call (sync part)        | 1.1            | 1.4 / 1.7         |
-| stop until child exit        | 1.3            | 2.8 / 2.9         |
+| Step                        | S16-A baseline | S16 native / node |
+| --------------------------- | -------------- | ----------------- |
+| start                       | 338.9          | 400.8 / 349.4     |
+| first export (with prepare) | 1654.8         | 10698.5 / 12277.9 |
+| warm export                 | 222.8          | 383.4 / 265.5     |
+| animation catalog           | 2082.4         | 2871.2 / 2698.2   |
+| animations export           | n/a            | 839.2 / 750.0     |
+| batch of 4                  | 1512.6         | 1950.8 / 3135.3   |
+| preview reads, 11 files     | 321.6          | 485.6 / 596.2     |
+| preview read, GLB only      | 5.1            | 3.3 / 3.5         |
+| release                     | 24.5           | 18.2 / 21.9       |
+| painter export              | 2005.0         | 1747.6 / 1761.1   |
+| painter open                | 5.7            | 4.9 / 12.9        |
+| stop call (sync part)       | 1.1            | 1.4 / 1.7         |
+| stop until child exit       | 1.3            | 2.8 / 2.9         |
 
 ## S17: Visuals session and Unit Viewer preview helpers
 
 Windows, installed WH3 and the 14 profiling mods.
 
-| Step | Node S17-A median / max | Rust S17 median / max |
-|---|---:|---:|
-| cold session open | 1,374.9 / 1,609.5 | 1,269.0 / 1,408.4 |
-| cold search `karl` first | 510.0 / 852.5 | 223.9 / 242.7 |
-| warm session open | 381.0 / 412.3 | 429.0 / 457.5 (remeasure 409.9 / 488.6) |
-| warm search `karl` first | 76.3 / 89.4 | 3.8 / 3.9 |
-| hot search `karl` again | 73.0 / 86.5 | 3.3 / 4.3 |
-| read VMD | 334.8 / 374.7 | 73.3 / 75.0 |
-| VMD catalog | 77.9 / 121.9 | 0.9 / 1.0 |
-| VMD catalog hot | 0.0 / 0.1 | 0.1 / 0.1 |
-| recursive extract | 2,160.5 / 2,270.8 | 164.9 / 169.7 |
-| DDS hover cold | 149.6 / 221.6 | 28.1 / 36.0 |
-| DDS hover warm | 0.4 / 0.5 | 0.7 / 1.5 |
-| UV VMD catalog | 186.4 / 205.2 | 40.9 / 42.9 |
-| UV bin clips | 836.2 / 1,149.1 | 111.6 / 116.3 |
-| UV skeleton tech fallback | 175.6 / 233.6 | 5.6 / 6.1 |
-| UV existing skeleton | 494.1 / 547.1 | 1.1 / 1.6 |
-| UV faction-mask bindings | 1,572.8 / 1,887.7 | 17.3 / 18.2 |
-| UV catalog (context only) | 76.6 / 91.1 | 109.3 / 119.8 (not remeasured) |
+| Step                      | Node S17-A median / max |                   Rust S17 median / max |
+| ------------------------- | ----------------------: | --------------------------------------: |
+| cold session open         |       1,374.9 / 1,609.5 |                       1,269.0 / 1,408.4 |
+| cold search `karl` first  |           510.0 / 852.5 |                           223.9 / 242.7 |
+| warm session open         |           381.0 / 412.3 | 429.0 / 457.5 (remeasure 409.9 / 488.6) |
+| warm search `karl` first  |             76.3 / 89.4 |                               3.8 / 3.9 |
+| hot search `karl` again   |             73.0 / 86.5 |                               3.3 / 4.3 |
+| read VMD                  |           334.8 / 374.7 |                             73.3 / 75.0 |
+| VMD catalog               |            77.9 / 121.9 |                               0.9 / 1.0 |
+| VMD catalog hot           |               0.0 / 0.1 |                               0.1 / 0.1 |
+| recursive extract         |       2,160.5 / 2,270.8 |                           164.9 / 169.7 |
+| DDS hover cold            |           149.6 / 221.6 |                             28.1 / 36.0 |
+| DDS hover warm            |               0.4 / 0.5 |                               0.7 / 1.5 |
+| UV VMD catalog            |           186.4 / 205.2 |                             40.9 / 42.9 |
+| UV bin clips              |         836.2 / 1,149.1 |                           111.6 / 116.3 |
+| UV skeleton tech fallback |           175.6 / 233.6 |                               5.6 / 6.1 |
+| UV existing skeleton      |           494.1 / 547.1 |                               1.1 / 1.6 |
+| UV faction-mask bindings  |       1,572.8 / 1,887.7 |                             17.3 / 18.2 |
+| UV catalog (context only) |             76.6 / 91.1 |          109.3 / 119.8 (not remeasured) |
 
 ## S18: Unit Viewer asset protocol and image cache
 
 Windows, installed WH3, the 14 profiling mods, Node 24.14.0, K: game drive, OS file cache warm.
 
-| Step | Node S18-A median / max (ms) | Rust S18 median / max (ms) |
-|---|---:|---:|
-| catalog + session open, first | 189.0 / 207.8 | 156.8 / 175.0 |
-| catalog + session open, second | 46.1 / 68.7 | 42.4 / 44.2 |
-| details Karl Franz (cold session) | 239.5 / 273.5 | 60.2 / 82.5 |
-| details longbeards | 67.0 / 112.0 | 2.3 / 2.5 |
-| details hef spearmen | 61.0 / 64.0 | 2.0 / 2.2 |
-| details orc boyz | 8.7 / 9.4 | 1.7 / 2.0 |
-| details chaos warriors | 59.5 / 69.0 | 1.8 / 2.0 |
-| prewarm roster (470 paths), cold | 373 / 574 | 101.9 / 135.0 |
-| prewarm roster, warm | 63 / 84 | 5.4 / 5.5 |
-| 200 icon requests, cold, total | 29,310 / 30,363 | 132.4 / 143.5 |
-| 200 icon requests, cold, per request | 146.6 | 0.7 |
-| 200 icon requests, cold, median latency | 23,850 | 118.4 / 128.9 |
-| 200 icon requests, warm, total | 5,137 / 5,539 | 21.0 / 25.5 |
-| 200 icon requests, warm, per request | 25.7 | 0.1 |
-| 200 icon requests, warm, median latency | 14.5 | 11.8 / 14.2 |
-| 50 DDS mask requests, cold, total | 8,886 / 9,195 | 458.9 / 473.5 |
-| 50 DDS mask requests, cold, per request | 178 | 9.2 |
-| 50 DDS mask requests, warm, total | 5,493 / 5,680 | 418.1 / 452.1 |
-| 50 DDS mask requests, warm, per request | 110 | 8.4 |
+| Step                                    | Node S18-A median / max (ms) | Rust S18 median / max (ms) |
+| --------------------------------------- | ---------------------------: | -------------------------: |
+| catalog + session open, first           |                189.0 / 207.8 |              156.8 / 175.0 |
+| catalog + session open, second          |                  46.1 / 68.7 |                42.4 / 44.2 |
+| details Karl Franz (cold session)       |                239.5 / 273.5 |                60.2 / 82.5 |
+| details longbeards                      |                 67.0 / 112.0 |                  2.3 / 2.5 |
+| details hef spearmen                    |                  61.0 / 64.0 |                  2.0 / 2.2 |
+| details orc boyz                        |                    8.7 / 9.4 |                  1.7 / 2.0 |
+| details chaos warriors                  |                  59.5 / 69.0 |                  1.8 / 2.0 |
+| prewarm roster (470 paths), cold        |                    373 / 574 |              101.9 / 135.0 |
+| prewarm roster, warm                    |                      63 / 84 |                  5.4 / 5.5 |
+| 200 icon requests, cold, total          |              29,310 / 30,363 |              132.4 / 143.5 |
+| 200 icon requests, cold, per request    |                        146.6 |                        0.7 |
+| 200 icon requests, cold, median latency |                       23,850 |              118.4 / 128.9 |
+| 200 icon requests, warm, total          |                5,137 / 5,539 |                21.0 / 25.5 |
+| 200 icon requests, warm, per request    |                         25.7 |                        0.1 |
+| 200 icon requests, warm, median latency |                         14.5 |                11.8 / 14.2 |
+| 50 DDS mask requests, cold, total       |                8,886 / 9,195 |              458.9 / 473.5 |
+| 50 DDS mask requests, cold, per request |                          178 |                        9.2 |
+| 50 DDS mask requests, warm, total       |                5,493 / 5,680 |              418.1 / 452.1 |
+| 50 DDS mask requests, warm, per request |                          110 |                        8.4 |
 
 ## S20: Workshop optimizer and cache
 
 Windows, Node 24.14.0, release addon SHA-256 `292ba0a0545e45fb64fb8eb61f2f29b8f3fd3d1eb0ac9cc7f4f531750cc24af9`, WH3AssetHost `0.6.0+9e57c82ac81b` (`output=57 scan=2 check=2`).
 
-| Measurement | TypeScript S20-A | Rust S20-3 | Scope |
-|---|---:|---:|---|
-| Game identity | 15.0 ms | 6.10 ms | 271 vanilla packs, digest matched `c01437b61f5e3e371982a7c770989b8e` |
-| Optimizable-pack inspection | 198.6 ms | 71.56 ms | 378 Workshop packs, 211 optimizable in both runs, one batched Rust command |
-| `buildExactKey` × 1,000 | 96.1 ms | not separately timed | Key bytes matched the oracle over all eligible real-data cases |
-| `buildNarrowKey` × 1,000 | 16.3 ms | not separately timed | Key bytes matched the oracle over all eligible real-data cases |
-| Housekeeping, synthetic 300-entry cache | 662.7 ms | 145.47 ms | Both had 300 entries/reports, 500 aliases, one failure marker, and no removals. Rust used existing Workshop files as source paths |
-| Cache info, synthetic 300-entry cache | 391.5 ms | 25.33 ms | Same synthetic counts. Rust read 300 metadata files in the release addon |
+| Measurement                             | TypeScript S20-A |           Rust S20-3 | Scope                                                                                                                             |
+| --------------------------------------- | ---------------: | -------------------: | --------------------------------------------------------------------------------------------------------------------------------- |
+| Game identity                           |          15.0 ms |              6.10 ms | 271 vanilla packs, digest matched `c01437b61f5e3e371982a7c770989b8e`                                                              |
+| Optimizable-pack inspection             |         198.6 ms |             71.56 ms | 378 Workshop packs, 211 optimizable in both runs, one batched Rust command                                                        |
+| `buildExactKey` × 1,000                 |          96.1 ms | not separately timed | Key bytes matched the oracle over all eligible real-data cases                                                                    |
+| `buildNarrowKey` × 1,000                |          16.3 ms | not separately timed | Key bytes matched the oracle over all eligible real-data cases                                                                    |
+| Housekeeping, synthetic 300-entry cache |         662.7 ms |            145.47 ms | Both had 300 entries/reports, 500 aliases, one failure marker, and no removals. Rust used existing Workshop files as source paths |
+| Cache info, synthetic 300-entry cache   |         391.5 ms |             25.33 ms | Same synthetic counts. Rust read 300 metadata files in the release addon                                                          |
 
-| Input | Source bytes | First result | Repeat result | Output bytes |
-|---|---:|---|---|---:|
-| `!ZC_GREENSKIN_RESKIN.pack` | 22,320 | ready, 15.39 s | cache hit, 6.51 ms | 7,962 |
-| `!@seb_wh3_realistic_flight.pack` | 44,048 | failed, 964 ms | `cached-failure` | — |
-| `!ZC_EMPIRE_RESKIN.pack` | 268,647 | ready, 14.68 s | cache hit, 9.52 ms | 71,414 |
+| Input                             | Source bytes | First result   | Repeat result      | Output bytes |
+| --------------------------------- | -----------: | -------------- | ------------------ | -----------: |
+| `!ZC_GREENSKIN_RESKIN.pack`       |       22,320 | ready, 15.39 s | cache hit, 6.51 ms |        7,962 |
+| `!@seb_wh3_realistic_flight.pack` |       44,048 | failed, 964 ms | `cached-failure`   |            — |
+| `!ZC_EMPIRE_RESKIN.pack`          |      268,647 | ready, 14.68 s | cache hit, 9.52 ms |       71,414 |
 
 ## S21: Workshop staging and pack compression
 
 The frozen Windows TypeScript oracle from `0948a12d` covers 378 Workshop packs and 539 Data-folder packs.
 
-| Windows measurement | TypeScript S21-A | Rust fast-dev | Scope |
-|---|---:|---:|---|
-| Paired Workshop analysis, cold / repeat | 268.53 / 253.41 s | 392.74 / 379.41 s | 378 packs, sums of command times |
-| Paired Data-folder analysis, cold / repeat | 56.43 / 41.16 s | 57.49 / 41.20 s | 539 packs, sums of command times |
+| Windows measurement                        |  TypeScript S21-A |      Rust fast-dev | Scope                                    |
+| ------------------------------------------ | ----------------: | -----------------: | ---------------------------------------- |
+| Paired Workshop analysis, cold / repeat    | 268.53 / 253.41 s |  392.74 / 379.41 s | 378 packs, sums of command times         |
+| Paired Data-folder analysis, cold / repeat |   56.43 / 41.16 s |    57.49 / 41.20 s | 539 packs, sums of command times         |
 | Copy staging with compression, cold / warm | 955.94 / 11.22 ms | 1,260.26 / 3.60 ms | Three copied Workshop packs, single runs |
-| Staging plan, cold / warm | 6.56 / 2.70 ms | — | TypeScript planner only |
-| Staging manifest read and parse | 0.89 ms | — | TypeScript staging manifest only |
+| Staging plan, cold / warm                  |    6.56 / 2.70 ms |                  — | TypeScript planner only                  |
+| Staging manifest read and parse            |           0.89 ms |                  — | TypeScript staging manifest only         |
 
-| Windows measurement | TypeScript S21-A | Rust release | Scope |
-|---|---:|---:|---|
-| Paired Workshop analysis, cold / repeat | 268.53 / 253.41 s | 232.26 / 213.94 s | 378 packs, sums of command times |
-| Paired Data-folder analysis, cold / repeat | 56.43 / 41.16 s | 44.92 / 29.38 s | 539 packs, sums of command times |
-| Copy staging with compression, cold / warm | 955.94 / 11.22 ms | 1,020.9 / 7.6 ms | Three copied Workshop packs, median of 5 runs, temp folder on the C: drive |
-| Manual compress, three Workshop packs | 21 / 175 / 192 ms | 27 / 218 / 316 ms | Single runs; TypeScript figures are from the frozen real-operations baseline |
-| Live optimizing stage, cold / warm | — | 28.3 s / 41 ms | Three real Workshop packs, real WH3AssetHost |
+| Windows measurement                        |  TypeScript S21-A |      Rust release | Scope                                                                        |
+| ------------------------------------------ | ----------------: | ----------------: | ---------------------------------------------------------------------------- |
+| Paired Workshop analysis, cold / repeat    | 268.53 / 253.41 s | 232.26 / 213.94 s | 378 packs, sums of command times                                             |
+| Paired Data-folder analysis, cold / repeat |   56.43 / 41.16 s |   44.92 / 29.38 s | 539 packs, sums of command times                                             |
+| Copy staging with compression, cold / warm | 955.94 / 11.22 ms |  1,020.9 / 7.6 ms | Three copied Workshop packs, median of 5 runs, temp folder on the C: drive   |
+| Manual compress, three Workshop packs      | 21 / 175 / 192 ms | 27 / 218 / 316 ms | Single runs; TypeScript figures are from the frozen real-operations baseline |
+| Live optimizing stage, cold / warm         |                 — |    28.3 s / 41 ms | Three real Workshop packs, real WH3AssetHost                                 |
 
 ## S22: Mixer startpos trim and campaign saves
 
 Before S22 these ran in Node worker forks that called the napi ESF functions.
 
-| Scenario | TypeScript fork: time / peak RSS | Rust in process: time | Baseline RSS | Peak RSS | Peak above baseline |
-|---|---:|---:|---:|---:|---:|
-| Mixer trim, cold | 17.8 s / 1,008 MB | 16.98 s | 37.0 MB | 993.8 MB | 957 MB |
-| Mixer trim, warm (cache hit) | 29 ms | 37.2 ms | 37.2 MB | 63.6 MB | 26.6 MB |
-| Save read | 1.46 s / 414 MB | 1.35 s | 37.1 MB | 410.3 MB | 373 MB |
-| Save write (one edit) | 6.4 s / 471 MB | 6.24 s | 37.4 MB | 466.1 MB | 429 MB |
+| Scenario                     | TypeScript fork: time / peak RSS | Rust in process: time | Baseline RSS | Peak RSS | Peak above baseline |
+| ---------------------------- | -------------------------------: | --------------------: | -----------: | -------: | ------------------: |
+| Mixer trim, cold             |                17.8 s / 1,008 MB |               16.98 s |      37.0 MB | 993.8 MB |              957 MB |
+| Mixer trim, warm (cache hit) |                            29 ms |               37.2 ms |      37.2 MB |  63.6 MB |             26.6 MB |
+| Save read                    |                  1.46 s / 414 MB |                1.35 s |      37.1 MB | 410.3 MB |              373 MB |
+| Save write (one edit)        |                   6.4 s / 471 MB |                6.24 s |      37.4 MB | 466.1 MB |              429 MB |
 
 ## S23: Workshop optimizer scheduler and report store
 
 Windows Node v24.14.0 loaded the release addon with SHA-256 `ce1ba2371ee8dbb486a9a531c165dd35ceea162c102d3860f3ec7be362636146`.
 
-| Operation | S22 addon with TypeScript orchestration (ms) | S23 release (ms) |
-| --- | ---: | ---: |
-| Prepare and plan 20 mods, cold misses | 329.35 | 303.22 |
-| Prepare and plan 20 mods, warm hits | 350.25 | 359.75 |
-| Optimize now, three produced mods | 596.98 | 585.34 |
-| Optimize now, warm nothing to do | 140.91 | 140.94 |
-| 20-mod report save | 1.53 | 1.86 |
-| 20-mod report load | 0.32 | 5.93 |
-| 300-mod report save | 2.10 | 10.80 |
-| 300-mod report load | 7.67 | 7.68 |
+| Operation                             | S22 addon with TypeScript orchestration (ms) | S23 release (ms) |
+| ------------------------------------- | -------------------------------------------: | ---------------: |
+| Prepare and plan 20 mods, cold misses |                                       329.35 |           303.22 |
+| Prepare and plan 20 mods, warm hits   |                                       350.25 |           359.75 |
+| Optimize now, three produced mods     |                                       596.98 |           585.34 |
+| Optimize now, warm nothing to do      |                                       140.91 |           140.94 |
+| 20-mod report save                    |                                         1.53 |             1.86 |
+| 20-mod report load                    |                                         0.32 |             5.93 |
+| 300-mod report save                   |                                         2.10 |            10.80 |
+| 300-mod report load                   |                                         7.67 |             7.68 |
 
 ## S24: app control, game logs, pack import and modding packs
 
 Windows Node v24.14.0 loaded the release addon with SHA-256 `1fb4bfb1b92342e034193936a66db74584f7c3b5c7a56ffb67c84752e4eb7e25`.
 
-| Operation | Input | TypeScript (ms) | Rust release (ms) |
-| --- | --- | ---: | ---: |
-| `game_log_list` | 200 script logs of about 4 KB plus `lua_mod_log.txt` | 5.7 | 8.0 |
-| `pack_import_plan` | folder of 2,000 files (40 directories, 5 percent TSV) | 72.5 | 20.1 |
-| `rpfm_tsv_convert` | 40,000 rows, 1.68 MB TSV, `unit_variants_tables` v5 from the bundled schema | 307.0 | 85.7 |
-| `modding_folder_packs_create` | 20 folders of 101 files, 20 small TSVs | 1,006.5 | 265.5 |
+| Operation                     | Input                                                                       | TypeScript (ms) | Rust release (ms) |
+| ----------------------------- | --------------------------------------------------------------------------- | --------------: | ----------------: |
+| `game_log_list`               | 200 script logs of about 4 KB plus `lua_mod_log.txt`                        |             5.7 |               8.0 |
+| `pack_import_plan`            | folder of 2,000 files (40 directories, 5 percent TSV)                       |            72.5 |              20.1 |
+| `rpfm_tsv_convert`            | 40,000 rows, 1.68 MB TSV, `unit_variants_tables` v5 from the bundled schema |           307.0 |              85.7 |
+| `modding_folder_packs_create` | 20 folders of 101 files, 20 small TSVs                                      |         1,006.5 |             265.5 |

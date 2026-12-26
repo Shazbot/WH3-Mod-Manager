@@ -103,5 +103,7 @@ child.on("exit", (code, signal) => {
   try {
     fs.rmSync(root, { recursive: true, force: true });
   } catch {}
-  process.exit(code === 0 ? (logOk && t5Verified && treesVerified && viewerVerified && modActionsOk ? 0 : 3) : code || 1);
+  process.exit(
+    code === 0 ? (logOk && t5Verified && treesVerified && viewerVerified && modActionsOk ? 0 : 3) : code || 1,
+  );
 });

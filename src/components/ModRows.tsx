@@ -721,10 +721,7 @@ const ModRows = memo((props: ModRowsProps) => {
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [activeLoadOrderPosition, loadOrderModName, onSelectLoadOrderPosition, unfilteredVisibleMods.length]);
 
-  const customFolderPathBySourceId = useMemo(
-    () => getModFolderPathsBySourceId(appFolderPaths),
-    [appFolderPaths],
-  );
+  const customFolderPathBySourceId = useMemo(() => getModFolderPathsBySourceId(appFolderPaths), [appFolderPaths]);
 
   const buildRowData = useCallback(
     (mods: Mod[]): ModListModRow[] =>

@@ -572,8 +572,10 @@ const OptionsDrawer = memo(() => {
   );
 
   const languageOptions = useMemo(
-    () => rendererLanguages.map((value) => ({ value, label: ISO6391.getName(value) }))
-      .toSorted((a, b) => a.label.localeCompare(b.label)),
+    () =>
+      rendererLanguages
+        .map((value) => ({ value, label: ISO6391.getName(value) }))
+        .toSorted((a, b) => a.label.localeCompare(b.label)),
     [],
   );
 
@@ -1583,7 +1585,9 @@ const OptionsDrawer = memo(() => {
                     <span className="uppercase">{localized.createSteamCollection}</span>
                   </button>
                 </div>
-                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{localized.importSteamCollectionOptionsMsg}</p>
+                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">
+                  {localized.importSteamCollectionOptionsMsg}
+                </p>
                 <div className="flex mt-2 w-full">
                   <button
                     className="make-tooltip-w-full inline-block px-6 py-2 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"

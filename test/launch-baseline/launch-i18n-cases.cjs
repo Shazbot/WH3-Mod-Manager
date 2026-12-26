@@ -24,10 +24,30 @@ const KEYS = {
 };
 const PLURAL_KEY = "optimizerSummaryLine";
 const PLURAL_VARS = ["size", "draws"];
-const COUNTS = [0, 1, 2, 3, 4, 5, 6, 11, 12, 13, 14, 15, 21, 22, 25, 100, 101, 102, 111, 112, 1000000, 1000001, 2000000];
+const COUNTS = [
+  0, 1, 2, 3, 4, 5, 6, 11, 12, 13, 14, 15, 21, 22, 25, 100, 101, 102, 111, 112, 1000000, 1000001, 2000000,
+];
 const VALUES = [
-  { error: "disk full", mod: "My Mod.pack", warning: "w", required: "1.5 GB", available: "10 MB", destination: "C:\\Games\\whmm_copied_mods", size: "12.5 MB", draws: "340" },
-  { error: "{{error}} $t(x) {{mod}}", mod: "Ünï ✓ 模组 😀", warning: "{{", required: "", available: "0 B", destination: "a/b", size: "1 KB", draws: "0" },
+  {
+    error: "disk full",
+    mod: "My Mod.pack",
+    warning: "w",
+    required: "1.5 GB",
+    available: "10 MB",
+    destination: "C:\\Games\\whmm_copied_mods",
+    size: "12.5 MB",
+    draws: "340",
+  },
+  {
+    error: "{{error}} $t(x) {{mod}}",
+    mod: "Ünï ✓ 模组 😀",
+    warning: "{{",
+    required: "",
+    available: "0 B",
+    destination: "a/b",
+    size: "1 KB",
+    draws: "0",
+  },
   {},
 ];
 
@@ -38,7 +58,13 @@ const load = async () => {
     const file = path.join(LOCALES, lng, "translation.json");
     if (fs.existsSync(file)) resources[lng] = { translation: JSON.parse(fs.readFileSync(file, "utf8")) };
   }
-  await i18next.init({ resources, interpolation: { escapeValue: false }, fallbackLng: "en", lng: "en", initImmediate: false });
+  await i18next.init({
+    resources,
+    interpolation: { escapeValue: false },
+    fallbackLng: "en",
+    lng: "en",
+    initImmediate: false,
+  });
   return { i18next, languages: Object.keys(resources) };
 };
 

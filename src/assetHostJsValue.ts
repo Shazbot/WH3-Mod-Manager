@@ -29,11 +29,16 @@ export const decodeAssetHostValue = (value: unknown, buffers: readonly Uint8Arra
   if (keys.length === 1 && record.$undefined === true) return undefined;
   if (keys.length === 1 && typeof record.$number === "string") {
     switch (record.$number) {
-      case "NaN": return Number.NaN;
-      case "Infinity": return Number.POSITIVE_INFINITY;
-      case "-Infinity": return Number.NEGATIVE_INFINITY;
-      case "-0": return -0;
-      default: return Number(record.$number);
+      case "NaN":
+        return Number.NaN;
+      case "Infinity":
+        return Number.POSITIVE_INFINITY;
+      case "-Infinity":
+        return Number.NEGATIVE_INFINITY;
+      case "-0":
+        return -0;
+      default:
+        return Number(record.$number);
     }
   }
   if (keys.length === 1 && typeof record.$buffer === "number") {
@@ -53,7 +58,9 @@ export const decodeAssetHostValue = (value: unknown, buffers: readonly Uint8Arra
  * are copied into the frame at once, so later changes to the caller's arrays do not reach the host.
  */
 export const encodeAssetHostFrame = (body: Record<string, unknown>, buffers: readonly Uint8Array[]): Uint8Array => {
-  const header = new TextEncoder().encode(JSON.stringify({ ...body, buffers: buffers.map((buffer) => buffer.byteLength) }));
+  const header = new TextEncoder().encode(
+    JSON.stringify({ ...body, buffers: buffers.map((buffer) => buffer.byteLength) }),
+  );
   const frame = new Uint8Array(buffers.reduce((total, buffer) => total + buffer.byteLength, 4 + header.byteLength));
   new DataView(frame.buffer).setUint32(0, header.byteLength, true);
   frame.set(header, 4);

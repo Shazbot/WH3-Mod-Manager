@@ -4,6 +4,8 @@ import "../../rendererViewer";
 
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 
-void getCurrentWebview().onDragDropEvent(({ payload }) => {
-  window.dispatchEvent(new CustomEvent("whmm-viewer-file-drag", { detail: payload }));
-}).catch((error: unknown) => console.error("Could not register viewer file drops:", error));
+void getCurrentWebview()
+  .onDragDropEvent(({ payload }) => {
+    window.dispatchEvent(new CustomEvent("whmm-viewer-file-drag", { detail: payload }));
+  })
+  .catch((error: unknown) => console.error("Could not register viewer file drops:", error));

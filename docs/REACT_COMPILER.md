@@ -8,14 +8,14 @@ The renderer uses React 19.3 with the automatic JSX transform (`react-jsx` in Ty
 
 ## How it is wired in
 
-| Where                        | What                                                                                                                                                                                                              |
-| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `webpack.renderer.tauri.config.js` | `.tsx` files run through `babel-loader` (`@babel/plugin-syntax-typescript` + `babel-plugin-react-compiler`, `target: "19"`), then `esbuild-loader`. `.ts` files use esbuild only. |
-| `react/compiler-runtime`     | React 19 provides the memo cache runtime; no compatibility package is needed.                                                                                                                                     |
-| `vitest.config.mjs`          | The `reactCompiler` plugin compiles `src/**/*.tsx` before Vite's Oxc transform, so DOM tests run the same compiled components as the app. Results are cached in `.cache/vitest-react-compiler/`.                  |
-| `.oxlintrc.json`             | Oxlint enables the compiler lint rules under `react/*` as warnings.                                                                                                                                               |
-| `scripts/react-compiler.cjs` | The allowlist of components the compiler may skip, and the build logger.                                                                                                                                          |
-| `yarn check:react-compiler`  | Compiles every renderer component and fails if the compiler skips anything the allowlist does not cover, or if an allowlist entry is now larger than needed. Takes about a minute and a half.                     |
+| Where                              | What                                                                                                                                                                                             |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `webpack.renderer.tauri.config.js` | `.tsx` files run through `babel-loader` (`@babel/plugin-syntax-typescript` + `babel-plugin-react-compiler`, `target: "19"`), then `esbuild-loader`. `.ts` files use esbuild only.                |
+| `react/compiler-runtime`           | React 19 provides the memo cache runtime; no compatibility package is needed.                                                                                                                    |
+| `vitest.config.mjs`                | The `reactCompiler` plugin compiles `src/**/*.tsx` before Vite's Oxc transform, so DOM tests run the same compiled components as the app. Results are cached in `.cache/vitest-react-compiler/`. |
+| `.oxlintrc.json`                   | Oxlint enables the compiler lint rules under `react/*` as warnings.                                                                                                                              |
+| `scripts/react-compiler.cjs`       | The allowlist of components the compiler may skip, and the build logger.                                                                                                                         |
+| `yarn check:react-compiler`        | Compiles every renderer component and fails if the compiler skips anything the allowlist does not cover, or if an allowlist entry is now larger than needed. Takes about a minute and a half.    |
 
 The Yarn typechecks and the ESF build use native TypeScript 7. Dependency-cruiser uses the TypeScript 6 compatibility package for its JavaScript API. Vitest's own TS/JSX transform is Vite's Oxc, not TypeScript.
 

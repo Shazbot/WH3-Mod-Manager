@@ -227,10 +227,7 @@ const PresetsTab = memo(() => {
     return modsByName;
   }, [allMods, appFolderPaths, isFeaturesForModdersEnabled, storedModUserData]);
 
-  const customFolderPathBySourceId = useMemo(
-    () => getModFolderPathsBySourceId(appFolderPaths),
-    [appFolderPaths],
-  );
+  const customFolderPathBySourceId = useMemo(() => getModFolderPathsBySourceId(appFolderPaths), [appFolderPaths]);
   const getCustomFolderPath = useCallback(
     (mod: Mod) =>
       getModSourceKind(mod) === "custom" ? customFolderPathBySourceId.get(getModSourceId(mod)) : undefined,

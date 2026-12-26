@@ -11,10 +11,7 @@ import localizationContext from "../localizationContext";
 export type WorkshopGameStartProgressStatus = WorkshopModStagingProgressStatus;
 export type WorkshopGameStartProgress = WorkshopModStagingProgressEvent;
 
-type WorkshopGameStartProgressCallback = (
-  event: unknown,
-  progress: WorkshopGameStartProgress,
-) => void;
+type WorkshopGameStartProgressCallback = (event: unknown, progress: WorkshopGameStartProgress) => void;
 
 const terminalStatuses = new Set(["cancelled", "canceled", "complete", "completed", "failed", "error"]);
 

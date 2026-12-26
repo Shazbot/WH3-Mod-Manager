@@ -8,21 +8,21 @@ Also: [IPC.md](IPC.md), [CACHES.md](CACHES.md), [FLOWS.md](FLOWS.md), [HEADLESS.
 
 ## Crates (`native/crates`)
 
-| Crate | Contents |
-| --- | --- |
-| `whmm-core` | Pack reader and writer, DB/LOC codecs, compression, vanilla cache formats, XML and Lua checks |
-| `whmm-esf` | ESF codec, Mixer faction removal, campaign save reading and editing |
-| `whmm-compat` | Mod compatibility check |
-| `whmm-search` | Global search |
-| `whmm-features` | Feature builders (Skills, Technology, Buildings, Ancillaries, Unit Viewer, Visuals, campaign map) and their caches |
-| `whmm-flows` | Flow engine |
-| `whmm-native-patches` | Native patch planning and helper protocol |
-| `whmm-platform` | What the headless tools share with the app: file identity, config and game tables, Steam install roots, control pipe endpoint. `whmm-backend` re-exports it |
-| `whmm-backend` | The app: state, commands, launch, updater, asset host, watchers |
-| `whmm-tauri` | The shell (binary `wh3mm`): windows, webview commands, dialogs, asset protocol |
-| `whmm-steam` | Sidecar process that owns the Steamworks calls |
-| `whmm-launcher` | `wh3mm` of the Linux package |
-| `whmm-automation`, `whmm-cli` | Headless pack tools and MCP server ([HEADLESS.md](HEADLESS.md)). Neither builds `whmm-backend` (a dev-dependency of `whmm-automation` only) |
+| Crate                         | Contents                                                                                                                                                    |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `whmm-core`                   | Pack reader and writer, DB/LOC codecs, compression, vanilla cache formats, XML and Lua checks                                                               |
+| `whmm-esf`                    | ESF codec, Mixer faction removal, campaign save reading and editing                                                                                         |
+| `whmm-compat`                 | Mod compatibility check                                                                                                                                     |
+| `whmm-search`                 | Global search                                                                                                                                               |
+| `whmm-features`               | Feature builders (Skills, Technology, Buildings, Ancillaries, Unit Viewer, Visuals, campaign map) and their caches                                          |
+| `whmm-flows`                  | Flow engine                                                                                                                                                 |
+| `whmm-native-patches`         | Native patch planning and helper protocol                                                                                                                   |
+| `whmm-platform`               | What the headless tools share with the app: file identity, config and game tables, Steam install roots, control pipe endpoint. `whmm-backend` re-exports it |
+| `whmm-backend`                | The app: state, commands, launch, updater, asset host, watchers                                                                                             |
+| `whmm-tauri`                  | The shell (binary `wh3mm`): windows, webview commands, dialogs, asset protocol                                                                              |
+| `whmm-steam`                  | Sidecar process that owns the Steamworks calls                                                                                                              |
+| `whmm-launcher`               | `wh3mm` of the Linux package                                                                                                                                |
+| `whmm-automation`, `whmm-cli` | Headless pack tools and MCP server ([HEADLESS.md](HEADLESS.md)). Neither builds `whmm-backend` (a dev-dependency of `whmm-automation` only)                 |
 
 `rust-toolchain.toml` pins the toolchain; `.cargo/config.toml` links the MSVC CRT statically. `whmm-core`, `whmm-esf`,
 `whmm-compat`, `whmm-search`, `whmm-features` and `whmm-flows` are `#![forbid(unsafe_code)]`. Feature-level contracts are in
@@ -37,15 +37,15 @@ so the backend schedules a collect about 2 s after a heavy job (`Backend::spawn_
 
 For a checkout on a Windows drive use Windows Node, Yarn and the MSVC Rust toolchain; run Cargo from `native/`.
 
-| Command | Does |
-| --- | --- |
-| `yarn start` (`yarn tauri:dev`) | Builds the Steam sidecar, stages the runtime files beside the debug exe, serves the renderer on port 3100 and runs the app; rebuilds after Rust changes |
-| `yarn build:renderer:tauri` | Renderer only, into `dist-tauri/renderer` (`webpack.renderer.tauri.config.js` through webpack's Node API) |
-| `yarn tauri:build` | Release `native/target/release/wh3mm(.exe)`, no installer. A plain `cargo build` binary loads the dev server |
-| `yarn package:tauri` (`yarn package`) | The release zip (below) |
-| `yarn build:cli`, `yarn build:cli:dev` | `whmm-cli` |
-| `yarn build:steam-worker[:dev]` | The sidecar into `native/whmm-steam-pkg/`, checked against the vendored Steamworks library |
-| `yarn tauri:smoke [exe]` | Runs a built exe once on temp data (`WHMM_TAURI_SMOKE`): the main window must mount and answer; exit 0 if so |
+| Command                                | Does                                                                                                                                                    |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `yarn start` (`yarn tauri:dev`)        | Builds the Steam sidecar, stages the runtime files beside the debug exe, serves the renderer on port 3100 and runs the app; rebuilds after Rust changes |
+| `yarn build:renderer:tauri`            | Renderer only, into `dist-tauri/renderer` (`webpack.renderer.tauri.config.js` through webpack's Node API)                                               |
+| `yarn tauri:build`                     | Release `native/target/release/wh3mm(.exe)`, no installer. A plain `cargo build` binary loads the dev server                                            |
+| `yarn package:tauri` (`yarn package`)  | The release zip (below)                                                                                                                                 |
+| `yarn build:cli`, `yarn build:cli:dev` | `whmm-cli`                                                                                                                                              |
+| `yarn build:steam-worker[:dev]`        | The sidecar into `native/whmm-steam-pkg/`, checked against the vendored Steamworks library                                                              |
+| `yarn tauri:smoke [exe]`               | Runs a built exe once on temp data (`WHMM_TAURI_SMOKE`): the main window must mount and answer; exit 0 if so                                            |
 
 **Linux.** Ubuntu 22.04 or newer with `libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev`.
 Use a checkout on the Linux file system with its own `node_modules` and `native/target`, never one shared with Windows.

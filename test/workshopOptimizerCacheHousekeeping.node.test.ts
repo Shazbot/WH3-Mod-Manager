@@ -3,14 +3,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import {
-  OPTIMIZER_CACHE_EXPIRY_MS,
-  formatHousekeepingLine,
-} from "./helpers/legacyOptimizer/cache";
-import {
-  makeTestCache,
-  type TestOptimizerCache,
-} from "./helpers/workshopOptimizer/cacheHarness";
+import { OPTIMIZER_CACHE_EXPIRY_MS, formatHousekeepingLine } from "./helpers/legacyOptimizer/cache";
+import { makeTestCache, type TestOptimizerCache } from "./helpers/workshopOptimizer/cacheHarness";
 import { scheduleStartupHousekeeping } from "./helpers/legacyOptimizerBackground/housekeepingSchedule";
 
 const DAY = 24 * 60 * 60 * 1000;

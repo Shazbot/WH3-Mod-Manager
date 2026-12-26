@@ -136,13 +136,28 @@ describe("Tauri DB Clone adapter", () => {
       return JSON.stringify({ status: "done", message: "Saved", outputPackPath: "out.pack" });
     });
     const api = createTauriApi({
-      subscribeBackendEvents: (callback) => { emit = callback; return () => {}; },
+      subscribeBackendEvents: (callback) => {
+        emit = callback;
+        return () => {};
+      },
       commands: fakeCommands({ appDbCloneExecute: execute }),
     }) as unknown as Record<string, (...args: unknown[]) => unknown>;
     api.setDBDuplicationProgress(progress);
     const result = await api.executeDBDuplication(
-      "input.pack", ["units unit : u"], { "units unit : u": { name: "units unit : u", tableName: "units_tables", columnName: "unit", value: "u", children: [] } },
-      {}, {}, { name: "root", tableName: "units_tables", columnName: "unit", value: "u", children: [] },
+      "input.pack",
+      ["units unit : u"],
+      {
+        "units unit : u": {
+          name: "units unit : u",
+          tableName: "units_tables",
+          columnName: "unit",
+          value: "u",
+          children: [],
+        },
+      },
+      {},
+      {},
+      { name: "root", tableName: "units_tables", columnName: "unit", value: "u", children: [] },
       { isAppendSave: false, savePackedFileName: "clone.pack", savePackFileName: "clone.pack", destination: "pack" },
     );
     expect(execute).toHaveBeenCalledOnce();
@@ -157,14 +172,30 @@ describe("Tauri DB Clone adapter", () => {
   it("rebuilds in-memory clone bytes without a Node Buffer global", async () => {
     const api = createTauriApi({
       subscribeBackendEvents: () => () => {},
-      commands: fakeCommands({ appDbCloneExecute: async () => JSON.stringify({
-        status: "done",
-        generatedFiles: [{ kind: "db", name: "db\\example_tables\\clone", fileSize: 2, version: 1,
-          tableSchema: '{"version":1,"fields":[]}', cells: [{ name: "key", value: "a", bytesBase64: "AP8=" }] }],
-      }) }),
+      commands: fakeCommands({
+        appDbCloneExecute: async () =>
+          JSON.stringify({
+            status: "done",
+            generatedFiles: [
+              {
+                kind: "db",
+                name: "db\\example_tables\\clone",
+                fileSize: 2,
+                version: 1,
+                tableSchema: '{"version":1,"fields":[]}',
+                cells: [{ name: "key", value: "a", bytesBase64: "AP8=" }],
+              },
+            ],
+          }),
+      }),
     });
     const result = await api.executeDBDuplication(
-      "input.pack", [], {}, {}, {}, { name: "root", tableName: "example_tables", columnName: "key", value: "a", children: [] },
+      "input.pack",
+      [],
+      {},
+      {},
+      {},
+      { name: "root", tableName: "example_tables", columnName: "key", value: "a", children: [] },
       { isAppendSave: false, savePackedFileName: "clone", savePackFileName: "clone.pack", destination: "memory" },
     );
     expect(result.generatedPackedFiles?.[0]?.schemaFields?.[0]?.fields[0]?.val).toEqual(new Uint8Array([0, 255]));
@@ -173,9 +204,17 @@ describe("Tauri DB Clone adapter", () => {
 
 describe("Tauri adapter cases kept from the Electron handler suites", () => {
   const adapter = (commands: TauriAppCommands, onError?: (message: string) => void) =>
-    createTauriApi({ subscribeBackendEvents: () => () => {}, commands, onError }) as unknown as Record<string, (...args: unknown[]) => unknown>;
+    createTauriApi({ subscribeBackendEvents: () => () => {}, commands, onError }) as unknown as Record<
+      string,
+      (...args: unknown[]) => unknown
+    >;
   const node = { name: "root", tableName: "example_tables", columnName: "key", value: "a", children: [] };
-  const saveOptions = { isAppendSave: false, savePackedFileName: "clone", savePackFileName: "clone.pack", destination: "pack" };
+  const saveOptions = {
+    isAppendSave: false,
+    savePackedFileName: "clone",
+    savePackFileName: "clone.pack",
+    destination: "pack",
+  };
 
   it("ends a DB clone with at most one terminal update and describes a failed write", async () => {
     const run = async (execute: () => Promise<string>) => {
@@ -186,11 +225,15 @@ describe("Tauri adapter cases kept from the Electron handler suites", () => {
       return { result, progress: progress.mock.calls.map(([, item]) => item) };
     };
     const collision = "Key collision: names_tables.key already contains 'taken'";
-    await expect(run(async () => JSON.stringify({ status: "error", message: collision, error: collision }))).resolves.toEqual({
+    await expect(
+      run(async () => JSON.stringify({ status: "error", message: collision, error: collision })),
+    ).resolves.toEqual({
       result: { ok: false, error: collision },
       progress: [{ stage: "error", message: collision }],
     });
-    await expect(run(async () => JSON.stringify({ status: "error", error: "Could not read selected pack: x" }))).resolves.toEqual({
+    await expect(
+      run(async () => JSON.stringify({ status: "error", error: "Could not read selected pack: x" })),
+    ).resolves.toEqual({
       result: { ok: false, error: "Could not read selected pack: x" },
       progress: [],
     });
@@ -203,7 +246,9 @@ describe("Tauri adapter cases kept from the Electron handler suites", () => {
   it("reports a missing visual check report and failures of opening it", async () => {
     let state: unknown = { state: "idle" };
     const appOpenPath = vi.fn(async () => null);
-    const api = adapter(fakeCommands({ appVisualCheckState: (async () => ({ state })) as never, appOpenPath: appOpenPath as never }));
+    const api = adapter(
+      fakeCommands({ appVisualCheckState: (async () => ({ state })) as never, appOpenPath: appOpenPath as never }),
+    );
     const missing = { success: false, error: "The report file no longer exists." };
     await expect(api.openVisualAssetCheckReport()).resolves.toEqual(missing);
     await expect(api.showVisualAssetCheckReportInFolder()).resolves.toEqual(missing);
@@ -222,8 +267,12 @@ describe("Tauri adapter cases kept from the Electron handler suites", () => {
 
   it("opens the files a node graph saved and keeps the result when opening fails", async () => {
     const order = {
-      enabledMods: [], loadOrderRules: [], modLoadOrderRules: [], disabledModLoadOrderRules: [],
-      loadOrderRuleDisabledPacks: [], presentPackNames: [],
+      enabledMods: [],
+      loadOrderRules: [],
+      modLoadOrderRules: [],
+      disabledModLoadOrderRules: [],
+      loadOrderRuleDisabledPacks: [],
+      presentPackNames: [],
     };
     const answer = {
       result: { success: true },
@@ -255,13 +304,23 @@ describe("Tauri adapter cases kept from the Electron handler suites", () => {
     expect(steamCollectionId(` https://${page}/?id=123 `)).toBe("123");
     expect(steamCollectionId(`http://${page}?id=45`)).toBe("45");
     for (const bad of [
-      "not a url", `ftp://${page}/?id=1`, `file://${page}/?id=1`, "https://example.com/sharedfiles/filedetails/?id=1",
-      "https://steamcommunity.com.example.com/sharedfiles/filedetails/?id=1", `https://user@${page}/?id=1`,
-      `https://user:pass@${page}/?id=1`, "https://steamcommunity.com:8443/sharedfiles/filedetails/?id=1",
+      "not a url",
+      `ftp://${page}/?id=1`,
+      `file://${page}/?id=1`,
+      "https://example.com/sharedfiles/filedetails/?id=1",
+      "https://steamcommunity.com.example.com/sharedfiles/filedetails/?id=1",
+      `https://user@${page}/?id=1`,
+      `https://user:pass@${page}/?id=1`,
+      "https://steamcommunity.com:8443/sharedfiles/filedetails/?id=1",
       "https://steamcommunity.com/workshop/filedetails/?id=1",
     ])
       expect(() => steamCollectionId(bad), bad).toThrow("Invalid Steam collection URL");
-    for (const bad of [`https://${page}/`, `https://${page}/?id=1&id=2`, `https://${page}/?id=1a`, `https://${page}/?id=-1`])
+    for (const bad of [
+      `https://${page}/`,
+      `https://${page}/?id=1&id=2`,
+      `https://${page}/?id=1a`,
+      `https://${page}/?id=-1`,
+    ])
       expect(() => steamCollectionId(bad), bad).toThrow("Invalid Steam collection id");
   });
 });
@@ -271,32 +330,80 @@ describe("Tauri compression adapter", () => {
     const backendListeners: Array<(name: string, payload: string) => void> = [];
     const appCompressionAnalysis = vi.fn(async (argsJson: string) => {
       const { requestId } = JSON.parse(argsJson) as { requestId: string };
-      const event = JSON.stringify({ requestId, phase: "complete", packIndex: 1, packCount: 1, testedCount: 1, skippedCount: 0, errorCount: 0, acceptedCount: 1 });
+      const event = JSON.stringify({
+        requestId,
+        phase: "complete",
+        packIndex: 1,
+        packCount: 1,
+        testedCount: 1,
+        skippedCount: 0,
+        errorCount: 0,
+        acceptedCount: 1,
+      });
       for (const listener of backendListeners) listener("pack_compression_progress", event);
-      return JSON.stringify({ accepted: true, result: { status: "completed", packs: [], overall: {
-        currentSize: 0, projectedSize: 0, bytesSaved: 0, wholePackPercentSaved: 0,
-        projectedSizeIncludingRigidModelV2: 0, wholePackPercentSavedIncludingRigidModelV2: 0,
-        packCount: 1, analyzedPackCount: 1, testedCount: 1, skippedCount: 0, errorCount: 0,
-        acceptedCount: 1, sampledRejectedCount: 0,
-        existing: { NONE: { count: 0, storedBytes: 0 }, LZ4: { count: 0, storedBytes: 0 }, ZSTD: { count: 0, storedBytes: 0 }, UNKNOWN: { count: 0, storedBytes: 0 } },
-        existingCounts: { NONE: 0, LZ4: 0, ZSTD: 0, UNKNOWN: 0 }, existingStoredBytes: { NONE: 0, LZ4: 0, ZSTD: 0, UNKNOWN: 0 },
-      } } });
+      return JSON.stringify({
+        accepted: true,
+        result: {
+          status: "completed",
+          packs: [],
+          overall: {
+            currentSize: 0,
+            projectedSize: 0,
+            bytesSaved: 0,
+            wholePackPercentSaved: 0,
+            projectedSizeIncludingRigidModelV2: 0,
+            wholePackPercentSavedIncludingRigidModelV2: 0,
+            packCount: 1,
+            analyzedPackCount: 1,
+            testedCount: 1,
+            skippedCount: 0,
+            errorCount: 0,
+            acceptedCount: 1,
+            sampledRejectedCount: 0,
+            existing: {
+              NONE: { count: 0, storedBytes: 0 },
+              LZ4: { count: 0, storedBytes: 0 },
+              ZSTD: { count: 0, storedBytes: 0 },
+              UNKNOWN: { count: 0, storedBytes: 0 },
+            },
+            existingCounts: { NONE: 0, LZ4: 0, ZSTD: 0, UNKNOWN: 0 },
+            existingStoredBytes: { NONE: 0, LZ4: 0, ZSTD: 0, UNKNOWN: 0 },
+          },
+        },
+      });
     });
-    const appCompressPack = vi.fn(async () => JSON.stringify({ success: true, packPath: "/mods/a.pack", backupPath: "/game/whmm_backups/a.pack" }));
+    const appCompressPack = vi.fn(async () =>
+      JSON.stringify({ success: true, packPath: "/mods/a.pack", backupPath: "/game/whmm_backups/a.pack" }),
+    );
     const api = createTauriApi({
-      subscribeBackendEvents: (callback) => { backendListeners.push(callback); return () => {}; },
+      subscribeBackendEvents: (callback) => {
+        backendListeners.push(callback);
+        return () => {};
+      },
       commands: fakeCommands({ appCompressionAnalysis, appCompressPack }),
     }) as unknown as Record<string, (...args: unknown[]) => unknown>;
     const progress = vi.fn();
     api.onCompressionAnalysisProgress(progress);
-    const analysis = await api.startCompressionAnalysis({ packPaths: ["/mods/a.pack", "/mods/a.pack", "/game/data/data.pack"] }) as { accepted: boolean; result: { status: string } };
+    const analysis = (await api.startCompressionAnalysis({
+      packPaths: ["/mods/a.pack", "/mods/a.pack", "/game/data/data.pack"],
+    })) as { accepted: boolean; result: { status: string } };
     expect(analysis.accepted).toBe(true);
     expect(analysis.result.status).toBe("completed");
-    expect(JSON.parse(appCompressionAnalysis.mock.calls[0][0]).packPaths).toEqual(["/mods/a.pack", "/mods/a.pack", "/game/data/data.pack"]);
+    expect(JSON.parse(appCompressionAnalysis.mock.calls[0][0]).packPaths).toEqual([
+      "/mods/a.pack",
+      "/mods/a.pack",
+      "/game/data/data.pack",
+    ]);
     expect(progress.mock.calls).toHaveLength(1);
-    const compressed = await api.compressPack({ packPath: "/mods/a.pack", includeRigidModelV2: true }) as { success: boolean };
+    const compressed = (await api.compressPack({ packPath: "/mods/a.pack", includeRigidModelV2: true })) as {
+      success: boolean;
+    };
     expect(compressed.success).toBe(true);
-    expect(JSON.parse(appCompressPack.mock.calls[0][0])).toMatchObject({ packPath: "/mods/a.pack", includeRigidModelV2: true, copyToDataFolder: false });
+    expect(JSON.parse(appCompressPack.mock.calls[0][0])).toMatchObject({
+      packPath: "/mods/a.pack",
+      includeRigidModelV2: true,
+      copyToDataFolder: false,
+    });
   });
 });
 
@@ -340,7 +447,11 @@ describe("tauri config and game members", () => {
     api.openPack("pack");
     api.putPathInClipboard("pack");
     expect(api.getPathForFile({})).toBe("");
-    expect(appOpenPath.mock.calls).toEqual([["pack", true], ["folder", false], ["pack", false]]);
+    expect(appOpenPath.mock.calls).toEqual([
+      ["pack", true],
+      ["folder", false],
+      ["pack", false],
+    ]);
     expect(appCopyText).toHaveBeenCalledWith("pack");
   });
 
@@ -427,8 +538,9 @@ describe("tauri config and game members", () => {
 
     await expect(api.getDBNameToDBVersions()).resolves.toEqual(versions);
     await expect(api.getViewerPackCatalog()).resolves.toEqual(catalog);
-    await expect(api.writeTextFilesToDirectory("output", [{ relativePath: "file.txt", content: "test" }]))
-      .resolves.toEqual(written);
+    await expect(
+      api.writeTextFilesToDirectory("output", [{ relativePath: "file.txt", content: "test" }]),
+    ).resolves.toEqual(written);
   });
 });
 
@@ -464,9 +576,15 @@ describe("tauri dialog, clipboard and shell members (T2a)", () => {
     const appCompareFiles = vi.fn(async () => ({ success: true, identical: false }));
     const appOpenInSteam = vi.fn(async () => null);
     const api = make({ appExportCompatReport, appOpenDiagnosticPath, appCompareFiles, appOpenInSteam });
-    await expect(api.exportCompatReport("{}", "compat-report.json")).resolves.toEqual({ success: false, canceled: true });
+    await expect(api.exportCompatReport("{}", "compat-report.json")).resolves.toEqual({
+      success: false,
+      canceled: true,
+    });
     expect(appExportCompatReport).toHaveBeenCalledWith("{}", "compat-report.json");
-    await expect(api.openDiagnosticPath("appLogFile", true)).resolves.toEqual({ success: true, path: "C:\\logs\\main.log" });
+    await expect(api.openDiagnosticPath("appLogFile", true)).resolves.toEqual({
+      success: true,
+      path: "C:\\logs\\main.log",
+    });
     expect(appOpenDiagnosticPath).toHaveBeenCalledWith("appLogFile", true);
     await expect(api.compareModsByteForByte("a.pack", "b.pack")).resolves.toEqual({ success: true, identical: false });
     expect(appCompareFiles).toHaveBeenCalledWith("a.pack", "b.pack");
@@ -547,14 +665,18 @@ describe("tauri members that answer as the Electron handlers do", () => {
       success: false,
       error: "A pack and at least one rename entry are required",
     });
-    await expect(api.renamePackedFilesInPack("p.pack", [{ originalPath: "no.txt", newPath: "c.txt" }])).resolves.toEqual({
+    await expect(
+      api.renamePackedFilesInPack("p.pack", [{ originalPath: "no.txt", newPath: "c.txt" }]),
+    ).resolves.toEqual({
       success: false,
       error: 'Could not find "no.txt" in the pack',
     });
-    await expect(api.renamePackedFilesInPack("p.pack", [{ originalPath: "a.txt", newPath: "b.txt" }])).resolves.toEqual({
-      success: false,
-      error: "The destination already exists: b.txt",
-    });
+    await expect(api.renamePackedFilesInPack("p.pack", [{ originalPath: "a.txt", newPath: "b.txt" }])).resolves.toEqual(
+      {
+        success: false,
+        error: "The destination already exists: b.txt",
+      },
+    );
   });
 
   it("asks for a table name only when the target has that table and may not be overwritten", async () => {
@@ -580,7 +702,9 @@ describe("tauri members that answer as the Electron handlers do", () => {
     const appExportCompatReport = vi.fn(async () => ({ success: true }));
     const api = make({
       appVisualCheckReportText: vi.fn(async () => "text"),
-      appVisualCheckState: vi.fn(async () => ({ state: { state: "done", report: { reportPath: "C:\\r\\mod.visual.txt" } } })),
+      appVisualCheckState: vi.fn(async () => ({
+        state: { state: "done", report: { reportPath: "C:\\r\\mod.visual.txt" } },
+      })),
       appExportCompatReport,
       appViewerPackStaging: vi.fn(async () => stagingOf()),
       appViewerImportPlan: vi.fn(async () => {
@@ -735,10 +859,19 @@ describe("tauri game log members (T2b)", () => {
     });
     const api = createTauriApi({
       subscribeBackendEvents: () => () => {},
-      commands: fakeCommands({ appGameLogList, appGameLogOpen, appGameLogClose, appGameLogStopWatching, appGameLogSearch }),
+      commands: fakeCommands({
+        appGameLogList,
+        appGameLogOpen,
+        appGameLogClose,
+        appGameLogStopWatching,
+        appGameLogSearch,
+      }),
     }) as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
     await expect(api.gameLogList()).resolves.toEqual({ success: true, logs: [], errorCounts: {} });
-    await expect(api.gameLogOpen("C:\\game\\script_log_010124_1200.txt")).resolves.toEqual({ success: true, lines: ["a"] });
+    await expect(api.gameLogOpen("C:\\game\\script_log_010124_1200.txt")).resolves.toEqual({
+      success: true,
+      lines: ["a"],
+    });
     expect(appGameLogOpen).toHaveBeenLastCalledWith("C:\\game\\script_log_010124_1200.txt");
     // Anything but a string is no path (Electron answers "Not a game log file." for it).
     await api.gameLogOpen(5);
@@ -804,7 +937,15 @@ describe("tauri game log members (T2b)", () => {
 
 describe("tauri Unit Viewer and Visuals members (T3c)", () => {
   const mod = (name: string, loadOrder?: number) =>
-    ({ name, path: `C:\\m\\${name}`, humanName: name.replace(".pack", ""), loadOrder, lastChangedLocal: 7, isEnabled: true, size: 1 }) as unknown as Mod;
+    ({
+      name,
+      path: `C:\\m\\${name}`,
+      humanName: name.replace(".pack", ""),
+      loadOrder,
+      lastChangedLocal: 7,
+      isEnabled: true,
+      size: 1,
+    }) as unknown as Mod;
   const makeMembers = () => {
     // The page's `invoke` resolves the response body (`application/json`) already parsed.
     const answer = (text: string) => vi.fn(async (..._args: unknown[]) => JSON.parse(text) as unknown);
@@ -841,7 +982,11 @@ describe("tauri Unit Viewer and Visuals members (T3c)", () => {
     await expect(api.getVisualsUnitsData(mods)).resolves.toEqual({ success: true, sessionId: "visuals_x", units: [] });
     await expect(api.getVisualsUnitParts(mods)).resolves.toEqual({ success: true, units: {} });
     await expect(api.getUnitViewerCatalog(mods)).resolves.toEqual({ success: true, sessionId: "s", groups: [] });
-    for (const command of [commands.appGetVisualsUnitsData, commands.appGetVisualsUnitParts, commands.appGetUnitViewerCatalog]) {
+    for (const command of [
+      commands.appGetVisualsUnitsData,
+      commands.appGetVisualsUnitParts,
+      commands.appGetUnitViewerCatalog,
+    ]) {
       expect(command).toHaveBeenCalledWith(sent);
     }
     // The caller's array is not reordered.
@@ -879,7 +1024,11 @@ describe("tauri Unit Viewer and Visuals members (T3c)", () => {
     expect(commands.appOpenInAssetEditor).toHaveBeenLastCalledWith("s", "f", "new", null);
     await api.openInAssetEditor("s", "f", "existing", "pp");
     expect(commands.appOpenInAssetEditor).toHaveBeenLastCalledWith("s", "f", "existing", "pp");
-    await expect(api.extractVisualsFilesToDirectory("s", "out", ["a"])).resolves.toEqual({ success: true, writtenCount: 1, skipped: [] });
+    await expect(api.extractVisualsFilesToDirectory("s", "out", ["a"])).resolves.toEqual({
+      success: true,
+      writtenCount: 1,
+      skipped: [],
+    });
     expect(commands.appExtractVisualsFilesToDirectory).toHaveBeenLastCalledWith({
       sessionId: "s",
       outputDirectory: "out",
@@ -892,13 +1041,19 @@ describe("tauri Unit Viewer and Visuals members (T3c)", () => {
   });
 
   it("hands a large answer with localised and separator characters over unchanged, and passes a failure answer through", async () => {
-    const answer = { success: true, groups: [{ name: "Königsmörder \u2028 \u2029 – 日本語 \u{1F409}", rows: [1.5, null, "a\"b\\c"] }] };
+    const answer = {
+      success: true,
+      groups: [{ name: "Königsmörder \u2028 \u2029 – 日本語 \u{1F409}", rows: [1.5, null, 'a"b\\c'] }],
+    };
     const failure = { success: false, error: "Only available for Warhammer 3" };
     const catalog = vi.fn(async () => structuredClone(answer));
     const parts = vi.fn(async () => structuredClone(failure));
     const api = createTauriApi({
       subscribeBackendEvents: () => () => {},
-      commands: fakeCommands({ appGetUnitViewerCatalog: catalog, appGetVisualsUnitParts: parts } as unknown as Partial<TauriAppCommands>),
+      commands: fakeCommands({
+        appGetUnitViewerCatalog: catalog,
+        appGetVisualsUnitParts: parts,
+      } as unknown as Partial<TauriAppCommands>),
     }) as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
     const got = await api.getUnitViewerCatalog([]);
     expect(got).toEqual(answer);
@@ -921,11 +1076,20 @@ describe("tauri Unit Viewer and Visuals members (T3c)", () => {
     const failed = { success: false, error: "backend down" };
     await expect(api.getUnitViewerCatalog([])).resolves.toEqual(failed);
     await expect(api.searchVisualsFiles("s", "q")).resolves.toEqual(failed);
-    await expect(api.extractVisualsFilesToDirectory("s", "o", ["a"])).resolves.toEqual({ ...failed, writtenCount: 0, skipped: [] });
+    await expect(api.extractVisualsFilesToDirectory("s", "o", ["a"])).resolves.toEqual({
+      ...failed,
+      writtenCount: 0,
+      skipped: [],
+    });
   });
 
   it("is safe in the renderer bundle: the mod sorting it uses imports nothing from Node", () => {
-    for (const file of ["../src/featureModArgs.ts", "../src/modSortingHelpers.ts", "../src/loadOrderRules.ts", "../src/utility/htmlEntities.ts"]) {
+    for (const file of [
+      "../src/featureModArgs.ts",
+      "../src/modSortingHelpers.ts",
+      "../src/loadOrderRules.ts",
+      "../src/utility/htmlEntities.ts",
+    ]) {
       const source = readFileSync(new URL(file, import.meta.url), "utf8");
       expect(source, file).not.toMatch(/from\s+["'](node:|fs|path|os|crypto|electron)/);
     }
@@ -1019,15 +1183,18 @@ describe("tauri window.api shim", () => {
     expect(runId).toBe(request.runId);
     expect(request.utcOffsetMinutes).toEqual(expect.any(Number));
     api.cancelWorkshopModStaging("run-1");
-    await vi.waitFor(() => expect(appCancelWorkshopStaging).toHaveBeenCalledWith(
-      JSON.stringify({ runId: "run-1", senderId: "tauri-main" }),
-    ));
+    await vi.waitFor(() =>
+      expect(appCancelWorkshopStaging).toHaveBeenCalledWith(JSON.stringify({ runId: "run-1", senderId: "tauri-main" })),
+    );
   });
 
   it("adapts optimizer and visual-check backend events to Electron callback arguments", () => {
     const eventCallbacks: Array<(name: string, payload: string) => void> = [];
     const api = createTauriApi({
-      subscribeBackendEvents: (callback) => { eventCallbacks.push(callback); return () => {}; },
+      subscribeBackendEvents: (callback) => {
+        eventCallbacks.push(callback);
+        return () => {};
+      },
     }) as unknown as Record<string, (...args: unknown[]) => unknown>;
     const optimizer = vi.fn();
     const visual = vi.fn();
@@ -1204,11 +1371,22 @@ describe("Tauri Buildings, Ancillaries and campaign map members", () => {
     await expect(api.getAncillariesCatalog(mods)).resolves.toEqual(JSON.parse(reply));
     await expect(api.getAncillariesDetail(mods, "item", ancillaryEdits)).resolves.toEqual(JSON.parse(reply));
     await expect(api.getEsfMap(mods, "wh3_main_combi")).resolves.toEqual(JSON.parse(reply));
-    expect(commands.appGetBuildingsCatalog).toHaveBeenCalledWith({ mods: expectedMods, pendingRows: { building_levels: [expectedRow] } });
+    expect(commands.appGetBuildingsCatalog).toHaveBeenCalledWith({
+      mods: expectedMods,
+      pendingRows: { building_levels: [expectedRow] },
+    });
     expect(commands.appGetBuildingsRegionView).toHaveBeenCalledWith({ mods: expectedMods, query, pendingRows: null });
-    expect(commands.appGetBuildingsCaiRows).toHaveBeenCalledWith({ mods: expectedMods, chainKey: "chain", pendingRows: { building_levels: [expectedRow] } });
+    expect(commands.appGetBuildingsCaiRows).toHaveBeenCalledWith({
+      mods: expectedMods,
+      chainKey: "chain",
+      pendingRows: { building_levels: [expectedRow] },
+    });
     expect(commands.appGetAncillariesCatalog).toHaveBeenCalledWith({ mods: expectedMods, pendingRows: null });
-    expect(commands.appGetAncillariesDetail).toHaveBeenCalledWith({ mods: expectedMods, key: "item", pendingRows: { __loc__: [expectedRow] } });
+    expect(commands.appGetAncillariesDetail).toHaveBeenCalledWith({
+      mods: expectedMods,
+      key: "item",
+      pendingRows: { __loc__: [expectedRow] },
+    });
     expect(commands.appGetEsfMap).toHaveBeenCalledWith(expectedMods, "wh3_main_combi");
   });
 
@@ -1432,7 +1610,11 @@ describe("Tauri staged pack edits in every window", () => {
         return { success: true, savedPath: PACK, replacedOriginal: true };
       },
       appViewerPackFiles: async () => ["script\\old.lua"],
-      appViewerReadFile: async (_path, name) => ({ found: true, text: staged.get(name)?.content ?? "disk", bytesBase64: staged.get(name)?.content ?? "disk" }),
+      appViewerReadFile: async (_path, name) => ({
+        found: true,
+        text: staged.get(name)?.content ?? "disk",
+        bytesBase64: staged.get(name)?.content ?? "disk",
+      }),
       appViewerPackView: async () => ({ packPath: PACK, tables: [TABLE], packedFiles: {} }),
     };
     const page = () => {
@@ -1458,7 +1640,13 @@ describe("Tauri staged pack edits in every window", () => {
   };
   const settle = () => new Promise((resolve) => setTimeout(resolve, 10));
   const table = (value: string) =>
-    ({ name: TABLE, schemaFields: [value], tableSchema: { version: 1, fields: [] }, file_size: 0, start_pos: 0 }) as never;
+    ({
+      name: TABLE,
+      schemaFields: [value],
+      tableSchema: { version: 1, fields: [] },
+      file_size: 0,
+      start_pos: 0,
+    }) as never;
 
   it("shows what one window stages, deletes and saves in the other", async () => {
     const { page } = rust();
@@ -1515,12 +1703,17 @@ describe("Tauri staged pack edits in every window", () => {
     await settle();
     expect(reloaded.seen.log).toEqual(["staged", "packData"]);
     expect(reloaded.seen.unsaved[0].schemaFields).toEqual(["staged"]);
-    await expect(reloaded.api.readFileFromPack(PACK, "script\\old.lua")).resolves.toEqual({ success: true, text: "staged text" });
+    await expect(reloaded.api.readFileFromPack(PACK, "script\\old.lua")).resolves.toEqual({
+      success: true,
+      text: "staged text",
+    });
 
     await reloaded.api.saveDBTableEdits(PACK, reloaded.seen.unsaved[0]);
     expect(staged.get(TABLE)!.content).toBe(JSON.stringify(["staged"]));
 
-    await reloaded.api.renamePackedFilesInPack(PACK, [{ originalPath: "script\\old.lua", newPath: "script\\renamed.lua" }]);
+    await reloaded.api.renamePackedFilesInPack(PACK, [
+      { originalPath: "script\\old.lua", newPath: "script\\renamed.lua" },
+    ]);
     expect(staged.get("script\\renamed.lua")!.content).toBe("staged text");
   });
 });

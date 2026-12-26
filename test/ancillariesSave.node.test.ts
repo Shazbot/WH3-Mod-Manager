@@ -163,9 +163,7 @@ describe("buildPackedFilesFromNewRows", () => {
     const state = stateWith([{ table: "ancillaries_tables", values: { key: "x", uniqueness_score: "not a number" } }]);
     const { files } = buildPackedFilesFromNewRows({ state, tableSchemas: schemas, fileName: "f" });
 
-    const byName = Object.fromEntries(
-      rowsOf(files[0], ancillariesSchema)[0].map((c) => [c.name, c.resolvedKeyValue]),
-    );
+    const byName = Object.fromEntries(rowsOf(files[0], ancillariesSchema)[0].map((c) => [c.name, c.resolvedKeyValue]));
     expect(byName.uniqueness_score).toBe("0");
     expect(byName.transferrable).toBe("1");
   });

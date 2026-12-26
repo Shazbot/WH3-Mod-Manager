@@ -149,22 +149,33 @@ describe("tauri asset host members", () => {
   it("builds the faction mask URLs with the Unit Viewer session id and keeps the default error text", async () => {
     let answer: unknown = {
       success: true,
-      bindings: [{ baseColourSourcePath: "tex\\a.dds", baseColourPreviewFileNames: ["a_1.ktx2", "a.ktx2"], maskPath: "Tex\\M.dds" }],
+      bindings: [
+        {
+          baseColourSourcePath: "tex\\a.dds",
+          baseColourPreviewFileNames: ["a_1.ktx2", "a.ktx2"],
+          maskPath: "Tex\\M.dds",
+        },
+      ],
     };
     const api = makeApi({
       appAssetHostOrdinal: async () => 1,
       appAssetHostRequest: async (operation: string, argsJson: string) => {
-        expect([operation, JSON.parse(argsJson)]).toEqual(["factionMaskBindings", expect.objectContaining({ sessionId: "uv-session", assetPath: "wm_all" })]);
+        expect([operation, JSON.parse(argsJson)]).toEqual([
+          "factionMaskBindings",
+          expect.objectContaining({ sessionId: "uv-session", assetPath: "wm_all" }),
+        ]);
         return answer;
       },
     });
     await expect(api.getUnitPainterFactionMaskBindings("uv-session", "wm_all")).resolves.toEqual({
       success: true,
-      bindings: [{
-        baseColourSourcePath: "tex\\a.dds",
-        baseColourPreviewFileNames: ["a_1.ktx2", "a.ktx2"],
-        maskUrl: unitAssetUrl("uv-session", "Tex\\M.dds"),
-      }],
+      bindings: [
+        {
+          baseColourSourcePath: "tex\\a.dds",
+          baseColourPreviewFileNames: ["a_1.ktx2", "a.ktx2"],
+          maskUrl: unitAssetUrl("uv-session", "Tex\\M.dds"),
+        },
+      ],
     });
     expect(unitAssetUrl("uv-session", "Tex\\M.dds")).toContain("uv-session");
     answer = { success: false };

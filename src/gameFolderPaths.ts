@@ -27,6 +27,4 @@ export const areGameFoldersConfigured = (folderPaths: GameFolderPaths): boolean 
   !!folderPaths.gamePath && !!folderPaths.dataFolder && (isEpicGame(folderPaths) || !!folderPaths.contentFolder);
 
 export const getEpicModsFolder = (folderPaths: Pick<GameFolderPaths, "store" | "gamePath">): string | undefined =>
-  isEpicGame(folderPaths) && folderPaths.gamePath
-    ? `${folderPaths.gamePath.replace(/[\\/]+$/, "")}\\mods`
-    : undefined;
+  isEpicGame(folderPaths) && folderPaths.gamePath ? `${folderPaths.gamePath.replace(/[\\/]+$/, "")}\\mods` : undefined;

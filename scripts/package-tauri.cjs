@@ -31,13 +31,7 @@ const DEVELOPMENT_MARKER = "whmm-build-kind=development";
 const TEST_ENDPOINT_VARIABLE = "WHMM_UPDATE_TEST_RELEASE_URL";
 
 /** Files in the zip that are not copied straight from the repository. */
-const BUILT_FILES = [
-  "wh3mm.exe",
-  "whmm-cli.exe",
-  "LICENSE",
-  "licenses/THIRD-PARTY-NOTICES.txt",
-  WEBVIEW2.file,
-];
+const BUILT_FILES = ["wh3mm.exe", "whmm-cli.exe", "LICENSE", "licenses/THIRD-PARTY-NOTICES.txt", WEBVIEW2.file];
 
 function fail(message) {
   throw new Error(`[package:tauri] ${message}`);

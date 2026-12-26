@@ -57,9 +57,7 @@ describe("variant mesh preview helpers", () => {
   });
 
   it("uses default active meshes to form tech animation paths", () => {
-    expect(getVariantMeshTechAnimationPaths(catalog)).toEqual([
-      "models\\human\\tech\\helmet.anim",
-    ]);
+    expect(getVariantMeshTechAnimationPaths(catalog)).toEqual(["models\\human\\tech\\helmet.anim"]);
     expect(getVariantMeshTechAnimationPaths({ ...catalog, slots: catalog.slots.slice(0, 1) })).toEqual([
       "models\\human\\tech\\helmet.anim",
     ]);

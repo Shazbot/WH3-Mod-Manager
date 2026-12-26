@@ -49,9 +49,7 @@ export interface OptimizerRunTotals {
   drawCallsEliminated: number;
 }
 
-export const totalOptimizerRun = (
-  report: OptimizerRunReport,
-): OptimizerRunTotals => {
+export const totalOptimizerRun = (report: OptimizerRunReport): OptimizerRunTotals => {
   const totals: OptimizerRunTotals = {
     optimized: 0,
     alreadyOptimal: 0,

@@ -23,18 +23,18 @@ The migration premise has expired. WHMM already runs on Tauri v2. The current ba
 
 ### Ranked shortlist
 
-| Rank | ID | Decision | Why first |
-|---:|---|---|---|
-| 1 | A07 | Recommend | A same-size replacement with preserved mtime can evade edit conflict checks. |
-| 2 | N01 | Recommend | ESF decoding can reserve up to 2 GiB immediately and retry without an output ceiling. |
-| 3 | A04 | Recommend | Physical paths differing only in case can select the same vanilla data on Linux. |
-| 4 | N02 | Recommend | Recursive pruning uses stack proportional to the depth of a disabled flow branch. |
-| 5 | N03 | Recommend | Staged thumbnail updates can wait indefinitely under sustained activity and repeatedly scan the catalog. |
-| 6 | A09 | Benchmark | Three builders hold all parallel mod projections before applying the first one. |
-| 7 | A10 | Benchmark | Parsed-table budgets multiply by open pack and overflow discards all resident tables in that pack. |
-| 8 | N04 | Recommend | Two DB Clone loops repeat a full scan already implemented as a lazy index. |
-| 9 | A01 | Benchmark | An optional column request can reconstruct the entire cached table per requested optional field. |
-| 10 | A12 | Benchmark | Desktop search sends batches and returns the complete result set again. |
+| Rank | ID  | Decision  | Why first                                                                                                |
+| ---: | --- | --------- | -------------------------------------------------------------------------------------------------------- |
+|    1 | A07 | Recommend | A same-size replacement with preserved mtime can evade edit conflict checks.                             |
+|    2 | N01 | Recommend | ESF decoding can reserve up to 2 GiB immediately and retry without an output ceiling.                    |
+|    3 | A04 | Recommend | Physical paths differing only in case can select the same vanilla data on Linux.                         |
+|    4 | N02 | Recommend | Recursive pruning uses stack proportional to the depth of a disabled flow branch.                        |
+|    5 | N03 | Recommend | Staged thumbnail updates can wait indefinitely under sustained activity and repeatedly scan the catalog. |
+|    6 | A09 | Benchmark | Three builders hold all parallel mod projections before applying the first one.                          |
+|    7 | A10 | Benchmark | Parsed-table budgets multiply by open pack and overflow discards all resident tables in that pack.       |
+|    8 | N04 | Recommend | Two DB Clone loops repeat a full scan already implemented as a lazy index.                               |
+|    9 | A01 | Benchmark | An optional column request can reconstruct the entire cached table per requested optional field.         |
+|   10 | A12 | Benchmark | Desktop search sends batches and returns the complete result set again.                                  |
 
 ### Evidence boundary
 
@@ -53,22 +53,22 @@ The available graph indexes the sibling master checkout only. Evidence comes fro
 
 ## Checklist disposition
 
-| ID | Disposition | Current assessment |
-|---|---|---|
-| A01 | Investigate/benchmark | Reduce redundant projection first. Native i64 storage already exists underneath text APIs. |
-| A02 | Investigate/benchmark | Share ordering mechanics selectively. Reject universal reader ownership. See N04. |
-| A03 | Investigate/benchmark | Keep lossless cells. Measure cache weights and remove a LOC copy separately. |
-| A04 | Recommend | Separate physical identity from virtual paths. Defer blanket numeric DTO conversion. |
+| ID  | Disposition              | Current assessment                                                                                    |
+| --- | ------------------------ | ----------------------------------------------------------------------------------------------------- |
+| A01 | Investigate/benchmark    | Reduce redundant projection first. Native i64 storage already exists underneath text APIs.            |
+| A02 | Investigate/benchmark    | Share ordering mechanics selectively. Reject universal reader ownership. See N04.                     |
+| A03 | Investigate/benchmark    | Keep lossless cells. Measure cache weights and remove a LOC copy separately.                          |
+| A04 | Recommend                | Separate physical identity from virtual paths. Defer blanket numeric DTO conversion.                  |
 | A05 | Already resolved in part | Electron and N-API gone. Preserve JS-compatible projections and narrow desktop transport work to A12. |
-| A06 | Already resolved in part | Epoch and same-key coordination exist. Reject a wholesale state rewrite. |
-| A07 | Recommend | Strengthen revision checks. Keep serialized commits. |
-| A08 | Recommend | Distinguish skipped tables and fallback causes without changing public error contracts. |
-| A09 | Investigate/benchmark | Bound intermediate lifetimes first. Preserve existing cancellation and job coordination. |
-| A10 | Investigate/benchmark | Calibrate viewer accounting, eviction and concurrent misses. |
-| A11 | Recommend | Enforce ordered-map invariants on decode. Defer dependency substitutions. |
-| A12 | Investigate/benchmark | Profile the actual Tauri search path and retain completion guarantees. |
-| A13 | Recommend | Reuse indexed lookup and move unique icon buffers. See N04 and N05. |
-| A14 | Defer | Measure CLI coupling before changing crate boundaries. |
+| A06 | Already resolved in part | Epoch and same-key coordination exist. Reject a wholesale state rewrite.                              |
+| A07 | Recommend                | Strengthen revision checks. Keep serialized commits.                                                  |
+| A08 | Recommend                | Distinguish skipped tables and fallback causes without changing public error contracts.               |
+| A09 | Investigate/benchmark    | Bound intermediate lifetimes first. Preserve existing cancellation and job coordination.              |
+| A10 | Investigate/benchmark    | Calibrate viewer accounting, eviction and concurrent misses.                                          |
+| A11 | Recommend                | Enforce ordered-map invariants on decode. Defer dependency substitutions.                             |
+| A12 | Investigate/benchmark    | Profile the actual Tauri search path and retain completion guarantees.                                |
+| A13 | Recommend                | Reuse indexed lookup and move unique icon buffers. See N04 and N05.                                   |
+| A14 | Defer                    | Measure CLI coupling before changing crate boundaries.                                                |
 
 ## Correctness, resilience and maintainability
 
@@ -179,15 +179,15 @@ Serialize a borrowed desktop event struct directly. Measure final payload versus
 
 Use the same pinned revision, release settings, game/schema/language, exact pack list, order and machine for each paired run. Record pack count, bytes, row counts, storage and OS. Separate cold app/cache, warm cache and warm process runs. Record the OS page-cache state where known. Repeat paired runs, report sample count, median and spread, and use tail percentiles only with sufficient samples. Measure backend and WebView processes separately. Distinguish reservations, live allocations, peak RSS and retained RSS after handles are released. Record profiling overhead.
 
-| Workload | Compare and record | Acceptance checks |
-|---|---|---|
-| Vanilla-only, DB/LOC/index cold and warm | Cache hits, fallback causes, typed-table calls, allocations, copied bytes, wall time | Cached/live equivalence, optional and integer fixtures |
-| Large ordered mod list, Skills/Tech/Units | Current versus chunked, then projection separately. Peak live ModRead bytes, CPU, RSS, throughput | Golden models, localization and override order |
-| Large pack and many open packs | Repeated DB Clone, paging, reverse lookup, eviction, same-key parallel misses | Exact row order, hit rate, parses per key, retained bytes after close |
-| Concurrent search, viewer, compatibility and feature builds | Queue wait, time to first page, CPU saturation, cancellation lag, memory and open handles | No stale publication, preserve interactive latency and completion |
-| Editing/save on Windows and Linux | External replacement, aliases, failed writes, Save As, discard, conflict timing | Reopen and compare raw unchanged bytes, preserve staged edits on failure |
-| Desktop search and assets | Sparse/dense hits, cancellation, large rows, icons, models, per-event and final bytes | Full result parity, no missing events or leaked handles |
-| ESF, flow and watcher stress | Largest supported campaign, malformed lengths, deep pruned graphs, image bursts | Bounded failure, deterministic skipped order and timely thumbnails |
+| Workload                                                    | Compare and record                                                                                | Acceptance checks                                                        |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| Vanilla-only, DB/LOC/index cold and warm                    | Cache hits, fallback causes, typed-table calls, allocations, copied bytes, wall time              | Cached/live equivalence, optional and integer fixtures                   |
+| Large ordered mod list, Skills/Tech/Units                   | Current versus chunked, then projection separately. Peak live ModRead bytes, CPU, RSS, throughput | Golden models, localization and override order                           |
+| Large pack and many open packs                              | Repeated DB Clone, paging, reverse lookup, eviction, same-key parallel misses                     | Exact row order, hit rate, parses per key, retained bytes after close    |
+| Concurrent search, viewer, compatibility and feature builds | Queue wait, time to first page, CPU saturation, cancellation lag, memory and open handles         | No stale publication, preserve interactive latency and completion        |
+| Editing/save on Windows and Linux                           | External replacement, aliases, failed writes, Save As, discard, conflict timing                   | Reopen and compare raw unchanged bytes, preserve staged edits on failure |
+| Desktop search and assets                                   | Sparse/dense hits, cancellation, large rows, icons, models, per-event and final bytes             | Full result parity, no missing events or leaked handles                  |
+| ESF, flow and watcher stress                                | Largest supported campaign, malformed lengths, deep pruned graphs, image bursts                   | Bounded failure, deterministic skipped order and timely thumbnails       |
 
 Use existing feature, search, flow and cache golden suites as baselines. Extend them with the cases listed per finding. Reject a speedup that changes supported-game behavior or increases peak memory beyond the workload budget. Establish that budget from baseline measurements and deployment constraints before setting numerical targets.
 

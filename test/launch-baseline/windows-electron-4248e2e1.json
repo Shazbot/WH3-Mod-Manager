@@ -164,9 +164,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -267,9 +265,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -331,9 +327,7 @@
           "name": "addToast",
           "payload": {
             "type": "warning",
-            "messages": [
-              "Mod Blocked.pack in modding is older than the one in data!"
-            ],
+            "messages": ["Mod Blocked.pack in modding is older than the one in data!"],
             "startTime": "<timestamp>"
           }
         }
@@ -448,9 +442,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -521,9 +513,7 @@
           "name": "addToast",
           "payload": {
             "type": "info",
-            "messages": [
-              "Processing flows..."
-            ],
+            "messages": ["Processing flows..."],
             "startTime": "<timestamp>"
           }
         },
@@ -558,9 +548,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -681,9 +669,7 @@
           "name": "addToast",
           "payload": {
             "type": "info",
-            "messages": [
-              "Using cached flow output..."
-            ],
+            "messages": ["Using cached flow output..."],
             "startTime": "<timestamp>"
           }
         },
@@ -718,9 +704,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -870,9 +854,7 @@
           "name": "addToast",
           "payload": {
             "type": "info",
-            "messages": [
-              "Processing flows..."
-            ],
+            "messages": ["Processing flows..."],
             "startTime": "<timestamp>"
           }
         },
@@ -907,9 +889,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -1029,9 +1009,7 @@
           "name": "addToast",
           "payload": {
             "type": "info",
-            "messages": [
-              "Processing flows..."
-            ],
+            "messages": ["Processing flows..."],
             "startTime": "<timestamp>"
           }
         },
@@ -1066,9 +1044,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -1354,9 +1330,7 @@
           "name": "addToast",
           "payload": {
             "type": "info",
-            "messages": [
-              "Processing flows..."
-            ],
+            "messages": ["Processing flows..."],
             "startTime": "<timestamp>"
           }
         },
@@ -1391,9 +1365,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -1487,9 +1459,7 @@
           "name": "addToast",
           "payload": {
             "type": "info",
-            "messages": [
-              "Processing flows..."
-            ],
+            "messages": ["Processing flows..."],
             "startTime": "<timestamp>"
           }
         },
@@ -1524,9 +1494,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -2008,9 +1976,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -2195,9 +2161,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -2432,9 +2396,7 @@
           "name": "addToast",
           "payload": {
             "type": "warning",
-            "messages": [
-              "Game executable not found: <fixture>\\game\\Warhammer3.exe"
-            ],
+            "messages": ["Game executable not found: <fixture>\\game\\Warhammer3.exe"],
             "startTime": "<timestamp>"
           }
         },
@@ -2492,9 +2454,7 @@
           "name": "addToast",
           "payload": {
             "type": "info",
-            "messages": [
-              "Not removing unused factions: 00-override.pack overrides Mixer's startpos"
-            ],
+            "messages": ["Not removing unused factions: 00-override.pack overrides Mixer's startpos"],
             "startTime": "<timestamp>"
           }
         },
@@ -2537,9 +2497,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -2693,9 +2651,7 @@
           "name": "addToast",
           "payload": {
             "type": "info",
-            "messages": [
-              "Removing 2 unused Mixer factions (first time takes ~15 s)"
-            ],
+            "messages": ["Removing 2 unused Mixer factions (first time takes ~15 s)"],
             "startTime": "<timestamp>"
           }
         },
@@ -2738,9 +2694,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -2852,10 +2806,7 @@
       "verifiedStartpos": {
         "sha256": "a7bd6c6a582351ae6b5da55a148ec867a1a47f93f63410b00633a9b70863a640",
         "bytes": 3520,
-        "removedFactions": [
-          "faction_07",
-          "faction_08"
-        ]
+        "removedFactions": ["faction_07", "faction_08"]
       }
     },
     "mixer-trim-repeat": {
@@ -2920,9 +2871,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -3051,10 +3000,7 @@
       "verifiedStartpos": {
         "sha256": "a7bd6c6a582351ae6b5da55a148ec867a1a47f93f63410b00633a9b70863a640",
         "bytes": 3520,
-        "removedFactions": [
-          "faction_07",
-          "faction_08"
-        ]
+        "removedFactions": ["faction_07", "faction_08"]
       }
     },
     "mod-list-fallback": {
@@ -3107,9 +3053,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "my_mods.txt;"
-        ],
+        "args": ["my_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "my_mods.txt",
@@ -3211,9 +3155,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -3328,13 +3270,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "game_startup_mode",
-          "campaign_load",
-          "T6 fake launch",
-          ";",
-          "used_mods.txt;"
-        ],
+        "args": ["game_startup_mode", "campaign_load", "T6 fake launch", ";", "used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -3583,17 +3519,12 @@
             "protocol": 1,
             "runId": "<run-2>",
             "sessionTimeoutMs": 120000,
-            "targetArguments": [
-              "used_mods.txt;"
-            ],
+            "targetArguments": ["used_mods.txt;"],
             "targetPath": "<fixture>\\game\\Warhammer3.exe",
             "targetSha256": null,
             "targetWorkingDirectory": "<fixture>\\game"
           },
-          "runFolderEntries": [
-            "payloads",
-            "plan.json"
-          ]
+          "runFolderEntries": ["payloads", "plan.json"]
         },
         {
           "event": "status",
@@ -3826,17 +3757,12 @@
             "protocol": 1,
             "runId": "<run-2>",
             "sessionTimeoutMs": 120000,
-            "targetArguments": [
-              "used_mods.txt;"
-            ],
+            "targetArguments": ["used_mods.txt;"],
             "targetPath": "<fixture>\\game\\Warhammer3.exe",
             "targetSha256": null,
             "targetWorkingDirectory": "<fixture>\\game"
           },
-          "runFolderEntries": [
-            "payloads",
-            "plan.json"
-          ]
+          "runFolderEntries": ["payloads", "plan.json"]
         },
         {
           "code": 3,
@@ -4061,17 +3987,12 @@
             "protocol": 1,
             "runId": "<run-2>",
             "sessionTimeoutMs": 120000,
-            "targetArguments": [
-              "used_mods.txt;"
-            ],
+            "targetArguments": ["used_mods.txt;"],
             "targetPath": "<fixture>\\game\\Warhammer3.exe",
             "targetSha256": null,
             "targetWorkingDirectory": "<fixture>\\game"
           },
-          "runFolderEntries": [
-            "payloads",
-            "plan.json"
-          ]
+          "runFolderEntries": ["payloads", "plan.json"]
         },
         {
           "event": "status",
@@ -4352,17 +4273,12 @@
             "protocol": 1,
             "runId": "<run-2>",
             "sessionTimeoutMs": 120000,
-            "targetArguments": [
-              "used_mods.txt;"
-            ],
+            "targetArguments": ["used_mods.txt;"],
             "targetPath": "<fixture>\\game\\Warhammer3.exe",
             "targetSha256": null,
             "targetWorkingDirectory": "<fixture>\\game"
           },
-          "runFolderEntries": [
-            "payloads",
-            "plan.json"
-          ]
+          "runFolderEntries": ["payloads", "plan.json"]
         },
         {
           "event": "status",
@@ -4684,17 +4600,12 @@
             "protocol": 1,
             "runId": "<run-2>",
             "sessionTimeoutMs": 120000,
-            "targetArguments": [
-              "used_mods.txt;"
-            ],
+            "targetArguments": ["used_mods.txt;"],
             "targetPath": "<fixture>\\game\\Warhammer3.exe",
             "targetSha256": null,
             "targetWorkingDirectory": "<fixture>\\game"
           },
-          "runFolderEntries": [
-            "payloads",
-            "plan.json"
-          ]
+          "runFolderEntries": ["payloads", "plan.json"]
         },
         {
           "event": "status",
@@ -4732,17 +4643,12 @@
             "protocol": 1,
             "runId": "<run-3>",
             "sessionTimeoutMs": 120000,
-            "targetArguments": [
-              "used_mods.txt;"
-            ],
+            "targetArguments": ["used_mods.txt;"],
             "targetPath": "<fixture>\\game\\Warhammer3.exe",
             "targetSha256": null,
             "targetWorkingDirectory": "<fixture>\\game"
           },
-          "runFolderEntries": [
-            "payloads",
-            "plan.json"
-          ]
+          "runFolderEntries": ["payloads", "plan.json"]
         },
         {
           "event": "status",
@@ -4933,9 +4839,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -5020,17 +4924,12 @@
             "protocol": 1,
             "runId": "<run-2>",
             "sessionTimeoutMs": 120000,
-            "targetArguments": [
-              "used_mods.txt;"
-            ],
+            "targetArguments": ["used_mods.txt;"],
             "targetPath": "<fixture>\\game\\Warhammer3.exe",
             "targetSha256": null,
             "targetWorkingDirectory": "<fixture>\\game"
           },
-          "runFolderEntries": [
-            "payloads",
-            "plan.json"
-          ]
+          "runFolderEntries": ["payloads", "plan.json"]
         },
         {
           "event": "status",
@@ -5172,9 +5071,7 @@
           "name": "addToast",
           "payload": {
             "type": "warning",
-            "messages": [
-              "Unable to launch the game. direct: exited with code 37"
-            ],
+            "messages": ["Unable to launch the game. direct: exited with code 37"],
             "startTime": "<timestamp>"
           }
         },
@@ -5184,9 +5081,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -5385,9 +5280,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -5719,9 +5612,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -5832,11 +5723,7 @@
         }
       },
       "verifiedInertHost": {
-        "commands": [
-          "check-dds",
-          "version",
-          "optimize"
-        ],
+        "commands": ["check-dds", "version", "optimize"],
         "identicalPackSha256": "3253421de493d9340d9a918d2477da08854a6e24aa48aae0356745e42f3b736d"
       }
     },
@@ -6092,9 +5979,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -6494,9 +6379,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -6721,9 +6604,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -7073,9 +6954,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -7210,9 +7089,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -7299,9 +7176,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -7402,9 +7277,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -7654,9 +7527,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -7994,9 +7865,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -8190,9 +8059,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -8469,9 +8336,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -8532,9 +8397,7 @@
           "name": "addToast",
           "payload": {
             "type": "info",
-            "messages": [
-              "loc:processingMods"
-            ],
+            "messages": ["loc:processingMods"],
             "startTime": "<timestamp>"
           }
         },
@@ -8577,9 +8440,7 @@
         }
       ],
       "fakeGame": {
-        "args": [
-          "used_mods.txt;"
-        ],
+        "args": ["used_mods.txt;"],
         "current_dir": "<fixture>\\game",
         "mod_list": {
           "file": "used_mods.txt",
@@ -8783,20 +8644,14 @@
     },
     "launch": {
       "steam-native": {
-        "present": [
-          "steam"
-        ],
+        "present": ["steam"],
         "plan": {
           "kind": "launch",
           "candidates": [
             {
               "launcher": "steam",
               "command": "<fixture>/bins/launch-steam-native/steam",
-              "args": [
-                "-applaunch",
-                "1142710",
-                "used_mods.txt;"
-              ]
+              "args": ["-applaunch", "1142710", "used_mods.txt;"]
             }
           ]
         },
@@ -8805,26 +8660,16 @@
           "launch": {
             "launcher": "steam",
             "command": "<fixture>/bins/launch-steam-native/steam",
-            "args": [
-              "-applaunch",
-              "1142710",
-              "used_mods.txt;"
-            ]
+            "args": ["-applaunch", "1142710", "used_mods.txt;"]
           }
         },
         "launcherRecord": {
           "command": "steam",
-          "args": [
-            "-applaunch",
-            "1142710",
-            "used_mods.txt;"
-          ]
+          "args": ["-applaunch", "1142710", "used_mods.txt;"]
         }
       },
       "steam-save-name": {
-        "present": [
-          "steam"
-        ],
+        "present": ["steam"],
         "plan": {
           "kind": "launch",
           "candidates": [
@@ -8848,58 +8693,28 @@
           "launch": {
             "launcher": "steam",
             "command": "<fixture>/bins/launch-steam-save-name/steam",
-            "args": [
-              "-applaunch",
-              "1142710",
-              "game_startup_mode",
-              "campaign_load",
-              "my save;1",
-              ";",
-              "used_mods.txt;"
-            ]
+            "args": ["-applaunch", "1142710", "game_startup_mode", "campaign_load", "my save;1", ";", "used_mods.txt;"]
           }
         },
         "launcherRecord": {
           "command": "steam",
-          "args": [
-            "-applaunch",
-            "1142710",
-            "game_startup_mode",
-            "campaign_load",
-            "my save;1",
-            ";",
-            "used_mods.txt;"
-          ]
+          "args": ["-applaunch", "1142710", "game_startup_mode", "campaign_load", "my save;1", ";", "used_mods.txt;"]
         }
       },
       "steam-exits-nonzero": {
-        "present": [
-          "steam",
-          "flatpak",
-          "protontricks-launch"
-        ],
+        "present": ["steam", "flatpak", "protontricks-launch"],
         "plan": {
           "kind": "launch",
           "candidates": [
             {
               "launcher": "steam",
               "command": "<fixture>/bins/launch-steam-exits-nonzero/steam",
-              "args": [
-                "-applaunch",
-                "1142710",
-                "used_mods.txt;"
-              ]
+              "args": ["-applaunch", "1142710", "used_mods.txt;"]
             },
             {
               "launcher": "protontricks-launch",
               "command": "<fixture>/bins/launch-steam-exits-nonzero/protontricks-launch",
-              "args": [
-                "--cwd-app",
-                "--appid",
-                "1142710",
-                "<fixture>/game/Warhammer3.exe",
-                "used_mods.txt;"
-              ]
+              "args": ["--cwd-app", "--appid", "1142710", "<fixture>/game/Warhammer3.exe", "used_mods.txt;"]
             }
           ]
         },
@@ -8909,31 +8724,18 @@
         },
         "launcherRecord": {
           "command": "steam",
-          "args": [
-            "-applaunch",
-            "1142710",
-            "used_mods.txt;"
-          ]
+          "args": ["-applaunch", "1142710", "used_mods.txt;"]
         }
       },
       "steam-not-executable": {
-        "present": [
-          "steam",
-          "protontricks-launch"
-        ],
+        "present": ["steam", "protontricks-launch"],
         "plan": {
           "kind": "launch",
           "candidates": [
             {
               "launcher": "protontricks-launch",
               "command": "<fixture>/bins/launch-steam-not-executable/protontricks-launch",
-              "args": [
-                "--cwd-app",
-                "--appid",
-                "1142710",
-                "<fixture>/game/Warhammer3.exe",
-                "used_mods.txt;"
-              ]
+              "args": ["--cwd-app", "--appid", "1142710", "<fixture>/game/Warhammer3.exe", "used_mods.txt;"]
             }
           ]
         },
@@ -8942,43 +8744,23 @@
           "launch": {
             "launcher": "protontricks-launch",
             "command": "<fixture>/bins/launch-steam-not-executable/protontricks-launch",
-            "args": [
-              "--cwd-app",
-              "--appid",
-              "1142710",
-              "<fixture>/game/Warhammer3.exe",
-              "used_mods.txt;"
-            ]
+            "args": ["--cwd-app", "--appid", "1142710", "<fixture>/game/Warhammer3.exe", "used_mods.txt;"]
           }
         },
         "launcherRecord": {
           "command": "protontricks-launch",
-          "args": [
-            "--cwd-app",
-            "--appid",
-            "1142710",
-            "<fixture>/game/Warhammer3.exe",
-            "used_mods.txt;"
-          ]
+          "args": ["--cwd-app", "--appid", "1142710", "<fixture>/game/Warhammer3.exe", "used_mods.txt;"]
         }
       },
       "flatpak-only": {
-        "present": [
-          "flatpak"
-        ],
+        "present": ["flatpak"],
         "plan": {
           "kind": "launch",
           "candidates": [
             {
               "launcher": "flatpak",
               "command": "<fixture>/bins/launch-flatpak-only/flatpak",
-              "args": [
-                "run",
-                "com.valvesoftware.Steam",
-                "-applaunch",
-                "1142710",
-                "used_mods.txt;"
-              ]
+              "args": ["run", "com.valvesoftware.Steam", "-applaunch", "1142710", "used_mods.txt;"]
             }
           ]
         },
@@ -8987,44 +8769,23 @@
           "launch": {
             "launcher": "flatpak",
             "command": "<fixture>/bins/launch-flatpak-only/flatpak",
-            "args": [
-              "run",
-              "com.valvesoftware.Steam",
-              "-applaunch",
-              "1142710",
-              "used_mods.txt;"
-            ]
+            "args": ["run", "com.valvesoftware.Steam", "-applaunch", "1142710", "used_mods.txt;"]
           }
         },
         "launcherRecord": {
           "command": "flatpak",
-          "args": [
-            "run",
-            "com.valvesoftware.Steam",
-            "-applaunch",
-            "1142710",
-            "used_mods.txt;"
-          ]
+          "args": ["run", "com.valvesoftware.Steam", "-applaunch", "1142710", "used_mods.txt;"]
         }
       },
       "flatpak-probe-fails": {
-        "present": [
-          "flatpak",
-          "protontricks-launch"
-        ],
+        "present": ["flatpak", "protontricks-launch"],
         "plan": {
           "kind": "launch",
           "candidates": [
             {
               "launcher": "protontricks-launch",
               "command": "<fixture>/bins/launch-flatpak-probe-fails/protontricks-launch",
-              "args": [
-                "--cwd-app",
-                "--appid",
-                "1142710",
-                "<fixture>/game/Warhammer3.exe",
-                "used_mods.txt;"
-              ]
+              "args": ["--cwd-app", "--appid", "1142710", "<fixture>/game/Warhammer3.exe", "used_mods.txt;"]
             }
           ]
         },
@@ -9033,43 +8794,23 @@
           "launch": {
             "launcher": "protontricks-launch",
             "command": "<fixture>/bins/launch-flatpak-probe-fails/protontricks-launch",
-            "args": [
-              "--cwd-app",
-              "--appid",
-              "1142710",
-              "<fixture>/game/Warhammer3.exe",
-              "used_mods.txt;"
-            ]
+            "args": ["--cwd-app", "--appid", "1142710", "<fixture>/game/Warhammer3.exe", "used_mods.txt;"]
           }
         },
         "launcherRecord": {
           "command": "protontricks-launch",
-          "args": [
-            "--cwd-app",
-            "--appid",
-            "1142710",
-            "<fixture>/game/Warhammer3.exe",
-            "used_mods.txt;"
-          ]
+          "args": ["--cwd-app", "--appid", "1142710", "<fixture>/game/Warhammer3.exe", "used_mods.txt;"]
         }
       },
       "snap-only": {
-        "present": [
-          "snap"
-        ],
+        "present": ["snap"],
         "plan": {
           "kind": "launch",
           "candidates": [
             {
               "launcher": "snap",
               "command": "<fixture>/bins/launch-snap-only/snap",
-              "args": [
-                "run",
-                "steam",
-                "-applaunch",
-                "1142710",
-                "used_mods.txt;"
-              ]
+              "args": ["run", "steam", "-applaunch", "1142710", "used_mods.txt;"]
             }
           ]
         },
@@ -9078,59 +8819,34 @@
           "launch": {
             "launcher": "snap",
             "command": "<fixture>/bins/launch-snap-only/snap",
-            "args": [
-              "run",
-              "steam",
-              "-applaunch",
-              "1142710",
-              "used_mods.txt;"
-            ]
+            "args": ["run", "steam", "-applaunch", "1142710", "used_mods.txt;"]
           }
         },
         "launcherRecord": {
           "command": "snap",
-          "args": [
-            "run",
-            "steam",
-            "-applaunch",
-            "1142710",
-            "used_mods.txt;"
-          ]
+          "args": ["run", "steam", "-applaunch", "1142710", "used_mods.txt;"]
         }
       },
       "snap-probe-fails": {
-        "present": [
-          "snap"
-        ],
+        "present": ["snap"],
         "plan": {
           "kind": "error",
           "message": "Unable to launch the game: no usable native, Flatpak, Snap, or Protontricks Steam launcher was found."
         },
         "launcherRecord": {
           "command": "snap",
-          "args": [
-            "list",
-            "steam"
-          ]
+          "args": ["list", "steam"]
         }
       },
       "protontricks-only": {
-        "present": [
-          "protontricks-launch"
-        ],
+        "present": ["protontricks-launch"],
         "plan": {
           "kind": "launch",
           "candidates": [
             {
               "launcher": "protontricks-launch",
               "command": "<fixture>/bins/launch-protontricks-only/protontricks-launch",
-              "args": [
-                "--cwd-app",
-                "--appid",
-                "1142710",
-                "<fixture>/game/Warhammer3.exe",
-                "used_mods.txt;"
-              ]
+              "args": ["--cwd-app", "--appid", "1142710", "<fixture>/game/Warhammer3.exe", "used_mods.txt;"]
             }
           ]
         },
@@ -9139,77 +8855,38 @@
           "launch": {
             "launcher": "protontricks-launch",
             "command": "<fixture>/bins/launch-protontricks-only/protontricks-launch",
-            "args": [
-              "--cwd-app",
-              "--appid",
-              "1142710",
-              "<fixture>/game/Warhammer3.exe",
-              "used_mods.txt;"
-            ]
+            "args": ["--cwd-app", "--appid", "1142710", "<fixture>/game/Warhammer3.exe", "used_mods.txt;"]
           }
         },
         "launcherRecord": {
           "command": "protontricks-launch",
-          "args": [
-            "--cwd-app",
-            "--appid",
-            "1142710",
-            "<fixture>/game/Warhammer3.exe",
-            "used_mods.txt;"
-          ]
+          "args": ["--cwd-app", "--appid", "1142710", "<fixture>/game/Warhammer3.exe", "used_mods.txt;"]
         }
       },
       "all-launchers-priority": {
-        "present": [
-          "steam",
-          "flatpak",
-          "snap",
-          "protontricks-launch"
-        ],
+        "present": ["steam", "flatpak", "snap", "protontricks-launch"],
         "plan": {
           "kind": "launch",
           "candidates": [
             {
               "launcher": "steam",
               "command": "<fixture>/bins/launch-all-launchers-priority/steam",
-              "args": [
-                "-applaunch",
-                "1142710",
-                "used_mods.txt;"
-              ]
+              "args": ["-applaunch", "1142710", "used_mods.txt;"]
             },
             {
               "launcher": "flatpak",
               "command": "<fixture>/bins/launch-all-launchers-priority/flatpak",
-              "args": [
-                "run",
-                "com.valvesoftware.Steam",
-                "-applaunch",
-                "1142710",
-                "used_mods.txt;"
-              ]
+              "args": ["run", "com.valvesoftware.Steam", "-applaunch", "1142710", "used_mods.txt;"]
             },
             {
               "launcher": "snap",
               "command": "<fixture>/bins/launch-all-launchers-priority/snap",
-              "args": [
-                "run",
-                "steam",
-                "-applaunch",
-                "1142710",
-                "used_mods.txt;"
-              ]
+              "args": ["run", "steam", "-applaunch", "1142710", "used_mods.txt;"]
             },
             {
               "launcher": "protontricks-launch",
               "command": "<fixture>/bins/launch-all-launchers-priority/protontricks-launch",
-              "args": [
-                "--cwd-app",
-                "--appid",
-                "1142710",
-                "<fixture>/game/Warhammer3.exe",
-                "used_mods.txt;"
-              ]
+              "args": ["--cwd-app", "--appid", "1142710", "<fixture>/game/Warhammer3.exe", "used_mods.txt;"]
             }
           ]
         },
@@ -9218,20 +8895,12 @@
           "launch": {
             "launcher": "steam",
             "command": "<fixture>/bins/launch-all-launchers-priority/steam",
-            "args": [
-              "-applaunch",
-              "1142710",
-              "used_mods.txt;"
-            ]
+            "args": ["-applaunch", "1142710", "used_mods.txt;"]
           }
         },
         "launcherRecord": {
           "command": "steam",
-          "args": [
-            "-applaunch",
-            "1142710",
-            "used_mods.txt;"
-          ]
+          "args": ["-applaunch", "1142710", "used_mods.txt;"]
         }
       },
       "no-launcher": {
@@ -9245,10 +8914,7 @@
     },
     "nativePatchInvocation": {
       "protontricks-native": {
-        "present": [
-          "protontricks-launch",
-          "flatpak"
-        ],
+        "present": ["protontricks-launch", "flatpak"],
         "invocation": {
           "command": "<fixture>/bins/patch-protontricks-native/protontricks-launch",
           "args": [
@@ -9273,9 +8939,7 @@
         "probeRecord": null
       },
       "protontricks-flatpak": {
-        "present": [
-          "flatpak"
-        ],
+        "present": ["flatpak"],
         "invocation": {
           "command": "<fixture>/bins/patch-protontricks-flatpak/flatpak",
           "args": [
@@ -9304,16 +8968,11 @@
         },
         "probeRecord": {
           "command": "flatpak",
-          "args": [
-            "info",
-            "com.github.Matoking.protontricks"
-          ]
+          "args": ["info", "com.github.Matoking.protontricks"]
         }
       },
       "flatpak-probe-fails": {
-        "present": [
-          "flatpak"
-        ],
+        "present": ["flatpak"],
         "error": "Native patch startup requires native or Flatpak Protontricks for Steam app 1142710."
       },
       "no-protontricks": {

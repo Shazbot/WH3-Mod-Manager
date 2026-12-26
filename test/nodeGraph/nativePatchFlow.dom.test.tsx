@@ -187,7 +187,9 @@ describe("Native Patch flow controls", () => {
       return (
         <>
           <NativePatchFlowNode id="patch" data={nodesWithActions[0].data as any} />
-          <output data-testid="serialized-config">{JSON.stringify(serializeReactFlowNodes(nodes as any)[0].data)}</output>
+          <output data-testid="serialized-config">
+            {JSON.stringify(serializeReactFlowNodes(nodes as any)[0].data)}
+          </output>
         </>
       );
     };

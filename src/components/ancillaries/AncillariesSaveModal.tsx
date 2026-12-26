@@ -117,7 +117,10 @@ const AncillariesSaveModal = memo(
                 });
                 return;
               }
-              existingFileNames = [...staged.fileNames, ...(unsavedPacksData[destination] ?? []).map((file) => file.name)];
+              existingFileNames = [
+                ...staged.fileNames,
+                ...(unsavedPacksData[destination] ?? []).map((file) => file.name),
+              ];
             }
           }
           const { files, skippedTables } = buildPackedFilesFromNewRows({

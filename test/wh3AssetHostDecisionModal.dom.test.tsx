@@ -36,7 +36,9 @@ const renderModal = () => {
     },
     onWh3AssetHostDecisionCancelled: (nextListener) => {
       cancelledListener = nextListener;
-      return () => { cancelledListener = undefined; };
+      return () => {
+        cancelledListener = undefined;
+      };
     },
     respondWh3AssetHostDecision: respond,
   } as unknown as NonNullable<Window["api"]>;
@@ -92,13 +94,19 @@ describe("Wh3AssetHostDecisionModal", () => {
     const user = userEvent.setup();
     const { listener, cancelled, respond } = renderModal();
     let resolveResponse!: (result: { success: boolean }) => void;
-    respond.mockReturnValueOnce(new Promise((resolve) => { resolveResponse = resolve; }));
+    respond.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveResponse = resolve;
+      }),
+    );
 
     listener();
     await user.click(screen.getByTestId("wh3-asset-host-continue-skeleton"));
     cancelled("decision-1");
     listener({ ...decisionRequest, requestId: "decision-2", skeletonName: "new_skeleton" });
-    await act(async () => { resolveResponse({ success: true }); });
+    await act(async () => {
+      resolveResponse({ success: true });
+    });
 
     expect(screen.getByRole("dialog")).toHaveTextContent("new_skeleton");
     cancelled("decision-2");

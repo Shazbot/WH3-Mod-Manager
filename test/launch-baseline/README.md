@@ -276,12 +276,12 @@ suite with two test threads passed 1,022 tests, ignored one, and failed the same
 The same release executable covered four more cases using fresh fixtures and
 the pinned Electron cases as the reference for argv shape and staging outcomes.
 
-| Case | Tauri result |
-| --- | --- |
-| Named save | Fake argv carried `game_startup_mode`, `campaign_load`, the full `t6 fixture save.save` name as one argument, `;`, and `used_mods.txt;`. |
-| Workshop symlink | The staged pack was a symbolic link to the disposable Workshop pack, and the fake game launched. |
-| Cleanup after exit | The renderer saw running turn true and then false. The staging folder was gone by the end of the trace. |
-| Exit code 37 after staging | The fake game recorded its argv, the renderer showed the exit-code warning, and the staging folder was removed. |
+| Case                       | Tauri result                                                                                                                             |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Named save                 | Fake argv carried `game_startup_mode`, `campaign_load`, the full `t6 fixture save.save` name as one argument, `;`, and `used_mods.txt;`. |
+| Workshop symlink           | The staged pack was a symbolic link to the disposable Workshop pack, and the fake game launched.                                         |
+| Cleanup after exit         | The renderer saw running turn true and then false. The staging folder was gone by the end of the trace.                                  |
+| Exit code 37 after staging | The fake game recorded its argv, the renderer showed the exit-code warning, and the staging folder was removed.                          |
 
 The synthetic XML flow after a data overwrite produced
 `whmm_flows/xml_targets_shared.pack` and `whmm_overwrites/flow-overwrite.pack`.

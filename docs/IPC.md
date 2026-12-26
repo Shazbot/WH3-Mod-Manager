@@ -5,26 +5,26 @@ logic is Rust (`native/crates/whmm-backend`), and `native/crates/whmm-tauri` is 
 
 ## Files
 
-| Piece | File |
-| --- | --- |
-| Type of `window.api` (`WhmmApi`) | `src/platform/apiContract.ts` |
-| One entry per member with its kind (`invoke`, `send`, `on`, `subscribe`, `custom`) | `src/platform/apiMembers.ts` |
-| Implementation, no `@tauri-apps` imports so Vitest can drive it | `src/platform/tauriApi.ts` (`tauriAssetHost.ts` for the asset host) |
-| Real Tauri calls, listeners, window controls; installs `window.api` | `src/platform/tauriShim.ts` |
-| Renderer entries (shim first, then `renderer*.ts`) | `src/platform/entries/` |
-| Generated command types (do not edit) | `src/platform/tauriBindings.ts` |
-| Webview commands | `native/crates/whmm-tauri/src/commands.rs`, `dialogs.rs`, `asset_host.rs`, `update.rs`, `lib.rs` |
-| Permissions | `native/crates/whmm-tauri/build.rs` (`WEBVIEW_COMMANDS`), `capabilities/*.json` |
-| Backend events | `native/crates/whmm-backend/src/events.rs`, `native/crates/whmm-tauri/src/sink.rs` |
-| Backend types the renderer imports (generated; listed in `whmm-backend/src/bindings.rs`) | `src/backend/bindings.ts` |
+| Piece                                                                                    | File                                                                                             |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Type of `window.api` (`WhmmApi`)                                                         | `src/platform/apiContract.ts`                                                                    |
+| One entry per member with its kind (`invoke`, `send`, `on`, `subscribe`, `custom`)       | `src/platform/apiMembers.ts`                                                                     |
+| Implementation, no `@tauri-apps` imports so Vitest can drive it                          | `src/platform/tauriApi.ts` (`tauriAssetHost.ts` for the asset host)                              |
+| Real Tauri calls, listeners, window controls; installs `window.api`                      | `src/platform/tauriShim.ts`                                                                      |
+| Renderer entries (shim first, then `renderer*.ts`)                                       | `src/platform/entries/`                                                                          |
+| Generated command types (do not edit)                                                    | `src/platform/tauriBindings.ts`                                                                  |
+| Webview commands                                                                         | `native/crates/whmm-tauri/src/commands.rs`, `dialogs.rs`, `asset_host.rs`, `update.rs`, `lib.rs` |
+| Permissions                                                                              | `native/crates/whmm-tauri/build.rs` (`WEBVIEW_COMMANDS`), `capabilities/*.json`                  |
+| Backend events                                                                           | `native/crates/whmm-backend/src/events.rs`, `native/crates/whmm-tauri/src/sink.rs`               |
+| Backend types the renderer imports (generated; listed in `whmm-backend/src/bindings.rs`) | `src/backend/bindings.ts`                                                                        |
 
 ## Windows
 
-| Label | Entry | Root | Opened by |
-| --- | --- | --- | --- |
-| `main` | `entries/main.ts` → `rendererMain.ts` | `appMain.tsx` | start |
-| `viewer` | `entries/viewer.ts` → `rendererViewer.ts` | `appViewer.tsx` | `requestOpenModInViewer` |
-| `skills` | `entries/skills.ts` → `rendererSkills.ts` | `appSkills.tsx` | `requestOpenSkillsWindow` |
+| Label        | Entry                                           | Root               | Opened by                    |
+| ------------ | ----------------------------------------------- | ------------------ | ---------------------------- |
+| `main`       | `entries/main.ts` → `rendererMain.ts`           | `appMain.tsx`      | start                        |
+| `viewer`     | `entries/viewer.ts` → `rendererViewer.ts`       | `appViewer.tsx`    | `requestOpenModInViewer`     |
+| `skills`     | `entries/skills.ts` → `rendererSkills.ts`       | `appSkills.tsx`    | `requestOpenSkillsWindow`    |
 | `tech_trees` | `entries/techTrees.ts` → `rendererTechTrees.ts` | `appTechTrees.tsx` | `requestOpenTechTreesWindow` |
 
 Each window has its own Redux store; settings every window needs are sent to each. The pack viewer also exists as a tab
@@ -92,26 +92,26 @@ no build or packaging step turns it on. A function the app needs must not be beh
 
 Rust paths are below `native/crates/whmm-backend/src/`.
 
-| Feature (`window.api` examples) | Rust |
-| --- | --- |
+| Feature (`window.api` examples)                                                                        | Rust                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | App shell, settings, folders (`readAppConfig`, `saveConfig`, `requestGameChange`, `getInstalledGames`) | `app/config_store.rs`, `app/folders.rs`, `app/game.rs`; config rules and the game table in `whmm-platform/src/{config,games}.rs` |
-| Updates (`getUpdateData`, `downloadAndInstallUpdate`) | `app/update/`, `whmm-tauri/src/update.rs` |
-| Mod list, rules, watchers (`readMods`, `getCustomizableMods`) | `app/scan.rs`, `app/mods.rs`, `app/readmods.rs`, `app/watchers.rs`, `app/load_order_rules.rs` |
-| Mod file actions and deletes (`copyToData`, `cleanData`, `deletePack`) | `app/mod_actions.rs`, `mod_files.rs`, `mod_file_actions.rs` |
-| Steam Workshop (`subscribeToMods`, `uploadMod`, collections) | `app/workshop.rs`, `app/workshop_upload.rs`, `steam_worker.rs` (the `whmm-steam` sidecar) |
-| Launch, staging, optimizer, visual check (`startGame`, `terminateGame`) | `app/launch*.rs`, `workshop_staging/`, `workshop_optimizer/` |
-| CLI/MCP control pipe | `app_control/` (see [HEADLESS.md](HEADLESS.md)) |
-| Saves | `app/saves.rs` |
-| Compatibility, search, compression | `app/compatibility.rs`, `app/global_search.rs`, `app/compression.rs` |
-| Pack viewer: read, edit, save, import, export | `pack_view.rs`, `packs/`, `pack_import_plan.rs`, `rpfm_tsv.rs` |
-| DB duplication | `db_clone/` |
-| Skills and tech trees | `app/feature/`, `skills.rs`, `tech.rs`, `app/skills_save.rs`, `app/tech_save.rs` |
-| Buildings, ancillaries, campaign map and saves | `buildings.rs`, `ancillaries.rs`, `esf_map.rs`, `campaign_load.rs`, `campaign_save.rs` |
-| Flows ([FLOWS.md](FLOWS.md)) | `app/manual_flow.rs`, `flows.rs` |
-| Unit viewer, visuals, asset host | `unit_viewer.rs`, `visuals_session/`, `asset_host_manager/`, `app/asset_host.rs` |
-| Game log tab | `app/game_logs.rs`, `game_log_list.rs` |
-| Opening paths and links | `shell_open.rs` |
-| Game shortcuts (`createGameShortcut`, `requestShortcutGame`) | `app/shortcuts.rs`, `app/game.rs` |
+| Updates (`getUpdateData`, `downloadAndInstallUpdate`)                                                  | `app/update/`, `whmm-tauri/src/update.rs`                                                                                        |
+| Mod list, rules, watchers (`readMods`, `getCustomizableMods`)                                          | `app/scan.rs`, `app/mods.rs`, `app/readmods.rs`, `app/watchers.rs`, `app/load_order_rules.rs`                                    |
+| Mod file actions and deletes (`copyToData`, `cleanData`, `deletePack`)                                 | `app/mod_actions.rs`, `mod_files.rs`, `mod_file_actions.rs`                                                                      |
+| Steam Workshop (`subscribeToMods`, `uploadMod`, collections)                                           | `app/workshop.rs`, `app/workshop_upload.rs`, `steam_worker.rs` (the `whmm-steam` sidecar)                                        |
+| Launch, staging, optimizer, visual check (`startGame`, `terminateGame`)                                | `app/launch*.rs`, `workshop_staging/`, `workshop_optimizer/`                                                                     |
+| CLI/MCP control pipe                                                                                   | `app_control/` (see [HEADLESS.md](HEADLESS.md))                                                                                  |
+| Saves                                                                                                  | `app/saves.rs`                                                                                                                   |
+| Compatibility, search, compression                                                                     | `app/compatibility.rs`, `app/global_search.rs`, `app/compression.rs`                                                             |
+| Pack viewer: read, edit, save, import, export                                                          | `pack_view.rs`, `packs/`, `pack_import_plan.rs`, `rpfm_tsv.rs`                                                                   |
+| DB duplication                                                                                         | `db_clone/`                                                                                                                      |
+| Skills and tech trees                                                                                  | `app/feature/`, `skills.rs`, `tech.rs`, `app/skills_save.rs`, `app/tech_save.rs`                                                 |
+| Buildings, ancillaries, campaign map and saves                                                         | `buildings.rs`, `ancillaries.rs`, `esf_map.rs`, `campaign_load.rs`, `campaign_save.rs`                                           |
+| Flows ([FLOWS.md](FLOWS.md))                                                                           | `app/manual_flow.rs`, `flows.rs`                                                                                                 |
+| Unit viewer, visuals, asset host                                                                       | `unit_viewer.rs`, `visuals_session/`, `asset_host_manager/`, `app/asset_host.rs`                                                 |
+| Game log tab                                                                                           | `app/game_logs.rs`, `game_log_list.rs`                                                                                           |
+| Opening paths and links                                                                                | `shell_open.rs`                                                                                                                  |
+| Game shortcuts (`createGameShortcut`, `requestShortcutGame`)                                           | `app/shortcuts.rs`, `app/game.rs`                                                                                                |
 
 ## Behaviour worth knowing
 
