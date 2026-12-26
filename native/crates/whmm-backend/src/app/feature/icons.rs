@@ -26,11 +26,11 @@ pub(crate) struct IconRegistry {
 
 impl IconRegistry {
     /// Adds the icons (key: the normalised path, last write wins) and returns the new generation (bumped after the insert).
-    pub(crate) fn register(&self, icons: impl IntoIterator<Item = (String, Vec<u8>, String)>) -> u32 {
+    pub(crate) fn register(&self, icons: impl IntoIterator<Item = (String, Arc<[u8]>, String)>) -> u32 {
         {
             let mut entries = self.entries.write().unwrap_or_else(|poisoned| poisoned.into_inner());
             for (path, bytes, mime) in icons {
-                entries.insert(normalize_asset_path(&path), Arc::new(IconEntry { bytes: bytes.into(), mime }));
+                entries.insert(normalize_asset_path(&path), Arc::new(IconEntry { bytes, mime }));
             }
         }
         self.generation.fetch_add(1, Ordering::SeqCst) + 1

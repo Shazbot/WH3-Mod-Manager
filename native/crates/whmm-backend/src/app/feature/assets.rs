@@ -161,7 +161,7 @@ impl AppApi<'_> {
     }
 
     /// `registerIconAssets`: adds the icons (path, bytes, mime type) and returns the new generation.
-    pub fn register_icons(&self, icons: Vec<(String, Vec<u8>, String)>) -> u32 {
+    pub fn register_icons(&self, icons: Vec<(String, Arc<[u8]>, String)>) -> u32 {
         self.state().feature.icons.register(icons)
     }
 

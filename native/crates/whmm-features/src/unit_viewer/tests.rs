@@ -442,6 +442,29 @@ fn the_core_cache_hits_and_misses() {
 }
 
 #[test]
+fn units_with_the_same_faction_colours_share_one_list_in_memory_and_in_the_model_cache() {
+    use super::model_cache;
+    let mut raw = base();
+    add(&mut raw, "main_units_tables", &["unit", "land_unit", "caste", "num_men", "ui_unit_group_land"], &[&["u_twin", "l_inf", "melee_infantry", "99", "g_inf"]], None);
+    let built = build_with(&raw, &HashMap::new());
+    let list = |unit: &UnitModel| unit.painter_variant_context.as_ref().and_then(|c| c.faction_colours.clone());
+    let first = list(built.unit("u_inf").unwrap()).expect("colours");
+    let twin = list(built.unit("u_twin").unwrap()).expect("colours");
+    assert!(std::sync::Arc::ptr_eq(&first, &twin));
+
+    let dir = std::env::temp_dir().join(format!("whmm-units-colours-{}", std::process::id()));
+    let path = dir.join("model.bin").to_string_lossy().into_owned();
+    model_cache::save(&path, "sig", "1.0.0", &built, &unit_parts(&built), &[], &[]).unwrap();
+    let hit = model_cache::load(&path, "sig", "1.0.0").expect("hit");
+    let cached = |key: &str| hit.units.get(built.unit_index[key]).unwrap();
+    assert!(std::sync::Arc::ptr_eq(&list(&cached("u_inf")).unwrap(), &list(&cached("u_twin")).unwrap()));
+    for (i, unit) in built.units.iter().enumerate() {
+        assert_eq!(serde_json::to_string(&hit.units.get(i).unwrap()).unwrap(), serde_json::to_string(unit).unwrap());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn the_model_cache_round_trips_lazily_and_misses() {
     use super::model_cache::{self, StatIcon};
     let loc: HashMap<&str, &str> = [("units_custom_battle_mounts_mount_name_u_lordu_rider", "Warhorse")].into();
@@ -451,7 +474,7 @@ fn the_model_cache_round_trips_lazily_and_misses() {
     let dir = std::env::temp_dir().join(format!("whmm-units-model-{}", std::process::id()));
     let path = dir.join("model.bin").to_string_lossy().into_owned();
     let plan = vec![crate::icons::IconLoad { path: "ui\\a.png".into(), pack_path: "p.pack".into() }];
-    let icons = vec![StatIcon { path: "ui\\a.png".into(), bytes: vec![1, 2, 3] }];
+    let icons = vec![StatIcon { path: "ui\\a.png".into(), bytes: vec![1, 2, 3].into() }];
     model_cache::save(&path, "sig", "1.0.0", &built, &parts, &plan, &icons).unwrap();
     let hit = model_cache::load(&path, "sig", "1.0.0").expect("hit");
     assert_eq!(hit.units.len(), built.units.len());

@@ -465,7 +465,7 @@ async fn unit_viewer_build_inner(ctx: CommandContext, args: UnitViewerBuildArgs)
             }
             for load in &plan {
                 if let Some(bytes) = bytes_of.remove(load.path.as_str()) {
-                    stat_icons.push(StatIcon { path: load.path.clone(), bytes });
+                    stat_icons.push(StatIcon { path: load.path.clone(), bytes: bytes.into() });
                 }
             }
             let result = UnitViewerBuildResult {

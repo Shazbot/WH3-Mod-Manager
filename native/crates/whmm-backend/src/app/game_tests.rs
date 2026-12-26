@@ -179,7 +179,7 @@ async fn every_switch_drops_the_unit_viewer_handle_and_the_icons_but_the_session
             })
             .await
             .unwrap();
-        state.feature.icons.register([("ui\\a.png".to_owned(), vec![1], "image/png".to_owned())]);
+        state.feature.icons.register([("ui\\a.png".to_owned(), vec![1].into(), "image/png".to_owned())]);
         state.feature.forget_diagnosed("visuals_x");
         assert!(state.feature.mark_diagnosed("visuals_x"));
     };

@@ -98,11 +98,11 @@ fn reusable_icons(
     previous: Option<&AncillariesModel>,
     plan: &[IconLoad],
     now: &HashMap<String, Option<PackIdentity>>,
-) -> HashMap<String, Vec<u8>> {
+) -> HashMap<String, Arc<[u8]>> {
     let Some(previous) = previous else { return HashMap::new() };
     let old_pack: HashMap<String, &str> =
         previous.build.icon_load_plan.iter().map(|l| (normalize_icon_path(&l.path), l.pack_path.as_str())).collect();
-    let old_bytes: HashMap<String, &Vec<u8>> = previous.icons.iter().map(|i| (normalize_icon_path(&i.path), &i.bytes)).collect();
+    let old_bytes: HashMap<String, &Arc<[u8]>> = previous.icons.iter().map(|i| (normalize_icon_path(&i.path), &i.bytes)).collect();
     let mut out = HashMap::new();
     for load in plan {
         let key = normalize_icon_path(&load.path);
@@ -523,7 +523,7 @@ async fn ancillaries_build_inner(ctx: CommandContext, args: AncillariesBuildArgs
                 ctx.check_cancelled()?;
                 let Ok(pack) = SortedPack::open(pack_path, game) else { continue };
                 let wanted: HashSet<&str> = loads.iter().map(|l| l.path.as_str()).collect();
-                bytes_of.extend(pack.read_files_normalized(&wanted));
+                bytes_of.extend(pack.read_files_normalized(&wanted).into_iter().map(|(path, bytes)| (path, bytes.into())));
             }
             let mut icons: Vec<IconBytes> = Vec::new();
             for load in &plan {

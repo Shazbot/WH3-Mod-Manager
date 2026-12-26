@@ -6,11 +6,13 @@
 //! when the shape of [`Built`] or the assembly rules change.
 //!
 //! Layout: `u32` header length, the zstd JSON header (key, catalog parts, unit keys, ability icon paths, part list, icon
-//! plan and bytes), `u32` unit count, one `u32` length per unit, then every unit as its own zstd JSON blob. The unit
-//! models are about 95 % of the data (tens of MB of JSON), so a load reads the file and parses the header only; a unit
-//! is decoded when asked for ([`PackedUnits::get`]).
+//! plan and bytes, the painter's faction colour lists), `u32` unit count, one `u32` length per unit, then every unit as
+//! its own zstd JSON blob. The unit models are most of the data (tens of MB of JSON), so a load reads the file and
+//! parses the header only; a unit is decoded when asked for ([`PackedUnits::get`]). The unit blobs leave out the faction
+//! colours: a list holds up to every faction and thousands of units share a few dozen lists, so each list is stored
+//! once in the header and put back by [`PackedUnits::get`].
 use super::assemble::{
-    AgentSubtypeUnit, Built, CatalogGroup, CharacterExperience, Constants, LordOption, UiGroup, UnitModel,
+    AgentSubtypeUnit, Built, CatalogGroup, CharacterExperience, Constants, FactionColour, LordOption, UiGroup, UnitModel,
 };
 use super::parts::UnitPartsInfo;
 use crate::icons::IconLoad;
@@ -18,17 +20,19 @@ use crate::skills::JsObject;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::Path;
+use std::sync::Arc;
 use whmm_core::zstd_codec;
 
 pub const CACHE_MAGIC: &str = "WHMM-UNITS-MODEL";
-pub const CACHE_VERSION: u32 = 1;
+pub const CACHE_VERSION: u32 = 2;
 const ZSTD_LEVEL: i32 = 1;
 
 /// A stat icon the plan names, with its bytes.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct StatIcon {
     pub path: String,
-    pub bytes: Vec<u8>,
+    /// Shared with the icon registry.
+    pub bytes: Arc<[u8]>,
 }
 
 /// The unit models of a loaded file, still compressed.
@@ -36,6 +40,9 @@ pub struct StatIcon {
 pub struct PackedUnits {
     bytes: Vec<u8>,
     ranges: Vec<(usize, usize)>,
+    /// The distinct faction colour lists, and per unit the one it shows.
+    colour_lists: Vec<Arc<Vec<FactionColour>>>,
+    unit_colour_lists: Vec<Option<usize>>,
 }
 
 impl PackedUnits {
@@ -43,7 +50,11 @@ impl PackedUnits {
     pub fn get(&self, index: usize) -> Option<UnitModel> {
         let &(start, end) = self.ranges.get(index)?;
         let json = zstd_codec::decompress(&self.bytes[start..end]).ok()?;
-        serde_json::from_slice(&json).ok()
+        let mut unit: UnitModel = serde_json::from_slice(&json).ok()?;
+        if let Some(list) = self.unit_colour_lists[index] {
+            unit.painter_variant_context.as_mut()?.faction_colours = Some(self.colour_lists[list].clone());
+        }
+        Some(unit)
     }
 
     pub fn len(&self) -> usize {
@@ -82,6 +93,8 @@ struct HeaderOut<'a> {
     parts: &'a JsObject<UnitPartsInfo>,
     icon_load_plan: &'a [IconLoad],
     stat_icons: &'a [StatIcon],
+    colour_lists: Vec<&'a Arc<Vec<FactionColour>>>,
+    unit_colour_lists: &'a [Option<usize>],
 }
 
 #[derive(Deserialize)]
@@ -101,6 +114,8 @@ struct HeaderIn {
     parts: JsObject<UnitPartsInfo>,
     icon_load_plan: Vec<IconLoad>,
     stat_icons: Vec<StatIcon>,
+    colour_lists: Vec<Arc<Vec<FactionColour>>>,
+    unit_colour_lists: Vec<Option<usize>>,
 }
 
 fn read_u32(bytes: &[u8], at: usize) -> Option<usize> {
@@ -119,6 +134,8 @@ pub fn load(path: &str, signature: &str, app_version: &str) -> Option<CachedMode
         || header.signature != signature
         || header.app_version != app_version
         || header.icon_paths.len() != header.unit_keys.len()
+        || header.unit_colour_lists.len() != header.unit_keys.len()
+        || header.unit_colour_lists.iter().flatten().any(|&list| list >= header.colour_lists.len())
     {
         return None;
     }
@@ -158,7 +175,12 @@ pub fn load(path: &str, signature: &str, app_version: &str) -> Option<CachedMode
             agent_subtype_units: header.agent_subtype_units,
             character_experience: header.character_experience,
         },
-        units: PackedUnits { bytes, ranges },
+        units: PackedUnits {
+            bytes,
+            ranges,
+            colour_lists: header.colour_lists,
+            unit_colour_lists: header.unit_colour_lists,
+        },
         parts: header.parts,
         icon_load_plan: header.icon_load_plan,
         stat_icons: header.stat_icons,
@@ -175,6 +197,20 @@ pub fn save(
     icon_load_plan: &[IconLoad],
     stat_icons: &[StatIcon],
 ) -> Result<(), String> {
+    // The builder shares one allocation per distinct list, so the pointer tells them apart.
+    let mut colour_lists: Vec<&Arc<Vec<FactionColour>>> = Vec::new();
+    let mut list_index: HashMap<*const Vec<FactionColour>, usize> = HashMap::new();
+    let unit_colour_lists: Vec<Option<usize>> = built
+        .units
+        .iter()
+        .map(|unit| {
+            let list = unit.painter_variant_context.as_ref()?.faction_colours.as_ref()?;
+            Some(*list_index.entry(Arc::as_ptr(list)).or_insert_with(|| {
+                colour_lists.push(list);
+                colour_lists.len() - 1
+            }))
+        })
+        .collect();
     let header = HeaderOut {
         magic: CACHE_MAGIC,
         version: CACHE_VERSION,
@@ -191,12 +227,18 @@ pub fn save(
         parts,
         icon_load_plan,
         stat_icons,
+        colour_lists,
+        unit_colour_lists: &unit_colour_lists,
     };
     let header_json = serde_json::to_vec(&header).map_err(|e| e.to_string())?;
     let header_packed = zstd_codec::compress(&header_json, ZSTD_LEVEL)?;
     let mut blobs: Vec<Vec<u8>> = Vec::with_capacity(built.units.len());
     for unit in &built.units {
-        let json = serde_json::to_vec(unit).map_err(|e| e.to_string())?;
+        let mut unit = unit.clone();
+        if let Some(context) = unit.painter_variant_context.as_mut() {
+            context.faction_colours = None;
+        }
+        let json = serde_json::to_vec(&unit).map_err(|e| e.to_string())?;
         blobs.push(zstd_codec::compress(&json, ZSTD_LEVEL)?);
     }
     let mut out: Vec<u8> = Vec::with_capacity(8 + header_packed.len() + blobs.len() * 4 + blobs.iter().map(Vec::len).sum::<usize>());

@@ -950,7 +950,7 @@ async fn closing_the_handles_drops_the_unit_viewer_handle_and_the_icons() {
     env.say("unit_viewer_parts", vec![Ok("{}".into())]);
     let uv = UnitViewer { state: &w.state, env: &env };
     uv.parts(vec![a_mod("a.pack", 1.0, 5.0)]).await;
-    w.state.feature.icons.register([("ui\\a.png".to_owned(), vec![1, 2, 3], "image/png".to_owned())]);
+    w.state.feature.icons.register([("ui\\a.png".to_owned(), vec![1, 2, 3].into(), "image/png".to_owned())]);
     assert!(w.state.feature.unit_viewer.current().is_some());
     assert!(w.state.feature.icons.get("ui\\a.png").is_some());
     let generation = w.state.feature.icons.generation();

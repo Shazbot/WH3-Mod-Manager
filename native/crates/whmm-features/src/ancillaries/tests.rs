@@ -481,7 +481,7 @@ fn the_model_cache_round_trips_and_misses() {
     let path = dir.join("model.bin").to_string_lossy().into_owned();
     let (m, d) = base();
     let plan = vec![IconLoad { path: "ui\\a.png".into(), pack_path: "x.pack".into() }];
-    let icons = vec![IconBytes { path: "ui\\a.png".into(), bytes: vec![1, 2, 3] }, IconBytes { path: "ui\\b.png".into(), bytes: vec![] }];
+    let icons = vec![IconBytes { path: "ui\\a.png".into(), bytes: vec![1, 2, 3].into() }, IconBytes { path: "ui\\b.png".into(), bytes: Vec::new().into() }];
     model_cache::save(&path, "sig", "1.0.0", &d, &m.localizations, &m.origins, &m.tables, &plan, &icons).unwrap();
     let hit = model_cache::load(&path, "sig", "1.0.0").expect("hit");
     assert_eq!(serde_json::to_value(&hit.data).unwrap(), serde_json::to_value(&d).unwrap());

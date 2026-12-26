@@ -15,6 +15,7 @@ use crate::icons::IconLoad;
 use crate::unit_viewer::extract::Chunk;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::sync::Arc;
 use whmm_core::zstd_codec;
 
 pub const CACHE_MAGIC: &str = "WHMM-ANCILLARIES-MODEL";
@@ -25,7 +26,8 @@ const ZSTD_LEVEL: i32 = 1;
 #[derive(Debug, Clone, PartialEq)]
 pub struct IconBytes {
     pub path: String,
-    pub bytes: Vec<u8>,
+    /// Shared with the icon registry.
+    pub bytes: Arc<[u8]>,
 }
 
 /// The table files of a loaded model, still compressed.
@@ -122,7 +124,7 @@ pub fn load(path: &str, signature: &str, app_version: &str) -> Option<CachedMode
     let mut icons = Vec::with_capacity(header.icons.len());
     for (path, len) in header.icons {
         let end = offset.checked_add(len)?;
-        icons.push(IconBytes { path, bytes: bytes.get(offset..end)?.to_vec() });
+        icons.push(IconBytes { path, bytes: bytes.get(offset..end)?.into() });
         offset = end;
     }
     if offset != bytes.len() {

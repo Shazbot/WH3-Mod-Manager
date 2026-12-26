@@ -144,11 +144,11 @@ pub(crate) struct BuildingsModel {
 
 /// The bytes of the icons of `plan` that `previous` already holds: the same normalised path, read out of the same pack
 /// path, whose pack identity did not change since. Keyed by normalised path.
-fn reusable_icons(previous: Option<&BuildingsModel>, plan: &[IconLoad], now: &HashMap<String, Option<PackIdentity>>) -> HashMap<String, Vec<u8>> {
+fn reusable_icons(previous: Option<&BuildingsModel>, plan: &[IconLoad], now: &HashMap<String, Option<PackIdentity>>) -> HashMap<String, Arc<[u8]>> {
     let Some(previous) = previous else { return HashMap::new() };
     let old_pack: HashMap<String, &str> =
         previous.build.icon_load_plan.iter().map(|l| (normalize_icon_path(&l.path), l.pack_path.as_str())).collect();
-    let old_bytes: HashMap<String, &Vec<u8>> = previous.icons.iter().map(|i| (normalize_icon_path(&i.path), &i.bytes)).collect();
+    let old_bytes: HashMap<String, &Arc<[u8]>> = previous.icons.iter().map(|i| (normalize_icon_path(&i.path), &i.bytes)).collect();
     let mut out = HashMap::new();
     for load in plan {
         let key = normalize_icon_path(&load.path);
@@ -731,13 +731,13 @@ async fn buildings_build_inner(ctx: CommandContext, args: BuildingsBuildArgs) ->
                 // the plan keeps the path as the rows spell it; the pack lookup wants the normalised name
                 let normalised: Vec<String> = loads.iter().map(|l| normalize_icon_path(&l.path)).collect();
                 let wanted: HashSet<&str> = normalised.iter().map(String::as_str).collect();
-                bytes_of.extend(pack.read_files_normalized(&wanted));
+                bytes_of.extend(pack.read_files_normalized(&wanted).into_iter().map(|(path, bytes)| (path, bytes.into())));
             }
             let mut icons: Vec<IconBytes> = Vec::new();
             for load in &plan {
                 if load.path == BUILDING_FRAME_PATH {
                     if let Some(bytes) = &frame_bytes {
-                        icons.push(IconBytes { path: load.path.clone(), bytes: bytes.clone() });
+                        icons.push(IconBytes { path: load.path.clone(), bytes: bytes.as_slice().into() });
                     }
                 } else if let Some(bytes) = bytes_of.remove(&normalize_icon_path(&load.path)) {
                     icons.push(IconBytes { path: load.path.clone(), bytes });

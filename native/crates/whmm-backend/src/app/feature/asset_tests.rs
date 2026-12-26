@@ -22,8 +22,8 @@ fn segments(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|part| (*part).to_owned()).collect()
 }
 
-fn icons(entries: &[(&str, &[u8], &str)]) -> Vec<(String, Vec<u8>, String)> {
-    entries.iter().map(|(path, bytes, mime)| ((*path).to_owned(), bytes.to_vec(), (*mime).to_owned())).collect()
+fn icons(entries: &[(&str, &[u8], &str)]) -> Vec<(String, std::sync::Arc<[u8]>, String)> {
+    entries.iter().map(|(path, bytes, mime)| ((*path).to_owned(), (*bytes).into(), (*mime).to_owned())).collect()
 }
 
 #[track_caller]

@@ -656,7 +656,7 @@ fn model_cache_roundtrips_lazily_and_misses_on_every_key_part() {
     let facts = IconFacts { building_icon_paths: vec!["ui\\buildings\\icons\\a.png".into()], ..Default::default() };
     let loc: HashMap<String, String> = HashMap::from([("k".to_string(), "v".to_string())]);
     let plan = vec![IconLoad { path: "ui\\buildings\\icons\\a.png".into(), pack_path: "p.pack".into() }];
-    let icons = vec![IconBytes { path: "ui\\buildings\\icons\\a.png".into(), bytes: vec![1, 2, 3] }];
+    let icons = vec![IconBytes { path: "ui\\buildings\\icons\\a.png".into(), bytes: vec![1, 2, 3].into() }];
     let slot: Vec<JsRecord<String>> = vec![{
         let mut r = JsRecord::new();
         r.insert("key", "k".to_string());

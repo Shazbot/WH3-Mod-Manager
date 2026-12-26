@@ -1,6 +1,7 @@
 //! `readIconLoadsFromPacks` (T8b): the icons the Skills and Technology models point at, read from their packs and put in the
 //! icon registry. (The Unit Viewer, Buildings and Ancillaries builds read their own.)
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use whmm_core::pack::PackGame;
 use whmm_features::icons::{normalize_icon_path, IconLoad};
@@ -27,7 +28,7 @@ pub(crate) async fn read_icon_loads(
     Ok(Some(state.feature.icons.register(icons)))
 }
 
-fn read_icons(loads: &[IconLoad], game: PackGame) -> Vec<(String, Vec<u8>, String)> {
+fn read_icons(loads: &[IconLoad], game: PackGame) -> Vec<(String, Arc<[u8]>, String)> {
     // packs in first-seen order, as `groupIconLoadsByPack`
     let mut by_pack: Vec<(&str, Vec<&str>)> = Vec::new();
     for load in loads {
@@ -50,7 +51,7 @@ fn read_icons(loads: &[IconLoad], game: PackGame) -> Vec<(String, Vec<u8>, Strin
         let files = pack.read_files_normalized(&wanted);
         for (path, bytes) in paths.iter().zip(hand_out(&normalised, files)) {
             if let Some(bytes) = bytes {
-                icons.push(((*path).to_owned(), bytes, mime_type(path).to_owned()));
+                icons.push(((*path).to_owned(), bytes.into(), mime_type(path).to_owned()));
             }
         }
     }

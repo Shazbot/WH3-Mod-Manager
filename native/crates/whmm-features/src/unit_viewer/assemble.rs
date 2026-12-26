@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 use whmm_core::collation::compare;
 use whmm_core::js::{js_trim, lower, number_to_string};
 
@@ -302,7 +303,8 @@ pub struct PainterVariantContext {
     pub variant_details: VariantDetails,
     pub available_factions: Vec<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub faction_colours: Option<Vec<FactionColour>>,
+    /// Shared: hundreds of units show the same few lists, and a list holds up to every faction of the game.
+    pub faction_colours: Option<Arc<Vec<FactionColour>>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unit_variant_colours: Option<Vec<VariantColour>>,
 }
@@ -1324,6 +1326,8 @@ pub fn build(raw: &RawUnits, get: GetLoc<'_>, origins: &HashMap<String, String>)
         })
         .collect();
     prepared_faction_colours.sort_by(|a, b| compare(&a.0, &b.0));
+    // One list per distinct subset (its positions in `prepared_faction_colours`), shared by the units that show it.
+    let mut faction_colour_lists: HashMap<Vec<usize>, Arc<Vec<FactionColour>>> = HashMap::new();
 
     let mut mount_name_by_unit: HashMap<String, String> = HashMap::new();
     let mut mount_base_unit_by_unit: HashMap<String, String> = HashMap::new();
@@ -1550,21 +1554,37 @@ pub fn build(raw: &RawUnits, get: GetLoc<'_>, origins: &HashMap<String, String>)
                     .chain(variant_colour_rows.iter().map(|r| r.s("subculture")))
                     .filter(|s| !s.is_empty())
                     .collect();
-                let faction_colours: Vec<FactionColour> = prepared_faction_colours
+                let shown: Vec<usize> = prepared_faction_colours
                     .iter()
-                    .filter(|(faction, subculture, ..)| {
+                    .enumerate()
+                    .filter(|(_, (faction, subculture, ..))| {
                         preview_subcultures.is_empty()
                             || preview_subcultures.contains(subculture.as_str())
                             || available_factions.contains(faction)
                     })
-                    .map(|(faction, subculture, primary, secondary, tertiary)| FactionColour {
-                        faction: faction.clone(),
-                        subculture: subculture.clone(),
-                        primary: primary.clone(),
-                        secondary: secondary.clone(),
-                        tertiary: tertiary.clone(),
-                    })
+                    .map(|(at, _)| at)
                     .collect();
+                let faction_colours = (!shown.is_empty()).then(|| {
+                    if let Some(list) = faction_colour_lists.get(&shown) {
+                        return list.clone();
+                    }
+                    let list: Vec<FactionColour> = shown
+                        .iter()
+                        .map(|&at| {
+                            let (faction, subculture, primary, secondary, tertiary) = &prepared_faction_colours[at];
+                            FactionColour {
+                                faction: faction.clone(),
+                                subculture: subculture.clone(),
+                                primary: primary.clone(),
+                                secondary: secondary.clone(),
+                                tertiary: tertiary.clone(),
+                            }
+                        })
+                        .collect();
+                    let list = Arc::new(list);
+                    faction_colour_lists.insert(shown, list.clone());
+                    list
+                });
                 let variant_colours: Vec<VariantColour> = variant_colour_rows
                     .iter()
                     .filter_map(|row| {
@@ -1594,7 +1614,7 @@ pub fn build(raw: &RawUnits, get: GetLoc<'_>, origins: &HashMap<String, String>)
                         super_low_poly_filename: definition.s("super_low_poly_filename").to_string(),
                     },
                     available_factions,
-                    faction_colours: (!faction_colours.is_empty()).then_some(faction_colours),
+                    faction_colours,
                     unit_variant_colours: (!variant_colours.is_empty()).then_some(variant_colours),
                 })
             }
