@@ -786,7 +786,7 @@ export interface WhmmApi {
 
 export type WhmmApiMember = keyof WhmmApi;
 
-/** What `Window["api"]` (src/index.d.ts) holds, so the two can never drift apart. */
+/** What `Window["api"]` (src/globalTypes.ts) holds, so the two can never drift apart. */
 type Assert<T extends true> = T;
 export type _WindowApiIsTheContract = Assert<
   NonNullable<Window["api"]> extends WhmmApi ? (WhmmApi extends NonNullable<Window["api"]> ? true : false) : false

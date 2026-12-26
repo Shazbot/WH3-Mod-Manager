@@ -3,6 +3,6 @@
   "compilerOptions": {
     "types": ["node", "vitest/globals", "@testing-library/jest-dom"]
   },
-  "include": ["src/index.d.ts", "src/types/**/*.d.ts", "test/**/*.ts", "test/**/*.tsx", "vitest.config.mjs"],
+  "include": ["src/globalTypes.ts", "src/types/**/*.d.ts", "test/**/*.ts", "test/**/*.tsx", "vitest.config.mjs"],
   "exclude": ["node_modules", "out", ".webpack"]
 }

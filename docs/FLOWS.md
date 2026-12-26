@@ -13,7 +13,7 @@ This document covers the saved format, the node catalogue, how options work, bot
 | Part                               | Files                                                                                                                                                                                                                                                                                                                                                                                                    |
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Editor UI (renderer)               | `src/components/NodeEditor.tsx` (mounted from `Main.tsx` and `viewer/ModsViewer.tsx`), `src/nodeGraph/nodes/renderers.tsx` (one component per node type), `nodeTypes.tsx`, `editorState.ts`, `FlowOptionsModal.tsx` (author defines options)                                                                                                                                                             |
-| Node catalogue                     | `src/nodeGraph/nodeRegistry.ts` (defaults, labels, sidebar sections), `src/nodeGraph/nodes/types.ts` (per-node data types), `FlowNodeType` and `NodeEdgeTypes` in `src/index.d.ts`                                                                                                                                                                                                                       |
+| Node catalogue                     | `src/nodeGraph/nodeRegistry.ts` (defaults, labels, sidebar sections), `src/nodeGraph/nodes/types.ts` (per-node data types), `FlowNodeType` and `NodeEdgeTypes` in `src/globalTypes.ts`                                                                                                                                                                                                                       |
 | Wiring rules                       | `src/nodeGraph/connectionRules.ts` (`isConnectionAllowed`, `applyConnection`)                                                                                                                                                                                                                                                                                                                            |
 | Saved format                       | `src/nodeGraph/types.ts` (`SerializedNodeGraph`), `src/nodeGraph/graphSerialization.ts` (serialize, deserialize, and `prepareGraphForExecution` for manual runs)                                                                                                                                                                                                                                         |
 | Packed flows                       | `src/nodeGraph/flowPackOperations.ts` (`whmmflows\` naming)                                                                                                                                                                                                                                                                                                                                              |
@@ -63,7 +63,7 @@ When appending to an existing flow output pack, partial or otherwise undecodable
 
 ## Edge data types
 
-Every input and output socket carries one of the `NodeEdgeTypes` (`src/index.d.ts`):
+Every input and output socket carries one of the `NodeEdgeTypes` (`src/globalTypes.ts`):
 
 | Type                                | Carries                                                |
 | ----------------------------------- | ------------------------------------------------------ |
@@ -262,7 +262,7 @@ The template format, limits, merge rules and examples are in [`NATIVE_PATCHES.md
 
 ## Adding a node type
 
-1. Add the id to `FlowNodeType` in `src/index.d.ts` and a data type in `src/nodeGraph/nodes/types.ts`.
+1. Add the id to `FlowNodeType` in `src/globalTypes.ts` and a data type in `src/nodeGraph/nodes/types.ts`.
 2. Register it in `nodeRegistry.ts`: a `createNodeDefinition` entry with default data, label and description keys, and a sidebar section. Add the strings to `locales/*/translation.json`.
 3. Add its React component in `nodes/renderers.tsx` and map it in `nodeTypes.tsx`.
 4. Teach `connectionRules.ts` which edge types it accepts and produces.

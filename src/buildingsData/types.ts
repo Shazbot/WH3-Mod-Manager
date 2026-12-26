@@ -1,7 +1,7 @@
 /**
  * Types for the Buildings panel.
  *
- * Split from `data.ts` / `derive.ts` so `src/index.d.ts` can alias the payload shapes into the
+ * Split from `data.ts` / `derive.ts` so `src/globalTypes.ts` can alias the payload shapes into the
  * global namespace without dragging the builders in, and so the renderer can import the derivation
  * types without importing anything that touches electron.
  */

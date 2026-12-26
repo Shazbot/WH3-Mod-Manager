@@ -1,7 +1,7 @@
 /**
  * The contract between the viewer's global search panel and the main-process search.
  *
- * Kept in its own module rather than in `index.d.ts` because the panel imports these as values'
+ * Kept in its own module rather than in `globalTypes.ts` because the panel imports these as values'
  * types alongside the defaults below, and because the main-process engine will import the same file
  * - one definition, not two that drift.
  */
