@@ -486,9 +486,15 @@ void writeStatus(const Arguments& args, const SessionStatus& session, const std:
     DeleteFileW(tempPath.c_str());
     fail("could not write helper status file");
   }
-  if (!MoveFileExW(tempPath.c_str(), args.status.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-    DeleteFileW(tempPath.c_str());
-    fail("could not publish helper status file");
+  // WHMM polls the status file, and Windows refuses to replace it during a read: try again for up to two seconds.
+  const ULONGLONG publishDeadline = GetTickCount64() + 2000;
+  while (!MoveFileExW(tempPath.c_str(), args.status.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    const DWORD error = GetLastError();
+    if ((error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION) || GetTickCount64() >= publishDeadline) {
+      DeleteFileW(tempPath.c_str());
+      fail("could not publish helper status file (Windows error " + std::to_string(error) + ")");
+    }
+    Sleep(5);
   }
 }
 
@@ -1753,7 +1759,9 @@ void terminateCreatedGame(RemoteSession& session) {
     if (!ContinueDebugEvent(event.dwProcessId, event.dwThreadId, DBG_CONTINUE)) break;
     sawExitEvent = processExit;
   }
-  const bool terminated = WaitForSingleObject(session.process, 0) == WAIT_OBJECT_0;
+  // The process object is signalled a moment after its exit event was continued: without waiting, the manager is told
+  // the game may still run, and then does not retry without the failed optional package.
+  const bool terminated = WaitForSingleObject(session.process, 5000) == WAIT_OBJECT_0;
   if (terminated && session.attached && sawExitEvent && DebugActiveProcessStop(session.processInfo.dwProcessId)) {
     session.attached = false;
     DebugSetProcessKillOnExit(FALSE);
@@ -1868,7 +1876,7 @@ int runHelper(const Arguments& args) {
   } catch (const std::exception& error) {
     terminateCreatedGame(session);
     status.failedPackageIds = session.failurePackageIds;
-    status.terminationConfirmed = !session.process || WaitForSingleObject(session.process, 0) == WAIT_OBJECT_0;
+    status.terminationConfirmed = !session.process || WaitForSingleObject(session.process, 5000) == WAIT_OBJECT_0;
     try { writeStatus(args, status, "failed", error.what()); } catch (...) {}
     if (session.thread) CloseHandle(session.thread);
     if (session.process) CloseHandle(session.process);

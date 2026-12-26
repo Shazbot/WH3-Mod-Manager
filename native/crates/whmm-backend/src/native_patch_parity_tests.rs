@@ -536,7 +536,14 @@ const write = (step) => {
   const body = { protocol: 1, runId: step.runId === "other" ? "other-run" : step.runId === "empty" ? "" : cfg.runId, state: step.state };
   for (const key of ["message", "failedPackageIds", "terminationConfirmed", "retryable"]) if (step[key] !== undefined) body[key] = step[key];
   fs.writeFileSync(cfg.paths.status + ".tmp", JSON.stringify(body));
-  fs.renameSync(cfg.paths.status + ".tmp", cfg.paths.status);
+  // As the real helper: Windows refuses to replace the file while the manager reads it.
+  for (const deadline = Date.now() + 2000; ; ) {
+    try {
+      return fs.renameSync(cfg.paths.status + ".tmp", cfg.paths.status);
+    } catch (error) {
+      if (!["EPERM", "EACCES", "EBUSY"].includes(error.code) || Date.now() >= deadline) throw error;
+    }
+  }
 };
 if (cfg.ready) fs.writeFileSync(cfg.ready, "1");
 (async () => {
