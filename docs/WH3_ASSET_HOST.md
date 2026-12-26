@@ -414,5 +414,5 @@ Request files carry their own `schemaVersion` (1 for both `optimize` and `check`
 
 1. Change the host in the fork (`Tools/WH3AssetHost/`). For pipe mode, keep `AssetHostProtocol.cs` and the request fields in `asset_host_manager/` and `asset_host_serve.rs` in sync. For one-shot mode, keep `Optimize/OptimizeRequest.cs`/`CheckRequest.cs` and the Rust optimizer/visual-check implementation in sync.
 2. Decide which version signal changes (see above).
-3. Run `scripts/update-wh3-asset-host.ps1` and commit the exe together with `host-build.txt`.
+3. Run `scripts/update-wh3-asset-host.ps1` and commit the exe together with `host-build.txt`. Check `THIRD-PARTY-NOTICES.txt` beside it against the packages of the new build (its `deps.json`, `PackageReference`s and native libraries) and set the version and sha256 it names; `test/packageTauri.node.test.ts` fails until they match.
 4. Run the targeted WHMM tests: the `asset_host` cargo tests of `whmm-backend` (frame, serve session and process, manager scenarios, painter goldens, app orchestration), its `workshop_optimizer` tests, `test/tauriAssetHost.node.test.ts` and `test/wh3AssetHostDecisionModal.dom.test.tsx`. These run without the real exe.

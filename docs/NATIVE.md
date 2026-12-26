@@ -102,7 +102,7 @@ same version.
   does not start, or an app that is a debug or `devUrl` build or has the updater's test endpoint stops the build. The zip is
   read back and compared with the manifest byte for byte.
 - **Third-party notices** (`scripts/third-party-notices.cjs`): Rust crates, renderer npm packages, styles, ONNX Runtime. A
-  component without a licence text stops the build unless listed in `REVIEWED`.
+  component without a licence text stops the build unless listed in `REVIEWED`. WH3AssetHost.exe has its own, `tools/WH3AssetHost/THIRD-PARTY-NOTICES.txt`.
 
 ## Tauri package for Linux
 
@@ -131,7 +131,7 @@ same version.
 2. Same version in `package.json` and the Cargo workspace; the package scripts refuse a difference.
 3. Build the Linux zip on a fresh, fully updated Ubuntu 22.04. Release again when WebKitGTK or GTK get security updates: the zip carries its own copies.
 4. Try the Linux zip on a real Linux desktop or Steam Deck (it has only run under WSL): start, window move and resize with a real mouse, Steam, game launch, clipboard under Wayland.
-5. Licence points still open before the first public release: the notices for the Valve (Steamworks), Microsoft and .NET components, FontAwesome's CC BY attribution, the end-user terms and SmartScreen notice Microsoft asks for with WebView2, and whether the bundled LGPL libraries of the Linux zip (WebKitGTK, GTK and others) need a source offer beside their notices.
+5. Licence points still open before the first public release: the notices for the Valve (Steamworks) and Microsoft components (those of WH3AssetHost.exe, .NET included, are done), FontAwesome's CC BY attribution, the end-user terms and SmartScreen notice Microsoft asks for with WebView2, and whether the bundled LGPL libraries of the Linux zip (WebKitGTK, GTK and others) need a source offer beside their notices.
 
 ## App updater
 

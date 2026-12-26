@@ -53,4 +53,5 @@ $version = (& $exe.FullName --version) -join " "
   "built: $((Get-Date).ToUniversalTime().ToString('s'))Z"
 ) | Set-Content (Join-Path $target "host-build.txt") -Encoding utf8
 
+Write-Warning "Check tools/WH3AssetHost/THIRD-PARTY-NOTICES.txt against the packages of the new exe, then set its host version and sha256. A test compares them."
 Write-Host "Updated tools/WH3AssetHost/WH3AssetHost.exe ($version, $hash)."

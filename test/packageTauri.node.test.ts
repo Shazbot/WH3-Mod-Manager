@@ -215,6 +215,13 @@ describe("third-party notices", () => {
     expect(render([component("bare", "MIT", [])], { "crate:bare": { note: "checked" } })).toContain("note: checked");
   });
 
+  it("has notices for the bundled WH3AssetHost.exe, checked again for every new one", async () => {
+    const read = (name: string) => fs.readFile(path.resolve("tools/WH3AssetHost", name), "utf8");
+    const built = /^sha256: (\w{64})/m.exec(await read("host-build.txt"))?.[1];
+    expect(built).toBeDefined();
+    expect(await read("THIRD-PARTY-NOTICES.txt")).toContain(`Checked for host sha256: ${built}`);
+  });
+
   it("tells allowed licences from the ones to report", () => {
     for (const licence of ["MIT", "Apache-2.0 OR GPL-3.0", "(MIT OR Apache-2.0) AND Unicode-3.0", "MIT/Apache-2.0"]) {
       expect(isAllowed(licence)).toBe(true);
@@ -245,6 +252,7 @@ describe("Tauri package for Linux", () => {
     for (const file of runtimeFiles("linux", "x64")) expect(names).toContain(file.target);
     expect(names).toContain("resources/WH3NativePatchHelper.exe");
     expect(names).toContain("resources/WH3AssetHost/WH3AssetHost.exe");
+    expect(names).toContain("resources/WH3AssetHost/THIRD-PARTY-NOTICES.txt");
     expect(names).toContain("resources/luaSocket/WH3LuaSocketLate.dll");
     for (const library of linux.BUNDLED_LIBRARIES) expect(linux.HOST_LIBRARIES).not.toContain(library);
     for (const library of ["libwebkit2gtk-4.1.so.0", "libgtk-3.so.0", "libselinux.so.1"]) {

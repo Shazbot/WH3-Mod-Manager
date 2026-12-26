@@ -291,7 +291,7 @@ function render(components, reviewed = REVIEWED) {
     "Third-party software in WH3 Mod Manager",
     "",
     "Each component names the licence texts that belong to it by number; the texts follow the list.",
-    "LuaSocket has its licence in its own file.",
+    "LuaSocket has its licence in its own file, and resources/WH3AssetHost/THIRD-PARTY-NOTICES.txt covers WH3AssetHost.exe.",
     "",
     ...lines,
     ...texts.flatMap((text, index) => [`${"=".repeat(20)} [${index + 1}] ${"=".repeat(20)}`, "", text, ""]),

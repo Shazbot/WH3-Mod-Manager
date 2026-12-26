@@ -5,7 +5,7 @@
  * `stage-tauri-onnx.cjs` (development, skips what is not there) and `package-tauri.cjs` (release, every file required).
  * The built programs (wh3mm.exe, whmm-cli.exe) are listed by the packaging script.
  */
-const ASSET_HOST_FILES = ["WH3AssetHost.exe", "host-build.txt", "readme.txt"];
+const ASSET_HOST_FILES = ["WH3AssetHost.exe", "host-build.txt", "readme.txt", "THIRD-PARTY-NOTICES.txt"];
 const LUA_SOCKET_FILES = ["WH3LuaSocketLate.dll", "LUA-LICENSE", "LUASOCKET-LICENSE", "readme.txt"];
 
 /** `getSchemaFileName` of whmm-backend: the only schema files the app reads. */
