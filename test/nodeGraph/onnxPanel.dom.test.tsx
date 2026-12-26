@@ -225,10 +225,12 @@ describe("ONNX configuration panel", () => {
       );
       fireEvent.click(view.getByText("Configure", { selector: "button" }));
       await waitFor(() => expect(view.getByText("Model metadata loaded")).toBeInTheDocument());
-      fireEvent.click(within(view.getByRole("dialog")).getByRole("button", { name: "Apply" }));
-      expect(update).toHaveBeenCalledWith(
-        expect.objectContaining({ inputBindings: { feature: unresolved ? inferred : existing } }),
-      );
+      const inputBindings = { feature: unresolved ? inferred : existing };
+      // The refreshed mappings reach the draft a render after the "loaded" message.
+      const dialog = view.getByRole("dialog");
+      await waitFor(() => expect(dialog.querySelector("textarea")).toHaveValue(JSON.stringify(inputBindings, null, 2)));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+      expect(update).toHaveBeenCalledWith(expect.objectContaining({ inputBindings }));
     },
   );
   it("resets canceled advanced JSON edits when reopened", () => {
