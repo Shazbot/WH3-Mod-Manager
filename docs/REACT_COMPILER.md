@@ -87,7 +87,6 @@ Add `"use no memo"` as the first statement of a component, with a comment saying
 | `HeadlessVirtualTree` (`PackTablesTreeView.tsx`) | Headless Tree's `tree` object is rebuilt in place; `tree.getItems()` would stay empty.      |
 | `UnitPainterTextureEditor`                       | Texture buffers are edited in place; `historyVersion` is a dependency the memo never reads. |
 | `VisualsModelPreview`                            | The three.js scene and animation actions are changed in place through refs.                 |
-| `ThemeContext` (vendored flowbite)               | `useThemeMode` calls hooks conditionally behind a file-wide `eslint-disable`.               |
 
 A dependency listed only to signal "something changed" (as with `historyVersion`) is a sign of this pattern: the compiler memoizes on what the code reads, and drops the signal.
 

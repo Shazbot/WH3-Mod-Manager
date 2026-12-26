@@ -3,7 +3,7 @@ import type { ComponentProps, FC, PropsWithChildren } from "react";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { excludeClassName } from "../../helpers/exclude";
-import windowExists from "../../helpers/window-exists";
+import windowExists from "./window-exists";
 import type { FlowbitePositions, FlowbiteSizes } from "../Flowbite/FlowbiteTheme";
 import { useTheme } from "../Flowbite/ThemeContext";
 import { ModalBody } from "./ModalBody";

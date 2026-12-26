@@ -24,8 +24,6 @@ export type TabStyleItem<Type> = {
   [K in keyof Type]: TabStyleItemProps;
 };
 
-export type TabItemStatus = "active" | "notActive";
-
 export interface TabsProps extends PropsWithChildren<Omit<ComponentProps<"div">, "className" | "style">> {
   style?: keyof TabStyles;
   /** Mount only the active panel's children; inactive panels are unmounted and lose their state. */

@@ -19,10 +19,6 @@ const allowedSkips = {
     count: 1,
     reason: 'Opts out ("use no memo"): the three.js scene is changed in place through refs.',
   },
-  "src/flowbite/components/Flowbite/ThemeContext.tsx": {
-    count: 3,
-    reason: "Vendored flowbite: useThemeMode calls hooks conditionally behind a file-wide eslint-disable.",
-  },
 };
 
 const isSkipEvent = (event) =>
