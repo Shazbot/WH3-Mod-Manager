@@ -181,10 +181,12 @@ pub(super) async fn launch_wh3(launch: &mut Launch<'_>, input: &NativeInput<'_>)
             sources.push(substitute.clone());
         }
     }
+    // Of two packs with the same file the game takes the one listed first in the mod list, so the planner, where the
+    // higher number wins, counts down.
     let packs: Vec<PreparePackArgs> = enabled_pack_paths
         .iter()
         .enumerate()
-        .map(|(priority, path)| {
+        .map(|(position, path)| {
             let file_name = path
                 .rsplit(['/', '\\'])
                 .next()
@@ -192,7 +194,7 @@ pub(super) async fn launch_wh3(launch: &mut Launch<'_>, input: &NativeInput<'_>)
                 .to_lowercase();
             PreparePackArgs {
                 path: path.clone(),
-                priority: priority as f64,
+                priority: (enabled_pack_paths.len() - 1 - position) as f64,
                 display_name: names_by_path
                     .get(&normalize_path(path))
                     .or_else(|| names_by_file.get(&file_name))

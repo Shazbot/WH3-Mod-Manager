@@ -438,6 +438,39 @@ async fn a_required_patch_is_applied_by_the_helper_which_starts_the_game() {
 }
 
 #[tokio::test]
+async fn of_two_packs_with_the_same_patch_and_script_the_first_listed_wins_as_in_the_game() {
+    const SCRIPT: &str = "script/_lib/mod/shared.lua";
+    let fixture = Fixture::new("patch-order", true);
+    let helper = install_helper(&fixture, json!([{ "mode": "release" }]));
+    let pack = |file: &str, script: &[u8], required: &[u8]| {
+        let mut manifest: Value = serde_json::from_slice(&manifest("t6.same.patch", None)).unwrap();
+        manifest["assets"] = json!([{ "id": "shared", "type": "pack_entry", "required": true, "virtual_path": SCRIPT, "sha256": whmm_native_patches::hashing::sha256_hex(required) }]);
+        write_pack(
+            &fixture.data.join(file),
+            vec![
+                ("whmm_patches/same.wh3patch.json", manifest.to_string().into_bytes()),
+                (SCRIPT, script.to_vec()),
+            ],
+        );
+        keep(&fixture.data.join(file), file);
+        mod_json(file, &fixture.data, true, true)
+    };
+    // Only the first pack's patch with the first pack's script can be planned.
+    let mods = vec![
+        pack("!a.pack", b"-- second", b"-- in no pack"),
+        pack("!!a.pack", b"-- first", b"-- first"),
+    ];
+    let (result, _) = fixture
+        .launch(
+            fixture.request(mods, json!({}), None),
+            native_env(&fixture, &helper),
+        )
+        .await;
+    assert!(result.started, "{result:?} {:?}", fixture.logs());
+    assert!(helper_events(&fixture).iter().any(|event| event["event"] == "start"));
+}
+
+#[tokio::test]
 async fn an_optional_patch_the_helper_rejects_is_skipped_and_the_game_starts_unpatched() {
     let fixture = Fixture::new("patch-warn", true);
     let helper = install_helper(
