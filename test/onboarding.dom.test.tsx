@@ -11,7 +11,7 @@ const { dispatch, app } = vi.hoisted(() => ({
   app: {
     isOnboardingToRun: true,
     isSetAppFolderPathsDone: true,
-    appFolderPaths: { contentFolder: "content", gamePath: "game" },
+    appFolderPaths: { contentFolder: "content", gamePath: "game", dataFolder: "game/data" },
   },
 }));
 

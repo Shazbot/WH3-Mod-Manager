@@ -359,6 +359,13 @@ pub(crate) fn reveal_windows(api: &dyn WinApi, path: &str) -> Result<(), String>
     }
 }
 
+/// Opens an `com.epicgames.launcher://apps/` URL the launch built itself (`launch_epic.rs` checks it). Not reachable from
+/// the renderer, whose URL allowlist does not include the scheme.
+#[cfg(windows)]
+pub(crate) fn open_launcher_url(url: &str) -> Result<(), String> {
+    windows::open_trusted(url)
+}
+
 #[cfg(windows)]
 mod windows {
     use super::*;
@@ -393,6 +400,11 @@ mod windows {
                 unsafe { CoUninitialize() };
             }
         }
+    }
+
+    pub(super) fn open_trusted(url: &str) -> Result<(), String> {
+        let _com = Com::init();
+        super::open_url_windows(&SystemApi, url)
     }
 
     pub(super) struct SystemApi;

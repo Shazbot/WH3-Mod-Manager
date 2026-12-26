@@ -5,6 +5,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { useAppDispatch, useAppSelector } from "../hooks";
 import { setIsOnboardingToRun, setWasOnboardingEverRun } from "../appSlice";
 import localizationContext from "../localizationContext";
+import { areGameFoldersConfigured } from "../gameFolderPaths";
 
 const Onboarding = memo(() => {
   const dispatch = useAppDispatch();
@@ -12,7 +13,7 @@ const Onboarding = memo(() => {
 
   const isSetAppFolderPathsDone = useAppSelector((state) => state.app.isSetAppFolderPathsDone);
   const appFolderPaths = useAppSelector((state) => state.app.appFolderPaths);
-  const isAnyPathEmpty = appFolderPaths.contentFolder == "" || appFolderPaths.gamePath == "";
+  const isAnyPathEmpty = !areGameFoldersConfigured(appFolderPaths);
 
   const toRun = !(isSetAppFolderPathsDone && isAnyPathEmpty) && isOnboardingToRun;
 

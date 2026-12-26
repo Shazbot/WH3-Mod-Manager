@@ -25,7 +25,12 @@ import {
 } from "../modSortingHelpers";
 import { isModAlwaysEnabled, withoutDataAndContentDuplicates } from "../modsHelpers";
 import { SortingType } from "../utility/modRowSorting";
-import { getModSourceId, getModSourceKind, resolveModsBySourcePriority } from "../modSources";
+import {
+  getModFolderPathsBySourceId,
+  getModSourceId,
+  getModSourceKind,
+  resolveModsBySourcePriority,
+} from "../modSources";
 import { isPresetModEnabled } from "../config/presetEntries";
 import { getDecodedModAuthor, getModThumbnailSrc } from "../utility/frontend/modDisplay";
 import CustomModFolderIcon from "./CustomModFolderIcon";
@@ -223,8 +228,8 @@ const PresetsTab = memo(() => {
   }, [allMods, appFolderPaths, isFeaturesForModdersEnabled, storedModUserData]);
 
   const customFolderPathBySourceId = useMemo(
-    () => new Map((appFolderPaths.customModFolders || []).map((folder) => [folder.id, folder.path])),
-    [appFolderPaths.customModFolders],
+    () => getModFolderPathsBySourceId(appFolderPaths),
+    [appFolderPaths],
   );
   const getCustomFolderPath = useCallback(
     (mod: Mod) =>

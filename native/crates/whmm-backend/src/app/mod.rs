@@ -8,6 +8,7 @@ pub mod config;
 mod config_store;
 mod customizable;
 mod diagnostics;
+pub(crate) mod epic;
 pub mod feature;
 pub(crate) mod folders;
 mod game_runtime;
@@ -461,7 +462,7 @@ impl AppApi<'_> {
         let game = state.current_game();
         let source = state
             .scan_source(&game)
-            .filter(|source| !source.content_folder.is_empty());
+            .filter(|source| source.is_configured());
         let source = match source {
             Some(source) => source,
             None => {
@@ -1348,6 +1349,15 @@ impl AppApi<'_> {
             .flatten()
             .filter_map(|folder| folder.get("id").and_then(serde_json::Value::as_str))
             .map(str::to_owned)
+            .collect();
+        // An Epic game's implicit mods folder is a source too.
+        let custom_ids: Vec<String> = folders
+            .get("store")
+            .and_then(serde_json::Value::as_str)
+            .filter(|store| *store == epic::STORE_EPIC)
+            .map(|_| epic::MODS_SOURCE_ID.to_owned())
+            .into_iter()
+            .chain(custom_ids)
             .collect();
         let mut source_order: Vec<String> = folders
             .get("modSourceOrder")

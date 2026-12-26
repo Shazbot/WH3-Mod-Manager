@@ -20,6 +20,7 @@ use std::time::Duration;
 use serde::Serialize;
 use whmm_core::json::{Json, JsonObject};
 
+use super::epic;
 use super::games;
 use super::mods::{self, BuiltMods, ScanSource};
 use super::state::{AppState, Inner};
@@ -74,17 +75,13 @@ fn worker_answer(raw: Option<String>) -> WorkerAnswer {
 /// The scan source of a game's folder paths.
 pub(super) fn scan_source_from(game: &str, folders: &JsonObject) -> ScanSource {
     let get = |key: &str| text(folders.get(key));
-    let custom_folders = folders
-        .get("customModFolders")
-        .and_then(Json::as_arr)
-        .map(|list| list.iter().map(|folder| (text(folder.get("id")), text(folder.get("path")))).collect())
-        .unwrap_or_default();
     ScanSource {
         game: game.to_owned(),
         game_path: get("gamePath"),
         data_folder: get("dataFolder"),
         content_folder: get("contentFolder"),
-        custom_folders,
+        custom_folders: epic::mod_folders(folders),
+        epic: epic::is_epic(folders),
     }
 }
 
@@ -101,6 +98,10 @@ impl AppState {
         let state = self.clone();
         let game = game.to_owned();
         async move {
+            // Epic games make no Steam calls.
+            if state.is_epic_game(&game) {
+                return WorkerAnswer { message: None, exit: Some("not a Steam game".to_owned()) };
+            }
             let steam_id = games::game(&game).map_or("", |info| info.steam_id).to_owned();
             let mut full = vec![steam_id];
             full.extend(args);
@@ -148,12 +149,12 @@ impl AppState {
     /// `getModsWith`'s start: discovers missing folders and fails like it does.
     async fn checked_source(self: &Arc<Self>, game: &str) -> Result<ScanSource, String> {
         let mut source = self.scan_source(game);
-        if source.as_ref().is_none_or(|source| source.content_folder.is_empty()) {
+        if source.as_ref().is_none_or(|source| !source.is_configured()) {
             self.get_folder_paths(game).await;
             source = self.scan_source(game);
         }
         let source = source.ok_or("Content folder not found")?;
-        if source.content_folder.is_empty() {
+        if source.content_folder.is_empty() && !source.epic {
             return Err("Content folder not found".to_owned());
         }
         if source.game_path.is_empty() {
@@ -172,6 +173,9 @@ impl AppState {
 
     /// `getWorkshopSubscriptionTimes`: workshop id -> the time the user subscribed, in ms.
     async fn subscription_times(self: &Arc<Self>, game: &str) -> HashMap<String, f64> {
+        if self.is_epic_game(game) {
+            return HashMap::new();
+        }
         let Some(info) = games::game(game) else { return HashMap::new() };
         let app_id = info.steam_id.to_owned();
         let result = tokio::task::spawn_blocking(move || {
@@ -286,7 +290,7 @@ impl AppState {
         let _collect = crate::backend::CollectAfter;
         let started = tokio::time::Instant::now();
         let is_current = |state: &AppState| state.read(|inner| inner.scan_is_current(run, game));
-        let has_worker = self.has_steam_worker();
+        let has_worker = self.has_steam_worker() && !self.is_epic_game(game);
         let subscribed = has_worker.then(|| tokio::spawn(self.worker(game, vec!["getSubscribedIds".to_owned()], SUBSCRIBED_IDS_WAIT)));
         let mut first_scan: Option<Json> = None;
         let outcome: Result<(), String> = async {
@@ -427,8 +431,12 @@ impl AppState {
         if cfg!(test) || self.read(|inner| inner.offline) {
             return;
         }
-        if game != "wh3" {
+        let epic = self.is_epic_game(game);
+        if epic || game != "wh3" {
             self.set_last_update_from_manifest(game).await;
+        }
+        // The patch history is WH3's whichever store it is from; only the "last changed" time differs.
+        if game != "wh3" {
             return;
         }
         let mut updates = match http_lookup::wh3_patch_history(&NeverCancel).await {
@@ -443,14 +451,36 @@ impl AppState {
         let value = to_json(&updates);
         self.txn(|tx| {
             tx.set("gameUpdates", value);
-            if let Some(time) = newest.filter(|_| tx.get_str("currentGame") == game) {
+            if let Some(time) = newest.filter(|_| !epic && tx.get_str("currentGame") == game) {
                 tx.send_main("setDataModLastChangedLocal", &time);
             }
         });
     }
 
-    async fn set_last_update_from_manifest(self: &Arc<Self>, game: &str) {
+    pub(crate) async fn set_last_update_from_manifest(self: &Arc<Self>, game: &str) {
         let Some(info) = games::game(game) else { return };
+        // Epic has no app manifest: the game's own file list changes with every update.
+        if self.is_epic_game(game) {
+            let folders = self.folders_of(game);
+            let data = text(folders.get("dataFolder"));
+            if data.is_empty() {
+                return;
+            }
+            let manifest = std::path::Path::new(&data).join("manifest.txt");
+            let modified = tokio::task::spawn_blocking(move || std::fs::metadata(manifest).and_then(|metadata| metadata.modified()).ok())
+                .await
+                .ok()
+                .flatten()
+                .and_then(whmm_core::js::node_mtime_ms);
+            if let Some(time) = modified {
+                self.txn(|tx| {
+                    if tx.get_str("currentGame") == game {
+                        tx.send_main("setDataModLastChangedLocal", &time);
+                    }
+                });
+            }
+            return;
+        }
         let mut folder = self.read(|inner| inner.fields.get("gamesToSteamAppsFolderPaths").and_then(|all| all.get(game)).and_then(Json::as_str).map(str::to_owned)).filter(|folder| !folder.is_empty());
         if folder.is_none() {
             folder = self.steam_apps_folder(game).await;
@@ -547,16 +577,16 @@ impl AppState {
     /// `getAllModData`: asks Steam about the Workshop mods, retrying the way `fetchModData` did, and sends `setModData`.
     pub(crate) fn fetch_mod_data(self: &Arc<Self>, ids: Vec<String>) {
         let ids: Vec<String> = ids.into_iter().filter(|id| !id.is_empty() && id.parse::<f64>().is_ok()).collect();
-        if ids.is_empty() || !self.has_steam_worker() {
+        let game = self.current_game();
+        if ids.is_empty() || !self.has_steam_worker() || self.is_epic_game(&game) {
             return;
         }
         let state = self.clone();
-        tokio::spawn(async move { state.fetch_mod_data_attempt(ids, 0).await });
+        tokio::spawn(async move { state.fetch_mod_data_attempt(game, ids, 0).await });
     }
 
-    async fn fetch_mod_data_attempt(self: &Arc<Self>, ids: Vec<String>, worker_retry: usize) {
+    async fn fetch_mod_data_attempt(self: &Arc<Self>, game: String, ids: Vec<String>, worker_retry: usize) {
         const RETRY_DELAYS_MS: [u64; 2] = [5_000, 30_000];
-        let game = self.current_game();
         let answer = self.worker(&game, vec!["getModsData".to_owned(), ids.join(",")], Duration::from_secs(120)).await;
         let Some(data) = answer.message else {
             let reason = format!("worker exited ({})", answer.exit.unwrap_or_default());
@@ -572,7 +602,7 @@ impl AppState {
                         RETRY_DELAYS_MS.len() + 1
                     ));
                     tokio::time::sleep(Duration::from_millis(*delay)).await;
-                    Box::pin(self.fetch_mod_data_attempt(ids, worker_retry + 1)).await;
+                    Box::pin(self.fetch_mod_data_attempt(game, ids, worker_retry + 1)).await;
                 }
             }
             return;
@@ -595,6 +625,10 @@ impl AppState {
                 Some(Json::Arr(found)) => dependency_items = found,
                 _ => self.log_to_main(format!("Workshop dependency child exited before returning data for ids {} ({})", unsubscribed.join(","), answer.exit.unwrap_or_default())),
             }
+        }
+        // The answer (or a retry's) may come after the game it was asked for was left.
+        if self.current_game() != game {
+            return;
         }
         for datum in workshop_mod_data(&items, &data, &dependency_items) {
             self.queue_mod_data(datum);

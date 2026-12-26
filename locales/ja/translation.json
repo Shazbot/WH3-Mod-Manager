@@ -2378,5 +2378,12 @@
   "mainThronesFolder": "Thrones.exe が含まれるメインの Thrones of Britannia フォルダー (例: C:\\Program Files (x86)\\Steam\\steamapps\\common\\Total War Saga Thrones of Britannia)",
   "thronesFolder": "「ブリタニアの王権」フォルダ:",
   "selectThronesFolder": "「ブリタニアの王座」フォルダを選択します",
-  "thronesContentFolder": "Mod を含む 712100 (ブリタニアの王権の Steam ID) という名前の Steam ワークショップ コンテンツ フォルダー (例: C:\\Program Files (x86)\\Steam\\steamapps\\workshop\\content\\712100)"
+  "thronesContentFolder": "Mod を含む 712100 (ブリタニアの王権の Steam ID) という名前の Steam ワークショップ コンテンツ フォルダー (例: C:\\Program Files (x86)\\Steam\\steamapps\\workshop\\content\\712100)",
+  "gameStore": "ストア",
+  "epicNoContentFolder": "Epic Games Store版にはSteamワークショップがないため、コンテンツフォルダーは不要です。ゲームフォルダー内のmodsフォルダーにMODを入れることもできます。",
+  "gameModsFolder": "ゲームのmodsフォルダー",
+  "epicAppNameNotFound": "ゲームのEpic Games Storeインストールを特定できないため、Epicから起動できません。",
+  "epicOpenFailed": "Epic Games Launcherを開けませんでした。",
+  "epicLaunchTimeout": "Epicが時間内にゲームを起動しませんでした。Epic Games Launcherが起動していてサインインしていることを確認して、もう一度お試しください。",
+  "epicNativePatchesUnsupported": "ネイティブパッチはEpic Games Store版ではサポートされていません。パッチなしでゲームを起動します。"
 }

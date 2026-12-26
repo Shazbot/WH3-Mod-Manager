@@ -16,7 +16,7 @@ use tokio::sync::{Notify, oneshot};
 use whmm_core::json::{Json, JsonObject};
 
 use super::scan::{is_workshop, text};
-use super::{games, state::AppState};
+use super::{epic, games, state::AppState};
 use crate::backend::Backend;
 use crate::error::CommandError;
 use crate::mod_files::{self, DeleteRootsArgs, ModFilesResult, RemoveWorkshopFolderArgs};
@@ -97,6 +97,11 @@ impl AppState {
         self.steam_sidecar.get().is_some()
     }
 
+    /// Whether `game`'s folders are an Epic Games Store install, which makes no Steam calls.
+    pub(crate) fn is_epic_game(&self, game: &str) -> bool {
+        epic::is_epic(&self.folders_of(game))
+    }
+
     pub(super) fn workshop_log(&self, message: String) {
         log::info!("{message}");
         self.send_to_main("handleLog", &message);
@@ -124,6 +129,9 @@ impl AppState {
         let Some(executable) = self.steam_sidecar.get() else {
             return Err(CommandError::internal("The Steam worker is not available"));
         };
+        if self.is_epic_game(game) {
+            return Err(CommandError::internal("Steam actions are not available for an Epic Games Store game"));
+        }
         let mut full = vec![games::game(game).map_or("", |info| info.steam_id).to_owned()];
         full.extend(args);
         let command = steam_worker::sidecar_command(executable, &full);
@@ -143,6 +151,9 @@ impl AppState {
 
     /// A request nobody waits for.
     pub(crate) fn spawn_steam(self: &Arc<Self>, game: &str, args: Vec<String>) {
+        if self.is_epic_game(game) {
+            return;
+        }
         let state = self.clone();
         let game = game.to_owned();
         tokio::spawn(async move {
@@ -216,11 +227,7 @@ impl AppState {
     pub(super) fn delete_roots_of(&self, folders: &JsonObject) -> DeleteRootsArgs {
         let units = |value: String| (!value.is_empty()).then(|| value.encode_utf16().collect::<Vec<u16>>());
         let get = |key: &str| units(text(folders.get(key)));
-        let custom: Vec<String> = folders
-            .get("customModFolders")
-            .and_then(Json::as_arr)
-            .map(|list| list.iter().map(|folder| text(folder.get("path"))).collect())
-            .unwrap_or_default();
+        let custom: Vec<String> = epic::mod_folders(folders).into_iter().map(|(_, path)| path).collect();
         DeleteRootsArgs {
             game_path_units: get("gamePath"),
             data_folder_units: get("dataFolder"),
@@ -263,7 +270,7 @@ impl AppState {
         };
         let content = self.content_folder_of(game);
         let Some(app_id) = games::game(game).map(|info| info.steam_id.to_owned()) else { return };
-        if content.is_empty() || ids.is_empty() {
+        if content.is_empty() || ids.is_empty() || self.is_epic_game(game) {
             return;
         }
         let mut waits = locked(&self.workshop.waits);
@@ -332,6 +339,9 @@ impl AppState {
             return;
         }
         let game = self.current_game();
+        if self.is_epic_game(&game) {
+            return;
+        }
         self.spawn_steam(&game, vec!["sub".to_owned(), ids.join(";")]);
         tokio::time::sleep(Duration::from_millis(1000)).await;
         self.wait_for_mod_downloads(&game, ids.clone());
@@ -340,7 +350,10 @@ impl AppState {
             tokio::time::sleep(Duration::from_millis(500)).await;
         }
         tokio::time::sleep(Duration::from_millis(1000)).await;
-        self.send_to_main("subscribedToMods", &ids);
+        // Nothing of a Steam game is told to an Epic game the user has switched to meanwhile.
+        if !self.is_epic_game(&self.current_game()) {
+            self.send_to_main("subscribedToMods", &ids);
+        }
     }
 
     /// `forceModDownload` (one id, no wait) and `forceDownloadMods` (waits for the packs).
@@ -494,7 +507,9 @@ impl AppState {
         if locked(&repair.state).did_fallback {
             return;
         }
-        self.send_to_main("workshopUpdateCheck", &message);
+        if !self.is_epic_game(&self.current_game()) {
+            self.send_to_main("workshopUpdateCheck", &message);
+        }
         let items = message["items"].as_array().cloned().unwrap_or_default();
         match message["type"].as_str() {
             Some("started") => {
@@ -627,7 +642,7 @@ impl AppState {
 
     /// The check after a scan: Steam's state of every listed Workshop mod, forwarded as `workshopUpdateCheck`.
     pub(crate) fn spawn_update_check(self: &Arc<Self>, game: &str, mods: &[JsonObject]) {
-        if !self.steam_available() {
+        if !self.steam_available() || self.is_epic_game(game) {
             return;
         }
         let ids: Vec<String> = mods

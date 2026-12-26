@@ -69,6 +69,7 @@ import {
   isWorkshopMod,
   WORKSHOP_MOD_SOURCE_ID,
 } from "../modSources";
+import { EPIC_MODS_SOURCE_ID, getEpicModsFolder, isEpicGame } from "../gameFolderPaths";
 import { selectConfigSavePayload } from "../config/configSavePayload";
 import { hideableMainWindowTabs } from "../utility/frontend/mainWindowTabs";
 import CompressionAnalysis from "./CompressionAnalysis";
@@ -203,6 +204,8 @@ const OptionsDrawer = memo(() => {
   const currentMods = useAppSelector((state) => state.app.currentPreset.mods);
   const allMods = useAppSelector((state) => state.app.allMods);
   const appFolderPaths = useAppSelector((state) => state.app.appFolderPaths);
+  // Epic has no Workshop: its Steam actions and the Workshop source are not offered.
+  const isEpic = isEpicGame(appFolderPaths);
 
   const localized = useLocalizations();
 
@@ -217,6 +220,10 @@ const OptionsDrawer = memo(() => {
   const modSourceOrder = useMemo(
     () => normalizeModSourceOrder(appFolderPaths, isFeaturesForModdersEnabled),
     [appFolderPaths, isFeaturesForModdersEnabled],
+  );
+  const listedSourceOrder = useMemo(
+    () => modSourceOrder.filter((sourceId) => !(isEpic && sourceId === WORKSHOP_MOD_SOURCE_ID)),
+    [isEpic, modSourceOrder],
   );
   const activeModCountBySourceId = useMemo(() => {
     const counts = new Map<string, number>();
@@ -475,14 +482,17 @@ const OptionsDrawer = memo(() => {
 
   const moveModSource = useCallback(
     async (sourceId: string, offset: -1 | 1) => {
+      // The neighbour is the next listed source: a hidden one in between stays where it is.
+      const listedIndex = listedSourceOrder.indexOf(sourceId);
+      const targetId = listedIndex < 0 ? undefined : listedSourceOrder[listedIndex + offset];
+      if (targetId === undefined) return;
       const currentIndex = modSourceOrder.indexOf(sourceId);
-      const targetIndex = currentIndex + offset;
-      if (currentIndex < 0 || targetIndex < 0 || targetIndex >= modSourceOrder.length) return;
+      const targetIndex = modSourceOrder.indexOf(targetId);
       const nextOrder = [...modSourceOrder];
       [nextOrder[currentIndex], nextOrder[targetIndex]] = [nextOrder[targetIndex], nextOrder[currentIndex]];
       await updateCustomModSources(customModFolders, nextOrder);
     },
-    [customModFolders, modSourceOrder, updateCustomModSources],
+    [customModFolders, listedSourceOrder, modSourceOrder, updateCustomModSources],
   );
 
   const finishCustomFolderCopy = useCallback(
@@ -1128,41 +1138,45 @@ const OptionsDrawer = memo(() => {
               </label>
             </div>
 
-            <h6 className="mt-10">{localized.forceReDownload}</h6>
-            <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">{localized.forceDownloadMsg}</p>
+            {!isEpic && (
+              <>
+                <h6 className="mt-10">{localized.forceReDownload}</h6>
+                <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">{localized.forceDownloadMsg}</p>
 
-            <div className="flex mt-2">
-              <button
-                className="inline-block px-6 py-2.5 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"
-                onClick={(e) => {
-                  const modIds = (
-                    e.shiftKey
-                      ? workshopMods
-                      : workshopMods.filter((mod) => enabledMods.some((enabledMod) => enabledMod.name === mod.name))
-                  ).map((mod) => mod.workshopId);
-                  forceDownloadMods(modIds);
-                }}
-              >
-                <span className="uppercase">{localized.forceReDownload}</span>
-              </button>
-            </div>
+                <div className="flex mt-2">
+                  <button
+                    className="inline-block px-6 py-2.5 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"
+                    onClick={(e) => {
+                      const modIds = (
+                        e.shiftKey
+                          ? workshopMods
+                          : workshopMods.filter((mod) => enabledMods.some((enabledMod) => enabledMod.name === mod.name))
+                      ).map((mod) => mod.workshopId);
+                      forceDownloadMods(modIds);
+                    }}
+                  >
+                    <span className="uppercase">{localized.forceReDownload}</span>
+                  </button>
+                </div>
 
-            <h6 className="mt-10">{localized.forceResubscribe}</h6>
-            <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">{localized.forceResubscribeMsg}</p>
+                <h6 className="mt-10">{localized.forceResubscribe}</h6>
+                <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">{localized.forceResubscribeMsg}</p>
 
-            <div className="flex mt-2">
-              <button
-                className="inline-block px-6 py-2.5 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"
-                onClick={(e) => {
-                  const mods = e.shiftKey
-                    ? workshopMods
-                    : workshopMods.filter((mod) => enabledMods.some((enabledMod) => enabledMod.name === mod.name));
-                  openForceResubscribeConfirm(mods);
-                }}
-              >
-                <span className="uppercase">{localized.forceResubscribe}</span>
-              </button>
-            </div>
+                <div className="flex mt-2">
+                  <button
+                    className="inline-block px-6 py-2.5 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"
+                    onClick={(e) => {
+                      const mods = e.shiftKey
+                        ? workshopMods
+                        : workshopMods.filter((mod) => enabledMods.some((enabledMod) => enabledMod.name === mod.name));
+                      openForceResubscribeConfirm(mods);
+                    }}
+                  >
+                    <span className="uppercase">{localized.forceResubscribe}</span>
+                  </button>
+                </div>
+              </>
+            )}
 
             <h6 className="mt-8">{localized.modFolders || "Mod Folders"}</h6>
             <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">
@@ -1178,7 +1192,7 @@ const OptionsDrawer = memo(() => {
                 "Tip: Copy enabled mods to a higher-priority custom folder to keep those exact versions. Workshop updates will not replace the active custom copies; use Update when you want to refresh them."}
             </p>
             <div className="space-y-2">
-              {modSourceOrder.map((sourceId, index) => {
+              {listedSourceOrder.map((sourceId, index) => {
                 const customFolder = customModFolders.find((folder) => folder.id === sourceId);
                 const isBuiltIn = sourceId === DATA_MOD_SOURCE_ID || sourceId === WORKSHOP_MOD_SOURCE_ID;
                 const canMoveSource = !isBuiltIn || isFeaturesForModdersEnabled;
@@ -1187,13 +1201,17 @@ const OptionsDrawer = memo(() => {
                     ? localized.dataFolder || "Data"
                     : sourceId === WORKSHOP_MOD_SOURCE_ID
                       ? localized.workshop || "Workshop"
-                      : customFolder?.path.split(/[\\/]/).filter(Boolean).pop() || "Custom folder";
+                      : sourceId === EPIC_MODS_SOURCE_ID
+                        ? localized.gameModsFolder
+                        : customFolder?.path.split(/[\\/]/).filter(Boolean).pop() || "Custom folder";
                 const sourcePath =
                   sourceId === DATA_MOD_SOURCE_ID
                     ? appFolderPaths.dataFolder
                     : sourceId === WORKSHOP_MOD_SOURCE_ID
                       ? appFolderPaths.contentFolder
-                      : customFolder?.path;
+                      : sourceId === EPIC_MODS_SOURCE_ID
+                        ? getEpicModsFolder(appFolderPaths)
+                        : customFolder?.path;
                 const isMissing = customFolder ? customFolderStatuses[customFolder.path] === false : false;
                 return (
                   <div key={sourceId} className="rounded border border-gray-600 bg-gray-900/40 p-2">
@@ -1246,7 +1264,7 @@ const OptionsDrawer = memo(() => {
                           <button
                             type="button"
                             aria-label={`Move ${label} down`}
-                            disabled={index === modSourceOrder.length - 1}
+                            disabled={index === listedSourceOrder.length - 1}
                             onClick={() => moveModSource(sourceId, 1)}
                             className="px-2 py-1 text-gray-300 disabled:opacity-30"
                           >
@@ -1258,6 +1276,7 @@ const OptionsDrawer = memo(() => {
                         <>
                           <button
                             type="button"
+                            hidden={isEpic}
                             disabled={isMissing || syncingCustomFolderId !== undefined}
                             title={
                               localized.updateCustomFolderFromWorkshopHelp ||
@@ -1623,24 +1642,28 @@ const OptionsDrawer = memo(() => {
                 <span className="uppercase">{localized.copyModList}</span>
               </button>
             </div>
-            <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{localized.createSteamCollectionMsg}</p>
-            <div className="flex mt-2 w-full">
-              <button
-                className="make-tooltip-w-full inline-block px-6 py-2 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"
-                onClick={() => dispatch(setIsCreateSteamCollectionOpen(true))}
-              >
-                <span className="uppercase">{localized.createSteamCollection}</span>
-              </button>
-            </div>
-            <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{localized.importSteamCollectionOptionsMsg}</p>
-            <div className="flex mt-2 w-full">
-              <button
-                className="make-tooltip-w-full inline-block px-6 py-2 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"
-                onClick={() => dispatch(setIsImportSteamCollectionOpen(true))}
-              >
-                <span className="uppercase">{localized.importSteamCollection}</span>
-              </button>
-            </div>
+            {!isEpic && (
+              <>
+                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{localized.createSteamCollectionMsg}</p>
+                <div className="flex mt-2 w-full">
+                  <button
+                    className="make-tooltip-w-full inline-block px-6 py-2 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"
+                    onClick={() => dispatch(setIsCreateSteamCollectionOpen(true))}
+                  >
+                    <span className="uppercase">{localized.createSteamCollection}</span>
+                  </button>
+                </div>
+                <p className="mt-3 text-sm text-gray-500 dark:text-gray-400">{localized.importSteamCollectionOptionsMsg}</p>
+                <div className="flex mt-2 w-full">
+                  <button
+                    className="make-tooltip-w-full inline-block px-6 py-2 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"
+                    onClick={() => dispatch(setIsImportSteamCollectionOpen(true))}
+                  >
+                    <span className="uppercase">{localized.importSteamCollection}</span>
+                  </button>
+                </div>
+              </>
+            )}
 
             {gameToSupportedGameOptions[currentGame].length > 0 && (
               <>

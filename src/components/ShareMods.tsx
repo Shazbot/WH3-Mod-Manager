@@ -3,6 +3,7 @@ import React, { memo, useCallback, useEffect, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../hooks";
 import { orderImportedMods, setAreModsEnabled, setImportedMods } from "../appSlice";
 import { Spinner } from "flowbite-react";
+import { isEpicGame } from "../gameFolderPaths";
 import { getMissingSharedWorkshopIds, parseSharedModList, sharedModMatchesInstalledMod } from "../sharedModList";
 
 export interface ShareModsProps {
@@ -16,6 +17,7 @@ const ShareMods = memo((props: ShareModsProps) => {
   const [isSpinnerOpen, setIsSpinnerOpen] = useState(false);
   const mods = useAppSelector((state) => state.app.currentPreset.mods);
   const allMods = useAppSelector((state) => state.app.allMods);
+  const isEpic = useAppSelector((state) => isEpicGame(state.app.appFolderPaths));
   const importedMods = useAppSelector((state) => state.app.importedMods);
   const saves = [...useAppSelector((state) => state.app.saves)];
   saves.sort((first, second) => second.lastChanged - first.lastChanged);
@@ -57,7 +59,8 @@ const ShareMods = memo((props: ShareModsProps) => {
     console.log("imported mods:", importableMods);
     dispatch(setImportedMods(importableMods));
 
-    const missingWorkshopIds = getMissingSharedWorkshopIds(importableMods, allMods);
+    // Epic has no Workshop to subscribe from.
+    const missingWorkshopIds = isEpic ? [] : getMissingSharedWorkshopIds(importableMods, allMods);
     if (missingWorkshopIds.length > 0) {
       setIsSpinnerOpen(true);
       window.api?.subscribeToMods(missingWorkshopIds);

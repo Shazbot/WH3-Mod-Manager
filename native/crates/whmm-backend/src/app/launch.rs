@@ -21,6 +21,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use whmm_core::json::Json;
 
+use super::epic;
 use super::games;
 use super::state::AppState;
 use super::AppApi;
@@ -99,6 +100,11 @@ pub struct LaunchEnv {
     pub asset_host: Option<PathBuf>,
     /// The vanilla compression table (`None`: the packaged copy or the repository's `scripts/out`).
     pub compression_csv: Option<PathBuf>,
+    /// The processes, URL opening and starting of the Epic Games launch handoff.
+    pub epic: Arc<dyn epic_launch::EpicHost>,
+    /// How long Epic has to start the game, and how often its processes are looked at.
+    pub epic_timeout: Duration,
+    pub epic_poll: Duration,
 }
 
 pub type Checkpoint = Arc<dyn Fn(&str) + Send + Sync>;
@@ -126,6 +132,9 @@ impl LaunchEnv {
             native_patch_platform: None,
             asset_host: None,
             compression_csv: None,
+            epic: Arc::new(epic_launch::SystemEpicHost),
+            epic_timeout: Duration::from_secs(90),
+            epic_poll: Duration::from_millis(200),
         }
     }
 
@@ -315,11 +324,13 @@ struct Captured {
     game: String,
     game_path: String,
     data_folder: String,
+    /// The game is an Epic Games Store install.
+    epic: bool,
 }
 
 fn capture(state: &AppState) -> Option<Captured> {
     let game = state.current_game();
-    let (game_path, data_folder) = state.read(|inner| {
+    let (game_path, data_folder, is_epic) = state.read(|inner| {
         let paths = inner
             .fields
             .get("gamesToGameFolderPaths")
@@ -331,12 +342,13 @@ fn capture(state: &AppState) -> Option<Captured> {
                 .unwrap_or_default()
                 .to_owned()
         };
-        (text("gamePath"), text("dataFolder"))
+        (text("gamePath"), text("dataFolder"), paths.and_then(Json::as_obj).is_some_and(epic::is_epic))
     });
     (!game_path.is_empty() && !data_folder.is_empty()).then_some(Captured {
         game,
         game_path,
         data_folder,
+        epic: is_epic,
     })
 }
 
@@ -720,7 +732,7 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
     };
 
     // 9. steam_appid.txt (a failure is a warning; the launch goes on).
-    if matches!(captured.game.as_str(), "attila" | "rome2" | "shogun2") {
+    if !captured.epic && matches!(captured.game.as_str(), "attila" | "rome2" | "shogun2") {
         write_steam_appid(launch, &captured, info.steam_id).await;
     }
     launch.log("starting game:");
@@ -749,6 +761,8 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
     }
     // WH3 hands the packs to the native patch helper, which starts the game itself when a patch applies.
     let mut failure_user_message: Option<String> = None;
+    // An Epic game is handed over through the Epic launcher instead of being started directly (Windows).
+    let by_epic = captured.epic && launch.env.platform == LaunchPlatform::Direct;
     let started = if captured.game == "wh3" {
         let staged_view = launch.staging.view();
         let input = native::NativeInput {
@@ -763,10 +777,15 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
             created_flow_packs: &flows.created_flow_packs,
             request_mods: &request.mods,
             staging: &staged_view,
+            epic: by_epic,
         };
         match native::launch_wh3(launch, &input).await {
             native::NativeResult::Started => Ok(()),
             native::NativeResult::Failed(early) => return early,
+            native::NativeResult::Unpatched if by_epic => match start_by_epic(launch, &captured, &executable, &plan_request).await {
+                Ok(started) => started,
+                Err(early) => return early,
+            },
             native::NativeResult::Unpatched => {
                 start_plain(backend, plan, &captured, launch.env.early_exit_ms).await
             }
@@ -777,6 +796,11 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
                 failure_user_message = Some(user_message);
                 Err(message)
             }
+        }
+    } else if by_epic {
+        match start_by_epic(launch, &captured, &executable, &plan_request).await {
+            Ok(started) => started,
+            Err(early) => return early,
         }
     } else {
         start_plain(backend, plan, &captured, launch.env.early_exit_ms).await
@@ -797,6 +821,24 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
     // stale: the pack and compatibility data it holds.)
     staging::note_launch_started(launch, &captured.game_path);
     StartGameResult::started()
+}
+
+/// The Epic handoff. `Err` ends a canceled launch; a failure is reported like any other start failure.
+async fn start_by_epic(
+    launch: &mut Launch<'_>,
+    captured: &Captured,
+    executable: &Path,
+    plan: &PlanRequest,
+) -> Result<Result<(), String>, StartGameResult> {
+    let args = game_arguments(&plan.mod_list_file, plan.save_name.as_deref());
+    match epic_launch::start_game(launch, captured, executable, args).await {
+        Ok(()) => Ok(Ok(())),
+        Err(epic_launch::EpicError::Failed(message)) => Ok(Err(message)),
+        Err(epic_launch::EpicError::Canceled) => {
+            launch.clean_staging_after_failed_launch().await;
+            Err(StartGameResult::failed(CANCELED_MESSAGE))
+        }
+    }
 }
 
 /// `checkGameNotRunning`: the polled flag, then the process list (whose failure only logs).
@@ -1252,6 +1294,8 @@ fn describe(candidate: &Candidate) -> String {
         .join(" ")
 }
 
+#[path = "launch_epic.rs"]
+pub mod epic_launch;
 #[path = "launch_flows.rs"]
 mod flow;
 #[path = "launch_native.rs"]

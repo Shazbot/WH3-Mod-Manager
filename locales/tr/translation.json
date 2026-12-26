@@ -2378,5 +2378,12 @@
   "mainThronesFolder": "Thrones.exe'yi içeren ana Thrones of Britannia klasörü; örneğin C:\\Program Files (x86)\\Steam\\steamapps\\common\\Total War Saga Thrones of Britannia",
   "thronesFolder": "Britannia'nın Thrones klasörü:",
   "selectThronesFolder": "Thrones of Britannia Klasörünü Seçin",
-  "thronesContentFolder": "Modları içeren 712100 (Thrones of Britannia'nın Steam kimliğidir) adlı Thrones of Britannia Steam Workshop içerik klasörü, örneğin C:\\Program Files (x86)\\Steam\\steamapps\\workshop\\content\\712100"
+  "thronesContentFolder": "Modları içeren 712100 (Thrones of Britannia'nın Steam kimliğidir) adlı Thrones of Britannia Steam Workshop içerik klasörü, örneğin C:\\Program Files (x86)\\Steam\\steamapps\\workshop\\content\\712100",
+  "gameStore": "Mağaza",
+  "epicNoContentFolder": "Epic Games Store sürümünde Steam Atölyesi yoktur, bu nedenle içerik klasörü gerekmez. Modlar oyun klasöründeki mods klasörüne de koyulabilir.",
+  "gameModsFolder": "Oyunun mods klasörü",
+  "epicAppNameNotFound": "Oyunun Epic Games Store kurulumu belirlenemediği için oyun Epic üzerinden başlatılamıyor.",
+  "epicOpenFailed": "Epic Games Launcher açılamadı.",
+  "epicLaunchTimeout": "Epic oyunu zamanında başlatmadı. Epic Games Launcher'ın açık ve oturumun açılmış olduğunu kontrol edip tekrar deneyin.",
+  "epicNativePatchesUnsupported": "Yerel yamalar Epic Games Store sürümünde desteklenmiyor; oyun yamalar olmadan başlar."
 }

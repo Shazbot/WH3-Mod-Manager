@@ -2380,5 +2380,12 @@
   "mainThronesFolder": "包含 Thrones.exe 的《大不列颠王座》主文件夹，例如 C:\\Program Files (x86)\\Steam\\steamapps\\common\\Total War Saga Thrones of Britannia",
   "thronesFolder": "大不列颠的王座文件夹：",
   "selectThronesFolder": "选择《大不列颠王座》文件夹",
-  "thronesContentFolder": "《大不列颠王座》Steam 创意工坊内容文件夹名为 712100（这是《大不列颠王座》的 Steam ID），其中包含 mod，例如 C:\\Program Files (x86)\\Steam\\steamapps\\workshop\\content\\712100"
+  "thronesContentFolder": "《大不列颠王座》Steam 创意工坊内容文件夹名为 712100（这是《大不列颠王座》的 Steam ID），其中包含 mod，例如 C:\\Program Files (x86)\\Steam\\steamapps\\workshop\\content\\712100",
+  "gameStore": "商店",
+  "epicNoContentFolder": "Epic Games Store 版本没有 Steam 创意工坊，因此不需要内容文件夹。也可以将模组放入游戏文件夹内的 mods 文件夹。",
+  "gameModsFolder": "游戏 mods 文件夹",
+  "epicAppNameNotFound": "无法识别该游戏的 Epic Games Store 安装，因此无法通过 Epic 启动游戏。",
+  "epicOpenFailed": "无法打开 Epic Games Launcher。",
+  "epicLaunchTimeout": "Epic 未能及时启动游戏。请确认 Epic Games Launcher 已打开并已登录，然后重试。",
+  "epicNativePatchesUnsupported": "Epic Games Store 版本不支持原生补丁；游戏将在不应用补丁的情况下启动。"
 }

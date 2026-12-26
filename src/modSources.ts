@@ -1,4 +1,4 @@
-import type { GameFolderPaths } from "./gameFolderPaths";
+import { EPIC_MODS_SOURCE_ID, getEpicModsFolder, isEpicGame, type GameFolderPaths } from "./gameFolderPaths";
 
 export const DATA_MOD_SOURCE_ID = "data";
 export const WORKSHOP_MOD_SOURCE_ID = "workshop";
@@ -15,11 +15,25 @@ export const getModSourceKind = (mod: Mod): ModSourceKind => {
 
 export const isWorkshopMod = (mod: Mod): boolean => getModSourceKind(mod) === "workshop";
 
+/** The folder of each custom source, an Epic game's implicit mods folder included. */
+export const getModFolderPathsBySourceId = (
+  folderPaths: Pick<GameFolderPaths, "customModFolders" | "store" | "gamePath">,
+): Map<string, string> => {
+  const epicModsFolder = getEpicModsFolder(folderPaths);
+  return new Map([
+    ...(epicModsFolder ? [[EPIC_MODS_SOURCE_ID, epicModsFolder] as const] : []),
+    ...(folderPaths.customModFolders || []).map((folder) => [folder.id, folder.path] as const),
+  ]);
+};
+
 export const normalizeModSourceOrder = (
-  folderPaths: Pick<GameFolderPaths, "customModFolders" | "modSourceOrder">,
+  folderPaths: Pick<GameFolderPaths, "customModFolders" | "modSourceOrder" | "store">,
   canReorderBuiltInSources: boolean,
 ): string[] => {
-  const customSourceIds = (folderPaths.customModFolders || []).map((folder) => folder.id);
+  const customSourceIds = [
+    ...(isEpicGame(folderPaths) ? [EPIC_MODS_SOURCE_ID] : []),
+    ...(folderPaths.customModFolders || []).map((folder) => folder.id),
+  ];
   const validSourceIds = new Set([DATA_MOD_SOURCE_ID, WORKSHOP_MOD_SOURCE_ID, ...customSourceIds]);
   const sourceOrder: string[] = [];
 
@@ -51,7 +65,7 @@ export const normalizeModSourceOrder = (
 
 export const resolveModsBySourcePriority = (
   mods: Mod[],
-  folderPaths: Pick<GameFolderPaths, "customModFolders" | "modSourceOrder">,
+  folderPaths: Pick<GameFolderPaths, "customModFolders" | "modSourceOrder" | "store">,
   canReorderBuiltInSources: boolean,
 ): Mod[] => {
   const sourceOrder = normalizeModSourceOrder(folderPaths, canReorderBuiltInSources);

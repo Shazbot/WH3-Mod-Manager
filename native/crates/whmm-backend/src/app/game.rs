@@ -10,6 +10,7 @@ use whmm_core::json::{Json, JsonObject};
 
 use super::config::{self, BuildInputs};
 use super::config_store::{self, ReadResult};
+use super::epic;
 use super::folders;
 use super::games;
 use super::state::{AppState, AppStateDelta, Txn};
@@ -50,6 +51,16 @@ fn string_list(value: Option<&Json>) -> Vec<String> {
     value.and_then(Json::as_arr).map(|items| items.iter().filter_map(|item| item.as_str().map(str::to_owned)).collect()).unwrap_or_default()
 }
 
+/// Records which store a game's folders are from. The source order gains or loses the Epic mods folder with it.
+fn set_store(paths: &mut JsonObject, store: &str, can_reorder_built_in: bool) {
+    let was_epic = epic::is_epic(paths);
+    paths.insert("store", store.into());
+    if epic::is_epic(paths) != was_epic {
+        let order = folders::normalize_mod_source_order(&epic::mod_source_ids(paths), &string_list(paths.get("modSourceOrder")), can_reorder_built_in);
+        paths.insert("modSourceOrder", strings_json(&order));
+    }
+}
+
 fn strings_json(values: &[String]) -> Json {
     Json::Arr(values.iter().map(|value| Json::from(value.as_str())).collect())
 }
@@ -74,6 +85,11 @@ impl AppState {
     // ---- Folders ---------------------------------------------------------------------------------------------
 
     async fn discover_steam_apps_folder(self: &Arc<Self>, game: &str) -> Option<String> {
+        // A test with its own Epic data must not find this machine's Steam games either.
+        #[cfg(test)]
+        if self.epic_program_data_override.get().is_some() {
+            return None;
+        }
         let name = game.to_owned();
         let found = tokio::task::spawn_blocking(move || folders::discover_steam_apps_folder(&name)).await.ok().flatten()?;
         if let Some(info) = games::game(game) {
@@ -105,7 +121,9 @@ impl AppState {
         log::info!("getFolderPaths for {game}");
         let steam_apps = self.steam_apps_folder(game).await;
         let Some(info) = games::game(game) else { return };
+        // Steam wins; Epic is only looked at when no Steam library has the game.
         let Some(steam_apps) = steam_apps else {
+            self.get_epic_folder_paths(game).await;
             return;
         };
         let content = folders::node_join(&[&steam_apps, "workshop", "content", info.steam_id]);
@@ -118,6 +136,34 @@ impl AppState {
             paths.insert("contentFolder", content.into());
             paths.insert("gamePath", game_path.into());
             paths.insert("dataFolder", data.into());
+            set_store(&mut paths, epic::STORE_STEAM, tx.get_bool("isFeaturesForModdersEnabled"));
+            put_folder_paths(tx, game, paths);
+        });
+    }
+
+    /// The `ProgramData` folder the Epic installs are read from. Tests never read the machine's own.
+    pub(crate) fn epic_program_data(&self) -> Option<std::path::PathBuf> {
+        #[cfg(any(test, feature = "test-harness"))]
+        return self.epic_program_data_override.get().cloned();
+        #[cfg(not(any(test, feature = "test-harness")))]
+        epic::program_data_folder()
+    }
+
+    /// The game and data folders of an Epic install of `game`; there is no content folder.
+    async fn get_epic_folder_paths(self: &Arc<Self>, game: &str) {
+        let Some(program_data) = self.epic_program_data() else { return };
+        let name = game.to_owned();
+        let found = tokio::task::spawn_blocking(move || epic::find_game_install(&program_data, &name)).await.ok().flatten();
+        let Some(install) = found else { return };
+        let game_path = install.to_string_lossy().into_owned();
+        let data = folders::node_join(&[&game_path, "data"]);
+        log::info!("Epic Games Store install at {game_path}");
+        self.txn(|tx| {
+            let mut paths = folder_paths_of(tx, game);
+            paths.insert("contentFolder", "".into());
+            paths.insert("gamePath", game_path.into());
+            paths.insert("dataFolder", data.into());
+            set_store(&mut paths, epic::STORE_EPIC, tx.get_bool("isFeaturesForModdersEnabled"));
             put_folder_paths(tx, game, paths);
         });
     }
@@ -211,9 +257,9 @@ impl AppState {
             }
         });
         let known = self.folders_of(new_game);
-        if is_blank(known.get("gamePath")) || is_blank(known.get("contentFolder")) || is_blank(known.get("dataFolder")) {
+        if !epic::folders_are_configured(&known) {
             self.get_folder_paths(new_game).await;
-            if !is_blank(self.folders_of(new_game).get("contentFolder")) {
+            if epic::folders_are_configured(&self.folders_of(new_game)) {
                 if self.last_activated() > request {
                     superseded = true;
                 } else {
@@ -225,7 +271,7 @@ impl AppState {
         }
         if superseded || self.last_activated() > request {
             // A later request already activated its game.
-        } else if !is_blank(self.folders_of(new_game).get("contentFolder")) {
+        } else if epic::folders_are_configured(&self.folders_of(new_game)) {
             log::info!("Setting current game 2");
             self.activate_game(new_game, request, false).await;
             self.scan(new_game, None).await;
@@ -296,7 +342,7 @@ impl AppState {
             if is_nullish_or_falsy(paths.get("customModFolders")) {
                 paths.insert("customModFolders", Json::Arr(vec![]));
             }
-            let order = folders::normalize_mod_source_order(&custom_folder_ids(&paths), &string_list(paths.get("modSourceOrder")), features_for_modders);
+            let order = folders::normalize_mod_source_order(&epic::mod_source_ids(&paths), &string_list(paths.get("modSourceOrder")), features_for_modders);
             paths.insert("modSourceOrder", strings_json(&order));
             folder_paths.insert(game.id, Json::Obj(paths));
         }
@@ -416,10 +462,10 @@ impl AppState {
         for game in games_to_check {
             log::info!("checking game: {game}");
             let paths = self.folders_of(&game);
-            if is_blank(paths.get("gamePath")) || is_blank(paths.get("contentFolder")) || is_blank(paths.get("dataFolder")) {
+            if !epic::folders_are_configured(&paths) {
                 self.get_folder_paths(&game).await;
             }
-            if !is_blank(self.folders_of(&game).get("contentFolder")) {
+            if epic::folders_are_configured(&self.folders_of(&game)) {
                 self.txn(|tx| {
                     tx.set("currentGame", game.as_str().into());
                 });
@@ -694,11 +740,23 @@ impl AppState {
     pub(crate) async fn set_game_folder(self: &Arc<Self>, requested: Option<&str>, path: &str) {
         let game = requested.map(str::to_owned).unwrap_or_else(|| self.current_game());
         let data = folders::node_join(&[path, "/data/"]);
-        let calculated = games::game(&game).map(|info| folders::node_join(&[path, "..", "..", "workshop", "content", info.steam_id]));
+        let is_epic = cfg!(windows) && {
+            let folder = std::path::PathBuf::from(path);
+            tokio::task::spawn_blocking(move || epic::is_epic_folder(&folder)).await.unwrap_or(false)
+        };
+        let calculated = games::game(&game)
+            .filter(|_| !is_epic)
+            .map(|info| folders::node_join(&[path, "..", "..", "workshop", "content", info.steam_id]));
         self.txn(|tx| {
             let mut paths = folder_paths_of(tx, &game);
+            let was_epic = epic::is_epic(&paths);
             paths.insert("gamePath", path.into());
             paths.insert("dataFolder", data.into());
+            if is_epic {
+                paths.insert("contentFolder", "".into());
+            }
+            let store = if is_epic { epic::STORE_EPIC } else { epic::STORE_STEAM };
+            set_store(&mut paths, store, tx.get_bool("isFeaturesForModdersEnabled"));
             put_folder_paths(tx, &game, paths);
             tx.send_main("setWarhammer3Folder", &path);
             if let Some(calculated) = &calculated {
@@ -708,6 +766,11 @@ impl AppState {
                     put_folder_paths(tx, &game, paths);
                     tx.send_main("setContentFolder", calculated);
                 }
+            }
+            // The window shows one game's folders, so a change of store reaches it only for that game.
+            if was_epic != is_epic && game == tx.get_str("currentGame") {
+                let paths = folder_paths_of(tx, &game);
+                tx.send_main("setAppFolderPaths", &app_folder_paths_payload(&paths));
             }
         });
         self.refresh_mods_if_folders_valid(requested).await;
@@ -727,6 +790,7 @@ impl AppState {
                 sources.push(path);
             }
         }
+        sources.extend(epic::mods_folder(&paths));
         for folder in custom_folders {
             let id = text(folder.get("id"));
             let path = text(folder.get("path"));
@@ -768,7 +832,7 @@ impl AppState {
             let mut paths = folder_paths_of(tx, &game);
             let did_change = paths.get("customModFolders").cloned().unwrap_or(Json::Arr(vec![])).to_json_string() != new_list.to_json_string();
             paths.insert("customModFolders", new_list.clone());
-            let order = folders::normalize_mod_source_order(&custom_folder_ids(&paths), &source_order, tx.get_bool("isFeaturesForModdersEnabled"));
+            let order = folders::normalize_mod_source_order(&epic::mod_source_ids(&paths), &source_order, tx.get_bool("isFeaturesForModdersEnabled"));
             paths.insert("modSourceOrder", strings_json(&order));
             put_folder_paths(tx, &game, paths.clone());
             let is_current = game == tx.get_str("currentGame");
@@ -793,7 +857,7 @@ impl AppState {
             let mut list = paths.get("customModFolders").and_then(Json::as_arr).cloned().unwrap_or_default();
             list.push(Json::Obj(folder));
             paths.insert("customModFolders", Json::Arr(list));
-            let normalized = folders::normalize_mod_source_order(&custom_folder_ids(&paths), &string_list(paths.get("modSourceOrder")), tx.get_bool("isFeaturesForModdersEnabled"));
+            let normalized = folders::normalize_mod_source_order(&epic::mod_source_ids(&paths), &string_list(paths.get("modSourceOrder")), tx.get_bool("isFeaturesForModdersEnabled"));
             paths.insert("modSourceOrder", strings_json(&folders::insert_custom_source_after_data(&normalized, id)));
             put_folder_paths(tx, game, paths.clone());
             tx.send_main("setAppFolderPaths", &Json::Obj(paths.clone()));

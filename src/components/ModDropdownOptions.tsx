@@ -33,6 +33,7 @@ import RenameModal from "./RenameModal";
 import { useAppDispatch, useAppSelector } from "../hooks";
 import localizationContext from "../localizationContext";
 import { getModSourceKind, isWorkshopMod } from "../modSources";
+import { isEpicGame } from "../gameFolderPaths";
 import { runGuarded } from "../utility/runGuarded";
 
 type ModDropdownOptionsProps = {
@@ -83,6 +84,8 @@ const ModDropdownOptions = memo((props: ModDropdownOptionsProps) => {
   const dispatch = useAppDispatch();
   const allMods = useAppSelector((state) => state.app.allMods);
   const isDev = useAppSelector((state) => state.app.isDev);
+  // Epic has no Workshop: the Steam actions are not offered.
+  const isEpic = useAppSelector((state) => isEpicGame(state.app.appFolderPaths));
   const optimizeWorkshopModsOnStart = useAppSelector((state) => state.app.optimizeWorkshopModsOnStart);
   const presetMods = useAppSelector((state) => state.app.currentPreset.mods);
   const [isRenameModalOpen, setIsRenameModalOpen] = useState(false);
@@ -194,13 +197,13 @@ const ModDropdownOptions = memo((props: ModDropdownOptionsProps) => {
     (mod: Mod) => isWorkshopMod(mod) || allMods.some((iterMod) => iterMod.name === mod.name && isWorkshopMod(iterMod)),
     [allMods],
   );
-  const hasWorkshopModForEverySelection = allSelected(hasWorkshopMod);
+  const hasWorkshopModForEverySelection = !isEpic && allSelected(hasWorkshopMod);
   const isUpdateable = useCallback(
     (mod: Mod) =>
       mod.isInData && (isDev || allMods.some((iterMod) => iterMod.name === mod.name && isWorkshopMod(iterMod))),
     [allMods, isDev],
   );
-  const canUpdateEverySelection = allSelected(isUpdateable);
+  const canUpdateEverySelection = !isEpic && allSelected(isUpdateable);
   const canRenameEverySelection = allSelected((mod) => mod.isInData);
   const canCopyEverySelectionToData = allSelected((mod) => !mod.isInData);
   const canDeleteDataEverySelection = allSelected((mod) => mod.isInData);
@@ -571,7 +574,8 @@ const ModDropdownOptions = memo((props: ModDropdownOptionsProps) => {
                 </a>
               </li>
             )}
-            {props.mod?.isInData &&
+            {!isEpic &&
+              props.mod?.isInData &&
               !allMods.some((iterMod) => iterMod.name == props.mod?.name && !iterMod.isInData) && (
                 <li>
                   <a

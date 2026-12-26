@@ -15,6 +15,7 @@ use std::sync::Arc;
 use whmm_core::json::{Json, JsonObject};
 use whmm_core::pack::{PackIndex, ReadAt};
 
+use super::epic;
 use super::scan::{is_workshop, scan_source_from, text};
 use super::state::AppState;
 use super::{folders, log::local_time, log::now_ms};
@@ -376,7 +377,7 @@ impl AppState {
 
     /// `getMods` for the snapshot's game and folders: a fresh listing from disk, not published.
     async fn action_listing(self: &Arc<Self>, snapshot: &mut Snapshot) -> Result<Vec<JsonObject>, String> {
-        if snapshot.folder("contentFolder").is_empty() {
+        if !epic::folders_are_configured(&snapshot.folders) {
             self.get_folder_paths(&snapshot.game).await;
             snapshot.folders = self.folders_of(&snapshot.game);
         }

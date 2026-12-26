@@ -2378,5 +2378,12 @@
   "mainThronesFolder": "Thrones.exe가 포함된 주요 Thrones of Britannia 폴더(예: C:\\Program Files (x86)\\Steam\\steamapps\\common\\Total War Saga Thrones of Britannia)",
   "thronesFolder": "브리타니아의 왕좌 폴더:",
   "selectThronesFolder": "브리타니아 폴더의 왕좌 선택",
-  "thronesContentFolder": "모드가 포함된 712100(브리타니아의 왕좌 Steam ID)이라는 이름의 브리타니아의 왕좌 Steam 창작마당 콘텐츠 폴더(예: C:\\Program Files (x86)\\Steam\\steamapps\\workshop\\content\\712100)"
+  "thronesContentFolder": "모드가 포함된 712100(브리타니아의 왕좌 Steam ID)이라는 이름의 브리타니아의 왕좌 Steam 창작마당 콘텐츠 폴더(예: C:\\Program Files (x86)\\Steam\\steamapps\\workshop\\content\\712100)",
+  "gameStore": "스토어",
+  "epicNoContentFolder": "Epic Games Store 버전에는 Steam 창작마당이 없으므로 콘텐츠 폴더가 필요하지 않습니다. 게임 폴더 안의 mods 폴더에 모드를 넣을 수도 있습니다.",
+  "gameModsFolder": "게임 mods 폴더",
+  "epicAppNameNotFound": "게임의 Epic Games Store 설치를 확인할 수 없어 Epic을 통해 게임을 실행할 수 없습니다.",
+  "epicOpenFailed": "Epic Games Launcher를 열 수 없습니다.",
+  "epicLaunchTimeout": "Epic이 제시간에 게임을 실행하지 않았습니다. Epic Games Launcher가 열려 있고 로그인되어 있는지 확인한 후 다시 시도하세요.",
+  "epicNativePatchesUnsupported": "네이티브 패치는 Epic Games Store 버전에서 지원되지 않습니다. 패치 없이 게임을 실행합니다."
 }
