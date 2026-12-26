@@ -2377,5 +2377,12 @@
   "mainThronesFolder": "Основная папка Thrones of Britannia, содержащая Thrones.exe, например C:\\Program Files (x86)\\Steam\\steamapps\\common\\Total War Saga Thrones of Britannia.",
   "thronesFolder": "Папка Престолы Британии:",
   "selectThronesFolder": "Выберите папку «Престолы Британии»",
-  "thronesContentFolder": "Папка содержимого Мастерской Steam Thrones of Britannia с именем 712100 (это идентификатор Steam для Thrones of Britannia), содержащая моды, например C:\\Program Files (x86)\\Steam\\steamapps\\workshop\\content\\712100"
+  "thronesContentFolder": "Папка содержимого Мастерской Steam Thrones of Britannia с именем 712100 (это идентификатор Steam для Thrones of Britannia), содержащая моды, например C:\\Program Files (x86)\\Steam\\steamapps\\workshop\\content\\712100",
+  "gameStore": "Магазин",
+  "epicNoContentFolder": "В версии из Epic Games Store нет Мастерской Steam, поэтому папка контента не нужна. Моды также можно помещать в папку mods внутри папки игры.",
+  "gameModsFolder": "Папка mods игры",
+  "epicAppNameNotFound": "Не удалось определить установку игры из Epic Games Store, поэтому запустить игру через Epic невозможно.",
+  "epicOpenFailed": "Не удалось открыть Epic Games Launcher.",
+  "epicLaunchTimeout": "Epic не запустил игру вовремя. Убедитесь, что Epic Games Launcher открыт и выполнен вход, и повторите попытку.",
+  "epicNativePatchesUnsupported": "Нативные патчи не поддерживаются в версии из Epic Games Store; игра запустится без них."
 }

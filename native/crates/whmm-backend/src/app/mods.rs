@@ -19,8 +19,17 @@ pub(crate) struct ScanSource {
     pub game_path: String,
     pub data_folder: String,
     pub content_folder: String,
-    /// `(id, path)` in configured order.
+    /// `(id, path)` in configured order, an Epic game's implicit mods folder first.
     pub custom_folders: Vec<(String, String)>,
+    /// An Epic game: it has no content folder.
+    pub epic: bool,
+}
+
+impl ScanSource {
+    /// The shared readiness rule (`epic::folders_are_configured`).
+    pub fn is_configured(&self) -> bool {
+        !self.game_path.is_empty() && !self.data_folder.is_empty() && (self.epic || !self.content_folder.is_empty())
+    }
 }
 
 #[derive(Default)]
@@ -332,7 +341,7 @@ pub(crate) fn build_all(source: &ScanSource, subscription_times: &HashMap<String
                 let Some((id, folder)) = record.folder_index.and_then(|index| source.custom_folders.get(index as usize)) else { continue };
                 let mut path = PathBuf::from(folder);
                 if let Some(parent) = &record.parent_name {
-                    path.push(parent);
+                    path.extend(parent.split('/'));
                 }
                 path.push(&record.name);
                 built.mods.push(custom_mod(&path_string(&path), id, Some(record), &mut built.log));
@@ -481,6 +490,7 @@ mod tests {
             data_folder: path_string(&data),
             content_folder: path_string(&root.join("content")),
             custom_folders: vec![],
+            epic: false,
         }
     }
 

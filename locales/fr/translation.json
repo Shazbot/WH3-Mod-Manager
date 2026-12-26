@@ -2377,5 +2377,12 @@
   "mainThronesFolder": "Le dossier principal Thrones of Britannia qui contient Thrones.exe, par exemple C:\\Program Files (x86)\\Steam\\steamapps\\common\\Total War Saga Thrones of Britannia",
   "thronesFolder": "Dossier Thrones of Britannia :",
   "selectThronesFolder": "Sélectionnez le dossier Thrones of Britannia",
-  "thronesContentFolder": "Le dossier de contenu Thrones of Britannia Steam Workshop nommé 712100 (qui est l'ID Steam de Thrones of Britannia) qui contient des mods, par exemple C:\\Program Files (x86)\\Steam\\steamapps\\workshop\\content\\712100"
+  "thronesContentFolder": "Le dossier de contenu Thrones of Britannia Steam Workshop nommé 712100 (qui est l'ID Steam de Thrones of Britannia) qui contient des mods, par exemple C:\\Program Files (x86)\\Steam\\steamapps\\workshop\\content\\712100",
+  "gameStore": "Boutique",
+  "epicNoContentFolder": "La version de l'Epic Games Store n'a pas de Steam Workshop, aucun dossier de contenu n'est donc nécessaire. Les mods peuvent aussi être placés dans le dossier mods du dossier du jeu.",
+  "gameModsFolder": "Dossier mods du jeu",
+  "epicAppNameNotFound": "L'installation Epic Games Store du jeu n'a pas pu être identifiée, le jeu ne peut donc pas être lancé via Epic.",
+  "epicOpenFailed": "Impossible d'ouvrir l'Epic Games Launcher.",
+  "epicLaunchTimeout": "Epic n'a pas lancé le jeu à temps. Vérifiez que l'Epic Games Launcher est ouvert et connecté, puis réessayez.",
+  "epicNativePatchesUnsupported": "Les patchs natifs ne sont pas pris en charge avec la version de l'Epic Games Store ; le jeu démarre sans eux."
 }

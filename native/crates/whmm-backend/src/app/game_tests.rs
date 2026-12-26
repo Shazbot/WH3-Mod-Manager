@@ -2,7 +2,7 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use whmm_core::json::Json;
+use whmm_core::json::{Json, JsonObject};
 
 use super::state::test_support::*;
 use super::state::AppState;
@@ -710,5 +710,212 @@ async fn a_switch_stops_the_open_game_log_and_the_log_list_watcher() {
     driver.until("the second switch", |_| again.is_finished()).await;
     assert!(state.game_logs.is_active());
     state.stop_game_logs().await;
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+// ---- Epic Games Store ------------------------------------------------------------------------------------------
+
+/// wh3 from Steam (no `store`, with a content folder) and troy from Epic.
+fn steam_wh3_and_epic_troy(dir: &std::path::Path) -> serde_json::Value {
+    let wh3 = dir.join("wh3");
+    let troy = dir.join("troy");
+    for folder in [wh3.join("data"), wh3.join("content/123"), troy.join("data"), troy.join("mods/sub")] {
+        std::fs::create_dir_all(folder).unwrap();
+    }
+    std::fs::write(wh3.join("content/123/workshop.pack"), b"w").unwrap();
+    std::fs::write(troy.join("mods/sub/epic.pack"), b"e").unwrap();
+    std::fs::write(troy.join("data/manifest.txt"), b"data.pack 1\n").unwrap();
+    let text = |path: std::path::PathBuf| path.to_string_lossy().into_owned();
+    serde_json::json!({
+        "wh3": { "gamePath": text(wh3.clone()), "dataFolder": text(wh3.join("data")), "contentFolder": text(wh3.join("content")) },
+        "troy": { "store": "epic", "gamePath": text(troy.clone()), "dataFolder": text(troy.join("data")), "contentFolder": "" },
+    })
+}
+
+fn listed(state: &Arc<AppState>) -> Vec<String> {
+    state.read(|inner| {
+        let mods = inner.fields.get("allMods").and_then(Json::as_arr).cloned().unwrap_or_default();
+        mods.iter().filter_map(|mod_| mod_.get("name").and_then(Json::as_str).map(str::to_owned)).collect()
+    })
+}
+
+async fn switch(state: &Arc<AppState>, driver: &Arc<Driver>, game: &'static str) {
+    let running = {
+        let state = state.clone();
+        tokio::spawn(async move { state.switch_to_game(game).await })
+    };
+    driver.until("the switch", |_| running.is_finished()).await;
+}
+
+fn set_folders(state: &Arc<AppState>, folders: &serde_json::Value) {
+    let folders = Json::parse(&folders.to_string()).unwrap();
+    state.txn(|tx| {
+        let mut all = tx.get("gamesToGameFolderPaths").and_then(Json::as_obj).cloned().unwrap_or_default();
+        for (game, paths) in folders.as_obj().unwrap().iter() {
+            all.insert(game, paths.clone());
+        }
+        tx.set("gamesToGameFolderPaths", Json::Obj(all));
+    });
+}
+
+#[tokio::test]
+async fn switching_between_a_steam_and_an_epic_game_keeps_each_games_own_folders() {
+    let (state, recorder, dir) = external_state("epic-switch");
+    set_folders(&state, &steam_wh3_and_epic_troy(&dir));
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    for (game, pack, store) in [("wh3", "workshop.pack", None), ("troy", "epic.pack", Some("epic")), ("wh3", "workshop.pack", None), ("troy", "epic.pack", Some("epic"))] {
+        switch(&state, &driver, game).await;
+        assert_eq!(state.current_game(), game);
+        assert_eq!(listed(&state), [pack], "{game}");
+        let sent: serde_json::Value = serde_json::from_str(windows(&recorder, "setAppFolderPaths").last().unwrap()).unwrap();
+        assert_eq!(sent["store"].as_str(), store, "{game}");
+        assert_eq!(sent["contentFolder"] == "", store.is_some(), "{game}");
+        assert_eq!(sent["gamePath"], dir.join(game).to_string_lossy().as_ref());
+    }
+    assert!(windows(&recorder, "requestGameFolderPaths").is_empty());
+    let steam_games: Vec<_> = driver.log.lock().unwrap().iter().filter(|(kind, _)| kind == "steamWorker").map(|(_, payload)| payload["game"].clone()).collect();
+    assert_eq!(steam_games, ["wh3", "wh3"], "Steam is only asked about the Steam game");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_late_steam_answer_does_not_reach_an_epic_game() {
+    let (state, recorder, dir) = external_state("epic-late");
+    set_folders(&state, &steam_wh3_and_epic_troy(&dir));
+    let driver = Driver::new(state.clone(), recorder.clone(), |kind, payload| kind == "steamWorker" && payload.to_string().contains("getModsData"));
+    let answer = r#"{"message":{"mods":[{"publishedFileId":"123","title":"Late"}]}}"#;
+    switch(&state, &driver, "wh3").await;
+
+    // While wh3 is current the answer arrives.
+    state.fetch_mod_data(vec!["123".to_owned()]);
+    driver.until("the request", |d| !d.held.lock().unwrap().is_empty()).await;
+    driver.answer_with("steamWorker", answer);
+    driver.release("steamWorker");
+    driver.until("the metadata", |_| !windows(&recorder, "setModData").is_empty()).await;
+
+    state.fetch_mod_data(vec!["123".to_owned()]);
+    driver.until("the request", |d| !d.held.lock().unwrap().is_empty()).await;
+    switch(&state, &driver, "troy").await;
+    driver.release("steamWorker");
+    for _ in 0..100 {
+        driver.pump();
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert_eq!(windows(&recorder, "setModData").len(), 1, "the answer for the game left is dropped");
+    // And an Epic game asks nothing.
+    state.fetch_mod_data(vec!["123".to_owned()]);
+    for _ in 0..20 {
+        driver.pump();
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert!(driver.held.lock().unwrap().is_empty());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn a_config_with_a_steam_and_an_epic_game_survives_a_save_and_a_restart() {
+    let (state, recorder, dir) = external_state("epic-round-trip");
+    let folders = steam_wh3_and_epic_troy(&dir);
+    let config = serde_json::json!({ "configVersion": 3, "currentGame": "troy", "gameFolderPaths": folders });
+    std::fs::write(dir.join("config.json"), config.to_string()).unwrap();
+    let read = |state: Arc<AppState>, driver: Arc<Driver>| async move {
+        let reading = tokio::spawn(async move { state.read_app_config().await });
+        driver.until("the read", |_| reading.is_finished()).await;
+        driver.until("the scan", |d| d.kinds().contains(&"scanTail".to_owned())).await;
+    };
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    read(state.clone(), driver.clone()).await;
+    assert_eq!(state.current_game(), "troy");
+    assert!(windows(&recorder, "requestGameFolderPaths").is_empty());
+    assert_eq!(listed(&state), ["epic.pack"]);
+
+    switch(&state, &driver, "wh3").await;
+    let payload = serde_json::json!({
+        "currentGame": "wh3",
+        "config": { "configVersion": 3, "currentGame": "wh3", "currentPreset": { "name": "n", "mods": [{ "name": "workshop.pack" }], "version": 2 } }
+    });
+    state.save_config_sync(&payload.to_string(), 0).unwrap();
+    state.config_io.flush(&state);
+    let written = Json::parse(&std::fs::read_to_string(dir.join("config.json")).unwrap()).unwrap();
+    let saved = |game: &str, key: &str| written.get("gameFolderPaths").and_then(|all| all.get(game)).and_then(|paths| paths.get(key)).and_then(Json::as_str).map(str::to_owned);
+    assert_eq!(saved("troy", "store").as_deref(), Some("epic"));
+    assert_eq!(saved("troy", "contentFolder").as_deref(), Some(""));
+    assert_eq!(saved("wh3", "store"), None, "an old config stays as it was");
+
+    let recorder = Arc::new(Recorder::default());
+    let restarted = Arc::new(AppState::new(recorder.clone()));
+    restarted.init_with(facts(&dir), true, true).unwrap();
+    restarted.hooks.set_enabled(true);
+    restarted.send_api_exists().unwrap();
+    let driver = Driver::new(restarted.clone(), recorder.clone(), |_, _| false);
+    read(restarted.clone(), driver.clone()).await;
+    assert_eq!(restarted.current_game(), "wh3");
+    assert_eq!(listed(&restarted), ["workshop.pack"]);
+    switch(&restarted, &driver, "troy").await;
+    assert_eq!(listed(&restarted), ["epic.pack"]);
+    assert!(windows(&recorder, "requestGameFolderPaths").is_empty());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[tokio::test]
+async fn epic_is_only_looked_at_when_steam_does_not_have_the_game() {
+    let (state, _recorder, dir) = external_state("epic-steam-first");
+    let program_data = dir.join("pd");
+    let troy = dir.join("epic").join("Troy");
+    std::fs::create_dir_all(troy.join("data")).unwrap();
+    std::fs::write(troy.join("Troy.exe"), b"").unwrap();
+    std::fs::write(troy.join("data/manifest.txt"), b"").unwrap();
+    std::fs::create_dir_all(program_data.join("Epic/UnrealEngineLauncher")).unwrap();
+    std::fs::write(
+        program_data.join("Epic/UnrealEngineLauncher/LauncherInstalled.dat"),
+        serde_json::json!({ "InstallationList": [{ "InstallLocation": troy.to_string_lossy(), "AppName": "a" }] }).to_string(),
+    )
+    .unwrap();
+    // With the override set, a test sees only the Steam libraries already remembered.
+    state.epic_program_data_override.set(program_data).unwrap();
+
+    state.get_folder_paths("troy").await;
+    let folders = state.folders_of("troy");
+    let text = |folders: &JsonObject, key: &str| folders.get(key).and_then(Json::as_str).unwrap_or_default().to_owned();
+    assert_eq!(text(&folders, "store"), "epic");
+    assert_eq!(text(&folders, "contentFolder"), "");
+    assert_eq!(text(&folders, "dataFolder"), troy.join("data").to_string_lossy());
+    assert!(folders.get("modSourceOrder").and_then(Json::as_arr).unwrap().contains(&Json::from("epicMods")));
+
+    state.txn(|tx| tx.set("gamesToSteamAppsFolderPaths", Json::parse(r#"{"troy":"S:\\steamapps"}"#).unwrap()));
+    state.get_folder_paths("troy").await;
+    let folders = state.folders_of("troy");
+    assert_eq!(text(&folders, "store"), "steam");
+    assert!(text(&folders, "gamePath").ends_with("Total War Troy"));
+    assert!(!folders.get("modSourceOrder").and_then(Json::as_arr).unwrap().contains(&Json::from("epicMods")));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn a_picked_folder_sets_the_store() {
+    let (state, recorder, dir) = external_state("epic-pick");
+    state.epic_program_data_override.set(dir.join("pd")).unwrap();
+    let epic = dir.join("games/Troy");
+    let steam = dir.join("lib/steamapps/common/Troy");
+    for folder in [&epic, &steam] {
+        std::fs::create_dir_all(folder.join("data")).unwrap();
+        std::fs::create_dir_all(folder.join(".egstore")).unwrap();
+    }
+    std::fs::create_dir_all(dir.join("lib/steamapps/workshop/content/1099410")).unwrap();
+    state.txn(|tx| tx.set("currentGame", "troy".into()));
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    for (folder, store) in [(&epic, "epic"), (&steam, "steam"), (&epic, "epic")] {
+        let running = {
+            let (state, path) = (state.clone(), folder.to_string_lossy().into_owned());
+            tokio::spawn(async move { state.set_game_folder(Some("troy"), &path).await })
+        };
+        driver.until("the pick", |_| running.is_finished()).await;
+        let folders = state.folders_of("troy");
+        assert_eq!(folders.get("store").and_then(Json::as_str), Some(store));
+        assert_eq!(folders.get("contentFolder").and_then(Json::as_str) == Some(""), store == "epic");
+        let sent: serde_json::Value = serde_json::from_str(windows(&recorder, "setAppFolderPaths").last().unwrap()).unwrap();
+        assert_eq!(sent["store"], store);
+    }
     std::fs::remove_dir_all(dir).unwrap();
 }

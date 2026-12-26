@@ -114,6 +114,9 @@ Rust paths are below `native/crates/whmm-backend/src/`.
 
 ## Behaviour worth knowing
 
+- **Game store.** `appFolderPaths.store` is `"steam"` or `"epic"` (missing means Steam). An Epic game has an empty
+  `contentFolder` and no Workshop: the backend makes no Steam sidecar calls for it, and the renderer hides the Steam
+  actions. See [NATIVE.md](NATIVE.md#epic-games-store).
 - **Game switch.** Each request is numbered; one that finds a later one already activated a game stops. Feature handles,
   icons and viewer work of the previous game are reset.
 - **Checked deletes.** The renderer's `Mod` is only an identifier: Rust looks it up in its own list, compares paths

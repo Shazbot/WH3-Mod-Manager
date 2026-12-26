@@ -193,6 +193,9 @@ pub(crate) struct AppState {
     pub(crate) hooks: super::test_hooks::Hooks,
     /// Trusted startup-configured Steam sidecar. Set only by the Tauri host, never from renderer input.
     pub(crate) steam_sidecar: OnceLock<std::path::PathBuf>,
+    /// The `ProgramData` folder tests read Epic installs from (see `epic_program_data`).
+    #[cfg(any(test, feature = "test-harness"))]
+    pub(crate) epic_program_data_override: OnceLock<std::path::PathBuf>,
     /// The sidecar processes that run now.
     pub(crate) sidecars: crate::steam_worker::Sidecars,
     /// The app update in progress (at most one).
@@ -331,6 +334,8 @@ impl AppState {
             #[cfg(test)]
             hooks: Default::default(),
             steam_sidecar: OnceLock::new(),
+            #[cfg(any(test, feature = "test-harness"))]
+            epic_program_data_override: OnceLock::new(),
             sidecars: Default::default(),
             update: Arc::default(),
             workshop: Default::default(),

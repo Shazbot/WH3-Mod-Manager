@@ -41,6 +41,8 @@ pub(super) struct NativeInput<'a> {
     pub request_mods: &'a [LaunchMod],
     /// What Workshop staging left (the staged mods' folder and names).
     pub staging: &'a super::staging::StagedView,
+    /// An Epic game: the helper is not used, a mod with native patches is only reported.
+    pub epic: bool,
 }
 
 pub(super) enum NativeResult {
@@ -238,7 +240,11 @@ pub(super) async fn launch_wh3(launch: &mut Launch<'_>, input: &NativeInput<'_>)
 
     // The skipped-package notices of the prepare and of the retries: a warn policy is a warning toast, the rest a log.
     let reporter = launch.reporter.clone();
+    let is_epic = input.epic;
     let on_skipped: SkippedSink = Arc::new(move |notice| {
+        if is_epic {
+            return;
+        }
         let event = skipped_event(None, notice);
         match &event.user_message {
             Some(user_message) => reporter.report_error_with(&event.log_message, user_message),
@@ -258,6 +264,28 @@ pub(super) async fn launch_wh3(launch: &mut Launch<'_>, input: &NativeInput<'_>)
         on_skipped.clone(),
     )
     .await;
+    if input.epic {
+        // The helper starts the game itself, which would lose Epic's sign-in: patches are not applied, only announced.
+        let has_patches = match &prepared {
+            Ok(prepared) => {
+                if let Some(handle) = &prepared.plan_handle {
+                    crate::native_patch_handles::discard(handle);
+                }
+                prepared.plan_handle.is_some() || prepared.error.is_some()
+            }
+            Err(error) => {
+                log::warn!("Native patches could not be checked: {}", error.message);
+                false
+            }
+        };
+        if has_patches {
+            let message = launch.translate("epicNativePatchesUnsupported", None, &[]);
+            log::warn!("{message}");
+            launch.log(&message);
+            launch.toast("warning", &message);
+        }
+        return NativeResult::Unpatched;
+    }
     let prepared = match prepared {
         Ok(prepared) => prepared,
         Err(error) => {

@@ -468,6 +468,12 @@ fn signal_name(signal: i32) -> String {
 /// after `early_exit_ms` is a start. Only a failure to spawn is `spawn_failed: true`. The started child is left alone
 /// (a thread only reaps it when it ends, so no zombie stays on Linux).
 pub(crate) fn start_process(command: &str, args: &[String], cwd: &Path, early_exit_ms: u32) -> StartProcessResult {
+    start_process_with_tail(command, args, None, cwd, early_exit_ms)
+}
+
+/// [`start_process`] with `tail` added to the command line after `args`, exactly as written (Windows). The tail is
+/// Epic's sign-in arguments, so it is never part of an error.
+pub(crate) fn start_process_with_tail(command: &str, args: &[String], tail: Option<&str>, cwd: &Path, early_exit_ms: u32) -> StartProcessResult {
     let mut process = Process::new(command);
     process.args(args).current_dir(cwd).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     whmm_core::host_env::restore(&mut process);
@@ -475,7 +481,12 @@ pub(crate) fn start_process(command: &str, args: &[String], cwd: &Path, early_ex
     {
         use std::os::windows::process::CommandExt;
         process.creation_flags(DETACHED_LAUNCH_FLAGS);
+        if let Some(tail) = tail {
+            process.raw_arg(tail);
+        }
     }
+    #[cfg(not(windows))]
+    let _ = tail;
     #[cfg(unix)]
     whmm_core::host_env::detach(&mut process);
     let mut child = match process.spawn() {

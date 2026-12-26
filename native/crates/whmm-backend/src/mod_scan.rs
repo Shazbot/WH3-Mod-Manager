@@ -377,10 +377,38 @@ fn add_custom_records(
             .map(|child| {
                 custom_record(folder, folder_index, Some(&directory.name), child.name.clone(), &parent.join(&child.name))
             })
+            .chain(deeper_records(folder, folder_index, &directory.name, &parent, &children, list))
             .collect::<Vec<_>>())
     })?;
     records.extend(children.into_iter().flatten());
     Ok(())
+}
+
+/// An Epic game's `<game>\mods` is also listed one level further down; `parent_name` is then `a/b`.
+fn deeper_records(
+    folder: &ModScanCustomFolder,
+    folder_index: u32,
+    directory_name: &str,
+    directory: &Path,
+    children: &[Entry],
+    list: &(impl Fn(&Path) -> Listing + Sync),
+) -> Vec<ModScanRecord> {
+    if folder.id != crate::app::epic::MODS_SOURCE_ID {
+        return Vec::new();
+    }
+    let mut records = Vec::new();
+    for child in children.iter().filter(|child| child.kind == EntryKind::Dir && child.name != "whmm_backups") {
+        let path = directory.join(&child.name);
+        let Listing::Entries(files) = list(&path) else { continue };
+        let parent_name = format!("{directory_name}/{}", child.name);
+        records.extend(
+            files
+                .iter()
+                .filter(|file| is_pack_file(file))
+                .map(|file| custom_record(folder, folder_index, Some(&parent_name), file.name.clone(), &path.join(&file.name))),
+        );
+    }
+    records
 }
 
 fn manifest_names(game_path: &Path, fallback: &[String], additions: &[String]) -> Vec<String> {
@@ -423,7 +451,10 @@ fn scan_with(args: &ModScanArgs, listing: &(impl Fn(&Path) -> Listing + Sync)) -
     let mut records = Vec::new();
     add_data_records(Path::new(&args.modding_path), &vanilla_lookup, true, list, &mut records)?;
     add_data_records(Path::new(&args.data_path), &vanilla_lookup, false, list, &mut records)?;
-    add_workshop_records(Path::new(&args.content_path), list, &mut records)?;
+    // An Epic game has no Workshop folder.
+    if !args.content_path.is_empty() {
+        add_workshop_records(Path::new(&args.content_path), list, &mut records)?;
+    }
     for (folder_index, folder) in args.custom_folders.iter().enumerate() {
         add_custom_records(folder, folder_index as u32, list, &mut records)?;
     }

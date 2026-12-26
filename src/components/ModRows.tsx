@@ -38,7 +38,7 @@ import ModCustomization from "./ModCustomization";
 import UserFlowOptionsModal from "./UserFlowOptionsModal";
 import { List } from "react-virtualized";
 import hash from "object-hash";
-import { getModSourceId, getModSourceKind } from "../modSources";
+import { getModFolderPathsBySourceId, getModSourceId, getModSourceKind } from "../modSources";
 import { getModThumbnailSrc } from "../utility/frontend/modDisplay";
 import { decodeModText } from "../utility/htmlEntities";
 import ModListPane, { ModListPaneHandle, ModRowCallbacks } from "./ModListPane";
@@ -722,8 +722,8 @@ const ModRows = memo((props: ModRowsProps) => {
   }, [activeLoadOrderPosition, loadOrderModName, onSelectLoadOrderPosition, unfilteredVisibleMods.length]);
 
   const customFolderPathBySourceId = useMemo(
-    () => new Map((appFolderPaths.customModFolders || []).map((folder) => [folder.id, folder.path])),
-    [appFolderPaths.customModFolders],
+    () => getModFolderPathsBySourceId(appFolderPaths),
+    [appFolderPaths],
   );
 
   const buildRowData = useCallback(

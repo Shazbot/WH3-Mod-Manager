@@ -1246,3 +1246,194 @@ fn a_launcher_on_the_path_is_a_runnable_file_not_a_folder() {
     assert_eq!(find(&[Path::new(""), Path::new(""), &decoy]), None);
     std::fs::remove_dir_all(root).unwrap();
 }
+
+// ---- The Epic Games Store handoff ------------------------------------------------------------------------------
+
+use super::epic_launch::{EpicHost, EpicProcess, Secret};
+use crate::launch_io::StartProcessResult;
+
+const CODE: &str = "SECRET-ONE-TIME-CODE";
+const EPIC_TAIL: &str = "-eglv2 -AUTH_LOGIN=unused -AUTH_PASSWORD=SECRET-ONE-TIME-CODE -epicapp=base \"-epicusername=Some Name\" -epiclocale=en";
+
+#[derive(Default)]
+struct FakeEpicState {
+    running: Vec<(EpicProcess, String)>,
+    /// What Epic starts once asked.
+    on_open: Vec<(EpicProcess, String)>,
+    opened: Vec<String>,
+    terminated: Vec<u32>,
+    started: Vec<(PathBuf, Vec<String>, String, PathBuf)>,
+    open_fails: bool,
+    start_fails: bool,
+    cancel_on_open: Option<Arc<dyn Fn() + Send + Sync>>,
+}
+
+#[derive(Default)]
+struct FakeEpic(Mutex<FakeEpicState>);
+
+impl EpicHost for FakeEpic {
+    fn program_data(&self) -> Option<PathBuf> {
+        None
+    }
+    fn now(&self) -> u64 {
+        100
+    }
+    fn processes_in(&self, _folder: &Path) -> Vec<EpicProcess> {
+        // Everything, also what is outside the folder: the handoff must leave that alone.
+        self.0.lock().unwrap().running.iter().map(|(process, _)| process.clone()).collect()
+    }
+    fn command_line(&self, pid: u32) -> Option<Secret> {
+        self.0.lock().unwrap().running.iter().find(|(process, _)| process.pid == pid).map(|(_, line)| Secret::new(line.clone()))
+    }
+    fn terminate(&self, pid: u32) {
+        let mut state = self.0.lock().unwrap();
+        state.terminated.push(pid);
+        state.running.retain(|(process, _)| process.pid != pid);
+    }
+    fn open_url(&self, url: &str) -> Result<(), String> {
+        let cancel = {
+            let mut state = self.0.lock().unwrap();
+            if state.open_fails {
+                return Err("no handler".to_owned());
+            }
+            state.opened.push(url.to_owned());
+            let started = std::mem::take(&mut state.on_open);
+            state.running.extend(started);
+            state.cancel_on_open.clone()
+        };
+        if let Some(cancel) = cancel {
+            cancel();
+        }
+        Ok(())
+    }
+    fn start(&self, executable: &Path, args: &[String], tail: &Secret, cwd: &Path, _early_exit_ms: u32) -> StartProcessResult {
+        let mut state = self.0.lock().unwrap();
+        state.started.push((executable.to_path_buf(), args.to_vec(), tail.expose().to_owned(), cwd.to_path_buf()));
+        if state.start_fails {
+            StartProcessResult::Failed { error: "exited with code 3".to_owned(), spawn_failed: false }
+        } else {
+            StartProcessResult::Started
+        }
+    }
+}
+
+fn epic_fixture(tag: &str, game: &str, exe: &str) -> Fixture {
+    let fixture = Fixture::new(tag, false);
+    std::fs::write(fixture.game.join(exe), b"").unwrap();
+    std::fs::create_dir_all(fixture.game.join(".egstore")).unwrap();
+    std::fs::write(fixture.game.join(".egstore/G.mancpn"), r#"{"AppName":"base"}"#).unwrap();
+    let paths = whmm_core::json::Json::parse(
+        &json!({ game: { "store": "epic", "gamePath": fixture.game.to_string_lossy(), "dataFolder": fixture.data.to_string_lossy(), "contentFolder": "" } }).to_string(),
+    )
+    .unwrap();
+    fixture.backend.shared.app.txn(|tx| {
+        tx.set("currentGame", game.into());
+        tx.set("gamesToGameFolderPaths", paths);
+    });
+    fixture
+}
+
+fn process(pid: u32, executable: PathBuf, created: u64) -> EpicProcess {
+    EpicProcess { pid, executable, created }
+}
+
+fn epic_env(fixture: &Fixture, host: &Arc<FakeEpic>) -> LaunchEnv {
+    LaunchEnv {
+        epic: host.clone(),
+        epic_timeout: Duration::from_millis(300),
+        epic_poll: Duration::from_millis(10),
+        ..fixture.env()
+    }
+}
+
+/// Nothing the user or a log sees holds Epic's code.
+fn assert_no_secret(fixture: &Fixture, result: &StartGameResult) {
+    let sent = fixture.sink.main.lock().unwrap().clone();
+    let events = fixture.sink.backend.lock().unwrap().clone();
+    for (name, payload) in sent.iter().chain(&events) {
+        assert!(!payload.contains("SECRET"), "{name}: {payload}");
+    }
+    assert!(!format!("{result:?}").contains("SECRET"));
+}
+
+#[tokio::test]
+async fn an_epic_game_is_started_with_the_arguments_epic_gave_its_launcher() {
+    let fixture = epic_fixture("epic-launch", "troy", "Troy.exe");
+    let nested = fixture.game.join("mods").join("sub");
+    std::fs::create_dir_all(&nested).unwrap();
+    std::fs::write(nested.join("nested.pack"), b"p").unwrap();
+    let launcher = fixture.game.join("Launcher.exe");
+    let line = format!("\"{}\" {EPIC_TAIL}", launcher.display());
+    let stale = line.replace(CODE, "SECRET-STALE");
+    let outside = fixture.root.join("Launcher.exe");
+    let host = Arc::new(FakeEpic::default());
+    {
+        let mut state = host.0.lock().unwrap();
+        state.running = vec![(process(1, launcher.clone(), 50), stale)];
+        state.on_open = vec![
+            (process(2, outside, 200), line.replace(CODE, "SECRET-OUTSIDE")),
+            // Created before the request: not the one that was asked for.
+            (process(3, fixture.game.join("old.exe"), 50), line.replace(CODE, "SECRET-OLD")),
+            (process(4, fixture.game.join("launcher").join("Launcher.exe"), 200), line.clone()),
+        ];
+    }
+    let mods = vec![json!({ "name": "nested.pack", "path": nested.join("nested.pack"), "modDirectory": nested, "isEnabled": true })];
+    let request = fixture.request(mods, json!({}), Some("my save.save"));
+    let (result, outcome) = fixture.launch(request, epic_env(&fixture, &host)).await;
+
+    assert!(result.started, "{result:?}");
+    assert!(outcome.started);
+    let state = host.0.lock().unwrap();
+    assert_eq!(state.opened, ["com.epicgames.launcher://apps/base?action=launch&silent=true"]);
+    assert_eq!(state.terminated, [1, 4], "the launcher running before, then the one Epic started");
+    let (executable, args, tail, cwd) = &state.started[0];
+    assert_eq!(executable, &fixture.game.join("Troy.exe"));
+    assert_eq!(args, &["game_startup_mode", "campaign_load", "my save.save", ";", "used_mods.txt;"]);
+    assert_eq!(tail, EPIC_TAIL);
+    assert_eq!(cwd, &fixture.game);
+    let list = std::fs::read_to_string(fixture.game.join("used_mods.txt")).unwrap();
+    assert!(list.contains(&format!("add_working_directory \"{}\";", nested.display())), "{list}");
+    assert!(list.contains("mod \"nested.pack\";"), "{list}");
+    assert!(!list.contains("SECRET"));
+    assert_no_secret(&fixture, &result);
+}
+
+#[tokio::test]
+async fn an_epic_launch_reports_why_it_did_not_start() {
+    let message = |key: &str| crate::app::launch_i18n::translate("de", key, None, &[]);
+    for case in ["timeout", "cancel", "open", "app name", "start"] {
+        let fixture = epic_fixture("epic-fail", "rome2", "Rome2.exe");
+        let host = Arc::new(FakeEpic::default());
+        let line = format!("\"{}\" {EPIC_TAIL}", fixture.game.join("Launcher.exe").display());
+        {
+            let mut state = host.0.lock().unwrap();
+            match case {
+                "open" => state.open_fails = true,
+                "app name" => std::fs::remove_dir_all(fixture.game.join(".egstore")).unwrap(),
+                "start" => {
+                    state.start_fails = true;
+                    state.on_open = vec![(process(4, fixture.game.join("Launcher.exe"), 200), line.clone())];
+                }
+                "cancel" => {
+                    let shared = fixture.backend.shared.clone();
+                    state.cancel_on_open = Some(Arc::new(move || shared.app.launch.cancel()));
+                }
+                _ => {}
+            }
+        }
+        let request = fixture.request(vec![], json!({}), None);
+        let (result, _) = fixture.launch(request, epic_env(&fixture, &host)).await;
+        assert!(!result.started, "{case}");
+        let text = result.message.clone().unwrap();
+        match case {
+            "timeout" => assert_eq!(text, message("epicLaunchTimeout")),
+            "cancel" => assert_eq!(text, CANCELED_MESSAGE),
+            "open" => assert_eq!(text, message("epicOpenFailed")),
+            "app name" => assert_eq!(text, message("epicAppNameNotFound")),
+            _ => assert_eq!(text, "Unable to launch the game. exited with code 3"),
+        }
+        assert_eq!(host.0.lock().unwrap().started.len(), usize::from(case == "start"), "{case}");
+        assert!(!fixture.game.join("steam_appid.txt").exists(), "no steam_appid.txt for Epic");
+        assert_no_secret(&fixture, &result);
+    }
+}

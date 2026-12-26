@@ -26,6 +26,7 @@ use tokio::sync::watch as tokio_watch;
 use tokio::task::JoinHandle;
 use whmm_core::json::{Json, JsonObject};
 
+use super::epic;
 use super::scan::{is_workshop, pack_path_key, text};
 use super::state::{AppState, Inner};
 use crate::backend::CancelToken;
@@ -134,9 +135,8 @@ impl Inner {
             .and_then(|all| all.get(game));
         let get = |key: &str| text(folders.and_then(|folders| folders.get(key)));
         let custom = folders
-            .and_then(|folders| folders.get("customModFolders"))
-            .and_then(Json::as_arr)
-            .map(|list| list.iter().map(|folder| text(folder.get("path"))).collect())
+            .and_then(Json::as_obj)
+            .map(|folders| epic::mod_folders(folders).into_iter().map(|(_, path)| path).collect())
             .unwrap_or_default();
         (get("dataFolder"), get("contentFolder"), custom)
     }
@@ -426,25 +426,23 @@ impl AppState {
         }
     }
 
-    fn plans(set_data: &str, content: &str, custom: &[String], stability_ms: u32) -> Vec<Plan> {
+    fn plans(set_data: &str, content: &str, custom: &[String], epic_mods: Option<&str>, stability_ms: u32) -> Vec<Plan> {
         let mod_filters = || (vec!["whmm_backups".to_owned()], vec![".pack".to_owned()]);
         let (ignore, extensions) = mod_filters();
         let mut plans = vec![
             Plan {
                 watched: Watched::Content,
-                roots: vec![root(0, Path::new(content), 1, true, stability_ms)],
+                // An Epic game has no content (or downloads) folder to watch.
+                roots: (!content.is_empty()).then(|| root(0, Path::new(content), 1, true, stability_ms)).into_iter().collect(),
                 ignore_substrings: ignore.clone(),
                 file_extensions: vec![".pack".to_owned(), "_legacy.bin".to_owned()],
             },
             Plan {
                 watched: Watched::Downloads,
-                roots: vec![root(
-                    0,
-                    Path::new(&downloads_folder(content)),
-                    1,
-                    true,
-                    stability_ms,
-                )],
+                roots: (!content.is_empty())
+                    .then(|| root(0, Path::new(&downloads_folder(content)), 1, true, stability_ms))
+                    .into_iter()
+                    .collect(),
                 ignore_substrings: ignore.clone(),
                 file_extensions: extensions.clone(),
             },
@@ -470,7 +468,10 @@ impl AppState {
             .iter()
             .filter(|folder| Path::new(folder.as_str()).exists())
             .enumerate()
-            .map(|(index, folder)| root(index, Path::new(folder), 1, false, stability_ms))
+            .map(|(index, folder)| {
+                let depth = if epic_mods == Some(folder.as_str()) { 2 } else { 1 };
+                root(index, Path::new(folder), depth, false, stability_ms)
+            })
             .collect();
         if !custom_roots.is_empty() {
             plans.push(Plan {
@@ -505,10 +506,12 @@ impl AppState {
                 return None;
             }
             let (data, content, custom) = inner.watch_folders(game);
-            if content.is_empty() || data.is_empty() {
+            let folders = inner.fields.get("gamesToGameFolderPaths").and_then(|all| all.get(game)).and_then(Json::as_obj);
+            let epic_mods = folders.and_then(epic::mods_folder);
+            if data.is_empty() || (content.is_empty() && !folders.is_some_and(epic::is_epic)) {
                 return None;
             }
-            Some(self.start_set(game, data, content, custom))
+            Some(self.start_set(game, data, content, custom, epic_mods))
         });
         let Some(set) = installed else { return };
         if let Some(first) = first_scan {
@@ -527,6 +530,7 @@ impl AppState {
         data: String,
         content: String,
         custom: Vec<String>,
+        epic_mods: Option<String>,
     ) -> Arc<WatcherSet> {
         log::info!("content folder: {content}");
         let id = self.watchers.next_id.fetch_add(1, Ordering::SeqCst) + 1;
@@ -537,6 +541,7 @@ impl AppState {
             &data,
             &content,
             &custom,
+            epic_mods.as_deref(),
             self.watchers.stability_ms.load(Ordering::SeqCst),
         );
         let mut tasks = Vec::new();

@@ -86,6 +86,27 @@ Other variables: `WHMM_SCHEMA_DIR` (schema folder, needed to run a bare debug ex
 `steam_api64.dll` / `libsteam_api.so` beside it. Stdout is newline-delimited `{"msg": ...}`. A live check is manual: with
 Steam logged in, subscribed ids and the state of a known item.
 
+## Epic Games Store
+
+Windows only. `app/epic.rs` finds and judges installs; `app/launch_epic.rs` starts them.
+
+- **Discovery.** Steam is looked for first. Otherwise `%ProgramData%\Epic\UnrealEngineLauncher\LauncherInstalled.dat`
+  (then `EpicGamesLauncher\Data\Manifests\*.item`) is read; an install needs the game's executable and
+  `data\manifest.txt`. Pharaoh and Dynasties share `Pharaoh.exe`, so a folder is assigned only when its name or display
+  name tells them apart. A folder picked by hand is Epic when it has `.egstore` and is not below `steamapps\common`.
+- **State.** `gameFolderPaths.<game>.store` is `"epic"`, `contentFolder` is empty. Folders count as configured through one
+  rule (`epic::folders_are_configured`, `areGameFoldersConfigured` in `src/gameFolderPaths.ts`). `<game>\mods`, up to two
+  folders deep, is the implicit mod source `epicMods`.
+- **No Steam.** No sidecar calls, `appmanifest_*.acf` or `steam_appid.txt`. The last game update is the time of
+  `data\manifest.txt`. Native patches are not applied (a log line and toast say so).
+- **Launch.** The game only runs with arguments from the Epic Games launcher. After the mod list is written the backend
+  stops a running `Launcher.exe` of this install, opens
+  `com.epicgames.launcher://apps/<AppName>?action=launch&silent=true`, waits up to 90 s for a new process inside the game
+  folder whose command line has `-AUTH_PASSWORD=`, stops it, and starts the game with the save and mod-list arguments
+  followed by that command line's arguments, byte for byte. The app name comes from `.egstore\*.mancpn` (the largest
+  manifest is the base game), else from the launcher's data. These arguments are credentials: they are only held in
+  `Secret`, whose `Debug` is redacted, and are never logged.
+
 ## Tauri package for Windows
 
 `yarn package:tauri` (`scripts/package-tauri.cjs`) type-checks, checks the bundled hosts, builds the sidecar, the app and

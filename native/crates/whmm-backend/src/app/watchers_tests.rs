@@ -756,3 +756,26 @@ async fn a_thumbnail_goes_to_the_first_mod_listed_at_its_path() {
     assert_eq!(images, [image.to_string_lossy().into_owned(), String::new()]);
     f.finish().await;
 }
+
+/// An Epic game has no content folder; its `<game>\mods` folder is watched two levels down.
+#[tokio::test]
+async fn an_epic_game_is_watched_without_a_content_folder() {
+    let f = Fixture::new("watch-epic");
+    let mods = f.dir.join("wh2").join("mods");
+    std::fs::create_dir_all(mods.join("one").join("two")).unwrap();
+    f.state.txn(|tx| {
+        let mut all = tx.get("gamesToGameFolderPaths").and_then(Json::as_obj).cloned().unwrap();
+        let mut paths = all.get("wh2").and_then(Json::as_obj).cloned().unwrap();
+        paths.insert("store", "epic".into());
+        paths.insert("contentFolder", "".into());
+        all.insert("wh2", Json::Obj(paths));
+        tx.set("gamesToGameFolderPaths", Json::Obj(all));
+        tx.set("currentGame", "wh2".into());
+    });
+    f.scan().await;
+    assert!(f.listed().is_empty());
+
+    write(&mods.join("one").join("two").join("deep.pack"), b"d");
+    f.until("the add", |f| f.listed() == ["deep.pack"]).await;
+    f.finish().await;
+}
