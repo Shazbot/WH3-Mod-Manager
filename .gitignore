@@ -102,6 +102,7 @@ tools/esf/dist
 tools/packCore/dist
 /dist/
 tools/nativePatchHelper/.build/
+tools/luaSocket/src/.build/
 
 script
 

@@ -573,21 +573,22 @@ mod game {
             normal(&fixture, &text),
             golden_text(case["fakeGame"]["mod_list"]["text"].as_str().unwrap())
         );
-        // The DLL sits where the golden has it (hash of the shipped DLL), byte for byte.
-        let (bytes, sha) =
-            golden_user_file(case, "luaSocket/ed7a99cf09959d7e/WH3LuaSocketLate.dll");
-        let copied = std::fs::read(user_file(
-            &fixture,
-            "luaSocket/ed7a99cf09959d7e/WH3LuaSocketLate.dll",
-        ))
-        .unwrap();
-        assert_eq!((copied.len() as u64, sha256_hex(&copied)), (bytes, sha));
+        // The DLL sits in a folder named by its hash, byte for byte. (The golden recorded an older DLL.)
+        let shipped = std::fs::read(repo("tools/luaSocket/WH3LuaSocketLate.dll")).unwrap();
+        let relative = format!(
+            "luaSocket/{}/WH3LuaSocketLate.dll",
+            &sha256_hex(&shipped)[..16]
+        );
+        assert_eq!(
+            std::fs::read(user_file(&fixture, &relative)).unwrap(),
+            shipped
+        );
         let loader = pack_entry(
             &user_file(&fixture, "tempPacks/!!!!out.pack"),
             "script\\_lib\\mod\\whmm_luasocket_late_loader.lua",
         )
         .expect("the loader entry");
-        let dll = user_file(&fixture, "luaSocket/ed7a99cf09959d7e/WH3LuaSocketLate.dll");
+        let dll = user_file(&fixture, &relative);
         assert_eq!(
             String::from_utf8(loader).unwrap(),
             prep::lua_socket_loader_script(&dll.to_string_lossy(), LaunchPlatform::Direct)
@@ -1511,7 +1512,7 @@ fn option_packs_with_a_mixer_startpos_are_the_golden_ones() {
         let args = launch_packs::WriteOptionPackArgs {
             path_units: Vec::new(),
             game: "wh3".into(),
-            flags: launch_packs::OptionPackFlags { skip_intro_movies, script_logging, auto_start_custom_battle: false, auto_start_new_campaign },
+            flags: launch_packs::OptionPackFlags { skip_intro_movies, script_logging, auto_start_custom_battle: false, auto_start_new_campaign, ..Default::default() },
             auto_start_scripts: auto_start_new_campaign.then(crate::app::launch::prep::auto_start_scripts),
             mixer_startpos_path: startpos,
             lua_socket_loader: None,
@@ -1579,6 +1580,7 @@ fn every_option_pack_manifest_case_is_written_byte_for_byte() {
                     script_logging: on("isScriptLoggingEnabled"),
                     auto_start_custom_battle: on("isAutoStartCustomBattleEnabled"),
                     auto_start_new_campaign: on("isAutoStartNewCampaignEnabled"),
+                    ..Default::default()
                 },
                 auto_start_scripts: auto.then(prep::auto_start_scripts),
                 mixer_startpos_path: startpos,

@@ -1,0 +1,274 @@
+{
+ "comment": "Reference addresses in the 9.0.5 executable, read only by generate_patterns.py. The DLL never uses them.",
+ "reference_sha256": "d2a8a58288bf8bd86768f21ff6be036cebb1916f9c312999c60afc1abe13789f",
+ "entries": [
+  {
+   "name": "lua_gettop",
+   "rva": 25447892
+  },
+  {
+   "name": "lua_settop",
+   "rva": 25450716
+  },
+  {
+   "name": "lua_pushvalue",
+   "rva": 25449432
+  },
+  {
+   "name": "lua_remove",
+   "rva": 25450012
+  },
+  {
+   "name": "lua_insert",
+   "rva": 25447976
+  },
+  {
+   "name": "lua_replace",
+   "rva": 25450068
+  },
+  {
+   "name": "lua_checkstack",
+   "rva": 25446716
+  },
+  {
+   "name": "lua_type",
+   "rva": 25451376
+  },
+  {
+   "name": "lua_typename",
+   "rva": 25451412
+  },
+  {
+   "name": "lua_isnumber",
+   "rva": 25448092
+  },
+  {
+   "name": "lua_isstring",
+   "rva": 25448140
+  },
+  {
+   "name": "lua_isuserdata",
+   "rva": 25448168
+  },
+  {
+   "name": "lua_tonumber",
+   "rva": 25451176
+  },
+  {
+   "name": "lua_tointeger",
+   "rva": 25450992
+  },
+  {
+   "name": "lua_toboolean",
+   "rva": 25450908
+  },
+  {
+   "name": "lua_tolstring",
+   "rva": 25451036
+  },
+  {
+   "name": "lua_objlen",
+   "rva": 25448660
+  },
+  {
+   "name": "lua_touserdata",
+   "rva": 25451332
+  },
+  {
+   "name": "lua_topointer",
+   "rva": 25451224
+  },
+  {
+   "name": "lua_rawequal",
+   "rva": 25449544
+  },
+  {
+   "name": "lua_pushnil",
+   "rva": 20312444
+  },
+  {
+   "name": "lua_pushnumber",
+   "rva": 25449332
+  },
+  {
+   "name": "lua_pushinteger",
+   "rva": 25449176
+  },
+  {
+   "name": "lua_pushlstring",
+   "rva": 25449228
+  },
+  {
+   "name": "lua_pushstring",
+   "rva": 25449356
+  },
+  {
+   "name": "lua_pushfstring",
+   "rva": 25449108
+  },
+  {
+   "name": "lua_pushcclosure",
+   "rva": 25448936
+  },
+  {
+   "name": "lua_pushboolean",
+   "rva": 25448908
+  },
+  {
+   "name": "lua_pushlightuserdata",
+   "rva": 25449208
+  },
+  {
+   "name": "lua_gettable",
+   "rva": 25447852
+  },
+  {
+   "name": "lua_getfield",
+   "rva": 25447668
+  },
+  {
+   "name": "lua_rawget",
+   "rva": 25449616
+  },
+  {
+   "name": "lua_rawgeti",
+   "rva": 25449668
+  },
+  {
+   "name": "lua_createtable",
+   "rva": 25447024
+  },
+  {
+   "name": "lua_newuserdata",
+   "rva": 25448508
+  },
+  {
+   "name": "lua_getmetatable",
+   "rva": 25447768
+  },
+  {
+   "name": "lua_getfenv",
+   "rva": 25447572
+  },
+  {
+   "name": "lua_settable",
+   "rva": 25450668
+  },
+  {
+   "name": "lua_setfield",
+   "rva": 25450392
+  },
+  {
+   "name": "lua_rawset",
+   "rva": 25449724
+  },
+  {
+   "name": "lua_rawseti",
+   "rva": 25449868
+  },
+  {
+   "name": "lua_setmetatable",
+   "rva": 25450496
+  },
+  {
+   "name": "lua_setfenv",
+   "rva": 25450256
+  },
+  {
+   "name": "lua_call",
+   "rva": 25446644
+  },
+  {
+   "name": "lua_pcall",
+   "rva": 25448772
+  },
+  {
+   "name": "lua_cpcall",
+   "rva": 25446972
+  },
+  {
+   "name": "lua_error",
+   "rva": 25447284
+  },
+  {
+   "name": "lua_next",
+   "rva": 25448596
+  },
+  {
+   "name": "lua_concat",
+   "rva": 25446836
+  },
+  {
+   "name": "luaL_argerror",
+   "rva": 25456304
+  },
+  {
+   "name": "luaL_checklstring",
+   "rva": 25456756
+  },
+  {
+   "name": "luaL_checkinteger",
+   "rva": 25456676
+  },
+  {
+   "name": "luaL_checknumber",
+   "rva": 25456824
+  },
+  {
+   "name": "luaL_checkoption",
+   "rva": 25456908
+  },
+  {
+   "name": "luaL_checkstack",
+   "rva": 25457064
+  },
+  {
+   "name": "luaL_checktype",
+   "rva": 25457120
+  },
+  {
+   "name": "luaL_checkudata",
+   "rva": 25457184
+  },
+  {
+   "name": "luaL_error",
+   "rva": 25457328
+  },
+  {
+   "name": "luaL_loadbuffer",
+   "rva": 25458044
+  },
+  {
+   "name": "luaL_newmetatable",
+   "rva": 25458608
+  },
+  {
+   "name": "luaL_optlstring",
+   "rva": 25459180
+  },
+  {
+   "name": "luaL_optnumber",
+   "rva": 25459292
+  },
+  {
+   "name": "luaL_addlstring",
+   "rva": 25456032
+  },
+  {
+   "name": "luaL_addstring",
+   "rva": 25456136
+  },
+  {
+   "name": "luaL_buffinit",
+   "rva": 25456508
+  },
+  {
+   "name": "luaL_prepbuffer",
+   "rva": 25459356
+  },
+  {
+   "name": "luaL_pushresult",
+   "rva": 25459392
+  }
+ ]
+}
