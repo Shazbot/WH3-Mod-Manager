@@ -496,63 +496,6 @@ export const resolveTargetInputType = (
   return undefined;
 };
 
-export const isConnectionAllowed = (state: GraphState, params: Connection): boolean => {
-  if (!params.source || !params.target) {
-    return false;
-  }
-
-  const sourceNode = state.nodes.find((node) => node.id === params.source);
-  const targetNode = state.nodes.find((node) => node.id === params.target);
-
-  if (!sourceNode || !targetNode) {
-    return false;
-  }
-
-  const sourceOutputType = sourceOutputTypeForHandle(sourceNode, params.sourceHandle);
-  const targetInputType = resolveTargetInputType(state, params);
-
-  const isTextSurroundCompatible =
-    targetNode.type === "textsurround" &&
-    (sourceOutputType === "Text" || sourceOutputType === "Text Lines" || sourceOutputType === "GroupedText");
-
-  const isAppendTextCompatible =
-    targetNode.type === "appendtext" &&
-    (sourceOutputType === "Text" || sourceOutputType === "Text Lines" || sourceOutputType === "GroupedText");
-
-  const isTextJoinCompatible =
-    targetNode.type === "textjoin" && (sourceOutputType === "Text Lines" || sourceOutputType === "GroupedText");
-
-  // Works on packs or on files already flowing through the graph, so it takes either.
-  const isPackFileOperationsCompatible =
-    targetNode.type === "packfileoperations" &&
-    (sourceOutputType === "PackFiles" || sourceOutputType === "TableSelection");
-
-  const isEditTextFileCompatible =
-    targetNode.type === "edittextfile" && (sourceOutputType === "PackFiles" || sourceOutputType === "TableSelection");
-  const isEditXmlFileCompatible =
-    targetNode.type === "editxmlfile" && (sourceOutputType === "PackFiles" || sourceOutputType === "TableSelection");
-  const isOnnxCompatible =
-    targetNode.type === "onnx" && (sourceOutputType === "PackFiles" || sourceOutputType === "TableSelection");
-
-  const isSaveChangesCompatible =
-    targetNode.type === "savechanges" &&
-    (sourceOutputType === "ChangedColumnSelection" ||
-      sourceOutputType === "Text" ||
-      sourceOutputType === "TableSelection");
-
-  return (
-    (sourceOutputType && targetInputType && sourceOutputType === targetInputType) ||
-    isTextSurroundCompatible ||
-    isAppendTextCompatible ||
-    isTextJoinCompatible ||
-    isPackFileOperationsCompatible ||
-    isEditTextFileCompatible ||
-    isEditXmlFileCompatible ||
-    isOnnxCompatible ||
-    isSaveChangesCompatible
-  );
-};
-
 export const applyConnection = (state: GraphState, params: Connection, context: SchemaContext): GraphMutationResult => {
   if (!params.source || !params.target) {
     return { ...state, accepted: false };

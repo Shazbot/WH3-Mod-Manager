@@ -1,5 +1,4 @@
-import type { BuiltBuildingsData, BuildingVariantRow, RegionSlot } from "../buildingsData/types";
-import { expandChainSet, pickCultureVariant } from "../buildingsData/derive";
+import type { RegionSlot } from "../buildingsData/types";
 import { resolveCharacterExperienceThreshold } from "../unitViewer/data";
 import type { UnitViewerCharacterExperienceData, UnitViewerCatalogUnit } from "../unitViewer/types";
 
@@ -371,9 +370,6 @@ export const fillExtendedBuildingSlots = (
   }
   return slots;
 };
-
-export const formatExtendedMapJson = (document: ExtendedMapDocument): string =>
-  `${JSON.stringify(cloneExtendedMap(document), undefined, 2)}\n`;
 
 export interface ExtendedMapCharacterDraft extends Omit<ExtendedMapCharacter, "id" | "units"> {
   units?: Array<Partial<ExtendedMapUnit>>;
@@ -1397,97 +1393,6 @@ export const buildExtendedMapExport = (
 
 export const formatExtendedMapExportJson = (document: ExtendedMapExport): string =>
   `${JSON.stringify(document, undefined, 2)}\n`;
-
-export interface ExtendedBuildingOption {
-  building: string;
-  chain: string;
-  level: number;
-  title: string;
-  variant?: BuildingVariantRow;
-}
-
-/**
- * Resolves the effective building choices for one imported slot. The buildings panel and this
- * helper use the same variant/availability rules; callers should still keep the slot's type when
- * presenting the returned chain levels because a template can be shared by more than one slot type.
- */
-export const resolveExtendedBuildingOptions = (
-  data: BuiltBuildingsData,
-  query: { campaign: string; region: string; faction?: string; slot: Pick<RegionSlot, "slotTemplate" | "slotType"> },
-): ExtendedBuildingOption[] => {
-  const faction = query.faction
-    ? data.factions.find((candidate) => candidate.key.toLowerCase() === query.faction!.toLowerCase())
-    : undefined;
-  const culture = faction?.culture;
-  const subculture = faction?.subculture;
-  const candidateChains = new Set<string>();
-  const removals: string[][] = [];
-  for (const row of data.permittedByTemplate[query.slot.slotTemplate] ?? []) {
-    const chains = row.chain
-      ? [row.chain]
-      : row.superChain
-        ? (data.superChains[row.superChain] ?? [])
-        : row.chainSet
-          ? [...expandChainSet(data, row.chainSet)]
-          : [];
-    if (row.remove) removals.push(chains);
-    else for (const chain of chains) candidateChains.add(chain);
-  }
-  for (const superChain of data.superChainsByTemplate[query.slot.slotTemplate] ?? [])
-    for (const chain of data.superChains[superChain] ?? []) candidateChains.add(chain);
-  for (const chains of removals) for (const chain of chains) candidateChains.delete(chain);
-  const cultureBySubculture = new Map(data.subcultures.map((entry) => [entry.key, entry.culture]));
-  const cultureByFaction = new Map(data.factions.map((entry) => [entry.key, entry.culture]));
-  const options: ExtendedBuildingOption[] = [];
-  for (const chain of candidateChains) {
-    const availabilityIds = data.availabilitySetsByChain[chain] ?? [];
-    if (
-      availabilityIds.length > 0 &&
-      !availabilityIds.some((setId) =>
-        (data.availabilitiesBySetId[setId] ?? []).some(
-          (row) =>
-            (!row.campaign || row.campaign === query.campaign) &&
-            (!row.culture || !culture || row.culture === culture) &&
-            (!row.subCulture ||
-              row.subCulture === subculture ||
-              (!subculture && cultureBySubculture.get(row.subCulture) === culture)) &&
-            (!row.faction ||
-              row.faction === query.faction ||
-              (!query.faction && cultureByFaction.get(row.faction) === culture)),
-        ),
-      )
-    )
-      continue;
-    for (const levelKey of data.levelKeysByChain[chain] ?? []) {
-      const level = data.levelsByKey[levelKey];
-      if (!level || !level.visibleInUi) continue;
-      const variantResult = pickCultureVariant(
-        data,
-        levelKey,
-        { campaign: query.campaign, region: query.region, faction: query.faction, culture, subculture },
-        (key) => cultureBySubculture.get(key),
-        (key) => cultureByFaction.get(key),
-      );
-      if (!variantResult.variant || variantResult.disabledBy) continue;
-      options.push({
-        building: levelKey,
-        chain,
-        level: level.level,
-        title:
-          data.variantLoc[
-            `${levelKey}|${variantResult.variant.culture}|${variantResult.variant.subculture}|${variantResult.variant.faction}`
-          ]?.name ?? levelKey,
-        variant: variantResult.variant,
-      });
-    }
-  }
-  return options.sort(
-    (first, second) =>
-      first.level - second.level ||
-      first.title.localeCompare(second.title) ||
-      first.building.localeCompare(second.building),
-  );
-};
 
 export interface ExtendedUnitOption {
   key: string;

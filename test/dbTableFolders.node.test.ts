@@ -10,11 +10,9 @@ import {
   isLocPackedFilePath,
   parseDBGroupName,
   parseDBTablePath,
-  parseLiveDBTablePath,
 } from "../src/utility/packFileHelpers";
 
 const LIVE = "db\\main_units_tables\\pj_my_table";
-const CUSTOM_SUFFIX_LIVE = "db\\armed_citizenry_units_to_unit_groups_junctions_tables\\ak_kraka";
 const SPARE = "unusedtables\\main_units_tables\\pj_my_tablex";
 
 describe("parseDBTablePath", () => {
@@ -53,22 +51,6 @@ describe("parseDBTablePath", () => {
 
   it("does not treat a folder merely starting with a root name as that root", () => {
     expect(parseDBTablePath("dbx\\main_units_tables\\x")).toBeUndefined();
-  });
-});
-
-describe("parseLiveDBTablePath", () => {
-  it("sees only what the game loads", () => {
-    expect(parseLiveDBTablePath(LIVE)?.dbName).toBe("main_units_tables");
-    // A spare is inert: not loaded by the game, so not a live table.
-    expect(parseLiveDBTablePath(SPARE)).toBeUndefined();
-  });
-
-  it("recognises custom live table subnames, not only data__", () => {
-    expect(parseLiveDBTablePath(CUSTOM_SUFFIX_LIVE)).toEqual({
-      dbFolder: "db",
-      dbName: "armed_citizenry_units_to_unit_groups_junctions_tables",
-      dbSubname: "ak_kraka",
-    });
   });
 });
 
@@ -206,10 +188,6 @@ describe("loc files as tables", () => {
     const groups = groupDBTablePaths([LIVE, LOC]);
 
     expect([...groups.keys()].toSorted()).toEqual(["main_units_tables", "text\\db"]);
-  });
-
-  it("still does not count as a table the game loads, so locs are not collision-checked here", () => {
-    expect(parseLiveDBTablePath(LOC)).toBeUndefined();
   });
 
   it("recognises the extension whatever the casing", () => {

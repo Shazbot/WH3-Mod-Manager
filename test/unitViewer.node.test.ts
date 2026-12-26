@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { calculateUnitViewerStats } from "../src/unitViewer/calculator";
-import { createLocLookup, resolveCharacterExperienceThreshold } from "../src/unitViewer/data";
+import { resolveCharacterExperienceThreshold } from "../src/unitViewer/data";
 import type {
   UnitViewerCharacterExperienceData,
   UnitViewerConstants,
@@ -294,79 +294,6 @@ describe("Unit Viewer calculations", () => {
       chargeBonus: 28,
       fatigueModifier: -4,
     });
-  });
-});
-
-describe("Unit Viewer loc lookup", () => {
-  const trieOf = (entries: Record<string, string>) => ({
-    get: (key: string) => entries[key],
-  });
-
-  it("lets a later pack shadow an earlier one, including with an empty override", () => {
-    const getLoc = createLocLookup([
-      trieOf({ shared: "vanilla", vanilla_only: "kept", blanked: "vanilla text" }),
-      undefined,
-      trieOf({ shared: "mod", mod_only: "added", blanked: "" }),
-    ]);
-
-    expect(getLoc("shared")).toBe("mod");
-    expect(getLoc("vanilla_only")).toBe("kept");
-    expect(getLoc("mod_only")).toBe("added");
-    // An empty override returns "" rather than falling through to the earlier pack. The flattened
-    // map used to drop empty values entirely (Trie.getEntries skips falsy ones), so this differs -
-    // harmlessly, because every caller falls back with `||`, which treats "" and undefined alike.
-    expect(getLoc("blanked")).toBe("");
-    expect(getLoc("missing")).toBeUndefined();
-  });
-
-  it("reads only the keys it is asked for instead of enumerating every entry", () => {
-    const reads: string[] = [];
-    const getLoc = createLocLookup([
-      {
-        get: (key: string) => {
-          reads.push(key);
-          return key === "wanted" ? "value" : undefined;
-        },
-      },
-    ]);
-
-    expect(getLoc("wanted")).toBe("value");
-    expect(getLoc("other")).toBeUndefined();
-    expect(reads).toEqual(["wanted", "other"]);
-  });
-
-  it.each(["present", "empty", "missing"])("reads a repeated %s key only once per source", (key) => {
-    const reads: string[] = [];
-    const entries: Record<string, string> = { present: "value", empty: "" };
-    const getLoc = createLocLookup([
-      {
-        get: (key) => {
-          reads.push(key);
-          return entries[key];
-        },
-      },
-    ]);
-
-    expect(getLoc(key)).toBe(entries[key]);
-    expect(getLoc(key)).toBe(entries[key]);
-    expect(reads).toEqual([key]);
-  });
-
-  it("does not carry cached values or misses into a new lookup", () => {
-    const vanilla = { shared: "vanilla", blanked: "vanilla text" };
-    const mod: Record<string, string> = { shared: "old mod", blanked: "" };
-    const oldLookup = createLocLookup([trieOf(vanilla), trieOf(mod)]);
-    expect(oldLookup("shared")).toBe("old mod");
-    expect(oldLookup("missing")).toBeUndefined();
-    expect(oldLookup("blanked")).toBe("");
-
-    mod.shared = "new mod";
-    mod.missing = "new value";
-    const newLookup = createLocLookup([trieOf(vanilla), trieOf(mod)]);
-    expect(newLookup("shared")).toBe("new mod");
-    expect(newLookup("missing")).toBe("new value");
-    expect(newLookup("blanked")).toBe("");
-    expect(createLocLookup([trieOf(mod), trieOf(vanilla)])("shared")).toBe("vanilla");
   });
 });
 

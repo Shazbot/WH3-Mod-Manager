@@ -6,7 +6,7 @@
 import type { AncillaryUniquenessGrouping } from "./types";
 
 /**
- * The key columns per table, used for override collapsing and collision detection.
+ * The key columns per table, used to find the pending row an edit updates.
  *
  * `ancillary_to_effects_tables` is keyed on `(ancillary, effect)` and *not* `effect_scope`: a row
  * with the same pair replaces both the scope and the value, and no pack can ever remove one.
@@ -20,26 +20,6 @@ export const ANCILLARY_TABLE_KEY_COLUMNS: Record<string, string[]> = {
   ancillaries_subcategories_tables: ["subcategory"],
   ancillary_to_effects_tables: ["ancillary", "effect"],
   effects_tables: ["effect"],
-};
-
-/**
- * Collapses rows by their composite key, keeping the last one.
- *
- * Rows arrive vanilla first and then mods in load order, so "last wins" is exactly the game's own
- * override behaviour.
- */
-export const dedupeRowsByKey = (
-  tableName: string,
-  rows: Array<Record<string, string>> | undefined,
-): Array<Record<string, string>> => {
-  if (!rows || rows.length === 0) return [];
-  const keyColumns = ANCILLARY_TABLE_KEY_COLUMNS[tableName];
-  if (!keyColumns || keyColumns.length === 0) return rows;
-  const byKey = new Map<string, Record<string, string>>();
-  for (const row of rows) {
-    byKey.set(keyColumns.map((column) => row[column] ?? "").join("|"), row);
-  }
-  return [...byKey.values()];
 };
 
 export const ancillaryNameLocKey = (key: string) => `ancillaries_onscreen_name_${key}`;

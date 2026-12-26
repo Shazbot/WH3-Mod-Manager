@@ -5,7 +5,6 @@ import {
   ancillaryExplanationLocKey,
   ancillaryNameLocKey,
   ancillaryUniquenessColor,
-  dedupeRowsByKey,
 } from "../src/ancillariesData/data";
 
 // The data itself is built in the backend (whmm-features/src/ancillaries, test/ancillaries/); what is left here is
@@ -19,24 +18,5 @@ describe("ancillary loc keys", () => {
 
   it("formats a grouping colour", () => {
     expect(ancillaryUniquenessColor({ color: { r: 1, g: 2, b: 3 } } as never)).toBe("rgb(1, 2, 3)");
-  });
-});
-
-describe("dedupeRowsByKey", () => {
-  it("collapses on the composite key, keeping the last row", () => {
-    const rows = [
-      { ancillary: "a", effect: "e1", value: "1" },
-      { ancillary: "a", effect: "e2", value: "2" },
-      { ancillary: "a", effect: "e1", value: "3" },
-    ];
-    expect(dedupeRowsByKey("ancillary_to_effects_tables", rows)).toEqual([
-      { ancillary: "a", effect: "e1", value: "3" },
-      { ancillary: "a", effect: "e2", value: "2" },
-    ]);
-  });
-
-  it("leaves rows alone for a table it has no key columns for", () => {
-    const rows = [{ anything: "1" }, { anything: "1" }];
-    expect(dedupeRowsByKey("not_a_known_table", rows)).toHaveLength(2);
   });
 });

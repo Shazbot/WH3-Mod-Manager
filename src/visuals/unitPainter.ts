@@ -87,19 +87,6 @@ export type UnitPainterSurfaceHighlight = {
   key: string;
 };
 
-/** Mirror a world-space point through an object's local X=0 plane. */
-export const mirrorPointAcrossObjectLocalX = (
-  point: THREE.Vector3,
-  root: THREE.Object3D,
-  target = new THREE.Vector3(),
-) => {
-  root.updateWorldMatrix(true, false);
-  const inverse = new THREE.Matrix4().copy(root.matrixWorld).invert();
-  target.copy(point).applyMatrix4(inverse);
-  target.x = -target.x;
-  return target.applyMatrix4(root.matrixWorld);
-};
-
 /** Mirror a world-space ray through an object's local X=0 plane. */
 export const mirrorRayAcrossObjectLocalX = (ray: THREE.Ray, root: THREE.Object3D, target = new THREE.Ray()) => {
   root.updateWorldMatrix(true, false);

@@ -4,9 +4,9 @@ import {
   applyOwnershipEdits,
   formatRegionOwnershipJson,
   ownershipEditsFromImport,
-  parseRegionOwnership,
   regionOwnership,
 } from "../src/esfMap/ownership";
+import { parseMapFile } from "../src/esfMap/extended";
 import type { EsfMapFaction, EsfMapPayload } from "../src/esfMap/types";
 
 const factions: EsfMapFaction[] = [
@@ -52,19 +52,19 @@ describe("ESF map region ownership", () => {
 
   it("round trips an exported file", () => {
     const map = buildMap();
-    const parsed = parseRegionOwnership(formatRegionOwnershipJson(map));
-    expect(parsed).toEqual({ ownership: regionOwnership(map) });
+    const parsed = parseMapFile(formatRegionOwnershipJson(map));
+    expect(parsed).toEqual({ format: "legacy", ownership: regionOwnership(map) });
   });
 
   it("rejects anything that is not a flat object of faction keys", () => {
-    expect(parseRegionOwnership("[]")).toHaveProperty("error");
-    expect(parseRegionOwnership('"region_a"')).toHaveProperty("error");
-    expect(parseRegionOwnership("{ not json")).toHaveProperty("error");
-    expect(parseRegionOwnership('{ "region_a": 5 }')).toHaveProperty("error");
+    expect(parseMapFile("[]")).toHaveProperty("error");
+    expect(parseMapFile('"region_a"')).toHaveProperty("error");
+    expect(parseMapFile("{ not json")).toHaveProperty("error");
+    expect(parseMapFile('{ "region_a": 5 }')).toHaveProperty("error");
   });
 
   it("treats a blank owner as an empty region", () => {
-    expect(parseRegionOwnership('{ "region_a": "  " }')).toEqual({ ownership: { region_a: null } });
+    expect(parseMapFile('{ "region_a": "  " }')).toEqual({ format: "legacy", ownership: { region_a: null } });
   });
 
   it("keeps only the imported entries that differ from the startpos", () => {

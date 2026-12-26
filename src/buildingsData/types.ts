@@ -6,51 +6,9 @@
  * types without importing anything that touches electron.
  */
 
-/** Rows as they come out of `getTableRowData` + `schemaRowToRecord`: one record per row. */
-export type BuildingsTableRows = Record<string, Array<Record<string, string>>>;
-
 // ---------------------------------------------------------------------------
 // Rows, parsed
 // ---------------------------------------------------------------------------
-
-export interface BuildingChainRow {
-  key: string;
-  superChain: string;
-  chainCategory?: string;
-  sortOrder: number;
-  tierIcon?: string;
-  canBeDismantled: boolean;
-  isForeignSlotChain: boolean;
-  /** `building_chains_encyclopedia_name_<key>`, falling back to the key. */
-  localizedName: string;
-  /** `building_chains_chain_tooltip_<key>`. */
-  tooltip?: string;
-}
-
-export interface BuildingLevelRow {
-  levelKey: string;
-  chain: string;
-  level: number;
-  createTime: number;
-  createCost: number;
-  upkeepCost: number;
-  foodCost: number;
-  developmentPointCost: number;
-  onlyInCapital: boolean;
-  factionUnique: boolean;
-  visibleInUi: boolean;
-  /**
-   * `primary_slot_building_building_level_requirement`: the primary settlement level this building
-   * needs. It is also the row the game draws it on - see `BuildingsTile.tierRow`.
-   */
-  primarySlotLevelRequirement: number;
-  instanceKey?: string;
-  commodity?: string;
-  resourceRequirement?: string;
-  religionRequirement?: string;
-  /** The complete source row, retained when an edit needs to override its level or board tier. */
-  rawValues?: Record<string, string>;
-}
 
 export interface BuildingVariantRow {
   building: string;
@@ -79,53 +37,6 @@ export interface BuildingsIconOption {
   iconUrl: string;
 }
 
-export interface BuildingSetRow {
-  key: string;
-  icon?: string;
-  sortOrder: number;
-  colourR: number;
-  colourG: number;
-  colourB: number;
-  showInUi: boolean;
-  localizedName: string;
-}
-
-/**
- * The winning pack for each row that can be opened by the Buildings tab's DB Clone actions.
- *
- * The board is built from vanilla rows followed by enabled-mod rows, so the last source recorded
- * for a key is the row the game uses. These paths are metadata for the editor, not DB columns.
- */
-export interface BuildingsCloneSourcePackPaths {
-  levels: Record<string, string>;
-  cultureVariants: Record<string, string>;
-  sets: Record<string, string>;
-}
-
-/** A `building_set_to_building_junctions` row: binds a chain *or* a level to a set. */
-export interface BuildingSetBinding {
-  chain?: string;
-  level?: string;
-  set: string;
-  exclude: boolean;
-}
-
-export interface ChainSetItem {
-  set: string;
-  chain?: string;
-  superChain?: string;
-  remove: boolean;
-}
-
-/** A `slot_template_permitted_building_chains` row. */
-export interface PermittedChainRow {
-  slotTemplate: string;
-  chain?: string;
-  chainSet?: string;
-  superChain?: string;
-  remove: boolean;
-}
-
 export interface RegionSlot {
   campaign: string;
   region: string;
@@ -137,71 +48,6 @@ export interface RegionSlot {
   isForeignSlot?: boolean;
   /** The `slot_sets` row this slot came from, for a foreign slot. */
   slotSet?: string;
-}
-
-/**
- * One slot template a foreign slot set offers.
- *
- * Foreign slots are not placed by region: `start_pos_region_foreign_slots` names a slot set per
- * faction and region, but the set itself - and everything it permits - is region-agnostic, so the
- * Buildings panel can browse a whole `slot_sets_tables.type` at once.
- */
-export interface ForeignSlotTemplate {
-  /** `slot_sets_tables.type`, falling back to the set key on a schema version without that column. */
-  type: string;
-  slotSet: string;
-  slotTemplate: string;
-  slotType: string;
-  id: string;
-}
-
-/**
- * One slot template a horde's military force type offers.
- *
- * A horde carries its slots with its army: `military_force_type_horde_details` names a primary and
- * a secondary template per force type, and is the only table outside the startpos that ties a slot
- * template to a slot type. Twelve of vanilla's fourteen force types name the same pair, so the
- * templates are deduped and browsed as one board rather than one per force type.
- */
-export interface HordeSlotTemplate {
-  /** `military_force_type_horde_details_tables.force_type`, kept for provenance. */
-  forceType: string;
-  slotTemplate: string;
-  slotType: string;
-  id: string;
-}
-
-export interface StartPosSettlement {
-  campaign: string;
-  region: string;
-  settlementId: string;
-  settlementType?: string;
-  /** primary_building, building1..5 and port_building, empties dropped. */
-  buildings: string[];
-}
-
-export interface AvailabilityRow {
-  id: string;
-  setId: string;
-  culture: string;
-  subCulture: string;
-  faction: string;
-  campaign: string;
-}
-
-export interface SettlementTypeBinding {
-  chain: string;
-  settlementType: string;
-  exclude: boolean;
-}
-
-/** One `campaign_building_chain_slot_unlocks` row in the current WH3 schema. */
-export interface CampaignBuildingChainSlotUnlock {
-  buildingChain: string;
-  /** The level of the primary building chain this row applies to. */
-  level: number;
-  /** Total active settlement slots at that primary level, including the primary slot. */
-  activeSlotCount: number;
 }
 
 export interface BuildingEffectRow {
@@ -233,93 +79,8 @@ export interface BuildingUnitRow {
 }
 
 // ---------------------------------------------------------------------------
-// The built, indexed dataset
+// Picker options
 // ---------------------------------------------------------------------------
-
-export interface BuiltBuildingsData {
-  /** Vanilla construction-panel frame, cached as base64 so it survives the buildings disk cache. */
-  buildingFrame?: string;
-  superChains: Record<string, string[]>;
-  chains: Record<string, BuildingChainRow>;
-  levelsByKey: Record<string, BuildingLevelRow>;
-  /** Level keys per chain, ascending by `level`. */
-  levelKeysByChain: Record<string, string[]>;
-  variantsByLevel: Record<string, BuildingVariantRow[]>;
-  instances: Record<string, number>;
-  sets: Record<string, BuildingSetRow>;
-  setBindings: BuildingSetBinding[];
-  chainSetParents: Record<string, string | undefined>;
-  chainSetItems: Record<string, ChainSetItem[]>;
-  permittedByTemplate: Record<string, PermittedChainRow[]>;
-  superChainsByTemplate: Record<string, string[]>;
-  /** Keyed `campaign|region`. */
-  regionSlotTemplates: Record<string, RegionSlot[]>;
-  /** Keyed `campaign|region|faction`, after joining foreign slots through their slot sets. */
-  foreignRegionSlotTemplates: Record<string, RegionSlot[]>;
-  /** Every slot template a `slot_sets_tables.type` offers, combined across that type's slot sets. */
-  foreignSlotTemplatesByType: Record<string, ForeignSlotTemplate[]>;
-  /** Every distinct horde slot template, combined across every military force type. */
-  hordeSlotTemplates: HordeSlotTemplate[];
-  /** Keyed `campaign|region`. */
-  startPosSettlements: Record<string, StartPosSettlement[]>;
-  /** Effective `campaign_map_settlements_tables` rows, keyed by settlement id. */
-  campaignMapSettlementClimates: Record<string, string>;
-  availabilitySetsByChain: Record<string, string[]>;
-  availabilitiesBySetId: Record<string, AvailabilityRow[]>;
-  settlementTypeBindings: Record<string, SettlementTypeBinding[]>;
-  /** DLC (`ownership_content_packs`) each chain needs. Optional: older in-memory builds lack it. */
-  ownershipContentPacksByChain?: Record<string, string[]>;
-  /** DLC each level needs on top of its chain's. */
-  ownershipContentPacksByLevel?: Record<string, string[]>;
-  /** Effective slot count rows, keyed by primary building chain. */
-  campaignBuildingChainSlotUnlocksByChain: Record<string, CampaignBuildingChainSlotUnlock[]>;
-  upgrades: Array<{ from: string; to: string }>;
-  effectsByLevel: Record<string, BuildingEffectRow[]>;
-  /** Expanded unit rows per armed-citizenry group, retained so pending junctions can update the board. */
-  garrisonUnitsByGroup: Record<string, BuildingUnitRow[]>;
-  garrisonByLevel: Record<string, BuildingUnitRow[]>;
-  recruitableByLevel: Record<string, BuildingUnitRow[]>;
-  /** Loc for each level's culture variant, keyed `<levelKey>|<culture>|<subculture>|<faction>`. */
-  variantLoc: Record<string, { name?: string; short?: string; long?: string }>;
-  /** Dropdown option lists. */
-  campaigns: BuildingsOption[];
-  regions: BuildingsRegionOption[];
-  cultures: BuildingsOption[];
-  subcultures: Array<BuildingsOption & { culture: string }>;
-  factions: BuildingsFactionOption[];
-  settlementTypes: BuildingsOption[];
-  /** Settlement climates referenced by the campaign map settlement table. */
-  climates: BuildingsOption[];
-  /** Effective `region_to_province_junctions_tables` rows, keyed by region. */
-  regionProvinces: Record<string, { province: string; isCapital: boolean }>;
-  /** Every `provinces_tables` key, named through `provinces_onscreen_<key>`. */
-  provinces: BuildingsOption[];
-  /** Every `main_units` key, named through its land unit. The recruitment picker's options. */
-  units: BuildingsOption[];
-  /** Every `armed_citizenry_unit_groups` key. The garrison picker's options. */
-  unitGroups: BuildingsOption[];
-  /** Every effect, flagged with whether a building uses it. Named only where a building does. */
-  effects: BuildingsEffectOption[];
-  /** The `effect_scope` values the junction table actually uses. */
-  effectScopes: string[];
-  /**
-   * Per effect a building uses: its icon, and its description with the text replacements already
-   * resolved but the value not yet substituted.
-   *
-   * Kept so a *pending* effect row can be localised and iconned like any other. `applyEdits` runs in
-   * the main process after the raw rows and the loc tries have been released, so it has no other way
-   * to turn an effect key into display text.
-   */
-  effectMeta: Record<string, { icon?: string; description?: string }>;
-  /** Whole `cai_construction_system_building_values` rows, keyed by `building_chain`. */
-  caiValuesByChain: Record<string, Array<Record<string, string>>>;
-  /** Whole `cai_construction_system_synergies` rows, filed under both chains they name. */
-  caiSynergiesByChain: Record<string, Array<Record<string, string>>>;
-  /** max observed + 1, per table in `gameToTablesWithNumericIds` this feature writes to. */
-  nextNumericIds: Record<string, number>;
-  /** Source packs for rows the Buildings tab can send to DB Clone. Absent in old/test data. */
-  cloneSourcePackPaths?: BuildingsCloneSourcePackPaths;
-}
 
 export interface BuildingsOption {
   key: string;

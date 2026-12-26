@@ -7,14 +7,11 @@ import {
   createExtendedMapEditState,
   fillExtendedBuildingSlots,
   formatExtendedMapExportJson,
-  formatExtendedMapJson,
   groupExtendedUnitOptionsByCaste,
   parseMapFile,
-  resolveExtendedBuildingOptions,
   resolveExtendedUnitOptions,
   type ExtendedMapDocument,
 } from "../src/esfMap/extended";
-import type { BuiltBuildingsData } from "../src/buildingsData/types";
 
 const document: ExtendedMapDocument = {
   regions: [
@@ -92,7 +89,7 @@ describe("extended map files", () => {
       format: "legacy",
       ownership: { region_a: "faction_a" },
     });
-    const parsed = parseMapFile(formatExtendedMapJson(document));
+    const parsed = parseMapFile(JSON.stringify(document));
     expect(parsed).toEqual({ format: "extended", document });
     const abandoned = parseMapFile(
       JSON.stringify({ regions: [{ region: "abandoned", faction: null }], faction_to_chars: [] }),
@@ -626,52 +623,5 @@ describe("extended map files", () => {
         options: [options[4]],
       },
     ]);
-  });
-
-  it("resolves building choices from the selected slot template and faction availability", () => {
-    const data = {
-      permittedByTemplate: {
-        primary_template: [{ slotTemplate: "primary_template", chain: "chain_a", remove: false }],
-      },
-      superChainsByTemplate: {},
-      superChains: {},
-      chainSetItems: {},
-      factions: [{ key: "faction_a", culture: "culture_a", subculture: "sc_a" }],
-      subcultures: [{ key: "sc_a", culture: "culture_a" }],
-      levelsByKey: { building_a: { levelKey: "building_a", chain: "chain_a", level: 1, visibleInUi: true } },
-      levelKeysByChain: { chain_a: ["building_a"] },
-      variantsByLevel: {
-        building_a: [
-          {
-            building: "building_a",
-            culture: "culture_a",
-            subculture: "",
-            faction: "",
-            disables: false,
-            displayTooltip: true,
-            specificity: 1,
-          },
-        ],
-      },
-      availabilitySetsByChain: {},
-      availabilitiesBySetId: {},
-      variantLoc: {},
-    } as unknown as BuiltBuildingsData;
-    expect(
-      resolveExtendedBuildingOptions(data, {
-        campaign: "campaign",
-        region: "region",
-        faction: "faction_a",
-        slot: { slotTemplate: "primary_template", slotType: "primary" },
-      }).map((option) => option.building),
-    ).toEqual(["building_a"]);
-    expect(
-      resolveExtendedBuildingOptions(data, {
-        campaign: "campaign",
-        region: "region",
-        faction: "faction_a",
-        slot: { slotTemplate: "secondary_template", slotType: "secondary" },
-      }),
-    ).toEqual([]);
   });
 });

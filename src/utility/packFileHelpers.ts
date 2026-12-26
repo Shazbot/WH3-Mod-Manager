@@ -1,5 +1,3 @@
-import { DBVersion, Pack, PackedFile } from "../packFileTypes";
-
 const matchPackNameFromPathRegex = /^.*\\(.*?)$/;
 
 /** The folder the game itself reads DB tables from. Anything elsewhere is inert until copied here. */
@@ -82,17 +80,6 @@ const parseLocPath = (packFileName: string): ParsedDBTablePath | undefined => {
 export const parseDBTablePath = (packFileName: string) =>
   parseDBTablePathInRoots(packFileName, DB_TABLE_ROOTS) ?? parseLocPath(packFileName);
 
-/**
- * Table files the game actually loads.
- *
- * Used where widening would be wrong rather than merely cautious: collision checking must not report
- * conflicts between inert spares, and a flow resolving a table by name must mean the live one.
- */
-export const parseLiveDBTablePath = (packFileName: string) =>
-  parseDBTablePathInRoots(packFileName, [DEFAULT_DB_TABLE_ROOT]);
-
-export const getDBName = (packFile: PackedFile) => parseDBTablePath(packFile.name)?.dbName;
-
 export const getDBNameFromString = (packFileName: string) => parseDBTablePath(packFileName)?.dbName;
 
 export const getDBSubnameFromString = (packFileName: string) => parseDBTablePath(packFileName)?.dbSubname;
@@ -157,110 +144,4 @@ export const getDBPackedFilePath = (dbTableSelection: {
   const dbFolder = dbTableSelection.dbFolder ?? DEFAULT_DB_TABLE_ROOT;
   const tablePath = `${dbTableSelection.dbName}\\${dbTableSelection.dbSubname}`;
   return dbFolder ? `${dbFolder}\\${tablePath}` : tablePath;
-};
-
-/**
- * The DBVersion a packed file's rows were actually parsed with.
- *
- * Deliberately not `getDBVersion` below. That one ends its chain with `dbversions[0]`, falling back to
- * the newest layout when nothing matches, where the parser instead skips the table. Anything
- * reconstructing parsed rows - the vanilla DB cache, most of all - has to make the same choice the
- * parse made, or it would decode against a field list the bytes were never read with.
- */
-export const resolveParsedDBVersion = (
-  packedFileVersion: number | undefined,
-  dbversions: DBVersion[] | undefined,
-): DBVersion | undefined => {
-  if (!dbversions) return undefined;
-
-  const dbversion =
-    dbversions.find((candidate) => candidate.version == packedFileVersion) ||
-    dbversions.find((candidate) => candidate.version == 0);
-  if (!dbversion) return undefined;
-  if (packedFileVersion != null && dbversion.version < packedFileVersion) return undefined;
-  return dbversion;
-};
-
-export const getDBVersion = (packFile: PackedFile, DBNameToDBVersions: Record<string, DBVersion[]>) => {
-  // console.log("GETTING DB VERSION FOR", packFile.name);
-  const dbName = getDBName(packFile);
-  // console.log("GETTING DB VERSION, DBNAME IS", dbName);
-  if (!dbName) return;
-  const dbversions = DBNameToDBVersions[dbName];
-  // console.log("GETTING DB VERSIONS, dbversions IS", dbversions);
-  if (!dbversions) return;
-
-  const dbversion =
-    dbversions.find((dbversion) => dbversion.version == packFile.version) ||
-    dbversions.find((dbversion) => dbversion.version == 0) ||
-    dbversions[0];
-  // console.log("GETTING DB VERSION from dbversions, dbversion IS", dbversion);
-  if (!dbversion) return;
-  // console.log("GETTING DB VERSION packFile version IS", packFile.version);
-  if (packFile.version == null) return dbversion;
-  if (dbversion.version < packFile.version) return;
-  return dbversion;
-};
-
-/**
- * Drops the parsed rows of tables a feature has finished with.
- *
- * Packs stay in `appData.packsData` for the session, and their parsed tables are by far the most
- * expensive thing they carry: a cell is an object wrapping an array of objects, and once amended
- * with its name and resolved key it measures around 250 bytes, so the ~24k row skill node table
- * alone runs to tens of megabytes. Features that distil those rows into a model of their own and
- * cache that model never read the rows again, and the vanilla db cache refills a dropped table in
- * milliseconds, so holding them for the rest of the session buys nothing.
- *
- * `readTables` is narrowed to match. Readers skip a pack that already claims to have parsed what
- * they want, so a claim left standing over dropped rows would have them silently see no rows at all
- * rather than read them again. A pack claiming "all" is left alone: nothing here can narrow that
- * claim truthfully.
- */
-/**
- * The prefixes these packs carry files for and yet have no parsed rows for.
- *
- * The counterpart to `releaseParsedTables`, for a feature about to distil the rows into a model it
- * will cache. A pack whose rows were dropped - by another build releasing them mid-flight, or by a
- * read that silently never happened - still holds every packed file it did before, so the tables it
- * should contribute simply come out empty. Nothing throws, and the model built from that reads as a
- * real answer: mods present, the base game missing. Callers check this before they build so an
- * incomplete read fails rather than getting cached.
- */
-export const findUnparsedTablePrefixes = (packs: readonly Pack[], tablePathPrefixes: readonly string[]): string[] => {
-  const isUnparsed = (prefix: string) => {
-    let carriesPrefix = false;
-    for (const pack of packs) {
-      for (const packedFile of pack.packedFiles) {
-        if (!packedFile.name.startsWith(prefix)) continue;
-        if (packedFile.schemaFields) return false;
-        carriesPrefix = true;
-      }
-    }
-    return carriesPrefix;
-  };
-  return tablePathPrefixes.filter(isUnparsed);
-};
-
-export const releaseParsedTables = (packs: readonly Pack[], tablePathPrefixes: readonly string[]) => {
-  if (tablePathPrefixes.length === 0) return;
-  for (const pack of packs) {
-    if (pack.readTables === "all") continue;
-    let released = 0;
-    for (const packedFile of pack.packedFiles) {
-      if (!packedFile.schemaFields) continue;
-      if (!tablePathPrefixes.some((prefix) => packedFile.name.startsWith(prefix))) continue;
-      packedFile.schemaFields = undefined;
-      released += 1;
-    }
-    // Either direction of the prefix relation counts as a match: an entry is sometimes a whole
-    // packed file path rather than the table prefix, and forgetting an entry whose rows are still
-    // parsed only costs a re-read, where keeping one whose rows are gone loses them silently.
-    pack.readTables = pack.readTables.filter(
-      (readTable) => !tablePathPrefixes.some((prefix) => readTable.startsWith(prefix) || prefix.startsWith(readTable)),
-    );
-    if (released > 0) {
-      console.log("releaseParsedTables: dropped", released, "parsed tables from", pack.name);
-    }
-  }
 };

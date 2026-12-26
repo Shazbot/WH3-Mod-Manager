@@ -25,39 +25,6 @@ export const formatRegionOwnershipJson = (map: EsfMapPayload): string =>
   `${JSON.stringify(regionOwnership(map), undefined, 2)}\n`;
 
 /**
- * Reads an exported ownership file.
- *
- * Anything but a flat object of strings and nulls is rejected rather than partly applied: a file
- * that is not this shape is far more likely to be the wrong file than a fixable one.
- */
-export const parseRegionOwnership = (text: string): { ownership: RegionOwnership } | { error: string } => {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch (error) {
-    return { error: error instanceof Error ? error.message : String(error) };
-  }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    return { error: "Expected an object of region keys to faction keys." };
-  }
-
-  const ownership: RegionOwnership = {};
-  for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-    const regionKey = key.trim();
-    if (!regionKey) continue;
-    if (value === null || value === undefined) {
-      ownership[regionKey] = null;
-      continue;
-    }
-    if (typeof value !== "string") {
-      return { error: `Region "${regionKey}" has a ${typeof value} owner; expected a faction key or null.` };
-    }
-    ownership[regionKey] = value.trim() || null;
-  }
-  return { ownership };
-};
-
-/**
  * Turns a parsed ownership file into the edits that would produce it.
  *
  * Regions the campaign does not have are dropped, and regions the file already agrees with the

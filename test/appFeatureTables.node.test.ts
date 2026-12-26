@@ -1,7 +1,6 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
-import { BUILDINGS_TABLES } from "../src/buildingsData/data";
 import { gameToPackWithDBTablesName, type SupportedGames } from "../src/supportedGames";
 
 // The Rust feature layer (`native/crates/whmm-backend/src/app/feature/tables.rs`, `whmm-platform/src/games.rs`)
@@ -72,21 +71,26 @@ const ANCILLARIES_TABLE_NAMES: readonly string[] = [
 ];
 
 const rustList = (source: string, name: string): string[] => {
-  const match = new RegExp(`pub const ${name}: &\\[&str\\] = &\\[([\\s\\S]*?)\\];`).exec(source);
+  const match = new RegExp(`pub const ${name}: (?:&\\[&str\\]|\\[&str; \\d+\\]) = &?\\[([\\s\\S]*?)\\];`).exec(source);
   if (!match) throw new Error(`${name} is not in the Rust source`);
   return [...match[1].matchAll(/"([^"]+)"/g)].map((entry) => entry[1]);
 };
 
-describe("the Rust feature table lists are the TypeScript ones (the Unit Viewer one is pinned above)", () => {
+describe("the Rust feature table lists are the ones pinned above", () => {
   const tables = read("whmm-backend/src/app/feature/tables.rs");
   it.each([
     ["UNIT_VIEWER_TABLE_NAMES", UNIT_VIEWER_TABLE_NAMES],
     ["ANCILLARIES_TABLE_NAMES", ANCILLARIES_TABLE_NAMES],
-    ["BUILDINGS_TABLES", BUILDINGS_TABLES],
   ] as const)("%s", (name, typescript) => {
     const rust = rustList(tables, name);
     expect(rust.length).toBeGreaterThan(0);
     expect(rust).toEqual([...typescript]);
+  });
+
+  it("reads the Buildings tables the build extracts", () => {
+    const fromCapture = rustList(tables, "BUILDINGS_TABLES");
+    expect(fromCapture.length).toBeGreaterThan(0);
+    expect(fromCapture).toEqual(rustList(read("whmm-features/src/buildings/extract.rs"), "BUILDINGS_TABLES"));
   });
 });
 

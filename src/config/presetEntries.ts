@@ -27,15 +27,6 @@ export function toPresetEntries(mods: Mod[], { enabledOnly = true } = {}): Prese
  */
 export const toSnapshotEntries = (mods: Mod[]) => toPresetEntries(mods, { enabledOnly: false });
 
-export const getEnabledEntryNames = (entries: PresetModEntry[]) =>
-  new Set(entries.filter(isPresetModEnabled).map((entry) => entry.name));
-
-/** Resolves entries back to installed mods, keeping entry order and skipping mods that are gone. */
-export function resolveEntriesToMods(entries: PresetModEntry[], mods: Mod[]) {
-  const modsByName = new Map(mods.map((mod) => [mod.name, mod]));
-  return entries.map((entry) => modsByName.get(entry.name)).filter((mod): mod is Mod => mod !== undefined);
-}
-
 /** Drops entries whose name repeats, keeping the first. Mirrors withoutDataAndContentDuplicates. */
 export function withoutDuplicateEntries(entries: PresetModEntry[]) {
   const seenNames = new Set<string>();

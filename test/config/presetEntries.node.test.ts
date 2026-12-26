@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  getEnabledEntryNames,
   isPresetModEnabled,
-  resolveEntriesToMods,
   toPresetEntries,
   toSnapshotEntries,
   withoutDuplicateEntries,
@@ -53,27 +51,6 @@ describe("preset entries", () => {
       { name: "alpha.pack", isEnabled: false },
       { name: "beta.pack", loadOrder: 1 },
     ]);
-  });
-
-  it("collects enabled names from a mix of explicit and implicit entries", () => {
-    const names = getEnabledEntryNames([
-      { name: "alpha.pack" },
-      { name: "beta.pack", isEnabled: false },
-      { name: "gamma.pack", isEnabled: true },
-    ]);
-
-    expect([...names]).toEqual(["alpha.pack", "gamma.pack"]);
-  });
-
-  it("resolves entries to installed mods in entry order and skips missing ones", () => {
-    const mods = [createMod("alpha.pack", false), createMod("beta.pack", false)];
-
-    const resolved = resolveEntriesToMods(
-      [{ name: "beta.pack" }, { name: "uninstalled.pack" }, { name: "alpha.pack" }],
-      mods,
-    );
-
-    expect(resolved.map((mod) => mod.name)).toEqual(["beta.pack", "alpha.pack"]);
   });
 
   it("keeps the first of repeated entry names", () => {

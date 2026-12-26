@@ -115,7 +115,7 @@ pub const ANCILLARIES_TABLE_NAMES: &[&str] = &[
     "effects_tables",
 ];
 
-/// `BUILDINGS_TABLES` (`src/buildingsData/data.ts`). `test/appFeatureTables.node.test.ts` compares this list with the TypeScript one.
+/// The Buildings tables. `test/appFeatureTables.node.test.ts` compares this list with the one in `whmm-features/src/buildings/extract.rs`.
 pub const BUILDINGS_TABLES: &[&str] = &[
     "building_superchains_tables",
     "building_chains_tables",

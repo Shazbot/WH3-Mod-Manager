@@ -14,7 +14,7 @@ import type {
   UnitViewerUnitModel,
 } from "../src/unitViewer/types";
 import fixtureData from "./fixtures/unitViewerDomFixtures.json";
-import { iconAssetUrl, unitAssetUrl } from "../src/assetUrls";
+import { assetUrl, unitAssetUrl } from "../src/assetUrls";
 
 /**
  * The catalogs the viewer receives, frozen from the retired TypeScript builder (`buildUnitViewerData`, S3c) on small
@@ -38,7 +38,7 @@ const fromFixture = (name: "built" | "variantBuilt" | "orderBuilt" | "largeBuilt
 };
 
 /** Icons reach the renderer as asset protocol URLs now, so the fixtures are URLs too. */
-const iconUrl = (name: string) => iconAssetUrl(1, `ui\\icons\\${name}.png`);
+const iconUrl = (name: string) => assetUrl("icon", `1/${encodeURIComponent(`ui\\icons\\${name}.png`)}`);
 
 const { previewModel } = vi.hoisted(() => ({ previewModel: vi.fn(() => null) }));
 vi.mock("../src/components/VisualsModelPreview", () => ({ default: previewModel }));

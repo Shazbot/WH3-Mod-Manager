@@ -5,9 +5,6 @@
  * `src/backend/bindings.ts`) and the renderer reads.
  */
 
-/** Rows as they come out of `getTableRowData` + `schemaRowToRecord`: one record per row. */
-export type AncillariesTableRows = Record<string, Array<Record<string, string>>>;
-
 // ---------------------------------------------------------------------------
 // Rows, parsed
 // ---------------------------------------------------------------------------

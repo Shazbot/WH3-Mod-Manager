@@ -1,35 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { ANCILLARY_TABLE_KEY_COLUMNS } from "../src/ancillariesData/data";
 import {
   LOC_TABLE,
   ancillariesEditReducer,
   ancillaryRenameActions,
   emptyAncillariesEditState,
-  findKeyCollisions,
   findPendingRow,
   newRowsByTable,
-  takeNumericId,
   type AncillariesEditState,
 } from "../src/ancillariesData/edits";
-import type { AncillariesTableRows } from "../src/ancillariesData/types";
-
-const emptyTables = (): AncillariesTableRows =>
-  Object.fromEntries(Object.keys(ANCILLARY_TABLE_KEY_COLUMNS).map((table) => [table, []])) as AncillariesTableRows;
-
-const baseTables = (): AncillariesTableRows => {
-  const tables = emptyTables();
-  tables.ancillaries_categories_tables = [{ category: "weapon", icon_name: "w", sort_order: "1" }];
-  tables.ancillaries_subcategories_tables = [{ subcategory: "rune" }];
-  tables.ancillary_types_tables = [{ type: "type_sword", ui_icon: "ui/x.png" }];
-  tables.ancillaries_tables = [{ key: "anc_sword", type: "type_sword", category: "weapon", subcategory: "" }];
-  tables.ancillary_info_tables = [{ ancillary: "anc_sword" }];
-  tables.effects_tables = [{ effect: "effect_melee", icon: "", is_positive_value_good: "true" }];
-  tables.ancillary_to_effects_tables = [
-    { ancillary: "anc_sword", effect: "effect_melee", effect_scope: "scope_a", value: "12" },
-  ];
-  return tables;
-};
 
 const withRows = (rows: Parameters<typeof ancillariesEditReducer>[1] extends { rows: infer R } ? R : never) =>
   ancillariesEditReducer(emptyAncillariesEditState(), { type: "addRows", rows });
@@ -81,13 +60,6 @@ describe("ancillariesEditReducer", () => {
     expect(seeded).toBe(state);
   });
 
-  it("allocates numeric ids from a cursor map it mutates", () => {
-    const cursors: Record<string, number> = { some_table: 7 };
-    expect(takeNumericId(cursors, "some_table")).toBe("7");
-    expect(takeNumericId(cursors, "some_table")).toBe("8");
-    expect(takeNumericId(cursors, "other_table")).toBe("0");
-  });
-
   it("groups new rows by table in insertion order", () => {
     const state = withRows([
       { table: "ancillary_to_effects_tables", origin: "addEffect", values: { ancillary: "a", effect: "e1" } },
@@ -126,20 +98,6 @@ describe("findPendingRow", () => {
       { table: LOC_TABLE, origin: "editAncillary", values: { key: "ancillaries_onscreen_name_a", text: "A" } },
     ]);
     expect(findPendingRow(state, LOC_TABLE, { key: "ancillaries_onscreen_name_a" })?.values.text).toBe("A");
-  });
-});
-
-describe("findKeyCollisions", () => {
-  it("flags a new row whose key the base data already has", () => {
-    const state = withRows([{ table: "ancillaries_tables", origin: "newAncillary", values: { key: "anc_sword" } }]);
-    expect(findKeyCollisions(baseTables(), state)).toEqual([
-      { id: state.order[0], table: "ancillaries_tables", key: "anc_sword" },
-    ]);
-  });
-
-  it("says nothing about a genuinely new key", () => {
-    const state = withRows([{ table: "ancillaries_tables", origin: "newAncillary", values: { key: "anc_fresh" } }]);
-    expect(findKeyCollisions(baseTables(), state)).toEqual([]);
   });
 });
 

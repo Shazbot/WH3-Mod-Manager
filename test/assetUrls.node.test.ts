@@ -2,31 +2,18 @@ import { readFileSync } from "node:fs";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import {
-  assetUrl,
-  iconAssetUrl,
-  mapCacheImageUrl,
-  modThumbnailUrl,
-  modelPreviewAssetUrl,
-  normalizeAssetPath,
-  unitAssetUrl,
-  visualsDdsPreviewUrl,
-} from "../src/assetUrls";
+import { assetUrl, modThumbnailUrl, normalizeAssetPath, unitAssetUrl, visualsDdsPreviewUrl } from "../src/assetUrls";
 import { getModThumbnailSrc } from "../src/utility/frontend/modDisplay";
 
 describe("asset URLs", () => {
   it("survives the characters a pack path is full of", () => {
-    const url = new URL(iconAssetUrl(3, "ui\\campaign ui\\skills\\wh_main_skill.png"));
+    const url = new URL(unitAssetUrl("session-1", "ui\\campaign ui\\skills\\wh_main_skill.png"));
 
     expect(url.protocol).toBe("whmm:");
-    expect(url.host).toBe("icon");
+    expect(url.host).toBe("unit-asset");
     // Decoding the last segment has to hand back exactly the path the pack knows it by: backslashes
     // and spaces both have to survive a round trip through a standard scheme's URL parser.
     expect(decodeURIComponent(url.pathname.split("/")[2])).toBe("ui\\campaign ui\\skills\\wh_main_skill.png");
-  });
-
-  it("carries the generation, so a rebuilt icon is not served from Chromium's cache", () => {
-    expect(iconAssetUrl(1, "ui\\a.png")).not.toBe(iconAssetUrl(2, "ui\\a.png"));
   });
 
   it("scopes a unit viewer asset to its session", () => {
@@ -49,15 +36,10 @@ describe("asset URLs", () => {
     expect(new URL(visualsDdsPreviewUrl("session-1", "a.dds")).search).toBe("");
   });
 
-  it("points a model preview at the file the host actually wrote", () => {
-    expect(new URL(modelPreviewAssetUrl("p1")).pathname).toBe("/p1/model.glb");
-    expect(new URL(modelPreviewAssetUrl("p1", "animations.glb")).pathname).toBe("/p1/animations.glb");
-  });
-
   it("normalises the way pack paths are compared everywhere else", () => {
     expect(normalizeAssetPath("UI/Campaign UI/Skills/A.PNG")).toBe("ui\\campaign ui\\skills\\a.png");
     // Which means two spellings of one path address the same asset.
-    expect(iconAssetUrl(1, "UI\\A.png")).toBe(iconAssetUrl(1, "ui/a.png"));
+    expect(unitAssetUrl("s", "UI\\A.png")).toBe(unitAssetUrl("s", "ui/a.png"));
   });
 });
 
@@ -118,14 +100,12 @@ describe("the shared asset URL vectors", () => {
     delete (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
   });
 
-  it("builds the URL of every host the way the Rust builders do (the same vectors)", () => {
+  it("builds the URLs the renderer builds itself the way the Rust builders do (the same vectors)", () => {
     const build = (vector: Vector) => {
       const [first, second] = vector.segments;
       switch (vector.host) {
         case "mod-thumbnail":
           return modThumbnailUrl(first);
-        case "icon":
-          return iconAssetUrl(Number(first), second);
         case "unit-asset":
           return unitAssetUrl(first, second);
         case "visuals-dds":
@@ -134,13 +114,15 @@ describe("the shared asset URL vectors", () => {
             second,
             vector.query ? new URLSearchParams(vector.query).get("pack")! : undefined,
           );
+        case "icon":
         case "map-cache":
-          return mapCacheImageUrl(first, second.replace(/\.png$/, ""));
+          return undefined; // Only Rust builds these.
         default:
           throw new Error(vector.host);
       }
     };
     for (const vector of vectors) {
+      if (build(vector) === undefined) continue;
       expect(build(vector), vector.electron).toBe(vector.electron);
       for (const [base, url] of tauriBases(vector)) {
         (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__ = base;

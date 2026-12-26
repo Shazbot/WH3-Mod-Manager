@@ -1,60 +1,8 @@
 /**
- * What is left of the buildings data module after the build moved to the backend (S3d-2): the table list and key
- * columns the edit state dedupes by, and the loc key spellings. The built data itself comes from the Rust backend
+ * What is left of the buildings data module after the build moved to the backend (S3d-2): the key columns
+ * the edit state matches rows by, and the loc key spellings. The built data itself comes from the Rust backend
  * (`native/crates/whmm-features/src/buildings`).
  */
-export const BUILDINGS_TABLES = [
-  "building_superchains_tables",
-  "building_chains_tables",
-  "building_levels_tables",
-  "building_culture_variants_tables",
-  "building_instances_tables",
-  "building_sets_tables",
-  "building_set_to_building_junctions_tables",
-  "building_chain_sets_tables",
-  "building_chain_set_items_tables",
-  "slot_templates_tables",
-  "slot_types_tables",
-  "slot_sets_tables",
-  "slot_set_items_tables",
-  "slot_template_permitted_building_chains_tables",
-  "slot_template_to_building_superchain_junctions_tables",
-  "military_force_type_horde_details_tables",
-  "start_pos_region_slot_templates_tables",
-  "start_pos_regions_tables",
-  "start_pos_settlements_tables",
-  "start_pos_region_foreign_slots_tables",
-  "campaign_map_settlements_tables",
-  "settlement_climate_types_tables",
-  "region_to_province_junctions_tables",
-  "provinces_tables",
-  "building_chain_availability_set_ids_tables",
-  "building_chain_availability_sets_tables",
-  "building_chain_availabilities_tables",
-  "campaign_building_chain_slot_unlocks_tables",
-  "building_upgrades_junction_tables",
-  "building_downgrade_junctions_tables",
-  "building_effects_junction_tables",
-  "effects_tables",
-  "settlement_types_tables",
-  "settlement_type_to_building_chains_junctions_tables",
-  "building_level_armed_citizenry_junctions_tables",
-  "armed_citizenry_unit_groups_tables",
-  "armed_citizenry_units_to_unit_groups_junctions_tables",
-  "building_units_allowed_tables",
-  "main_units_tables",
-  "land_units_tables",
-  "unit_variants_tables",
-  "cai_construction_system_building_values_tables",
-  "cai_construction_system_synergies_tables",
-  "regions_tables",
-  "cultures_tables",
-  "cultures_subcultures_tables",
-  "factions_tables",
-  "campaigns_tables",
-  "building_chain_ownership_content_pack_junctions_tables",
-  "building_level_ownership_content_pack_junctions_tables",
-] as const;
 
 /**
  * The columns that make up each table's identity, in schema order.
@@ -143,26 +91,6 @@ export const BUILDINGS_TABLE_KEY_COLUMNS: Record<string, string[]> = {
   campaigns_tables: ["campaign_name"],
   building_chain_ownership_content_pack_junctions_tables: ["building_chain", "ownership_content_pack"],
   building_level_ownership_content_pack_junctions_tables: ["building_level", "ownership_content_pack"],
-};
-
-/**
- * Collapses rows by their composite key, keeping the last one.
- *
- * `getTableRowData` visits vanilla first and then mods in load order, so "last wins" is exactly the
- * game's own override behaviour.
- */
-export const dedupeRowsByKey = (
-  tableName: string,
-  rows: Array<Record<string, string>> | undefined,
-): Array<Record<string, string>> => {
-  if (!rows || rows.length === 0) return [];
-  const keyColumns = BUILDINGS_TABLE_KEY_COLUMNS[tableName];
-  if (!keyColumns || keyColumns.length === 0) return rows;
-  const byKey = new Map<string, Record<string, string>>();
-  for (const row of rows) {
-    byKey.set(keyColumns.map((column) => row[column] ?? "").join("|"), row);
-  }
-  return [...byKey.values()];
 };
 
 /**

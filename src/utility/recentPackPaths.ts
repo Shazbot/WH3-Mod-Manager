@@ -33,15 +33,6 @@ export const sanitizeRecentPackPaths = (
   return result;
 };
 
-/** Adds a pack at the front, treating path spelling and slash direction as case-insensitive. */
-export const addRecentPackPath = (
-  packPaths: readonly unknown[] | undefined,
-  packPath: string,
-  vanillaPackNames: readonly string[] = [],
-): string[] => {
-  return sanitizeRecentPackPaths([packPath, ...(packPaths ?? [])], vanillaPackNames);
-};
-
 /** Number of rows that can be shown without letting the recent-pack menu run below the viewport. */
 export const getVisibleRecentPackCount = (availableHeight: number, rowHeight: number, max = MAX_RECENT_PACKS) => {
   if (!Number.isFinite(availableHeight) || !Number.isFinite(rowHeight) || rowHeight <= 0) return 0;

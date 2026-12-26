@@ -1,4 +1,3 @@
-import type { LoadOrderRule } from "../loadOrderRules";
 import { normalizeLoadOrderPackName } from "../loadOrderRules";
 
 /**
@@ -76,39 +75,6 @@ export function parseLoadOrderRulesRows(text: string): ParsedLoadOrderRulesFile 
   return { rows, errors };
 }
 
-/** Rows are relative to their own pack, so turning them into rules needs to know which pack that is. */
-export function loadOrderRuleRowsToRules(rows: LoadOrderRuleRow[], ownPackName: string): LoadOrderRule[] {
-  const normalizedOwnPackName = normalizeLoadOrderPackName(ownPackName);
-  if (normalizedOwnPackName === "") return [];
-
-  return rows
-    .filter((row) => row.packName.toLowerCase() !== normalizedOwnPackName.toLowerCase())
-    .map((row) =>
-      // A pack's file only ever positions that pack, which is exactly why two columns is enough.
-      row.relation === "BEFORE"
-        ? {
-            before: normalizedOwnPackName,
-            after: row.packName,
-            sourcePackName: normalizedOwnPackName,
-            subjectPackName: normalizedOwnPackName,
-          }
-        : {
-            before: row.packName,
-            after: normalizedOwnPackName,
-            sourcePackName: normalizedOwnPackName,
-            subjectPackName: normalizedOwnPackName,
-          },
-    );
-}
-
-export function parseLoadOrderRulesFile(
-  text: string,
-  ownPackName: string,
-): { rules: LoadOrderRule[]; rows: LoadOrderRuleRow[]; errors: LoadOrderRulesFileError[] } {
-  const { rows, errors } = parseLoadOrderRulesRows(text);
-  return { rules: loadOrderRuleRowsToRules(rows, ownPackName), rows, errors };
-}
-
 const RULES_FILE_HEADER = [
   "# WHMM load order rules for this pack.",
   "# One rule per line: BEFORE or AFTER, a tab, then the other pack's name.",
@@ -118,20 +84,4 @@ const RULES_FILE_HEADER = [
 export function serializeLoadOrderRuleRows(rows: LoadOrderRuleRow[]): string {
   const lines = rows.map((row) => `${row.relation}\t${normalizeLoadOrderPackName(row.packName)}`);
   return `${RULES_FILE_HEADER}\n${lines.join("\n")}${lines.length > 0 ? "\n" : ""}`;
-}
-
-/** Rules a pack holds about itself, expressed as the two-column rows the file stores. */
-export function loadOrderRulesToRows(rules: LoadOrderRule[], ownPackName: string): LoadOrderRuleRow[] {
-  const ownKey = normalizeLoadOrderPackName(ownPackName).toLowerCase();
-  const rows: LoadOrderRuleRow[] = [];
-
-  for (const rule of rules) {
-    if (normalizeLoadOrderPackName(rule.before).toLowerCase() === ownKey) {
-      rows.push({ relation: "BEFORE", packName: normalizeLoadOrderPackName(rule.after) });
-    } else if (normalizeLoadOrderPackName(rule.after).toLowerCase() === ownKey) {
-      rows.push({ relation: "AFTER", packName: normalizeLoadOrderPackName(rule.before) });
-    }
-  }
-
-  return rows;
 }

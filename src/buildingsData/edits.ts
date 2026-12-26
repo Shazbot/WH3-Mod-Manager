@@ -6,8 +6,7 @@
  * "two-way sync" the spec asks for is not a sync at all - there is only ever one copy. Pure, so the
  * renderer can re-derive the whole board after an edit without a round trip.
  */
-import { BUILDINGS_TABLE_KEY_COLUMNS, dedupeRowsByKey } from "./data";
-import type { BuildingsTableRows } from "./types";
+import { BUILDINGS_TABLE_KEY_COLUMNS } from "./data";
 
 /** Loc entries ride the same store as db rows; this is their pseudo-table. */
 export const LOC_TABLE = "__loc__";
@@ -189,25 +188,4 @@ export const newRowsByTable = (state: BuildingsEditState): Record<string, Buildi
     if (row) (byTable[row.table] ||= []).push(row);
   }
   return byTable;
-};
-
-/** Flags a row whose key collides with one already in the base data, which would silently override. */
-export const findKeyCollisions = (
-  baseTables: BuildingsTableRows,
-  state: BuildingsEditState,
-): Array<{ id: string; table: string; key: string }> => {
-  const collisions: Array<{ id: string; table: string; key: string }> = [];
-  for (const [table, rows] of Object.entries(newRowsByTable(state))) {
-    if (table === LOC_TABLE) continue;
-    const keyColumns = BUILDINGS_TABLE_KEY_COLUMNS[table];
-    if (!keyColumns) continue;
-    const existing = new Set(
-      dedupeRowsByKey(table, baseTables[table]).map((row) => keyColumns.map((column) => row[column] ?? "").join("|")),
-    );
-    for (const row of rows) {
-      const key = keyColumns.map((column) => row.values[column] ?? "").join("|");
-      if (existing.has(key)) collisions.push({ id: row.id, table, key });
-    }
-  }
-  return collisions;
 };

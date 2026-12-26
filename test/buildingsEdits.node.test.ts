@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   buildingsEditReducer,
   emptyBuildingsEditState,
-  findKeyCollisions,
   LOC_TABLE,
   newRowsByTable,
   takeNumericId,
@@ -25,33 +24,10 @@ import {
   moveBuildingChainRows,
   moveBuildingRows,
 } from "../src/buildingsData/editActions";
-import type { BuildingsTableRows, BuildingsTile } from "../src/buildingsData/types";
+import type { BuildingsTile } from "../src/buildingsData/types";
 
 const CAMPAIGN = "camp";
 const REGION = "region_x";
-
-const baseTables = (): BuildingsTableRows => ({
-  building_chains_tables: [{ key: "chain_a", building_superchain: "super_a" }],
-  building_levels_tables: [{ level_name: "a_1", chain: "chain_a", level: "0", visible_in_ui: "true" }],
-  building_culture_variants_tables: [
-    { building: "a_1", culture: "emp", subculture: "", faction: "", disables: "false" },
-  ],
-  building_sets_tables: [{ key: "set_one", sort_order: "1", show_in_ui: "true" }],
-  building_set_to_building_junctions_tables: [
-    { building_chain: "chain_a", building_level: "", building_set: "set_one", exclude: "false" },
-  ],
-  cultures_tables: [{ key: "emp" }],
-  cultures_subcultures_tables: [{ subculture: "emp_sub", culture: "emp" }],
-  factions_tables: [{ key: "emp_faction", subculture: "emp_sub" }],
-  regions_tables: [{ key: REGION }],
-  campaigns_tables: [{ campaign_name: CAMPAIGN }],
-  start_pos_region_slot_templates_tables: [
-    { campaign: CAMPAIGN, id: "1", region: REGION, slot_template: "tmpl", slot_type: "secondary" },
-  ],
-  slot_template_permitted_building_chains_tables: [
-    { slot_template: "tmpl", chain: "chain_a", chain_set: "", super_chain: "", remove: "false" },
-  ],
-});
 
 const withRows = (state: BuildingsEditState, rows: ReturnType<typeof addBuildingLevelRows>, groupId?: string) =>
   buildingsEditReducer(state, { type: "addRows", rows, groupId });
@@ -613,36 +589,6 @@ describe("numeric-id actions", () => {
   it("allocates an id for a garrison junction", () => {
     const cursors = { building_level_armed_citizenry_junctions_tables: 3 };
     expect(addGarrisonRows({ levelKey: "a_1", unitGroup: "group" }, cursors)[0].values.id).toBe("3");
-  });
-});
-
-describe("findKeyCollisions", () => {
-  it("flags a new row that would silently override a vanilla one", () => {
-    const state = withRows(emptyBuildingsEditState(), [
-      { table: "building_levels_tables", origin: "manual", values: { level_name: "a_1", chain: "chain_a" } },
-    ]);
-    expect(findKeyCollisions(baseTables(), state)).toEqual([
-      { id: state.order[0], table: "building_levels_tables", key: "a_1" },
-    ]);
-  });
-
-  it("says nothing about a row with a fresh key", () => {
-    const state = withRows(emptyBuildingsEditState(), [
-      { table: "building_levels_tables", origin: "manual", values: { level_name: "brand_new", chain: "chain_a" } },
-    ]);
-    expect(findKeyCollisions(baseTables(), state)).toEqual([]);
-  });
-
-  it("uses the whole composite key, not just the first column", () => {
-    const state = withRows(emptyBuildingsEditState(), [
-      {
-        table: "building_culture_variants_tables",
-        origin: "manual",
-        // Same building as vanilla but a different culture, so it is an addition, not an override.
-        values: { building: "a_1", culture: "dwf", subculture: "", faction: "" },
-      },
-    ]);
-    expect(findKeyCollisions(baseTables(), state)).toEqual([]);
   });
 });
 

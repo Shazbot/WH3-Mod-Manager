@@ -4,11 +4,9 @@ import {
   ALL_TAGS,
   OTHER_TAG,
   compileQuery,
-  countErrors,
   countTags,
   errorStartLines,
   filterLines,
-  initialErrorCountState,
   isCompileError,
   isErrorLine,
   isTagShown,
@@ -90,28 +88,16 @@ const scriptError = (message: string) => [
   "********************",
 ];
 
-describe("countErrors", () => {
-  it("counts a SCRIPT ERROR and its traceback as one error", () => {
-    expect(countErrors([...scriptError("a"), ...scriptError("b")]).errors).toBe(2);
-  });
-
-  it("counts separate error lines that are far apart", () => {
+describe("errorStartLines", () => {
+  it("marks separate error lines that are far apart", () => {
     const filler = Array.from({ length: 10 }, () => "fine");
-    expect(countErrors(["attempt to index a nil value", ...filler, "foo.lua:12: oops"]).errors).toBe(2);
+    expect(errorStartLines(["attempt to index a nil value", ...filler, "foo.lua:12: oops"])).toEqual([0, 11]);
   });
 
   it("ignores lines without errors", () => {
-    expect(countErrors(["[ui] <1.0s> hello", "no interventions so we won't attempt to start any"]).errors).toBe(0);
+    expect(errorStartLines(["[ui] <1.0s> hello", "no interventions so we won't attempt to start any"])).toEqual([]);
   });
 
-  it("resumes across chunks without double counting a split error", () => {
-    const lines = scriptError("a");
-    const first = countErrors(lines.slice(0, 3), initialErrorCountState());
-    expect(countErrors(lines.slice(3), first).errors).toBe(1);
-  });
-});
-
-describe("errorStartLines", () => {
   it("marks only the SCRIPT ERROR line of each error", () => {
     expect(errorStartLines(["ok", ...scriptError("a"), ...scriptError("b")])).toEqual([2, 10]);
   });

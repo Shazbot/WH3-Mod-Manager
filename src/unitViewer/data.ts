@@ -1,40 +1,5 @@
 import type { UnitViewerCharacterExperienceData } from "./types";
 
-/** The part of a loc trie a lookup needs. */
-export interface UnitViewerLocTrie {
-  get(key: string): string | undefined;
-}
-
-/**
- * Resolves loc keys across pack tries without flattening them into one map: the game ships ~240k
- * loc entries and a build reads a few thousand, so copying them all is pure waste.
- *
- * Takes tries in pack order and consults them in reverse, so a later pack still shadows an earlier
- * one exactly as it did when it overwrote the earlier entry.
- * Requested values, including misses, are cached for this lookup's build. The sources stay fixed
- * during derivation, and repeated keys would otherwise search and read the vanilla disk cache again.
- *
- * Note this returns "" for a key a pack maps to an empty string, where the flattened map dropped
- * those keys outright. Callers fall back with `||`, which treats the two the same; a caller using
- * `??` would not.
- */
-export const createLocLookup = (triesInPackOrder: Array<UnitViewerLocTrie | undefined>) => {
-  const tries = triesInPackOrder.filter((trie): trie is UnitViewerLocTrie => !!trie).toReversed();
-  const values = new Map<string, string | undefined>();
-  return (key: string) => {
-    if (values.has(key)) return values.get(key);
-    for (const trie of tries) {
-      const value = trie.get(key);
-      if (value != undefined) {
-        values.set(key, value);
-        return value;
-      }
-    }
-    values.set(key, undefined);
-    return undefined;
-  };
-};
-
 export interface UnitViewerCharacterExperienceQuery {
   faction?: string;
   subtype?: string;

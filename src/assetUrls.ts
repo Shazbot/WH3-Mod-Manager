@@ -24,11 +24,8 @@ export const httpAssetBase = () => (globalThis as { __WHMM_ASSET_BASE__?: string
  * Fixed, lowercase hosts: a standard scheme lowercases and normalises the host, so nothing that
  * carries meaning may live there. Everything variable goes in the path, URI encoded.
  */
-export const ICON_HOST = "icon";
 export const UNIT_ASSET_HOST = "unit-asset";
 export const MOD_THUMBNAIL_HOST = "mod-thumbnail";
-export const MODEL_PREVIEW_HOST = "model-preview";
-export const MAP_CACHE_HOST = "map-cache";
 export const VISUALS_DDS_HOST = "visuals-dds";
 
 /**
@@ -36,16 +33,6 @@ export const VISUALS_DDS_HOST = "visuals-dds";
  * guaranteed to preserve case, so both ends normalise the same way.
  */
 export const normalizeAssetPath = (assetPath: string) => assetPath.replace(/\//g, "\\").toLowerCase();
-
-/**
- * An icon a feature has already read out of its packs.
- *
- * The generation is a cache buster, not part of the identity: the handler resolves by path alone, so
- * a view holding a URL from an earlier generation gets the current bytes. Without it, enabling a mod
- * that replaces an icon would leave Chromium serving what it cached under the same URL.
- */
-export const iconAssetUrl = (generation: number, iconPath: string) =>
-  assetUrl(ICON_HOST, `${generation}/${encodeURIComponent(normalizeAssetPath(iconPath))}`);
 
 /**
  * A unit viewer image, resolved out of the packs its session was opened with.
@@ -69,20 +56,9 @@ export const visualsDdsPreviewUrl = (sessionId: string, assetPath: string, prefe
   );
 
 /**
- * A GLB exported by WH3AssetHost for the Visuals panel. The id is random per export, so the URL is
- * immutable for the lifetime of that preview and Chromium can cache it safely while Three.js loads it.
- */
-export const modelPreviewAssetUrl = (previewId: string, fileName = "model.glb") =>
-  assetUrl(MODEL_PREVIEW_HOST, `${encodeURIComponent(previewId)}/${encodeURIComponent(fileName)}`);
-
-/**
  * A mod's thumbnail, addressed by where it sits on disk.
  *
  * Not normalised the way pack paths are: this is a real filesystem path, it is matched against the
  * path the mod was built with, and lowercasing it would not survive a case sensitive filesystem.
  */
 export const modThumbnailUrl = (imgPath: string) => assetUrl(MOD_THUMBNAIL_HOST, encodeURIComponent(imgPath));
-
-/** A content-addressed PNG externalised from the campaign-map disk cache. */
-export const mapCacheImageUrl = (contentHash: string, imageName: string) =>
-  assetUrl(MAP_CACHE_HOST, `${encodeURIComponent(contentHash)}/${encodeURIComponent(imageName)}.png`);

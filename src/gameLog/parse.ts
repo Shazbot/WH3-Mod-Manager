@@ -32,9 +32,9 @@ const ERROR_START_PATTERN = /script error/i;
 /** A SCRIPT ERROR's "stack traceback:" follows about 4 lines later; matches this close belong to the same error. */
 const ERROR_GROUP_LINES = 6;
 
-/** Running error count, resumable across chunks of one log. */
-export type ErrorCountState = { errors: number; linesSinceMatch: number };
-export const initialErrorCountState = (): ErrorCountState => ({ errors: 0, linesSinceMatch: ERROR_GROUP_LINES + 1 });
+/** Running error count while walking the lines of a log. */
+type ErrorCountState = { errors: number; linesSinceMatch: number };
+const initialErrorCountState = (): ErrorCountState => ({ errors: 0, linesSinceMatch: ERROR_GROUP_LINES + 1 });
 
 /** Advances the state by one line; true when that line starts a new error. */
 const stepErrorCount = (state: ErrorCountState, line: string): boolean => {
@@ -46,17 +46,10 @@ const stepErrorCount = (state: ErrorCountState, line: string): boolean => {
   return isStart;
 };
 
-/** Counts errors, not error lines: a SCRIPT ERROR line, or an error line not just after another one, starts a new one. */
-export const countErrors = (
-  lines: Iterable<string>,
-  state: ErrorCountState = initialErrorCountState(),
-): ErrorCountState => {
-  const next = { ...state };
-  for (const line of lines) stepErrorCount(next, line);
-  return { errors: next.errors, linesSinceMatch: Math.min(next.linesSinceMatch, ERROR_GROUP_LINES + 1) };
-};
-
-/** Indexes of the lines that start an error, by the same rule as countErrors. */
+/**
+ * Indexes of the lines that start an error: a SCRIPT ERROR line, or an error line not just after another one.
+ * `count_errors` (`game_logs.rs`) follows the same rule.
+ */
 export const errorStartLines = (lines: readonly string[]): number[] => {
   const state = initialErrorCountState();
   const starts: number[] = [];

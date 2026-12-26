@@ -238,9 +238,3 @@ export const routeOrthogonal = (from: TileBox, to: TileBox): string => {
   const midY = Math.round((startY + endY) / 2);
   return `M ${startX} ${startY} V ${midY} H ${endX} V ${endY}`;
 };
-
-export const countTiles = (layout: BoardLayout) =>
-  layout.bands.reduce(
-    (total, band) => total + band.columns.reduce((bandTotal, column) => bandTotal + column.cells.length, 0),
-    0,
-  );

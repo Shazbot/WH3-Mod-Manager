@@ -3,9 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   isLoadOrderRulesPackedFilePath,
   LOAD_ORDER_RULES_PACKED_FILE_PATH,
-  loadOrderRulesToRows,
-  loadOrderRuleRowsToRules,
-  parseLoadOrderRulesFile,
   parseLoadOrderRulesRows,
   serializeLoadOrderRuleRows,
   type LoadOrderRuleRow,
@@ -62,26 +59,6 @@ describe("parseLoadOrderRulesRows", () => {
   });
 });
 
-describe("loadOrderRuleRowsToRules", () => {
-  it("reads the rows as being about the pack that holds them", () => {
-    const rows: LoadOrderRuleRow[] = [
-      { relation: "BEFORE", packName: "later.pack" },
-      { relation: "AFTER", packName: "earlier.pack" },
-    ];
-
-    // A pack's file only ever positions that pack, whichever way round the row reads.
-    expect(loadOrderRuleRowsToRules(rows, "mine.pack")).toEqual([
-      { before: "mine.pack", after: "later.pack", sourcePackName: "mine.pack", subjectPackName: "mine.pack" },
-      { before: "earlier.pack", after: "mine.pack", sourcePackName: "mine.pack", subjectPackName: "mine.pack" },
-    ]);
-  });
-
-  it("drops a row naming the pack's own name, which could only be a mistake", () => {
-    const rows: LoadOrderRuleRow[] = [{ relation: "BEFORE", packName: "MINE.pack" }];
-    expect(loadOrderRuleRowsToRules(rows, "mine.pack")).toEqual([]);
-  });
-});
-
 describe("round trip", () => {
   it("survives serialize then parse", () => {
     const rows: LoadOrderRuleRow[] = [
@@ -92,31 +69,7 @@ describe("round trip", () => {
     expect(parseLoadOrderRulesRows(serializeLoadOrderRuleRows(rows)).rows).toEqual(rows);
   });
 
-  it("writes a file a fresh parse reads as the same rules", () => {
-    const rows: LoadOrderRuleRow[] = [{ relation: "AFTER", packName: "other.pack" }];
-    const text = serializeLoadOrderRuleRows(rows);
-
-    expect(parseLoadOrderRulesFile(text, "mine.pack").rules).toEqual([
-      { before: "other.pack", after: "mine.pack", sourcePackName: "mine.pack", subjectPackName: "mine.pack" },
-    ]);
-  });
-
   it("writes an empty file that parses back to nothing", () => {
     expect(parseLoadOrderRulesRows(serializeLoadOrderRuleRows([])).rows).toEqual([]);
-  });
-
-  it("turns rules back into the rows the pack would store", () => {
-    const rules = loadOrderRuleRowsToRules(
-      [
-        { relation: "BEFORE", packName: "one.pack" },
-        { relation: "AFTER", packName: "two.pack" },
-      ],
-      "mine.pack",
-    );
-
-    expect(loadOrderRulesToRows(rules, "mine.pack")).toEqual([
-      { relation: "BEFORE", packName: "one.pack" },
-      { relation: "AFTER", packName: "two.pack" },
-    ]);
   });
 });

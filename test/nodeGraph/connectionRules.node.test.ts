@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { applyConnection, isConnectionAllowed, rehydrateGraph } from "../../src/nodeGraph/connectionRules";
+import { applyConnection, rehydrateGraph } from "../../src/nodeGraph/connectionRules";
 import { applyNodeDataPatch } from "../../src/nodeGraph/editorState";
 import { nativePatchColumnsToSchema } from "../../src/nodeGraph/nativePatchSchema";
 import { serializeNodeGraphState } from "../../src/nodeGraph/graphSerialization";
@@ -20,7 +20,6 @@ describe("ONNX pack input", () => {
       edges: [],
     } as any;
     const connection = { source: "source", target: "onnx", sourceHandle: null, targetHandle: null };
-    expect(isConnectionAllowed(state, connection)).toBe(true);
     expect(applyConnection(state, connection, {}).accepted).toBe(true);
   });
 

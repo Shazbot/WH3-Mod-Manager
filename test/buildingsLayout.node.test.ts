@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { computeBoardLayout, countTiles, routeOrthogonal } from "../src/components/buildings/buildingsLayout";
+import { computeBoardLayout, routeOrthogonal } from "../src/components/buildings/buildingsLayout";
 import type { BuildingsRegionView, BuildingsSetBand, BuildingsTile } from "../src/buildingsData/types";
 
 /** `tierRow` is what the layout places by; it defaults to the level so these cases read as before. */
@@ -269,6 +269,6 @@ describe("computeBoardLayout", () => {
   it("handles an empty board without dividing by zero", () => {
     const layout = computeBoardLayout(view([]));
     expect(layout.rowCount).toBe(1);
-    expect(countTiles(layout)).toBe(0);
+    expect(layout.bands.flatMap((band) => band.columns)).toEqual([]);
   });
 });

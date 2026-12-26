@@ -13,9 +13,7 @@ import {
   ancillaryColourTextLocKey,
   ancillaryExplanationLocKey,
   ancillaryNameLocKey,
-  dedupeRowsByKey,
 } from "./data";
-import type { AncillariesTableRows } from "./types";
 
 /** Loc entries ride the same store as db rows; this is their pseudo-table. */
 export const LOC_TABLE = "__loc__";
@@ -66,7 +64,7 @@ export type AncillariesEditAction =
       rows: Array<Omit<AncillariesNewRow, "id" | "groupId">>;
       groupId?: string;
       /**
-       * The cursors the action advanced. `takeNumericId` mutates a copy, so without storing it back
+       * The cursors the action advanced: without storing them back
        * the next action starts from the same id and the two rows collide.
        */
       numericIdCursors?: Record<string, number>;
@@ -74,13 +72,6 @@ export type AncillariesEditAction =
   | { type: "setCell"; id: string; column: string; value: string }
   | { type: "removeRow"; id: string }
   | { type: "removeGroup"; groupId: string };
-
-/** Allocates the next id for a numeric-id table, mutating the cursor map it is given. */
-export const takeNumericId = (cursors: Record<string, number>, table: string): string => {
-  const next = cursors[table] ?? 0;
-  cursors[table] = next + 1;
-  return `${next}`;
-};
 
 export const ancillariesEditReducer = (
   state: AncillariesEditState,
@@ -207,25 +198,4 @@ export const ancillaryRenameActions = (
     if (row.values[column] === oldKey) actions.push({ type: "setCell", id, column, value: newKey });
   }
   return actions;
-};
-
-/** Flags a row whose key collides with one already in the base data, which would silently override. */
-export const findKeyCollisions = (
-  baseTables: AncillariesTableRows,
-  state: AncillariesEditState,
-): Array<{ id: string; table: string; key: string }> => {
-  const collisions: Array<{ id: string; table: string; key: string }> = [];
-  for (const [table, rows] of Object.entries(newRowsByTable(state))) {
-    if (table === LOC_TABLE) continue;
-    const keyColumns = ANCILLARY_TABLE_KEY_COLUMNS[table];
-    if (!keyColumns) continue;
-    const existing = new Set(
-      dedupeRowsByKey(table, baseTables[table]).map((row) => keyColumns.map((column) => row[column] ?? "").join("|")),
-    );
-    for (const row of rows) {
-      const key = keyColumns.map((column) => row.values[column] ?? "").join("|");
-      if (existing.has(key)) collisions.push({ id: row.id, table, key });
-    }
-  }
-  return collisions;
 };

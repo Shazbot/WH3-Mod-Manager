@@ -4,7 +4,6 @@ import * as THREE from "three";
 import {
   createUnitPainterSession,
   getUnitPainterBrushSpacing,
-  mirrorPointAcrossObjectLocalX,
   mirrorRayAcrossObjectLocalX,
   sampleUnitPainterStrokeSegment,
   type UnitPainterBrushSettings,
@@ -1601,23 +1600,6 @@ describe("unit painter", () => {
       painter.geometry.dispose();
       painter.material.dispose();
     }
-  });
-
-  it("mirrors points through the model-local X plane even when the model is transformed", () => {
-    const root = new THREE.Object3D();
-    root.position.set(3, -2, 5);
-    root.rotation.set(0.2, 0.7, -0.1);
-    root.scale.setScalar(1.5);
-    root.updateMatrixWorld(true);
-
-    const sourceLocal = new THREE.Vector3(2, 1, -3);
-    const sourceWorld = root.localToWorld(sourceLocal.clone());
-    const mirroredWorld = mirrorPointAcrossObjectLocalX(sourceWorld, root);
-    const mirroredLocal = root.worldToLocal(mirroredWorld.clone());
-
-    expect(mirroredLocal.x).toBeCloseTo(-2, 6);
-    expect(mirroredLocal.y).toBeCloseTo(1, 6);
-    expect(mirroredLocal.z).toBeCloseTo(-3, 6);
   });
 
   it("mirrors complete paint rays through the model-local X plane", () => {
