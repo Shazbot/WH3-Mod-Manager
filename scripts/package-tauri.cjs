@@ -315,6 +315,8 @@ async function main() {
     console.log(`[package:tauri] WebView2 bootstrapper ${checkSignature(staged)}, SHA-256 ${sha256(staged)}`);
     copy(path.join(root, "LICENSE"), path.join(stage, "LICENSE"));
     const rendererInputs = JSON.parse(fs.readFileSync(path.join(root, "dist-tauri", "renderer-inputs.json"), "utf8"));
+    // `cargo metadata --offline` wants every locked crate of every platform, which a Windows build does not download.
+    run("cargo", ["fetch", "--locked"], "cargo fetch", { cwd: path.join(root, "native") });
     const notices = thirdPartyNotices(rendererInputs);
     fs.mkdirSync(path.join(stage, "licenses"), { recursive: true });
     fs.writeFileSync(path.join(stage, "licenses", "THIRD-PARTY-NOTICES.txt"), notices.text);

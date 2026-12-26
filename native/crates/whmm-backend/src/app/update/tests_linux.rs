@@ -352,7 +352,12 @@ fn links_and_special_files_in_the_archive_are_refused() {
 
 #[test]
 fn prepare_and_apply_update_an_installation() {
-    let setup = setup();
+    let mut setup = setup();
+    // Without an app to wait for, the helper can finish and remove its ready marker before `apply` sees it.
+    let outside = temp("app");
+    put(&outside, "app", stand_in("old"), 0o755);
+    let app = sleeper(&outside.join("app"));
+    setup.context.pid = app.0.id();
     setup.prepare().unwrap();
     let temp_dir = setup.context.temp_dir();
     assert_eq!(
@@ -361,6 +366,7 @@ fn prepare_and_apply_update_an_installation() {
     );
     assert!(temp_dir.join(super::super::linux::PLAN_NAME).is_file());
     apply_when_free(&setup).unwrap();
+    drop(app);
     wait_for("restart", || setup.read("started.txt").starts_with("new"));
     assert_eq!(setup.read("resources/data.txt"), "new");
     assert_eq!(setup.mode("wh3mm"), 0o755);

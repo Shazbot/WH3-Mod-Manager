@@ -82,7 +82,7 @@ jobs:
 
       - name: cargo test
         working-directory: native
-        run: cargo test --workspace
+        run: cargo test --workspace --no-fail-fast
 
       - name: cargo test Steam worker fake protocol
         working-directory: native
