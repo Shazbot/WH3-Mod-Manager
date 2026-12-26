@@ -7,8 +7,10 @@ use std::path::PathBuf;
 /// Where the user can get the runtime by hand.
 pub const DOWNLOAD_ADDRESS: &str = "https://developer.microsoft.com/microsoft-edge/webview2/";
 /// Set for the one restart after an installation; that process asks nothing.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub const RETRIED_ENV: &str = "WHMM_WEBVIEW2_RETRIED";
 /// The bootstrapper, relative to the folder of the executable (`scripts/package-tauri.cjs` puts it there).
+#[cfg_attr(not(windows), allow(dead_code))]
 pub const BOOTSTRAPPER: &str = "resources/MicrosoftEdgeWebview2Setup.exe";
 
 /// What `run` does next.
@@ -109,6 +111,7 @@ pub fn window_failed(system: &dyn System, error: &str, retried: bool) -> Outcome
 }
 
 /// Whether building a window failed in the webview, not in the window itself.
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn is_webview_error(error: &tauri::Error) -> bool {
     let text = format!("{error:?}");
     text.contains("CreateWebview") || text.contains("WebviewRuntimeNotInstalled")

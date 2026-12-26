@@ -1,5 +1,6 @@
 use super::*;
 use std::sync::atomic::AtomicU64;
+#[cfg(windows)]
 use std::time::{Duration, SystemTime};
 
 struct Temp(PathBuf);

@@ -194,11 +194,13 @@ fn an_epic_game_lists_its_mods_folder_two_levels_deep() {
         write(&mods.join(pack), b"x");
     }
     let listed = names(&source(&folders));
+    // Packs of the data folder carry the Wine drive on Linux, for the launch.
+    let data_directory = format!("{}{}", if cfg!(target_os = "linux") { "Z:" } else { "" }, data.to_string_lossy());
     let directory = |relative: &[&str]| node_join(&[&[game.to_string_lossy().as_ref()], relative].concat());
     assert_eq!(
         listed,
         [
-            ("in_data.pack".to_owned(), "data".to_owned(), data.to_string_lossy().into_owned()),
+            ("in_data.pack".to_owned(), "data".to_owned(), data_directory),
             ("one.pack".to_owned(), MODS_SOURCE_ID.to_owned(), directory(&["mods", "a"])),
             ("top.pack".to_owned(), MODS_SOURCE_ID.to_owned(), directory(&["mods"])),
             ("two.pack".to_owned(), MODS_SOURCE_ID.to_owned(), directory(&["mods", "a", "b"])),

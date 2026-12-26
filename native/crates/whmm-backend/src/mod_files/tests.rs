@@ -531,7 +531,7 @@ mod windows_links {
     extern "system" {
         fn CreateFileW(name: *const u16, access: u32, share: u32, security: *mut u8, disposition: u32, flags: u32, template: isize) -> isize;
         fn DeviceIoControl(handle: isize, code: u32, input: *const u8, input_len: u32, output: *mut u8, output_len: u32, returned: *mut u32, overlapped: *mut u8) -> i32;
-        fn CloseHandle(handle: isize) -> i32;
+        fn CloseHandle(handle: *mut std::ffi::c_void) -> i32;
     }
 
     /// Marks an existing, empty file or folder with tag 0x80001234. `Err` when the OS refuses.
@@ -556,7 +556,7 @@ mod windows_links {
             let mut returned = 0u32;
             let ok = DeviceIoControl(handle, FSCTL_SET_REPARSE_POINT, buffer.as_ptr(), buffer.len() as u32, std::ptr::null_mut(), 0, &mut returned, std::ptr::null_mut());
             let error = io::Error::last_os_error();
-            CloseHandle(handle);
+            CloseHandle(handle as *mut std::ffi::c_void);
             if ok == 0 {
                 return Err(format!("FSCTL_SET_REPARSE_POINT failed: {error}"));
             }

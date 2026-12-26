@@ -36,6 +36,7 @@ use crate::registry::Command;
 #[cfg(any(test, feature = "test-harness"))]
 #[cfg(windows)]
 const SIDECAR_FILE_NAME: &str = "whmm-steam.exe";
+#[cfg(any(test, feature = "test-harness"))]
 #[cfg(not(windows))]
 const SIDECAR_FILE_NAME: &str = "whmm-steam";
 

@@ -149,7 +149,7 @@ impl StagingHost {
             .clone()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn active_for_test(&self) -> Option<Arc<StagingRun>> {
         self.active()
     }

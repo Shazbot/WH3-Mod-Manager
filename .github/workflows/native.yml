@@ -36,6 +36,11 @@ on:
 permissions:
   contents: read
 
+# A compiler warning of our own crates fails the build here, but not on a developer's PC. Not through RUSTFLAGS: that
+# would replace the flags of native/.cargo/config.toml (the static C runtime of the Windows programs).
+env:
+  CARGO_BUILD_WARNINGS: deny
+
 jobs:
   native:
     name: native (${{ matrix.os }})
@@ -45,9 +50,9 @@ jobs:
       matrix:
         os: [windows-latest, ubuntu-22.04]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24.14"
           cache: yarn
@@ -81,15 +86,19 @@ jobs:
         run: yarn build:steam-worker
 
       - name: cargo test
+        id: cargo_test
         working-directory: native
         run: cargo test --workspace --no-fail-fast
 
+      # These two also run after a failed `cargo test`, but not when a step before it failed.
       - name: cargo test Steam worker fake protocol
+        if: ${{ !cancelled() && steps.cargo_test.outcome != 'skipped' }}
         working-directory: native
         run: cargo test -p whmm-steam --features test-fake
 
       # Suites that need no game data.
       - name: vitest (Tauri suites)
+        if: ${{ !cancelled() && steps.cargo_test.outcome != 'skipped' }}
         run: >
           node node_modules/vitest/vitest.mjs run --config vitest.config.mjs --configLoader bundle
           test/esfCampaignSaveNative.node.test.ts
@@ -107,9 +116,9 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24.14"
           cache: yarn
@@ -171,7 +180,7 @@ jobs:
           "$work/app/whmm-cli" --help > /dev/null
           "$work/app/whmm-cli" mcp --help > /dev/null
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wh3mm-linux-x64
           path: out/make/zip/linux/x64/wh3mm-linux-x64-*.zip
@@ -185,9 +194,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "24.14"
           cache: yarn
@@ -208,7 +217,7 @@ jobs:
       - name: Build and verify the package
         run: yarn package:tauri
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wh3mm-win32-x64
           path: out/make/zip/win32/x64/wh3mm-win32-x64-*.zip
