@@ -3748,6 +3748,12 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
   return (
     <div className="flex h-full min-h-0 flex-col bg-gray-950">
       <div className="relative min-h-0 flex-1 w-full overflow-hidden">
+        {/* On Linux the preview host runs under Proton. */}
+        {navigator.userAgent.includes("Linux") && (
+          <span className="pointer-events-none absolute bottom-2 left-2 z-10 rounded-full border border-amber-700 bg-gray-900/90 px-2 py-0.5 text-xs text-amber-300">
+            {localized.linuxPreviewExperimental || "Linux preview (experimental)"}
+          </span>
+        )}
         <div
           ref={mountRef}
           className={

@@ -1011,6 +1011,7 @@ async fn run_row(row: &Row) -> Result<(), String> {
                         let inputs = StartInputs {
                             executable,
                             parent_pid: 1,
+                            app_data: None,
                         };
                         let result = manager.start(ordinal, inputs).await;
                         results.lock().unwrap()[index] = serde_json::to_value(result).unwrap();

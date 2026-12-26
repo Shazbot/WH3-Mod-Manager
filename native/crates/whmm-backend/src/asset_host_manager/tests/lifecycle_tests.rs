@@ -19,6 +19,7 @@ fn inputs() -> StartInputs {
     StartInputs {
         executable: Ok(PathBuf::from("WH3AssetHost.exe")),
         parent_pid: 1,
+        app_data: None,
     }
 }
 
@@ -273,6 +274,7 @@ async fn an_unresolvable_executable_fails_inside_the_start_after_the_running_hos
             StartInputs {
                 executable: Err("not found".to_string()),
                 parent_pid: 1,
+                app_data: None,
             },
         )
         .await;
@@ -294,11 +296,11 @@ async fn an_unresolvable_executable_fails_inside_the_start_after_the_running_hos
     );
 }
 
-/// Linux (and every non-Windows platform): the real launcher answers with the S15 `UNSUPPORTED_PLATFORM` text, and the
-/// failed start resets like any failed start.
+/// Off Windows the real launcher needs the app data folder for its connect file; a failed start resets like any other.
+/// The connecting launcher itself is tested in `launcher_unix_tests.rs`.
 #[cfg(not(windows))]
 #[tokio::test]
-async fn the_real_launcher_reports_unsupported_platform_off_windows() {
+async fn the_real_launcher_needs_the_app_data_folder_off_windows() {
     use std::sync::{Arc, Mutex};
 
     let sink = Arc::new(super::fake::RigSink {
@@ -310,7 +312,7 @@ async fn the_real_launcher_reports_unsupported_platform_off_windows() {
     let started = manager.start(1, inputs()).await;
     assert_eq!(
         (started.success, started.error.as_deref()),
-        (false, Some("WH3AssetHost serve mode requires Windows."))
+        (false, Some("The app data folder is unknown."))
     );
     assert!(sink.names().contains(&"asset_host_reset".to_string()));
 }

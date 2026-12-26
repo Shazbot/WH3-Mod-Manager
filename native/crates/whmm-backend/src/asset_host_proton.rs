@@ -19,6 +19,8 @@ use crate::workshop_optimizer::host_lines::parse_host_version_line;
 
 const STEAM_APP_ID: &str = "1142710";
 const INDEX_PATH_KEY: &str = "vanillaFileIndexPath";
+/// The same index in the `serve` protocol's `initialize`.
+const SERVE_INDEX_KEY: &str = "vanillaPackFilesCachePath";
 
 /// Whether `executable` is a Windows program that this system can only run under Proton. A native program or script
 /// (a development build of the host, a test double) is started directly.
@@ -149,6 +151,11 @@ impl Grants {
             return;
         }
         *self.0.entry(folder).or_insert(false) |= writes;
+    }
+
+    /// The whole filesystem Flatpak can share, read only: for a run that does not know yet which packs it will open.
+    fn host_read_only(&mut self) {
+        self.0.entry("host".to_string()).or_insert(false);
     }
 
     fn parent(&mut self, file: &str, writes: bool) {
@@ -296,8 +303,83 @@ pub(crate) fn prepare(protontricks: &Protontricks, app_data: Option<&Path>, exec
     Ok(Prepared { program, args })
 }
 
+/// Turns the absolute paths of a `serve` request into the ones Wine sees. Only `initialize` carries any: the other
+/// commands name virtual pack paths and paths below the output root.
+pub(crate) fn serve_request_fields(command: &str, fields_json: &str) -> Result<String, String> {
+    if command != "initialize" {
+        return Ok(fields_json.to_string());
+    }
+    let failed = |error: String| format!("Could not prepare the WH3AssetHost request for Proton: {error}");
+    let mut request = Json::parse(fields_json).map_err(|error| failed(error.to_string()))?;
+    let index = request.get(SERVE_INDEX_KEY).and_then(Json::as_str).map(str::to_owned);
+    let derived = index.map(|path| derived_index(Path::new(&path))).transpose()?.flatten();
+    if let Json::Obj(object) = &mut request {
+        if let Some(derived) = derived {
+            object.insert(SERVE_INDEX_KEY, Json::Str(derived.to_string_lossy().into_owned()));
+        }
+        for key in ["packPaths", "outputRoot", SERVE_INDEX_KEY] {
+            if let Some(value) = object.get(key).map(|value| map_strings(value, to_wine)) {
+                object.insert(key, value);
+            }
+        }
+    }
+    Ok(request.to_json_string())
+}
+
+/// A `serve` response with Linux paths. Virtual pack paths and relative paths do not start with `Z:`.
+pub(crate) fn serve_response(payload: String) -> String {
+    match Json::parse(&payload) {
+        Ok(value) => {
+            let mapped = map_strings(&value, from_wine);
+            if mapped == value { payload } else { mapped.to_json_string() }
+        }
+        // The session core has already accepted it; leave anything unexpected for the manager to report.
+        Err(_) => payload,
+    }
+}
+
+/// How the host is started in `serve --connect` mode.
 #[cfg(unix)]
-pub(crate) use run::{active_runs, run, settle_time};
+pub(crate) struct ServeLaunch {
+    pub(crate) command: tokio::process::Command,
+    /// Through Protontricks: paths are translated and the run is stopped as a process group.
+    pub(crate) proton: bool,
+}
+
+/// A Windows host runs under Proton; anything else (a native build, a test double) is started directly. Blocking.
+#[cfg(unix)]
+pub(crate) fn serve_launch(
+    executable: &Path,
+    app_data: &Path,
+    connect_file: &Path,
+    find: impl FnOnce() -> Option<Protontricks>,
+) -> Result<ServeLaunch, String> {
+    let connect_file = connect_file.to_string_lossy();
+    if !needs_proton(executable) {
+        let args = ["serve".to_string(), "--connect".to_string(), connect_file.into_owned()];
+        let mut command = crate::asset_host_run::host_command(executable, &args, false);
+        command.stdout(std::process::Stdio::null());
+        return Ok(ServeLaunch { command, proton: false });
+    }
+    let protontricks = find().ok_or("Protontricks was not found.")?;
+    let executable = copy_host(app_data, executable)?.to_string_lossy().into_owned();
+    let mut grants = Grants::default();
+    // The output root is below the app data and is replaced before the first export, so grant its parent.
+    grants.folder(app_data, true);
+    grants.host_read_only();
+    let args = [
+        "serve".to_string(),
+        "--connect".to_string(),
+        to_wine(&connect_file).unwrap_or_else(|| connect_file.clone().into_owned()),
+    ];
+    let command = wine_command(&to_wine(&executable).unwrap_or(executable.clone()), &args);
+    let (program, args) = invocation(&protontricks, &grants.specs(), command);
+    let command = crate::asset_host_run::host_command(Path::new(&program), &args, false);
+    Ok(ServeLaunch { command, proton: true })
+}
+
+#[cfg(unix)]
+pub(crate) use run::{active_runs, run, settle_time, stop, Group};
 
 #[cfg(windows)]
 pub(crate) fn active_runs() -> usize {
@@ -350,13 +432,14 @@ mod run {
 
     /// The process group of one run. Dropped before the run ended (the future was dropped), it kills the group:
     /// `kill_on_drop` would stop only the launcher.
-    struct Group {
+    pub(crate) struct Group {
         id: libc::pid_t,
-        done: bool,
+        /// The launcher has exited by itself: what is left of the group is not killed.
+        pub(crate) done: bool,
     }
 
     impl Group {
-        fn new(id: libc::pid_t) -> Self {
+        pub(crate) fn new(id: libc::pid_t) -> Self {
             ACTIVE.fetch_add(1, Ordering::SeqCst);
             Self { id, done: false }
         }
@@ -510,7 +593,7 @@ mod run {
 
     /// Ends every process of the run: interrupted first, which lets Protontricks remove its temporary folder, then
     /// killed. Returns when the launcher is reaped.
-    async fn stop(group: &mut Group, child: &mut tokio::process::Child) {
+    pub(crate) async fn stop(group: &mut Group, child: &mut tokio::process::Child) {
         group.signal(libc::SIGINT);
         let deadline = tokio::time::Instant::now() + STOP_GRACE;
         while tokio::time::Instant::now() < deadline {

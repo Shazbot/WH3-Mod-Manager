@@ -36,6 +36,8 @@ pub(crate) struct StartInputs {
     /// The resolved executable, or the text of the resolve error.
     pub(crate) executable: Result<PathBuf, String>,
     pub(crate) parent_pid: u32,
+    /// The app data folder: where Linux keeps the host copy and its connect file.
+    pub(crate) app_data: Option<PathBuf>,
 }
 
 /// `assertHostLifecycleActive`.
@@ -171,6 +173,7 @@ impl Inner {
                     .launch(LaunchParams {
                         executable: executable.clone(),
                         parent_pid: inputs.parent_pid,
+                        app_data: inputs.app_data.clone(),
                         session_id: session_id.clone(),
                         on_decision,
                     })
@@ -436,6 +439,18 @@ impl AssetHostManager {
         state.starting = None;
         inner.dispose_running_locked(&mut state);
         AssetHostManagerResult::ok()
+    }
+
+    /// Ends the running or starting host but, unlike `stop`, stays active: the next preview starts a new one. Under
+    /// Proton the game cannot start while the host still runs in its prefix.
+    pub(crate) async fn suspend(&self) {
+        let ordinal = self.next_ordinal();
+        let inner = &self.inner;
+        let _ticket = inner.gate.enter(ordinal).await;
+        let mut state = inner.state();
+        state.generation += 1;
+        state.starting = None;
+        inner.dispose_running_locked(&mut state);
     }
 
     /// `stopHostForAppExit`: idempotent.

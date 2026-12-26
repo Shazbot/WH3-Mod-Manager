@@ -209,7 +209,7 @@ mod process {
     }
 }
 
-/// The host runs on Windows only.
+/// Elsewhere the host ends by itself when this process, and with it the connection, is gone.
 #[cfg(not(windows))]
 mod process {
     pub struct Handle;

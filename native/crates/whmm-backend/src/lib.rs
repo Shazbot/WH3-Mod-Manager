@@ -5,15 +5,17 @@ mod ancillaries;
 pub mod app;
 mod app_control;
 mod asset_editor_ipc;
-#[cfg_attr(all(not(windows), not(test)), expect(dead_code, reason = "the serve client is Windows only (named pipe); its codec and session core build everywhere"))]
+#[cfg_attr(all(not(windows), not(test)), expect(dead_code, reason = "the named-pipe parts are used on Windows only"))]
 mod asset_host_frame;
-#[cfg_attr(not(windows), expect(dead_code, reason = "the serve client is Windows only (named pipe); its codec and session core build everywhere"))]
+#[cfg(unix)]
+mod asset_host_loopback;
+#[cfg_attr(not(windows), expect(dead_code, reason = "the named-pipe parts are used on Windows only"))]
 mod asset_host_manager;
 mod asset_host_proton;
 mod asset_host_run;
-#[cfg_attr(not(windows), expect(dead_code, reason = "the serve client is Windows only (named pipe); its codec and session core build everywhere"))]
+#[cfg_attr(not(windows), expect(dead_code, reason = "the named-pipe parts are used on Windows only"))]
 mod asset_host_serve;
-#[cfg_attr(not(windows), expect(dead_code, reason = "the serve client is Windows only (named pipe); its codec and session core build everywhere"))]
+#[cfg_attr(not(windows), expect(dead_code, reason = "the named-pipe parts are used on Windows only"))]
 mod asset_host_serve_run;
 mod backend;
 pub mod bindings;

@@ -2331,6 +2331,7 @@
   "automaticWorkshopStagingOptimizeFailed": "无法优化 {{mod}}；它是未经优化复制的。 {{error}}",
   "windowsOnlyFeature": "此功能仅在 Windows 上可用。",
   "protontricksRequired": "在 Linux 上使用此功能需要 Protontricks。",
+  "linuxPreviewExperimental": "Linux 预览（实验性）",
   "automaticWorkshopStagingOptimizeUnavailable": "mod优化器不可用； mods 是在没有优化的情况下复制的。",
   "modListWidth": "模组列表宽度",
   "modListWidthDefault": "默认（1600 像素）",

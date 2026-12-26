@@ -1,7 +1,8 @@
-//! WH3AssetHost serve process, named-pipe transport and session core used internally by the asset-host manager.
+//! WH3AssetHost serve process, transport and session core used internally by the asset-host manager.
 //!
 //! Everything except the pipe itself (`open_pipe`, `cfg(windows)`) is generic over the connector, so the process and
-//! session logic is tested on every platform.
+//! session logic is tested on every platform. The connector is the named pipe on Windows and the loopback listener of
+//! `asset_host_loopback` elsewhere, where the host may also run under Proton (`own_group`).
 use std::collections::HashMap;
 use std::future::Future;
 use std::io;
@@ -27,9 +28,9 @@ const STDERR_DRAIN_BOUND: Duration = Duration::from_millis(500);
 /// After the host exits unexpectedly the start command waits this long for a cancel before reporting `ProcessExited`:
 /// the TypeScript `dispose` kills the pid synchronously and only then cancels, so a cancel may trail the exit.
 const CANCEL_GRACE: Duration = Duration::from_millis(50);
-/// How long the session reader waits after a pipe EOF or error before failing itself, so a child exit (observed by the
+/// The `end_grace` of a session that nothing delays the process exit of. How long the session reader waits after a pipe EOF or error before failing itself, so a child exit (observed by the
 /// watcher, with the stderr tail) wins over the pipe breaking at the same moment. Covers the drain bound plus slack.
-const PIPE_FAILURE_GRACE: Duration = Duration::from_millis(800);
+pub(crate) const PIPE_FAILURE_GRACE: Duration = Duration::from_millis(800);
 fn client_error(code: &str, message: impl Into<String>) -> CommandError {
     CommandError::new(code, message)
 }
@@ -90,10 +91,15 @@ pub(crate) struct ServeParams {
     pub(crate) command: ProcessCommand,
     pub(crate) executable: PathBuf,
     pub(crate) session_id: String,
-    /// `\\.\pipe\<name>`, as shown in `ConnectionFailed`.
-    pub(crate) pipe_path: String,
+    /// Where the connection is awaited, as shown in `ConnectionFailed`.
+    pub(crate) endpoint: String,
     pub(crate) connect_timeout: Duration,
     pub(crate) retry_delay: Duration,
+    /// How long a broken connection waits for the process exit to explain it.
+    pub(crate) end_grace: Duration,
+    /// The host runs in a process group of its own (Protontricks and Wine start many processes): it is stopped as a
+    /// group, its stdout is kept for failure messages and the run counts towards the ones a game launch waits for.
+    pub(crate) own_group: bool,
 }
 
 pub(crate) fn pipe_path(pipe_name: &str) -> String {
@@ -136,9 +142,56 @@ pub(crate) fn process_exited(
     )
 }
 
-async fn kill_and_reap(child: &mut tokio::process::Child) {
-    let _ = child.start_kill();
-    let _ = child.wait().await;
+/// The host process, or the launcher of its group.
+struct HostProcess {
+    child: tokio::process::Child,
+    #[cfg(unix)]
+    group: Option<crate::asset_host_proton::Group>,
+}
+
+impl HostProcess {
+    async fn wait(&mut self) -> io::Result<std::process::ExitStatus> {
+        let status = self.child.wait().await;
+        #[cfg(unix)]
+        if let Some(group) = &mut self.group {
+            group.done = true;
+        }
+        status
+    }
+
+    async fn kill_and_reap(&mut self) {
+        #[cfg(unix)]
+        if let Some(group) = &mut self.group {
+            crate::asset_host_proton::stop(group, &mut self.child).await;
+            return;
+        }
+        let _ = self.child.start_kill();
+        let _ = self.child.wait().await;
+    }
+}
+
+/// The last lines of stdout, which only a group run keeps (Protontricks prints its own errors there).
+const MAX_STDOUT_LINES: usize = 5;
+
+async fn read_last_lines(stdout: tokio::process::ChildStdout, lines: &Mutex<Vec<String>>) {
+    use tokio::io::{AsyncBufReadExt, BufReader};
+    let mut reader = BufReader::new(stdout);
+    let mut buffer = Vec::new();
+    loop {
+        buffer.clear();
+        match reader.read_until(b'\n', &mut buffer).await {
+            Ok(0) | Err(_) => return,
+            Ok(_) => {}
+        }
+        let line = String::from_utf8_lossy(&buffer).trim().to_string();
+        if !line.is_empty() {
+            let mut lines = lines.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+            if lines.len() == MAX_STDOUT_LINES {
+                lines.remove(0);
+            }
+            lines.push(line);
+        }
+    }
 }
 
 enum ConnectPhase<P> {
@@ -172,10 +225,17 @@ where
         mut command,
         executable,
         session_id,
-        pipe_path,
+        endpoint,
         connect_timeout,
         retry_delay,
+        end_grace,
+        own_group,
     } = params;
+    #[cfg(unix)]
+    if own_group {
+        command.process_group(0);
+        command.stdout(Stdio::piped());
+    }
     let mut child = command.spawn().map_err(|error| {
         let spawn = spawn_error(&executable, &error);
         log::debug!("WH3AssetHost serve spawn failed: {}", spawn.message);
@@ -184,6 +244,11 @@ where
     let pid = child
         .id()
         .ok_or_else(|| client_error("ProcessError", "WH3AssetHost failed to start or run."))?;
+    let stdout_lines = Arc::new(Mutex::new(Vec::<String>::new()));
+    let stdout_task = child.stdout.take().map(|stdout| {
+        let lines = stdout_lines.clone();
+        tokio::spawn(async move { read_last_lines(stdout, &lines).await })
+    });
     let stderr_sink = Arc::new(Mutex::new(Vec::<u8>::new()));
     let mut stderr_task = child.stderr.take().map(|stderr| {
         let sink = stderr_sink.clone();
@@ -192,6 +257,7 @@ where
     // The stderr after the host exits: read to EOF within `STDERR_DRAIN_BOUND`, then the tail text.
     let finish_stderr = |task: &mut Option<tokio::task::JoinHandle<()>>| {
         let sink = stderr_sink.clone();
+        let stdout_lines = stdout_lines.clone();
         let task = task.take();
         async move {
             if let Some(mut task) = task {
@@ -202,8 +268,20 @@ where
                 .lock()
                 .unwrap_or_else(|poisoned| poisoned.into_inner())
                 .clone();
-            tail_text(&bytes, MAX_STDERR_TAIL_CHARS)
+            let tail = tail_text(&bytes, MAX_STDERR_TAIL_CHARS);
+            if !own_group {
+                return tail;
+            }
+            let stdout = stdout_lines.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).clone();
+            crate::asset_host_proton::failure_tail(&tail, &stdout)
         }
+    };
+    let mut process = HostProcess {
+        #[cfg(unix)]
+        group: own_group.then(|| {
+            crate::asset_host_proton::Group::new(libc::pid_t::try_from(pid).unwrap_or(0))
+        }),
+        child,
     };
 
     // Phase 1: connect, until the deadline, retrying every error (as Node does).
@@ -227,12 +305,12 @@ where
     let phase = tokio::select! {
         biased;
         _ = &mut cancel => ConnectPhase::Cancelled,
-        status = child.wait() => ConnectPhase::Exited(status),
+        status = process.wait() => ConnectPhase::Exited(status),
         connected = connect_loop => ConnectPhase::Done(connected),
     };
     let (reader, writer) = match phase {
         ConnectPhase::Cancelled => {
-            kill_and_reap(&mut child).await;
+            process.kill_and_reap().await;
             return Err(CommandError::cancelled());
         }
         ConnectPhase::Exited(status) => {
@@ -252,17 +330,21 @@ where
             });
         }
         ConnectPhase::Done(Err(last_error)) => {
-            kill_and_reap(&mut child).await;
-            if let Some(task) = stderr_task.take() {
+            process.kill_and_reap().await;
+            // Under Proton the output is the only clue why nothing connected.
+            let mut message = format!(
+                "Unable to connect to WH3AssetHost {endpoint}.{}",
+                last_error.map_or_else(String::new, |error| format!(" {error}"))
+            );
+            if own_group {
+                let tail = finish_stderr(&mut stderr_task).await;
+                if !tail.trim().is_empty() {
+                    message = format!("{message}\n{}", tail.trim());
+                }
+            } else if let Some(task) = stderr_task.take() {
                 task.abort();
             }
-            return Err(client_error(
-                "ConnectionFailed",
-                format!(
-                    "Unable to connect to WH3AssetHost pipe '{pipe_path}'.{}",
-                    last_error.map_or_else(String::new, |error| format!(" {error}"))
-                ),
-            ));
+            return Err(client_error("ConnectionFailed", message));
         }
         ConnectPhase::Done(Ok(pair)) => pair,
     };
@@ -274,7 +356,7 @@ where
         writer,
         SessionOptions {
             on_decision: Arc::new(move |json| decision_emit(ServeEvent::Decision(json))),
-            end_grace: PIPE_FAILURE_GRACE,
+            end_grace,
         },
     );
     registry.insert(&session_id, session.clone());
@@ -287,13 +369,13 @@ where
     let running = tokio::select! {
         biased;
         _ = &mut cancel => Running::Cancelled,
-        status = child.wait() => Running::Exited(status),
+        status = process.wait() => Running::Exited(status),
         _ = session.closed() => Running::Closed,
     };
     let result = match running {
         Running::Cancelled => {
             session.dispose();
-            kill_and_reap(&mut child).await;
+            process.kill_and_reap().await;
             Err(CommandError::cancelled())
         }
         Running::Exited(status) => {
@@ -334,7 +416,7 @@ where
         }
         Running::Closed => match session.closed().await {
             Some(error) => {
-                kill_and_reap(&mut child).await;
+                process.kill_and_reap().await;
                 Err(error)
             }
             None => {
@@ -342,10 +424,10 @@ where
                 tokio::select! {
                     biased;
                     _ = &mut cancel => {
-                        kill_and_reap(&mut child).await;
+                        process.kill_and_reap().await;
                         Err(CommandError::cancelled())
                     }
-                    status = child.wait() => match status {
+                    status = process.wait() => match status {
                         Ok(status) => {
                             let exit = exit_of(status);
                             Ok(ServeExit { exit_code: exit.code, signal: exit.signal })
@@ -358,6 +440,9 @@ where
     };
     session.dispose();
     if let Some(task) = stderr_task.take() {
+        task.abort();
+    }
+    if let Some(task) = stdout_task {
         task.abort();
     }
     result

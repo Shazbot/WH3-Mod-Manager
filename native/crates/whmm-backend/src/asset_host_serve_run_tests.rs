@@ -109,9 +109,11 @@ fn params(command: ProcessCommand, exe: PathBuf, connect_timeout_ms: u64) -> Ser
         command,
         executable: exe,
         session_id: "s1".to_string(),
-        pipe_path: pipe_path("whmm-s15-test"),
+        endpoint: format!("pipe '{}'", pipe_path("whmm-s15-test")),
         connect_timeout: Duration::from_millis(connect_timeout_ms),
         retry_delay: Duration::from_millis(10),
+        end_grace: PIPE_FAILURE_GRACE,
+        own_group: false,
     }
 }
 
@@ -685,7 +687,7 @@ mod pipe {
         let events = Arc::new(Mutex::new(Vec::<String>::new()));
         let path = pipe_path(name);
         let mut p = params(command, exe, timeout_ms);
-        p.pipe_path = path.clone();
+        p.endpoint = format!("pipe '{path}'");
         let (r2, c2, e2) = (registry.clone(), cancel.clone(), events.clone());
         let task = tokio::spawn(async move {
             let emit: Arc<dyn Fn(ServeEvent) + Send + Sync> = Arc::new(move |event| {

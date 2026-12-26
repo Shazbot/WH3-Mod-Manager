@@ -373,6 +373,7 @@
   "automaticWorkshopStagingOptimizeFailed": "Could not optimize {{mod}}; it was copied unoptimized. {{error}}",
   "windowsOnlyFeature": "This feature is available only on Windows.",
   "protontricksRequired": "Protontricks is required to run this feature on Linux.",
+  "linuxPreviewExperimental": "Linux preview (experimental)",
   "automaticWorkshopStagingOptimizeUnavailable": "The mod optimizer is unavailable; mods are copied without optimization.",
   "cleanUpWorkshopModsAfterGameExit": "Clean up after game exit",
   "cleanUpWorkshopModsHelp": "Applies to both copy and symbolic-link modes and removes staged mods after the game closes.",

@@ -2329,6 +2329,7 @@
   "automaticWorkshopStagingOptimizeFailed": "Impossible d'optimiser {{mod}} ; il a été copié sans optimisation. {{error}}",
   "windowsOnlyFeature": "Cette fonctionnalité n'est disponible que sous Windows.",
   "protontricksRequired": "Protontricks est nécessaire pour utiliser cette fonctionnalité sous Linux.",
+  "linuxPreviewExperimental": "Aperçu sous Linux (expérimental)",
   "automaticWorkshopStagingOptimizeUnavailable": "L'optimiseur de mod n'est pas disponible ; les mods sont copiés sans optimisation.",
   "modListWidth": "Largeur de la liste de modules",
   "modListWidthDefault": "Par défaut (1600px)",

@@ -377,7 +377,7 @@ impl AppApi<'_> {
     }
 
     pub async fn asset_host_start(&self, ordinal: u32) -> Result<AssetHostManagerResult, CommandError> {
-        let executable = self
+        let mut executable = self
             .state()
             .facts()
             .ok_or_else(|| "The app state is not initialised".to_string())
@@ -387,14 +387,19 @@ impl AppApi<'_> {
                 let repository = super::launch_resources::development_root(facts.is_packaged).unwrap_or_default();
                 resolve_executable(&facts, configured, &repository)
                     .map_err(|error| if cfg!(windows) { error } else { self.windows_only_text() })
-                    // Previews and the painter do not run under Proton, though the Linux package has the host.
-                    .and_then(|path| {
-                        if crate::asset_host_proton::needs_proton(&path) { Err(self.windows_only_text()) } else { Ok(path) }
-                    })
             });
+        // Elsewhere the bundled Windows host runs under Proton. Looking for Protontricks can start Flatpak.
+        if let Some(path) = executable.as_ref().ok().filter(|path| crate::asset_host_proton::needs_proton(path)) {
+            let found = tokio::task::spawn_blocking(crate::asset_host_proton::find).await.ok().flatten();
+            if found.is_none() {
+                log::warn!("Protontricks was not found, so '{}' cannot be run.", path.display());
+                executable = Err(self.protontricks_required_text());
+            }
+        }
+        let app_data = self.state().facts().map(|facts| PathBuf::from(facts.user_data_dir)).filter(|path| !path.as_os_str().is_empty());
         Ok(self
             .manager()
-            .start(ordinal, StartInputs { executable, parent_pid: std::process::id() })
+            .start(ordinal, StartInputs { executable, parent_pid: std::process::id(), app_data })
             .await)
     }
 

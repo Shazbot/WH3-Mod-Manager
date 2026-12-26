@@ -4,12 +4,12 @@
 
 This document describes the contract between WHMM and the host. It covers both sides, so you can change either one without reverse-engineering the other.
 
-| Side                       | Where                                                                                                                                                                                                                              |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| WHMM client, pipe mode | `native/crates/whmm-backend/src/app/asset_host.rs` (orchestration), `asset_host_manager/` (lifecycle and operations), `asset_host_serve*.rs` and `asset_host_frame.rs` (transport). Adapters: `src/platform/tauriAssetHost.ts` and `whmm-tauri/src/asset_host.rs` |
-| WHMM client, one-shot mode | `native/crates/whmm-backend/src/workshop_optimizer/` (optimizer and visual check), `asset_host_run.rs` (process supervision) |
-| Host                       | `K:\projects\assedFork`, folder `Tools/WH3AssetHost/`: `Program.cs`, `AssetHostPipeServer.cs`, `AssetHostProtocol.cs`, `NamedPipeFrameProtocol.cs`, `HostMissingSkeletonDecision.cs`, `PaintedVariantExporter.cs`, `Optimize/*.cs` |
-| Bundled build              | `tools/WH3AssetHost/WH3AssetHost.exe` plus `host-build.txt` (commit, version, size, sha256)                                                                                                                                        |
+| Side                       | Where                                                                                                                                                                                                                                                             |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| WHMM client, pipe mode     | `native/crates/whmm-backend/src/app/asset_host.rs` (orchestration), `asset_host_manager/` (lifecycle and operations), `asset_host_serve*.rs` and `asset_host_frame.rs` (transport). Adapters: `src/platform/tauriAssetHost.ts` and `whmm-tauri/src/asset_host.rs` |
+| WHMM client, one-shot mode | `native/crates/whmm-backend/src/workshop_optimizer/` (optimizer and visual check), `asset_host_run.rs` (process supervision)                                                                                                                                      |
+| Host                       | `K:\projects\assedFork`, folder `Tools/WH3AssetHost/`: `Program.cs`, `AssetHostPipeServer.cs`, `AssetHostProtocol.cs`, `NamedPipeFrameProtocol.cs`, `HostMissingSkeletonDecision.cs`, `PaintedVariantExporter.cs`, `Optimize/*.cs`                                |
+| Bundled build              | `tools/WH3AssetHost/WH3AssetHost.exe` plus `host-build.txt` (commit, version, size, sha256)                                                                                                                                                                       |
 
 The host source is on the fork's `feature/wh3-asset-host` branch. To find the exact source of the bundled exe, read the commit in `host-build.txt`: `git -C <assedFork> show <commit>:Tools/WH3AssetHost/<file>`.
 
@@ -18,6 +18,7 @@ The host source is on the fork's `feature/wh3-asset-host` branch. To find the ex
 | Command line                                                       | Used for                                                | Transport                                     |
 | ------------------------------------------------------------------ | ------------------------------------------------------- | --------------------------------------------- |
 | `WH3AssetHost serve --pipe <name> [--parent-pid <pid>]`            | Model previews, animation catalogs, unit painter        | Named pipe, length-prefixed JSON frames       |
+| `WH3AssetHost serve --connect <file> [--parent-pid <pid>]`         | The same on Linux                                       | Loopback TCP, the same frames                 |
 | `WH3AssetHost optimize --request <file.json> [--parent-pid <pid>]` | Workshop mod optimization and consumer probes           | Request file in; JSON lines on stdout         |
 | `WH3AssetHost check --request <file.json> [--parent-pid <pid>]`    | Visual asset check of one pack                          | Request file in; JSON lines on stdout         |
 | `WH3AssetHost optimize --check-dds`                                | Proves the native DirectXTex shim loads                 | One stdout `result` line with status `dds-ok` |
@@ -41,9 +42,9 @@ To update the bundled host, run `scripts/update-wh3-asset-host.ps1 [-AssetEditor
 
 `yarn verify:asset-host` (`scripts/verify-wh3-asset-host.cjs`) checks only that the exe (and `WH3NativePatchHelper.exe`) exists and is not empty. It does not compare against `host-build.txt`.
 
-## Linux: one-shot modes through Proton (experimental)
+## Linux: through Proton (experimental)
 
-The optimizer (launch and background) and the visual check run the same Windows exe on Linux, in the game's Proton prefix (`asset_host_proton.rs`, used by `ProcessHostRunner`). Pipe mode is not run there: 3D previews, the Unit Painter and AssetEditor stay Windows-only. A host that is not a Windows program (no `MZ` header: a development build or a test double) is started directly.
+The optimizer (launch and background), the visual check, 3D previews and the Unit Painter run the same Windows exe on Linux, in the game's Proton prefix (`asset_host_proton.rs`). AssetEditor stays Windows-only. A host that is not a Windows program (no `MZ` header: a development build or a test double) is started directly.
 
 ```
 protontricks --no-background-wineserver -c "exec wine 'Z:\...\WH3AssetHost.exe' 'optimize' '--request' 'Z:\...'" 1142710
@@ -51,7 +52,7 @@ flatpak run --filesystem=... --command=protontricks com.github.Matoking.protontr
 ```
 
 - **Why not `protontricks-launch`** (which the native patch helper uses): it starts the program with `wine start`, which gives it a console of its own, so its standard output never reaches the manager. `--no-bwrap` must not be passed: Wine did not start with it.
-- **Lookup.** `protontricks` on `PATH`, else the Flatpak. Without either, the visual check says `protontricksRequired` and a launch continues with plain copies.
+- **Lookup.** `protontricks` on `PATH`, else the Flatpak. Without either, the visual check and the previews say `protontricksRequired` and a launch continues with plain copies.
 - **Exe.** Copied to `<userData>/assetHost/`, which the Flatpak can be given access to. Flatpak gets `--filesystem` for the folders of the run only, `:ro` where nothing is written; Workshop items are granted as their common `content/1142710` folder.
 - **Paths.** The request file is rewritten with `Z:\` paths, and every `Z:\` value in the answered lines is turned back, so the planning, cache keys and comparisons see only Linux paths. Virtual pack paths are unchanged. Report files written by the host show `Z:\` paths.
 - **Vanilla index.** The host looks packs up by the path it sees, so it gets `vanilla-pack-files-cache.wine.bin` (see `CACHES.md`).
@@ -60,6 +61,21 @@ flatpak run --filesystem=... --command=protontricks com.github.Matoking.protontr
 - **Cancel.** Each run is a process group of its own: `SIGINT` to the group (Protontricks then removes its temporary folder), `SIGKILL` after 3 s. Flatpak is not verified to pass this on to the processes in its sandbox.
 - **Game launch.** Before the game starts, the background pass and a running visual check are stopped, the runs are waited for, then up to 2.5 s for the wineserver and container of a run that just ended. No background pass starts for 120 s, or until the game is seen running.
 
+### Previews (`serve --connect`)
+
+A named pipe of the host inside Wine cannot be reached from a Linux process, so the host connects to us (`asset_host_loopback.rs`, `launcher.rs`).
+
+```
+protontricks --no-background-wineserver -c "exec wine 'Z:\...\WH3AssetHost.exe' 'serve' '--connect' 'Z:\...\connect-<uuid>.json'" 1142710
+```
+
+- **Handshake.** WHMM listens on a random port of `127.0.0.1` and writes `{"port":<int>,"token":"<64 hex>"}` to `<userData>/assetHost/connect-<uuid>.json` (mode 0600, 256 random bits from `/dev/urandom`). The host connects and sends the 64 token characters raw, before the first frame. A connection without the right token is dropped and the listener keeps waiting. The file is removed once the host has connected or the start has failed. Frames and `protocolVersion` 1 are those of pipe mode.
+- **Timeout.** 60 s: the first start creates the prefix processes and unpacks the single-file exe.
+- **Paths.** Translated at the session boundary only: `packPaths`, `outputRoot` and `vanillaPackFilesCachePath` of `initialize` (the latter becomes the `.wine.bin` copy), and every `Z:\` string of a response. Other requests name virtual pack paths and paths relative to the output root.
+- **Flatpak.** `--filesystem=host:ro` plus `<userData>` read-write. A later `initialize` can name a pack from a custom mod folder that was not known at start, and `<userData>/model-previews` is removed and recreated, so its parent is granted.
+- **Ending.** No `--parent-pid`: the host exits when the socket closes. A dispose closes it and sends `SIGINT`, then `SIGKILL`, to the run's process group.
+- **Game launch.** The preview host is stopped before the game starts and waited for like the other runs. The next preview starts a new one.
+
 ## Pipe mode (`serve`)
 
 ### Transport
@@ -67,7 +83,7 @@ flatpak run --filesystem=... --command=protontricks com.github.Matoking.protontr
 - WHMM spawns `serve --pipe wh3mm-asset-host-<pid>-<uuid> --parent-pid <WHMM pid>`. stdin and stdout are ignored. WHMM keeps the last 32 KiB of stderr and adds it to "process exited" errors.
 - The host creates `\\.\pipe\<name>` as a byte-mode server that accepts **one client** (`maxNumberOfServerInstances: 1`). It points its own stdout at null so nothing can corrupt a caller's capture.
 - WHMM retries the connection every 50 ms for up to 5 s (`connectTimeoutMs`, `connectRetryDelayMs`). If the host process errors or exits during that time, the start fails immediately.
-- **Which path runs.** The session gives a child exit up to 800 ms to supply its stderr before reporting a pipe failure. On Linux start returns an unsupported-platform message.
+- **Which path runs.** The session gives a child exit up to 800 ms to supply its stderr before reporting a pipe failure (8 s under Proton). On Linux see `serve --connect` above.
 - The host exits when the client disconnects, after `shutdown`, or when the `--parent-pid` process exits.
 
 ### Framing

@@ -874,12 +874,13 @@ async fn stage_modding_packs(
     }
 }
 
-/// Stops the background optimizer and a visual check, and waits for their WH3AssetHost processes to end.
+/// Stops the background optimizer, a visual check and the preview host, and waits for their WH3AssetHost processes to end.
 async fn stop_prefix_runs(backend: &Backend) {
     let scheduler = &backend.shared.workshop_optimizer_background;
     scheduler.hold_for_launch();
     crate::workshop_optimizer::visual_check::cancel_running();
     let done = scheduler.cancel();
+    backend.shared.asset_host_manager.suspend().await;
     let stopped = async {
         if let Some(mut done) = done {
             let _ = done.wait_for(|finished| *finished).await;

@@ -145,6 +145,63 @@ fn only_a_windows_program_needs_proton() {
     assert!(!needs_proton(&dir.join("missing")));
 }
 
+#[test]
+fn only_initialize_requests_and_wine_paths_in_responses_are_converted() {
+    let fields = r#"{"game":"wh3","packPaths":["/g/data/data.pack","/w/1/a.pack"],"outputRoot":"/u/model-previews","vanillaPackFilesCachePath":"/u/missing.bin"}"#;
+    assert_eq!(
+        serve_request_fields("initialize", fields).unwrap(),
+        r#"{"game":"wh3","packPaths":["Z:\\g\\data\\data.pack","Z:\\w\\1\\a.pack"],"outputRoot":"Z:\\u\\model-previews","vanillaPackFilesCachePath":"Z:\\u\\missing.bin"}"#
+    );
+    // Virtual and relative paths, even one that looks absolute, go through as they are.
+    let export = r#"{"assetPath":"variantmeshes\\a.vmd","outputPath":"1\\model.glb","rgbaPath":"/x"}"#;
+    assert_eq!(serve_request_fields("exportModel", export).unwrap(), export);
+
+    let reply = r#"{"success":true,"result":{"primaryFile":"Z:\\u\\model-previews\\1\\model.glb","auxiliaryFiles":["Z:\\u\\a.png"],"asset":"variantmeshes\\a.vmd"}}"#;
+    assert_eq!(
+        serve_response(reply.to_string()),
+        r#"{"success":true,"result":{"primaryFile":"/u/model-previews/1/model.glb","auxiliaryFiles":["/u/a.png"],"asset":"variantmeshes\\a.vmd"}}"#
+    );
+    let untouched = r#"{ "success" : true }"#;
+    assert_eq!(serve_response(untouched.to_string()), untouched);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_windows_host_is_served_through_protontricks_and_needs_it() {
+    let dir = temp_dir("proton-serve");
+    let exe = dir.join("WH3AssetHost.exe");
+    std::fs::write(&exe, b"MZ\x90\x00").unwrap();
+    let app_data = dir.join("data");
+    let connect_file = app_data.join("assetHost/connect-1.json");
+    let arguments = |launch: &ServeLaunch| {
+        let command = launch.command.as_std();
+        let arguments: Vec<_> = command.get_args().map(|argument| argument.to_string_lossy().into_owned()).collect();
+        (command.get_program().to_string_lossy().into_owned(), arguments)
+    };
+
+    let missing = serve_launch(&exe, &app_data, &connect_file, || None).err().unwrap();
+    assert_eq!(missing, "Protontricks was not found.");
+
+    let launch = serve_launch(&exe, &app_data, &connect_file, || Some(Protontricks::Flatpak("flatpak".into()))).unwrap();
+    assert!(launch.proton);
+    let (program, args) = arguments(&launch);
+    assert_eq!(program, "flatpak");
+    assert!(args.contains(&"--filesystem=host:ro".to_string()), "{args:?}");
+    assert!(args.contains(&format!("--filesystem={}:rw", app_data.display())), "{args:?}");
+    let run = &args[args.len() - 2];
+    assert!(run.starts_with("exec wine "), "{run}");
+    assert!(run.contains("serve") && run.contains("--connect") && run.contains("Z:"), "{run}");
+    assert!(!run.contains("--parent-pid"), "{run}");
+    assert_eq!(std::fs::read(app_data.join("assetHost/WH3AssetHost.exe")).unwrap(), b"MZ\x90\x00");
+
+    std::fs::write(&exe, b"#!/bin/sh\n").unwrap();
+    let launch = serve_launch(&exe, &app_data, &connect_file, || panic!("not looked for")).unwrap();
+    assert!(!launch.proton);
+    let (program, args) = arguments(&launch);
+    assert_eq!(program, exe.to_string_lossy());
+    assert_eq!(args, ["serve", "--connect", &connect_file.to_string_lossy()]);
+}
+
 #[cfg(unix)]
 mod launcher {
     //! The run against a fake `protontricks`, which runs the command string in `sh` with a fake `wine` on `PATH`.

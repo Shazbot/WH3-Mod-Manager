@@ -2329,6 +2329,7 @@
   "automaticWorkshopStagingOptimizeFailed": "{{mod}} konnte nicht optimiert werden; es wurde unoptimiert kopiert. {{error}}",
   "windowsOnlyFeature": "Diese Funktion ist nur unter Windows verfügbar.",
   "protontricksRequired": "Für diese Funktion wird unter Linux Protontricks benötigt.",
+  "linuxPreviewExperimental": "Linux-Vorschau (experimentell)",
   "automaticWorkshopStagingOptimizeUnavailable": "Der Mod-Optimierer ist nicht verfügbar; Mods werden ohne Optimierung kopiert.",
   "modListWidth": "Breite der Mod-Liste",
   "modListWidthDefault": "Standard (1600px)",

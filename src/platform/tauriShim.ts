@@ -257,7 +257,7 @@ const verifyT5 = async (onnxPack: string, platform: string) => {
   });
   if (!search.success || search.counts.text !== 1)
     throw new Error(search.error ?? "Global Search could not find the saved flow");
-  // The unit painter belongs to the model preview, which runs on Windows only.
+  // The smoke run checks the unit painter on Windows only.
   if (platform === "windows") await verifyPainter(api, onnxPack.replace(/\.pack$/i, "-painter.pack"));
 };
 

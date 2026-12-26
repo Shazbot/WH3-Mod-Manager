@@ -2329,6 +2329,7 @@
   "automaticWorkshopStagingOptimizeFailed": "{{mod}} optimize edilemedi; optimize edilmeden kopyalandı. {{error}}",
   "windowsOnlyFeature": "Bu özellik yalnızca Windows'ta kullanılabilir.",
   "protontricksRequired": "Bu özelliği Linux'ta kullanmak için Protontricks gereklidir.",
+  "linuxPreviewExperimental": "Linux önizlemesi (deneysel)",
   "automaticWorkshopStagingOptimizeUnavailable": "Mod iyileştirici kullanılamıyor; modlar optimizasyon yapılmadan kopyalanır.",
   "modListWidth": "Mod Listesi Genişliği",
   "modListWidthDefault": "Varsayılan (1600 piksel)",
