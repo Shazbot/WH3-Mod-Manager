@@ -36,6 +36,18 @@ describe("Workshop game-start progress", () => {
     act(() => listener?.({}, progress));
   };
 
+  it("names the low-detail build instead of Workshop mods, and can cancel it", () => {
+    render(<WorkshopGameStartProgressCard />);
+
+    send({ runId: "launch-1", status: "running", stage: "lowdetail", percent: 40 });
+
+    expect(screen.getByRole("dialog")).toHaveTextContent("Low-detail test assets");
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("Workshop");
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "40");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(window.api?.cancelWorkshopModStaging).toHaveBeenCalledWith("launch-1");
+  });
+
   it("shows the current stage, mod, and determinate progress", () => {
     render(<WorkshopGameStartProgressCard />);
 

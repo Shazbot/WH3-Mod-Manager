@@ -136,6 +136,9 @@ const SaveGame = memo((props: SaveGameProps) => {
   const isMakeUnitsGeneralsEnabled = useAppSelector((state) => state.app.isMakeUnitsGeneralsEnabled);
   const isScriptLoggingEnabled = useAppSelector((state) => state.app.isScriptLoggingEnabled);
   const isSkipIntroMoviesEnabled = useAppSelector((state) => state.app.isSkipIntroMoviesEnabled);
+  const isFasterCampaignLoadingEnabled = useAppSelector((state) => state.app.isFasterCampaignLoadingEnabled);
+  const isNativeLoggingEnabled = useAppSelector((state) => state.app.isNativeLoggingEnabled);
+  const isLowDetailAssetsEnabled = useAppSelector((state) => state.app.isLowDetailAssetsEnabled);
   const isAutoStartCustomBattleEnabled = useAppSelector((state) => state.app.isAutoStartCustomBattleEnabled);
   const isAutoStartNewCampaignEnabled = useAppSelector((state) => state.app.isAutoStartNewCampaignEnabled);
   const isRemoveUnusedMixerFactionsEnabled = useAppSelector((state) => state.app.isRemoveUnusedMixerFactionsEnabled);
@@ -175,6 +178,9 @@ const SaveGame = memo((props: SaveGameProps) => {
         {
           isMakeUnitsGeneralsEnabled,
           isSkipIntroMoviesEnabled,
+          isFasterCampaignLoadingEnabled,
+          isNativeLoggingEnabled,
+          isLowDetailAssetsEnabled,
           isScriptLoggingEnabled,
           isAutoStartCustomBattleEnabled,
           isAutoStartNewCampaignEnabled,
@@ -197,6 +203,9 @@ const SaveGame = memo((props: SaveGameProps) => {
       areModsInOrder,
       isMakeUnitsGeneralsEnabled,
       isSkipIntroMoviesEnabled,
+      isFasterCampaignLoadingEnabled,
+      isNativeLoggingEnabled,
+      isLowDetailAssetsEnabled,
       isScriptLoggingEnabled,
       isAutoStartCustomBattleEnabled,
       isAutoStartNewCampaignEnabled,

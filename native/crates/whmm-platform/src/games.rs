@@ -122,6 +122,9 @@ pub const SUPPORTED_GAME_OPTIONS: &[(&str, &str)] = &[
     ("AutoStartCustomBattle", "isAutoStartCustomBattleEnabled"),
     ("AutoStartNewCampaign", "isAutoStartNewCampaignEnabled"),
     ("RemoveUnusedMixerFactions", "isRemoveUnusedMixerFactionsEnabled"),
+    ("FasterCampaignLoading", "isFasterCampaignLoadingEnabled"),
+    ("NativeLogging", "isNativeLoggingEnabled"),
+    ("LowDetailAssets", "isLowDetailAssetsEnabled"),
 ];
 
 /// `gameToSupportedGameOptions`: the supported-option names of a game (`src/supportedGames.ts`).
@@ -135,6 +138,9 @@ pub fn supported_game_options(id: &str) -> &'static [&'static str] {
             "AutoStartCustomBattle",
             "AutoStartNewCampaign",
             "RemoveUnusedMixerFactions",
+            "FasterCampaignLoading",
+            "NativeLogging",
+            "LowDetailAssets",
         ],
         "threeKingdoms" => &["SkipIntroMovies", "ScriptLogging"],
         _ => &[],

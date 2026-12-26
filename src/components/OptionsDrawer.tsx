@@ -55,6 +55,8 @@ import AboutScreen from "./AboutScreen";
 import CreateSteamCollection from "./CreateSteamCollection";
 import ImportSteamCollection from "./ImportSteamCollection";
 import { useLocalizations } from "../localizationContext";
+import SidebarTooltip from "./SidebarTooltip";
+import { describedLaunchOptions } from "./launchOptions";
 import OptimizeNowButton from "./OptimizeNowButton";
 import OptimizerRunReportButton from "./OptimizerRunReportButton";
 import ISO6391 from "iso-639-1";
@@ -171,6 +173,9 @@ const OptionsDrawer = memo(() => {
   const modListWidth = useAppSelector((state) => state.app.modListWidth);
   const isMakeUnitsGeneralsEnabled = useAppSelector((state) => state.app.isMakeUnitsGeneralsEnabled);
   const isScriptLoggingEnabled = useAppSelector((state) => state.app.isScriptLoggingEnabled);
+  const isFasterCampaignLoadingEnabled = useAppSelector((state) => state.app.isFasterCampaignLoadingEnabled);
+  const isNativeLoggingEnabled = useAppSelector((state) => state.app.isNativeLoggingEnabled);
+  const isLowDetailAssetsEnabled = useAppSelector((state) => state.app.isLowDetailAssetsEnabled);
   const isSkipIntroMoviesEnabled = useAppSelector((state) => state.app.isSkipIntroMoviesEnabled);
   const isAutoStartCustomBattleEnabled = useAppSelector((state) => state.app.isAutoStartCustomBattleEnabled);
   const isAutoStartNewCampaignEnabled = useAppSelector((state) => state.app.isAutoStartNewCampaignEnabled);
@@ -1666,6 +1671,36 @@ const OptionsDrawer = memo(() => {
                     </label>
                   </div>
                 )}
+                {describedLaunchOptions
+                  .filter(({ option }) => gameToSupportedGameOptions[currentGame].includes(option))
+                  .map(({ option, stateKey, toggle, label, description }) => (
+                    <div className="ml-1 mt-2" key={option}>
+                      {/* Around the whole row, so focusing the checkbox shows the tooltip too. */}
+                      <SidebarTooltip placement="left" content={<p className="max-w-xs">{localized[description]}</p>}>
+                        <div className="flex items-center">
+                          <input
+                            type="checkbox"
+                            id={`toggle-${option}`}
+                            aria-describedby={`toggle-${option}-description`}
+                            checked={
+                              !!{
+                                isFasterCampaignLoadingEnabled,
+                                isNativeLoggingEnabled,
+                                isLowDetailAssetsEnabled,
+                              }[stateKey]
+                            }
+                            onChange={() => dispatch(toggle())}
+                          />
+                          <label className="ml-2" htmlFor={`toggle-${option}`}>
+                            {localized[label]}
+                          </label>
+                        </div>
+                      </SidebarTooltip>
+                      <span id={`toggle-${option}-description`} hidden>
+                        {localized[description]}
+                      </span>
+                    </div>
+                  ))}
                 {gameToSupportedGameOptions[currentGame].includes("AutoStartCustomBattle") && (
                   <div className="flex items-center ml-1 mt-2">
                     <input

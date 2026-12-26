@@ -1,0 +1,184 @@
+{
+  "format": "wh3-native-patch",
+  "format_version": 2,
+  "on_failure": "warn",
+  "package": {
+    "id": "whmm.load.character-posts",
+    "version": "1.0.0",
+    "name": "Faster character post registration",
+    "description": "Skips the duplicate search when a new CHARACTER_POST registers its observer."
+  },
+  "requires_loader": {
+    "min_version": "2.1.0",
+    "capabilities": [
+      "blocks.v1",
+      "fixups.v1",
+      "win64-unwind.v1",
+      "startup-activation.v1",
+      "signatures.v2"
+    ]
+  },
+  "target": {
+    "id": "game",
+    "filename": "Warhammer3.exe",
+    "machine": "amd64"
+  },
+  "lifecycle": {
+    "apply": "startup",
+    "before": "game_initialization",
+    "change": "restart",
+    "lifetime": "process"
+  },
+  "allocation_policy": {
+    "type": "module_window",
+    "module": "game",
+    "min_rva": "after_image",
+    "max_rva_exclusive": "0x80000000"
+  },
+  "requires": [],
+  "conflicts": [],
+  "claims": [],
+  "blocks": [
+    {
+      "id": "code",
+      "size": 51,
+      "alignment": 64,
+      "protection": "rx",
+      "source": {
+        "base64": "SIHB0BoAAIN6FAAPhQAAAABIjQUAAAAAUEiJXCQQSIl0JBhXSIPsIEiJy0iJ1+kAAAAA",
+        "sha256": "f1eaee02ad7878d5b6e51cfc3e2b189a0ae9c30a4acd15eb9b7ef599916f734f"
+      }
+    }
+  ],
+  "signatures": [
+    {
+      "id": "post_call",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 8B CE E8 ?? ?? ?? ?? 49 8B 47 38 49 8D 57 18 48 8B 88 90 00 00 00 48 81 C1 D0 1A 00 00 E8 ?? ?? ?? ?? 48 8D 4D E0 E8 ?? ?? ?? ?? 48 8B 9C 24 90 00 00 00"
+    },
+    {
+      "id": "register",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8B D9 48 8B FA 48 8B 49 10 8B 43 0C 48 8D 14 C1 EB 09 48 39 39 74 79 48 83 C1 08 48 3B CA 75 F2 48 8B 4B 20 8B 43 1C 48 8D 14 C1 EB 09 48 39 39 74 5E 48 83 C1 08 48 3B CA 75 F2 8B 43 18 48 8B 73 20 39 43 1C 72 5C 03 C0 B9 01 00 00 00 3B C1 0F 47 C8 89 4B 18 48 C1 E1 03 E8 ?? ?? ?? ?? 48 89 43 20 48 8B C8 8B 43 1C 48 89 3C C1 8B 43 1C 48 8B 53 20 4C 8D 04 C6 48 8B C6 49 3B C0 74 14 48 8B 08 48 83 C0 08 48 89 0A 48 83 C2 08 EB EB 32 C0 EB 2E 48 85 F6 74 11 48 8B CE E8 ?? ?? ?? ?? EB 07 8B 4B 1C 48 89 3C CE FF 43 1C 48 8D 4F 10 48 8D 54 24 30 48 89 5C 24 30 E8 ?? ?? ?? ?? B0 01 48 8B 5C 24 38 48 8B 74 24 40 48 83 C4 20 5F C3"
+    }
+  ],
+  "symbols": {
+    "register_callee": {
+      "relative": {
+        "from": {
+          "signature": "post_call"
+        },
+        "kind": "rel32",
+        "operand_offset": 31,
+        "instruction_end_offset": 35
+      }
+    },
+    "push": {
+      "relative": {
+        "from": {
+          "symbol": "register_callee"
+        },
+        "kind": "rel32",
+        "operand_offset": 204,
+        "instruction_end_offset": 208
+      }
+    }
+  },
+  "guards": [
+    {
+      "id": "register_callee",
+      "at": {
+        "symbol": "register_callee"
+      },
+      "expected": "48895c24104889742418574883ec20488bd9488bfa488b49108b430c488d14c1eb0948393974794883c108483bca75f2488b4b208b431c488d14c1eb09483939745e4883c108483bca75f28b4318488b732039431c725c03c0b9010000003bc10f47c8894b1848c1e103"
+    },
+    {
+      "id": "push",
+      "at": {
+        "symbol": "push"
+      },
+      "expected": "48895c24084889742410574883ec208b01488bf2488bd9488b7908394104725e03c041b801000000413bc0440f47c0448901418bc848c1e103"
+    }
+  ],
+  "writes": [
+    {
+      "id": "post_add",
+      "at": {
+        "signature": "post_call",
+        "offset": 23
+      },
+      "expected": "4881c1d01a0000",
+      "bytes": "e9000000009090"
+    }
+  ],
+  "fixups": [
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 13
+      },
+      "target": {
+        "signature": "post_call",
+        "offset": 30
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 17
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 20
+      },
+      "target": {
+        "signature": "post_call",
+        "offset": 35
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 24
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 47
+      },
+      "target": {
+        "symbol": "register_callee"
+      },
+      "addend": 75,
+      "relative_to": {
+        "block": "code",
+        "offset": 51
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "post_add",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "post_add",
+        "offset": 5
+      }
+    }
+  ],
+  "runtime_functions": [],
+  "parameters": [],
+  "assets": []
+}

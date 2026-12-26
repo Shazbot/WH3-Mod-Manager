@@ -10,6 +10,9 @@ export const supportedGameOptions = [
   "AutoStartCustomBattle",
   "AutoStartNewCampaign",
   "RemoveUnusedMixerFactions",
+  "FasterCampaignLoading",
+  "NativeLogging",
+  "LowDetailAssets",
 ] as const;
 export type SupportedGameOptions = (typeof supportedGameOptions)[number];
 
@@ -118,6 +121,9 @@ export const gameToSupportedGameOptions: Record<SupportedGames, SupportedGameOpt
     "AutoStartCustomBattle",
     "AutoStartNewCampaign",
     "RemoveUnusedMixerFactions",
+    "FasterCampaignLoading",
+    "NativeLogging",
+    "LowDetailAssets",
   ],
   threeKingdoms: ["SkipIntroMovies", "ScriptLogging"],
   attila: ["ScriptLogging"],

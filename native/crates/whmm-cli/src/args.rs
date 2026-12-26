@@ -16,7 +16,7 @@ include closure mode game-data extract-to pack-type cache-dir whmm-cache-dir cac
 disable order save campaign-load-timeout game launch-timeout stop-timeout start-timeout app-path";
 const FLAG_OPTIONS: &str = "keys-first texture-slots-only overwrite case-sensitive regex no-content effective \
 affected-units full-payloads verify-sha256 details no-moves strict no-strict with-vanilla include-vanilla no-cache \
-cache-stats progress no-progress dry-run enabled-only temporary continue skip-intros script-logging lua-socket \
+cache-stats progress no-progress dry-run enabled-only temporary continue skip-intros script-logging fast-loading native-logging low-detail-assets lua-socket \
 time-campaign-load auto-start-battle auto-start-campaign restart no-start-app help";
 
 fn kind(name: &str, texts: &str, flags: &str) -> Option<Kind> {

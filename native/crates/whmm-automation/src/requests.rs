@@ -403,6 +403,9 @@ fn build() -> Vec<(&'static str, Object)> {
         [
             "skipIntroMovies",
             "scriptLogging",
+            "fasterCampaignLoading",
+            "nativeLogging",
+            "lowDetailAssets",
             "luaSocket",
             "timeCampaignLoad",
             "autoStartCustomBattle",

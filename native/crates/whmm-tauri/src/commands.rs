@@ -134,6 +134,17 @@ pub async fn app_send_api_exists(backend: State<'_, Backend>) -> Result<(), Stri
 #[specta::specta]
 pub fn app_renderer_main_mounted(backend: State<'_, Backend>, smoke: State<'_, std::sync::Arc<SmokeState>>) {
     backend.app().renderer_main_mounted();
+    // Once per start: unused low-detail test assets go. Not in the smoke run.
+    static CLEANED: std::sync::Once = std::sync::Once::new();
+    if !smoke.enabled() {
+        let backend = backend.inner().clone();
+        CLEANED.call_once(move || {
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_secs(3));
+                backend.app().remove_unused_low_detail_assets();
+            });
+        });
+    }
     // Once, after the first start-up work. Never in a development build or the smoke run.
     static STARTED: std::sync::Once = std::sync::Once::new();
     if crate::is_release_build() && !smoke.enabled() {

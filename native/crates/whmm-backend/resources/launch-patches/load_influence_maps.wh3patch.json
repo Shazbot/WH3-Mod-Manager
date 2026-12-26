@@ -1,0 +1,180 @@
+{
+  "format": "wh3-native-patch",
+  "format_version": 2,
+  "on_failure": "warn",
+  "package": {
+    "id": "whmm.load.influence-maps",
+    "version": "1.0.0",
+    "name": "Faster AI influence maps",
+    "description": "Skips empty tree branches."
+  },
+  "requires_loader": {
+    "min_version": "2.1.0",
+    "capabilities": [
+      "blocks.v1",
+      "fixups.v1",
+      "win64-unwind.v1",
+      "startup-activation.v1",
+      "signatures.v2"
+    ]
+  },
+  "target": {
+    "id": "game",
+    "filename": "Warhammer3.exe",
+    "machine": "amd64"
+  },
+  "lifecycle": {
+    "apply": "startup",
+    "before": "game_initialization",
+    "change": "restart",
+    "lifetime": "process"
+  },
+  "allocation_policy": {
+    "type": "module_window",
+    "module": "game",
+    "min_rva": "after_image",
+    "max_rva_exclusive": "0x80000000"
+  },
+  "requires": [],
+  "conflicts": [],
+  "claims": [],
+  "blocks": [
+    {
+      "id": "code",
+      "size": 87,
+      "alignment": 64,
+      "protection": "rx",
+      "source": {
+        "base64": "SI1MJCBBuAAIAABBuQgAAABEi1EgMcBEOdNzCUU5wkUPQsLrAv/AMdI7eSQPksKNBFBIiwzBSIXJdApB/8l10YPDCOsHQY1YB4Pj+IH7AAgAAOkAAAAA",
+        "sha256": "d35bc513e7f9dda003449a75ce4228fa6b273450c6d504f53ff2ad73dff91807"
+      }
+    }
+  ],
+  "signatures": [
+    {
+      "id": "influence",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 48 89 78 20 41 54 41 56 41 57 48 81 EC 80 00 00 00 49 8B D8 48 8B FA 4C 8B E1 E8 ?? ?? ?? ?? 48 8D 4C 24 20 E8 ?? ?? ?? ?? 4C 8B C3 48 8D 4C 24 20 48 8B D7 E8 ?? ?? ?? ?? 33 FF 33 DB 44 8B C7 48 8D 4C 24 20 8B D3 E8 ?? ?? ?? ?? 48 85 C0 74 3C 33 F6 44 8D 34 37 8B EB 41 BF 08 00 00 00 45 8B C6 48 8D 4C 24 20 8B D5 E8 ?? ?? ?? ?? 0F 28 D8 45 8B C6 8B D5 49 8B CC E8 ?? ?? ?? ?? FF C5 49 83 EF 01 75 D9 FF C6 83 FE 08 72 C6 83 C3 08 81 FB 00 08 00 00 72 A5 83 C7 08 81 FF 00 08 00 00 72 98 48 8D 4C 24 20 E8 ?? ?? ?? ?? 4C 8D 9C 24 80 00 00 00 49 8B 5B 20 49 8B 6B 28 49 8B 73 30 49 8B 7B 38 49 8B E3 41 5F 41 5E 41 5C C3"
+    },
+    {
+      "id": "walk",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "40 53 48 83 EC 20 3B 51 20 48 8D 1D ?? ?? ?? ?? 45 8B D0 44 8B DA 4D 1B C9 41 83 E1 08 44 3B 41 24 48 1B C0 33 D2 83 E0 04 4C 03 C8 41 8B 04 19 4C 8B 04 C1 4D 85 C0 74 31 45 3B 58 20 48 1B C9 83 E1 08 45 3B 50 24 48 1B C0 83 E0 04 48 03 C8 8B 04 19 49 8B 0C C0 48 85 C9 74 0E 45 8B C2 41 8B D3 E8 ?? ?? ?? ?? 48 8B D0 48 8B C2 48 83 C4 20 5B C3 CC 40 53 48 83 EC 20 3B 51 20 48 8D 1D ?? ?? ?? ?? 45 8B D0 44 8B DA 4D 1B C9 41 83 E1 08 44 3B 41 24 48 1B C0 33 D2 83 E0 04 4C 03 C8 41 8B 04 19 4C 8B 04 C1 4D 85 C0 74 31 45 3B 58 20 48 1B C9 83 E1 08 45 3B 50 24 48 1B C0 83 E0 04 48 03 C8 8B 04 19 49 8B 0C C0 48 85 C9 74 0E 45 8B C2 41 8B D3 E8 25 FF FF FF 48 8B D0 48 8B C2 48 83 C4 20 5B C3"
+    }
+  ],
+  "symbols": {
+    "tree_init": {
+      "relative": {
+        "from": {
+          "signature": "influence"
+        },
+        "kind": "rel32",
+        "operand_offset": 52,
+        "instruction_end_offset": 56
+      }
+    },
+    "lookup": {
+      "relative": {
+        "from": {
+          "signature": "influence"
+        },
+        "kind": "rel32",
+        "operand_offset": 87,
+        "instruction_end_offset": 91
+      }
+    },
+    "walk_entry": {
+      "relative": {
+        "from": {
+          "symbol": "lookup"
+        },
+        "kind": "rel32",
+        "operand_offset": 98,
+        "instruction_end_offset": 102
+      }
+    },
+    "walk_table": {
+      "relative": {
+        "from": {
+          "signature": "walk"
+        },
+        "kind": "rel32",
+        "operand_offset": 12,
+        "instruction_end_offset": 16
+      }
+    }
+  },
+  "guards": [
+    {
+      "id": "tree_init",
+      "at": {
+        "symbol": "tree_init"
+      },
+      "expected": "48895c2408574883ec200f57c0b8000400000f1101bf88000000488bd90f11411089412089412448836128004883613000897938"
+    },
+    {
+      "id": "walk_entry",
+      "at": {
+        "symbol": "walk_entry"
+      },
+      "expected": "40534883ec203b5120"
+    },
+    {
+      "id": "walk_table",
+      "at": {
+        "symbol": "walk_table"
+      },
+      "expected": "01000000030000000000000002000000"
+    }
+  ],
+  "writes": [
+    {
+      "id": "influence_step",
+      "at": {
+        "signature": "influence",
+        "offset": 156
+      },
+      "expected": "83c30881fb00080000",
+      "bytes": "e90000000090909090"
+    }
+  ],
+  "fixups": [
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 83
+      },
+      "target": {
+        "signature": "influence",
+        "offset": 165
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 87
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "influence_step",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "influence_step",
+        "offset": 5
+      }
+    }
+  ],
+  "runtime_functions": [],
+  "parameters": [],
+  "assets": []
+}

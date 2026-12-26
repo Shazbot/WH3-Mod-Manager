@@ -425,6 +425,8 @@ pub(super) enum EventStage {
     Compressing,
     Optimizing,
     Saving,
+    /// Not staging: the low-detail assets are being built ([`Card`]).
+    LowDetail,
     Complete,
     Failed,
     Canceled,
@@ -481,6 +483,13 @@ impl StagingEvent {
             total_mods: Some(0),
             detail: Some(detail.to_owned()),
             ..Self::new(run_id, status, EventStage::Preparing)
+        }
+    }
+
+    fn low_detail(run_id: &str, percent: u64) -> Self {
+        Self {
+            percent: Some(percent),
+            ..Self::new(run_id, EventStatus::Running, EventStage::LowDetail)
         }
     }
 }
@@ -572,6 +581,65 @@ pub(super) fn new_id() -> String {
         mix,
         (nanos >> 64) as u64 ^ counter ^ mix.rotate_left(17)
     )
+}
+
+/// The launch's progress card for a long step that is not staging (the low-detail assets). It reports on the staging
+/// run of the launch, or on a run of its own for a launch that does not stage, so the card's cancel button works.
+pub(super) struct Card {
+    state: Arc<super::AppState>,
+    run: Option<Arc<StagingRun>>,
+    own: bool,
+}
+
+impl Card {
+    /// No card when another run is active: the step then only logs.
+    pub(super) fn open(launch: &mut Launch<'_>, request: &super::StartGameRequest) -> Self {
+        let mut own = false;
+        if launch.staging.run.is_none()
+            && !request.external_staging_run
+            && !launch.state.launch.staging.refuses_launch(false)
+        {
+            let run = Arc::new(StagingRun::new(run_id_for(request.run_id.as_deref()), request.sender_id.clone()));
+            launch.state.launch.staging.set_active(Some(run.clone()));
+            launch.staging.run = Some(run);
+            own = true;
+        }
+        let card = Self { state: launch.state.clone(), run: launch.staging.run.clone(), own };
+        if let Some(run) = &card.run {
+            launch.send_progress(&StagingEvent::low_detail(&run.run_id, 0));
+        }
+        card
+    }
+
+    /// Whether the card's cancel button was used.
+    pub(super) fn canceled(&self) -> impl Fn() -> bool + Send + Sync + 'static {
+        let run = self.run.clone();
+        move || run.as_ref().is_some_and(|run| run.canceled())
+    }
+
+    /// Reports the percentage done.
+    pub(super) fn reporter(&self) -> impl Fn(u64) + Send + Sync + 'static {
+        let (state, run) = (self.state.clone(), self.run.clone());
+        move |percent| {
+            if let Some(run) = run.as_ref().filter(|run| !run.canceled()) {
+                state.send_to_main("workshopModStagingProgress", &StagingEvent::low_detail(&run.run_id, percent));
+            }
+        }
+    }
+
+    /// A canceled step is left for [`finish`] to report; else the card ends as complete.
+    pub(super) fn close(self, launch: &mut Launch<'_>, canceled: bool) {
+        let Some(run) = self.run else { return };
+        if canceled {
+            launch.staging.completed = false;
+            return;
+        }
+        launch.send_progress(&StagingEvent::new(&run.run_id, EventStatus::Complete, EventStage::Complete));
+        if self.own {
+            launch.state.launch.staging.clear_if(&run);
+            launch.staging.run = None;
+        }
+    }
 }
 
 /// The refusal of a launch that wants to stage while another run is active (`alreadyRunning`).

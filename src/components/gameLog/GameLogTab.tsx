@@ -12,6 +12,7 @@ import {
   type TagFilter,
   type PrefixMode,
 } from "../../gameLog/parse";
+import { gameToSupportedGameOptions } from "../../supportedGames";
 import { useGameLogListing } from "./useGameLogListing";
 import GameLogList from "./GameLogList";
 import GameLogTagBar from "./GameLogTagBar";
@@ -71,6 +72,11 @@ const PatternInput = ({ label, value, onChange }: PatternInputProps) => {
 const GameLogTab = memo(({ isActive = true }: GameLogTabProps) => {
   const dispatch = useAppDispatch();
   const isScriptLoggingEnabled = useAppSelector((state) => state.app.isScriptLoggingEnabled);
+  // Native logging turns script logging on for the launch, for the games that have it.
+  const isNativeLoggingOn = useAppSelector(
+    (state) =>
+      state.app.isNativeLoggingEnabled && gameToSupportedGameOptions[state.app.currentGame].includes("NativeLogging"),
+  );
 
   const { logs, errorCounts, listError, livePath } = useGameLogListing(isActive);
   const [hideSmall, setHideSmall] = useState(true);
@@ -225,7 +231,7 @@ const GameLogTab = memo(({ isActive = true }: GameLogTabProps) => {
 
   return (
     <div className="flex h-[calc(100vh-6rem)] flex-col text-white">
-      {!isScriptLoggingEnabled && (
+      {!isScriptLoggingEnabled && !isNativeLoggingOn && (
         <div className="flex items-center gap-3 px-3 py-1 text-sm bg-yellow-900/60 border-b border-yellow-700">
           <span>Script logging is off — new logs won&apos;t be written.</span>
           <button type="button" className={buttonClass} onClick={() => dispatch(toggleIsScriptLoggingEnabled())}>

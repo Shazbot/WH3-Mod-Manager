@@ -21,10 +21,11 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class OriginalImage:
-    def __init__(self, path):
+    def __init__(self, path, sha256=ORIGINAL_SHA256):
+        """`sha256=None` accepts any x64 PE (the exporters that find their code by signature)."""
         self.file = path.open("rb")
         self.data = mmap.mmap(self.file.fileno(), 0, access=mmap.ACCESS_READ)
-        if hashlib.sha256(self.data).hexdigest() != ORIGINAL_SHA256:
+        if sha256 and hashlib.sha256(self.data).hexdigest() != sha256:
             raise ValueError("Export requires the preserved, supported Warhammer3_orig.exe")
         pe = struct.unpack_from("<I", self.data, 0x3C)[0]
         if self.data[:2] != b"MZ" or self.data[pe:pe + 4] != b"PE\0\0":

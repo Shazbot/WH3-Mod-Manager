@@ -28,9 +28,13 @@ fn the_input_schemas_are_those_of_the_node_server() {
     }
     assert_eq!(operations().len(), 31);
     assert_eq!(listed.len(), 31);
+    // Launch options the Rust app added: the Node server never listed them.
+    let added = ["fasterCampaignLoading", "nativeLogging", "lowDetailAssets"]
+        .map(|key| format!(r#""{key}":{{"type":"boolean"}},"#))
+        .concat();
     for (operation, schema) in operations() {
         assert_eq!(
-            input_schema(schema).to_json_string(),
+            input_schema(schema).to_json_string().replace(&added, ""),
             listed[*operation],
             "{operation}"
         );

@@ -1284,6 +1284,9 @@ const appSlice = createSlice({
       state.isMakeUnitsGeneralsEnabled = fromConfigAppState.isMakeUnitsGeneralsEnabled;
       state.isSkipIntroMoviesEnabled = fromConfigAppState.isSkipIntroMoviesEnabled;
       state.isScriptLoggingEnabled = fromConfigAppState.isScriptLoggingEnabled;
+      state.isFasterCampaignLoadingEnabled = !!fromConfigAppState.isFasterCampaignLoadingEnabled;
+      state.isNativeLoggingEnabled = !!fromConfigAppState.isNativeLoggingEnabled;
+      state.isLowDetailAssetsEnabled = !!fromConfigAppState.isLowDetailAssetsEnabled;
       state.isAutoStartCustomBattleEnabled = fromConfigAppState.isAutoStartCustomBattleEnabled;
       state.isAutoStartNewCampaignEnabled = fromConfigAppState.isAutoStartNewCampaignEnabled ?? false;
       state.isRemoveUnusedMixerFactionsEnabled =
@@ -1822,6 +1825,15 @@ const appSlice = createSlice({
     toggleIsSkipIntroMoviesEnabled: (state: AppState) => {
       state.isSkipIntroMoviesEnabled = !state.isSkipIntroMoviesEnabled;
     },
+    toggleIsFasterCampaignLoadingEnabled: (state: AppState) => {
+      state.isFasterCampaignLoadingEnabled = !state.isFasterCampaignLoadingEnabled;
+    },
+    toggleIsNativeLoggingEnabled: (state: AppState) => {
+      state.isNativeLoggingEnabled = !state.isNativeLoggingEnabled;
+    },
+    toggleIsLowDetailAssetsEnabled: (state: AppState) => {
+      state.isLowDetailAssetsEnabled = !state.isLowDetailAssetsEnabled;
+    },
     toggleIsAutoStartCustomBattleEnabled: (state: AppState) => {
       state.isAutoStartCustomBattleEnabled = !state.isAutoStartCustomBattleEnabled;
       // Both auto-start scripts drive the main menu, so only one can be on.
@@ -2276,6 +2288,9 @@ export const {
   toggleMakeUnitsGenerals,
   toggleIsScriptLoggingEnabled,
   toggleIsSkipIntroMoviesEnabled,
+  toggleIsFasterCampaignLoadingEnabled,
+  toggleIsNativeLoggingEnabled,
+  toggleIsLowDetailAssetsEnabled,
   toggleIsAutoStartCustomBattleEnabled,
   toggleIsAutoStartNewCampaignEnabled,
   toggleIsRemoveUnusedMixerFactionsEnabled,

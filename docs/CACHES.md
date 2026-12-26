@@ -80,6 +80,16 @@ Rust owns reads, freshness checks, invalidation and atomic writes of both pack m
 
 The flow cache is read and written by the launch run (`whmm-flows/src/launch_cache.rs`). Flows that read vanilla tables or files also use `vanilla-db-cache-<game>.bin` and `vanilla-pack-index-<game>.bin`, ensured before the run; a corrupt block is recorded and the file removed (`vanilla_caches_discard_corrupt`). See `docs/FLOWS.md`.
 
+## Low-detail assets
+
+`<userData>/lowDetailAssets/` (the "low-detail assets" launch option, WH3 only; `whmm-backend/src/app/launch_low_detail.rs`, `whmm-features/src/low_detail/`):
+
+- `zzzz_whmm_low_detail.pack`: small copies of the game's own textures and models, about 700 MB. A mod pack that is only ever the last two lines of the mod list (`add_working_directory`, `mod`), so every other pack wins over it. It is not in the mod list UI, presets, compatibility checks or Workshop staging. A build takes about a minute and needs 2 GB free.
+- `cache.json`: the key, the pack's size and when a launch last used it. Key: generator version (`GENERATOR_VERSION`: bump it when the rules change), group list, data folder, and name, size and mtime of every source pack (the `manifest.txt` packs of the six groups, `Group::of_pack`).
+- `pack.tmp`, `spool.tmp`: exist only during a build; removed on failure or cancel, and at the next cleanup.
+
+Unlike the other caches it is deleted when nothing uses it: at app start and at a WH3 launch when it is outdated or incomplete, and at app start when no launch used it for 7 days. Never while the game runs. Only those files, directly in that folder, are removed (no recursion, no link followed; a folder that is a link is left alone).
+
 ## Workshop staging and compression analysis
 
 Rust writes `<game>/whmm_copied_mods/.whmm-staging-manifest.json` after completed staging checkpoints. It reuses entries when the policy, source and destination fingerprints, and optimizer key match. A failed compression is retried on the next launch. Existing manifests retain their format and can be reused.

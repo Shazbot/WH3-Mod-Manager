@@ -1,0 +1,1918 @@
+{
+  "format": "wh3-native-patch",
+  "format_version": 2,
+  "on_failure": "warn",
+  "package": {
+    "id": "wh3.native-logging",
+    "version": "2.0.0",
+    "name": "Buffered native Lua logging",
+    "description": "Script and mod logs are written by a buffered native writer."
+  },
+  "requires_loader": {
+    "min_version": "2.1.0",
+    "capabilities": [
+      "blocks.v1",
+      "fixups.v1",
+      "win64-unwind.v1",
+      "startup-activation.v1",
+      "signatures.v2"
+    ]
+  },
+  "target": {
+    "id": "game",
+    "filename": "Warhammer3.exe",
+    "machine": "amd64"
+  },
+  "lifecycle": {
+    "apply": "startup",
+    "before": "game_initialization",
+    "change": "restart",
+    "lifetime": "process"
+  },
+  "allocation_policy": {
+    "type": "module_window",
+    "module": "game",
+    "min_rva": "after_image",
+    "max_rva_exclusive": "0x80000000"
+  },
+  "requires": [],
+  "conflicts": [],
+  "claims": [
+    {
+      "domain": "lua-io-library",
+      "key": "wh3-native-logging-v2"
+    },
+    {
+      "domain": "lua-file-wrapper",
+      "key": "script/_lib/mod/wh3_ext_native_logging.lua"
+    }
+  ],
+  "blocks": [
+    {
+      "id": "logging_code",
+      "size": 3444,
+      "alignment": 16,
+      "protection": "rx",
+      "source": {
+        "base64": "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",
+        "sha256": "91594187e06fe67f58832cacd995fbb2f5801aed00fcef523201c3d82302ffc4"
+      }
+    },
+    {
+      "id": "logging_stubs",
+      "size": 135,
+      "alignment": 16,
+      "protection": "rx",
+      "source": {
+        "base64": "U0iD7CCJy+gAAAAAidnpAAAAAMzMzMzMzMzMzMzMzMxIiVwkCFdIiUwkGEiJVCQgSIPsIOgAAAAASIPEIEiLTCQYSItUJCDpAAAAAMzMzMyFwA+EAAAAADHJSI0FAAAAAFDpAAAAAMzMzMzMzMzMzIXAD4QAAAAAMclIjQUAAAAAUOkAAAAA",
+        "sha256": "58a4ad794fee9302ddb570860d571bcd387dd57e87424768a3ee4617e25fae95"
+      }
+    },
+    {
+      "id": "logging_unwind",
+      "size": 204,
+      "alignment": 4,
+      "protection": "r",
+      "source": {
+        "base64": "AQUCAAUyATABFAIAFDIGcAEAAQAAcAAAAQgFAAiCBDADYAJwAVAAAAEMBAAMMggwB2AGwAEQCQAQogwwC2AKcAlQCMAG0ATgAvAAAAEUBwAUASAADTAMwArQCOAG8AAAAQ8GAA8yCzAKYAlwCMAG0AEKAgAKMgbAAQgBAAhiAAABCAEACGIAAAESCAASMg4wDWAMcAtQCsAI0AbgAQwDAAxiCMAG0AAAAQ4EAA4yCsAI0AbgAQgBAAhCAAABDgUADkIKMAlgCMAG0AAA",
+        "sha256": "816e85646b73a72e5f79a0ce15da8ea2fb0384e618fdcf146d6bc1f9d40e9768"
+      }
+    },
+    {
+      "id": "logging_state",
+      "size": 263008,
+      "alignment": 32,
+      "protection": "rw",
+      "source": {
+        "zero": true
+      }
+    }
+  ],
+  "signatures": [
+    {
+      "id": "original_io",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 54 41 56 41 57 48 83 EC 20 48 8B D9"
+    },
+    {
+      "id": "original_close",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 57 48 83 EC 20 48 8B 41 20 48 8B 98 B0 00 00 00"
+    },
+    {
+      "id": "exit_crt",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "40 53 48 83 EC 20 8B D9 E8 ?? ?? ?? ?? 83 F8 01 74 ?? 65 48 8B 04 25 60 00 00 00 8B 90 BC 00 00 00 C1 EA 08 F6 C2 01 75 ?? FF 15 ?? ?? ?? ?? 48 8B C8 8B D3 FF 15 ?? ?? ?? ?? 8B CB E8 ?? ?? ?? ?? 8B CB FF 15 ?? ?? ?? ?? CC"
+    },
+    {
+      "id": "exit_shutdown",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 57 48 83 EC 20 48 8B FA 48 8B D9 48 85 C9 74 ?? 48 8B 81 08 01 00 00 48 85 C0 74 ?? FF D0 B9 02 00 00 00 E8 ?? ?? ?? ?? 48 8B C8 48 8D 15 ?? ?? ?? ?? 4C 8B C7 E8 ?? ?? ?? ?? B9 02 00 00 00 E8 ?? ?? ?? ?? 48 8B C8 48 8D 15 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 85 DB 74 ?? 48 8B 83 00 01 00 00 48 85 C0 74 ?? BA 01 00 00 00 48 8B CB FF D0 33 C9 FF 15 ?? ?? ?? ?? CC"
+    },
+    {
+      "id": "exit_quit_1",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 74 24 08 55 48 8D AC 24 80 FB FF FF 48 81 EC 80 05 00 00 48 83 64 24 48 00 48 8D 35 ?? ?? ?? ?? 48 83 64 24 58 00 33 D2 48 83 64 24 50 00 45 33 C0 48 83 64 24 70 00 48 83 64 24 68 00 48 83 64 24 60 00 8D 4A 01 48 89 74 24 40 C7 44 24 38 00 00 00 00 E8 ?? ?? ?? ?? 48 89 44 24 30 48 8B 44 24 30 48 85 C0 0F 84 ?? ?? ?? ?? 48 8B 44 24 30 B9 40 42 0F 00 89 88 5C 04 00 00 48 8B 44 24 30 89 88 60 04 00 00 48 8B 4C 24 30 E8 ?? ?? ?? ?? 48 8B C8 48 8B D4 E8 ?? ?? ?? ?? 85 C0 74 ?? 33 C9 FF 15 ?? ?? ?? ?? CC 48 8B 4C 24 30 48 85 C9 74 ?? 48 8B 44 24 50 48 89 81 20 04 00 00 48 8B 44 24 58 48 89 81 28 04 00 00 48 8B 44 24 48 48 89 81 30 04 00 00 48 8B 4C 24 30 48 85 C9 74 ?? 48 8B 44 24 60 48 89 81 18 01 00 00 48 8B 44 24 68 48 89 81 08 01 00 00 48 8B 44 24 70 48 89 81 10 01 00 00 48 8B 54 24 40 41 B8 00 00 02 00 48 85 D2 74 ?? 48 8B CE 48 2B D6 8A 01 38 04 0A 74 ?? 48 8B 44 24 30 44 09 80 58 01 00 00 8A 01 48 FF C1 84 C0 75 ?? 48 8B 44 24 30 44 85 80 58 01 00 00 74 ?? 4C 8B 4C 24 40 4D 85 C9 74 ?? 41 80 39 31 75 ?? 41 80 79 02 35 74 ?? 4D 85 C9 74 ?? 4C 8D 05 ?? ?? ?? ?? 48 89 74 24 20 BA 50 00 00 00 48 8D 4D 80 E8 ?? ?? ?? ?? 48 8B 4C 24 30 48 8D 55 80 E8 ?? ?? ?? ?? C7 44 24 38 01 00 00 00 48 8B 44 24 30 C7 80 C0 01 00 00 00 20 00 00 8B 44 24 38 85 C0 75 ?? 48 8B 44 24 30 48 8B 4C 24 30 8B 90 C0 01 00 00 E8 ?? ?? ?? ?? 48 8B 4C 24 30 48 89 81 B8 01 00 00 48 8B 44 24 30 48 83 B8 B8 01 00 00 00 75 ?? C7 44 24 38 01 00 00 00 8B 44 24 38 85 C0 74 ?? 48 8B 54 24 30 48 8B 4C 24 30 48 8B 92 B8 01 00 00 E8 ?? ?? ?? ?? 48 8B 44 24 30 48 8B 4C 24 30 48 83 A0 B8 01 00 00 00 48 85 C9 74 ?? 4C 8B 44 24 48 4D 85 C0 74 ?? 48 8B 44 24 50 48 8B D1 48 8D 4D D0 48 89 85 F0 03 00 00 41 FF D0 33 C0 48 8B B4 24 90 05 00 00 48 81 C4 80 05 00 00 5D C3 E8 ?? ?? ?? ?? EB ?? 48 8B 4C 24 30 45 33 C9 45 33 C0 33 D2 E8 ?? ?? ?? ?? 48 8B 4C 24 30 E8 ?? ?? ?? ?? 48 8B 44 24 30 EB ??"
+    },
+    {
+      "id": "exit_quit_2",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 74 24 08 48 89 7C 24 10 55 48 8D AC 24 80 FB FF FF 48 81 EC 80 05 00 00 48 83 64 24 48 00 48 8D 35 ?? ?? ?? ?? 48 83 64 24 58 00 33 D2 48 83 64 24 50 00 45 33 C0 48 83 64 24 70 00 48 83 64 24 68 00 48 83 64 24 60 00 8D 7A 01 8B CF 48 89 74 24 40 C7 44 24 38 00 00 00 00 E8 ?? ?? ?? ?? 48 89 44 24 30 48 8B 44 24 30 48 85 C0 0F 84 ?? ?? ?? ?? 48 8B 44 24 30 B9 40 42 0F 00 89 88 5C 04 00 00 48 8B 44 24 30 89 88 60 04 00 00 48 8B 44 24 30 48 8B 4C 24 30 83 A0 64 04 00 00 00 E8 ?? ?? ?? ?? 48 8B C8 48 8B D4 E8 ?? ?? ?? ?? 85 C0 74 ?? 33 C9 FF 15 ?? ?? ?? ?? CC 48 8B 4C 24 30 48 85 C9 74 ?? 48 8B 44 24 50 48 89 81 20 04 00 00 48 8B 44 24 58 48 89 81 28 04 00 00 48 8B 44 24 48 48 89 81 30 04 00 00 48 8B 4C 24 30 48 85 C9 74 ?? 48 8B 44 24 60 48 89 81 18 01 00 00 48 8B 44 24 68 48 89 81 08 01 00 00 48 8B 44 24 70 48 89 81 10 01 00 00 48 8B 54 24 40 41 B8 00 00 02 00 48 85 D2 74 ?? 48 8B CE 48 2B D6 8A 01 38 04 0A 74 ?? 48 8B 44 24 30 44 09 80 58 01 00 00 8A 01 48 03 CF 84 C0 75 ?? EB ?? 48 8B 44 24 30 44 09 80 58 01 00 00 48 8B 44 24 30 44 85 80 58 01 00 00 74 ?? 4C 8B 4C 24 40 4D 85 C9 74 ?? 41 80 39 31 75 ?? 41 80 79 02 35 74 ?? 4D 85 C9 74 ?? 4C 8D 05 ?? ?? ?? ?? 48 89 74 24 20 BA 50 00 00 00 48 8D 4D 80 E8 ?? ?? ?? ?? 48 8B 4C 24 30 48 8D 55 80 E8 ?? ?? ?? ?? 89 7C 24 38 8B 44 24 38 85 C0 75 ?? 48 8B 44 24 30 C7 80 C0 01 00 00 00 20 00 00 48 8B 44 24 30 48 8B 4C 24 30 8B 90 C0 01 00 00 E8 ?? ?? ?? ?? 48 8B 4C 24 30 48 89 81 B8 01 00 00 48 8B 44 24 30 48 83 B8 B8 01 00 00 00 75 ?? 89 7C 24 38 48 8B 44 24 30 48 8D 0D ?? ?? ?? ?? 48 89 88 90 01 00 00 48 8D 0D ?? ?? ?? ?? 48 8B 44 24 30 48 89 88 98 01 00 00 48 8B 4C 24 30 48 8B 44 24 30 48 89 88 A0 01 00 00 8B 44 24 38 85 C0 75 ?? 48 8B 4C 24 30 44 8D 40 58 48 81 C1 60 01 00 00 48 8D 15 ?? ?? ?? ?? E8 ?? ?? ?? ?? 83 F8 FA 74 ?? 83 F8 FC 74 ?? 83 F8 FE 74 ?? 85 C0 74 ?? 48 8D 15 ?? ?? ?? ?? EB ?? 48 8D 15 ?? ?? ?? ?? EB ?? 48 8D 15 ?? ?? ?? ?? EB ?? 48 8D 15 ?? ?? ?? ?? 48 8B 4C 24 30 E8 ?? ?? ?? ?? 89 7C 24 38 8B 44 24 38 85 C0 74 ?? 48 8B 54 24 30 48 8B 4C 24 30 48 8B 92 B8 01 00 00 E8 ?? ?? ?? ?? 48 8B 44 24 30 48 8B 4C 24 30 48 83 A0 B8 01 00 00 00 48 85 C9 74 ?? 4C 8B 44 24 48 4D 85 C0 74 ?? 48 8B 44 24 50 48 8B D1 48 8D 4D D0 48 89 85 F0 03 00 00 41 FF D0 33 C0 4C 8D 9C 24 80 05 00 00 49 8B 73 10 49 8B 7B 18 49 8B E3 5D C3 E8 ?? ?? ?? ?? EB ?? 48 8B 44 24 30 45 33 C0 48 8B 4C 24 30 33 D2 48 8B 80 B8 01 00 00 48 89 81 70 01 00 00 48 8B 44 24 30 48 8B 4C 24 30 8B 80 C0 01 00 00 89 81 78 01 00 00 48 8B 4C 24 30 E8 ?? ?? ?? ?? 48 8B 44 24 30 EB ??"
+    },
+    {
+      "id": "lua_pushboolean",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "4C 8B 41 10 33 C0 85 D2 0F 95 C0 41 89 00"
+    },
+    {
+      "id": "lua_pushcclosure",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 4C 8B 49 20 48 8B F2"
+    },
+    {
+      "id": "lua_pushnil",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 8B 41 10 83 60 08 00 48 83 41 10 10 C3 CC CC 48 89 5C 24 08"
+    },
+    {
+      "id": "lua_pushstring",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 85 D2 75 ?? 48 8B 41 10 21 50 08 48 83 41 10 10 C3 49 83 C8 FF"
+    },
+    {
+      "id": "lua_setfield",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 57 48 83 EC 30 4D 8B D0 48 8B D9 E8 ?? ?? ?? ?? 48 8B F8 49 83 C8 FF 49 FF C0 43 80 3C 02 00 75 ?? 49 8B D2 48 8B CB E8 ?? ?? ?? ?? 4C 8B 4B 10 4C 8D 44 24 20 49 83 E9 10 48 89 44 24 20 48 8B D7 C7 44 24 28 04 00 00 00 48 8B CB"
+    },
+    {
+      "id": "lua_tolstring",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 49 8B D8 8B F2"
+    },
+    {
+      "id": "lua_type",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 83 EC 28 E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? 48 3B C1 75 ??"
+    },
+    {
+      "id": "win_AcquireSRWLockExclusive_call",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "FF 15 ?? ?? ?? ?? 49 8B 07 48 8D 54 24 40 41 0F 28 06"
+    },
+    {
+      "id": "win_CloseHandle_call",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "FF 15 ?? ?? ?? ?? FF C6 48 83 C7 08 3B B3 A0 73 00 00 7C ?? 39 AB A0 73 00 00 8B F5 7E ??"
+    },
+    {
+      "id": "win_CreateFileA_call",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "FF 15 ?? ?? ?? ?? 48 89 07 48 83 F8 FF 74 ??"
+    },
+    {
+      "id": "win_CreateThread_call",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "FF 15 ?? ?? ?? ?? 48 8B F0 48 85 C0 0F 84 ?? ?? ?? ?? E8 ?? ?? ?? ?? 48 8B D8 8B 08 48 8B 78 08"
+    },
+    {
+      "id": "win_ReleaseSRWLockExclusive_call",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "FF 15 ?? ?? ?? ?? E9 ?? ?? ?? ?? E8 ?? ?? ?? ?? 40 38 38"
+    },
+    {
+      "id": "win_Sleep_call",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "FF 15 ?? ?? ?? ?? 45 8B 5C AD 00 45 2B DF 45 3B E3"
+    },
+    {
+      "id": "win_WriteFile_call",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "FF 15 ?? ?? ?? ?? 48 C7 45 28 00 00 00 00 E9 ?? ?? ?? ?? 33 C0"
+    }
+  ],
+  "symbols": {
+    "original_io": {
+      "signature": "original_io",
+      "offset": 0
+    },
+    "original_close": {
+      "signature": "original_close",
+      "offset": 0
+    },
+    "exit_crt": {
+      "signature": "exit_crt",
+      "offset": 0
+    },
+    "exit_shutdown": {
+      "signature": "exit_shutdown",
+      "offset": 0
+    },
+    "exit_quit_1": {
+      "signature": "exit_quit_1",
+      "offset": 0
+    },
+    "win_ExitProcess": {
+      "relative": {
+        "from": {
+          "signature": "exit_quit_1",
+          "offset": 163
+        },
+        "kind": "rel32",
+        "operand_offset": 2,
+        "instruction_end_offset": 6
+      }
+    },
+    "exit_quit_2": {
+      "signature": "exit_quit_2",
+      "offset": 0
+    },
+    "lua_pushboolean": {
+      "signature": "lua_pushboolean",
+      "offset": 0
+    },
+    "lua_pushcclosure": {
+      "signature": "lua_pushcclosure",
+      "offset": 0
+    },
+    "lua_pushnil": {
+      "signature": "lua_pushnil",
+      "offset": 0
+    },
+    "lua_pushstring": {
+      "signature": "lua_pushstring",
+      "offset": 0
+    },
+    "lua_setfield": {
+      "signature": "lua_setfield",
+      "offset": 0
+    },
+    "lua_tolstring": {
+      "signature": "lua_tolstring",
+      "offset": 0
+    },
+    "lua_type": {
+      "signature": "lua_type",
+      "offset": 0
+    },
+    "win_AcquireSRWLockExclusive_call": {
+      "signature": "win_AcquireSRWLockExclusive_call",
+      "offset": 0
+    },
+    "win_AcquireSRWLockExclusive": {
+      "relative": {
+        "from": {
+          "symbol": "win_AcquireSRWLockExclusive_call"
+        },
+        "kind": "rel32",
+        "operand_offset": 2,
+        "instruction_end_offset": 6
+      }
+    },
+    "win_CloseHandle_call": {
+      "signature": "win_CloseHandle_call",
+      "offset": 0
+    },
+    "win_CloseHandle": {
+      "relative": {
+        "from": {
+          "symbol": "win_CloseHandle_call"
+        },
+        "kind": "rel32",
+        "operand_offset": 2,
+        "instruction_end_offset": 6
+      }
+    },
+    "win_CreateFileA_call": {
+      "signature": "win_CreateFileA_call",
+      "offset": 0
+    },
+    "win_CreateFileA": {
+      "relative": {
+        "from": {
+          "symbol": "win_CreateFileA_call"
+        },
+        "kind": "rel32",
+        "operand_offset": 2,
+        "instruction_end_offset": 6
+      }
+    },
+    "win_CreateThread_call": {
+      "signature": "win_CreateThread_call",
+      "offset": 0
+    },
+    "win_CreateThread": {
+      "relative": {
+        "from": {
+          "symbol": "win_CreateThread_call"
+        },
+        "kind": "rel32",
+        "operand_offset": 2,
+        "instruction_end_offset": 6
+      }
+    },
+    "win_ReleaseSRWLockExclusive_call": {
+      "signature": "win_ReleaseSRWLockExclusive_call",
+      "offset": 0
+    },
+    "win_ReleaseSRWLockExclusive": {
+      "relative": {
+        "from": {
+          "symbol": "win_ReleaseSRWLockExclusive_call"
+        },
+        "kind": "rel32",
+        "operand_offset": 2,
+        "instruction_end_offset": 6
+      }
+    },
+    "win_Sleep_call": {
+      "signature": "win_Sleep_call",
+      "offset": 0
+    },
+    "win_Sleep": {
+      "relative": {
+        "from": {
+          "symbol": "win_Sleep_call"
+        },
+        "kind": "rel32",
+        "operand_offset": 2,
+        "instruction_end_offset": 6
+      }
+    },
+    "win_WriteFile_call": {
+      "signature": "win_WriteFile_call",
+      "offset": 0
+    },
+    "win_WriteFile": {
+      "relative": {
+        "from": {
+          "symbol": "win_WriteFile_call"
+        },
+        "kind": "rel32",
+        "operand_offset": 2,
+        "instruction_end_offset": 6
+      }
+    }
+  },
+  "guards": [],
+  "writes": [
+    {
+      "id": "original_io",
+      "at": {
+        "symbol": "original_io"
+      },
+      "expected": "48895c2408",
+      "bytes": "e900000000"
+    },
+    {
+      "id": "original_close",
+      "at": {
+        "symbol": "original_close"
+      },
+      "expected": "48895c2408",
+      "bytes": "e900000000"
+    },
+    {
+      "id": "exit_crt_hook",
+      "at": {
+        "symbol": "exit_crt"
+      },
+      "expected": "40534883ec208bd9",
+      "bytes": "e900000000909090"
+    },
+    {
+      "id": "exit_shutdown_hook",
+      "at": {
+        "symbol": "exit_shutdown"
+      },
+      "expected": "48895c240857",
+      "bytes": "e90000000090"
+    },
+    {
+      "id": "exit_quit_1_hook",
+      "at": {
+        "signature": "exit_quit_1",
+        "offset": 157
+      },
+      "expected": "85c0740933c9",
+      "bytes": "e90000000090"
+    },
+    {
+      "id": "exit_quit_2_hook",
+      "at": {
+        "signature": "exit_quit_2",
+        "offset": 176
+      },
+      "expected": "85c0740933c9",
+      "bytes": "e90000000090"
+    }
+  ],
+  "fixups": [
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "original_io",
+        "offset": 1
+      },
+      "target": {
+        "block": "logging_code",
+        "offset": 2960
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "original_io",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 6
+      },
+      "target": {
+        "signature": "original_io",
+        "offset": 5
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 10
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "original_close",
+        "offset": 1
+      },
+      "target": {
+        "block": "logging_code",
+        "offset": 3168
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "original_close",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 22
+      },
+      "target": {
+        "signature": "original_close",
+        "offset": 5
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 26
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_stubs",
+        "offset": 8
+      },
+      "target": {
+        "block": "logging_code",
+        "offset": 2064
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_stubs",
+        "offset": 12
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_stubs",
+        "offset": 15
+      },
+      "target": {
+        "signature": "exit_crt",
+        "offset": 8
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_stubs",
+        "offset": 19
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "exit_crt_hook",
+        "offset": 1
+      },
+      "target": {
+        "block": "logging_stubs",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "exit_crt_hook",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_stubs",
+        "offset": 53
+      },
+      "target": {
+        "block": "logging_code",
+        "offset": 2064
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_stubs",
+        "offset": 57
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_stubs",
+        "offset": 72
+      },
+      "target": {
+        "signature": "exit_shutdown",
+        "offset": 6
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_stubs",
+        "offset": 76
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "exit_shutdown_hook",
+        "offset": 1
+      },
+      "target": {
+        "block": "logging_stubs",
+        "offset": 32
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "exit_shutdown_hook",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_stubs",
+        "offset": 84
+      },
+      "target": {
+        "signature": "exit_quit_1",
+        "offset": 170
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_stubs",
+        "offset": 88
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_stubs",
+        "offset": 93
+      },
+      "target": {
+        "signature": "exit_quit_1",
+        "offset": 169
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_stubs",
+        "offset": 97
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_stubs",
+        "offset": 99
+      },
+      "target": {
+        "block": "logging_code",
+        "offset": 3200
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_stubs",
+        "offset": 103
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "exit_quit_1_hook",
+        "offset": 1
+      },
+      "target": {
+        "block": "logging_stubs",
+        "offset": 80
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "exit_quit_1_hook",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_stubs",
+        "offset": 116
+      },
+      "target": {
+        "signature": "exit_quit_2",
+        "offset": 189
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_stubs",
+        "offset": 120
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_stubs",
+        "offset": 125
+      },
+      "target": {
+        "signature": "exit_quit_2",
+        "offset": 188
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_stubs",
+        "offset": 129
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_stubs",
+        "offset": 131
+      },
+      "target": {
+        "block": "logging_code",
+        "offset": 3200
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_stubs",
+        "offset": 135
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "exit_quit_2_hook",
+        "offset": 1
+      },
+      "target": {
+        "block": "logging_stubs",
+        "offset": 112
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "exit_quit_2_hook",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 102
+      },
+      "target": {
+        "symbol": "win_WriteFile"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 106
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 255
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 8
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 259
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 262
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 263008
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 266
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 279
+      },
+      "target": {
+        "symbol": "win_Sleep"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 283
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 288
+      },
+      "target": {
+        "symbol": "win_AcquireSRWLockExclusive"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 292
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 294
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 298
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 305
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 32
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 309
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 340
+      },
+      "target": {
+        "symbol": "win_ReleaseSRWLockExclusive"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 344
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 357
+      },
+      "target": {
+        "symbol": "win_ReleaseSRWLockExclusive"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 361
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 664
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 8
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 668
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 673
+      },
+      "target": {
+        "symbol": "win_AcquireSRWLockExclusive"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 677
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 680
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 684
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 695
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 4
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 699
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 736
+      },
+      "target": {
+        "symbol": "win_CreateThread"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 740
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 754
+      },
+      "target": {
+        "symbol": "win_CloseHandle"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 758
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 760
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 4
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 768
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 771
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 32
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 775
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 868
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 48
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 872
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 1096
+      },
+      "target": {
+        "symbol": "win_CreateFileA"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 1100
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 1162
+      },
+      "target": {
+        "symbol": "win_ReleaseSRWLockExclusive"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 1166
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 1197
+      },
+      "target": {
+        "symbol": "win_CloseHandle"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 1201
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 1263
+      },
+      "target": {
+        "symbol": "win_ReleaseSRWLockExclusive"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 1267
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 1285
+      },
+      "target": {
+        "symbol": "win_ReleaseSRWLockExclusive"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 1289
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 1343
+      },
+      "target": {
+        "symbol": "lua_type"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 1347
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 1361
+      },
+      "target": {
+        "symbol": "lua_type"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 1365
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 1374
+      },
+      "target": {
+        "symbol": "lua_pushnil"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 1378
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 1422
+      },
+      "target": {
+        "symbol": "lua_tolstring"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 1426
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 1443
+      },
+      "target": {
+        "symbol": "lua_tolstring"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 1447
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 1668
+      },
+      "target": {
+        "symbol": "lua_type"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 1672
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 1719
+      },
+      "target": {
+        "symbol": "lua_tolstring"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 1723
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 1837
+      },
+      "target": {
+        "symbol": "lua_type"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 1841
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 1921
+      },
+      "target": {
+        "symbol": "lua_pushstring"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 1925
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2082
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 8
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2086
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2091
+      },
+      "target": {
+        "symbol": "win_AcquireSRWLockExclusive"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2095
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2098
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 32
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2102
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2154
+      },
+      "target": {
+        "symbol": "win_ReleaseSRWLockExclusive"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2158
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2200
+      },
+      "target": {
+        "symbol": "lua_pushboolean"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2204
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2385
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 8
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2389
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2394
+      },
+      "target": {
+        "symbol": "win_AcquireSRWLockExclusive"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2398
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2401
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2405
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2416
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 48
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2420
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2511
+      },
+      "target": {
+        "symbol": "win_ReleaseSRWLockExclusive"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2515
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2807
+      },
+      "target": {
+        "symbol": "lua_type"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2811
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2825
+      },
+      "target": {
+        "symbol": "lua_type"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2829
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2840
+      },
+      "target": {
+        "symbol": "lua_pushboolean"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2844
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2878
+      },
+      "target": {
+        "symbol": "lua_tolstring"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2882
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2899
+      },
+      "target": {
+        "symbol": "lua_tolstring"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2903
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 2930
+      },
+      "target": {
+        "symbol": "lua_pushboolean"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 2934
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3010
+      },
+      "target": {
+        "symbol": "lua_pushcclosure"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3014
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3030
+      },
+      "target": {
+        "symbol": "lua_setfield"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3034
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3044
+      },
+      "target": {
+        "symbol": "lua_pushcclosure"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3048
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3064
+      },
+      "target": {
+        "symbol": "lua_setfield"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3068
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3082
+      },
+      "target": {
+        "symbol": "lua_pushcclosure"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3086
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3102
+      },
+      "target": {
+        "symbol": "lua_setfield"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3106
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3120
+      },
+      "target": {
+        "symbol": "lua_pushcclosure"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3124
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3140
+      },
+      "target": {
+        "symbol": "lua_setfield"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3144
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3220
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 8
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3224
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3229
+      },
+      "target": {
+        "symbol": "win_AcquireSRWLockExclusive"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3233
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3235
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3243
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3246
+      },
+      "target": {
+        "block": "logging_state",
+        "offset": 32
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3250
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3276
+      },
+      "target": {
+        "symbol": "win_CloseHandle"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3280
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3304
+      },
+      "target": {
+        "symbol": "win_ReleaseSRWLockExclusive"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3308
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "logging_code",
+        "offset": 3313
+      },
+      "target": {
+        "symbol": "win_ExitProcess"
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "logging_code",
+        "offset": 3317
+      }
+    }
+  ],
+  "runtime_functions": [
+    {
+      "begin": {
+        "block": "logging_stubs",
+        "offset": 0
+      },
+      "end": {
+        "block": "logging_stubs",
+        "offset": 19
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 0
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_stubs",
+        "offset": 32
+      },
+      "end": {
+        "block": "logging_stubs",
+        "offset": 61
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 8
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_stubs",
+        "offset": 61
+      },
+      "end": {
+        "block": "logging_stubs",
+        "offset": 76
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 16
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_code",
+        "offset": 32
+      },
+      "end": {
+        "block": "logging_code",
+        "offset": 240
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 24
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_code",
+        "offset": 240
+      },
+      "end": {
+        "block": "logging_code",
+        "offset": 372
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 40
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_code",
+        "offset": 384
+      },
+      "end": {
+        "block": "logging_code",
+        "offset": 1296
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 52
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_code",
+        "offset": 1296
+      },
+      "end": {
+        "block": "logging_code",
+        "offset": 2056
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 76
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_code",
+        "offset": 2064
+      },
+      "end": {
+        "block": "logging_code",
+        "offset": 2173
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 96
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_code",
+        "offset": 2176
+      },
+      "end": {
+        "block": "logging_code",
+        "offset": 2216
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 112
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_code",
+        "offset": 2224
+      },
+      "end": {
+        "block": "logging_code",
+        "offset": 2279
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 120
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_code",
+        "offset": 2288
+      },
+      "end": {
+        "block": "logging_code",
+        "offset": 2343
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 128
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_code",
+        "offset": 2352
+      },
+      "end": {
+        "block": "logging_code",
+        "offset": 2754
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 136
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_code",
+        "offset": 2768
+      },
+      "end": {
+        "block": "logging_code",
+        "offset": 2948
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 156
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_code",
+        "offset": 2960
+      },
+      "end": {
+        "block": "logging_code",
+        "offset": 3158
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 168
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_code",
+        "offset": 3168
+      },
+      "end": {
+        "block": "logging_code",
+        "offset": 3191
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 180
+      }
+    },
+    {
+      "begin": {
+        "block": "logging_code",
+        "offset": 3200
+      },
+      "end": {
+        "block": "logging_code",
+        "offset": 3328
+      },
+      "unwind": {
+        "block": "logging_unwind",
+        "offset": 188
+      }
+    }
+  ],
+  "parameters": [],
+  "assets": [
+    {
+      "id": "logging_bootstrap",
+      "virtual_path": "script/_lib/mod/wh3_ext_native_logging.lua",
+      "sha256": "57cd39876d0fac8b0d148d3e57881e723a95a6439856628413559197c165acdc",
+      "type": "pack_entry",
+      "required": true
+    }
+  ]
+}

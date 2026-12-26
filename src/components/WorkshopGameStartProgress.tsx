@@ -120,6 +120,7 @@ const stageCopyKey: Record<string, string> = {
   cleaning: "workshopGameStartCleaning",
   checkpointing: "workshopGameStartCheckpointing",
   saving: "workshopGameStartCheckpointing",
+  lowdetail: "lowDetailAssetsBuilding",
   launch: "workshopGameStartLaunching",
   launching: "workshopGameStartLaunching",
   completed: "workshopGameStartComplete",
@@ -141,6 +142,7 @@ const stageFallback: Record<string, string> = {
   cleaning: "Cleaning up Workshop mods…",
   checkpointing: "Saving Workshop staging checkpoint…",
   saving: "Saving Workshop staging checkpoint…",
+  lowdetail: "Building the files. Only needed the first time and after a game update.",
   launch: "Launching game…",
   launching: "Launching game…",
   completed: "Workshop mods ready",
@@ -295,7 +297,10 @@ const WorkshopGameStartProgressCard = memo(() => {
   const percent = getProgressPercent(progress);
   const currentItem = getCurrentItem(progress);
   const stageLabel = getStageLabel(localized, progress.stage);
-  const title = localized.workshopGameStartTitle || "Preparing Workshop mods for game start";
+  const title =
+    progress.stage.toLowerCase() === "lowdetail"
+      ? localized.lowDetailAssets || "Low-detail test assets"
+      : localized.workshopGameStartTitle || "Preparing Workshop mods for game start";
   const progressLabel = localized.workshopGameStartProgressLabel || "Workshop mod staging progress";
   const isOptimizingStage = progress.stage.toLowerCase() === "optimizing" && status === "running" && !stagingComplete;
   const optimizingValues = {

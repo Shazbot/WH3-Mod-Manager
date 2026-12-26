@@ -747,6 +747,8 @@ async fn option_pack(
     let wanted = options.units_as_generals
         || options.skip_intro_movies
         || options.script_logging
+        || options.faster_campaign_loading
+        || options.native_logging
         || options.auto_start_custom_battle
         || options.auto_start_new_campaign
         || options.remove_unused_mixer_factions
@@ -844,6 +846,8 @@ async fn option_pack(
             script_logging: options.script_logging,
             auto_start_custom_battle: options.auto_start_custom_battle,
             auto_start_new_campaign: options.auto_start_new_campaign,
+            faster_campaign_loading: options.faster_campaign_loading,
+            native_logging: options.native_logging,
         },
         auto_start_scripts: auto_start.then(auto_start_scripts),
         mixer_startpos_path: mixer_path,

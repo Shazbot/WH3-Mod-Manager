@@ -1,0 +1,113 @@
+{
+  "format": "wh3-native-patch",
+  "format_version": 2,
+  "on_failure": "warn",
+  "package": {
+    "id": "whmm.load.find-by-name",
+    "version": "1.0.0",
+    "name": "Faster find by name",
+    "description": "Compares string lengths before the bytes."
+  },
+  "requires_loader": {
+    "min_version": "2.1.0",
+    "capabilities": [
+      "blocks.v1",
+      "fixups.v1",
+      "win64-unwind.v1",
+      "startup-activation.v1",
+      "signatures.v2"
+    ]
+  },
+  "target": {
+    "id": "game",
+    "filename": "Warhammer3.exe",
+    "machine": "amd64"
+  },
+  "lifecycle": {
+    "apply": "startup",
+    "before": "game_initialization",
+    "change": "restart",
+    "lifetime": "process"
+  },
+  "allocation_policy": {
+    "type": "module_window",
+    "module": "game",
+    "min_rva": "after_image",
+    "max_rva_exclusive": "0x80000000"
+  },
+  "requires": [],
+  "conflicts": [],
+  "claims": [],
+  "blocks": [
+    {
+      "id": "code",
+      "size": 191,
+      "alignment": 64,
+      "protection": "rx",
+      "source": {
+        "base64": "TItBGItBFE2NDMBNOcgPhKgAAABMi1IITInQSMHoPIP4CHQFRIsa6w5Jweo4QYPiD0WJ00mJ0kmLEEiLingBAABIichIweg8g/gIdE1EOZpwAQAAdVlEidpIg/oIcidIi0QR+Ek7RBL4dURIg+oISIP6CHPqSIXSdAhIiwFJOwJ1LUmLAMOF0nT4D7ZEEf9BOkQS/3UZ/8rr7EjB6TiD4Q9EOdl1CUiNinABAADrp0mDwAhNOcgPhXv///8xwMM=",
+        "sha256": "b71aebb3543e47d9e58c0b77e2af00c091eadfdcc821928eec2b631ff6d2c5e2"
+      }
+    }
+  ],
+  "signatures": [
+    {
+      "id": "find",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 60 48 8B 59 18 48 8B EA 8B 41 14 48 8D 3C C3 EB 4A 48 8B 33 48 8D 54 24 40 48 8D 8E 70 01 00 00 E8 ?? ?? ?? ?? 48 8D 54 24 50 48 8B CD 0F 10 00 F3 0F 7F 44 24 20 E8 ?? ?? ?? ?? 48 8D 54 24 20 48 8D 4C 24 30 0F 10 00 F3 0F 7F 44 24 30 E8 ?? ?? ?? ?? 84 C0 75 21 48 83 C3 08 48 3B DF 75 B1 33 C0 4C 8D 5C 24 60 49 8B 5B 10 49 8B 6B 18 49 8B 73 20 49 8B E3 5F C3 48 8B C6 EB E5"
+    }
+  ],
+  "symbols": {
+    "string_view": {
+      "relative": {
+        "from": {
+          "signature": "find"
+        },
+        "kind": "rel32",
+        "operand_offset": 52,
+        "instruction_end_offset": 56
+      }
+    }
+  },
+  "guards": [
+    {
+      "id": "string_view",
+      "at": {
+        "symbol": "string_view"
+      },
+      "expected": "4c8b410849b900000000000000f0498bc04923c149b90000000000000080493bc174108b01498bc848894208488bc248890ac349c1e8384183e00f48890a418bc048894208488bc2c3"
+    }
+  ],
+  "writes": [
+    {
+      "id": "find_by_name",
+      "at": {
+        "signature": "find"
+      },
+      "expected": "48895c2408",
+      "bytes": "e900000000"
+    }
+  ],
+  "fixups": [
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "find_by_name",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "find_by_name",
+        "offset": 5
+      }
+    }
+  ],
+  "runtime_functions": [],
+  "parameters": [],
+  "assets": []
+}

@@ -101,7 +101,7 @@ fn strings(values: &[String]) -> Json {
     Json::Arr(values.iter().map(|v| Json::Str(v.clone())).collect())
 }
 
-const APP_FLAGS: [&str; 22] = [
+const APP_FLAGS: [&str; 25] = [
     "preset",
     "only",
     "enable",
@@ -114,6 +114,9 @@ const APP_FLAGS: [&str; 22] = [
     "save",
     "skip-intros",
     "script-logging",
+    "fast-loading",
+    "native-logging",
+    "low-detail-assets",
     "lua-socket",
     "auto-start-battle",
     "auto-start-campaign",
@@ -126,7 +129,7 @@ const APP_FLAGS: [&str; 22] = [
     "app-path",
 ];
 
-const LAUNCH_FLAGS: [&str; 19] = [
+const LAUNCH_FLAGS: [&str; 22] = [
     "preset",
     "only",
     "enable",
@@ -137,6 +140,9 @@ const LAUNCH_FLAGS: [&str; 19] = [
     "save",
     "skip-intros",
     "script-logging",
+    "fast-loading",
+    "native-logging",
+    "low-detail-assets",
     "lua-socket",
     "time-campaign-load",
     "campaign-load-timeout",
@@ -195,6 +201,9 @@ fn app_request(command: &[String], args: &Args, mut request: Request) -> Result<
     for (flag, key) in [
         ("skip-intros", "skipIntroMovies"),
         ("script-logging", "scriptLogging"),
+        ("fast-loading", "fasterCampaignLoading"),
+        ("native-logging", "nativeLogging"),
+        ("low-detail-assets", "lowDetailAssets"),
         ("lua-socket", "luaSocket"),
         ("time-campaign-load", "timeCampaignLoad"),
         ("auto-start-battle", "autoStartCustomBattle"),
@@ -710,4 +719,31 @@ pub fn build(command: &[String], args: &Args, context: &Context) -> Result<JsonO
         "Unknown command: {}",
         if name.is_empty() { "(empty)" } else { &name }
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use whmm_automation::policy::FilesystemPolicy;
+    use whmm_automation::CancelToken;
+
+    #[test]
+    fn launch_option_flags_become_the_options_of_the_request() {
+        let arguments = [
+            "game",
+            "launch",
+            "--fast-loading",
+            "--native-logging",
+            "--low-detail-assets",
+        ]
+        .map(str::to_string);
+        let args = crate::args::parse(&arguments).unwrap();
+        let policy = FilesystemPolicy::new(None, None, CancelToken::default());
+        let context = Context::new(policy);
+        let request = build(&["game".into(), "launch".into()], &args, &context).unwrap();
+        let options = request.get("options").and_then(Json::as_obj).unwrap();
+        for key in ["fasterCampaignLoading", "nativeLogging", "lowDetailAssets"] {
+            assert_eq!(options.get(key), Some(&Json::Bool(true)), "{key}");
+        }
+    }
 }

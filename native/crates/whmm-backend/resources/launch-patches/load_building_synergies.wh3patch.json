@@ -1,0 +1,168 @@
+{
+  "format": "wh3-native-patch",
+  "format_version": 2,
+  "on_failure": "warn",
+  "package": {
+    "id": "whmm.load.building-synergies",
+    "version": "1.0.0",
+    "name": "Faster AI building synergies",
+    "description": "Checks once per rule whether any building pair can overlap."
+  },
+  "requires_loader": {
+    "min_version": "2.1.0",
+    "capabilities": [
+      "blocks.v1",
+      "fixups.v1",
+      "win64-unwind.v1",
+      "startup-activation.v1",
+      "signatures.v2"
+    ]
+  },
+  "target": {
+    "id": "game",
+    "filename": "Warhammer3.exe",
+    "machine": "amd64"
+  },
+  "lifecycle": {
+    "apply": "startup",
+    "before": "game_initialization",
+    "change": "restart",
+    "lifetime": "process"
+  },
+  "allocation_policy": {
+    "type": "module_window",
+    "module": "game",
+    "min_rva": "after_image",
+    "max_rva_exclusive": "0x80000000"
+  },
+  "requires": [],
+  "conflicts": [],
+  "claims": [],
+  "blocks": [
+    {
+      "id": "code",
+      "size": 228,
+      "alignment": 64,
+      "protection": "rx",
+      "source": {
+        "base64": "SMdF+AAAAABIi33Ii0XETI08x02LTQhBi0UESI0EQE2NFMHrGEmLAUiJ+Ug5AXRYSIPBCEw5+XXySYPBGE050XXjSYn4TYn7RTHSSYsASY1ICOsJSDkBdCpIg8EITDnZdfJJg8AITTnYdeBFhdJ1C0H/wkmJ2E2J8+vQSMdF+AEAAADpAAAAAEmLQQhIidlIOQF070iDwQhMOfF18uuazMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMSIN9+AB1DUGLRQRJi1UI6QAAAABMiw9MixMx0kUxwOkAAAAA",
+        "sha256": "db72d9eabde9dad4283bc2e4da9693482d4d6c930c281df511c1141931788be4"
+      }
+    }
+  ],
+  "signatures": [
+    {
+      "id": "synergy",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 48 89 74 24 18 55 57 41 55 41 56 41 57 48 8B EC 48 83 EC 70 83 65 D0 00 48 8B F2 83 65 D4 00 49 8B F8 4C 8B 82 E8 00 00 00 49 8B D9 48 8B 92 E0 00 00 00 4C 8B E9 48 83 65 D8 00 4C 8B 9E 18 01 00 00 48 8B 86 D8 00 00 00 4C 8B 96 20 01 00 00 48 85 D2 74 2B 48 8D 4D D0 4D 85 C0 74 1B 49 3B D0 75 0F 48 89 55 38 48 8D 55 38 E8 ?? ?? ?? ?? EB 5B E8 ?? ?? ?? ?? EB 54 E8 ?? ?? ?? ?? EB 4D 4D 85 DB 74 11 4D 8B C3 48 8D 55 D0 48 8B CB E8 ?? ?? ?? ?? EB 37 48 85 C0 74 1E 4C 8B 80 88 00 00 00 48 8D 4D D0 8B 80 84 00 00 00 33 D2 4D 8D 0C C0 E8 ?? ?? ?? ?? EB 14 4D 85 D2 74 0F 4D 8B C2 48 8D 55 D0 48 8B CF E8 ?? ?? ?? ?? 83 65 C0 00 83 65 C4 00 48 83 65 C8 00 48 8B 96 F8 00 00 00 4C 8B 86 00 01 00 00 4C 8B 8E 28 01 00 00 48 8B 86 F0 00 00 00 48 8B 8E 30 01 00 00 48 85 D2 74 2B 48 8D 4D C0 4D 85 C0 74 1B 49 3B D0 75 0F 48 89 55 38 48 8D 55 38 E8 ?? ?? ?? ?? EB 5B E8 ?? ?? ?? ?? EB 54 E8 ?? ?? ?? ?? EB 4D 4D 85 C9 74 11 4D 8B C1 48 8D 55 C0 48 8B CB E8 ?? ?? ?? ?? EB 37 48 85 C0 74 1E 4C 8B 80 88 00 00 00 48 8D 4D C0 8B 80 84 00 00 00 33 D2 4D 8D 0C C0 E8 ?? ?? ?? ?? EB 14 48 85 C9 74 0F 4C 8B C1 48 8D 55 C0 48 8B CF E8 ?? ?? ?? ?? 8B 45 D4 85 C0 0F 84 DB 00 00 00 83 7D C4 00 0F 84 D1 00 00 00 48 8B 5D D8 4C 8D 34 C3 E9 BB 00 00 00 8B 45 C4 48 8B 7D C8 4C 8D 3C C7 E9 9E 00 00 00 41 8B 45 04 49 8B 55 08 4C 8B 0F 4C 8B 13 48 8D 0C 40 4C 8D 04 CA EB 0F 4C 39 0A 75 06 4C 39 52 08 74 09 48 83 C2 18 49 3B D0 75 EC 48 8B 86 08 01 00 00 49 3B D0 74 4A 48 8B 4A 10 8B 40 20 39 41 20 7D 56 48 8D 42 18 49 3B C0 74 1A 0F 10 00 0F 11 02 F2 0F 10 48 10 48 83 C0 18 F2 0F 11 4A 10 48 83 C2 18 EB E1 41 FF 4D 04 48 8B 07 48 89 45 E0 48 8B 03 48 89 45 E8 48 8B 86 08 01 00 00 EB 08 4C 89 4D E0 4C 89 55 E8 48 8D 55 E0 48 89 45 F0 49 8B CD E8 ?? ?? ?? ?? 48 83 C7 08 49 3B FF 0F 85 59 FF FF FF 48 83 C3 08 49 3B DE 0F 85 3C FF FF FF 48 8B 7D C8 48 85 FF 74 28 48 8B D7 48 8D 4D E0 E8 ?? ?? ?? ?? 48 8B 4D E0 E8 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 85 C0 74 07 33 D2 48 8B CF FF D0 48 8B 5D D8 48 85 DB 74 28 48 8B D3 48 8D 4D E0 E8 ?? ?? ?? ?? 48 8B 4D E0 E8 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 85 C0 74 07 33 D2 48 8B CB FF D0 4C 8D 5C 24 70 49 8B 5B 30 49 8B 73 40 49 8B E3 41 5F 41 5E 41 5D 5F 5D C3"
+    }
+  ],
+  "symbols": {},
+  "guards": [],
+  "writes": [
+    {
+      "id": "synergy_check",
+      "at": {
+        "signature": "synergy",
+        "offset": 412
+      },
+      "expected": "e9bb000000",
+      "bytes": "e900000000"
+    },
+    {
+      "id": "synergy_pair",
+      "at": {
+        "signature": "synergy",
+        "offset": 433
+      },
+      "expected": "418b4504498b5508",
+      "bytes": "e900000000909090"
+    }
+  ],
+  "fixups": [
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 132
+      },
+      "target": {
+        "signature": "synergy",
+        "offset": 604
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 136
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 208
+      },
+      "target": {
+        "signature": "synergy",
+        "offset": 441
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 212
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 224
+      },
+      "target": {
+        "signature": "synergy",
+        "offset": 477
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 228
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "synergy_check",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "synergy_check",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "synergy_pair",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 192
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "synergy_pair",
+        "offset": 5
+      }
+    }
+  ],
+  "runtime_functions": [],
+  "parameters": [],
+  "assets": []
+}

@@ -632,6 +632,14 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
         }
     }
 
+    // The low-detail copies of the game's assets: the last lines of the list, so every other pack wins over them.
+    let wanted = options.low_detail_assets;
+    let Ok(low_detail_lines) = low_detail::prepare(launch, &captured, request, wanted).await else {
+        launch.clean_staging_after_failed_launch().await;
+        return StartGameResult::failed(CANCELED_MESSAGE);
+    };
+    extras.extend(low_detail_lines);
+
     // 4. The mod list's working-directory lines and names.
     let linux_bit = if launch.env.platform == LaunchPlatform::Linux {
         "Z:"
@@ -1298,6 +1306,8 @@ fn describe(candidate: &Candidate) -> String {
 pub mod epic_launch;
 #[path = "launch_flows.rs"]
 mod flow;
+#[path = "launch_low_detail.rs"]
+mod low_detail;
 #[path = "launch_native.rs"]
 mod native;
 #[path = "launch_prep.rs"]

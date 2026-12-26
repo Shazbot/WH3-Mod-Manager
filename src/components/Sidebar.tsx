@@ -1,6 +1,6 @@
 import Creatable from "react-select/creatable";
 import Select, { ActionMeta, SingleValue } from "react-select";
-import React, { memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import React, { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAppDispatch, useAppSelector } from "../hooks";
 import {
   addPreset,
@@ -24,6 +24,7 @@ import GameSwitcher from "./GameSwitcher";
 import selectStyle, { wrappedValueSelectStyle } from "../styles/selectStyle";
 import SaveGames from "./SaveGames";
 import SidebarTooltip from "./SidebarTooltip";
+import { describedLaunchOptions } from "./launchOptions";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import CompatScreen from "./CompatScreen";
@@ -92,6 +93,9 @@ const Sidebar = memo(() => {
   const isMakeUnitsGeneralsEnabled = useAppSelector((state) => state.app.isMakeUnitsGeneralsEnabled);
   const isScriptLoggingEnabled = useAppSelector((state) => state.app.isScriptLoggingEnabled);
   const isSkipIntroMoviesEnabled = useAppSelector((state) => state.app.isSkipIntroMoviesEnabled);
+  const isFasterCampaignLoadingEnabled = useAppSelector((state) => state.app.isFasterCampaignLoadingEnabled);
+  const isNativeLoggingEnabled = useAppSelector((state) => state.app.isNativeLoggingEnabled);
+  const isLowDetailAssetsEnabled = useAppSelector((state) => state.app.isLowDetailAssetsEnabled);
   const isAutoStartCustomBattleEnabled = useAppSelector((state) => state.app.isAutoStartCustomBattleEnabled);
   const isAutoStartNewCampaignEnabled = useAppSelector((state) => state.app.isAutoStartNewCampaignEnabled);
   const isRemoveUnusedMixerFactionsEnabled = useAppSelector((state) => state.app.isRemoveUnusedMixerFactionsEnabled);
@@ -151,6 +155,12 @@ const Sidebar = memo(() => {
   const lastSelectedPreset: SavedPreset | null = useAppSelector((state) => state.app.lastSelectedPreset);
   const areModsInOrder = useAppSelector((state) => state.app.currentPreset.version) != undefined;
 
+  const describedLaunchOptionValues = {
+    isFasterCampaignLoadingEnabled,
+    isNativeLoggingEnabled,
+    isLowDetailAssetsEnabled,
+  };
+
   const playDelayTimeoutId = useRef<NodeJS.Timeout | undefined>(undefined);
   const continueDelayTimeoutId = useRef<NodeJS.Timeout | undefined>(undefined);
   const updateNotificationTimeoutId = useRef<NodeJS.Timeout | undefined>(undefined);
@@ -204,9 +214,12 @@ const Sidebar = memo(() => {
     };
   }, [gameStartMenuPosition]);
 
-  useEffect(() => {
-    if (!gameStartMenuPosition) return;
-    gameStartMenuRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+  useLayoutEffect(() => {
+    const menu = gameStartMenuRef.current;
+    if (!gameStartMenuPosition || !menu) return;
+    // The height depends on the game's options and on how translated labels wrap, so it is measured.
+    menu.style.top = `${Math.max(8, Math.min(gameStartMenuPosition.top, window.innerHeight - menu.offsetHeight - 8))}px`;
+    menu.querySelector<HTMLButtonElement>("button")?.focus();
   }, [gameStartMenuPosition]);
 
   const openGameStartMenu = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -217,7 +230,7 @@ const Sidebar = memo(() => {
     const top = event.clientY || bounds.bottom;
     setGameStartMenuPosition({
       left: Math.max(8, Math.min(left, window.innerWidth - 296)),
-      top: Math.max(8, Math.min(top, window.innerHeight - 280)),
+      top: Math.max(8, top),
     });
   };
 
@@ -227,33 +240,50 @@ const Sidebar = memo(() => {
     checked: boolean,
     onToggle: () => void,
     disabledReason?: string,
-  ) => (
-    <button
-      key={key}
-      type="button"
-      role="menuitemcheckbox"
-      aria-checked={checked}
-      aria-disabled={disabledReason ? true : undefined}
-      className={
-        disabledReason
-          ? "flex w-full cursor-not-allowed items-start gap-2 rounded px-3 py-2 text-left text-sm text-gray-400 focus:bg-gray-700 focus:outline-hidden"
-          : "flex w-full items-start gap-2 rounded px-3 py-2 text-left text-sm text-white hover:bg-gray-700 focus:bg-gray-700 focus:outline-hidden"
-      }
-      onClick={disabledReason ? undefined : onToggle}
-    >
-      <input
-        type="checkbox"
-        readOnly
-        disabled={!!disabledReason}
-        checked={checked}
-        className="pointer-events-none mt-0.5 accent-blue-500"
-      />
-      <span>
-        {label}
-        {disabledReason && <span className="block text-xs text-gray-400">{disabledReason}</span>}
-      </span>
-    </button>
-  );
+    description?: string,
+  ) => {
+    const descriptionId = description ? `game-start-option-${key}-description` : undefined;
+    const button = (
+      <button
+        key={key}
+        type="button"
+        aria-describedby={descriptionId}
+        role="menuitemcheckbox"
+        aria-checked={checked}
+        aria-disabled={disabledReason ? true : undefined}
+        className={
+          disabledReason
+            ? "flex w-full cursor-not-allowed items-start gap-2 rounded px-3 py-2 text-left text-sm text-gray-400 focus:bg-gray-700 focus:outline-hidden"
+            : "flex w-full items-start gap-2 rounded px-3 py-2 text-left text-sm text-white hover:bg-gray-700 focus:bg-gray-700 focus:outline-hidden"
+        }
+        onClick={disabledReason ? undefined : onToggle}
+      >
+        <input
+          type="checkbox"
+          readOnly
+          disabled={!!disabledReason}
+          checked={checked}
+          className="pointer-events-none mt-0.5 accent-blue-500"
+        />
+        <span>
+          {label}
+          {disabledReason && <span className="block text-xs text-gray-400">{disabledReason}</span>}
+        </span>
+      </button>
+    );
+    if (!description) return button;
+    return (
+      <div key={key} className="make-tooltip-w-full">
+        {/* Portalled above the menu's layer; shows on hover and on keyboard focus. */}
+        <SidebarTooltip placement="right" content={<p className="max-w-xs">{description}</p>}>
+          {button}
+        </SidebarTooltip>
+        <span id={descriptionId} hidden>
+          {description}
+        </span>
+      </div>
+    );
+  };
 
   const playGameClicked = useCallback(
     (forcedDelayTime?: number) => {
@@ -282,6 +312,9 @@ const Sidebar = memo(() => {
             window.api?.startGame(mods, areModsInOrder, {
               isMakeUnitsGeneralsEnabled,
               isSkipIntroMoviesEnabled,
+              isFasterCampaignLoadingEnabled,
+              isNativeLoggingEnabled,
+              isLowDetailAssetsEnabled,
               isScriptLoggingEnabled,
               isAutoStartCustomBattleEnabled,
               isAutoStartNewCampaignEnabled,
@@ -304,6 +337,9 @@ const Sidebar = memo(() => {
       window.api?.startGame(mods, areModsInOrder, {
         isMakeUnitsGeneralsEnabled,
         isSkipIntroMoviesEnabled,
+        isFasterCampaignLoadingEnabled,
+        isNativeLoggingEnabled,
+        isLowDetailAssetsEnabled,
         isScriptLoggingEnabled,
         isAutoStartCustomBattleEnabled,
         isAutoStartNewCampaignEnabled,
@@ -335,6 +371,9 @@ const Sidebar = memo(() => {
       isMakeUnitsGeneralsEnabled,
       isScriptLoggingEnabled,
       isSkipIntroMoviesEnabled,
+      isFasterCampaignLoadingEnabled,
+      isNativeLoggingEnabled,
+      isLowDetailAssetsEnabled,
       isWaitingForContinueRelaunch,
       isWaitingForRelaunch,
       isWH3Running,
@@ -374,6 +413,9 @@ const Sidebar = memo(() => {
               {
                 isMakeUnitsGeneralsEnabled,
                 isSkipIntroMoviesEnabled,
+                isFasterCampaignLoadingEnabled,
+                isNativeLoggingEnabled,
+                isLowDetailAssetsEnabled,
                 isScriptLoggingEnabled,
                 isAutoStartCustomBattleEnabled,
                 isAutoStartNewCampaignEnabled,
@@ -401,6 +443,9 @@ const Sidebar = memo(() => {
         {
           isMakeUnitsGeneralsEnabled,
           isSkipIntroMoviesEnabled,
+          isFasterCampaignLoadingEnabled,
+          isNativeLoggingEnabled,
+          isLowDetailAssetsEnabled,
           isScriptLoggingEnabled,
           isAutoStartCustomBattleEnabled,
           isAutoStartNewCampaignEnabled,
@@ -433,6 +478,9 @@ const Sidebar = memo(() => {
       isMakeUnitsGeneralsEnabled,
       isScriptLoggingEnabled,
       isSkipIntroMoviesEnabled,
+      isFasterCampaignLoadingEnabled,
+      isNativeLoggingEnabled,
+      isLowDetailAssetsEnabled,
       isWaitingForContinueRelaunch,
       isWaitingForRelaunch,
       isWH3Running,
@@ -1151,6 +1199,18 @@ const Sidebar = memo(() => {
                     localized.enableScriptLogging || "Enable script logging",
                     !!isScriptLoggingEnabled,
                     () => dispatch(toggleIsScriptLoggingEnabled()),
+                  )}
+                {describedLaunchOptions
+                  .filter(({ option }) => gameStartOptions.includes(option))
+                  .map(({ option, stateKey, toggle, label, description }) =>
+                    renderGameStartMenuOption(
+                      option,
+                      localized[label],
+                      !!describedLaunchOptionValues[stateKey],
+                      () => dispatch(toggle()),
+                      undefined,
+                      localized[description],
+                    ),
                   )}
                 {gameStartOptions.includes("AutoStartCustomBattle") &&
                   renderGameStartMenuOption(

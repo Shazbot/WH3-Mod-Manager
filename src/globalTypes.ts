@@ -282,6 +282,9 @@ declare global {
     isMakeUnitsGeneralsEnabled: boolean;
     isScriptLoggingEnabled: boolean;
     isSkipIntroMoviesEnabled: boolean;
+    isFasterCampaignLoadingEnabled: boolean;
+    isNativeLoggingEnabled: boolean;
+    isLowDetailAssetsEnabled: boolean;
     isAutoStartCustomBattleEnabled: boolean;
     isAutoStartNewCampaignEnabled: boolean;
     isRemoveUnusedMixerFactionsEnabled: boolean;
@@ -466,6 +469,9 @@ declare global {
     | "isMakeUnitsGeneralsEnabled"
     | "isScriptLoggingEnabled"
     | "isSkipIntroMoviesEnabled"
+    | "isFasterCampaignLoadingEnabled"
+    | "isNativeLoggingEnabled"
+    | "isLowDetailAssetsEnabled"
     | "isAutoStartCustomBattleEnabled"
     | "isAutoStartNewCampaignEnabled"
     | "isRemoveUnusedMixerFactionsEnabled"
@@ -560,6 +566,9 @@ declare global {
     AppState,
     | "isMakeUnitsGeneralsEnabled"
     | "isSkipIntroMoviesEnabled"
+    | "isFasterCampaignLoadingEnabled"
+    | "isNativeLoggingEnabled"
+    | "isLowDetailAssetsEnabled"
     | "isScriptLoggingEnabled"
     | "isAutoStartCustomBattleEnabled"
     | "isAutoStartNewCampaignEnabled"

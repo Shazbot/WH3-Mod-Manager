@@ -1437,3 +1437,67 @@ async fn an_epic_launch_reports_why_it_did_not_start() {
         assert_no_secret(&fixture, &result);
     }
 }
+
+/// Without a game executable the launch ends after the mod list is written, which is all this reads.
+#[tokio::test]
+async fn the_low_detail_pack_is_built_once_and_listed_below_every_mod() {
+    let fixture = Fixture::new("low-detail", false);
+    let mods = vec![mod_json("zzz_mod.pack", &fixture.content.join("1"), true, false)];
+    write_missing_packs(&mods);
+    let mut texture = vec![0; 128 + 640];
+    texture[..4].copy_from_slice(b"DDS ");
+    // 32 x 32 DXT1, two levels, in the terrain battle group (dropped as far as the block rule lets it)
+    for (at, value) in [(12, 32u32), (16, 32), (28, 2)] {
+        texture[at..at + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    texture[84..88].copy_from_slice(b"DXT1");
+    let metadata = whmm_core::pack_write::PackWriteMetadata {
+        game: whmm_core::pack::PackGame::Wh3,
+        byte_mask: 1,
+        ref_file_count: 0,
+        header_buffer: [0; 4],
+        dependencies: Vec::new(),
+        dependency_bytes: None,
+        trailing_bytes: None,
+        pack_type: None,
+    };
+    let entry = whmm_core::pack_write::PackWriteEntry::buffer("terrain\\a.dds", texture, false);
+    whmm_core::pack_write::write_raw_pack(fixture.data.join("terrain.pack").to_str().unwrap(), &[entry], &metadata).unwrap();
+    std::fs::write(fixture.data.join("manifest.txt"), "terrain.pack\n").unwrap();
+    let cache = fixture.root.join("userdata").join("lowDetailAssets");
+    let list = || std::fs::read_to_string(fixture.game.join("used_mods.txt")).unwrap();
+    let options = json!({ "isLowDetailAssetsEnabled": true });
+
+    for _ in 0..2 {
+        fixture.launch(fixture.request(mods.clone(), options.clone(), None), fixture.env()).await;
+        let text = list();
+        assert!(
+            text.ends_with(&format!(
+                "\nadd_working_directory \"{}\";\nmod \"zzzz_whmm_low_detail.pack\";",
+                cache.display()
+            )),
+            "{text}"
+        );
+        assert!(text.find("zzz_mod.pack").unwrap() < text.find("zzzz_whmm_low_detail.pack").unwrap(), "{text}");
+    }
+    // built by the first launch only, with a card that ends complete
+    let progress = fixture.sent("workshopModStagingProgress");
+    assert_eq!(progress.iter().filter(|event| event["status"] == "complete").count(), 1, "{progress:?}");
+    assert!(progress.iter().any(|event| event["percent"] == 100 && event["status"] == "running"), "{progress:?}");
+    assert!(!fixture.backend.shared.app.launch.staging.refuses_launch_for_test(false));
+
+    fixture.launch(fixture.request(mods.clone(), json!({}), None), fixture.env()).await;
+    assert!(!list().contains("low_detail"), "{}", list());
+
+    // an update of the game: without the option the outdated cache goes at the launch
+    std::fs::write(fixture.data.join("manifest.txt"), "terrain.pack\nskyboxes.pack\n").unwrap();
+    std::fs::write(fixture.data.join("skyboxes.pack"), "not a pack").unwrap();
+    fixture.launch(fixture.request(mods.clone(), json!({}), None), fixture.env()).await;
+    assert!(!cache.exists());
+
+    // a source that cannot be read: a warning, the launch goes on without the option
+    fixture.launch(fixture.request(mods, options, None), fixture.env()).await;
+    assert!(!list().contains("low_detail"), "{}", list());
+    assert!(!cache.exists());
+    assert!(fixture.toasts().iter().any(|toast| toast.starts_with("Couldn't build the low-detail assets")));
+}

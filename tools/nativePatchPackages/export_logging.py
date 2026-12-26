@@ -1,55 +1,65 @@
 #!/usr/bin/env python3
-"""Export the v7d native logger for WHMM, using the existing companion pack."""
+"""Export the built-in native Lua logging package for stock 9.0.6; never writes an executable or a pack.
 
+The logger is `native_logging/logger.c`, compiled position independent. The RVAs below are only used to build the
+byte-pattern signatures at export time; at launch every address comes from a pattern or an operand decoded from one.
+No write covers a rel32 or RIP-relative displacement, so a rebuilt game with the same code still resolves.
+
+The Lua half is the bootstrap the option pack carries too; the manifest requires exactly those bytes.
+Needs GCC, GNU binutils, Python capstone, keystone and pefile.
+
+    python3 -B tools/nativePatchPackages/export_logging.py [exe] [--output DIR] [--analysis-deps DIR]
+"""
 import argparse
-import base64
 import bisect
 import hashlib
-import importlib.util
 import json
 from pathlib import Path
 import re
 import struct
+import subprocess
 import sys
 import tempfile
 
 import export as shared
+import export_load_patches as load
+import materialize
 
+SOURCE = Path(__file__).resolve().parent / "native_logging/logger.c"
+BOOTSTRAP_PATH = "script/_lib/mod/wh3_ext_native_logging.lua"
+BOOTSTRAP = load.OUTPUT / "wh3_ext_native_logging.lua"
 
-CODE_BASE = 0x10000000  # Export/link layout only; never a runtime address.
+CODE_BASE = 0x10000000  # export/link layout only; never a runtime address
 BACKEND_BASE = CODE_BASE + 32
-BOOTSTRAP = "script/_lib/mod/wh3_ext_native_logging.lua"
+
+# 9.0.6, export time only.
+IO = 0x184ECB8  # luaopen_io
+CLOSE = 0x183D9B4  # lua_close
+OPENLIBS = 0x183EB38  # luaL_openlibs, to confirm IO is the io library's initializer
+LUA = dict(lua_type=0x183B484, lua_tolstring=0x183B330, lua_pushstring=0x183ACA0, lua_pushnil=0x1355464,
+           lua_pushboolean=0x183AAE0, lua_pushcclosure=0x183AAFC, lua_setfield=0x183B0AC)
+IMPORTS = ("CreateFileA", "WriteFile", "CloseHandle", "GetLastError", "GetCurrentProcessId",
+           "AcquireSRWLockExclusive", "ReleaseSRWLockExclusive", "CreateThread", "Sleep", "ExitProcess")
+# Exit paths. "crt" (__crtExitProcess) and "shutdown" (a shutdown routine ending in ExitProcess(0)) are hooked at
+# their entry: flush, then run on. At the two "quit" sites "test eax, eax; je; xor ecx, ecx; call ExitProcess" the
+# call is replaced by logging_exit.
+EXIT_CRT = 0x1132A58
+EXIT_SHUTDOWN = 0x3377FF4
+EXIT_QUIT = ((0x337610C, 0x33761A9), (0x33770EC, 0x337719C))  # (function start, the test instruction)
 
 
-class Image(shared.OriginalImage):
+def run(*args):
+    return subprocess.check_output([str(a) for a in args], stderr=subprocess.STDOUT).decode()
+
+
+class Image(materialize.Image):
     def __init__(self, path, decoder):
         super().__init__(path)
         self.md = decoder
-        self.executable = [(rva, self.data[raw:raw + raw_size] + bytes(size - raw_size))
-                           for rva, size, raw_size, raw, flags in self.sections if flags & 0x20000000]
         pe = struct.unpack_from("<I", self.data, 0x3C)[0]
         pdata, length = struct.unpack_from("<II", self.data, pe + 24 + 136)
         self.runtime = list(struct.iter_unpack("<III", self.read(pdata, length)))
         self.starts = [entry[0] for entry in self.runtime]
-        self.matches = {}
-
-    def unique_signature(self, pattern):
-        if pattern in self.matches:
-            return self.matches[pattern]
-        expression = re.compile(b"".join(b"." if token == "??" else re.escape(bytes.fromhex(token))
-                                         for token in pattern.split()), re.DOTALL)
-        found = []
-        for rva, data in self.executable:
-            offset = 0
-            while (match := expression.search(data, offset)) is not None:
-                found.append(rva + match.start())
-                if len(found) > 1:
-                    raise ValueError("Signature is ambiguous")
-                offset = match.start() + 1  # Include overlapping matches.
-        if len(found) != 1:
-            raise ValueError("Signature is missing")
-        self.matches[pattern] = found[0]
-        return found[0]
 
     def function(self, rva):
         index = bisect.bisect_right(self.starts, rva) - 1
@@ -59,8 +69,38 @@ class Image(shared.OriginalImage):
                 return list(self.md.disasm(self.read(start, end - start), start))
         return list(self.md.disasm(self.read(rva, 256), rva))
 
+    def imports(self):
+        """{kernel32 function name: RVA of its import address table slot}."""
+        pe = struct.unpack_from("<I", self.data, 0x3C)[0]
+        at = struct.unpack_from("<I", self.data, pe + 24 + 120)[0]
+        result = {}
+        while True:
+            lookup, _, _, name, table = struct.unpack("<IIIII", self.read(at, 20))
+            if not name:
+                return result
+            at += 20
+            if self.cstring(name).lower() != "kernel32.dll":
+                continue
+            for index in range(65536):
+                entry = struct.unpack("<Q", self.read((lookup or table) + 8 * index, 8))[0]
+                if not entry:
+                    break
+                if not entry >> 63:
+                    result[self.cstring(entry + 2)] = table + 8 * index
 
-def pattern_for(instructions, mask_branches=True):
+    def cstring(self, rva):
+        for size in (64, 32, 16, 8, 4, 2, 1):
+            try:
+                data = self.read(rva, size)
+            except ValueError:
+                continue
+            if b"\0" in data:
+                return data.split(b"\0")[0].decode("ascii")
+        raise ValueError(f"unterminated string at {rva:#x}")
+
+
+def pattern_for(instructions):
+    """Pattern of whole instructions with every branch and RIP-relative displacement wildcarded."""
     import capstone
     from capstone.x86 import X86_OP_IMM, X86_OP_MEM, X86_REG_RIP
 
@@ -70,33 +110,31 @@ def pattern_for(instructions, mask_branches=True):
         if any(op.type == X86_OP_MEM and op.mem.base == X86_REG_RIP for op in instruction.operands):
             at, size = instruction.disp_offset, instruction.disp_size
             tokens[at:at + size] = ["??"] * size
-        if mask_branches and (instruction.group(capstone.CS_GRP_CALL) or instruction.group(capstone.CS_GRP_JUMP)):
+        if instruction.group(capstone.CS_GRP_CALL) or instruction.group(capstone.CS_GRP_JUMP):
             if any(op.type == X86_OP_IMM for op in instruction.operands):
                 at, size = instruction.imm_offset, instruction.imm_size
                 tokens[at:at + size] = ["??"] * size
-        # Avoid matching preferred-image absolute pointers, if present.
-        if instruction.imm_size == 8 and any(op.type == X86_OP_IMM and op.imm >= 0x140000000 for op in instruction.operands):
-            tokens[instruction.imm_offset:instruction.imm_offset + 8] = ["??"] * 8
         result.extend(tokens)
     return " ".join(result)
 
 
-def signature(manifest, image, name, rva, callsite=False):
-    if callsite:
+def signature(manifest, image, name, rva, kind="start"):
+    """Add a unique signature and return a reference to `rva`.
+
+    "start": a growing prefix of the function at `rva`. "function": the whole function containing `rva`.
+    "callsite": a window of instructions around `rva`.
+    """
+    if kind == "callsite":
         instructions = image.function(rva)
-        index = next((i for i, insn in enumerate(instructions) if insn.address == rva), None)
-        if index is None:
-            raise ValueError(f"{name}: hook is not on an original instruction boundary")
-        # Decode after the call as well, including noreturn padding/next entry.
+        index = next(i for i, instruction in enumerate(instructions) if instruction.address == rva)
         after = list(image.md.disasm(image.read(rva, 256), rva))
-        candidates = []
-        for before_count in (0, 4, 8, 16, 32):
-            before = instructions[max(0, index - before_count):index]
-            for after_count in (4, 8, 16, 32):
-                candidates.append(before + after[:after_count])
-        candidates.sort(key=lambda items: sum(insn.size for insn in items))
+        candidates = [instructions[max(0, index - before):index] + after[:count]
+                      for before in (0, 4, 8, 16, 32) for count in (4, 8, 16, 32)]
+        candidates.sort(key=lambda items: sum(instruction.size for instruction in items))
+    elif kind == "function":
+        candidates = [image.function(rva)]
     else:
-        instructions = list(image.md.disasm(image.read(rva, 160), rva))
+        instructions = list(image.md.disasm(image.read(rva, 176), rva))
         candidates = []
         for minimum in (12, 20, 28, 40, 56, 80, 112, 152):
             selected = []
@@ -105,66 +143,129 @@ def signature(manifest, image, name, rva, callsite=False):
                 if instruction.address + instruction.size - rva >= minimum:
                     break
             candidates.append(selected)
-    for masked in (True, False):
-        for selected in candidates:
-            pattern = pattern_for(selected, masked)
-            try:
-                if image.unique_signature(pattern) != selected[0].address:
-                    continue
-            except ValueError:
+    for selected in candidates:
+        pattern = pattern_for(selected)
+        start = selected[0].address
+        try:
+            if image.signature(pattern) != start:
                 continue
-            manifest["signatures"].append({"id": name, "module": "game", "scope": "executable", "pattern": pattern})
-            return {"signature": name, "offset": rva - selected[0].address}, {
-                "signature_rva": hex(selected[0].address), "resolved_rva": hex(rva),
-                "pattern_bytes": len(pattern.split()), "branch_displacements_masked": masked,
-            }
+        except ValueError:
+            continue
+        manifest["signatures"].append({"id": name, "module": "game", "scope": "executable", "pattern": pattern})
+        return {"signature": name, "offset": rva - start}
     raise ValueError(f"{name}: could not form a unique signature")
 
 
-def import_calls(image, imports):
-    """Find genuine RIP-relative indirect CALLs to the original import slots."""
-    wanted = {rva: name for name, rva in imports.items()}
-    found = {name: [] for name in imports}
-    for section_rva, data in image.executable:
+def import_calls(image, slot):
+    """RVAs of the first few RIP-relative indirect CALLs to an import slot."""
+    found = []
+    for section_rva, _, raw_size, raw, flags in image.sections:
+        if not flags & 0x20000000:
+            continue
+        data = image.data[raw:raw + raw_size]
         for match in re.finditer(b"\xff\x15", data):
-            at = match.start()
-            if at + 6 > len(data):
-                continue
-            rva = section_rva + at
-            target = rva + 6 + struct.unpack_from("<i", data, at + 2)[0]
-            name = wanted.get(target)
-            if name and len(found[name]) < 4:
-                instructions = image.function(rva)
-                if any(insn.address == rva and insn.bytes[:2] == b"\xff\x15" for insn in instructions):
-                    found[name].append(rva)
-        if all(found.values()):
-            break
-    if any(not sites for sites in found.values()):
-        raise ValueError(f"Missing original import CALLs: {[name for name, sites in found.items() if not sites]}")
+            rva = section_rva + match.start()
+            if match.start() + 6 <= len(data) and rva + 6 + struct.unpack_from("<i", data, match.start() + 2)[0] == slot:
+                if any(i.address == rva for i in image.function(rva)):
+                    found.append(rva)
+                    if len(found) == 8:
+                        return found
     return found
 
 
-def companion_asset(path, source):
-    data = path.read_bytes()
-    if data[:4] != b"PFH5":
-        raise ValueError("Expected the v7d PFH5 companion pack")
-    kind, references, references_size, count, index_size, _ = struct.unpack_from("<6I", data, 4)
-    if (kind, references, references_size, count) != (3, 0, 0, 1):
-        raise ValueError("Expected the v7d one-entry normal mod pack")
-    length, compressed = struct.unpack_from("<IB", data, 28)
-    end = data.index(b"\0", 33)
-    name = data[33:end].decode("utf8").replace("\\", "/")
-    payload = data[28 + index_size:]
-    if name != BOOTSTRAP or compressed or len(payload) != length or payload != source.read_bytes():
-        raise ValueError("Companion pack does not contain the exact v7d bootstrap source")
-    return {"id": "logging_bootstrap", "virtual_path": BOOTSTRAP, "sha256": hashlib.sha256(payload).hexdigest(),
-            "type": "pack_entry", "required": True}, hashlib.sha256(data).hexdigest()
+def parse_symbols(elf):
+    symbols = {}
+    for line in run("nm", "-S", "--defined-only", elf).splitlines():
+        fields = line.split()
+        if len(fields) == 4:
+            at, size, kind, name = fields
+            symbols[name] = (int(at, 16), int(size, 16), kind)
+    return symbols
 
 
-def relocations(upstream, elf):
+def make_unwind(decoder, code, start):
+    """GCC restricted to integer registers, no shrink wrapping/scheduling.
+
+    Rejects any unmodelled stack change or register save in its prologue.
+    """
+    regs = dict(rax=0, rcx=1, rdx=2, rbx=3, rsp=4, rbp=5, rsi=6, rdi=7,
+                r8=8, r9=9, r10=10, r11=11, r12=12, r13=13, r14=14, r15=15)
+    operations = []
+    prolog_end = 0
+    in_body = False
+    for insn in decoder.disasm(code, start):
+        offset = insn.address + insn.size - start
+        if insn.mnemonic == "push":
+            if in_body or insn.op_str not in regs or insn.op_str in ("rax", "rcx", "rdx", "r8", "r9", "r10", "r11"):
+                raise ValueError(f"Unsupported PUSH in function {start:x}: {insn}")
+            operations.append(bytes([offset, regs[insn.op_str] << 4]))
+            prolog_end = offset
+        elif insn.mnemonic == "sub" and insn.op_str.startswith("rsp, "):
+            if in_body:
+                raise ValueError("Unsupported secondary stack allocation")
+            count = int(insn.op_str.split(", ")[1], 0)
+            if count % 8 or count > 4096:
+                raise ValueError("Unsupported stack allocation")
+            op = bytes([offset, ((count - 8) // 8 << 4) | 2]) if count <= 128 else bytes([offset, 1]) + struct.pack("<H", count // 8)
+            operations.append(op)
+            prolog_end = offset
+        elif insn.mnemonic == "pop" or (insn.mnemonic == "add" and insn.op_str.startswith("rsp, ")):
+            in_body = True
+        elif insn.mnemonic in ("call", "ret", "jmp"):
+            in_body = True
+        elif insn.op_str.startswith("rsp,"):
+            raise ValueError(f"Unmodelled stack instruction: {insn}")
+    if prolog_end > 255:
+        raise ValueError("Prologue too long")
+    body = b"".join(reversed(operations))
+    result = bytes([1, prolog_end, len(body) // 2, 0]) + body
+    return result + b"\0" * (-len(result) % 4)
+
+
+def compile_backend(externals, tmp):
+    """Compile logger.c and link it at BACKEND_BASE with `externals` as symbol values.
+
+    Returns (blob, symbols, (state address, state size), ELF with its relocations).
+    """
+    obj, elf = tmp / "logger.o", tmp / "logger.elf"
+    flags = ["-std=c11", "-O2", "-ffreestanding", "-fno-builtin", "-fpie",
+             "-fvisibility=hidden", "-fno-stack-protector", "-mno-red-zone",
+             "-mgeneral-regs-only", "-maccumulate-outgoing-args",
+             "-fomit-frame-pointer", "-fno-shrink-wrap", "-fno-shrink-wrap-separate",
+             "-fno-schedule-insns", "-fno-schedule-insns2",
+             "-fno-optimize-sibling-calls", "-fno-ipa-cp", "-fno-ipa-sra",
+             "-fno-jump-tables", "-fasynchronous-unwind-tables", "-Wall", "-Wextra", "-Werror"]
+    run("gcc", *flags, "-c", SOURCE, "-o", obj)
+    # Absolute code/data relocations would break ASLR. PC-relative only.
+    if re.search(r"R_X86_64_(?:64|32S?)(?:\s)", run("readelf", "-rW", obj)):
+        raise ValueError("Absolute relocation in compiled backend")
+    script = "\n".join(f"{name} = 0x{value:x};" for name, value in externals.items())
+    script += f"""\nSECTIONS {{
+        . = 0x{BACKEND_BASE:x};
+        .payload : {{ *(.text .text.*) *(.rodata .rodata.*) }}
+        .eh_frame : {{ *(.eh_frame) }}
+        . = ALIGN(0x1000);
+        .state (NOLOAD) : {{ *(.bss .bss.*) *(COMMON) }}
+        /DISCARD/ : {{ *(.comment) *(.note*) }}
+    }}\n"""
+    (tmp / "logger.ld").write_text(script)
+    run("ld", "--emit-relocs", "-T", tmp / "logger.ld", "-o", elf, obj)
+    sections = run("readelf", "-SW", elf)
+    # --emit-relocs keeps an empty .data; anything with a size would be writable data in the code block.
+    if any(re.search(rf"\.{x}\s+\w+\s+[0-9a-f]+\s+[0-9a-f]+\s+0*[1-9a-f]", sections) for x in ("got", "data", "plt")):
+        raise ValueError("Unexpected compiled sections: " + sections)
+    payload = tmp / "payload.bin"
+    run("objcopy", "-O", "binary", "--only-section=.payload", elf, payload)
+    match = re.search(r"\.state\s+NOBITS\s+([0-9a-f]+)\s+[0-9a-f]+\s+([0-9a-f]+)", sections)
+    if not match:
+        raise ValueError("Missing native state")
+    return payload.read_bytes(), parse_symbols(elf), tuple(int(x, 16) for x in match.groups()), elf
+
+
+def relocations(elf):
     selected = False
     result = []
-    for line in upstream.run("readelf", "-rW", elf).splitlines():
+    for line in run("readelf", "-rW", elf).splitlines():
         if line.startswith("Relocation section"):
             selected = "'.rela.payload'" in line
         if not selected or not re.match(r"^[0-9a-f]{16}\s", line):
@@ -181,212 +282,179 @@ def relocations(upstream, elf):
     return result
 
 
-def blob_block(name, data, protection, alignment=16):
-    return {"id": name, "size": len(data), "alignment": alignment, "protection": protection,
-            "source": {"base64": base64.b64encode(data).decode("ascii"), "sha256": hashlib.sha256(data).hexdigest()}}
+def check_io_registration(image):
+    """luaL_openlibs walks a {name, initializer} table; confirm IO is registered as "io"."""
+    base = struct.unpack_from("<Q", image.data, image.optional + 24)[0]
+    for instruction in image.function(OPENLIBS):
+        if instruction.mnemonic == "lea" and "rip" in instruction.op_str:
+            table = instruction.address + instruction.size + instruction.disp
+            for index in range(16):
+                name, initializer = struct.unpack("<QQ", image.read(table + 16 * index, 16))
+                if not name:
+                    break
+                if initializer - base == IO and image.read(name - base, 3) == b"io\0":
+                    return
+    raise ValueError("luaL_openlibs does not register the hooked function as the io library")
 
 
-def check_package(manifest, image, upstream, source_code, records, state_rva, metadata, source_directory):
-    """Compare manifest fixups against independent ELF relocation calculations."""
-    code_size = len(source_code)
-    state_size = next(block["size"] for block in manifest["blocks"] if block["id"] == "logging_state")
-
-    def expected_code(code_at, state_at, module_base=0):
-        expected = bytearray(source_code)
-        for position, value, _, addend in records:
-            if CODE_BASE <= value < CODE_BASE + code_size:
-                target = code_at + value - CODE_BASE
-            elif state_rva <= value <= state_rva + state_size:
-                target = state_at + value - state_rva
-            else:
-                target = module_base + value
-            struct.pack_into("<i", expected, position - CODE_BASE, target + addend - (code_at + position - CODE_BASE))
-        for offset, target in ((0, upstream.IO), (16, upstream.CLOSE)):
-            struct.pack_into("<i", expected, offset + 6, module_base + target + 5 - (code_at + offset + 10))
-        return expected
-
-    layouts = [(0x140000000, 0x10000000, 0x11000000),
-               (0x7FF400000000, 0x20000000, 0x21000000),
-               (0x180000000, 0x40000000, 0x42000000)]
-    for module_base, code_rva, state_offset in layouts:
-        locations = {"logging_code": module_base + code_rva, "logging_state": module_base + state_offset,
-                     "logging_unwind": module_base + state_offset + 0x100000}
-
-        def resolve(reference):
-            if "signature" in reference:
-                pattern = next(item["pattern"] for item in manifest["signatures"] if item["id"] == reference["signature"])
-                return module_base + image.unique_signature(pattern) + reference.get("offset", 0)
-            if "symbol" in reference:
-                return resolve(manifest["symbols"][reference["symbol"]])
-            if "block" in reference:
-                return locations[reference["block"]] + reference["offset"]
-            if "write" in reference:
-                item = next(item for item in manifest["writes"] if item["id"] == reference["write"])
-                return resolve(item["at"]) + reference["offset"]
-            derived = reference["relative"]
-            start = resolve(derived["from"])
-            displacement = struct.unpack("<i", image.read(start - module_base + derived["operand_offset"], 4))[0]
-            return start + derived["instruction_end_offset"] + displacement
-
-        blocks = {}
-        for block in manifest["blocks"]:
-            source = block["source"]
-            blocks[block["id"]] = bytearray(base64.b64decode(source["base64"])) if "base64" in source else bytearray(block["size"])
-        writes = {item["id"]: bytearray.fromhex(item["bytes"]) for item in manifest["writes"]}
-        for item in manifest["writes"]:
-            expected = bytes.fromhex(item["expected"])
-            if image.read(resolve(item["at"]) - module_base, len(expected)) != expected:
-                raise ValueError("Manifest write expectations do not match the original image")
-        for item in manifest["fixups"]:
-            field = item["at"]
-            destination = blocks[field["block"]] if "block" in field else writes[field["write"]]
-            struct.pack_into("<i", destination, field["offset"], resolve(item["target"]) + item["addend"] - resolve(item["relative_to"]))
-        if blocks["logging_code"] != expected_code(locations["logging_code"], locations["logging_state"], module_base):
-            raise ValueError("Manifest code disagrees with independent ELF relocations")
-        for item in manifest["writes"]:
-            data = writes[item["id"]]
-            target = resolve(item["at"]) + 5 + struct.unpack_from("<i", data, 1)[0]
-            function = "logging_exit" if item["id"].startswith("exit_") else "logging_io" if item["id"] == "original_io" else "logging_close"
-            function_offset = metadata["functions"][function][0] - metadata["code_rva"]
-            if target != locations["logging_code"] + function_offset:
-                raise ValueError("Relocated hook points at the wrong backend function")
-            expected_opcode = 0xE8 if item["id"].startswith("exit_") else 0xE9
-            if data[0] != expected_opcode or (len(data) == 6 and data[5] != 0x90):
-                raise ValueError("Hook opcode/length changed")
-
-    # Reproduce the code bytes of the existing validated v7d EXE, without
-    # composing any other features or executing its entry point.
-    candidate = source_directory / "Warhammer3.native-logging-v7d.exe"
-    with candidate.open("rb") as source:
-        if hashlib.file_digest(source, "sha256").hexdigest() != metadata["sha256"]:
-            raise ValueError("The reference v7d executable does not match its recorded hash")
-        source.seek(0)
-        headers = source.read(4096)
-        pe = struct.unpack_from("<I", headers, 0x3C)[0]
-        table = pe + 24 + struct.unpack_from("<H", headers, pe + 20)[0]
-        for index in range(struct.unpack_from("<H", headers, pe + 6)[0]):
-            rva, size, raw = struct.unpack_from("<III", headers, table + 40 * index + 12)
-            offset = metadata["code_rva"] - rva
-            if 0 <= offset and offset + code_size <= size:
-                source.seek(raw + offset)
-                reference = source.read(code_size)
-                if reference != expected_code(metadata["code_rva"], metadata["state_rva"]):
-                    raise ValueError("Reconstructed backend differs from the validated v7d executable")
-                break
-        else:
-            raise ValueError("Reference logging code section is missing")
-    return {"relocation_layouts_checked": len(layouts), "offline_v7d_code_equal": True}
+def check_writes_are_not_branch_targets(image, manifest, resolve):
+    """No branch of the enclosing function may land inside a replaced range (except at its start)."""
+    for write in manifest["writes"]:
+        start = resolve(write["at"])
+        end = start + len(write["expected"]) // 2
+        for instruction in image.function(start):
+            if instruction.mnemonic.startswith("j") and instruction.op_str.startswith("0x"):
+                if start < int(instruction.op_str, 16) < end:
+                    raise ValueError(f"{write['id']}: a branch lands inside the replaced instructions")
 
 
-def export(args, upstream, image, temporary):
-    blob, values, state_rva, state_size, cfi = upstream.compile_backend(image, BACKEND_BASE, CODE_BASE, CODE_BASE + 16, temporary)
-    elf = temporary / "logger-relocs.elf"
-    upstream.run("ld", "--emit-relocs", "-T", temporary / "logger.ld", "-o", elf, temporary / "logger.o")
-    records = relocations(upstream, elf)
+def export(image, temporary):
+    check_io_registration(image)
+    slots = image.imports()
+    # The two trampolines sit right before the backend, at the start of its block.
+    externals = dict(LUA, original_io=CODE_BASE, original_close=CODE_BASE + 16)
+    externals.update({"win_" + name: slots[name] for name in IMPORTS})
+    blob, values, (state_rva, state_size), elf = compile_backend(externals, temporary)
+    records = relocations(elf)
     functions = {name: (start, size) for name, (start, size, kind) in values.items() if kind.lower() == "t" and size}
-    metadata = json.loads((args.logging_source / "Warhammer3.native-logging-v7d.json").read_text())
-    if state_size != metadata["state_size"] or set(functions) != set(metadata["functions"]):
-        raise ValueError("Compiled logger differs from the documented v7d layout")
-    for name, (start, size) in functions.items():
-        old_start, old_size = metadata["functions"][name]
-        if (start - CODE_BASE, size) != (old_start - metadata["code_rva"], old_size):
-            raise ValueError(f"{name}: compiler layout changed from v7d")
-    print(f"Compiled v7d backend: {len(blob)} bytes, {len(functions)} functions, {state_size} state bytes", flush=True)
+    print(f"Compiled backend: {len(blob)} bytes, {len(functions)} functions, {state_size} state bytes", flush=True)
+    offset_of = {name: start - CODE_BASE for name, (start, _) in functions.items()}
+
+    package = load.Package("wh3.native-logging", "Buffered native Lua logging",
+                           "Script and mod logs are written by a buffered native writer.")
+    manifest = package.manifest
+    manifest["package"]["version"] = "2.0.0"
+    manifest["claims"] = [{"domain": "lua-io-library", "key": "wh3-native-logging-v2"},
+                          {"domain": "lua-file-wrapper", "key": BOOTSTRAP_PATH}]
+    bootstrap = BOOTSTRAP.read_bytes()
+    if b"\r" in bootstrap:
+        raise ValueError("the bootstrap must have LF line endings")
+    manifest["assets"] = [{"id": "logging_bootstrap", "virtual_path": BOOTSTRAP_PATH,
+                           "sha256": hashlib.sha256(bootstrap).hexdigest(), "type": "pack_entry", "required": True}]
+
+    def add(name, rva, kind="start"):
+        manifest["symbols"][name] = signature(manifest, image, name, rva, kind)
+        return {"symbol": name}
+
+    def offset(name, delta):
+        reference = manifest["symbols"][name]
+        return {**reference, "offset": reference["offset"] + delta}
+
+    def write(write_id, reference, expected, target_block, target_offset):
+        """Replace whole instructions with a jump, padded with NOPs."""
+        manifest["writes"].append({"id": write_id, "at": reference, "expected": expected,
+                                   "bytes": "e900000000" + "90" * (len(expected) // 2 - 5)})
+        manifest["fixups"].append(shared.fixup({"write": write_id}, 1, {"block": target_block, "offset": target_offset}, 5))
+
+    # Lua entry points: a trampoline keeps the 5-byte prolog instruction and continues in the stock function.
     prefix = bytes.fromhex("48895c2408e900000000") + b"\x90" * 6
-    source_code = prefix * 2 + blob
-    code = bytearray(source_code)
-    manifest = shared.package("wh3.native-logging", "1.0.1", "Buffered native Lua logging",
-                              "Standalone v7d native logger; uses the existing wh3_native_logging.pack Lua companion.",
-                              code, "logging_code", "native_logging/HANDOFF.md / v7d")
-    manifest["on_failure"] = "silent"
-    manifest["blocks"] = []
-    manifest["runtime_functions"] = []
-    manifest["validation"]["in_game_behavior"] = "The upstream v7d backend passed native Windows fixtures; neither upstream Lua activation nor this runtime package has been confirmed in-game."
-    manifest["claims"] = [
-        {"domain": "lua-io-library", "key": "wh3-native-logging-v2"},
-        {"domain": "lua-file-wrapper", "key": BOOTSTRAP},
-    ]
-    report = {"source_exe_sha256": shared.ORIGINAL_SHA256, "source_revision": "v7d", "signatures": {},
-              "functions": len(functions), "state_bytes": state_size, "elf_relocations": len(records)}
-    resolved = {}
-
-    def add(name, rva, callsite=False):
-        reference, details = signature(manifest, image, name, rva, callsite)
-        manifest["symbols"][name] = reference
-        resolved[name] = rva
-        report["signatures"][name] = details
-        return shared.symbol(name)
-
-    for name, rva in (("original_io", upstream.IO), ("original_close", upstream.CLOSE)):
+    code = bytearray(prefix * 2 + blob)
+    for name, rva, at, function in (("original_io", IO, 0, "logging_io"), ("original_close", CLOSE, 16, "logging_close")):
         entry = add(name, rva)
-        expected = image.read(rva, 5)
-        if expected != prefix[:5]:
-            raise ValueError("Unsupported Lua prolog trampoline")
-        manifest["writes"].append({"id": name, "at": entry, "expected": expected.hex(), "bytes": "e900000000"})
-        target_name = "logging_io" if name == "original_io" else "logging_close"
-        manifest["fixups"].append(shared.fixup({"write": name}, 1,
-            {"block": "logging_code", "offset": functions[target_name][0] - CODE_BASE}, 5))
-        offset = 0 if name == "original_io" else 16
-        # The trampoline saves RBX without changing it or RSP, then forwards into
-        # the stock prolog. It has no live parent frame and needs no unwind entry.
-        manifest["fixups"].append(shared.fixup({"block": "logging_code"}, offset + 6,
-            {**manifest["symbols"][name], "offset": manifest["symbols"][name]["offset"] + 5}, offset + 10))
+        if image.read(rva, 5) != prefix[:5]:
+            raise ValueError(f"{name}: unsupported prolog")
+        write(name, entry, prefix[:5].hex(), "logging_code", offset_of[function])
+        manifest["fixups"].append(shared.fixup({"block": "logging_code"}, at + 6, offset(name, 5), at + 10))
 
-    for index, rva in enumerate(upstream.EXIT_CALLS):
-        name = f"exit_{index + 1}"
-        entry = add(name, rva, True)
-        expected = image.read(rva, 6)
-        if expected[:2] != b"\xff\x15" or rva + 6 + struct.unpack_from("<i", expected, 2)[0] != upstream.WIN["ExitProcess"]:
-            raise ValueError("Unexpected original ExitProcess call")
-        manifest["writes"].append({"id": name, "at": entry, "expected": expected.hex(), "bytes": "e80000000090"})
-        manifest["fixups"].append(shared.fixup({"write": name}, 1,
-            {"block": "logging_code", "offset": functions["logging_exit"][0] - CODE_BASE}, 5))
-    manifest["symbols"]["win_ExitProcess"] = shared.relative(shared.symbol("exit_1"), 2, 6)
-    resolved["win_ExitProcess"] = upstream.WIN["ExitProcess"]
-
-    used_external = {name for _, _, name, _ in records if name.startswith(("lua_", "win_"))}
-    imports = {name: upstream.WIN[name[4:]] for name in sorted(used_external) if name.startswith("win_") and name != "win_ExitProcess"}
-    sites = import_calls(image, imports)
-    for name, slot in imports.items():
-        errors = []
-        for rva in sites[name]:
-            try:
-                entry = add(name + "_call", rva, True)
-                manifest["symbols"][name] = shared.relative(entry, 2, 6)
-                resolved[name] = slot
-                break
-            except ValueError as error:
-                errors.append(str(error))
-        else:
-            raise ValueError(f"{name}: no unique import-site signature: {errors}")
-    for name in sorted(used_external):
-        if name.startswith("lua_"):
-            add(name, upstream.LUA[name])
-    print(f"Resolved {len(manifest['signatures'])} unique game signatures", flush=True)
-
-    instructions = []
+    # Exit paths.
+    assembler = load.Assembler()
+    stubs = bytearray()
     unwind = bytearray()
+
+    def describe(block_name, begin, end, info):
+        unwind.extend(bytes(-len(unwind) % 4))
+        at = len(unwind)
+        unwind.extend(info)
+        manifest["runtime_functions"].append({"begin": {"block": block_name, "offset": begin},
+                                              "end": {"block": block_name, "offset": end},
+                                              "unwind": {"block": "logging_unwind", "offset": at}})
+
+    def stub(text, targets):
+        stubs.extend(b"\xcc" * (-len(stubs) % 16))
+        start = len(stubs)
+        encoded, fixups, instructions = assembler.stub(text, targets)
+        stubs.extend(encoded)
+        for at, target, addend, end in fixups:
+            manifest["fixups"].append({"kind": "rel32", "at": {"block": "logging_stubs", "offset": start + at},
+                                       "target": target, "addend": addend,
+                                       "relative_to": {"block": "logging_stubs", "offset": start + end}})
+        return start, encoded, instructions
+
+    flush = ({"block": "logging_code", "offset": offset_of["flush_all"]}, 0)
+    stop = ({"block": "logging_code", "offset": offset_of["logging_exit"]}, 0)
+
+    # __crtExitProcess(code): push rbx; sub rsp,0x20; mov ebx,ecx
+    crt = add("exit_crt", EXIT_CRT, "function")
+    if image.read(EXIT_CRT, 8).hex() != "40534883ec208bd9":
+        raise ValueError("unexpected CRT exit prolog")
+    at, encoded, _ = stub("push rbx\n sub rsp, 0x20\n mov ebx, ecx\n call {flush}\n mov ecx, ebx\n jmp {back}",
+                          {"flush": flush, "back": (offset("exit_crt", 8), 0)})
+    describe("logging_stubs", at, at + len(encoded), make_unwind(image.md, encoded, 0))
+    write("exit_crt_hook", crt, "40534883ec208bd9", "logging_stubs", at)
+
+    # Shutdown routine: mov [rsp+8],rbx; push rdi. rcx and rdx wait in the two free home slots while flushing.
+    shutdown = add("exit_shutdown", EXIT_SHUTDOWN, "function")
+    if image.read(EXIT_SHUTDOWN, 6).hex() != "48895c240857":
+        raise ValueError("unexpected shutdown prolog")
+    at, encoded, instructions = stub(
+        "mov qword ptr [rsp + 8], rbx\n push rdi\n mov qword ptr [rsp + 0x18], rcx\n mov qword ptr [rsp + 0x20], rdx\n"
+        " sub rsp, 0x20\n call {flush}\n add rsp, 0x20\n mov rcx, qword ptr [rsp + 0x18]\n"
+        " mov rdx, qword ptr [rsp + 0x20]\n jmp {back}", {"flush": flush, "back": (offset("exit_shutdown", 6), 0)})
+    release = next(i for i in instructions if i.mnemonic == "add")
+    split = release.address + release.size
+    describe("logging_stubs", at, at + split, make_unwind(image.md, encoded[:split], 0))
+    describe("logging_stubs", at + split, at + len(encoded), bytes([1, 0, 1, 0, 0, 0x70, 0, 0]))  # rdi pushed
+    write("exit_shutdown_hook", shutdown, "48895c240857", "logging_stubs", at)
+
+    # Quit sites: test eax,eax; je not_exit; xor ecx,ecx; call ExitProcess; int3; not_exit:
+    for index, (start, site) in enumerate(EXIT_QUIT, 1):
+        name = f"exit_quit_{index}"
+        add(name, start, "function")
+        reference = offset(name, site - start)
+        call = image.read(site + 6, 6)
+        if image.read(site, 6).hex() != "85c0740933c9" or call[:2] != b"\xff\x15" or \
+                site + 12 + struct.unpack_from("<i", call, 2)[0] != slots["ExitProcess"]:
+            raise ValueError(f"{name}: unexpected ExitProcess site")
+        # logging_exit gets the original call's return address, so the parent's unwind data still describes it.
+        at, _, _ = stub("test eax, eax\n je {not_exit}\n xor ecx, ecx\n lea rax, [rip + {after_call}]\n push rax\n jmp {stop}",
+                        {"not_exit": ({**reference, "offset": reference["offset"] + 13}, 0),
+                         "after_call": ({**reference, "offset": reference["offset"] + 12}, 0), "stop": stop})
+        write(name + "_hook", reference, "85c0740933c9", "logging_stubs", at)
+        if index == 1:
+            manifest["symbols"]["win_ExitProcess"] = shared.relative(
+                {**reference, "offset": reference["offset"] + 6}, 2, 6)
+
+    # Lua functions, and each other import decoded from a call site of its own.
+    used = {name for _, _, name, _ in records if name.startswith(("lua_", "win_"))}
+    for name in sorted(used):
+        if name.startswith("lua_"):
+            add(name, LUA[name])
+        elif name != "win_ExitProcess":
+            for rva in import_calls(image, slots[name[4:]]):
+                try:
+                    add(name + "_call", rva, "callsite")
+                except ValueError:
+                    continue
+                manifest["symbols"][name] = shared.relative({"symbol": name + "_call"}, 2, 6)
+                break
+            else:
+                raise ValueError(f"{name}: no unique import call site")
+
+    # Backend unwind data and relocations.
+    instructions = []
     for name, (start, size) in sorted(functions.items(), key=lambda item: item[1][0]):
         body = blob[start - BACKEND_BASE:start - BACKEND_BASE + size]
         decoded = list(image.md.disasm(body, start))
         if sum(insn.size for insn in decoded) != size:
             raise ValueError(f"{name}: incomplete instruction decoding")
         instructions.extend(decoded)
-        unwind.extend(bytes(-len(unwind) % 4))
-        at = len(unwind)
-        unwind.extend(upstream.make_unwind(image, body, start))
-        manifest["runtime_functions"].append({"begin": {"block": "logging_code", "offset": start - CODE_BASE},
-            "end": {"block": "logging_code", "offset": start - CODE_BASE + size},
-            "unwind": {"block": "logging_unwind", "offset": at}})
+        describe("logging_code", start - CODE_BASE, start - CODE_BASE + size, make_unwind(image.md, body, start))
 
     consumed = set()
-    state_end_references = 0
     for position, value, name, addend in records:
-        instruction = next((insn for insn in instructions if insn.address <= position and position + 4 <= insn.address + insn.size), None)
+        instruction = next((i for i in instructions if i.address <= position and position + 4 <= i.address + i.size), None)
         if instruction is None:
             raise ValueError(f"Relocation outside a decoded instruction: {position:#x}")
-        if position in consumed:
-            raise ValueError("Duplicate relocation field")
         consumed.add(position)
         field = position - CODE_BASE
         if struct.unpack_from("<i", code, field)[0] != value + addend - position:
@@ -397,25 +465,22 @@ def export(args, upstream, image, temporary):
         if CODE_BASE <= value < CODE_BASE + len(code):
             if not CODE_BASE <= target < CODE_BASE + len(code):
                 raise ValueError("Internal code reference escapes the payload")
-            continue  # Same-block displacements are invariant under relocation.
+            continue  # same-block displacements are invariant under relocation
         if state_rva <= value <= state_rva + state_size:
-            offset = target - state_rva
-            if not 0 <= offset <= state_size:
+            state_offset = target - state_rva
+            if not 0 <= state_offset <= state_size:
                 raise ValueError("State reference escapes the zero block")
-            state_end_references += offset == state_size
-            target_ref = {"block": "logging_state", "offset": offset}
+            target_ref = {"block": "logging_state", "offset": state_offset}
             correction = 0
-        elif name in used_external:
-            if value != resolved[name]:
-                raise ValueError(f"Unexpected external symbol value: {name}")
-            target_ref = shared.symbol(name)
+        elif name in used:
+            target_ref = {"symbol": name}
         else:
             raise ValueError(f"Unaudited backend reference: {name}")
         item = shared.fixup({"block": "logging_code"}, field, target_ref, end - CODE_BASE)
         item["addend"] = correction
         manifest["fixups"].append(item)
         code[field:field + 4] = bytes(4)
-    # Every inter-block or game-relative operand must have a retained ELF relocation.
+    # Every game-relative or state operand must have a retained relocation.
     from capstone.x86 import X86_OP_IMM, X86_OP_MEM, X86_REG_RIP
     for insn in instructions:
         for operand in insn.operands:
@@ -426,52 +491,43 @@ def export(args, upstream, image, temporary):
             if (insn.mnemonic == "call" or insn.mnemonic.startswith("j")) and operand.type == X86_OP_IMM:
                 if not CODE_BASE <= operand.imm < CODE_BASE + len(code) and insn.address + insn.imm_offset not in consumed:
                     raise ValueError("External branch lacks an ELF relocation")
-    if state_end_references == 0:
-        raise ValueError("Expected the v7d one-past-stream-array sentinel relocation")
-    asset, pack_hash = companion_asset(args.companion, args.logging_source / "bootstrap.lua")
-    manifest["assets"] = [asset]
-    manifest["blocks"] = [blob_block("logging_code", code, "rx"), blob_block("logging_unwind", unwind, "r", 4),
-                          {"id": "logging_state", "size": state_size, "alignment": 32, "protection": "rw", "source": {"zero": True}}]
-    report.update({"companion_pack_sha256": pack_hash, "bootstrap_sha256": asset["sha256"],
-                   "code_bytes": len(code), "unwind_bytes": len(unwind), "fixups": len(manifest["fixups"]),
-                   "one_past_state_references": state_end_references,
-                   "source_c_sha256": hashlib.sha256((args.logging_source / "logger.c").read_bytes()).hexdigest()})
-    report.update(check_package(manifest, image, upstream, source_code, records, state_rva, metadata, args.logging_source))
-    return manifest, report, cfi
+
+    manifest["blocks"] = [load.block("logging_code", code, "rx", 16), load.block("logging_stubs", stubs, "rx", 16),
+                          load.block("logging_unwind", unwind, "r", 4),
+                          {"id": "logging_state", "size": state_size, "alignment": 32, "protection": "rw",
+                           "source": {"zero": True}}]
+    return manifest
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--original", type=Path, default=shared.GAME / "Warhammer3_orig.exe")
-    parser.add_argument("--logging-source", type=Path, default=shared.GAME / "native_logging")
-    parser.add_argument("--companion", type=Path, default=shared.GAME / "data/wh3_native_logging.pack")
-    parser.add_argument("--output", type=Path, default=shared.ROOT / "native-patches")
-    previous_deps = Path("/tmp/wh3-native-analysis-deps")
-    parser.add_argument("--analysis-deps", type=Path,
-                        default=previous_deps if (previous_deps / "capstone").is_dir()
-                        else shared.ROOT / ".cache/native-analysis-deps")
+    parser.add_argument("exe", type=Path, nargs="?", default=shared.GAME / "Warhammer3.exe")
+    parser.add_argument("--output", type=Path, default=load.OUTPUT)
+    parser.add_argument("--analysis-deps", type=Path)
     args = parser.parse_args()
-    sys.path.insert(0, str(args.analysis_deps))
+    if args.analysis_deps:
+        sys.path.insert(0, str(args.analysis_deps))
     import capstone
 
-    spec = importlib.util.spec_from_file_location("native_logging_upstream", args.logging_source / "build.py")
-    upstream = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(upstream)
     decoder = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_64)
     decoder.detail = True
-    image = Image(args.original, decoder)
-    scratch = shared.ROOT / ".cache/native-logging-export"
-    scratch.mkdir(parents=True, exist_ok=True)
+    destination = args.output / "native_logging.wh3patch.json"
+    image = Image(args.exe, decoder)
     try:
-        with tempfile.TemporaryDirectory(dir=scratch) as temporary:
-            manifest, report, _ = export(args, upstream, image, Path(temporary))
-        destination = args.output / "whmm_patches/native_logging.wh3patch.json"
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf8")
-        (args.output / "native-logging-build-report.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
-        print(destination)
+        with tempfile.TemporaryDirectory(prefix="wh3-logger-") as temporary:
+            manifest = export(image, Path(temporary))
+        # Resolve the result the way the loader does, and check the replaced ranges.
+        failures = []
+        _, applied = materialize.materialize(args.exe, [(destination, manifest)],
+                                             lambda name, message: failures.append(f"{name}: {message}"))
+        if failures:
+            raise SystemExit("Not exported:\n" + "\n".join(failures))
+        check_writes_are_not_branch_targets(image, manifest, applied["wh3.native-logging"].resolve)
     finally:
         image.close()
+    args.output.mkdir(parents=True, exist_ok=True)
+    destination.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf8", newline="\n")
+    print(destination)
 
 
 if __name__ == "__main__":
