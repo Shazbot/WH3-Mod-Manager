@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import postcss, { type Root } from "postcss";
+import postcss, { type AcceptedPlugin, type Node, type Root, type Rule } from "postcss";
 import tailwind from "@tailwindcss/postcss";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -11,9 +11,9 @@ const declaration = (selector: string, property: string) => {
   const values: string[] = [];
   css.walkRules((rule) => {
     let resolved = rule.selector;
-    let parent = rule.parent;
+    let parent: Node | undefined = rule.parent;
     while (resolved.includes("&") && parent) {
-      if (parent.type === "rule") resolved = resolved.replaceAll("&", parent.selector);
+      if (parent.type === "rule") resolved = resolved.replaceAll("&", (parent as Rule).selector);
       parent = parent.parent;
     }
     if (resolved === selector)
@@ -26,7 +26,7 @@ const declaration = (selector: string, property: string) => {
 
 beforeAll(async () => {
   const input = path.join(projectRoot, "src/index.css");
-  const result = await postcss([tailwind({ base: projectRoot })]).process(
+  const result = await postcss([tailwind({ base: projectRoot }) as unknown as AcceptedPlugin]).process(
     (await fs.readFile(input, "utf8")) + '\n@source inline("bg-background text-foreground");',
     { from: input },
   );

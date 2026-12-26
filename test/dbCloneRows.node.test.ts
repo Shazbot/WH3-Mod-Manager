@@ -6,14 +6,30 @@ import {
   filterDuplicateDBCloneRows,
 } from "../src/buildingsData/dbCloneRows";
 import { LOC_TABLE } from "../src/buildingsData/edits";
-import { LocVersion, type DBVersion, type PackedFile, type SCHEMA_FIELD_TYPE } from "../src/packFileTypes";
+import {
+  LocVersion,
+  type DBField,
+  type DBVersion,
+  type PackedFile,
+  type SCHEMA_FIELD_TYPE,
+} from "../src/packFileTypes";
+
+const field = (name: string, type: SCHEMA_FIELD_TYPE, isKey: boolean, defaultValue: string): DBField => ({
+  name,
+  field_type: type,
+  is_key: isKey,
+  default_value: defaultValue,
+  is_filename: false,
+  is_reference: null,
+  description: "",
+  ca_order: 0,
+  is_bitwise: 0,
+  enum_values: {},
+});
 
 const schema: DBVersion = {
   version: 3,
-  fields: [
-    { name: "key", field_type: "StringU8", is_key: true, default_value: "" },
-    { name: "cost", field_type: "I32", is_key: false, default_value: "0" },
-  ],
+  fields: [field("key", "StringU8", true, ""), field("cost", "I32", false, "0")],
 };
 
 const cell = (name: string, value: string, type: SCHEMA_FIELD_TYPE = "StringU8") => ({
@@ -27,7 +43,13 @@ const cell = (name: string, value: string, type: SCHEMA_FIELD_TYPE = "StringU8")
 describe("DB Clone rows for Buildings", () => {
   it("skips exact rows already pending while retaining changed overrides", () => {
     const existingRows = [
-      { table: "example_tables", values: { key: "clone_a", cost: "100" }, origin: "clone" as const },
+      {
+        id: "row_1",
+        groupId: "group_1",
+        table: "example_tables",
+        values: { key: "clone_a", cost: "100" },
+        origin: "clone" as const,
+      },
     ];
     const generatedRows = [
       { table: "example_tables", values: { key: "clone_a", cost: "100" }, origin: "clone" as const },

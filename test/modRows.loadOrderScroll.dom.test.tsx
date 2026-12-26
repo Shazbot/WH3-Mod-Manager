@@ -62,7 +62,7 @@ describe("ModRows load-order scroll anchoring", () => {
     window.api = {
       ...window.api,
       getCustomizableMods: vi.fn(),
-    } as NonNullable<Window["api"]>;
+    } as unknown as NonNullable<Window["api"]>;
     const mods = [createMod("alpha.pack", 0), createMod("beta.pack", 1), createMod("gamma.pack", 2)];
     const testStore = configureStore({
       reducer: { app: appReducer },
@@ -146,7 +146,7 @@ describe("ModRows load-order scroll anchoring", () => {
     window.api = {
       ...window.api,
       getCustomizableMods: vi.fn(),
-    } as NonNullable<Window["api"]>;
+    } as unknown as NonNullable<Window["api"]>;
     const clearAllSpy = vi.spyOn(CellMeasurerCache.prototype, "clearAll");
     const testStore = configureStore({
       reducer: { app: appReducer },

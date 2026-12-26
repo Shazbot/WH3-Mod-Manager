@@ -6,7 +6,8 @@ import { render } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { describe, expect, it, vi } from "vitest";
 
-import appReducer, { initialState } from "../../src/appSlice";
+import appReducer from "../../src/appSlice";
+import initialState from "../../src/initialAppState";
 
 import { applyConnection } from "../../src/nodeGraph/connectionRules";
 import { reactFlowNodeTypes } from "../../src/nodeGraph/nodeTypes";

@@ -27,6 +27,7 @@ const createMod = (overrides: Partial<Mod>): Mod => ({
   isEnabled: true,
   modDirectory: "/workshop/123",
   isInData: false,
+  loadOrder: undefined,
   author: "",
   isDeleted: false,
   isMovie: false,

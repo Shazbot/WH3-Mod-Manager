@@ -5,8 +5,6 @@ import initialState from "../src/initialAppState";
 
 const createMod = (overrides: Partial<Mod> & Pick<Mod, "name" | "path">): Mod => ({
   humanName: overrides.name,
-  name: overrides.name,
-  path: overrides.path,
   imgPath: "",
   workshopId: overrides.workshopId ?? overrides.name,
   isEnabled: overrides.isEnabled ?? true,

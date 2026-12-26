@@ -223,7 +223,11 @@ describe("Edit Text File chaining", () => {
       edges: [] as any[],
     };
 
-    const result = applyConnection(state, { source: "first", target: "second" }, {} as any);
+    const result = applyConnection(
+      state,
+      { source: "first", target: "second", sourceHandle: null, targetHandle: null },
+      {} as any,
+    );
 
     expect(result.accepted).toBe(true);
     expect(result.nodes.find((node) => node.id === "second")?.data.inputType).toBe("TableSelection");
@@ -420,14 +424,14 @@ describe("applyConnection", () => {
 
     const withSource = applyConnection(
       state,
-      { source: "source", target: "lookup", targetHandle: "input-source" },
+      { source: "source", target: "lookup", targetHandle: "input-source", sourceHandle: null },
       context,
     );
     expect(withSource.accepted).toBe(true);
 
     const withIndex = applyConnection(
       { nodes: withSource.nodes, edges: withSource.edges },
-      { source: "index", target: "lookup", targetHandle: "input-index" },
+      { source: "index", target: "lookup", targetHandle: "input-index", sourceHandle: null },
       context,
     );
     expect(withIndex.accepted).toBe(true);
@@ -487,12 +491,16 @@ describe("applyConnection", () => {
   it("keeps both sources when a second table selection is connected to dump to tsv", () => {
     const state = createFanInState("dumptotsv");
 
-    const withFilter = applyConnection(state, { source: "filter", target: "target", sourceHandle: "match" }, {} as any);
+    const withFilter = applyConnection(
+      state,
+      { source: "filter", target: "target", sourceHandle: "match", targetHandle: null },
+      {} as any,
+    );
     expect(withFilter.accepted).toBe(true);
 
     const withBranch = applyConnection(
       { nodes: withFilter.nodes, edges: withFilter.edges },
-      { source: "branch", target: "target", sourceHandle: "output-false" },
+      { source: "branch", target: "target", sourceHandle: "output-false", targetHandle: null },
       {} as any,
     );
 
@@ -505,10 +513,14 @@ describe("applyConnection", () => {
   it("keeps both sources when a second table selection is connected to combine same tables", () => {
     const state = createFanInState("combinesametables");
 
-    const withFilter = applyConnection(state, { source: "filter", target: "target" }, {} as any);
+    const withFilter = applyConnection(
+      state,
+      { source: "filter", target: "target", sourceHandle: null, targetHandle: null },
+      {} as any,
+    );
     const withBranch = applyConnection(
       { nodes: withFilter.nodes, edges: withFilter.edges },
-      { source: "branch", target: "target" },
+      { source: "branch", target: "target", sourceHandle: null, targetHandle: null },
       {} as any,
     );
 
@@ -520,10 +532,14 @@ describe("applyConnection", () => {
   it("still replaces the previous edge for a node that takes a single input", () => {
     const state = createFanInState("columnselectiondropdown");
 
-    const withFilter = applyConnection(state, { source: "filter", target: "target", sourceHandle: "match" }, {} as any);
+    const withFilter = applyConnection(
+      state,
+      { source: "filter", target: "target", sourceHandle: "match", targetHandle: null },
+      {} as any,
+    );
     const withBranch = applyConnection(
       { nodes: withFilter.nodes, edges: withFilter.edges },
-      { source: "branch", target: "target", sourceHandle: "output-false" },
+      { source: "branch", target: "target", sourceHandle: "output-false", targetHandle: null },
       {} as any,
     );
 
@@ -536,12 +552,12 @@ describe("applyConnection", () => {
 
     const withTrue = applyConnection(
       state,
-      { source: "branch", target: "target", sourceHandle: "output-true" },
+      { source: "branch", target: "target", sourceHandle: "output-true", targetHandle: null },
       {} as any,
     );
     const withFalse = applyConnection(
       { nodes: withTrue.nodes, edges: withTrue.edges },
-      { source: "branch", target: "target", sourceHandle: "output-false" },
+      { source: "branch", target: "target", sourceHandle: "output-false", targetHandle: null },
       {} as any,
     );
 

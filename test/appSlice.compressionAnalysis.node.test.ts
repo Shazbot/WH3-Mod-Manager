@@ -7,6 +7,7 @@ import appReducer, {
 } from "../src/appSlice";
 import { selectConfigSavePayload, resetConfigSavePayloadCache } from "../src/config/configSavePayload";
 import initialState from "../src/initialAppState";
+import { configWith } from "./configFixture";
 
 describe("rigid-model compression option", () => {
   beforeEach(() => {
@@ -22,13 +23,13 @@ describe("rigid-model compression option", () => {
   it("restores the saved value and keeps the default for older configs", () => {
     const restored = appReducer(
       initialState,
-      setFromConfig({ ...initialState, isRigidModelV2CompressionEnabled: false }),
+      setFromConfig(configWith({ ...initialState, isRigidModelV2CompressionEnabled: false })),
     );
     expect(restored.isRigidModelV2CompressionEnabled).toBe(false);
 
     const legacyConfig = { ...initialState } as Partial<AppState>;
     delete legacyConfig.isRigidModelV2CompressionEnabled;
-    expect(appReducer(initialState, setFromConfig(legacyConfig as AppState)).isRigidModelV2CompressionEnabled).toBe(
+    expect(appReducer(initialState, setFromConfig(configWith(legacyConfig))).isRigidModelV2CompressionEnabled).toBe(
       true,
     );
   });
@@ -45,12 +46,15 @@ describe("rigid-model compression option", () => {
     expect(initialState.compressModsOnUpload).toBe(true);
     expect(appReducer(initialState, toggleCompressModsOnUpload()).compressModsOnUpload).toBe(false);
 
-    const restored = appReducer(initialState, setFromConfig({ ...initialState, compressModsOnUpload: true }));
+    const restored = appReducer(
+      initialState,
+      setFromConfig(configWith({ ...initialState, compressModsOnUpload: true })),
+    );
     expect(restored.compressModsOnUpload).toBe(true);
 
     const legacyConfig = { ...initialState } as Partial<AppState>;
     delete legacyConfig.compressModsOnUpload;
-    expect(appReducer(initialState, setFromConfig(legacyConfig as AppState)).compressModsOnUpload).toBe(true);
+    expect(appReducer(initialState, setFromConfig(configWith(legacyConfig))).compressModsOnUpload).toBe(true);
 
     const payload = selectConfigSavePayload({ ...initialState, compressModsOnUpload: true });
     expect(payload.config.compressModsOnUpload).toBe(true);

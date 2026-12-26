@@ -206,9 +206,8 @@ describe("extended map files", () => {
         ],
       }),
     );
-    expect("error" in parsed ? parsed : parsed.document.faction_to_chars[0].chars[0].units?.[0].health).toBe(
-      77.777778625488,
-    );
+    if (!("format" in parsed) || parsed.format !== "extended") throw new Error("Expected an extended map");
+    expect(parsed.document.faction_to_chars[0].chars[0].units?.[0].health).toBe(77.777778625488);
   });
 
   it("edits rank and health and emits before/after fields", () => {

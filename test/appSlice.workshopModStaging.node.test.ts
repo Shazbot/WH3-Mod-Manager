@@ -8,6 +8,7 @@ import appReducer, {
   toggleCleanUpWorkshopModStagingAfterGameExit,
 } from "../src/appSlice";
 import initialState from "../src/initialAppState";
+import { configWith } from "./configFixture";
 import { selectConfigSavePayload, resetConfigSavePayloadCache } from "../src/config/configSavePayload";
 
 describe("automatic Workshop mod staging settings", () => {
@@ -80,12 +81,14 @@ describe("automatic Workshop mod staging settings", () => {
   it("restores valid config values and safely defaults missing or invalid values", () => {
     const restored = appReducer(
       initialState,
-      setFromConfig({
-        ...initialState,
-        workshopModStagingMode: "copy",
-        compressWorkshopModsOnStart: true,
-        cleanUpWorkshopModStagingAfterGameExit: true,
-      }),
+      setFromConfig(
+        configWith({
+          ...initialState,
+          workshopModStagingMode: "copy",
+          compressWorkshopModsOnStart: true,
+          cleanUpWorkshopModStagingAfterGameExit: true,
+        }),
+      ),
     );
     expect(restored.workshopModStagingMode).toBe("copy");
     expect(restored.compressWorkshopModsOnStart).toBe(true);
@@ -95,7 +98,7 @@ describe("automatic Workshop mod staging settings", () => {
     delete legacy.workshopModStagingMode;
     delete legacy.compressWorkshopModsOnStart;
     delete legacy.cleanUpWorkshopModStagingAfterGameExit;
-    const fromLegacy = appReducer(initialState, setFromConfig(legacy as AppState));
+    const fromLegacy = appReducer(initialState, setFromConfig(configWith(legacy)));
     expect(fromLegacy.workshopModStagingMode).toBe("disabled");
     expect(fromLegacy.compressWorkshopModsOnStart).toBe(false);
     expect(fromLegacy.cleanUpWorkshopModStagingAfterGameExit).toBe(false);

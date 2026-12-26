@@ -7,7 +7,7 @@ import { VanillaDbCacheBuildProgressCard } from "../../src/components/VanillaDbC
 
 describe("vanilla DB cache build progress", () => {
   const originalApi = window.api;
-  let listener: ((event: Electron.IpcRendererEvent, progress: VanillaDbCacheBuildProgress) => void) | undefined;
+  let listener: ((event: unknown, progress: VanillaDbCacheBuildProgress) => void) | undefined;
   const unsubscribe = vi.fn();
 
   beforeEach(() => {
@@ -27,7 +27,7 @@ describe("vanilla DB cache build progress", () => {
   });
 
   const send = (progress: VanillaDbCacheBuildProgress) => {
-    act(() => listener?.({} as Electron.IpcRendererEvent, progress));
+    act(() => listener?.({}, progress));
   };
 
   it("shows the current build stage and weighted percentage", () => {

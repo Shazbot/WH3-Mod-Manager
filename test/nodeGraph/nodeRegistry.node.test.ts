@@ -75,6 +75,7 @@ describe("nodeRegistry", () => {
       nodeId: "node_save",
       position: { x: 0, y: 0 },
       label: "Save Changes",
+      sortedTableNames: [],
     });
 
     expect(node.data).toMatchObject({
@@ -88,6 +89,7 @@ describe("nodeRegistry", () => {
       nodeId: "node_edit_text",
       position: { x: 0, y: 0 },
       label: "Edit Text File",
+      sortedTableNames: [],
     });
 
     expect(node.data).toMatchObject({
@@ -104,6 +106,7 @@ describe("nodeRegistry", () => {
       nodeId: "node_remove_pack",
       position: { x: 0, y: 0 },
       label: "Remove Pack Source",
+      sortedTableNames: [],
     });
 
     expect(node.data).toMatchObject({

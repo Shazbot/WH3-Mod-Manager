@@ -166,7 +166,7 @@ describe("multiple pack viewer tabs", () => {
     );
 
     store.dispatch(requestOpenPackTab(packPath));
-    await waitFor(() => expect(screen.getByRole("button", { name: "History", exact: true })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "History" })).toBeInTheDocument());
 
     store.dispatch(selectDBTable({ packPath, dbName: "first_units_tables", dbSubname: "data__" }));
     await waitFor(() =>
@@ -278,7 +278,7 @@ describe("multiple pack viewer tabs", () => {
     );
 
     store.dispatch(requestOpenPackTab(packPath));
-    await waitFor(() => expect(screen.getByRole("button", { name: "History Flow", exact: true })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "History Flow" })).toBeInTheDocument());
 
     store.dispatch(selectDBTable({ packPath, dbName: "first_units_tables", dbSubname: "data__" }));
     await waitFor(() =>
@@ -397,23 +397,23 @@ describe("multiple pack viewer tabs", () => {
     );
 
     store.dispatch(requestOpenPackTab(packA));
-    await waitFor(() => expect(screen.getByRole("button", { name: "A", exact: true })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "A" })).toBeInTheDocument());
     fireEvent.click(screen.getByTestId(`open-table-${packA}`));
     await waitFor(() => expect(screen.getByText(/units_tables\/data__/)).toBeInTheDocument());
 
     store.dispatch(requestOpenPackTab(packB));
-    await waitFor(() => expect(screen.getByRole("button", { name: "B", exact: true })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "B" })).toBeInTheDocument());
     expect(screen.queryByText(/units_tables\/data__/)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "A", exact: true }));
+    await user.click(screen.getByRole("button", { name: "A" }));
     expect(screen.getByText(/units_tables\/data__/)).toBeInTheDocument();
 
     const getPackDataCallsBeforeReopen = getPackData.mock.calls.length;
     store.dispatch(requestOpenPackTab(packA));
-    await waitFor(() => expect(screen.getByRole("button", { name: "A", exact: true })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "A" })).toBeInTheDocument());
     expect(getPackData).toHaveBeenCalledTimes(getPackDataCallsBeforeReopen);
 
-    await user.click(screen.getByRole("button", { name: "B", exact: true }));
+    await user.click(screen.getByRole("button", { name: "B" }));
     store.dispatch(setUnsavedPacksData({ packPath: packB, unsavedFileData: [file("db\\units_tables\\data__")] }));
     await waitFor(() => expect(screen.getByRole("button", { name: "Save Pack" })).toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Save Pack" }));
@@ -422,7 +422,7 @@ describe("multiple pack viewer tabs", () => {
     await user.click(screen.getByRole("button", { name: "Close A" }));
     await waitFor(() => expect(store.getState().app.packsData[packA]).toBeUndefined());
     expect(viewerClosedPack).toHaveBeenCalledWith(packA);
-    expect(screen.getByRole("button", { name: "B", exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "B" })).toBeInTheDocument();
   });
 
   it("shows the pack selection state after the last pack is closed", async () => {
@@ -451,7 +451,7 @@ describe("multiple pack viewer tabs", () => {
     );
 
     store.dispatch(requestOpenPackTab(packPath));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Last Pack", exact: true })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Last Pack" })).toBeInTheDocument());
 
     await user.click(screen.getByRole("button", { name: "Close Last Pack" }));
 
@@ -523,8 +523,8 @@ describe("multiple pack viewer tabs", () => {
     store.dispatch(requestOpenPackTab(packB));
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Consecutive A", exact: true })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Consecutive B", exact: true })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Consecutive A" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Consecutive B" })).toBeInTheDocument();
     });
   });
 
@@ -627,21 +627,21 @@ describe("multiple pack viewer tabs", () => {
       </Provider>,
     );
 
-    const fileButton = screen.getByRole("button", { name: "File", exact: true });
-    expect(screen.queryByRole("button", { name: "New Pack", exact: true })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add New Flow", exact: true })).not.toBeInTheDocument();
+    const fileButton = screen.getByRole("button", { name: "File" });
+    expect(screen.queryByRole("button", { name: "New Pack" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add New Flow" })).not.toBeInTheDocument();
 
     await user.click(fileButton);
     expect(fileButton).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByRole("menuitem", { name: "New Pack", exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Open Pack", exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("menuitem", { name: "Add New Flow", exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "New Pack" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Open Pack" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Add New Flow" })).toBeInTheDocument();
 
-    await user.click(screen.getByRole("menuitem", { name: "Add New Flow", exact: true }));
+    await user.click(screen.getByRole("menuitem", { name: "Add New Flow" }));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
 
     await user.click(fileButton);
-    await user.click(screen.getByRole("menuitem", { name: "New Pack", exact: true }));
+    await user.click(screen.getByRole("menuitem", { name: "New Pack" }));
     expect(screen.getByText("Create New Pack")).toBeInTheDocument();
   });
 
@@ -673,16 +673,16 @@ describe("multiple pack viewer tabs", () => {
       </Provider>,
     );
 
-    await user.click(screen.getByRole("button", { name: "File", exact: true }));
-    const openDBPack = screen.getByRole("menuitem", { name: "open db.pack", exact: true });
+    await user.click(screen.getByRole("button", { name: "File" }));
+    const openDBPack = screen.getByRole("menuitem", { name: "open db.pack" });
     expect(openDBPack).not.toBeDisabled();
     await user.click(openDBPack);
     expect(requestOpenModInViewer).toHaveBeenCalledWith("db.pack");
 
     store.dispatch(requestOpenPackTab(dbPackPath));
-    await waitFor(() => expect(screen.getByRole("button", { name: "db.pack", exact: true })).toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "File", exact: true }));
-    expect(screen.getByRole("menuitem", { name: "open db.pack", exact: true })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole("button", { name: "db.pack" })).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "File" }));
+    expect(screen.getByRole("menuitem", { name: "open db.pack" })).toBeDisabled();
   });
 
   it("opens recent packs on hover, shows up to twenty non-vanilla packs, and opens the selected pack", async () => {
@@ -713,19 +713,19 @@ describe("multiple pack viewer tabs", () => {
       </Provider>,
     );
 
-    await user.click(screen.getByRole("button", { name: "File", exact: true }));
-    const openRecent = screen.getByRole("menuitem", { name: "Open Recent", exact: true });
+    await user.click(screen.getByRole("button", { name: "File" }));
+    const openRecent = screen.getByRole("menuitem", { name: "Open Recent" });
     expect(screen.queryByRole("menu", { name: "Open Recent" })).not.toBeInTheDocument();
     await user.hover(openRecent);
 
     expect(screen.getAllByTestId(/^recent-pack-/)).toHaveLength(20);
     expect(screen.queryByText("db.pack", { exact: true })).not.toBeInTheDocument();
 
-    await user.hover(screen.getByRole("menuitem", { name: "New Pack", exact: true }));
+    await user.hover(screen.getByRole("menuitem", { name: "New Pack" }));
     expect(screen.queryByRole("menu", { name: "Open Recent" })).not.toBeInTheDocument();
 
     await user.hover(openRecent);
-    fireEvent.click(screen.getByRole("menuitem", { name: "pack-19.pack", exact: true }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "pack-19.pack" }));
     expect(requestOpenModInViewer).toHaveBeenCalledWith("/mods/pack-19.pack");
     expect(screen.queryByRole("menu", { name: "Open Recent" })).not.toBeInTheDocument();
   });
@@ -756,8 +756,8 @@ describe("multiple pack viewer tabs", () => {
       </Provider>,
     );
 
-    await user.click(screen.getByRole("button", { name: "File", exact: true }));
-    await user.click(screen.getByRole("menuitem", { name: "Open Recent", exact: true }));
+    await user.click(screen.getByRole("button", { name: "File" }));
+    await user.click(screen.getByRole("menuitem", { name: "Open Recent" }));
 
     expect(screen.getAllByTestId(/^recent-pack-/)).toHaveLength(19);
   });
@@ -802,17 +802,17 @@ describe("multiple pack viewer tabs", () => {
     store.dispatch(requestOpenPackTab(packA));
     store.dispatch(requestOpenPackTab(packB));
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Copy Source", exact: true })).toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Copy Target", exact: true })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Copy Source" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Copy Target" })).toBeInTheDocument();
     });
-    await user.click(screen.getByRole("button", { name: "Copy Source", exact: true }));
+    await user.click(screen.getByRole("button", { name: "Copy Source" }));
     await user.click(screen.getByTestId(`copy-file-${packA}`));
 
     await waitFor(() => expect(screen.getByText("File Already Exists")).toBeInTheDocument());
     expect(screen.getByText("scripts\\same.lua")).toBeInTheDocument();
     expect(copyPackedFileToPack).toHaveBeenCalledWith(packA, "scripts\\same.lua", packB, false);
 
-    await user.click(screen.getByRole("button", { name: "Overwrite", exact: true }));
+    await user.click(screen.getByRole("button", { name: "Overwrite" }));
     await waitFor(() => expect(copyPackedFileToPack).toHaveBeenCalledWith(packA, "scripts\\same.lua", packB, true));
     expect(screen.queryByText("File Already Exists")).not.toBeInTheDocument();
   });
@@ -852,10 +852,8 @@ describe("multiple pack viewer tabs", () => {
 
     store.dispatch(requestOpenPackTab(packA));
     store.dispatch(requestOpenPackTab(packB));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Table Copy Source", exact: true })).toBeInTheDocument(),
-    );
-    await user.click(screen.getByRole("button", { name: "Table Copy Source", exact: true }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Table Copy Source" })).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Table Copy Source" }));
     await user.click(screen.getByTestId(`copy-table-${packA}`));
 
     expect(await screen.findByText("Table Already Exists")).toBeInTheDocument();
@@ -863,7 +861,7 @@ describe("multiple pack viewer tabs", () => {
     expect(nameInput).toHaveValue("units_tables");
     await user.clear(nameInput);
     await user.type(nameInput, "copied_units_tables");
-    await user.click(screen.getByRole("button", { name: "Copy with New Name", exact: true }));
+    await user.click(screen.getByRole("button", { name: "Copy with New Name" }));
 
     await waitFor(() =>
       expect(copyPackedFileToPack).toHaveBeenCalledWith(

@@ -113,7 +113,7 @@ describe("dual mod list layout", () => {
     window.api = {
       ...window.api,
       getCustomizableMods: vi.fn(),
-    } as NonNullable<Window["api"]>;
+    } as unknown as NonNullable<Window["api"]>;
   });
 
   it("splits the mods into a disabled pane and an enabled pane", async () => {
@@ -428,7 +428,7 @@ describe("categories view in the dual layout", () => {
     window.api = {
       ...window.api,
       getCustomizableMods: vi.fn(),
-    } as NonNullable<Window["api"]>;
+    } as unknown as NonNullable<Window["api"]>;
   });
 
   /** The rows and headings of the left pane, in the order they are rendered. */
@@ -662,7 +662,7 @@ describe("sorting the dual layout's panes", () => {
     window.api = {
       ...window.api,
       getCustomizableMods: vi.fn(),
-    } as NonNullable<Window["api"]>;
+    } as unknown as NonNullable<Window["api"]>;
   });
 
   const getRenderedNames = (pane: HTMLElement) =>

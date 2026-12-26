@@ -10,6 +10,7 @@ import {
   WINDOW_CHANNEL_MEMBERS,
   type TauriAppCommands,
 } from "../src/platform/tauriApi";
+import type { VisualCheckReport_Serialize } from "../src/platform/tauriBindings";
 import { runSmoke } from "../src/platform/tauriSmoke";
 import { sortByNameAndLoadOrder } from "../src/modSortingHelpers";
 import { serializeModNames, serializeSharedModList } from "../src/sharedModList";
@@ -131,7 +132,7 @@ describe("Tauri DB Clone adapter", () => {
   it("routes execute through the Rust engine and forwards request scoped progress/direct output", async () => {
     let emit: ((name: string, payload: string) => void) | undefined;
     const progress = vi.fn();
-    const execute = vi.fn(async (_args: string, requestId: string) => {
+    const execute = vi.fn(async (_args: string, requestId: string | null) => {
       emit?.("db_clone_progress", JSON.stringify({ requestId, stage: "cloning", current: 1, total: 1 }));
       return JSON.stringify({ status: "done", message: "Saved", outputPackPath: "out.pack" });
     });
@@ -372,7 +373,7 @@ describe("Tauri compression adapter", () => {
         },
       });
     });
-    const appCompressPack = vi.fn(async () =>
+    const appCompressPack = vi.fn(async (_argsJson: string) =>
       JSON.stringify({ success: true, packPath: "/mods/a.pack", backupPath: "/game/whmm_backups/a.pack" }),
     );
     const api = createTauriApi({
@@ -703,7 +704,10 @@ describe("tauri members that answer as the Electron handlers do", () => {
     const api = make({
       appVisualCheckReportText: vi.fn(async () => "text"),
       appVisualCheckState: vi.fn(async () => ({
-        state: { state: "done", report: { reportPath: "C:\\r\\mod.visual.txt" } },
+        state: {
+          state: "done" as const,
+          report: { reportPath: "C:\\r\\mod.visual.txt" } as VisualCheckReport_Serialize,
+        },
       })),
       appExportCompatReport,
       appViewerPackStaging: vi.fn(async () => stagingOf()),
@@ -1164,7 +1168,7 @@ describe("tauri pack viewer data", () => {
 
 describe("tauri window.api shim", () => {
   it("routes launch and staging controls through the shared Rust launch commands", async () => {
-    const appStartGame = vi.fn(async () => null);
+    const appStartGame = vi.fn(async (_requestJson: string) => null);
     const appCancelWorkshopStaging = vi.fn(async () => null);
     const api = createTauriApi({
       subscribeBackendEvents: () => () => {},
@@ -1172,7 +1176,7 @@ describe("tauri window.api shim", () => {
     }) as unknown as Record<string, (...args: unknown[]) => unknown>;
     const runId = api.startGame([], true, { workshopModStagingMode: "copy" }, "campaign-save");
     await vi.waitFor(() => expect(appStartGame).toHaveBeenCalledOnce());
-    const request = JSON.parse(appStartGame.mock.calls[0][0] as string);
+    const request = JSON.parse(appStartGame.mock.calls[0][0]);
     expect(request).toMatchObject({
       mods: [],
       saveName: "campaign-save",

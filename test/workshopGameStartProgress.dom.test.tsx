@@ -10,7 +10,7 @@ import {
 
 describe("Workshop game-start progress", () => {
   const originalApi = window.api;
-  let listener: ((event: Electron.IpcRendererEvent, progress: WorkshopGameStartProgress) => void) | undefined;
+  let listener: ((event: unknown, progress: WorkshopGameStartProgress) => void) | undefined;
   let unsubscribe: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
@@ -33,7 +33,7 @@ describe("Workshop game-start progress", () => {
   });
 
   const send = (progress: WorkshopGameStartProgress) => {
-    act(() => listener?.({} as Electron.IpcRendererEvent, progress));
+    act(() => listener?.({}, progress));
   };
 
   it("shows the current stage, mod, and determinate progress", () => {

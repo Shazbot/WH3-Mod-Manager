@@ -112,6 +112,9 @@ const createSkillsData = (subtype: string, subtypeIndex = 0, requestId?: string)
     nodeToSkillLocks: {},
     abilityTooltipsByKey: {},
     effectToUnitAbilityEnables: {},
+    taggedImages: {},
+    effectAttributes: {},
+    skillLockTexts: {},
   }) as SkillsData;
 
 const renderViewer = (skillsData = createSkillsData("alpha")) => {

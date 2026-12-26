@@ -78,7 +78,7 @@ const visibleModNames = (container: HTMLElement) =>
 describe("load order rules in the mod list", () => {
   beforeEach(() => {
     resetActiveLoadOrderEdges();
-    window.api = { ...window.api, getCustomizableMods: vi.fn() } as NonNullable<Window["api"]>;
+    window.api = { ...window.api, getCustomizableMods: vi.fn() } as unknown as NonNullable<Window["api"]>;
   });
 
   /**

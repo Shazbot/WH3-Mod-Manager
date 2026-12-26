@@ -5,7 +5,8 @@ import { act, render, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import appReducer, { initialState } from "../../src/appSlice";
+import appReducer from "../../src/appSlice";
+import initialState from "../../src/initialAppState";
 import NodeEditor from "../../src/components/NodeEditor";
 
 const deferred = <Value,>() => {

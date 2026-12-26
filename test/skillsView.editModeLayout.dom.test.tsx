@@ -83,6 +83,9 @@ const skillsData = {
   nodeToSkillLocks: {},
   abilityTooltipsByKey: {},
   effectToUnitAbilityEnables: {},
+  taggedImages: {},
+  effectAttributes: {},
+  skillLockTexts: {},
 } as SkillsData;
 
 describe("SkillsView edit-mode layout", () => {

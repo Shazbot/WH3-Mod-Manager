@@ -114,7 +114,7 @@ const renderWithState = (ui: React.ReactNode, stateOverrides: Partial<AppState> 
     preloadedState: {
       app: {
         ...initialState,
-        currentGame: "wh3",
+        currentGame: "wh3" as const,
         currentPreset: {
           ...initialState.currentPreset,
           mods: [createMod()],
@@ -163,7 +163,7 @@ describe("tree display DOM behavior", () => {
 
   it("shows Unit Viewer for WH3 without modder features and hides it for other games", () => {
     const { rerender } = renderWithState(<LeftSidebar />, {
-      currentGame: "wh3",
+      currentGame: "wh3" as const,
       isFeaturesForModdersEnabled: false,
     });
     expect(screen.getByText("Unit Viewer")).toBeInTheDocument();

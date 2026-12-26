@@ -343,9 +343,8 @@ describe("addBuildingLevelRows", () => {
 
 describe("canAddBuildingBelow", () => {
   const tile = { chainKey: "chain_a", level: 1, tierRow: 1 } as const;
-  const view = (
-    tiles: Array<{ chainKey: string; level: number; tierRow: number; levelRowValues?: Record<string, string> }>,
-  ) => ({ bands: [{ columns: [{ chainKey: "chain_a", tiles }] }] }) as Parameters<typeof canAddBuildingBelow>[1];
+  const view = (tiles: Array<Pick<BuildingsTile, "chainKey" | "level" | "tierRow"> & Partial<BuildingsTile>>) =>
+    ({ bands: [{ columns: [{ chainKey: "chain_a", tiles }] }] }) as Parameters<typeof canAddBuildingBelow>[1];
 
   it("allows a lower board row when this is the chain's lowest row", () => {
     expect(canAddBuildingBelow(tile, view([{ chainKey: "chain_a", level: 1, tierRow: 1 }]))).toBe(true);
@@ -353,25 +352,16 @@ describe("canAddBuildingBelow", () => {
 
   it("allows a level-0 secondary building whose primary requirement places it above row zero", () => {
     expect(
-      canAddBuildingBelow(
-        { chainKey: "chain_a", level: 0, tierRow: 4 },
-        view([{ chainKey: "chain_a", level: 0, tierRow: 4 }]),
-      ),
+      canAddBuildingBelow({ chainKey: "chain_a", tierRow: 4 }, view([{ chainKey: "chain_a", level: 0, tierRow: 4 }])),
     ).toBe(true);
   });
 
   it("does not allow a level below tier zero", () => {
     expect(
-      canAddBuildingBelow(
-        { chainKey: "chain_a", level: 1, tierRow: 0 },
-        view([{ chainKey: "chain_a", level: 1, tierRow: 0 }]),
-      ),
+      canAddBuildingBelow({ chainKey: "chain_a", tierRow: 0 }, view([{ chainKey: "chain_a", level: 1, tierRow: 0 }])),
     ).toBe(false);
     expect(
-      canAddBuildingBelow(
-        { chainKey: "chain_a", level: 0, tierRow: 0 },
-        view([{ chainKey: "chain_a", level: 0, tierRow: 0 }]),
-      ),
+      canAddBuildingBelow({ chainKey: "chain_a", tierRow: 0 }, view([{ chainKey: "chain_a", level: 0, tierRow: 0 }])),
     ).toBe(false);
   });
 
@@ -390,7 +380,7 @@ describe("canAddBuildingBelow", () => {
   it("uses the primary requirement row rather than the database level", () => {
     expect(
       canAddBuildingBelow(
-        { chainKey: "chain_a", level: 0, tierRow: 4 },
+        { chainKey: "chain_a", tierRow: 4 },
         view([
           { chainKey: "chain_a", level: 0, tierRow: 2 },
           { chainKey: "chain_a", level: 0, tierRow: 4 },
@@ -492,7 +482,7 @@ describe("building movement actions", () => {
         level: "0",
         primary_slot_building_building_level_requirement: `${requirement}`,
       },
-    }) as BuildingsTile;
+    }) as Partial<BuildingsTile> as BuildingsTile;
   const view = (tiles: BuildingsTile[]) =>
     ({ bands: [{ columns: [{ chainKey: "chain_a", tiles }] }] }) as Parameters<typeof canMoveBuilding>[1];
 

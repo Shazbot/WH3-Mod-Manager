@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import appReducer, { addCategory, removeCategory, renameCategory, setAreModsEnabled, toggleMod } from "../src/appSlice";
 import initialState from "../src/initialAppState";
+import { configWith } from "./configFixture";
 
 const createMod = (name: string, isEnabled: boolean, categories: string[] = []): Mod =>
   ({
@@ -55,11 +56,11 @@ describe("category state", () => {
         categories: ["Old"],
         categoryColors: { Old: "rose" },
         currentPreset: { name: "", mods: [liveMod] },
-        dataFromConfig: {
+        dataFromConfig: configWith({
           modUserData: {
             "missing.pack": { categories: ["Old"], humanName: "Missing" },
           },
-        },
+        }),
       } as AppState,
       renameCategory({ oldCategory: "Old", newCategory: "New" }),
     );
@@ -77,11 +78,11 @@ describe("category state", () => {
         ...initialState,
         categories: ["Old"],
         currentPreset: { name: "", mods: [liveMod] },
-        dataFromConfig: {
+        dataFromConfig: configWith({
           modUserData: {
             "missing.pack": { categories: ["Old", "Other"] },
           },
-        },
+        }),
       } as AppState,
       removeCategory({ category: "Old", mods: [liveMod] }),
     );

@@ -10,6 +10,7 @@ import {
   hasLoadedDBTable,
   pickWidestValue,
 } from "../src/components/viewer/viewerHelpers";
+import type { PackedFile } from "../src/packFileTypes";
 
 describe("viewer pack inventory", () => {
   it("recognizes a genuinely empty pack", () => {
@@ -89,6 +90,8 @@ describe("loaded DB table detection", () => {
   };
   const loaded = {
     name: "db\\units_tables\\data__",
+    file_size: 0,
+    start_pos: 0,
     schemaFields: [],
     tableSchema: { version: 1, fields: [] },
   } as PackedFile;
@@ -102,7 +105,7 @@ describe("loaded DB table detection", () => {
   });
 
   it("does not mistake an index-only descriptor for loaded rows", () => {
-    const indexed = { name: loaded.name, schemaFields: [] } as PackedFile;
+    const indexed = { name: loaded.name, file_size: 0, start_pos: 0, schemaFields: [] } as PackedFile;
     expect(hasLoadedDBTable({ packedFiles: { [indexed.name]: indexed } }, [], selection)).toBe(false);
   });
 });

@@ -31,6 +31,9 @@ const skillsData = {
   nodeToSkillLocks: {},
   abilityTooltipsByKey: {},
   effectToUnitAbilityEnables: {},
+  taggedImages: {},
+  effectAttributes: {},
+  skillLockTexts: {},
 } as SkillsData;
 
 const outlierSkillsData = {

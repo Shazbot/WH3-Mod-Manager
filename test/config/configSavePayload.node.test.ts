@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { resetConfigSavePayloadCache, selectConfigSavePayload } from "../../src/config/configSavePayload";
 import initialState from "../../src/initialAppState";
+import { configWith } from "../configFixture";
 
 const createMod = (name: string, overrides: Partial<Mod> = {}): Mod => ({
   name,
@@ -12,6 +13,7 @@ const createMod = (name: string, overrides: Partial<Mod> = {}): Mod => ({
   isEnabled: true,
   modDirectory: "/mods",
   isInData: false,
+  loadOrder: undefined,
   author: "",
   isDeleted: false,
   isMovie: false,
@@ -103,7 +105,7 @@ describe("selectConfigSavePayload", () => {
       currentPreset: { name: "", version: 2, mods: [liveMod] },
       allMods: [liveMod],
       presets: [{ name: "Saved", version: 2, mods: [{ name: "missing.pack" }] }],
-      dataFromConfig: {
+      dataFromConfig: configWith({
         modUserData: {
           "live.pack": {
             categories: ["old category"],
@@ -118,7 +120,7 @@ describe("selectConfigSavePayload", () => {
           },
           "unreferenced.pack": { humanName: "Drop Me" },
         },
-      },
+      }),
     } as AppState;
 
     const payload = selectConfigSavePayload(appState);

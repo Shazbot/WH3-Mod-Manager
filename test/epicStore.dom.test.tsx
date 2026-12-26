@@ -42,6 +42,7 @@ const mod: Mod = {
   isEnabled: true,
   modDirectory: "C:\\steam\\workshop\\123",
   isInData: false,
+  loadOrder: undefined,
   author: "",
   isDeleted: false,
   isMovie: false,
@@ -105,11 +106,11 @@ describe("Epic Games Store", () => {
         </localizationContext.Provider>
       </Provider>,
     );
-    expect(screen.getByDisplayValue(steam.contentFolder)).toBeInTheDocument();
+    expect(screen.getByDisplayValue(steam.contentFolder!)).toBeInTheDocument();
     act(() => void store.dispatch(setAppFolderPaths(epic)));
     expect(document.body.textContent).toContain("Epic Games Store");
     expect(document.body.textContent).toContain(enTranslation.epicNoContentFolder);
-    expect(screen.queryByDisplayValue(steam.contentFolder)).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue(steam.contentFolder!)).not.toBeInTheDocument();
     expect(document.body.textContent).not.toContain(enTranslation.selectContentFolder);
   });
 });

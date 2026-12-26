@@ -24,17 +24,17 @@ afterEach(() => {
 });
 
 const renderModal = () => {
-  let listener: ((event: Electron.IpcRendererEvent, request: Wh3AssetHostDecisionRequest) => void) | undefined;
-  let cancelledListener: ((event: Electron.IpcRendererEvent, value: { requestId: string }) => void) | undefined;
+  let listener: ((event: unknown, request: Wh3AssetHostDecisionRequest) => void) | undefined;
+  let cancelledListener: ((event: unknown, value: { requestId: string }) => void) | undefined;
   const respond = vi.fn().mockResolvedValue({ success: true });
   window.api = {
-    onWh3AssetHostDecisionRequest: (nextListener) => {
+    onWh3AssetHostDecisionRequest: (nextListener: typeof listener) => {
       listener = nextListener;
       return () => {
         listener = undefined;
       };
     },
-    onWh3AssetHostDecisionCancelled: (nextListener) => {
+    onWh3AssetHostDecisionCancelled: (nextListener: typeof cancelledListener) => {
       cancelledListener = nextListener;
       return () => {
         cancelledListener = undefined;
@@ -50,8 +50,8 @@ const renderModal = () => {
   );
 
   return {
-    listener: (request = decisionRequest) => act(() => listener?.({} as Electron.IpcRendererEvent, request)),
-    cancelled: (requestId: string) => act(() => cancelledListener?.({} as Electron.IpcRendererEvent, { requestId })),
+    listener: (request = decisionRequest) => act(() => listener?.({}, request)),
+    cancelled: (requestId: string) => act(() => cancelledListener?.({}, { requestId })),
     respond,
   };
 };

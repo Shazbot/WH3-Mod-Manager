@@ -10,6 +10,7 @@ import appReducer, {
   toggleIsShowingDisabledModsLoadOrder,
 } from "../src/appSlice";
 import initialState from "../src/initialAppState";
+import { configWith } from "./configFixture";
 import { SortingType } from "../src/utility/modRowSorting";
 import { selectConfigSavePayload, resetConfigSavePayloadCache } from "../src/config/configSavePayload";
 
@@ -25,13 +26,16 @@ describe("dual mod list layout option", () => {
   });
 
   it("is restored from the config, and stays off when the config predates it", () => {
-    const restored = appReducer(initialState, setFromConfig({ ...initialState, isDualModListLayoutEnabled: true }));
+    const restored = appReducer(
+      initialState,
+      setFromConfig(configWith({ ...initialState, isDualModListLayoutEnabled: true })),
+    );
     expect(restored.isDualModListLayoutEnabled).toBe(true);
 
     // A config written before this option existed has no field; it must not read as enabled.
     const legacyConfig = { ...initialState } as Partial<AppState>;
     delete legacyConfig.isDualModListLayoutEnabled;
-    const fromLegacy = appReducer(initialState, setFromConfig(legacyConfig as AppState));
+    const fromLegacy = appReducer(initialState, setFromConfig(configWith(legacyConfig)));
     expect(fromLegacy.isDualModListLayoutEnabled).toBe(false);
   });
 
@@ -56,14 +60,14 @@ describe("disabled mods load order option", () => {
   it("is restored from the config, and a config predating it keeps the on default", () => {
     const restored = appReducer(
       initialState,
-      setFromConfig({ ...initialState, isShowingDisabledModsLoadOrder: false }),
+      setFromConfig(configWith({ ...initialState, isShowingDisabledModsLoadOrder: false })),
     );
     expect(restored.isShowingDisabledModsLoadOrder).toBe(false);
 
     // Defaulting to on means the "?? state" idiom, not "!!" - the latter reads a missing key as off.
     const legacyConfig = { ...initialState } as Partial<AppState>;
     delete legacyConfig.isShowingDisabledModsLoadOrder;
-    const fromLegacy = appReducer(initialState, setFromConfig(legacyConfig as AppState));
+    const fromLegacy = appReducer(initialState, setFromConfig(configWith(legacyConfig)));
     expect(fromLegacy.isShowingDisabledModsLoadOrder).toBe(true);
   });
 
@@ -86,12 +90,15 @@ describe("mod list density option", () => {
   });
 
   it("is restored from the config, and falls back to the default when the config predates it", () => {
-    const restored = appReducer(initialState, setFromConfig({ ...initialState, modListDensity: "comfortable" }));
+    const restored = appReducer(
+      initialState,
+      setFromConfig(configWith({ ...initialState, modListDensity: "comfortable" })),
+    );
     expect(restored.modListDensity).toBe("comfortable");
 
     const legacyConfig = { ...initialState } as Partial<AppState>;
     delete legacyConfig.modListDensity;
-    expect(appReducer(initialState, setFromConfig(legacyConfig as AppState)).modListDensity).toBe("comfortable");
+    expect(appReducer(initialState, setFromConfig(configWith(legacyConfig))).modListDensity).toBe("comfortable");
   });
 
   it("is written to the config, so it survives a restart", () => {
@@ -108,17 +115,18 @@ describe("mod list width option", () => {
   it("sets and restores each width", () => {
     expect(appReducer(initialState, setModListWidth("wide")).modListWidth).toBe("wide");
     expect(appReducer(initialState, setModListWidth("full")).modListWidth).toBe("full");
-    expect(appReducer(initialState, setFromConfig({ ...initialState, modListWidth: "wide" })).modListWidth).toBe(
-      "wide",
-    );
+    expect(
+      appReducer(initialState, setFromConfig(configWith({ ...initialState, modListWidth: "wide" }))).modListWidth,
+    ).toBe("wide");
   });
 
   it("uses Default for legacy or invalid config values", () => {
     const legacyConfig = { ...initialState } as Partial<AppState>;
     delete legacyConfig.modListWidth;
-    expect(appReducer(initialState, setFromConfig(legacyConfig as AppState)).modListWidth).toBe("default");
+    expect(appReducer(initialState, setFromConfig(configWith(legacyConfig))).modListWidth).toBe("default");
     expect(
-      appReducer(initialState, setFromConfig({ ...initialState, modListWidth: "invalid" } as AppState)).modListWidth,
+      appReducer(initialState, setFromConfig(configWith({ ...initialState, modListWidth: "invalid" as never })))
+        .modListWidth,
     ).toBe("default");
   });
 
@@ -140,12 +148,15 @@ describe("mod list categories view option", () => {
   });
 
   it("is restored from the config, and stays off when the config predates it", () => {
-    const restored = appReducer(initialState, setFromConfig({ ...initialState, isModListCategoryViewEnabled: true }));
+    const restored = appReducer(
+      initialState,
+      setFromConfig(configWith({ ...initialState, isModListCategoryViewEnabled: true })),
+    );
     expect(restored.isModListCategoryViewEnabled).toBe(true);
 
     const legacyConfig = { ...initialState } as Partial<AppState>;
     delete legacyConfig.isModListCategoryViewEnabled;
-    expect(appReducer(initialState, setFromConfig(legacyConfig as AppState)).isModListCategoryViewEnabled).toBe(false);
+    expect(appReducer(initialState, setFromConfig(configWith(legacyConfig))).isModListCategoryViewEnabled).toBe(false);
   });
 
   it("is written to the config, so it survives a restart", () => {
@@ -170,13 +181,13 @@ describe("the enabled pane's own sorting type", () => {
   it("is restored from the config, and falls back to load order when the config predates it", () => {
     const restored = appReducer(
       initialState,
-      setFromConfig({ ...initialState, enabledModsPaneSortingType: SortingType.Author }),
+      setFromConfig(configWith({ ...initialState, enabledModsPaneSortingType: SortingType.Author })),
     );
     expect(restored.enabledModsPaneSortingType).toBe(SortingType.Author);
 
     const legacyConfig = { ...initialState } as Partial<AppState>;
     delete legacyConfig.enabledModsPaneSortingType;
-    expect(appReducer(initialState, setFromConfig(legacyConfig as AppState)).enabledModsPaneSortingType).toBe(
+    expect(appReducer(initialState, setFromConfig(configWith(legacyConfig))).enabledModsPaneSortingType).toBe(
       SortingType.Ordered,
     );
   });

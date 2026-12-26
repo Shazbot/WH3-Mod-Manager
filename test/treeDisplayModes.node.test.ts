@@ -11,6 +11,7 @@ import appReducer, {
   setUnitViewerUnsyncedAnimations,
 } from "../src/appSlice";
 import initialState from "../src/initialAppState";
+import { configWith } from "./configFixture";
 
 const createConfigState = (overrides: Partial<ConfigForRenderer> = {}): ConfigForRenderer =>
   ({
@@ -95,11 +96,14 @@ describe("unit viewer mode", () => {
 
     const legacyConfig = { ...initialState } as Partial<AppState>;
     delete legacyConfig.unitViewerMode;
-    expect(appReducer(initialState, setFromConfig(legacyConfig as AppState)).unitViewerMode).toBe("visualize");
+    expect(appReducer(initialState, setFromConfig(configWith(legacyConfig))).unitViewerMode).toBe("visualize");
   });
 
   it("restores, validates, and updates the mode", () => {
-    const restored = appReducer(initialState, setFromConfig({ ...initialState, unitViewerMode: "visualize" }));
+    const restored = appReducer(
+      initialState,
+      setFromConfig(configWith({ ...initialState, unitViewerMode: "visualize" })),
+    );
     expect(restored.unitViewerMode).toBe("visualize");
 
     const invalid = appReducer(initialState, setFromConfig({ ...initialState, unitViewerMode: "other" } as never));
@@ -108,19 +112,28 @@ describe("unit viewer mode", () => {
   });
 
   it("restores and updates the wireframe option", () => {
-    const restored = appReducer(initialState, setFromConfig({ ...initialState, unitViewerShowWireframe: false }));
+    const restored = appReducer(
+      initialState,
+      setFromConfig(configWith({ ...initialState, unitViewerShowWireframe: false })),
+    );
     expect(restored.unitViewerShowWireframe).toBe(false);
     expect(appReducer(restored, setUnitViewerShowWireframe(true)).unitViewerShowWireframe).toBe(true);
   });
 
   it("restores and updates the unsynced animations option", () => {
-    const restored = appReducer(initialState, setFromConfig({ ...initialState, unitViewerUnsyncedAnimations: false }));
+    const restored = appReducer(
+      initialState,
+      setFromConfig(configWith({ ...initialState, unitViewerUnsyncedAnimations: false })),
+    );
     expect(restored.unitViewerUnsyncedAnimations).toBe(false);
     expect(appReducer(restored, setUnitViewerUnsyncedAnimations(true)).unitViewerUnsyncedAnimations).toBe(true);
   });
 
   it("restores and updates the unit card option", () => {
-    const restored = appReducer(initialState, setFromConfig({ ...initialState, unitViewerShowUnitCard: false }));
+    const restored = appReducer(
+      initialState,
+      setFromConfig(configWith({ ...initialState, unitViewerShowUnitCard: false })),
+    );
     expect(restored.unitViewerShowUnitCard).toBe(false);
     expect(appReducer(restored, setUnitViewerShowUnitCard(true)).unitViewerShowUnitCard).toBe(true);
   });

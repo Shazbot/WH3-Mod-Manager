@@ -43,12 +43,12 @@ const renderNode = (node = makeNode(), isActive = true) =>
 describe("Edit XML File node", () => {
   it("rejects duplicate attribute names and invalid replacement fragments before saving", () => {
     const common = {
-      targetMode: "path",
+      targetMode: "path" as const,
       filePath: "ui/test.xml",
       ignoreHierarchy: true,
       locatorSteps: [{ id: "locator", elementName: "*", attributes: [] }],
       replacementXml: "",
-    } as const;
+    };
 
     expect(
       getEditXmlFileValidationErrors(
@@ -79,7 +79,7 @@ describe("Edit XML File node", () => {
 
   it("allows flow-option placeholders in locator and action text fields", () => {
     const common = {
-      targetMode: "path",
+      targetMode: "path" as const,
       filePath: "ui/{{path}}.xml",
       ignoreHierarchy: true,
       locatorSteps: [
@@ -89,7 +89,7 @@ describe("Edit XML File node", () => {
           attributes: [{ id: "locator-attribute", name: "{{locatorName}}", value: "{{locatorValue}}" }],
         },
       ],
-    } as const;
+    };
 
     expect(
       getEditXmlFileValidationErrors(

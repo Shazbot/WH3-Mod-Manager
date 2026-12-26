@@ -27,7 +27,7 @@ describe("ImportConflictsModal", () => {
     expect(checkboxes.every((checkbox) => (checkbox as HTMLInputElement).checked)).toBe(true);
 
     fireEvent.click(checkboxes[0]);
-    fireEvent.click(screen.getByRole("button", { name: "Import", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
 
     expect(onImport).toHaveBeenCalledWith([request.plan.items[0], request.plan.items[2]]);
   });
@@ -54,7 +54,7 @@ describe("ImportConflictsModal", () => {
     );
 
     expect(screen.getByText("Localized import conflicts")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Localized select all", exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Localized import", exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Localized select all" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Localized import" })).toBeInTheDocument();
   });
 });

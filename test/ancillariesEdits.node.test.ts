@@ -7,10 +7,11 @@ import {
   emptyAncillariesEditState,
   findPendingRow,
   newRowsByTable,
+  type AncillariesEditAction,
   type AncillariesEditState,
 } from "../src/ancillariesData/edits";
 
-const withRows = (rows: Parameters<typeof ancillariesEditReducer>[1] extends { rows: infer R } ? R : never) =>
+const withRows = (rows: Extract<AncillariesEditAction, { type: "addRows" }>["rows"]) =>
   ancillariesEditReducer(emptyAncillariesEditState(), { type: "addRows", rows });
 
 describe("ancillariesEditReducer", () => {

@@ -103,7 +103,7 @@ describe("DB Clone selection", () => {
       root: { name: "root", isIndirectRef: false },
       indirect: { name: "indirect", isIndirectRef: true },
       direct: { name: "direct", isIndirectRef: false },
-    } as Record<string, IViewerTreeNodeWithData>;
+    } as Record<string, Partial<IViewerTreeNodeWithData>> as Record<string, IViewerTreeNodeWithData>;
 
     expect(getDBCloneAutoSelectedParentNames(["direct", "indirect", "root"], nodes)).toEqual(["direct", "root"]);
   });
@@ -112,7 +112,7 @@ describe("DB Clone selection", () => {
     const selected = ["indirect"];
     const nodes = {
       indirect: { name: "indirect", isIndirectRef: true },
-    } as Record<string, IViewerTreeNodeWithData>;
+    } as Record<string, Partial<IViewerTreeNodeWithData>> as Record<string, IViewerTreeNodeWithData>;
 
     for (const parentName of getDBCloneAutoSelectedParentNames(["indirect"], nodes)) {
       if (!selected.includes(parentName)) selected.push(parentName);

@@ -337,7 +337,7 @@ describe("pack table tree interactions", () => {
     expect(secondGroupNode).toHaveAttribute("aria-expanded", "false");
 
     fireEvent.contextMenu(screen.getByText("first"));
-    fireEvent.click(screen.getByRole("button", { name: "Delete file", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete file" }));
     await user.keyboard("{Enter}");
 
     await waitFor(() => expect(deletePackedFiles).toHaveBeenCalledWith(packPath, ["db\\first_tables\\first"]));
@@ -401,7 +401,7 @@ describe("pack table tree interactions", () => {
     expect(scriptsLabel.closest("[role='treeitem']")).toHaveAttribute("aria-expanded", "true");
 
     fireEvent.contextMenu(scriptsLabel);
-    fireEvent.click(screen.getByRole("button", { name: "Import", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
     fireEvent.click(screen.getByRole("button", { name: /Import Files/ }));
 
     await waitFor(() => expect(applyPackImportFromDisk).toHaveBeenCalled());
@@ -419,54 +419,54 @@ describe("pack table tree interactions", () => {
   it("hides the empty DB tab and offers both creation actions in Files", () => {
     const tree = renderPackTree(["variantmeshes\\variantmeshdefinitions\\unit.variantmeshdefinition"], "db");
 
-    expect(screen.queryByRole("button", { name: "DB Tables", exact: true })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Files", exact: true })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "DB Tables" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Files" })).toBeInTheDocument();
 
     fireEvent.contextMenu(tree);
 
-    expect(screen.getByRole("button", { name: "Add", exact: true })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add New Table", exact: true })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
-    expect(screen.getByRole("button", { name: "Add New Table", exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add New Flow", exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add New Table" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("button", { name: "Add New Table" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add New Flow" })).toBeInTheDocument();
   });
 
   it("hides the empty Files tab and offers both creation actions in DB Tables", () => {
     const tree = renderPackTree(["db\\units_tables\\data__"], "files");
 
-    expect(screen.getByRole("button", { name: "DB Tables", exact: true })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Files", exact: true })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "DB Tables" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Files" })).not.toBeInTheDocument();
 
     fireEvent.contextMenu(tree);
 
-    fireEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
-    expect(screen.getByRole("button", { name: "Add New Table", exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add New Flow", exact: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("button", { name: "Add New Table" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add New Flow" })).toBeInTheDocument();
   });
 
   it("hides both tabs and offers both creation actions on an empty pack", () => {
     const tree = renderPackTree([]);
 
-    expect(screen.queryByRole("button", { name: "DB Tables", exact: true })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Files", exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "DB Tables" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Files" })).not.toBeInTheDocument();
 
     fireEvent.contextMenu(tree);
 
-    fireEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
-    expect(screen.getByRole("button", { name: "Add New Table", exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add New Flow", exact: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("button", { name: "Add New Table" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add New Flow" })).toBeInTheDocument();
   });
 
   it("adds a new folder below the right-clicked folder", () => {
     renderPackTree(["scripts\\hello.lua"], "files");
 
     fireEvent.contextMenu(screen.getByText("scripts"));
-    fireEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
-    fireEvent.click(screen.getByRole("button", { name: "Add New Folder", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add New Folder" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Folder name" }), {
       target: { value: "generated" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
 
     expect(screen.getByText("generated")).toBeInTheDocument();
     expect(screen.getByText("generated").closest("[role='treeitem']")).toHaveAttribute("aria-level", "2");
@@ -476,12 +476,12 @@ describe("pack table tree interactions", () => {
     const tree = renderPackTree([], "files");
 
     fireEvent.contextMenu(tree);
-    fireEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
-    fireEvent.click(screen.getByRole("button", { name: "Add New Folder", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add New Folder" }));
     fireEvent.change(screen.getByRole("textbox", { name: "Folder name" }), {
       target: { value: "generated" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Create", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
 
     expect(screen.getByText("generated").closest("[role='treeitem']")).toHaveAttribute("aria-level", "1");
   });
@@ -497,10 +497,10 @@ describe("pack table tree interactions", () => {
 
     const tree = renderPackTree([], "files", { onOpenFlowFile, showDialog });
     fireEvent.contextMenu(tree);
-    fireEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
-    fireEvent.click(screen.getByRole("button", { name: "Add New Flow", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add New Flow" }));
     fireEvent.change(screen.getByPlaceholderText("Enter flow name..."), { target: { value: "new_flow.json" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
 
     await waitFor(() => expect(saveNodeFlow).toHaveBeenCalled());
     expect(onOpenFlowFile).toHaveBeenCalledWith({
@@ -509,10 +509,10 @@ describe("pack table tree interactions", () => {
     });
 
     fireEvent.contextMenu(tree);
-    fireEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
-    fireEvent.click(screen.getByRole("button", { name: "Add New Flow", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add New Flow" }));
     fireEvent.change(screen.getByPlaceholderText("Enter flow name..."), { target: { value: "broken.json" } });
-    fireEvent.click(screen.getByRole("button", { name: "Create", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
 
     await waitFor(() =>
       expect(showDialog).toHaveBeenCalledWith(expect.stringContaining("disk full"), expect.anything()),
@@ -557,13 +557,13 @@ describe("pack table tree interactions", () => {
     const tableLabel = screen.getByText("data__");
 
     fireEvent.contextMenu(tableLabel);
-    fireEvent.click(screen.getByRole("button", { name: "Copy into", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy into" }));
 
-    expect(screen.getByRole("button", { name: "Select Pack...", exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Active", exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Select Pack..." })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Active" })).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /open pack and copied file/i })).toBeChecked();
 
-    fireEvent.click(screen.getByRole("button", { name: "Active", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Active" }));
     expect(copyInto).toHaveBeenCalledWith(
       {
         packPath: "K:\\mods\\menu.pack",
@@ -582,8 +582,8 @@ describe("pack table tree interactions", () => {
 
     // The picker is loaded lazily and splits enabled mods from the complete mod-manager catalog.
     fireEvent.contextMenu(tableLabel);
-    fireEvent.click(screen.getByRole("button", { name: "Copy into", exact: true }));
-    fireEvent.click(screen.getByRole("button", { name: "Select Pack...", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy into" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select Pack..." }));
     const enabledPicker = await waitFor(() => screen.getByRole("combobox", { name: "Enabled mods" }));
     const allModsPicker = screen.getByRole("combobox", { name: "All mods" });
     expect(enabledPicker).toHaveTextContent("Enabled (enabled.pack)");
@@ -596,8 +596,8 @@ describe("pack table tree interactions", () => {
     expect(copyInto).toHaveBeenLastCalledWith(expect.anything(), "K:\\mods\\enabled.pack", true);
 
     fireEvent.contextMenu(tableLabel);
-    fireEvent.click(screen.getByRole("button", { name: "Copy into", exact: true }));
-    fireEvent.click(screen.getByRole("button", { name: "Select Pack...", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy into" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select Pack..." }));
     const reopenedAllModsPicker = await waitFor(() => screen.getByRole("combobox", { name: "All mods" }));
     fireEvent.change(reopenedAllModsPicker, { target: { value: "K:\\mods\\catalog.pack" } });
     expect(copyInto).toHaveBeenLastCalledWith(expect.anything(), "K:\\mods\\catalog.pack", true);
@@ -614,7 +614,7 @@ describe("pack table tree interactions", () => {
     fireEvent.contextMenu(screen.getByText("data__"));
 
     expect(screen.getByTestId("pack-tables-context-menu")).toHaveClass("w-max");
-    expect(screen.getByRole("button", { name: "Copy into", exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy into" })).toBeInTheDocument();
     expect(tree).toBeInTheDocument();
   });
 
@@ -646,14 +646,14 @@ describe("pack table tree interactions", () => {
       "Export",
     ]);
 
-    fireEvent.click(screen.getByRole("button", { name: "Add", exact: true }));
-    expect(screen.getByRole("button", { name: "Add New Flow", exact: true })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Import", exact: true }));
-    expect(screen.getByRole("button", { name: "Import Files…", exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Import Folders…", exact: true })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Export", exact: true }));
-    expect(screen.getByRole("button", { name: "Export Selection…", exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Export Whole Pack…", exact: true })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("button", { name: "Add New Flow" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+    expect(screen.getByRole("button", { name: "Import Files…" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Import Folders…" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.getByRole("button", { name: "Export Selection…" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export Whole Pack…" })).toBeInTheDocument();
     expect(tree).toBeInTheDocument();
   });
 
@@ -667,7 +667,7 @@ describe("pack table tree interactions", () => {
 
     fireEvent.click(screen.getByText("scripts"));
     fireEvent.contextMenu(screen.getByText("hello.lua"));
-    fireEvent.click(screen.getByRole("button", { name: "Copy path", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy path" }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("scripts\\hello.lua"));
     expect(screen.queryByTestId("pack-tables-context-menu")).not.toBeInTheDocument();
@@ -683,7 +683,7 @@ describe("pack table tree interactions", () => {
     const tree = renderPackTree(["scripts\\hello.lua"], "files");
 
     fireEvent.contextMenu(screen.getByText("scripts"));
-    fireEvent.click(screen.getByRole("button", { name: "Copy path", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy path" }));
 
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("scripts"));
     expect(tree).toBeInTheDocument();
@@ -698,8 +698,8 @@ describe("pack table tree interactions", () => {
 
     fireEvent.click(screen.getByText("scripts"));
     fireEvent.contextMenu(screen.getByText("hello.lua"));
-    fireEvent.click(screen.getByRole("button", { name: "Copy into", exact: true }));
-    fireEvent.click(screen.getByRole("button", { name: "Active", exact: true }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy into" }));
+    fireEvent.click(screen.getByRole("button", { name: "Active" }));
 
     expect(copyInto).toHaveBeenCalledWith(
       {
@@ -718,9 +718,9 @@ describe("pack table tree interactions", () => {
 
     fireEvent.contextMenu(screen.getByText("scripts"));
 
-    expect(screen.getByRole("button", { name: "Delete 2 files", exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Rename 2 files…", exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Move 2 files…", exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete 2 files" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Rename 2 files…" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Move 2 files…" })).toBeInTheDocument();
   });
 
   it("expands a DB table group for pack actions", () => {
@@ -728,9 +728,9 @@ describe("pack table tree interactions", () => {
 
     fireEvent.contextMenu(screen.getByText("units_tables"));
 
-    expect(screen.getByRole("button", { name: "Delete 2 files", exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Rename 2 files…", exact: true })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Move 2 files…", exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete 2 files" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Rename 2 files…" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Move 2 files…" })).toBeInTheDocument();
   });
 
   it("hides delete, rename, and move for vanilla packs", () => {
@@ -793,7 +793,7 @@ describe("pack table tree interactions", () => {
       preloadedState: {
         app: {
           ...initialState,
-          currentGame: "wh3",
+          currentGame: "wh3" as const,
           packsData: {
             [packPath]: {
               packName: "db.pack",
@@ -821,7 +821,7 @@ describe("pack table tree interactions", () => {
     );
 
     try {
-      expect(screen.getByRole("button", { name: "Files", exact: true })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Files" })).toBeInTheDocument();
       await waitFor(() => expect(getVanillaPackFileTree).toHaveBeenCalledWith(packPath, ""));
       expect(await screen.findByText("animation")).toBeInTheDocument();
 
@@ -857,7 +857,7 @@ describe("pack table tree interactions", () => {
       preloadedState: {
         app: {
           ...initialState,
-          currentGame: "wh3",
+          currentGame: "wh3" as const,
           packsData: {
             [packPath]: {
               packName: "db.pack",

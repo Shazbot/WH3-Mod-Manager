@@ -1,14 +1,14 @@
 import React, { useState } from "react";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { components, type GroupBase, type MenuListProps } from "react-select";
+import { components, type GroupBase, type MenuListProps, type StylesConfig } from "react-select";
 import { describe, expect, it, vi } from "vitest";
 import VirtualizedSelect from "../src/components/VirtualizedSelect";
 
 type TestOption = { value: string; label: string; disabled?: boolean };
 
-const fixedRowStyles = {
-  option: (base: React.CSSProperties) => ({ ...base, height: 40 }),
+const fixedRowStyles: StylesConfig<TestOption, false> = {
+  option: (base) => ({ ...base, height: 40 }),
 };
 
 const largeOptions: TestOption[] = Array.from({ length: 1000 }, (_, index) => ({
@@ -214,7 +214,7 @@ describe("VirtualizedSelect", () => {
     const user = userEvent.setup();
     const options = largeOptions.slice(0, 120);
     const customMenuList = (props: MenuListProps<TestOption, false>) => (
-      <components.MenuList {...props} innerProps={{ ...props.innerProps, "data-testid": "custom-menu-list" }} />
+      <components.MenuList {...props} innerProps={{ ...props.innerProps, ...{ "data-testid": "custom-menu-list" } }} />
     );
 
     render(

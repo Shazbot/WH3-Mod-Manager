@@ -25,6 +25,7 @@ const tile = (levelKey: string, level: number, tierRow = level): BuildingsTile =
   recruitable: [],
   isExistingInRegion: false,
   hasNoVariant: false,
+  isRuin: false,
   isSettlementOrPort: false,
   isDuplicatedAcrossSets: false,
   isForeignSlot: false,

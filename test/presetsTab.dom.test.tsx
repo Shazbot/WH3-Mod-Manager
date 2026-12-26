@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import appReducer from "../src/appSlice";
 import PresetsTab from "../src/components/PresetsTab";
 import initialState from "../src/initialAppState";
+import { configWith } from "./configFixture";
 import localizationContext from "../src/localizationContext";
 
 vi.mock("react-select", () => ({
@@ -116,7 +117,7 @@ describe("preset editor additions", () => {
         app: {
           ...initialState,
           presets: [{ name: "Saved", version: 2, mods: [{ name: "missing.pack" }] }],
-          dataFromConfig: {
+          dataFromConfig: configWith({
             modUserData: {
               "missing.pack": {
                 humanName: "Cached Missing Title",
@@ -124,7 +125,7 @@ describe("preset editor additions", () => {
                 reqModIdToName: [["42", "Required Mod"]],
               },
             },
-          },
+          }),
         } as AppState,
       },
     });

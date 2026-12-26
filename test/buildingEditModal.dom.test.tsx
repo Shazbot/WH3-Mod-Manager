@@ -81,7 +81,7 @@ const tile = {
   },
   garrison: [],
   recruitable: [],
-} as BuildingsTile;
+} as Partial<BuildingsTile> as BuildingsTile;
 
 describe("BuildingEditModal garrison unit filter", () => {
   it("limits unit groups to the groups containing the selected unit", async () => {

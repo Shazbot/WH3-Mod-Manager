@@ -30,8 +30,6 @@ vi.mock("react-select/creatable", () => ({
 
 const createMod = (overrides: Partial<Mod> & Pick<Mod, "name" | "path">): Mod => ({
   humanName: "",
-  name: overrides.name,
-  path: overrides.path,
   imgPath: "",
   workshopId: overrides.path,
   isEnabled: false,
@@ -252,7 +250,7 @@ describe("Categories", () => {
     const user = userEvent.setup();
     const { store } = renderCategories();
 
-    const alphaRow = (await screen.findByLabelText("Toggle category Alpha")).closest('[role="row"]');
+    const alphaRow = (await screen.findByLabelText("Toggle category Alpha")).closest<HTMLElement>('[role="row"]');
     expect(alphaRow).not.toBeNull();
 
     await user.click(within(alphaRow!).getByText("Alpha"));
@@ -342,7 +340,7 @@ describe("Categories", () => {
     const user = userEvent.setup();
     const { store } = renderCategories();
 
-    const modOneRow = (await screen.findByText("Mod One")).closest('[role="row"]');
+    const modOneRow = (await screen.findByText("Mod One")).closest<HTMLElement>('[role="row"]');
     expect(modOneRow).not.toBeNull();
 
     await user.click(within(modOneRow!).getByLabelText("Remove badge Alpha"));

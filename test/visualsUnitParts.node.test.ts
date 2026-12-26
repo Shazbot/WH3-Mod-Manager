@@ -10,7 +10,7 @@ const part = (
   role: "crew" | "rider" | "mount" | "engine",
   label: string,
   path: string,
-  profile = "ground" as const,
+  profile: "ground" | "rider" = "ground",
 ) => ({
   role,
   label,
