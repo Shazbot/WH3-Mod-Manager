@@ -1,7 +1,3 @@
-import { resolveTextReplacements } from "./utility/localizationText";
-
-export { resolveTextReplacements } from "./utility/localizationText";
-
 // The skills data itself is built by the Rust backend. What stays here
 // is what the renderer and the other features (buildings, ancillaries, unit viewer) still import.
 
@@ -45,34 +41,3 @@ export const getAutoUnlockedLevel = (autoUnlocks: SkillAutoUnlock[], currentRank
       0,
     ),
   );
-
-export function getRawEffectLocalization(
-  effectKey: string,
-  getLoc: (locId: string) => string | undefined,
-  keepImgTags = false,
-): string {
-  const locId = `effects_description_${effectKey}`;
-  let localized = getLoc(locId);
-  if (!localized) return effectKey;
-  localized = resolveTextReplacements(localized, getLoc) || localized;
-  if (!keepImgTags) localized = stripLocImgTags(localized) || localized;
-  return localized;
-}
-
-export function formatEffectLocalization(
-  effectKey: string,
-  effectValue: string | number | undefined,
-  getLoc: (locId: string) => string | undefined,
-  keepImgTags = false,
-): string {
-  let localized = getRawEffectLocalization(effectKey, getLoc, keepImgTags);
-  if (effectValue == null || `${effectValue}`.trim() === "") return localized;
-
-  const value = Number(effectValue);
-  if (Number.isNaN(value)) return localized;
-
-  localized = localized.replace("%n%", `${value.toString()}%`);
-  localized = localized.replace("%n", `${value.toString()}`);
-  localized = localized.replace("%+n", `${(value > 0 && "+") || ""}${value.toString()}`);
-  return localized;
-}

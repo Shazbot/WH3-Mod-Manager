@@ -42,9 +42,6 @@ export const addRecentPackPath = (
   return sanitizeRecentPackPaths([packPath, ...(packPaths ?? [])], vanillaPackNames);
 };
 
-export const recentPackPathsEqual = (first: readonly string[], second: readonly string[]) =>
-  first.length === second.length && first.every((packPath, index) => packPath === second[index]);
-
 /** Number of rows that can be shown without letting the recent-pack menu run below the viewport. */
 export const getVisibleRecentPackCount = (availableHeight: number, rowHeight: number, max = MAX_RECENT_PACKS) => {
   if (!Number.isFinite(availableHeight) || !Number.isFinite(rowHeight) || rowHeight <= 0) return 0;

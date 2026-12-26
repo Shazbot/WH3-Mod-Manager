@@ -253,42 +253,6 @@ export const chunkTableIntoRows = (schemaFields: SchemaField[], currentSchema: D
   );
 };
 
-export const findNodeInTree = (
-  tree: IViewerTreeNodeWithData | IViewerTreeNode,
-  targetName: string,
-): IViewerTreeNodeWithData | IViewerTreeNode | null => {
-  if (tree.name === targetName) return tree;
-  if (tree.children) {
-    for (const child of tree.children) {
-      const found = findNodeInTree(child, targetName);
-      if (found) return found;
-    }
-  }
-  return null;
-};
-
-export const findParentOfNode = (
-  tree: IViewerTreeNodeWithData | IViewerTreeNode,
-  targetName: string,
-): IViewerTreeNodeWithData | IViewerTreeNode | null => {
-  const findParentOfNodeIter = (
-    tree: IViewerTreeNodeWithData | IViewerTreeNode,
-    targetName: string,
-    parentNode: IViewerTreeNodeWithData | IViewerTreeNode,
-  ): IViewerTreeNodeWithData | IViewerTreeNode | null => {
-    if (tree.name === targetName) return parentNode;
-    if (tree.children) {
-      for (const child of tree.children) {
-        const found = findParentOfNodeIter(child, targetName, tree);
-        if (found) return found;
-      }
-    }
-    return null;
-  };
-
-  return findParentOfNodeIter(tree, targetName, tree);
-};
-
 export function getDroppedPackPaths(paths: string[]): string[] {
   return paths.filter((p) => p && p.toLowerCase().endsWith(".pack"));
 }

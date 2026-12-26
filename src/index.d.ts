@@ -1,4 +1,4 @@
-import { AmendedSchemaField, NewPackedFile, Pack, PackedFile, PackCollisions } from "./packFileTypes";
+import { AmendedSchemaField, Pack, PackedFile, PackCollisions } from "./packFileTypes";
 import type { GameFolderPaths } from "./gameFolderPaths";
 import type { WhmmApi } from "./platform/apiContract";
 import { SupportedGames } from "./supportedGames";
@@ -16,15 +16,6 @@ declare global {
   }
 
   type VanillaDbCacheBuildProgress = import("./vanillaDbCache/progressTypes").VanillaDbCacheBuildProgress;
-  type CompressionAnalysisProgress = import("./compressionAnalysis").CompressionAnalysisProgress;
-  type CompressionAnalysisRequest = import("./compressionAnalysis").CompressionAnalysisRequest;
-  type CompressionAnalysisResult = import("./compressionAnalysis").CompressionAnalysisResult;
-  type CompressionAnalysisStartResponse = import("./compressionAnalysis").CompressionAnalysisStartResponse;
-  type CompressPackRequest = import("./compressionAnalysis").CompressPackRequest;
-  type CompressPackResponse = import("./compressionAnalysis").CompressPackResponse;
-  type WorkshopStagingProgress = import("./utility/workshopStagingTypes").WorkshopStagingProgress;
-  type WorkshopStagingProgressPhase = import("./utility/workshopStagingTypes").WorkshopStagingProgressPhase;
-
   type WorkshopModStagingProgressStatus = "running" | "canceling" | "cancelled" | "complete" | "failed";
 
   /** Progress envelope sent to the renderer for one Workshop-aware game-start request. */
@@ -163,12 +154,6 @@ declare global {
     /** That file's name as the pack spells it, which is what a targeted read has to ask for. */
     loadOrderRulesFileName?: string;
     dependencyPacks: string[];
-  }
-
-  interface FetchedModData {
-    id: string;
-    name: string;
-    author: string;
   }
 
   /**
@@ -550,16 +535,6 @@ declare global {
     loadOrderRuleDisabledPacks: string[];
   }
 
-  /** The config.json document. */
-  type AppConfig = ConfigOptions & {
-    configVersion: number;
-    gameFolderPaths: Record<SupportedGames, GameFolderPaths>;
-    games: Record<SupportedGames, GameConfig>;
-    alwaysEnabledModNames: string[];
-    hiddenModNames: string[];
-    ignoredMissingReqModNames: string[];
-  };
-
   /** The flattened single-game view of the config that main sends to the renderer. */
   type ConfigForRenderer = ConfigOptions &
     GameConfig & {
@@ -614,12 +589,6 @@ declare global {
     setAfterMod?: boolean;
   }
 
-  interface ModUpdateExists {
-    updateExists: boolean;
-    downloadURL?: string;
-    releaseNotesURL?: string;
-  }
-
   type ModIdAndLoadOrder = Pick<Mod, "workshopId" | "loadOrder"> & {
     modName?: string;
   };
@@ -633,17 +602,6 @@ declare global {
 
   interface ModWithDefinedReqModIdToName extends Omit<Mod, "reqModIdToName"> {
     reqModIdToName: [string, string][];
-  }
-
-  interface IGameUpdateDataSelection {
-    regex: string;
-    reason: string;
-  }
-
-  interface GameUpdateData {
-    timestamp: string;
-    version?: string;
-    files?: IGameUpdateDataSelection[];
   }
 
   interface DBTable {
@@ -680,26 +638,10 @@ declare global {
     error?: string;
   }
 
-  interface PackReadingOptions {
-    skipParsingTables?: boolean;
-    /** Read the live pack index without loading or updating the expanded vanilla pack cache. */
-    skipVanillaIndexCache?: boolean;
-    tablesToRead?: string[];
-    readLocs?: boolean;
-    readScripts?: boolean;
-    filesToRead?: string[];
-    skipSorting?: boolean;
-    readFlows?: boolean;
-    /** The game whose pack header is expected; defaults to the current game. */
-    game?: SupportedGames;
-  }
-
   type PackImportSource = import("./utility/packImportTypes").PackImportSource;
   type PackImportItem = import("./utility/packImportTypes").PackImportItem;
   type PackImportPlan = import("./utility/packImportTypes").PackImportPlan;
   type PackImportPlanError = import("./utility/packImportTypes").PackImportPlanError;
-  type PackFileRenameEntry = import("./utility/packFileRenamePlan").PackFileRenameEntry;
-
   interface PackImportApplyResult {
     success: boolean;
     importedCount: number;
@@ -716,18 +658,6 @@ declare global {
   interface PackImportConflictRequest {
     packPath: string;
     plan: PackImportPlan;
-  }
-
-  interface FlowExecutionContext {
-    readPackCache: Map<string, Promise<Pack>>;
-    packIndexCache: Map<string, Promise<import("./utility/compactPackIndexTypes").CompactPackIndex>>;
-    tableFilesByPackAndTable: Map<string, PackedFile[]>;
-    rowsByPackedFile: WeakMap<PackedFile, AmendedSchemaField[][]>;
-    columnIndexesByPackedFile: WeakMap<PackedFile, Map<string, number>>;
-    outputPackByPath: Map<string, NewPackedFile[]>;
-    /** Packs to read from somewhere other than their own path, keyed by original path. */
-    packPathSubstitutes: Map<string, string>;
-    isDebug: boolean;
   }
 
   interface UserFlowOptionValues {
@@ -822,13 +752,6 @@ declare global {
     loadOrder?: number;
     time: number;
     tags: string[];
-  }
-
-  interface EffectData {
-    key: string;
-    icon: string;
-    isPositive: string;
-    priority: string;
   }
 
   interface Effect {
@@ -1411,71 +1334,6 @@ declare global {
     | "loadOrderRules"
     | "presets";
 
-  export interface WorkshopItemStatisticStringified {
-    numSubscriptions: string;
-    numFavorites: string;
-    numFollowers: string;
-    numUniqueSubscriptions: string;
-    numUniqueFavorites: string;
-    numUniqueFollowers: string;
-    numUniqueWebsiteViews: string;
-    reportScore: string;
-    numSecondsPlayed: string;
-    numPlaytimeSessions: string;
-    numComments: string;
-    numSecondsPlayedDuringTimePeriod: string;
-    numPlaytimeSessionsDuringTimePeriod: string;
-  }
-  export interface WorkshopItemStringInsteadOfBigInt {
-    publishedFileId: string;
-    creatorAppId?: number;
-    consumerAppId?: number;
-    title: string;
-    description: string;
-    owner: PlayerSteamIdStringInsteadOfBigInt;
-    /** Time created in unix epoch seconds format */
-    timeCreated: number;
-    /** Time updated in unix epoch seconds format */
-    timeUpdated: number;
-    /** Time when the user added the published item to their list (not always applicable), provided in Unix epoch format (time since Jan 1st, 1970). */
-    timeAddedToUserList: number;
-    visibility: UgcItemVisibility;
-    banned: boolean;
-    acceptedForUse: boolean;
-    tags: Array<string>;
-    tagsTruncated: boolean;
-    url: string;
-    numUpvotes: number;
-    numDownvotes: number;
-    numChildren: number;
-    previewUrl?: string;
-    statistics: WorkshopItemStatisticStringified;
-    children?: string[];
-  }
-
-  export interface PlayerSteamIdStringInsteadOfBigInt {
-    steamId64: string;
-    steamId32: string;
-    accountId: number;
-  }
-
-  export interface ModsData {
-    dependencies: Record<string, string[]>;
-    authors: Record<string, string>;
-    mods: WorkshopItemStringInsteadOfBigInt[];
-    installInfoDiagnostics?: WorkshopInstallInfoDiagnostic[];
-  }
-
-  export interface WorkshopInstallInfoDiagnostic {
-    workshopId: string;
-    remoteTimestamp: number;
-    installedTimestamp?: number;
-    state?: number;
-    installFolder?: string;
-    sizeOnDisk?: string;
-    error?: string;
-  }
-
   type WorkshopUpdateCheckStatus =
     | "requested"
     | "already-downloading"
@@ -1534,41 +1392,6 @@ declare global {
   }
 
   type PackCollisionCheckType = "Files" | "TableKeys" | "MissingKeys";
-
-  interface PacksAnalysisData {
-    uniqueIdsCollisions: Record<string, UniqueIdsCollision[]>;
-    missingRefs: Record<string, DBRefOrigin[]>;
-    scriptListenerCollisions: Record<string, ScriptListenerCollision[]>;
-    packFileAnalysisErrors: Record<string, Record<DBFileName, FileAnalysisError[]>>;
-  }
-
-  type ModUpdateResponse = {
-    type: string;
-  };
-
-  type ModUpdateResponseSuccess = ModUpdateResponse & {
-    type: "success";
-    needsToAcceptAgreement: boolean;
-  };
-  type ModUpdateResponseError = ModUpdateResponse & {
-    type: "error";
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    err: any;
-  };
-  type ModUpdateResponseProgress = ModUpdateResponse & {
-    type: "progress";
-    progress: number;
-    total: number;
-  };
-
-  type ModUploadResponseSuccess = ModUpdateResponse & {
-    type: "success";
-    workshopId: string;
-    needsToAcceptAgreement: boolean;
-  };
-  type ModUploadResponseError = ModUpdateResponse & {
-    type: "error";
-  };
 
   interface ITreeNode {
     name: string;
@@ -1683,210 +1506,6 @@ declare global {
     | "packfileoperations";
 
   // FlowNodeData = "string"|
-
-  interface NodeExecutionRequest {
-    nodeId: string;
-    nodeType: string;
-    textValue: string;
-    inputData: any;
-    config?: unknown;
-    executionContext?: FlowExecutionContext;
-  }
-
-  interface NodeExecutionResult {
-    success: boolean;
-    data?:
-      | PackFilesNodeData
-      | DBTablesNodeData
-      | DBColumnSelectionNodeData
-      | DBNumericAdjustmentNodeData
-      | DBSaveChangesNodeData
-      | GroupedTextNodeData
-      | TextNodeData
-      | TextLinesNodeData
-      | IndexedTableData
-      | NestedTableSelection
-      | MultiOutputTablesData
-      | CustomSchemaData;
-    elseData?: DBTablesNodeData; // For filter node's "else" output handle
-    multiOutputs?: Record<string, any>; // For multi-output nodes like generaterows and multifilter
-    /**
-     * Control-flow gate: when set, only connections leaving these handles are followed, so the
-     * branch not taken never runs. Absent means every outgoing connection is followed as usual.
-     */
-    activeOutputHandles?: string[];
-    error?: string;
-    /**
-     * Things that went wrong without failing the node - a rule that matched nothing, a pack that
-     * could not be read. A node that quietly produces no output looks identical to one with nothing
-     * to do, so these are reported rather than only logged.
-     */
-    warnings?: string[];
-  }
-
-  interface PackFilesNodeFile {
-    name: string;
-    path: string;
-    loaded: boolean;
-    error?: Error | string;
-  }
-
-  interface PackFilesNodeData {
-    type: "PackFiles";
-    files: PackFilesNodeFile[];
-    count: number;
-    loadedCount: number;
-  }
-
-  interface PackSource {
-    name: string;
-    path: string;
-  }
-
-  interface DBTablesNodeTable {
-    name: string;
-    fileName: string;
-    sourceFile: PackSource;
-    table: PackedFile;
-    /**
-     * Overrides the default `db\<tableName>\` output folder when this table is written by the save
-     * changes node. Used for non-db payloads such as generated loc files ("text\\db\\").
-     */
-    outputPathPrefix?: string;
-    /** Appended after the generated file name, e.g. ".loc". Only meaningful with outputPathPrefix. */
-    outputPathSuffix?: string;
-    /**
-     * Exact output path, used verbatim instead of any generated name. For payloads whose name is
-     * meaningful to the game, such as art addressed by a unit key. Paired with a raw buffer on
-     * `table` rather than schemaFields.
-     */
-    outputFileName?: string;
-    /**
-     * Path of a pack this entry is a copy of a file from, when the flow is producing a whole
-     * replacement for that pack. The save node collects these so the game can be launched with the
-     * output pack in place of the original - without that, a file the flow removed would still load
-     * from the pack it came from.
-     */
-    replacesSourcePackPath?: string;
-  }
-
-  interface DBTablesNodeData {
-    type: "TableSelection";
-    tables: DBTablesNodeTable[];
-    sourceFiles: PackFilesNodeFile[];
-    tableCount: number;
-  }
-
-  interface DumpToTSVNodeData extends DBTablesNodeData {
-    openInWindows: boolean;
-    openInViewer?: boolean;
-  }
-
-  interface DBColumnSelectionTableValues {
-    tableName: string;
-    fileName: string;
-    sourcePack: PackSource;
-    sourceTable: PackedFile;
-    selectedColumns: string[];
-    data: { col: string; data: string }[];
-  }
-
-  interface DBColumnSelectionNodeData {
-    type: "ColumnSelection";
-    columns: DBColumnSelectionTableValues[];
-    sourceTables: DBTablesNodeTable[];
-    selectedColumnCount: number;
-  }
-
-  interface DBNumericAdjustmentNodeData {
-    type: "ChangedColumnSelection";
-    appliedFormula: string;
-    adjustedInputData: DBColumnSelectionNodeData;
-    originalData: DBColumnSelectionNodeData;
-  }
-
-  interface DBSaveChangesNodeData {
-    type: "SaveResult";
-    savedTo: string;
-    format: string;
-    fileName?: string;
-    message: string;
-    /** Packs this output was written as a replacement for, so they can be left out of the mod list. */
-    replacedPackPaths?: string[];
-  }
-
-  interface GroupedTextNodeData {
-    type: "GroupedText";
-    text: string[];
-    textLines: string[][];
-    groupCount?: number;
-  }
-
-  interface TextLinesNodeData {
-    type: "Text Lines";
-    textLines: string[][];
-    groupCount?: number;
-  }
-
-  interface TextNodeData {
-    type: "Text";
-    text: string;
-  }
-
-  interface IndexedTableData {
-    type: "IndexedTable";
-    indexColumns: string[];
-    indexMap: Map<string, any[]>;
-    sourceTable: DBTablesNodeTable;
-    tableName: string;
-  }
-
-  interface CustomSchemaData {
-    type: "CustomSchema";
-    schemaColumns: CustomSchemaColumn[];
-  }
-
-  interface NestedRow {
-    sourceRow: any;
-    lookupMatches: any[];
-  }
-
-  interface NestedTableSelection {
-    type: "NestedTableSelection";
-    rows: NestedRow[];
-    sourceTable: DBTablesNodeTable;
-    lookupTable: DBTablesNodeTable;
-  }
-
-  interface GroupByNodeData {
-    type: "GroupBy";
-    groupByColumns: string[];
-    aggregations: Array<{
-      sourceColumn: string;
-      operation: "max" | "min" | "sum" | "avg" | "count" | "first" | "last";
-      outputName: string;
-    }>;
-    sourceTables: DBTablesNodeTable[];
-    inputType: NodeEdgeTypes;
-    outputType: NodeEdgeTypes;
-    columnNames: string[];
-    connectedTableName?: string;
-    DBNameToDBVersions?: Record<string, DBVersion[]>;
-  }
-
-  interface DeduplicateNodeData {
-    type: "Deduplicate";
-    dedupeByColumns: string[];
-    sourceTables: DBTablesNodeTable[];
-    inputType: NodeEdgeTypes;
-    outputType: NodeEdgeTypes;
-    columnNames: string[];
-    connectedTableName?: string;
-    DBNameToDBVersions?: Record<string, DBVersion[]>;
-  }
-
-  // Multi-output data for nodes like Generate Rows (map of handleId -> TableSelection)
-  type MultiOutputTablesData = Record<string, DBTablesNodeData>;
 
   type CustomSchemaColumn = {
     name: string;

@@ -20,12 +20,6 @@ export const assetUrl = (host: string, path: string) => {
 /** Set only by the Tauri shell, whose page may not load `file://` resources. */
 export const httpAssetBase = () => (globalThis as { __WHMM_ASSET_BASE__?: string }).__WHMM_ASSET_BASE__;
 
-/** An image out of a pack: the bytes as read, and what to serve them as. */
-export interface AssetBytes {
-  buffer: Buffer;
-  mimeType: string;
-}
-
 /**
  * Fixed, lowercase hosts: a standard scheme lowercases and normalises the host, so nothing that
  * carries meaning may live there. Everything variable goes in the path, URI encoded.

@@ -1,5 +1,5 @@
 import { Toast, ToastToggle } from "flowbite-react";
-import React, { memo, useCallback, useContext, useEffect, useState } from "react";
+import { memo, useCallback, useContext, useEffect, useState } from "react";
 import { HiCheck, HiOutlineInformationCircle, HiX } from "react-icons/hi";
 import { useAppDispatch, useAppSelector } from "../hooks";
 import hash from "object-hash";
@@ -14,25 +14,6 @@ const anyToastToShow = (toasts: Toast[]) => {
 const unexpiredToasts = (toasts: Toast[]) => {
   return toasts.filter((toast) => Date.now() - toast.startTime < (toast.duration ?? 5000));
 };
-
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-const getTestToasts = () => [
-  {
-    type: "info",
-    messages: ["Game still closing 1, retrying..."],
-    startTime: Date.now(),
-  } as Toast,
-  {
-    type: "success",
-    messages: ["Game still closing 2, retrying..."],
-    startTime: Date.now(),
-  } as Toast,
-  {
-    type: "warning",
-    messages: ["Game still closing 3, retrying..."],
-    startTime: Date.now(),
-  } as Toast,
-];
 
 export const toastTypeToReactNode = (toast: Toast) => {
   switch (toast.type) {

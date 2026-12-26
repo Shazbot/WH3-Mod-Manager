@@ -93,13 +93,9 @@ export const parseLiveDBTablePath = (packFileName: string) =>
 
 export const getDBName = (packFile: PackedFile) => parseDBTablePath(packFile.name)?.dbName;
 
-export const getDBSubname = (packFile: PackedFile) => parseDBTablePath(packFile.name)?.dbSubname;
-
 export const getDBNameFromString = (packFileName: string) => parseDBTablePath(packFileName)?.dbName;
 
 export const getDBSubnameFromString = (packFileName: string) => parseDBTablePath(packFileName)?.dbSubname;
-
-export const getDBFolderFromString = (packFileName: string) => parseDBTablePath(packFileName)?.dbFolder;
 
 /**
  * Label for a table group in the viewer tree.
@@ -163,9 +159,6 @@ export const getDBPackedFilePath = (dbTableSelection: {
   return dbFolder ? `${dbFolder}\\${tablePath}` : tablePath;
 };
 
-export const tableNameWithDBPrefix = (tableName: string) =>
-  (tableName.startsWith("db") && tableName) || `db\\${tableName}`;
-
 /**
  * The DBVersion a packed file's rows were actually parsed with.
  *
@@ -208,8 +201,6 @@ export const getDBVersion = (packFile: PackedFile, DBNameToDBVersions: Record<st
   if (dbversion.version < packFile.version) return;
   return dbversion;
 };
-
-export const currentPackData = {} as { data?: Pack };
 
 /**
  * Drops the parsed rows of tables a feature has finished with.

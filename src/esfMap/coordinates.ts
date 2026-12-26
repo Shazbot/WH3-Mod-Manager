@@ -1,10 +1,4 @@
-import type { EsfMapCharacterCoordinateGrid, EsfMapCoordinateBounds } from "./types";
-
-export interface EsfMapLogicalCoordinateFrame {
-  width: number;
-  height: number;
-  logicalCoordinateBounds: EsfMapCoordinateBounds;
-}
+import type { EsfMapCharacterCoordinateGrid } from "./types";
 
 export interface EsfMapCharacterCoordinateFrame {
   width: number;
@@ -32,34 +26,6 @@ const roundedMapPoint = (
   if (clampToMap) return { x: clamp(mapX, width), y: clamp(mapY, height) };
   if (mapX < 0 || mapY < 0 || mapX >= width || mapY >= height) return undefined;
   return { x: mapX, y: mapY };
-};
-
-/** Converts a campaign world coordinate (origin at the lower left) to a map grid point. */
-export const projectLogicalCoordinateToMap = (
-  frame: EsfMapLogicalCoordinateFrame,
-  logicalX: number,
-  logicalY: number,
-  clampToMap = false,
-): EsfMapPoint | undefined => {
-  if (!Number.isFinite(logicalX) || !Number.isFinite(logicalY) || frame.width <= 0 || frame.height <= 0)
-    return undefined;
-
-  const bounds = frame.logicalCoordinateBounds;
-  const spanX = bounds.maxX - bounds.minX;
-  const spanY = bounds.maxY - bounds.minY;
-  if (!(spanX > 0) || !(spanY > 0)) return undefined;
-
-  const normalizedX = (logicalX - bounds.minX) / spanX;
-  const normalizedY = (logicalY - bounds.minY) / spanY;
-  if (!clampToMap && (normalizedX < 0 || normalizedX > 1 || normalizedY < 0 || normalizedY > 1)) return undefined;
-
-  return roundedMapPoint(
-    normalizedX * (frame.width - 1),
-    (1 - normalizedY) * (frame.height - 1),
-    frame.width,
-    frame.height,
-    clampToMap,
-  );
 };
 
 const characterGridForFrame = (frame: EsfMapCharacterCoordinateFrame): EsfMapCharacterCoordinateGrid =>

@@ -1,4 +1,4 @@
-import { packGames, packGameSupportsCompression, packGameToHeader } from "./packCore/gameContext";
+import { packGames } from "./packCore/gameContext";
 
 export const supportedGames = packGames;
 export type SupportedGames = (typeof supportedGames)[number];
@@ -13,36 +13,6 @@ export const supportedGameOptions = [
 ] as const;
 export type SupportedGameOptions = (typeof supportedGameOptions)[number];
 
-type StartGameSpecificOptionKey =
-  | "isMakeUnitsGeneralsEnabled"
-  | "isSkipIntroMoviesEnabled"
-  | "isScriptLoggingEnabled"
-  | "isAutoStartCustomBattleEnabled"
-  | "isAutoStartNewCampaignEnabled"
-  | "isRemoveUnusedMixerFactionsEnabled";
-
-export const supportedGameOptionToStartGameOption: Record<SupportedGameOptions, StartGameSpecificOptionKey> = {
-  MakeUnitsGenerals: "isMakeUnitsGeneralsEnabled",
-  SkipIntroMovies: "isSkipIntroMoviesEnabled",
-  ScriptLogging: "isScriptLoggingEnabled",
-  AutoStartCustomBattle: "isAutoStartCustomBattleEnabled",
-  AutoStartNewCampaign: "isAutoStartNewCampaignEnabled",
-  RemoveUnusedMixerFactions: "isRemoveUnusedMixerFactionsEnabled",
-};
-
-export const gameToGameFolder: Record<SupportedGames, string> = {
-  wh2: "Total War WARHAMMER II",
-  wh3: "Total War WARHAMMER III",
-  threeKingdoms: "Total War Three Kingdoms",
-  attila: "Total War Attila",
-  troy: "Total War Troy",
-  pharaoh: "Total War Pharaoh",
-  dynasties: "Total War PHARAOH DYNASTIES",
-  rome2: "Total War Rome II",
-  shogun2: "Total War SHOGUN 2",
-  thrones: "Total War Saga Thrones of Britannia",
-};
-
 export const gameToGameName: Record<SupportedGames, string> = {
   wh2: "Warhammer 2",
   wh3: "Warhammer 3",
@@ -56,10 +26,6 @@ export const gameToGameName: Record<SupportedGames, string> = {
   thrones: "Thrones of Britannia",
 };
 
-export const gameToPackHeader: Record<SupportedGames, string> = packGameToHeader;
-
-export const supportsCompression: Record<SupportedGames, boolean> = packGameSupportsCompression;
-
 export const gameToSteamId: Record<SupportedGames, string> = {
   wh2: "594570",
   wh3: "1142710",
@@ -71,32 +37,6 @@ export const gameToSteamId: Record<SupportedGames, string> = {
   rome2: "214950",
   shogun2: "34330",
   thrones: "712100",
-};
-
-export const gameToProcessName: Record<SupportedGames, string> = {
-  wh2: "Warhammer2.exe",
-  wh3: "Warhammer3.exe",
-  threeKingdoms: "Three_Kingdoms.exe",
-  attila: "Attila.exe",
-  troy: "Troy.exe",
-  pharaoh: "Pharaoh.exe",
-  dynasties: "Pharaoh.exe",
-  rome2: "Rome2.exe",
-  shogun2: "shogun2.exe",
-  thrones: "Thrones.exe",
-};
-
-export const gameToAppDataFolderName: Record<SupportedGames, string> = {
-  wh2: "Warhammer2",
-  wh3: "Warhammer3",
-  threeKingdoms: "ThreeKingdoms",
-  attila: "Attila",
-  troy: "Troy",
-  pharaoh: "Pharaoh",
-  dynasties: "PharaohDynasties",
-  rome2: "Rome2",
-  shogun2: "Shogun2",
-  thrones: "ThronesofBritannia",
 };
 
 export const gameToPackWithDBTablesName: Record<SupportedGames, string> = {
@@ -168,30 +108,6 @@ for (const vanillaPacksData of Object.values(gameToVanillaPacksData)) {
     if (!vanillaPackNames.includes(vanillaPackData.name)) vanillaPackNames.push(vanillaPackData.name);
   }
 }
-
-export const gameToIntroMovies: Record<SupportedGames, string[]> = {
-  wh2: [
-    // "movies\\startup_movie_01.ca_vp8",
-    // "movies\\startup_movie_02.ca_vp8",
-    // "movies\\startup_movie_03.ca_vp8",
-  ],
-  wh3: [
-    "movies\\epilepsy_warning\\epilepsy_warning_en.ca_vp8",
-    "movies\\gam_int.ca_vp8",
-    "movies\\startup_movie_01.ca_vp8",
-    "movies\\startup_movie_02.ca_vp8",
-    "movies\\startup_movie_03.ca_vp8",
-    "movies\\startup_movie_04.ca_vp8",
-  ],
-  threeKingdoms: ["movies\\startup_movie_01.ca_vp8", "movies\\startup_movie_02.ca_vp8"],
-  attila: [],
-  troy: [],
-  pharaoh: [],
-  dynasties: [],
-  rome2: [],
-  shogun2: [],
-  thrones: [],
-};
 
 export const gameToSupportedGameOptions: Record<SupportedGames, SupportedGameOptions[]> = {
   wh2: ["ScriptLogging"],

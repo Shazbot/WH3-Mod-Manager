@@ -68,9 +68,6 @@ export const getPackedFileViewerKind = (filePath: string): PackedFileViewerKind 
   return undefined;
 };
 
-export const isDdsPackedFilePath = (filePath: string): boolean =>
-  getPackedFileLowerExtension(filePath) === DDS_FILE_EXTENSION;
-
 export const isOpenablePackedFilePath = (filePath: string): boolean => getPackedFileViewerKind(filePath) != null;
 
 export const getPackedFileMimeType = (filePath: string): string | undefined => {

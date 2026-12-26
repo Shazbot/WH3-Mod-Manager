@@ -307,15 +307,6 @@ export const parseMapFile = (text: string): ParseMapFileResult => {
   return { format: "legacy", ownership };
 };
 
-/** Strict extended-only parser for callers that already selected the map_out3 format. */
-export const parseExtendedMapFile = (text: string): { document: ExtendedMapDocument } | { error: string } => {
-  const parsed = parseMapFile(text);
-  if ("error" in parsed) return parsed;
-  return parsed.format === "extended" ? { document: parsed.document } : { error: "Expected an extended map file." };
-};
-
-export const parseExtendedMap = parseExtendedMapFile;
-
 const normalizeDiplomacyForEdit = (group: ExtendedMapFactionCharacters): ExtendedMapDiplomacy => {
   const result = {} as Record<ExtendedMapDiplomacyField, string[]>;
   for (const field of EXTENDED_MAP_DIPLOMACY_FIELDS) {
@@ -1099,17 +1090,6 @@ const parseExtendedExportDocument = (
   }
   return { document: { version: 1, regions, actions } };
 };
-
-/** Strict parser for the one-file `map_extended_out.json` export consumed by the campaign importer. */
-export const parseExtendedMapExportFile = (text: string): { document: ExtendedMapExport } | { error: string } => {
-  const parsed = parseMapFile(text);
-  if ("error" in parsed) return parsed;
-  return parsed.format === "extended-export"
-    ? { document: parsed.document }
-    : { error: "Expected an extended map export." };
-};
-
-export const parseExtendedMapExport = parseExtendedMapExportFile;
 
 const equal = (first: unknown, second: unknown) => JSON.stringify(first) === JSON.stringify(second);
 

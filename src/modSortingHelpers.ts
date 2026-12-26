@@ -152,12 +152,6 @@ export function getModsSortedByIsDataPack(mods: Mod[]) {
   });
 }
 
-export function getModsSortedBySize(mods: Mod[]) {
-  return [...mods].sort((firstMod, secondMod) => {
-    return firstMod.size - secondMod.size;
-  });
-}
-
 /**
  * The title the list shows for a mod: decoded, and the pack name where the mod has no title at all,
  * which is what the row puts on its first line in that case.

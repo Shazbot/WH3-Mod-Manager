@@ -36,11 +36,3 @@ export function adjustDuplicates(mods: Mod[], modToKeepOrder: Mod) {
       }
     });
 }
-
-export function printLoadOrders(mods: Mod[]) {
-  mods.forEach((mod) => {
-    if (mod.loadOrder) {
-      console.log(`${mod.name} has load order ${mod.loadOrder}`);
-    }
-  });
-}

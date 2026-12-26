@@ -6,9 +6,6 @@
  */
 export const APP_CONTROL_PROTOCOL_VERSION = 1;
 
-/** Written by packaged apps into their user data folder (%APPDATA%/wh3mm on Windows) so the CLI can start them. */
-export const APP_CONTROL_INFO_FILE_NAME = "app-control.json";
-
 export type AppControlMethod = "status" | "listMods" | "listPresets" | "setMods" | "launch" | "stopGame";
 
 /** Which mods to enable. Identifiers match a pack name (with or without .pack), Workshop ID, or unique display name. */
@@ -60,17 +57,6 @@ export interface AppControlLaunchParams extends AppControlModSelection {
   campaignLoadTimeoutSeconds?: number;
   /** Internal: check the request without launching. Main sends it before stopping a running game. */
   validateOnly?: boolean;
-}
-
-export interface AppControlStopParams {
-  /** Seconds to wait for the game to exit after killing it. */
-  timeoutSeconds?: number;
-}
-
-export interface AppControlStopResult {
-  game: string;
-  /** False when the game was not running, so nothing was stopped. */
-  wasRunning: boolean;
 }
 
 export interface AppControlRequest {
@@ -185,14 +171,4 @@ export interface AppControlLaunchResult {
   /** A running game was stopped before this launch. */
   restarted?: boolean;
   campaignLoad?: AppControlCampaignLoad;
-}
-
-export interface AppControlStatus {
-  appVersion: string;
-  ready: boolean;
-  controlEnabled: boolean;
-  game: string;
-  isGameRunning: boolean;
-  launchInProgress: boolean;
-  enabledModCount: number;
 }

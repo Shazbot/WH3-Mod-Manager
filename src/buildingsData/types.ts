@@ -9,11 +9,6 @@
 /** Rows as they come out of `getTableRowData` + `schemaRowToRecord`: one record per row. */
 export type BuildingsTableRows = Record<string, Array<Record<string, string>>>;
 
-/** The part of a loc trie a lookup needs. Structurally identical to the unit viewer's. */
-export interface BuildingsLocTrie {
-  get(key: string): string | undefined;
-}
-
 // ---------------------------------------------------------------------------
 // Rows, parsed
 // ---------------------------------------------------------------------------

@@ -109,14 +109,6 @@ export interface EsfMapCharacterPathfinding {
   beachCells: string;
 }
 
-/** Bounds of the campaign's world-coordinate system used by REGION_KEYS settlement points. */
-export interface EsfMapCoordinateBounds {
-  minX: number;
-  minY: number;
-  maxX: number;
-  maxY: number;
-}
-
 export interface EsfMapPayload {
   campaignKey: string;
   availableCampaigns: EsfMapCampaignOption[];

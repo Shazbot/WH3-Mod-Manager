@@ -11,20 +11,6 @@ export interface AmendedSchemaField extends SchemaField {
   resolvedKeyValue: string;
 }
 
-export interface NewPackedFile {
-  name: string;
-  schemaFields?: SchemaField[];
-  file_size?: number;
-  version?: number;
-  guid?: string;
-  tableSchema?: DBVersion;
-  buffer?: Buffer;
-  readBuffer?: boolean;
-  is_compressed?: boolean;
-  file_name_hash?: number;
-  dbPreamble?: Buffer;
-}
-
 export interface PackedFile {
   name: string;
   file_size: number;
@@ -64,12 +50,6 @@ export interface Pack {
   readTables: string[] | "all";
 }
 
-/** Lightweight provenance carried through flow results instead of the complete pack index. */
-export interface PackSource {
-  name: string;
-  path: string;
-}
-
 export interface PackFileCollision {
   firstPackName: string;
   secondPackName: string;
@@ -96,13 +76,6 @@ export interface DBRefOrigin {
   originFieldName: DBFieldName;
   targetFieldName: DBFieldName;
   originFileSuffix: PackedFileSuffix;
-}
-
-// DB Table can have its own ID field (key) and a foreign table field (key with is_reference)
-export interface PackTableReferences {
-  ownKeys: Record<DBFileName, Record<DBFieldName, string[]>>;
-  refs: Record<DBFileName, Record<DBFieldName, string[]>>;
-  refOrigins: Record<DBFileName, DBRefOrigin[]>;
 }
 
 export interface UniqueIdsCollision {

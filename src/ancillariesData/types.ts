@@ -8,14 +8,6 @@
 /** Rows as they come out of `getTableRowData` + `schemaRowToRecord`: one record per row. */
 export type AncillariesTableRows = Record<string, Array<Record<string, string>>>;
 
-/**
- * Where a row came from.
- *
- * `undefined` means vanilla. Mod rows carry the pack path so the "filter by mod" dropdown can
- * select them, the same way `UnitViewerCatalogUnit.originPackPath` does.
- */
-export type AncillariesOrigin = string | undefined;
-
 // ---------------------------------------------------------------------------
 // Rows, parsed
 // ---------------------------------------------------------------------------

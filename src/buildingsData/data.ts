@@ -3,9 +3,6 @@
  * columns the edit state dedupes by, and the loc key spellings. The built data itself comes from the Rust backend
  * (`native/crates/whmm-features/src/buildings`).
  */
-/** Explicit corrections for legacy vanilla rows whose generic DB relationships are too broad. */
-export const HIDDEN_BUILDING_CHAIN_PREFIX = "wh_main_horde_";
-
 export const BUILDINGS_TABLES = [
   "building_superchains_tables",
   "building_chains_tables",
@@ -167,9 +164,6 @@ export const dedupeRowsByKey = (
   }
   return [...byKey.values()];
 };
-
-export const variantLocKey = (building: string, culture: string, subculture: string, faction: string) =>
-  `${building}|${culture}|${subculture}|${faction}`;
 
 /**
  * The loc key for a culture variant's name.

@@ -8,7 +8,6 @@ import { normalizeLoadOrderPackName } from "../loadOrderRules";
  * says BEFORE or AFTER, column two names the *other* pack. The game ignores the whole `whmm\`
  * folder, which is why this is plain text and not a db table.
  */
-export const LOAD_ORDER_RULES_FOLDER = "whmm";
 export const LOAD_ORDER_RULES_PACKED_FILE_PATH = "whmm\\load_order.whmm";
 
 export type LoadOrderRuleRelation = "BEFORE" | "AFTER";

@@ -1,5 +1,4 @@
 // Pure DDS block decoders. No Node imports or Buffer, so the renderer bundle can use them too.
-import { inspectDdsLayout } from "../utility/ddsLayout";
 
 export interface DdsRgbaImage {
   width: number;
@@ -494,31 +493,6 @@ const decodeDxt5 = (buffer: Uint8Array, width: number, height: number, dataOffse
   }
 
   return { width, height, pixels };
-};
-
-export const decodeDds = (
-  buffer: Uint8Array,
-  mipLevel = 0,
-  surface = 0,
-  maxPixels = Number.POSITIVE_INFINITY,
-): DdsRgbaImage => {
-  const layout = inspectDdsLayout(buffer);
-  if (!Number.isInteger(mipLevel) || mipLevel < 0 || mipLevel >= layout.mipCount)
-    throw new Error(`Invalid DDS mip level ${mipLevel}`);
-  if (!Number.isInteger(surface) || surface < 0 || surface >= layout.surfaceCount)
-    throw new Error(`Invalid DDS surface ${surface}`);
-  if (!layout.previewSupported) throw new Error(layout.previewUnsupportedReason ?? "Unsupported DDS preview format");
-  const mip = layout.mips[mipLevel];
-  const offset = mip.offset + surface * layout.chainBytes!;
-  if (offset + mip.byteLength > buffer.length)
-    throw new Error(`Truncated DDS data for mip ${mipLevel}, surface ${surface}`);
-  if (mip.width * mip.height > maxPixels)
-    throw new Error(`DDS preview exceeds the ${maxPixels.toLocaleString("en-US")}-pixel limit; select a smaller mip`);
-  if (layout.format.startsWith("BC1_")) return decodeDxt1(buffer, mip.width, mip.height, offset);
-  if (layout.format.startsWith("BC2_")) return decodeDxt3(buffer, mip.width, mip.height, offset);
-  if (layout.format.startsWith("BC3_")) return decodeDxt5(buffer, mip.width, mip.height, offset);
-  if (layout.format.startsWith("BC7_")) return decodeBc7(buffer, mip.width, mip.height, offset);
-  throw new Error(`Unsupported DDS preview format ${layout.format}`);
 };
 
 /** Block-compressed families that can be decoded from raw block data (no DDS header). */

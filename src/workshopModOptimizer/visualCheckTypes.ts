@@ -6,16 +6,6 @@ export type VisualCheckFailureCode =
   /** The host is a Windows program; on Linux it runs through Protontricks, which was not found. */
   | "PROTONTRICKS_REQUIRED";
 
-export interface VisualCheckMod {
-  name: string;
-  path: string;
-  workshopId?: string;
-  reqModIdToName?: [string, string][];
-  dependencyPacks?: string[];
-}
-
-export type VisualCheckEnabledMod = VisualCheckMod & { loadOrder?: number };
-
 export interface VisualCheckFinding {
   severity: "error" | "warning" | "info";
   code: string;
