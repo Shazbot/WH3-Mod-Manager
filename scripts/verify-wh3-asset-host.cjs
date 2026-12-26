@@ -16,7 +16,7 @@ if (!valid) {
     [
       "WH3AssetHost.exe is required for packaged WHMM builds.",
       `Expected: ${hostPath}`,
-      "Publish the AssetEditor WH3AssetHost project and copy the release executable into tools/WH3AssetHost before packaging.",
+      "Download it with `yarn fetch:asset-host`, or build it with scripts/update-wh3-asset-host.ps1.",
     ].join("\n"),
   );
   process.exit(1);

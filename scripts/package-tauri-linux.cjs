@@ -612,6 +612,7 @@ function checkStage(stage, version, expected) {
 
 async function main() {
   const version = shared.appVersion();
+  shared.runScript("wh3-asset-host-release.cjs", "fetch");
   for (const { source } of runtimeFiles("linux", "x64")) {
     if (!/^native\/whmm-steam-pkg\/|\.(exe|dll)$/i.test(source)) shared.requireInput(source);
   }

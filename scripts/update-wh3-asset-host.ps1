@@ -3,10 +3,10 @@
   Publishes WH3AssetHost from the AssetEditor checkout and copies it into tools/WH3AssetHost.
 
 .DESCRIPTION
-  The mod optimizer (Workshop mod staging) runs inside WH3AssetHost.exe, so the committed exe must
+  The mod optimizer (Workshop mod staging) runs inside WH3AssetHost.exe, so the bundled exe must
   come from a known commit. This script builds a Release win-x64 single-file publish, copies the
   exe, and writes tools/WH3AssetHost/host-build.txt (commit, version, size, sha256) next to it.
-  Review the new exe and host-build.txt, then commit both.
+  The exe is not tracked: commit host-build.txt, and upload the exe with `yarn publish:asset-host`.
 
 .PARAMETER AssetEditorPath
   The AssetEditor checkout that holds Tools/WH3AssetHost. Default: a sibling "assedfork-host" or "assedFork" folder.
@@ -54,4 +54,5 @@ $version = (& $exe.FullName --version) -join " "
 ) | Set-Content (Join-Path $target "host-build.txt") -Encoding utf8
 
 Write-Warning "Check tools/WH3AssetHost/THIRD-PARTY-NOTICES.txt against the packages of the new exe, then set its host version and sha256. A test compares them."
+Write-Warning "Push the AssetEditor commit, then run yarn publish:asset-host (needs gh) before you push host-build.txt. CI downloads the exe from there."
 Write-Host "Updated tools/WH3AssetHost/WH3AssetHost.exe ($version, $hash)."

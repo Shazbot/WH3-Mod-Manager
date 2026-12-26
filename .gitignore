@@ -104,6 +104,9 @@ tools/packCore/dist
 tools/nativePatchHelper/.build/
 tools/luaSocket/src/.build/
 
+# Built from the AssetEditor fork: scripts/update-wh3-asset-host.ps1
+/tools/WH3AssetHost/WH3AssetHost.exe
+
 script
 
 # Build outputs of the removed Electron app that old checkouts still have

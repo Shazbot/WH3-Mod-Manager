@@ -38,7 +38,12 @@ The model preview and Unit Painter find the exe with `resolve_executable` (`app/
   3. `tools/WH3AssetHost/WH3AssetHost.exe`
   4. a sibling `../assedFork/Tools/WH3AssetHost/bin/{Debug,Release}/net10.0-windows[/win-x64[/publish]]/WH3AssetHost.exe`
 
-To update the bundled host, run `scripts/update-wh3-asset-host.ps1 [-AssetEditorPath <checkout>]`. It runs `dotnet publish` (Release, win-x64, single file), copies the exe, and rewrites `host-build.txt`. It warns if the AssetEditor checkout has uncommitted changes, because the recorded commit would then not match the exe. Commit the exe and `host-build.txt` together.
+To update the bundled host, run `scripts/update-wh3-asset-host.ps1 [-AssetEditorPath <checkout>]`. It runs `dotnet publish` (Release, win-x64, single file), copies the exe, and rewrites `host-build.txt`. It warns if the AssetEditor checkout has uncommitted changes, because the recorded commit would then not match the exe.
+
+The exe is not tracked (`.gitignore`). `host-build.txt` is, and it names the build by commit and SHA-256. The exe itself is a release asset of the fork `Shazbot/TheAssetEditor`: pre-release `wh3-asset-host-<commit, 12 characters>`, file `WH3AssetHost-<sha256, 12 characters>.exe` (`scripts/wh3-asset-host-release.cjs`).
+
+- `yarn fetch:asset-host` downloads the build if the exe is missing and checks its hash. It never replaces a different local exe without `--force`. `yarn package:tauri` runs it on both systems, so CI needs no other step. `yarn start` doesn't: in a new clone, run it once.
+- `yarn publish:asset-host` uploads the local exe. It needs a logged-in `gh`, and the fork commit must be on GitHub. Publish before you push the new `host-build.txt`, or the CI package jobs fail.
 
 `yarn verify:asset-host` (`scripts/verify-wh3-asset-host.cjs`) checks only that the exe (and `WH3NativePatchHelper.exe`) exists and is not empty. It does not compare against `host-build.txt`.
 
@@ -430,5 +435,5 @@ Request files carry their own `schemaVersion` (1 for both `optimize` and `check`
 
 1. Change the host in the fork (`Tools/WH3AssetHost/`). For pipe mode, keep `AssetHostProtocol.cs` and the request fields in `asset_host_manager/` and `asset_host_serve.rs` in sync. For one-shot mode, keep `Optimize/OptimizeRequest.cs`/`CheckRequest.cs` and the Rust optimizer/visual-check implementation in sync.
 2. Decide which version signal changes (see above).
-3. Run `scripts/update-wh3-asset-host.ps1` and commit the exe together with `host-build.txt`. Check `THIRD-PARTY-NOTICES.txt` beside it against the packages of the new build (its `deps.json`, `PackageReference`s and native libraries) and set the version and sha256 it names; `test/packageTauri.node.test.ts` fails until they match.
+3. Run `scripts/update-wh3-asset-host.ps1`, push the fork commit, run `yarn publish:asset-host`, and commit `host-build.txt`. Check `THIRD-PARTY-NOTICES.txt` beside it against the packages of the new build (its `deps.json`, `PackageReference`s and native libraries) and set the version and sha256 it names; `test/packageTauri.node.test.ts` fails until they match.
 4. Run the targeted WHMM tests: the `asset_host` cargo tests of `whmm-backend` (frame, serve session and process, manager scenarios, painter goldens, app orchestration), its `workshop_optimizer` tests, `test/tauriAssetHost.node.test.ts` and `test/wh3AssetHostDecisionModal.dom.test.tsx`. These run without the real exe.

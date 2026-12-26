@@ -16,6 +16,8 @@ on:
       - "scripts/package-*.cjs"
       - "scripts/third-party-notices.cjs"
       - "scripts/licences/**"
+      - "scripts/wh3-asset-host-release.cjs"
+      - "tools/WH3AssetHost/**"
       - "test/packageTauri.node.test.ts"
       - "package.json"
       - "yarn.lock"
@@ -31,6 +33,8 @@ on:
       - "scripts/package-*.cjs"
       - "scripts/third-party-notices.cjs"
       - "scripts/licences/**"
+      - "scripts/wh3-asset-host-release.cjs"
+      - "tools/WH3AssetHost/**"
       - "test/packageTauri.node.test.ts"
       - "package.json"
       - "yarn.lock"
@@ -128,6 +132,7 @@ jobs:
           test/tauriApi.node.test.ts
           test/tauriAssetHost.node.test.ts
           test/tauriListen.node.test.ts
+          test/wh3AssetHostRelease.node.test.ts
           test/assetUrls.node.test.ts
           test/fetchInRanges.node.test.ts
           test/mainPageReady.node.test.ts
@@ -210,8 +215,8 @@ jobs:
           retention-days: 5
           if-no-files-found: error
 
-  # Everything the package needs beside the toolchains is tracked in the repository (asset host, patch helper,
-  # LuaSocket, Steam libraries, schemas); the WebView2 bootstrapper is downloaded and checked.
+  # Everything the package needs beside the toolchains is tracked in the repository (patch helper, LuaSocket, Steam
+  # libraries, schemas); the asset host and the WebView2 bootstrapper are downloaded and checked.
   package-windows:
     name: package (windows-latest)
     needs: version

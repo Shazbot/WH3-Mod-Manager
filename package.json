@@ -13,6 +13,8 @@
     "build:cli:dev": "node scripts/build-cli.cjs --profile fast-dev",
     "cli": "node scripts/build-cli.cjs --profile fast-dev --run",
     "mcp": "node scripts/build-cli.cjs --profile fast-dev --no-build --run mcp",
+    "fetch:asset-host": "node scripts/wh3-asset-host-release.cjs fetch",
+    "publish:asset-host": "node scripts/wh3-asset-host-release.cjs publish",
     "verify:asset-host": "node scripts/verify-wh3-asset-host.cjs",
     "build:steam-worker": "node scripts/build-steam-worker.mjs",
     "build:steam-worker:dev": "node scripts/build-steam-worker.mjs --profile fast-dev",
