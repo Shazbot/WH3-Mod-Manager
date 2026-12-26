@@ -22,6 +22,8 @@
     "src/backend/bindings.ts",
     "src/platform/tauriBindings.ts",
     "test/fixtures/",
+    "test/launch-baseline/launch-i18n-golden.json",
+    "test/launch-baseline/load-order-sort-golden.json",
     "**/*.toml",
     "native/crates/whmm-esf/tests/fixtures/mini_campaign.golden.json"
   ]
