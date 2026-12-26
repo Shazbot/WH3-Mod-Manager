@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { load } from "cheerio";
 
 import {
   canonicaliseForDiff,
@@ -157,10 +156,10 @@ describe("HTML compat report", () => {
     expect(html).toContain("2026-08-11T10:00:00.000Z");
     expect(html.endsWith("</html>\n")).toBe(true);
 
-    const report = load(html);
-    expect(report("details.report-section")).toHaveLength(7);
-    expect(report("[data-finding]")).toHaveLength(1);
-    expect(report('script[src], link[rel="stylesheet"]')).toHaveLength(0);
+    const report = new DOMParser().parseFromString(html, "text/html");
+    expect(report.querySelectorAll("details.report-section")).toHaveLength(7);
+    expect(report.querySelectorAll("[data-finding]")).toHaveLength(1);
+    expect(report.querySelectorAll('script[src], link[rel="stylesheet"]')).toHaveLength(0);
   });
 
   it("escapes pack-provided text before placing it in HTML", () => {

@@ -16,8 +16,7 @@
     "paths": {
       "@/*": ["./*"],
       "flowbite-react/store": ["./node_modules/flowbite-react/dist/store/index.d.cts"],
-      "flowbite-react/helpers/resolve-theme": ["./node_modules/flowbite-react/dist/helpers/resolve-theme.d.cts"],
-      "date-fns-tz": ["./node_modules/date-fns-tz/typings.d.ts"]
+      "flowbite-react/helpers/resolve-theme": ["./node_modules/flowbite-react/dist/helpers/resolve-theme.d.cts"]
     },
     "jsx": "react-jsx"
     // "typeRoots": ["./node_modules/@types", "./src"]
