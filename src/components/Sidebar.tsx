@@ -24,7 +24,7 @@ import GameSwitcher from "./GameSwitcher";
 import selectStyle, { wrappedValueSelectStyle } from "../styles/selectStyle";
 import SaveGames from "./SaveGames";
 import SidebarTooltip from "./SidebarTooltip";
-import { describedLaunchOptions } from "./launchOptions";
+import { launchOptionsFor } from "./launchOptions";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import CompatScreen from "./CompatScreen";
@@ -96,6 +96,8 @@ const Sidebar = memo(() => {
   const isFasterCampaignLoadingEnabled = useAppSelector((state) => state.app.isFasterCampaignLoadingEnabled);
   const isNativeLoggingEnabled = useAppSelector((state) => state.app.isNativeLoggingEnabled);
   const isLowDetailAssetsEnabled = useAppSelector((state) => state.app.isLowDetailAssetsEnabled);
+  const isLowDetailModAssetsEnabled = useAppSelector((state) => state.app.isLowDetailModAssetsEnabled);
+  const isLowDetailSkipDataModsEnabled = useAppSelector((state) => state.app.isLowDetailSkipDataModsEnabled);
   const isAutoStartCustomBattleEnabled = useAppSelector((state) => state.app.isAutoStartCustomBattleEnabled);
   const isAutoStartNewCampaignEnabled = useAppSelector((state) => state.app.isAutoStartNewCampaignEnabled);
   const isRemoveUnusedMixerFactionsEnabled = useAppSelector((state) => state.app.isRemoveUnusedMixerFactionsEnabled);
@@ -159,6 +161,8 @@ const Sidebar = memo(() => {
     isFasterCampaignLoadingEnabled,
     isNativeLoggingEnabled,
     isLowDetailAssetsEnabled,
+    isLowDetailModAssetsEnabled,
+    isLowDetailSkipDataModsEnabled,
   };
 
   const playDelayTimeoutId = useRef<NodeJS.Timeout | undefined>(undefined);
@@ -241,6 +245,7 @@ const Sidebar = memo(() => {
     onToggle: () => void,
     disabledReason?: string,
     description?: string,
+    level = 0,
   ) => {
     const descriptionId = description ? `game-start-option-${key}-description` : undefined;
     const button = (
@@ -251,11 +256,11 @@ const Sidebar = memo(() => {
         role="menuitemcheckbox"
         aria-checked={checked}
         aria-disabled={disabledReason ? true : undefined}
-        className={
+        className={`${
           disabledReason
             ? "flex w-full cursor-not-allowed items-start gap-2 rounded px-3 py-2 text-left text-sm text-gray-400 focus:bg-gray-700 focus:outline-hidden"
             : "flex w-full items-start gap-2 rounded px-3 py-2 text-left text-sm text-white hover:bg-gray-700 focus:bg-gray-700 focus:outline-hidden"
-        }
+        }${["", " pl-8", " pl-13"][level]}`}
         onClick={disabledReason ? undefined : onToggle}
       >
         <input
@@ -315,6 +320,8 @@ const Sidebar = memo(() => {
               isFasterCampaignLoadingEnabled,
               isNativeLoggingEnabled,
               isLowDetailAssetsEnabled,
+              isLowDetailModAssetsEnabled,
+              isLowDetailSkipDataModsEnabled,
               isScriptLoggingEnabled,
               isAutoStartCustomBattleEnabled,
               isAutoStartNewCampaignEnabled,
@@ -340,6 +347,8 @@ const Sidebar = memo(() => {
         isFasterCampaignLoadingEnabled,
         isNativeLoggingEnabled,
         isLowDetailAssetsEnabled,
+        isLowDetailModAssetsEnabled,
+        isLowDetailSkipDataModsEnabled,
         isScriptLoggingEnabled,
         isAutoStartCustomBattleEnabled,
         isAutoStartNewCampaignEnabled,
@@ -374,6 +383,8 @@ const Sidebar = memo(() => {
       isFasterCampaignLoadingEnabled,
       isNativeLoggingEnabled,
       isLowDetailAssetsEnabled,
+      isLowDetailModAssetsEnabled,
+      isLowDetailSkipDataModsEnabled,
       isWaitingForContinueRelaunch,
       isWaitingForRelaunch,
       isWH3Running,
@@ -416,6 +427,8 @@ const Sidebar = memo(() => {
                 isFasterCampaignLoadingEnabled,
                 isNativeLoggingEnabled,
                 isLowDetailAssetsEnabled,
+                isLowDetailModAssetsEnabled,
+                isLowDetailSkipDataModsEnabled,
                 isScriptLoggingEnabled,
                 isAutoStartCustomBattleEnabled,
                 isAutoStartNewCampaignEnabled,
@@ -446,6 +459,8 @@ const Sidebar = memo(() => {
           isFasterCampaignLoadingEnabled,
           isNativeLoggingEnabled,
           isLowDetailAssetsEnabled,
+          isLowDetailModAssetsEnabled,
+          isLowDetailSkipDataModsEnabled,
           isScriptLoggingEnabled,
           isAutoStartCustomBattleEnabled,
           isAutoStartNewCampaignEnabled,
@@ -481,6 +496,8 @@ const Sidebar = memo(() => {
       isFasterCampaignLoadingEnabled,
       isNativeLoggingEnabled,
       isLowDetailAssetsEnabled,
+      isLowDetailModAssetsEnabled,
+      isLowDetailSkipDataModsEnabled,
       isWaitingForContinueRelaunch,
       isWaitingForRelaunch,
       isWH3Running,
@@ -1200,18 +1217,19 @@ const Sidebar = memo(() => {
                     !!isScriptLoggingEnabled,
                     () => dispatch(toggleIsScriptLoggingEnabled()),
                   )}
-                {describedLaunchOptions
-                  .filter(({ option }) => gameStartOptions.includes(option))
-                  .map(({ option, stateKey, toggle, label, description }) =>
-                    renderGameStartMenuOption(
-                      option,
-                      localized[label],
-                      !!describedLaunchOptionValues[stateKey],
-                      () => dispatch(toggle()),
-                      undefined,
-                      localized[description],
-                    ),
-                  )}
+                {launchOptionsFor(gameStartOptions).map((entry) =>
+                  renderGameStartMenuOption(
+                    entry.option,
+                    localized[entry.label],
+                    !!describedLaunchOptionValues[entry.stateKey],
+                    () => dispatch(entry.toggle()),
+                    "requires" in entry && !describedLaunchOptionValues[entry.requires]
+                      ? localized.lowDetailSubOptionRequires
+                      : undefined,
+                    localized[entry.description],
+                    "level" in entry ? entry.level : 0,
+                  ),
+                )}
                 {gameStartOptions.includes("AutoStartCustomBattle") &&
                   renderGameStartMenuOption(
                     "auto-start-custom-battle",

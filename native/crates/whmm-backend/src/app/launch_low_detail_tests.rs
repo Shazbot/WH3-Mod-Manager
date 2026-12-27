@@ -199,11 +199,12 @@ fn leftover_temporaries_go_and_a_failed_or_canceled_build_leaves_nothing() {
 
 #[test]
 fn the_pack_is_the_last_of_the_mod_list() {
-    let lines = mod_list_lines(Path::new("/u/lowDetailAssets"), LaunchPlatform::Linux);
+    let listing = Listing { base: Some(PACK_NAME), ..Default::default() };
+    let lines = mod_list_lines(Path::new("/u/lowDetailAssets"), LaunchPlatform::Linux, &listing);
     let text = crate::launch_io::build_structured_mod_list(
         vec!["add_working_directory \"d\";".encode_utf16().collect()],
         vec!["!first.pack".encode_utf16().collect(), "zzz_last.pack".encode_utf16().collect()],
-        lines.into(),
+        lines.last,
     );
     assert_eq!(
         String::from_utf16(&text).unwrap(),

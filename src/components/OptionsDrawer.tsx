@@ -56,7 +56,7 @@ import CreateSteamCollection from "./CreateSteamCollection";
 import ImportSteamCollection from "./ImportSteamCollection";
 import { useLocalizations } from "../localizationContext";
 import SidebarTooltip from "./SidebarTooltip";
-import { describedLaunchOptions } from "./launchOptions";
+import { launchOptionsFor } from "./launchOptions";
 import OptimizeNowButton from "./OptimizeNowButton";
 import OptimizerRunReportButton from "./OptimizerRunReportButton";
 import ISO6391 from "iso-639-1";
@@ -176,6 +176,8 @@ const OptionsDrawer = memo(() => {
   const isFasterCampaignLoadingEnabled = useAppSelector((state) => state.app.isFasterCampaignLoadingEnabled);
   const isNativeLoggingEnabled = useAppSelector((state) => state.app.isNativeLoggingEnabled);
   const isLowDetailAssetsEnabled = useAppSelector((state) => state.app.isLowDetailAssetsEnabled);
+  const isLowDetailModAssetsEnabled = useAppSelector((state) => state.app.isLowDetailModAssetsEnabled);
+  const isLowDetailSkipDataModsEnabled = useAppSelector((state) => state.app.isLowDetailSkipDataModsEnabled);
   const isSkipIntroMoviesEnabled = useAppSelector((state) => state.app.isSkipIntroMoviesEnabled);
   const isAutoStartCustomBattleEnabled = useAppSelector((state) => state.app.isAutoStartCustomBattleEnabled);
   const isAutoStartNewCampaignEnabled = useAppSelector((state) => state.app.isAutoStartNewCampaignEnabled);
@@ -1671,10 +1673,19 @@ const OptionsDrawer = memo(() => {
                     </label>
                   </div>
                 )}
-                {describedLaunchOptions
-                  .filter(({ option }) => gameToSupportedGameOptions[currentGame].includes(option))
-                  .map(({ option, stateKey, toggle, label, description }) => (
-                    <div className="ml-1 mt-2" key={option}>
+                {launchOptionsFor(gameToSupportedGameOptions[currentGame]).map((entry) => {
+                  const values = {
+                    isFasterCampaignLoadingEnabled,
+                    isNativeLoggingEnabled,
+                    isLowDetailAssetsEnabled,
+                    isLowDetailModAssetsEnabled,
+                    isLowDetailSkipDataModsEnabled,
+                  };
+                  const { option, stateKey, toggle, label, description } = entry;
+                  const disabled = "requires" in entry && !values[entry.requires];
+                  const level = "level" in entry ? entry.level : 0;
+                  return (
+                    <div className={["ml-1 mt-2", "ml-6 mt-2", "ml-11 mt-2"][level]} key={option}>
                       {/* Around the whole row, so focusing the checkbox shows the tooltip too. */}
                       <SidebarTooltip placement="left" content={<p className="max-w-xs">{localized[description]}</p>}>
                         <div className="flex items-center">
@@ -1682,17 +1693,20 @@ const OptionsDrawer = memo(() => {
                             type="checkbox"
                             id={`toggle-${option}`}
                             aria-describedby={`toggle-${option}-description`}
-                            checked={
-                              !!{
-                                isFasterCampaignLoadingEnabled,
-                                isNativeLoggingEnabled,
-                                isLowDetailAssetsEnabled,
-                              }[stateKey]
-                            }
+                            aria-disabled={disabled ? true : undefined}
+                            disabled={disabled}
+                            className={disabled ? "cursor-not-allowed opacity-50" : ""}
+                            checked={!!values[stateKey]}
                             onChange={() => dispatch(toggle())}
                           />
-                          <label className="ml-2" htmlFor={`toggle-${option}`}>
+                          <label
+                            className={disabled ? "ml-2 cursor-not-allowed text-gray-400" : "ml-2"}
+                            htmlFor={`toggle-${option}`}
+                          >
                             {localized[label]}
+                            {disabled && (
+                              <span className="block text-xs text-gray-400">{localized.lowDetailSubOptionRequires}</span>
+                            )}
                           </label>
                         </div>
                       </SidebarTooltip>
@@ -1700,7 +1714,8 @@ const OptionsDrawer = memo(() => {
                         {localized[description]}
                       </span>
                     </div>
-                  ))}
+                  );
+                })}
                 {gameToSupportedGameOptions[currentGame].includes("AutoStartCustomBattle") && (
                   <div className="flex items-center ml-1 mt-2">
                     <input

@@ -4,7 +4,8 @@
 //!
 //! The pack is never a mod: it is one `add_working_directory` and one `mod` line at the very end of the mod list, so
 //! every other pack wins over it (WHMM writes the list from the highest priority down). Its name also sorts after the
-//! usual mod names.
+//! usual mod names. The sub-options (`launch_low_detail_mods.rs`) add a pack of small copies of the mods' assets,
+//! listed before every mod, and may list a copy of the game's pack without the files the data mods use.
 //!
 //! **Deleting.** The cache is deleted when it is outdated (the game's packs or the generator changed; noticed at app
 //! start or at a launch) and, at app start, when no launch used it for [`UNUSED_AFTER`]. Only the files listed in
@@ -19,13 +20,24 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use whmm_features::low_detail::{self, BuildError, Group, Progress, GENERATOR_VERSION, GROUPS};
 
+#[path = "launch_low_detail_mods.rs"]
+mod mods;
+
 use super::{staging, Captured, Launch, LaunchPlatform, StartGameRequest};
+use mods::{Listing, Step};
+pub(super) use mods::{ListedMod, ModsInput};
 use crate::app::state::AppState;
 use crate::app::{games, AppApi};
 use crate::launch_io::{self, ExtraModListLine};
 
 pub(super) const CACHE_DIR: &str = "lowDetailAssets";
 pub(super) const PACK_NAME: &str = "zzzz_whmm_low_detail.pack";
+/// The game's pack without what the data mods use.
+const FILTERED_PACK_NAME: &str = "zzzz_whmm_low_detail_filtered.pack";
+/// The mods' assets: it must win over the mods, so it is listed, and sorts, before them.
+const MODS_PACK_NAME: &str = "!!!!whmm_low_detail_mods.pack";
+const PROTECTED_NAME: &str = "protected.json";
+const MODS_PACK_TEMP: &str = "mods.tmp";
 const META_NAME: &str = "cache.json";
 const PACK_TEMP: &str = "pack.tmp";
 const SPOOL_TEMP: &str = "spool.tmp";
@@ -61,6 +73,10 @@ struct Meta {
     key: Key,
     pack_size: u64,
     last_used_ms: u64,
+    #[serde(default)]
+    mods: Option<mods::Part>,
+    #[serde(default)]
+    filtered: Option<mods::Part>,
 }
 
 /// The source packs of the game in `data_folder` (the vanilla packs `manifest.txt` names) and the cache key they give.
@@ -126,7 +142,8 @@ fn pack_is_complete(dir: &Path, meta: &Meta) -> bool {
 /// recursion, no link is followed (a link with one of these names is removed as a link), and a `dir` that is itself a
 /// link is left alone.
 fn delete_cache(dir: &Path) -> io::Result<()> {
-    delete_files(dir, |name| name == PACK_NAME || name == META_NAME || name.ends_with(".tmp"))
+    let ours = [PACK_NAME, FILTERED_PACK_NAME, MODS_PACK_NAME, PROTECTED_NAME, META_NAME];
+    delete_files(dir, |name| ours.contains(&name) || name.ends_with(".tmp"))
 }
 
 /// The leftovers of an interrupted build or write.
@@ -239,7 +256,13 @@ fn build(
         let stats = low_detail::build(request.sources, &pack, &spool, threads, canceled, progress)?;
         log::info!("Built the low-detail assets: {stats:?}");
         fs::rename(&pack, &target).map_err(failed)?;
-        let meta = Meta { key: request.key, pack_size: stats.pack_bytes, last_used_ms: request.now };
+        let meta = Meta {
+            key: request.key,
+            pack_size: stats.pack_bytes,
+            last_used_ms: request.now,
+            mods: None,
+            filtered: None,
+        };
         write_meta(dir, &meta).map_err(failed)?;
         Ok(target)
     })();
@@ -260,30 +283,81 @@ fn user_data_dir(state: &AppState) -> PathBuf {
     PathBuf::from(state.facts().map(|facts| facts.user_data_dir).unwrap_or_default())
 }
 
-/// The mod list lines of the pack in `dir`: they go after every other line.
-fn mod_list_lines(dir: &Path, platform: LaunchPlatform) -> [ExtraModListLine; 2] {
-    let prefix = if platform == LaunchPlatform::Linux { "Z:" } else { "" };
-    [
-        ExtraModListLine::Directory { path_units: format!("{prefix}{}", dir.display()).encode_utf16().collect() },
-        ExtraModListLine::Mod { name_units: PACK_NAME.encode_utf16().collect() },
-    ]
+/// The mod list lines the low-detail packs add.
+#[derive(Default)]
+pub(super) struct Lines {
+    /// A working-directory line, when a pack is listed before the mods.
+    pub directory: Option<String>,
+    /// Names listed before every mod.
+    pub first: Vec<String>,
+    /// Lines after every other.
+    pub last: Vec<ExtraModListLine>,
 }
 
-/// The lines that add the low-detail pack to this launch, building it if there is none for the game's packs. A failure
-/// warns and gives no lines; `Err` is a canceled launch.
+fn mod_list_lines(dir: &Path, platform: LaunchPlatform, listing: &Listing) -> Lines {
+    let prefix = if platform == LaunchPlatform::Linux { "Z:" } else { "" };
+    let path = format!("{prefix}{}", dir.display());
+    let mut lines = Lines::default();
+    if let Some(name) = listing.mods {
+        lines.directory = Some(format!("add_working_directory \"{path}\";"));
+        lines.first.push(name.to_owned());
+    }
+    if let Some(name) = listing.base {
+        if lines.directory.is_none() {
+            lines.last.push(ExtraModListLine::Directory { path_units: path.encode_utf16().collect() });
+        }
+        lines.last.push(ExtraModListLine::Mod { name_units: name.encode_utf16().collect() });
+    }
+    lines
+}
+
+/// What one pass over the cache found or did.
+struct Pass {
+    step: Step,
+    /// Whether the game's pack was, or would have to be, built.
+    base_missing: bool,
+}
+
+/// The game's pack (built if `may_build` and missing), then what the sub-options add to it.
+fn pass(
+    work: &mods::Work<'_>,
+    may_build: bool,
+    canceled: &(dyn Fn() -> bool + Sync),
+    progress: &(dyn Fn(Progress) + Sync),
+) -> Result<Pass, BuildError> {
+    let base_missing = use_cached(work.dir, work.key, now_ms()).is_none();
+    if base_missing {
+        if !may_build {
+            return Ok(Pass { step: Step::NeedsBuild, base_missing });
+        }
+        let request = BuildRequest {
+            dir: work.dir,
+            sources: work.sources,
+            key: work.key.clone(),
+            now: now_ms(),
+            free_space: work.free_space,
+        };
+        build(request, canceled, progress)?;
+    }
+    let step = mods::run(work, may_build, canceled, progress)?;
+    Ok(Pass { step, base_missing })
+}
+
+/// The lines that add the low-detail packs to this launch (`mods` is `None` without the option), building what there is
+/// none of for the game's packs and these mods. A failure warns and leaves out what failed; `Err` is a canceled launch.
 pub(super) async fn prepare(
     launch: &mut Launch<'_>,
     captured: &Captured,
     request: &StartGameRequest,
-    wanted: bool,
-) -> Result<Vec<ExtraModListLine>, ()> {
+    mods: Option<ModsInput>,
+) -> Result<Lines, ()> {
     let user_data = user_data_dir(launch.state);
     if captured.game != "wh3" || user_data.as_os_str().is_empty() {
-        return Ok(Vec::new());
+        return Ok(Lines::default());
     }
     let dir = cache_dir(&user_data);
     let data_folder = PathBuf::from(&captured.data_folder);
-    if !wanted {
+    let Some(input) = mods else {
         // an update of the game is noticed at a launch without the option too
         if let Err(error) = launch
             .backend
@@ -295,24 +369,42 @@ pub(super) async fn prepare(
         {
             log::warn!("Could not check the low-detail assets: {}", error.message);
         }
-        return Ok(Vec::new());
-    }
-    let lines = mod_list_lines(&dir, launch.env.platform).into();
-    let (folder, cache) = (data_folder, dir.clone());
+        return Ok(Lines::default());
+    };
+    let owned = Arc::new((user_data, dir.clone(), data_folder, input));
     let checked = launch
         .backend
-        .spawn_cpu(move || {
-            let (packs, key) = sources(&folder)?;
-            Ok::<_, String>((use_cached(&cache, &key, now_ms()).is_some(), packs, key))
+        .spawn_cpu({
+            let owned = owned.clone();
+            move || {
+                let (user_data, dir, data_folder, input) = &*owned;
+                let (packs, key) = sources(data_folder).map_err(BuildError::Failed)?;
+                let work = mods::Work {
+                    dir,
+                    user_data,
+                    data_folder,
+                    sources: &packs,
+                    key: &key,
+                    input,
+                    free_space: &crate::mod_file_actions::free_bytes,
+                };
+                let done = pass(&work, false, &|| false, &|_| {})?;
+                Ok::<_, BuildError>((done, packs, key))
+            }
         })
         .await;
-    let (packs, key) = match checked {
-        Ok(Ok((true, ..))) => return Ok(lines),
-        Ok(Ok((false, packs, key))) => (packs, key),
-        Ok(Err(message)) => return Ok(failed(launch, &message)),
+    let (base_missing, packs, key) = match checked {
+        Ok(Ok((Pass { step: Step::Done(listing), .. }, ..))) => return Ok(finished(launch, &dir, listing)),
+        Ok(Ok((Pass { base_missing, .. }, packs, key))) => (base_missing, packs, key),
+        Ok(Err(BuildError::Failed(message))) => return Ok(failed(launch, &message)),
+        Ok(Err(BuildError::Canceled)) => return Err(()),
         Err(error) => return Ok(failed(launch, &error.message)),
     };
-    let message = "Building the low-detail assets (only the first time and after a game update)...";
+    let message = if base_missing {
+        "Building the low-detail assets (only the first time and after a game update)..."
+    } else {
+        "Updating the low-detail assets for your mods..."
+    };
     launch.log(message);
     launch.toast("info", message);
     let card = staging::Card::open(launch, request);
@@ -331,14 +423,23 @@ pub(super) async fn prepare(
     let built = launch
         .backend
         .spawn_cpu(move || {
-            let request = BuildRequest {
-                dir: &dir,
+            let (user_data, dir, data_folder, input) = &*owned;
+            let work = mods::Work {
+                dir,
+                user_data,
+                data_folder,
                 sources: &packs,
-                key,
-                now: now_ms(),
+                key: &key,
+                input,
                 free_space: &crate::mod_file_actions::free_bytes,
             };
-            build(request, &|| check(), &progress)
+            // the reference walk is held to the threads of a build too
+            let threads = build_threads(std::thread::available_parallelism().map_or(1, usize::from));
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(threads)
+                .build()
+                .map_err(|error| BuildError::Failed(error.to_string()))?;
+            pool.install(|| pass(&work, true, &|| check(), &progress))
         })
         .await;
     let was_canceled = canceled() || matches!(built, Ok(Err(BuildError::Canceled)));
@@ -347,18 +448,30 @@ pub(super) async fn prepare(
         return Err(());
     }
     match built {
-        Ok(Ok(_)) => Ok(lines),
+        Ok(Ok(Pass { step: Step::Done(listing), .. })) => Ok(finished(launch, &dir, listing)),
+        Ok(Ok(_)) => Ok(failed(launch, "Something is still to be built")),
         Ok(Err(BuildError::Failed(message))) => Ok(failed(launch, &message)),
         Ok(Err(BuildError::Canceled)) => Err(()),
         Err(error) => Ok(failed(launch, &error.message)),
     }
 }
 
-fn failed(launch: &Launch<'_>, message: &str) -> Vec<ExtraModListLine> {
-    log::error!("{BUILD_FAILED}: {message}");
-    launch.log(&format!("{BUILD_FAILED}: {message}"));
-    launch.toast("warning", &format!("{BUILD_FAILED}: {message}"));
-    Vec::new()
+fn warn(launch: &Launch<'_>, message: &str) {
+    log::error!("{message}");
+    launch.log(message);
+    launch.toast("warning", message);
+}
+
+fn finished(launch: &Launch<'_>, dir: &Path, listing: Listing) -> Lines {
+    for message in &listing.warnings {
+        warn(launch, message);
+    }
+    mod_list_lines(dir, launch.env.platform, &listing)
+}
+
+fn failed(launch: &Launch<'_>, message: &str) -> Lines {
+    warn(launch, &format!("{BUILD_FAILED}: {message}"));
+    Lines::default()
 }
 
 impl AppApi<'_> {

@@ -139,6 +139,8 @@ const SaveGame = memo((props: SaveGameProps) => {
   const isFasterCampaignLoadingEnabled = useAppSelector((state) => state.app.isFasterCampaignLoadingEnabled);
   const isNativeLoggingEnabled = useAppSelector((state) => state.app.isNativeLoggingEnabled);
   const isLowDetailAssetsEnabled = useAppSelector((state) => state.app.isLowDetailAssetsEnabled);
+  const isLowDetailModAssetsEnabled = useAppSelector((state) => state.app.isLowDetailModAssetsEnabled);
+  const isLowDetailSkipDataModsEnabled = useAppSelector((state) => state.app.isLowDetailSkipDataModsEnabled);
   const isAutoStartCustomBattleEnabled = useAppSelector((state) => state.app.isAutoStartCustomBattleEnabled);
   const isAutoStartNewCampaignEnabled = useAppSelector((state) => state.app.isAutoStartNewCampaignEnabled);
   const isRemoveUnusedMixerFactionsEnabled = useAppSelector((state) => state.app.isRemoveUnusedMixerFactionsEnabled);
@@ -181,6 +183,8 @@ const SaveGame = memo((props: SaveGameProps) => {
           isFasterCampaignLoadingEnabled,
           isNativeLoggingEnabled,
           isLowDetailAssetsEnabled,
+          isLowDetailModAssetsEnabled,
+          isLowDetailSkipDataModsEnabled,
           isScriptLoggingEnabled,
           isAutoStartCustomBattleEnabled,
           isAutoStartNewCampaignEnabled,
@@ -206,6 +210,8 @@ const SaveGame = memo((props: SaveGameProps) => {
       isFasterCampaignLoadingEnabled,
       isNativeLoggingEnabled,
       isLowDetailAssetsEnabled,
+      isLowDetailModAssetsEnabled,
+      isLowDetailSkipDataModsEnabled,
       isScriptLoggingEnabled,
       isAutoStartCustomBattleEnabled,
       isAutoStartNewCampaignEnabled,

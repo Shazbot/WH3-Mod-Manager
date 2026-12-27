@@ -18,7 +18,7 @@ Also: [IPC.md](IPC.md), [CACHES.md](CACHES.md), [FLOWS.md](FLOWS.md), [HEADLESS.
 | `whmm-flows`                  | Flow engine                                                                                                                                                 |
 | `whmm-native-patches`         | Native patch planning and helper protocol                                                                                                                   |
 | `whmm-platform`               | What the headless tools share with the app: file identity, config and game tables, Steam install roots, control pipe endpoint. `whmm-backend` re-exports it |
-| `whmm-backend`                | The app: state, commands, launch, updater, asset host, watchers                                                                                             |
+| `whmm-backend`                | The app: state, commands, launch, updater, asset host, watchers. Uses `whmm-automation` for the reference walk of the low-detail assets |
 | `whmm-tauri`                  | The shell (binary `wh3mm`): windows, webview commands, dialogs, asset protocol                                                                              |
 | `whmm-steam`                  | Sidecar process that owns the Steamworks calls                                                                                                              |
 | `whmm-launcher`               | `wh3mm` of the Linux package                                                                                                                                |

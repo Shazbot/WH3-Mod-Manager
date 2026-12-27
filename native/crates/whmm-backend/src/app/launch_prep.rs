@@ -114,6 +114,7 @@ fn generated_modding_mod(pack: &modding_packs::ModdingFolderPack, source: Option
     );
     generated.insert("isInData", Json::Bool(false));
     generated.insert("isInModding", Json::Bool(false));
+    generated.insert("isFromModdingFolder", Json::Bool(true));
     for (key, value) in [
         ("lastChanged", inherited("lastChanged")),
         ("lastChangedLocal", last_changed_local),
@@ -1349,3 +1350,19 @@ async fn overwrite_refused(launch: &mut Launch<'_>, message: &str) -> StartGameR
 #[cfg(test)]
 #[path = "launch_overwrite_tests.rs"]
 mod overwrite_tests;
+
+#[cfg(test)]
+mod generated_mod_tests {
+    use super::*;
+
+    #[test]
+    fn a_generated_modding_pack_says_where_it_came_from() {
+        let pack = modding_packs::ModdingFolderPack {
+            folder_path: PathBuf::from("modding/a"),
+            pack_name: "a.pack".to_owned(),
+            pack_path: PathBuf::from("whmm_modding/a.pack"),
+            source_mod_index: None,
+        };
+        assert!(LaunchMod::from_json(&generated_modding_mod(&pack, None)).is_from_modding_folder());
+    }
+}

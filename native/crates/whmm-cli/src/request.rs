@@ -101,7 +101,7 @@ fn strings(values: &[String]) -> Json {
     Json::Arr(values.iter().map(|v| Json::Str(v.clone())).collect())
 }
 
-const APP_FLAGS: [&str; 25] = [
+const APP_FLAGS: [&str; 27] = [
     "preset",
     "only",
     "enable",
@@ -117,6 +117,8 @@ const APP_FLAGS: [&str; 25] = [
     "fast-loading",
     "native-logging",
     "low-detail-assets",
+    "no-low-detail-mods",
+    "low-detail-data-mods",
     "lua-socket",
     "auto-start-battle",
     "auto-start-campaign",
@@ -129,7 +131,7 @@ const APP_FLAGS: [&str; 25] = [
     "app-path",
 ];
 
-const LAUNCH_FLAGS: [&str; 22] = [
+const LAUNCH_FLAGS: [&str; 24] = [
     "preset",
     "only",
     "enable",
@@ -143,6 +145,8 @@ const LAUNCH_FLAGS: [&str; 22] = [
     "fast-loading",
     "native-logging",
     "low-detail-assets",
+    "no-low-detail-mods",
+    "low-detail-data-mods",
     "lua-socket",
     "time-campaign-load",
     "campaign-load-timeout",
@@ -211,6 +215,14 @@ fn app_request(command: &[String], args: &Args, mut request: Request) -> Result<
     ] {
         if args.has(flag) {
             options.insert(key, Json::Bool(true));
+        }
+    }
+    // the sub-options of the low-detail assets are on by default, so their flags turn them off
+    for (flag, key) in
+        [("no-low-detail-mods", "lowDetailModAssets"), ("low-detail-data-mods", "lowDetailSkipDataMods")]
+    {
+        if args.has(flag) {
+            options.insert(key, Json::Bool(false));
         }
     }
     if !options.is_empty() {
@@ -735,6 +747,8 @@ mod tests {
             "--fast-loading",
             "--native-logging",
             "--low-detail-assets",
+            "--no-low-detail-mods",
+            "--low-detail-data-mods",
         ]
         .map(str::to_string);
         let args = crate::args::parse(&arguments).unwrap();
@@ -744,6 +758,9 @@ mod tests {
         let options = request.get("options").and_then(Json::as_obj).unwrap();
         for key in ["fasterCampaignLoading", "nativeLogging", "lowDetailAssets"] {
             assert_eq!(options.get(key), Some(&Json::Bool(true)), "{key}");
+        }
+        for key in ["lowDetailModAssets", "lowDetailSkipDataMods"] {
+            assert_eq!(options.get(key), Some(&Json::Bool(false)), "{key}");
         }
     }
 }

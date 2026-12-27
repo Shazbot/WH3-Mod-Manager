@@ -1489,6 +1489,41 @@ async fn the_low_detail_pack_is_built_once_and_listed_below_every_mod() {
     fixture.launch(fixture.request(mods.clone(), json!({}), None), fixture.env()).await;
     assert!(!list().contains("low_detail"), "{}", list());
 
+    // the mods' assets: copies of the Workshop mod's are listed before every mod, the data mod's stay sharp
+    let mod_texture = |folder: &Path, name: &str, entry: &str| {
+        let mut texture = vec![0; 128 + (128 * 128 + 64 * 64 + 32 * 32) * 8 / 16];
+        texture[..4].copy_from_slice(b"DDS ");
+        for (at, value) in [(12, 128u32), (16, 128), (28, 3)] {
+            texture[at..at + 4].copy_from_slice(&value.to_le_bytes());
+        }
+        texture[84..88].copy_from_slice(b"DXT1");
+        let entry = whmm_core::pack_write::PackWriteEntry::buffer(entry, texture, false);
+        whmm_core::pack_write::write_raw_pack(folder.join(name).to_str().unwrap(), &[entry], &metadata).unwrap();
+    };
+    mod_texture(&fixture.content.join("1"), "zzz_mod.pack", "x\\workshop.dds");
+    mod_texture(&fixture.data, "data_mod.pack", "x\\data.dds");
+    let both = vec![mods[0].clone(), mod_json("data_mod.pack", &fixture.data, true, true)];
+    fixture.launch(fixture.request(both.clone(), options.clone(), None), fixture.env()).await;
+    let text = list();
+    let at = |part: &str| text.find(part).unwrap_or_else(|| panic!("{part}: {text}"));
+    let directory = format!("add_working_directory \"{}\";", cache.display());
+    assert_eq!(text.matches(&directory).count(), 1, "{text}");
+    let low = at("mod \"!!!!whmm_low_detail_mods.pack\";");
+    assert!(at(&directory) < low && low < at("data_mod.pack") && low < at("zzz_mod.pack"), "{text}");
+    assert!(text.ends_with("\nmod \"zzzz_whmm_low_detail.pack\";"), "{text}");
+    let built = whmm_core::pack::PackReader::open(
+        &cache.join("!!!!whmm_low_detail_mods.pack").to_string_lossy(),
+        whmm_core::pack::PackGame::Wh3,
+        whmm_core::pack::DEFAULT_MAX_INDEX_BYTES,
+    )
+    .unwrap();
+    let names: Vec<&str> = built.index().entries.iter().map(|entry| entry.name.as_str()).collect();
+    assert_eq!(names, ["x\\workshop.dds"]);
+    drop(built);
+    let base_only = json!({ "isLowDetailAssetsEnabled": true, "isLowDetailModAssetsEnabled": false });
+    fixture.launch(fixture.request(both, base_only, None), fixture.env()).await;
+    assert!(!list().contains("low_detail_mods") && list().contains("zzzz_whmm_low_detail.pack"), "{}", list());
+
     // an update of the game: without the option the outdated cache goes at the launch
     std::fs::write(fixture.data.join("manifest.txt"), "terrain.pack\nskyboxes.pack\n").unwrap();
     std::fs::write(fixture.data.join("skyboxes.pack"), "not a pack").unwrap();

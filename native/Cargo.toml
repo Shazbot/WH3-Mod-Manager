@@ -10,6 +10,7 @@ license = "MIT"
 
 # Dependencies of two or more members. A member adds the features it needs; default features are decided here.
 [workspace.dependencies]
+whmm-automation = { path = "crates/whmm-automation" }
 whmm-backend = { path = "crates/whmm-backend" }
 whmm-compat = { path = "crates/whmm-compat" }
 whmm-core = { path = "crates/whmm-core" }

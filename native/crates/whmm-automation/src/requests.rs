@@ -406,6 +406,8 @@ fn build() -> Vec<(&'static str, Object)> {
             "fasterCampaignLoading",
             "nativeLogging",
             "lowDetailAssets",
+            "lowDetailModAssets",
+            "lowDetailSkipDataMods",
             "luaSocket",
             "timeCampaignLoad",
             "autoStartCustomBattle",

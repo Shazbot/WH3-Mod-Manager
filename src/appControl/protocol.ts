@@ -31,6 +31,10 @@ export interface AppControlLaunchOptions {
   nativeLogging?: boolean;
   /** Low-detail test assets (WH3 only). */
   lowDetailAssets?: boolean;
+  /** With low-detail assets: shrink the enabled mods' textures and models too (WH3 only). */
+  lowDetailModAssets?: boolean;
+  /** With low-detail assets: keep what mods in the data folder hold or use at full detail (WH3 only). */
+  lowDetailSkipDataMods?: boolean;
   /** Load the bundled LuaSocket DLL for this launch (WH3 only). */
   luaSocket?: boolean;
   /** Report how long the new campaign took to load (implies auto-start campaign and script logging). */

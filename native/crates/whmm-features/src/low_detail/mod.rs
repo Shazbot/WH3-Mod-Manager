@@ -1,11 +1,14 @@
 //! Low-detail copies of the game's own textures and models, built on the player's PC into one mod pack that the launch
 //! loads below every mod (the "low-detail assets" option). Port of the `mock_assets` build scripts.
 
+mod mods;
 mod model;
 mod texture;
 
 #[cfg(test)]
 mod tests;
+
+pub use mods::{build_mods, copy_without, entries_in, plan_mods, ModPlan};
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
@@ -167,6 +170,19 @@ fn plan(readers: &[(Group, PackReader)], stats: &mut Stats) -> Vec<Job> {
     jobs
 }
 
+fn metadata() -> PackWriteMetadata {
+    PackWriteMetadata {
+        game: PackGame::Wh3,
+        byte_mask: 3,
+        ref_file_count: 0,
+        header_buffer: 0x7fff_ffffi32.to_le_bytes(),
+        dependencies: Vec::new(),
+        dependency_bytes: None,
+        trailing_bytes: None,
+        pack_type: None,
+    }
+}
+
 /// Removes its file when it goes.
 struct Removed<'a>(&'a Path);
 
@@ -219,7 +235,29 @@ fn build_inner(
     }
     let mut stats = Stats::default();
     let jobs = plan(&readers, &mut stats);
-    let size_of = |job: &Job| u64::from(readers[job.pack].1.index().entries[job.entry].file_size);
+    let readers: Vec<PackReader> = readers.into_iter().map(|(_, reader)| reader).collect();
+    let stats = write_jobs(&readers, &jobs, stats, output, spool, threads, canceled, progress)?;
+    if stats.pack_bytes == 0 {
+        return Err(failed("The game packs have nothing to make low-detail copies of".to_owned()));
+    }
+    Ok(stats)
+}
+
+/// Writes the small copies of `jobs` into a pack at `output`; none of them giving one leaves no pack (`pack_bytes` 0).
+#[allow(clippy::too_many_arguments)]
+fn write_jobs(
+    readers: &[PackReader],
+    jobs: &[Job],
+    mut stats: Stats,
+    output: &Path,
+    spool: &Path,
+    threads: usize,
+    canceled: &(dyn Fn() -> bool + Sync),
+    progress: &(dyn Fn(Progress) + Sync),
+) -> Result<Stats, BuildError> {
+    let failed = |error: String| BuildError::Failed(error);
+    let check = || if canceled() { Err(BuildError::Canceled) } else { Ok(()) };
+    let size_of = |job: &Job| u64::from(readers[job.pack].index().entries[job.entry].file_size);
     let total = jobs.iter().map(size_of).sum();
 
     let io = |e: std::io::Error| BuildError::Failed(format!("Could not write the low-detail files: {e}"));
@@ -236,7 +274,7 @@ fn build_inner(
     pool.install(|| {
         jobs.par_iter().try_for_each(|job| {
             check()?;
-            let reader = &readers[job.pack].1;
+            let reader = &readers[job.pack];
             let name = &reader.index().entries[job.entry].name;
             let outcome = reader
                 .with_payload(job.entry, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES, |data| transform(job.group, name, data))
@@ -266,7 +304,8 @@ fn build_inner(
     spooled.file.flush().map_err(io)?;
     drop(spooled.file);
     if spooled.entries.is_empty() {
-        return Err(failed("The game packs have nothing to make low-detail copies of".to_owned()));
+        stats.skipped.extend(skipped.into_inner().unwrap_or_else(|p| p.into_inner()));
+        return Ok(stats);
     }
     spooled.entries.sort_by(|a, b| compare_packed_file_names(&a.0, &b.0));
     let spool_path = spool.to_string_lossy().into_owned();
@@ -279,17 +318,7 @@ fn build_inner(
             entry
         })
         .collect();
-    let metadata = PackWriteMetadata {
-        game: PackGame::Wh3,
-        byte_mask: 3,
-        ref_file_count: 0,
-        header_buffer: 0x7fff_ffffi32.to_le_bytes(),
-        dependencies: Vec::new(),
-        dependency_bytes: None,
-        trailing_bytes: None,
-        pack_type: None,
-    };
-    write_raw_pack(&output.to_string_lossy(), &entries, &metadata).map_err(|e| failed(e.0))?;
+    write_raw_pack(&output.to_string_lossy(), &entries, &metadata()).map_err(|e| failed(e.0))?;
     check()?;
     stats.skipped.extend(skipped.into_inner().unwrap_or_else(|p| p.into_inner()));
     stats.written = written.into_inner().unwrap_or_else(|p| p.into_inner());

@@ -205,6 +205,8 @@ export const startGameOptions = (appState: AppState, overrides: AppControlLaunch
   isFasterCampaignLoadingEnabled: overrides.fasterCampaignLoading ?? appState.isFasterCampaignLoadingEnabled,
   isNativeLoggingEnabled: overrides.nativeLogging ?? appState.isNativeLoggingEnabled,
   isLowDetailAssetsEnabled: overrides.lowDetailAssets ?? appState.isLowDetailAssetsEnabled,
+  isLowDetailModAssetsEnabled: overrides.lowDetailModAssets ?? appState.isLowDetailModAssetsEnabled,
+  isLowDetailSkipDataModsEnabled: overrides.lowDetailSkipDataMods ?? appState.isLowDetailSkipDataModsEnabled,
   ...autoStartOptions(appState, overrides),
   isLuaSocketEnabled: overrides.luaSocket ?? false,
   isRemoveUnusedMixerFactionsEnabled: appState.isRemoveUnusedMixerFactionsEnabled,

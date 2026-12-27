@@ -82,6 +82,27 @@ fn join(directory: &str, name: &str) -> String {
         .into_owned()
 }
 
+/// The file the game loads a mod of the list from: a staged Workshop mod from the staging folder, a data pack (also
+/// one a Workshop mod of the same name hides behind, and a modding-folder pack) from the data folder.
+pub(super) fn loaded_pack_path(m: &LaunchMod, staging: &super::staging::StagedView, data_folder: &str) -> String {
+    let lower = m.name.to_lowercase();
+    if let (true, Some(destination)) =
+        (staging.staged_mod_names.contains(&lower), staging.destination_path.as_deref())
+    {
+        return join(destination, &m.name);
+    }
+    let in_staged_directory = staging
+        .staged_directories
+        .contains(&crate::file_identity::node_resolve(&m.mod_directory).to_lowercase());
+    let shadows_data_pack =
+        (m.is_workshop || in_staged_directory) && staging.real_data_pack_names.contains(&lower);
+    if shadows_data_pack || m.is_in_modding {
+        join(data_folder, &m.name)
+    } else {
+        m.path.clone()
+    }
+}
+
 /// Where the helper looks for itself: the packaged copy, else the repository's (`nativePatchHelperResourceCandidates`).
 fn helper_candidates(launch: &Launch<'_>) -> (String, Option<String>) {
     if let Some(path) = &launch.env.native_patch_helper {
@@ -116,27 +137,7 @@ pub(super) async fn launch_wh3(launch: &mut Launch<'_>, input: &NativeInput<'_>)
     let mod_pack_paths: Vec<String> = input
         .mods
         .iter()
-        .map(|m| {
-            // A staged Workshop mod loads from the staging folder, a data pack from the data folder.
-            let staging = input.staging;
-            let lower = m.name.to_lowercase();
-            if let (true, Some(destination)) = (
-                staging.staged_mod_names.contains(&lower),
-                staging.destination_path.as_deref(),
-            ) {
-                return join(destination, &m.name);
-            }
-            let in_staged_directory = staging.staged_directories.contains(
-                &crate::file_identity::node_resolve(&m.mod_directory).to_lowercase(),
-            );
-            let shadows_data_pack = (m.is_workshop || in_staged_directory)
-                && staging.real_data_pack_names.contains(&lower);
-            if shadows_data_pack || m.is_in_modding {
-                join(&captured.data_folder, &m.name)
-            } else {
-                m.path.clone()
-            }
-        })
+        .map(|m| loaded_pack_path(m, input.staging, &captured.data_folder))
         .collect();
     let enabled_pack_paths: Vec<String> = mod_pack_paths
         .iter()
