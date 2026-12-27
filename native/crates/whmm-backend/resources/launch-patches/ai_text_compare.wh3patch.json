@@ -1,0 +1,244 @@
+{
+  "format": "wh3-native-patch",
+  "format_version": 2,
+  "on_failure": "warn",
+  "package": {
+    "id": "whmm.ai.text-compare",
+    "version": "1.0.0",
+    "name": "Faster AI name comparison",
+    "description": "Compares two names in registers instead of through temporaries that stall the CPU."
+  },
+  "requires_loader": {
+    "min_version": "2.1.0",
+    "capabilities": [
+      "blocks.v1",
+      "fixups.v1",
+      "win64-unwind.v1",
+      "startup-activation.v1",
+      "signatures.v2"
+    ]
+  },
+  "target": {
+    "id": "game",
+    "filename": "Warhammer3.exe",
+    "machine": "amd64"
+  },
+  "lifecycle": {
+    "apply": "startup",
+    "before": "game_initialization",
+    "change": "restart",
+    "lifetime": "process"
+  },
+  "allocation_policy": {
+    "type": "module_window",
+    "module": "game",
+    "min_rva": "after_image",
+    "max_rva_exclusive": "0x80000000"
+  },
+  "requires": [],
+  "conflicts": [],
+  "claims": [],
+  "blocks": [
+    {
+      "id": "code",
+      "size": 147,
+      "alignment": 64,
+      "protection": "rx",
+      "source": {
+        "base64": "TYtFCEyJwEjB6DyD+Ah0BkGLRQDrDknB6DhBg+APRInATYnoTYtPGEyJykjB6jyD+gh0BkGLVxDrD0nB6ThBg+EPRInKTY1PEDnQdUGD+AhyJ0mLTAD4STtMAfh1MEiD6AhIg/gIc+qFwHQISYsISTsJdRrpAAAAAIXAdPdBD7ZMAP9BOkwB/3UE/8jr6+kAAAAA",
+        "sha256": "c0b4d574b0d6478ed4963d6edb5391b93be03aea335a78d56ee1645089471fb2"
+      }
+    },
+    {
+      "id": "unwind",
+      "size": 44,
+      "alignment": 4,
+      "protection": "r",
+      "source": {
+        "base64": "ASULACU0HQAlARQAGvAY4BbQFMAScBFgEFAAACEAAAAAAAAAAAAAAAAAAAA=",
+        "sha256": "12a0fc285d657b522cfdec639afc95d5e23ef0463153899f1281055cb9755468"
+      }
+    }
+  ],
+  "signatures": [
+    {
+      "id": "lookup_by_name",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 8B C4 48 89 58 10 4C 89 48 20 48 89 48 08 55 56 57 41 54 41 55 41 56 41 57 48 8D 68 A1 48 81 EC A0 00 00 00 48 8B F9 33 DB 0F 57 C0 48 89 5D 07 48 8B CA 8B F3 F3 0F 7F 45 0F 4D 8B F8 E8 ?? ?? ?? ?? 4C 8B 70 10 8B 40 0C 4D 8D 24 C6 4D 3B F4 0F 84 ?? ?? ?? ?? 48 8B 7D 7F 4D 8D AF E0 03 00 00 4D 8B 3E 48 8D 55 E7 49 8B CD E8 ?? ?? ?? ?? 49 8D 4F 10 48 8D 55 F7 0F 10 00 F3 0F 7F 45 C7 E8 ?? ?? ?? ?? 48 8D 55 C7 48 8D 4D D7 0F 10 00 F3 0F 7F 45 D7 E8 ?? ?? ?? ?? 84 C0 75 ?? 49 8B 77 08 48 85 F6 74 ?? 8B 46 44 EB ?? 8B C3 45 33 C9 89 44 24 20 4C 8B C6 B2 31 48 8B CF E8 ?? ?? ?? ?? 85 C0 7E ?? 49 8B 47 20 48 85 C0 75 ?? 48 89 75 17 EB ?? 48 8D 55 B7 48 89 45 B7 48 8D 4D 07 48 89 75 BF E8 ?? ?? ?? ?? 49 83 C6 08 4D 3B F4 0F 85 ?? ?? ?? ?? 8B 75 0B 8B 5D 07 48 8B 7D 67 48 8B 45 0F 48 89 47 08 48 8B 45 17 48 89 47 10 48 8B C7 89 1F 48 8B 9C 24 E8 00 00 00 89 77 04 48 81 C4 A0 00 00 00 41 5F 41 5E 41 5D 41 5C 5F 5E 5D C3"
+    },
+    {
+      "id": "string_differs_body",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 57 48 83 EC 20 48 8B 79 08 0F 28 0A 4C 8B C7 48 8B 09 66 0F 6F C1 66 0F 73 D8 08 66 48 0F 7E CA 66 48 0F 7E C3 48 3B DF 4C 0F 42 C3 E8 ?? ?? ?? ?? 85 C0 75 ?? 48 3B FB 72 ?? 48 3B FB B9 01 00 00 00 0F 47 C1 85 C0 0F 95 C0 48 8B 5C 24 30 48 83 C4 20 5F C3 48 8B 5C 24 30 B8 FF FF FF FF 85 C0 0F 95 C0 48 83 C4 20 5F C3"
+    }
+  ],
+  "symbols": {
+    "string_view": {
+      "relative": {
+        "from": {
+          "signature": "lookup_by_name",
+          "offset": 0
+        },
+        "kind": "rel32",
+        "operand_offset": 109,
+        "instruction_end_offset": 113
+      }
+    },
+    "string_differs": {
+      "relative": {
+        "from": {
+          "signature": "lookup_by_name",
+          "offset": 0
+        },
+        "kind": "rel32",
+        "operand_offset": 151,
+        "instruction_end_offset": 155
+      }
+    }
+  },
+  "guards": [
+    {
+      "id": "string_view",
+      "at": {
+        "symbol": "string_view"
+      },
+      "expected": "4c8b410849b900000000000000f0498bc04923c149b90000000000000080493bc174108b01498bc848894208488bc248890ac349c1e8384183e00f48890a418bc048894208488bc2c3"
+    },
+    {
+      "id": "string_differs",
+      "at": {
+        "symbol": "string_differs"
+      },
+      "expected": "48895c2408574883ec20488b79080f280a4c8bc7488b09660f6fc1660f73d80866480f7eca66480f7ec3483bdf4c0f42c3"
+    }
+  ],
+  "writes": [
+    {
+      "id": "compare_names",
+      "at": {
+        "signature": "lookup_by_name",
+        "offset": 101
+      },
+      "expected": "488d55e7498bcd",
+      "bytes": "e9000000009090"
+    }
+  ],
+  "fixups": [
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 117
+      },
+      "target": {
+        "signature": "lookup_by_name",
+        "offset": 159
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 121
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 143
+      },
+      "target": {
+        "signature": "lookup_by_name",
+        "offset": 235
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 147
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 32
+      },
+      "target": {
+        "signature": "lookup_by_name",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 36
+      },
+      "target": {
+        "signature": "lookup_by_name",
+        "offset": 309
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 40
+      },
+      "target": {
+        "block": "unwind",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "compare_names",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "compare_names",
+        "offset": 5
+      }
+    }
+  ],
+  "runtime_functions": [
+    {
+      "begin": {
+        "block": "code",
+        "offset": 0
+      },
+      "end": {
+        "block": "code",
+        "offset": 147
+      },
+      "unwind": {
+        "block": "unwind",
+        "offset": 28
+      }
+    }
+  ],
+  "parameters": [],
+  "assets": []
+}

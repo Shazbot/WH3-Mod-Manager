@@ -2,7 +2,7 @@
 
 `export.py` and `export_target_unit_sets.py` generate pack-ready files under the ignored `native-patches/` directory
 from the preserved original EXE (9.0.5) and upstream feature code. `export_load_patches.py` and `export_logging.py`
-generate the tracked manifests of the two built-in start options into
+generate tracked manifests of the built-in start options into
 `native/crates/whmm-backend/resources/launch-patches/` from the current game EXE (9.0.6). None of them installs patches
 or modifies game files.
 
@@ -15,7 +15,7 @@ python3 -B tools/nativePatchPackages/export_logging.py [exe]
 
 The first command exports the independent projectile-casting and officer-death packages.
 
-`export_load_patches.py` exports the five campaign loading packages. Its machine code is assembled from the text in the
+`export_load_patches.py` exports five of the campaign loading packages. Its machine code is assembled from the text in the
 script; the byte patterns are literal, so a game whose code changed stops the export instead of producing a manifest.
 
 `export_logging.py` compiles `native_logging/logger.c` with GCC and exports `wh3.native-logging`; the manifest requires
@@ -35,6 +35,27 @@ flag/unit-set flow into `native-patches/target-unit-sets/`. Pack its
 [flow example](../../docs/examples/target-unit-sets/) for input and executable
 requirements. This template uses expected hook-byte checks without a runtime
 whole-executable hash requirement.
+
+## Optimize game
+
+`export_game_optimizations.py [exe]` exports the eleven "Optimize game" packages (`ai_*`, `load_read_ahead`,
+`load_file_mapping`, `load_unpacking`, `load_memory_steps`, `save_affinity`) into the same `launch-patches/` directory;
+the app adds them to the option pack for "Optimize game" (see `docs/NATIVE_PATCHES.md`). It accepts only the audited 9.0.6 EXE (checked here, not in the manifests), finds code by
+signatures made from it, derives every other address from matched instructions, and fails unless all manifests of the
+directory resolve together. `zstd/` holds the decoder of the unpacking package (see its README).
+
+`fixtures/` checks them offline; nothing of the game is started and the game folder is only read:
+
+```sh
+python3 -B tools/nativePatchPackages/fixtures/run.py <Warhammer3.exe> <work directory>
+python3 -B tools/nativePatchPackages/fixtures/unwind_check.py <copy of Warhammer3.exe> <work directory> \
+    native/crates/whmm-backend/resources/launch-patches/*.wh3patch.json
+```
+
+`run.py` (WSL: gcc, libzstd, about 2 GB of free memory) builds one image with all packages and calls the stock and the
+patched code of each fix natively, runs deliberately broken builds of the small-block cache that must fail, and prints
+the timings. Run it on a new, empty work directory. `unwind_check.py` needs Windows Python: it has Windows' own unwinder
+unwind from every instruction of the new code of the optimization and light probe packages.
 
 Defaults point to this workspace's supplied WH3 project/game files. See `--help`
 for alternate source, original, dependency and output paths.

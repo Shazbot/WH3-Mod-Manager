@@ -34,6 +34,12 @@ impl HelperStatus {
         }
     }
 
+    /// `failedPackageMessages`: each failed package's own message, as (id, message).
+    pub fn failed_package_messages(&self) -> Vec<(String, String)> {
+        let Some(Json::Obj(messages)) = self.raw.get("failedPackageMessages") else { return Vec::new() };
+        messages.iter().filter_map(|(id, message)| Some((id.to_string(), message.as_str()?.to_string()))).collect()
+    }
+
     /// `failedPackageIds` when it is an array; an entry that is not a string can match no package id.
     pub fn failed_package_ids(&self) -> Option<Vec<String>> {
         let items = self.raw.get("failedPackageIds")?.as_arr()?;

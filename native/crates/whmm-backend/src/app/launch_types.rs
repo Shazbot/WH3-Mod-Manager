@@ -123,7 +123,9 @@ pub(super) struct LaunchOptions {
     pub script_logging: bool,
     pub auto_start_custom_battle: bool,
     pub auto_start_new_campaign: bool,
-    pub faster_campaign_loading: bool,
+    pub game_optimizations: bool,
+    /// `disabledGameOptimizations`: the ids of the optimizations left out.
+    pub disabled_game_optimizations: Vec<String>,
     pub native_logging: bool,
     pub low_detail_assets: bool,
     /// Sub-options of `low_detail_assets`, both on unless `false`: shrink the mods' assets too; leave what data mods
@@ -163,7 +165,14 @@ impl LaunchOptions {
             script_logging: on("isScriptLoggingEnabled"),
             auto_start_custom_battle: on("isAutoStartCustomBattleEnabled"),
             auto_start_new_campaign: on("isAutoStartNewCampaignEnabled"),
-            faster_campaign_loading: on("isFasterCampaignLoadingEnabled"),
+            game_optimizations: on("isGameOptimizationsEnabled"),
+            disabled_game_optimizations: value
+                .get("disabledGameOptimizations")
+                .and_then(Json::as_arr)
+                .into_iter()
+                .flatten()
+                .filter_map(|id| id.as_str().map(str::to_owned))
+                .collect(),
             native_logging: on("isNativeLoggingEnabled"),
             low_detail_assets: on("isLowDetailAssetsEnabled"),
             low_detail_mod_assets: not_false("isLowDetailModAssetsEnabled"),
@@ -182,7 +191,7 @@ impl LaunchOptions {
             "isScriptLoggingEnabled" => &mut self.script_logging,
             "isAutoStartCustomBattleEnabled" => &mut self.auto_start_custom_battle,
             "isAutoStartNewCampaignEnabled" => &mut self.auto_start_new_campaign,
-            "isFasterCampaignLoadingEnabled" => &mut self.faster_campaign_loading,
+            "isGameOptimizationsEnabled" => &mut self.game_optimizations,
             "isNativeLoggingEnabled" => &mut self.native_logging,
             "isLowDetailAssetsEnabled" => &mut self.low_detail_assets,
             "isRemoveUnusedMixerFactionsEnabled" => &mut self.remove_unused_mixer_factions,

@@ -4,9 +4,9 @@
   "on_failure": "warn",
   "package": {
     "id": "whmm.load.light-probes",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "name": "Skip the duplicate light probe bake",
-    "description": "A light probe bake started inside the same bake returns the previous result."
+    "description": "A light probe bake started inside the same bake is skipped."
   },
   "requires_loader": {
     "min_version": "2.1.0",
@@ -41,59 +41,40 @@
   "blocks": [
     {
       "id": "code",
-      "size": 279,
+      "size": 56,
       "alignment": 64,
       "protection": "rx",
       "source": {
-        "base64": "SIt0JDhIg8QgX0H3wfr///91ckGD+QV0bDHAZUSLUEjwRA+xFQAAAAB0IkQ50HVVZUihIAAAAAAAAABIOQUAAAAAdUFIOyUAAAAAcjhlSKEgAAAAAAAAAEiJBQAAAABIiQ0AAAAASIklAAAAAEiD7CjoAAAAAMcFAAAAAAAAAABIg8Qow+kAAAAAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMSIt0JEBIg8QgX0H3wfr///91P0GD+QV0OTHAZYtASDkFAAAAAHUrZUihIAAAAAAAAABIOQUAAAAAdRdIOQ0AAAAAdQ5IOyUAAAAAcwVIi0EYw+kAAAAA",
-        "sha256": "3f6a1ba40cab258d47563d4201d7f5f88732b1f08eec67c4c625010c3cdba584"
+        "base64": "SIt0JEBIg8QgX0mLgNADAABIhcB0HUiLgFgFAABIhcB0EYC4uQEAAAB0CMaAuQEAAADD6QAAAAA=",
+        "sha256": "77b34024493f928c5b0b3380b96f073d8d26b01fc1a4be3d5b221218ea7db599"
       }
     },
     {
       "id": "unwind",
-      "size": 48,
+      "size": 20,
       "alignment": 4,
       "protection": "r",
       "source": {
-        "base64": "AQAEAABkBwAAMgBwAQABAABwAAABBAEABEIAAAEABAAAZAgAADIAcAEAAQAAcAAA",
-        "sha256": "a62392202c333047b2fd7ad8ce402372b0f60297550d8006a00deb0c88045e25"
-      }
-    },
-    {
-      "id": "state",
-      "size": 32,
-      "alignment": 16,
-      "protection": "rw",
-      "source": {
-        "zero": true
+        "base64": "AQAEAABkCAAAMgBwAQABAABwAAA=",
+        "sha256": "621743fadca40053a5720b1579c95a643735926de3f0d30c5eee381f4a789e43"
       }
     }
   ],
   "signatures": [
     {
-      "id": "outer",
-      "module": "game",
-      "scope": "executable",
-      "pattern": "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8D 79 20 48 8B F1 48 8B 07 48 8B CF FF 50 10 48 8B C8 E8 ?? ?? ?? ?? 48 8B 17 48 8B CF 48 8B D8 FF 52 10 45 33 C9 4C 8B C3 48 8B CE 48 8B 90 D0 00 00 00 48 8B 5C 24 30 48 8B 74 24 38 48 83 C4 20 5F E9 ?? ?? ?? ??"
-    },
-    {
       "id": "callback",
       "module": "game",
       "scope": "executable",
       "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8D 79 20 48 8B E9 48 8B 07 48 8B CF 8B F2 FF 50 10 48 8B C8 E8 ?? ?? ?? ?? 4C 8B 07 48 8B CF 48 8B D8 41 FF 50 10 44 8B CE 4C 8B C3 48 8B CD 48 8B 90 D0 00 00 00 48 8B 5C 24 30 48 8B 6C 24 38 48 8B 74 24 40 48 83 C4 20 5F E9 ?? ?? ?? ??"
+    },
+    {
+      "id": "bake_call",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 10 57 48 83 EC 20 48 8B F9 48 8D 4C 24 30 E8 ?? ?? ?? ?? 48 8B 87 D0 03 00 00 48 8B 98 58 05 00 00 48 83 BB 90 01 00 00 00 C6 83 B9 01 00 00 01 74 ?? 48 8B CB E8 ?? ?? ?? ?? EB ?? 83 BB A4 01 00 00 00 74 ?? 48 8B CB E8 ?? ?? ?? ?? C6 83 B9 01 00 00 00 48 8B 8F D0 03 00 00 E8 ?? ?? ?? ?? 48 8D 4C 24 30 48 8B 5C 24 38 48 83 C4 20 5F E9 ?? ?? ?? ??"
     }
   ],
   "symbols": {
-    "loop_outer": {
-      "relative": {
-        "from": {
-          "signature": "outer"
-        },
-        "kind": "rel32",
-        "operand_offset": 83,
-        "instruction_end_offset": 87
-      }
-    },
     "loop_callback": {
       "relative": {
         "from": {
@@ -107,13 +88,6 @@
   },
   "guards": [
     {
-      "id": "loop_outer",
-      "at": {
-        "symbol": "loop_outer"
-      },
-      "expected": "48895c240848896c2410488974241857415641574881ec00040000418be9498bd84c8bf2488bf941f7c1faffffff0f85e30000004183f9050f84d9000000498b00488bd1488bcbff9058010000488b03488bcbff9018010000488b77108b470c48c1e0054803c6483bf00f849b0000004883c61c4533ff8b064c8d84243804000089842438040000488d542420488b03458bcf488bcbff90e0000000440fb646fc488d542420488b074183e0024183c808488bcf41d1e8ff50088b06488d94243804000089842438040000458bc7488b03488bcbff90e8000000488b03488bcbff90f000000041ffc74183ff0672888b4f0c4883c62048c1e10548034f10488d46e4483bc10f8569ffffff488b03488bcbff9020010000488b038bd5488bcbff9008010000498b06498bceff90000900004c8d9c24000400008bc0498b5b20498b6b28498b733048894718498be3415f415e5fc3"
-    },
-    {
       "id": "loop_callback",
       "at": {
         "symbol": "loop_callback"
@@ -122,15 +96,6 @@
     }
   ],
   "writes": [
-    {
-      "id": "outer",
-      "at": {
-        "signature": "outer",
-        "offset": 72
-      },
-      "expected": "488b7424384883c4205f",
-      "bytes": "e9000000009090909090"
-    },
     {
       "id": "callback",
       "at": {
@@ -146,229 +111,7 @@
       "kind": "rel32",
       "at": {
         "block": "code",
-        "offset": 37
-      },
-      "target": {
-        "block": "state",
-        "offset": 0
-      },
-      "addend": 0,
-      "relative_to": {
-        "block": "code",
-        "offset": 41
-      }
-    },
-    {
-      "kind": "rel32",
-      "at": {
-        "block": "code",
-        "offset": 62
-      },
-      "target": {
-        "block": "state",
-        "offset": 8
-      },
-      "addend": 0,
-      "relative_to": {
-        "block": "code",
-        "offset": 66
-      }
-    },
-    {
-      "kind": "rel32",
-      "at": {
-        "block": "code",
-        "offset": 71
-      },
-      "target": {
-        "block": "state",
-        "offset": 24
-      },
-      "addend": 0,
-      "relative_to": {
-        "block": "code",
-        "offset": 75
-      }
-    },
-    {
-      "kind": "rel32",
-      "at": {
-        "block": "code",
-        "offset": 91
-      },
-      "target": {
-        "block": "state",
-        "offset": 8
-      },
-      "addend": 0,
-      "relative_to": {
-        "block": "code",
-        "offset": 95
-      }
-    },
-    {
-      "kind": "rel32",
-      "at": {
-        "block": "code",
-        "offset": 98
-      },
-      "target": {
-        "block": "state",
-        "offset": 16
-      },
-      "addend": 0,
-      "relative_to": {
-        "block": "code",
-        "offset": 102
-      }
-    },
-    {
-      "kind": "rel32",
-      "at": {
-        "block": "code",
-        "offset": 105
-      },
-      "target": {
-        "block": "state",
-        "offset": 24
-      },
-      "addend": 0,
-      "relative_to": {
-        "block": "code",
-        "offset": 109
-      }
-    },
-    {
-      "kind": "rel32",
-      "at": {
-        "block": "code",
-        "offset": 114
-      },
-      "target": {
-        "symbol": "loop_outer"
-      },
-      "addend": 0,
-      "relative_to": {
-        "block": "code",
-        "offset": 118
-      }
-    },
-    {
-      "kind": "rel32",
-      "at": {
-        "block": "code",
-        "offset": 120
-      },
-      "target": {
-        "block": "state",
-        "offset": 0
-      },
-      "addend": 0,
-      "relative_to": {
-        "block": "code",
-        "offset": 128
-      }
-    },
-    {
-      "kind": "rel32",
-      "at": {
-        "block": "code",
-        "offset": 134
-      },
-      "target": {
-        "symbol": "loop_outer"
-      },
-      "addend": 0,
-      "relative_to": {
-        "block": "code",
-        "offset": 138
-      }
-    },
-    {
-      "kind": "rel32",
-      "at": {
-        "write": "outer",
-        "offset": 1
-      },
-      "target": {
-        "block": "code",
-        "offset": 0
-      },
-      "addend": 0,
-      "relative_to": {
-        "write": "outer",
-        "offset": 5
-      }
-    },
-    {
-      "kind": "rel32",
-      "at": {
-        "block": "code",
-        "offset": 225
-      },
-      "target": {
-        "block": "state",
-        "offset": 0
-      },
-      "addend": 0,
-      "relative_to": {
-        "block": "code",
-        "offset": 229
-      }
-    },
-    {
-      "kind": "rel32",
-      "at": {
-        "block": "code",
-        "offset": 245
-      },
-      "target": {
-        "block": "state",
-        "offset": 8
-      },
-      "addend": 0,
-      "relative_to": {
-        "block": "code",
-        "offset": 249
-      }
-    },
-    {
-      "kind": "rel32",
-      "at": {
-        "block": "code",
-        "offset": 254
-      },
-      "target": {
-        "block": "state",
-        "offset": 16
-      },
-      "addend": 0,
-      "relative_to": {
-        "block": "code",
-        "offset": 258
-      }
-    },
-    {
-      "kind": "rel32",
-      "at": {
-        "block": "code",
-        "offset": 263
-      },
-      "target": {
-        "block": "state",
-        "offset": 24
-      },
-      "addend": 0,
-      "relative_to": {
-        "block": "code",
-        "offset": 267
-      }
-    },
-    {
-      "kind": "rel32",
-      "at": {
-        "block": "code",
-        "offset": 275
+        "offset": 52
       },
       "target": {
         "symbol": "loop_callback"
@@ -376,7 +119,7 @@
       "addend": 0,
       "relative_to": {
         "block": "code",
-        "offset": 279
+        "offset": 56
       }
     },
     {
@@ -387,7 +130,7 @@
       },
       "target": {
         "block": "code",
-        "offset": 192
+        "offset": 0
       },
       "addend": 0,
       "relative_to": {
@@ -424,53 +167,11 @@
         "block": "unwind",
         "offset": 12
       }
-    },
-    {
-      "begin": {
-        "block": "code",
-        "offset": 109
-      },
-      "end": {
-        "block": "code",
-        "offset": 133
-      },
-      "unwind": {
-        "block": "unwind",
-        "offset": 20
-      }
-    },
-    {
-      "begin": {
-        "block": "code",
-        "offset": 192
-      },
-      "end": {
-        "block": "code",
-        "offset": 201
-      },
-      "unwind": {
-        "block": "unwind",
-        "offset": 28
-      }
-    },
-    {
-      "begin": {
-        "block": "code",
-        "offset": 201
-      },
-      "end": {
-        "block": "code",
-        "offset": 202
-      },
-      "unwind": {
-        "block": "unwind",
-        "offset": 40
-      }
     }
   ],
   "parameters": [],
   "assets": [],
   "validation": {
-    "limitations": "A nested bake reached through the third caller of the loop or on another fiber is not detected."
+    "limitations": "Not identical to stock: in one in-game comparison 2 of 558 light probe faces differed in the shape of the trees; ground, sky and water matched. Battles, new campaigns and multiplayer are untested."
   }
 }

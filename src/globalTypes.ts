@@ -282,7 +282,9 @@ declare global {
     isMakeUnitsGeneralsEnabled: boolean;
     isScriptLoggingEnabled: boolean;
     isSkipIntroMoviesEnabled: boolean;
-    isFasterCampaignLoadingEnabled: boolean;
+    isGameOptimizationsEnabled: boolean;
+    /** Ids of the optimizations (`src/gameOptimizations.ts`) "Optimize game" leaves out. */
+    disabledGameOptimizations: string[];
     isNativeLoggingEnabled: boolean;
     isLowDetailAssetsEnabled: boolean;
     isLowDetailModAssetsEnabled: boolean;
@@ -471,7 +473,8 @@ declare global {
     | "isMakeUnitsGeneralsEnabled"
     | "isScriptLoggingEnabled"
     | "isSkipIntroMoviesEnabled"
-    | "isFasterCampaignLoadingEnabled"
+    | "isGameOptimizationsEnabled"
+    | "disabledGameOptimizations"
     | "isNativeLoggingEnabled"
     | "isLowDetailAssetsEnabled"
     | "isLowDetailModAssetsEnabled"
@@ -570,7 +573,8 @@ declare global {
     AppState,
     | "isMakeUnitsGeneralsEnabled"
     | "isSkipIntroMoviesEnabled"
-    | "isFasterCampaignLoadingEnabled"
+    | "isGameOptimizationsEnabled"
+    | "disabledGameOptimizations"
     | "isNativeLoggingEnabled"
     | "isLowDetailAssetsEnabled"
     | "isLowDetailModAssetsEnabled"

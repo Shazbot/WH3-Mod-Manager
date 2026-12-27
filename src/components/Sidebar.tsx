@@ -25,6 +25,7 @@ import selectStyle, { wrappedValueSelectStyle } from "../styles/selectStyle";
 import SaveGames from "./SaveGames";
 import SidebarTooltip from "./SidebarTooltip";
 import { launchOptionsFor } from "./launchOptions";
+import GameOptimizationsModal from "./GameOptimizationsModal";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import CompatScreen from "./CompatScreen";
@@ -93,7 +94,8 @@ const Sidebar = memo(() => {
   const isMakeUnitsGeneralsEnabled = useAppSelector((state) => state.app.isMakeUnitsGeneralsEnabled);
   const isScriptLoggingEnabled = useAppSelector((state) => state.app.isScriptLoggingEnabled);
   const isSkipIntroMoviesEnabled = useAppSelector((state) => state.app.isSkipIntroMoviesEnabled);
-  const isFasterCampaignLoadingEnabled = useAppSelector((state) => state.app.isFasterCampaignLoadingEnabled);
+  const isGameOptimizationsEnabled = useAppSelector((state) => state.app.isGameOptimizationsEnabled);
+  const disabledGameOptimizations = useAppSelector((state) => state.app.disabledGameOptimizations);
   const isNativeLoggingEnabled = useAppSelector((state) => state.app.isNativeLoggingEnabled);
   const isLowDetailAssetsEnabled = useAppSelector((state) => state.app.isLowDetailAssetsEnabled);
   const isLowDetailModAssetsEnabled = useAppSelector((state) => state.app.isLowDetailModAssetsEnabled);
@@ -143,6 +145,7 @@ const Sidebar = memo(() => {
   const [isTreeMenuOpen, setIsTreeMenuOpen] = useState(false);
   const [gameStartMenuPosition, setGameStartMenuPosition] = useState<{ left: number; top: number } | null>(null);
   const [isWorkshopRepairModalOpen, setIsWorkshopRepairModalOpen] = useState(false);
+  const [isGameOptimizationsModalOpen, setIsGameOptimizationsModalOpen] = useState(false);
   const [workshopRepairCandidateIds, setWorkshopRepairCandidateIds] = useState<string[]>([]);
   const [selectedWorkshopRepairIds, setSelectedWorkshopRepairIds] = useState<string[]>([]);
 
@@ -158,7 +161,7 @@ const Sidebar = memo(() => {
   const areModsInOrder = useAppSelector((state) => state.app.currentPreset.version) != undefined;
 
   const describedLaunchOptionValues = {
-    isFasterCampaignLoadingEnabled,
+    isGameOptimizationsEnabled,
     isNativeLoggingEnabled,
     isLowDetailAssetsEnabled,
     isLowDetailModAssetsEnabled,
@@ -317,7 +320,8 @@ const Sidebar = memo(() => {
             window.api?.startGame(mods, areModsInOrder, {
               isMakeUnitsGeneralsEnabled,
               isSkipIntroMoviesEnabled,
-              isFasterCampaignLoadingEnabled,
+              isGameOptimizationsEnabled,
+              disabledGameOptimizations,
               isNativeLoggingEnabled,
               isLowDetailAssetsEnabled,
               isLowDetailModAssetsEnabled,
@@ -344,7 +348,8 @@ const Sidebar = memo(() => {
       window.api?.startGame(mods, areModsInOrder, {
         isMakeUnitsGeneralsEnabled,
         isSkipIntroMoviesEnabled,
-        isFasterCampaignLoadingEnabled,
+        isGameOptimizationsEnabled,
+        disabledGameOptimizations,
         isNativeLoggingEnabled,
         isLowDetailAssetsEnabled,
         isLowDetailModAssetsEnabled,
@@ -380,7 +385,8 @@ const Sidebar = memo(() => {
       isMakeUnitsGeneralsEnabled,
       isScriptLoggingEnabled,
       isSkipIntroMoviesEnabled,
-      isFasterCampaignLoadingEnabled,
+      isGameOptimizationsEnabled,
+      disabledGameOptimizations,
       isNativeLoggingEnabled,
       isLowDetailAssetsEnabled,
       isLowDetailModAssetsEnabled,
@@ -424,7 +430,8 @@ const Sidebar = memo(() => {
               {
                 isMakeUnitsGeneralsEnabled,
                 isSkipIntroMoviesEnabled,
-                isFasterCampaignLoadingEnabled,
+                isGameOptimizationsEnabled,
+                disabledGameOptimizations,
                 isNativeLoggingEnabled,
                 isLowDetailAssetsEnabled,
                 isLowDetailModAssetsEnabled,
@@ -456,7 +463,8 @@ const Sidebar = memo(() => {
         {
           isMakeUnitsGeneralsEnabled,
           isSkipIntroMoviesEnabled,
-          isFasterCampaignLoadingEnabled,
+          isGameOptimizationsEnabled,
+          disabledGameOptimizations,
           isNativeLoggingEnabled,
           isLowDetailAssetsEnabled,
           isLowDetailModAssetsEnabled,
@@ -493,7 +501,8 @@ const Sidebar = memo(() => {
       isMakeUnitsGeneralsEnabled,
       isScriptLoggingEnabled,
       isSkipIntroMoviesEnabled,
-      isFasterCampaignLoadingEnabled,
+      isGameOptimizationsEnabled,
+      disabledGameOptimizations,
       isNativeLoggingEnabled,
       isLowDetailAssetsEnabled,
       isLowDetailModAssetsEnabled,
@@ -773,6 +782,14 @@ const Sidebar = memo(() => {
 
   return (
     <div>
+      <GameOptimizationsModal
+        isOpen={isGameOptimizationsModalOpen}
+        onClose={() => {
+          setIsGameOptimizationsModalOpen(false);
+          // The menu item that opened it is gone with the menu.
+          document.getElementById("playGame")?.focus();
+        }}
+      />
       <Modal
         dismissible
         show={isWorkshopRepairModalOpen}
@@ -1217,19 +1234,34 @@ const Sidebar = memo(() => {
                     !!isScriptLoggingEnabled,
                     () => dispatch(toggleIsScriptLoggingEnabled()),
                   )}
-                {launchOptionsFor(gameStartOptions).map((entry) =>
-                  renderGameStartMenuOption(
-                    entry.option,
-                    localized[entry.label],
-                    !!describedLaunchOptionValues[entry.stateKey],
-                    () => dispatch(entry.toggle()),
-                    "requires" in entry && !describedLaunchOptionValues[entry.requires]
-                      ? localized.lowDetailSubOptionRequires
-                      : undefined,
-                    localized[entry.description],
-                    "level" in entry ? entry.level : 0,
-                  ),
-                )}
+                {launchOptionsFor(gameStartOptions).map((entry) => (
+                  <React.Fragment key={entry.option}>
+                    {renderGameStartMenuOption(
+                      entry.option,
+                      localized[entry.label],
+                      !!describedLaunchOptionValues[entry.stateKey],
+                      () => dispatch(entry.toggle()),
+                      "requires" in entry && !describedLaunchOptionValues[entry.requires]
+                        ? localized.lowDetailSubOptionRequires
+                        : undefined,
+                      localized[entry.description],
+                      "level" in entry ? entry.level : 0,
+                    )}
+                    {entry.option === "GameOptimizations" && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="mb-1 ml-8 rounded-lg bg-gray-600 px-2 py-1 text-xs font-medium text-white hover:bg-gray-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                        onClick={() => {
+                          setGameStartMenuPosition(null);
+                          setIsGameOptimizationsModalOpen(true);
+                        }}
+                      >
+                        {localized.chooseGameOptimizations}
+                      </button>
+                    )}
+                  </React.Fragment>
+                ))}
                 {gameStartOptions.includes("AutoStartCustomBattle") &&
                   renderGameStartMenuOption(
                     "auto-start-custom-battle",

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export the five built-in "faster campaign loading" packages; never writes an executable or a pack.
+"""Export five of the "Optimize game" campaign loading packages; never writes an executable or a pack.
 
 Each package finds its code by byte patterns (rel32 and RIP-relative displacements wildcarded), derives every other
 address from matched instructions, and guards the callees whose struct offsets its payload relies on. A pattern that
@@ -78,14 +78,17 @@ WALK = (
     "08 44 3B 41 24 48 1B C0 33 D2 83 E0 04 4C 03 C8 41 8B 04 19 4C 8B 04 C1 4D 85 C0 74 31 45 3B 58 20 48 1B C9 "
     "83 E1 08 45 3B 50 24 48 1B C0 83 E0 04 48 03 C8 8B 04 19 49 8B 0C C0 48 85 C9 74 0E 45 8B C2 41 8B D3 E8 25 "
     "FF FF FF 48 8B D0 48 8B C2 48 83 C4 20 5B C3")
-OUTER = (
-    "48 89 5C 24 08 48 89 74 24 10 57 48 83 EC 20 48 8D 79 20 48 8B F1 48 8B 07 48 8B CF FF 50 10 48 8B C8 E8 ?? "
-    "?? ?? ?? 48 8B 17 48 8B CF 48 8B D8 FF 52 10 45 33 C9 4C 8B C3 48 8B CE 48 8B 90 D0 00 00 00 48 8B 5C 24 30 "
-    "48 8B 74 24 38 48 83 C4 20 5F E9 ?? ?? ?? ??")
 CALLBACK = (
     "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 20 48 8D 79 20 48 8B E9 48 8B 07 48 8B CF 8B F2 FF "
     "50 10 48 8B C8 E8 ?? ?? ?? ?? 4C 8B 07 48 8B CF 48 8B D8 41 FF 50 10 44 8B CE 4C 8B C3 48 8B CD 48 8B 90 D0 "
     "00 00 00 48 8B 5C 24 30 48 8B 6C 24 38 48 8B 74 24 40 48 83 C4 20 5F E9 ?? ?? ?? ??")
+
+# Runs one bake with the manager's baking flag (+0x1b9, reached through view+0x3d0 and +0x558) set, then clears it.
+BAKE_CALL = (
+    "48 89 5C 24 10 57 48 83 EC 20 48 8B F9 48 8D 4C 24 30 E8 ?? ?? ?? ?? 48 8B 87 D0 03 00 00 48 8B 98 58 05 00 "
+    "00 48 83 BB 90 01 00 00 00 C6 83 B9 01 00 00 01 74 ?? 48 8B CB E8 ?? ?? ?? ?? EB ?? 83 BB A4 01 00 00 00 74 "
+    "?? 48 8B CB E8 ?? ?? ?? ?? C6 83 B9 01 00 00 00 48 8B 8F D0 03 00 00 E8 ?? ?? ?? ?? 48 8D 4C 24 30 48 8B 5C "
+    "24 38 48 83 C4 20 5F E9 ?? ?? ?? ??")
 
 # Guard bytes of derived callees: the instructions that carry the struct offsets the payloads rely on.
 GUARD_REGISTER = (  # subject.add(observer) up to the first external call: arrays at +0x10/+0xc/+0x20/+0x1c/+0x18
@@ -312,71 +315,29 @@ finish:
  cmp ebx, 0x800
  jmp {next}
 """
-# Light probes. Both call sites end "mov rsi, [rsp+N]; add rsp, 0x20; pop rdi; jmp loop"; the first three are replaced
-# by a jump here and replayed. The outer site then owns the bake (thread, fiber, self, stack depth); a bake of the same
-# object nested inside it on the same fiber returns the previous result, everything else runs as before. A claim left
-# behind by an unwound frame (same thread and fiber, but the stack is no deeper than it was) may be taken again.
-PROBE_OUTER = """
- mov rsi, qword ptr [rsp + 0x38]
- add rsp, 0x20
- pop rdi
- test r9d, 0xfffffffa
- jne tail
- cmp r9d, 5
- je tail
- xor eax, eax
- mov r10d, dword ptr gs:[rax + 0x48]
- lock cmpxchg dword ptr [rip + {owner}], r10d
- je claimed
- cmp eax, r10d
- jne tail
- mov rax, qword ptr gs:[0x20]
- cmp qword ptr [rip + {fiber}], rax
- jne tail
- cmp rsp, qword ptr [rip + {stack}]
- jb tail
-claimed:
- mov rax, qword ptr gs:[0x20]
- mov qword ptr [rip + {fiber}], rax
- mov qword ptr [rip + {self}], rcx
- mov qword ptr [rip + {stack}], rsp
- sub rsp, 0x28
- call {loop}
- mov dword ptr [rip + {owner}], 0
- add rsp, 0x28
- ret
-tail:
- jmp {loop}
-"""
+# Light probes. The call site reached from inside a bake ("callback") ends "mov rsi, [rsp+0x40]; add rsp, 0x20;
+# pop rdi; jmp loop"; the first three are replaced by a jump here and replayed. r8 = view. While its manager is baking
+# (flag +0x1b9), this nested bake is skipped and the flag cleared, so the running bake finishes as the final one.
 PROBE_CALLBACK = """
  mov rsi, qword ptr [rsp + 0x40]
  add rsp, 0x20
  pop rdi
- test r9d, 0xfffffffa
- jne tail
- cmp r9d, 5
- je tail
- xor eax, eax
- mov eax, dword ptr gs:[rax + 0x48]
- cmp dword ptr [rip + {owner}], eax
- jne tail
- mov rax, qword ptr gs:[0x20]
- cmp qword ptr [rip + {fiber}], rax
- jne tail
- cmp qword ptr [rip + {self}], rcx
- jne tail
- cmp rsp, qword ptr [rip + {stack}]
- jae tail
- mov rax, qword ptr [rcx + 0x18]
+ mov rax, qword ptr [r8 + 0x3d0]
+ test rax, rax
+ je bake
+ mov rax, qword ptr [rax + 0x558]
+ test rax, rax
+ je bake
+ cmp byte ptr [rax + 0x1b9], 0
+ je bake
+ mov byte ptr [rax + 0x1b9], 0
  ret
-tail:
+bake:
  jmp {loop}
 """
-# Unwind data of the light-probe stubs. Version 1, no handler.
-UNWIND_OUTER_EPILOG = "010004000064070000320070"  # parent frame: rsi saved at rsp+0x38, 0x20 bytes, rdi pushed
-UNWIND_CALLBACK_EPILOG = "010004000064080000320070"  # the same with rsi at rsp+0x40
+# Unwind data of the light-probe stub. Version 1, no handler.
+UNWIND_CALLBACK_EPILOG = "010004000064080000320070"  # parent frame: rsi saved at rsp+0x40, 0x20 bytes, rdi pushed
 UNWIND_POP = "0100010000700000"  # only rdi left to pop
-UNWIND_CALL = "0104010004420000"  # sub rsp, 0x28
 
 
 def signature(sig):
@@ -550,40 +511,27 @@ def influence_maps(assembler):
 
 def light_probes(assembler):
     package = Package("whmm.load.light-probes", "Skip the duplicate light probe bake",
-                      "A light probe bake started inside the same bake returns the previous result.")
-    package.signature("outer", OUTER)
+                      "A light probe bake started inside the same bake is skipped.")
+    package.manifest["package"]["version"] = "2.0.0"
     package.signature("callback", CALLBACK)
-    package.guard("loop_outer", relative(signature("outer"), 0x53, 0x57), GUARD_LOOP)
+    package.signature("bake_call", BAKE_CALL)
     package.guard("loop_callback", relative(signature("callback"), 0x60, 0x64), GUARD_LOOP)
-    state = {name: ({"block": "state", "offset": offset}, 0)
-             for name, offset in (("owner", 0), ("fiber", 8), ("self", 0x10), ("stack", 0x18))}
     unwind = bytearray()
-
-    def describe(start, begin, end, info):
+    code, fixups, instructions = assembler.stub(PROBE_CALLBACK, {"loop": (symbol("loop_callback"), 0)})
+    start = package.append(code, fixups)
+    pop = next(i for i in instructions if i.mnemonic == "pop")
+    for begin, end, info in ((0, pop.address, UNWIND_CALLBACK_EPILOG),
+                             (pop.address, pop.address + pop.size, UNWIND_POP)):
         package.manifest["runtime_functions"].append({
             "begin": {"block": "code", "offset": start + begin}, "end": {"block": "code", "offset": start + end},
             "unwind": {"block": "unwind", "offset": len(unwind)}})
         unwind.extend(bytes.fromhex(info))
-
-    for name, text, epilog_info, site, expected, loop in (
-            ("outer", PROBE_OUTER, UNWIND_OUTER_EPILOG, 0x48, "488b7424384883c4205f", "loop_outer"),
-            ("callback", PROBE_CALLBACK, UNWIND_CALLBACK_EPILOG, 0x55, "488b7424404883c4205f", "loop_callback")):
-        targets = {key: value for key, value in state.items() if "{" + key + "}" in text}
-        targets["loop"] = (symbol(loop), 0)
-        code, fixups, instructions = assembler.stub(text, targets)
-        start = package.append(code, fixups)
-        pop = next(i for i in instructions if i.mnemonic == "pop")
-        describe(start, 0, pop.address, epilog_info)
-        describe(start, pop.address, pop.address + pop.size, UNWIND_POP)
-        if name == "outer":
-            sub = next(i for i in instructions if i.mnemonic == "sub" and i.op_str == "rsp, 0x28")
-            ret = next(i for i in instructions if i.mnemonic == "ret")
-            describe(start, sub.address, ret.address + ret.size, UNWIND_CALL)
-        package.jump(name, at(name, site), expected, start)
+    package.jump("callback", at("callback", 0x55), "488b7424404883c4205f", start)
     package.manifest["validation"] = {
-        "limitations": "A nested bake reached through the third caller of the loop or on another fiber is not detected."}
-    return package.finish([block("unwind", unwind, "r", 4),
-                           {"id": "state", "size": 0x20, "alignment": 16, "protection": "rw", "source": {"zero": True}}])
+        "limitations": "Not identical to stock: in one in-game comparison 2 of 558 light probe faces differed in the "
+                       "shape of the trees; ground, sky and water matched. Battles, new campaigns and multiplayer "
+                       "are untested."}
+    return package.finish([block("unwind", unwind, "r", 4)])
 
 
 FILES = (("load_character_posts", character_posts), ("load_find_by_name", find_by_name),
@@ -605,11 +553,6 @@ def main():
     materialize.materialize(args.exe, manifests, lambda package, message: failures.append(f"{package}: {message}"))
     if failures:
         raise SystemExit("Not exported; the EXE does not match:\n" + "\n".join(failures))
-    image = materialize.Image(args.exe)
-    probes = materialize.Package(image, manifests[-1][1], 0, 0)
-    if probes.resolve({"symbol": "loop_outer"}) != probes.resolve({"symbol": "loop_callback"}):
-        raise SystemExit("Not exported; the two light-probe sites no longer call the same loop")
-    image.close()
     args.output.mkdir(parents=True, exist_ok=True)
     for path, manifest in manifests:
         path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf8", newline="\n")

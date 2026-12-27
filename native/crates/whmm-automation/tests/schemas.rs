@@ -30,7 +30,7 @@ fn the_input_schemas_are_those_of_the_node_server() {
     assert_eq!(listed.len(), 31);
     // Launch options the Rust app added: the Node server never listed them.
     let added = [
-        "fasterCampaignLoading",
+        "optimizeGame",
         "nativeLogging",
         "lowDetailAssets",
         "lowDetailModAssets",

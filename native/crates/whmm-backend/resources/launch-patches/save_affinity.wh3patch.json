@@ -1,0 +1,383 @@
+{
+  "format": "wh3-native-patch",
+  "format_version": 2,
+  "on_failure": "warn",
+  "package": {
+    "id": "whmm.save.affinity",
+    "version": "1.0.0",
+    "name": "Keep saving off the render threads",
+    "description": "Runs save compression on job thread 3 or later, so frames do not wait for it."
+  },
+  "requires_loader": {
+    "min_version": "2.1.0",
+    "capabilities": [
+      "blocks.v1",
+      "fixups.v1",
+      "win64-unwind.v1",
+      "startup-activation.v1",
+      "signatures.v2"
+    ]
+  },
+  "target": {
+    "id": "game",
+    "filename": "Warhammer3.exe",
+    "machine": "amd64"
+  },
+  "lifecycle": {
+    "apply": "startup",
+    "before": "game_initialization",
+    "change": "restart",
+    "lifetime": "process"
+  },
+  "allocation_policy": {
+    "type": "module_window",
+    "module": "game",
+    "min_rva": "after_image",
+    "max_rva_exclusive": "0x80000000"
+  },
+  "requires": [],
+  "conflicts": [],
+  "claims": [],
+  "blocks": [
+    {
+      "id": "code",
+      "size": 99,
+      "alignment": 64,
+      "protection": "rx",
+      "source": {
+        "base64": "SIsFAAAAAMdBEP////9IhcB0FUyLUBhMK1AQSYP6IHIHx0EQCAAAAEiNBQAAAADpAAAAAMzMzMzMzMzMzMzMzIN4EAN8FYN4EAUPhQAAAABCgzwhAw+CAAAAAEyJwekAAAAA",
+        "sha256": "f708c6cf4504dab55fbb431e13018d05147f8da532831a9b5332c3f0a75e970f"
+      }
+    },
+    {
+      "id": "unwind",
+      "size": 68,
+      "alignment": 4,
+      "protection": "r",
+      "source": {
+        "base64": "AQoEAAo0BgAKMgZwIQAAAAAAAAAAAAAAAAAAAAEZCgAZdAoAGWQJABk0CAAZMhXwE+ARwCEAAAAAAAAAAAAAAAAAAAA=",
+        "sha256": "340883daacc841115b139ab35fcd5315baa67f9d541f986abe2355879641942c"
+      }
+    }
+  ],
+  "signatures": [
+    {
+      "id": "save_job",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 57 48 83 EC 20 83 49 10 FF 48 8D 05 ?? ?? ?? ?? 48 83 61 18 00 48 8B F9 48 89 51 28 49 8B D9 48 89 01 49 8B D0 48 83 C1 30 E8 ?? ?? ?? ?? 48 8D 4F 40 48 8B D3 E8 ?? ?? ?? ?? 48 8B 54 24 50 48 8D 4F 50 E8 ?? ?? ?? ?? 48 8B 54 24 58 48 8D 4F 60 E8 ?? ?? ?? ?? 48 8B 5C 24 30 48 8B C7 C6 47 70 00 48 83 C4 20 5F C3"
+    },
+    {
+      "id": "job_steal",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 48 89 74 24 10 48 89 7C 24 18 41 54 41 56 41 57 48 83 EC 20 65 48 8B 04 25 58 00 00 00 48 8B D9 41 BF 1C 00 00 00 48 8B 10 41 80 3C 17 00 75 ?? E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 41 BE 01 00 00 00 41 BC 58 01 00 00 48 8B 10 46 39 74 22 04 74 ?? 8B 83 48 01 00 00 85 C0 74 ?? 4C 8B 83 10 01 00 00 41 8B C6 41 87 00 85 C0 75 ?? 49 83 78 08 00 74 ?? 49 8B C8 E8 ?? ?? ?? ?? F0 FF 8B 48 01 00 00 41 C7 00 00 00 00 00 E9 ?? ?? ?? ?? 41 C7 00 00 00 00 00 65 48 8B 04 25 58 00 00 00 48 8B 08 41 80 3C 0F 00 75 ?? E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 08 42 8B 04 21 83 C0 02 48 63 C8 48 C1 E1 05 48 03 8B 10 01 00 00 E8 ?? ?? ?? ?? 48 8B F8 48 85 C0 0F 85 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 08 41 38 3C 0F 75 ?? E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 08 46 39 74 21 04 74 ?? 48 8B 8B 10 01 00 00 48 83 C1 20 E8 ?? ?? ?? ?? 48 8B F8 48 85 C0 0F 85 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 08 41 80 3C 0F 00 75 ?? E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 08 42 80 3C 39 00 41 8B 34 0C 75 ?? E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 08 8D 46 FF 42 8B 54 21 04 83 F8 FD 77 ?? 83 FA 02 7C ?? 48 8B C3 EB ?? 41 8B F6 33 D2 8B C2 48 C1 E0 07 48 03 C3 4C 8B 50 18 4C 2B 50 10 49 C1 FA 03 41 3B D6 75 ?? 4C 8B 4B 18 4C 2B 4B 10 49 C1 F9 03 EB ?? 45 33 C9 45 8B DE 48 85 FF 75 ?? 41 2B F1 45 3B DA 73 ?? 33 D2 8D 46 FF 41 03 C3 41 F7 F2 41 03 D1 4C 63 C2 49 83 C0 03 49 C1 E0 05 4C 03 83 10 01 00 00 41 8B C6 41 87 00 85 C0 75 ?? 49 8B 40 08 48 85 C0 74 ?? 83 78 10 03 7D ?? 49 8B C8 E8 ?? ?? ?? ?? 48 8B F8 45 03 DE 41 C7 00 00 00 00 00 48 85 FF 74 ?? 48 8B C7 48 8B 5C 24 40 48 8B 74 24 48 48 8B 7C 24 50 48 83 C4 20 41 5F 41 5E 41 5C C3"
+    },
+    {
+      "id": "scheduler_use",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "40 53 48 83 EC 30 48 8B 51 08 48 8B D9 48 85 D2 74 ?? 4C 8B 49 18 4C 8B 41 10 48 8B 0D ?? ?? ?? ?? C6 44 24 20 01 E8 ?? ?? ?? ?? 48 83 63 10 00 48 83 63 08 00 48 83 C4 30 5B C3"
+    },
+    {
+      "id": "job_queue_insert",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 20 4C 89 40 18 57 41 54 41 55 41 56 41 57 48 83 EC 20 48 63 72 10 48 8B EA 4C 8B B9 90 00 00 00 45 33 F6 4D 8B E9 4C 8B A1 98 00 00 00 48 8B F9 BA 1C 00 00 00 8B DA 44 38 74 24 70 74 ?? 65 48 8B 04 25 58 00 00 00 48 8B 08 44 38 34 0A 75 ?? E8 ?? ?? ?? ?? BA 1C 00 00 00 65 48 8B 04 25 58 00 00 00 B9 58 01 00 00 48 8B 00 83 7C 08 04 01 74 ?? 83 7D 14 02 0F 85 ?? ?? ?? ?? 4D 3B FC 0F 84 ?? ?? ?? ?? 48 8B C5 C7 40 10 01 00 00 00 C7 40 14 02 00 00 00 48 8B 00 48 85 C0 75 ?? 65 48 8B 04 25 58 00 00 00 44 8B FA 48 8B 08 45 38 34 0F 75 ?? E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 41 BC 58 01 00 00 48 8B 08 45 39 34 0C 0F 86 ?? ?? ?? ?? 46 38 34 39 75 ?? E8 ?? ?? ?? ?? 83 7D 14 02 75 ?? 65 48 8B 04 25 58 00 00 00 48 8B 08 42 83 7C 21 04 01 0F 85 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 08 45 38 34 0F 75 ?? E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8D B7 10 01 00 00 48 8B 08 41 8B 04 0C 83 C0 02 48 63 D8 48 C1 E3 05 48 03 1E 46 38 34 39 75 ?? E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8B 08 46 8B 74 21 04 E9 ?? ?? ?? ?? 44 21 75 14 8B CE 85 F6 0F 84 ?? ?? ?? ?? 83 E9 01 0F 84 ?? ?? ?? ?? 41 BC 58 01 00 00 83 F9 01 74 ?? 48 8B 47 18 48 8B CE 48 2B 47 10 48 8D B7 10 01 00 00 48 C1 F8 03 48 8B D9 48 C1 E3 05 48 83 C0 03 48 03 1E 48 3B C8 41 0F 93 C6 E9 ?? ?? ?? ?? 48 8D B7 10 01 00 00 48 8B 1E 48 83 C3 40 E9 ?? ?? ?? ?? 33 D2 41 BC 58 01 00 00 83 7D 14 02 48 8D B7 10 01 00 00 B8 01 00 00 00 75 ?? 4C 8B 87 98 00 00 00 4C 2B 87 90 00 00 00 49 C1 F8 03 F0 0F C1 87 AC 00 00 00 48 8B 4F 18 41 BE 01 00 00 00 48 2B 4F 10 8B C0 49 F7 F0 48 C1 F9 03 8D 41 03 03 C2 48 63 D8 48 C1 E3 05 48 03 1E E9 ?? ?? ?? ?? 48 8B 4F 18 48 2B 4F 10 48 C1 F9 03 F0 0F C1 47 2C 8B C0 48 F7 F1 83 C2 03 48 63 DA EB ?? 83 7D 14 01 75 ?? 48 8D B7 10 01 00 00 48 8B 1E 41 BC 58 01 00 00 EB ?? 65 48 8B 04 25 58 00 00 00 48 8B 08 44 38 34 0B 75 ?? E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 41 BC 58 01 00 00 48 8B 08 45 39 34 0C 76 ?? 44 38 34 19 75 ?? E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 48 8D B7 10 01 00 00 48 8B 08 42 8B 04 21 83 C0 02 48 63 D8 48 C1 E3 05 48 03 1E EB ?? 48 8D B7 10 01 00 00 48 8B 1E 48 83 C3 20 B8 01 00 00 00 87 03 85 C0 75 ?? 48 8B 43 18 41 8B CD F0 0F C1 08 48 8B 43 10 48 85 C0 74 ?? 48 89 28 EB ?? 48 89 6B 08 48 8B 4C 24 60 48 89 4B 10 48 3B 1E 75 ?? F0 44 0F C1 AF 48 01 00 00 C7 03 00 00 00 00 41 83 FE 02 7D ?? 41 8B C6 48 C1 E0 07 48 03 C7 EB ?? 48 8B C7 83 78 28 00 76 ?? 48 3B E9 75 ?? 65 48 8B 04 25 58 00 00 00 B9 1C 00 00 00 48 8B 00 80 3C 01 00 75 ?? E8 ?? ?? ?? ?? 65 48 8B 04 25 58 00 00 00 41 8B CC 48 8B 00 8B 04 08 83 C0 02 48 98 48 C1 E0 05 48 03 06 48 3B D8 74 ?? 41 83 FE 02 7D ?? 41 8B CE 48 C1 E1 07 48 03 CF EB ?? 48 8B CF 48 83 C1 30 E8 ?? ?? ?? ?? 48 8B 5C 24 50 48 8B 6C 24 58 48 8B 74 24 68 48 83 C4 20 41 5F 41 5E 41 5D 41 5C 5F C3"
+    }
+  ],
+  "symbols": {},
+  "guards": [],
+  "writes": [
+    {
+      "id": "save_affinity",
+      "at": {
+        "signature": "save_job",
+        "offset": 10
+      },
+      "expected": "834910ff488d0593bd4f01",
+      "bytes": "e900000000909090909090"
+    },
+    {
+      "id": "save_take",
+      "at": {
+        "signature": "job_steal",
+        "offset": 503
+      },
+      "expected": "837810037d0b498bc8",
+      "bytes": "e90000000090909090"
+    }
+  ],
+  "fixups": [
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 3
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "scheduler_use",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 29,
+          "instruction_end_offset": 33
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 7
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 43
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "save_job",
+            "offset": 10
+          },
+          "kind": "rel32",
+          "operand_offset": 7,
+          "instruction_end_offset": 11
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 47
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 48
+      },
+      "target": {
+        "signature": "save_job",
+        "offset": 21
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 52
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 16
+      },
+      "target": {
+        "signature": "save_job",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 20
+      },
+      "target": {
+        "signature": "save_job",
+        "offset": 109
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 24
+      },
+      "target": {
+        "block": "unwind",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 76
+      },
+      "target": {
+        "signature": "job_steal",
+        "offset": 520
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 80
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 87
+      },
+      "target": {
+        "signature": "job_steal",
+        "offset": 520
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 91
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 95
+      },
+      "target": {
+        "signature": "job_steal",
+        "offset": 512
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 99
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 56
+      },
+      "target": {
+        "signature": "job_steal",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 60
+      },
+      "target": {
+        "signature": "job_steal",
+        "offset": 564
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 64
+      },
+      "target": {
+        "block": "unwind",
+        "offset": 28
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "save_affinity",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "save_affinity",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "save_take",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 64
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "save_take",
+        "offset": 5
+      }
+    }
+  ],
+  "runtime_functions": [
+    {
+      "begin": {
+        "block": "code",
+        "offset": 0
+      },
+      "end": {
+        "block": "code",
+        "offset": 52
+      },
+      "unwind": {
+        "block": "unwind",
+        "offset": 12
+      }
+    },
+    {
+      "begin": {
+        "block": "code",
+        "offset": 64
+      },
+      "end": {
+        "block": "code",
+        "offset": 99
+      },
+      "unwind": {
+        "block": "unwind",
+        "offset": 52
+      }
+    }
+  ],
+  "parameters": [],
+  "assets": []
+}

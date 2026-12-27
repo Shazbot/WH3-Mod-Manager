@@ -136,7 +136,7 @@ same version.
 - **Guards.** A missing or empty input, a non-x64 binary (the bootstrapper alone is x86), differing versions, a `whmm-cli` that
   does not start, or an app that is a debug or `devUrl` build or has the updater's test endpoint stops the build. The zip is
   read back and compared with the manifest byte for byte.
-- **Third-party notices** (`scripts/third-party-notices.cjs`): Rust crates, renderer npm packages, styles, ONNX Runtime. A
+- **Third-party notices** (`scripts/third-party-notices.cjs`): Rust crates, renderer npm packages, styles, ONNX Runtime, the zstd decoder of a launch patch. A
   component without a licence text stops the build unless listed in `REVIEWED`. WH3AssetHost.exe has its own, `tools/WH3AssetHost/THIRD-PARTY-NOTICES.txt`.
 
 ## Tauri package for Linux

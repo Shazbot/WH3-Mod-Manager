@@ -25,8 +25,8 @@ export interface AppControlModSelection {
 export interface AppControlLaunchOptions {
   skipIntroMovies?: boolean;
   scriptLogging?: boolean;
-  /** Faster campaign loading (WH3 only). */
-  fasterCampaignLoading?: boolean;
+  /** Game optimizations (WH3 only); which ones is the app's setting. */
+  optimizeGame?: boolean;
   /** Native script logging; also turns script logging on (WH3 only). */
   nativeLogging?: boolean;
   /** Low-detail test assets (WH3 only). */

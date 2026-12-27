@@ -347,6 +347,17 @@ function webview2Component() {
   };
 }
 
+/** The decompressor built into the `whmm.load.unpacking` launch patch (`tools/nativePatchPackages/zstd`). */
+function zstdComponent() {
+  return {
+    kind: "other",
+    name: "zstd (decompressor of the Optimize game launch patch)",
+    version: "1.5.6",
+    licence: "BSD-3-Clause",
+    texts: [readText(path.join(root, "tools", "nativePatchPackages", "zstd", "LICENSE"))],
+  };
+}
+
 /** The notices file. Fails, naming them, for components without a licence text that are not reviewed. */
 function render(components, reviewed = REVIEWED) {
   const unique = new Map();
@@ -407,6 +418,7 @@ function thirdPartyNotices(inputs, platform = "win32") {
     ...iconComponents(inputs),
     onnxRuntimeComponent(),
     steamworksComponent(),
+    zstdComponent(),
     ...(platform === "win32" ? [webview2Component(), webview2LoaderComponent()] : []),
   ];
   const unusual = components
