@@ -50,6 +50,8 @@ const initialState = {
   isFasterCampaignLoadingEnabled: false,
   isNativeLoggingEnabled: false,
   isLowDetailAssetsEnabled: false,
+  isLowDetailModAssetsEnabled: true,
+  isLowDetailSkipDataModsEnabled: true,
   isAutoStartCustomBattleEnabled: false,
   isAutoStartNewCampaignEnabled: false,
   isRemoveUnusedMixerFactionsEnabled: false,

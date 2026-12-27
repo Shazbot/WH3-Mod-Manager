@@ -7,6 +7,8 @@ license.workspace = true
 
 [dependencies]
 whmm-core.workspace = true
+# the reference walk of the low-detail assets
+whmm-automation.workspace = true
 whmm-platform.workspace = true
 whmm-compat.workspace = true
 whmm-search.workspace = true

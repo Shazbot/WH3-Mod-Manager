@@ -1287,6 +1287,8 @@ const appSlice = createSlice({
       state.isFasterCampaignLoadingEnabled = !!fromConfigAppState.isFasterCampaignLoadingEnabled;
       state.isNativeLoggingEnabled = !!fromConfigAppState.isNativeLoggingEnabled;
       state.isLowDetailAssetsEnabled = !!fromConfigAppState.isLowDetailAssetsEnabled;
+      state.isLowDetailModAssetsEnabled = fromConfigAppState.isLowDetailModAssetsEnabled ?? true;
+      state.isLowDetailSkipDataModsEnabled = fromConfigAppState.isLowDetailSkipDataModsEnabled ?? true;
       state.isAutoStartCustomBattleEnabled = fromConfigAppState.isAutoStartCustomBattleEnabled;
       state.isAutoStartNewCampaignEnabled = fromConfigAppState.isAutoStartNewCampaignEnabled ?? false;
       state.isRemoveUnusedMixerFactionsEnabled =
@@ -1834,6 +1836,12 @@ const appSlice = createSlice({
     toggleIsLowDetailAssetsEnabled: (state: AppState) => {
       state.isLowDetailAssetsEnabled = !state.isLowDetailAssetsEnabled;
     },
+    toggleIsLowDetailModAssetsEnabled: (state: AppState) => {
+      state.isLowDetailModAssetsEnabled = !state.isLowDetailModAssetsEnabled;
+    },
+    toggleIsLowDetailSkipDataModsEnabled: (state: AppState) => {
+      state.isLowDetailSkipDataModsEnabled = !state.isLowDetailSkipDataModsEnabled;
+    },
     toggleIsAutoStartCustomBattleEnabled: (state: AppState) => {
       state.isAutoStartCustomBattleEnabled = !state.isAutoStartCustomBattleEnabled;
       // Both auto-start scripts drive the main menu, so only one can be on.
@@ -2291,6 +2299,8 @@ export const {
   toggleIsFasterCampaignLoadingEnabled,
   toggleIsNativeLoggingEnabled,
   toggleIsLowDetailAssetsEnabled,
+  toggleIsLowDetailModAssetsEnabled,
+  toggleIsLowDetailSkipDataModsEnabled,
   toggleIsAutoStartCustomBattleEnabled,
   toggleIsAutoStartNewCampaignEnabled,
   toggleIsRemoveUnusedMixerFactionsEnabled,

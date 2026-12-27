@@ -36,7 +36,7 @@ These caches depend only on the game's own files, not on the mod list. They are 
 - **Linux copy.** `<userData>/vanilla-pack-files-cache.wine.bin` is the same file with `Z:\` pack paths, which the host under Proton looks up (`asset_host_proton::derived_index`). It carries the original's modification time and is written again, atomically, when that differs. `<userData>/assetHost/WH3AssetHost.exe` is the copy of the host that runs, replaced when the bundled file's size or time differs. `<userData>/assetHost/connect-<uuid>.json` holds the port and token of a starting preview host and is removed once it has connected.
 - **Ownership.** The builds are commands of `app/feature/` (`capture.rs`, `confirm.rs`, `commands.rs`), run with the game, folders and user data folder read from the app state in one step. A confirmed reader is reused only while path, size, times and file id of `db.pack` and the schema's stamp still match, so a game update is noticed without a restart. The publisher closes its own handle before replacing a file.
 - **The cache generation and the pack-index confirmations** (`AppState.feature`) are in memory only.
-- **The headless CLI and MCP server** read none of these; their only disk cache is the visual reference files (`docs/HEADLESS.md`, "Automation caches").
+- **The headless CLI and MCP server** read none of these; their only disk cache is the visual reference files (`docs/HEADLESS.md`, "Automation caches"), which the low-detail launch option writes too ("Low-detail assets").
 
 ## Feature caches
 
@@ -82,13 +82,19 @@ The flow cache is read and written by the launch run (`whmm-flows/src/launch_cac
 
 ## Low-detail assets
 
-`<userData>/lowDetailAssets/` (the "low-detail assets" launch option, WH3 only; `whmm-backend/src/app/launch_low_detail.rs`, `whmm-features/src/low_detail/`):
+`<userData>/lowDetailAssets/` (the "low-detail assets" launch option, WH3 only; `whmm-backend/src/app/launch_low_detail*.rs`, `whmm-features/src/low_detail/`). Two sub-options, on unless the launch options say `false`: `isLowDetailModAssetsEnabled` shrinks the enabled mods' assets too; `isLowDetailSkipDataModsEnabled` keeps what data mods hold or use as it is, in the game's assets as well. A data mod is one that loads from the data folder, or is made from the modding folder; overwrite copies and flow packs keep their source's flag (flow packs count as data when any data mod has flows or was replaced by one).
 
 - `zzzz_whmm_low_detail.pack`: small copies of the game's own textures and models, about 700 MB. A mod pack that is only ever the last two lines of the mod list (`add_working_directory`, `mod`), so every other pack wins over it. It is not in the mod list UI, presets, compatibility checks or Workshop staging. A build reads about 32 GB of game packs, uses all but two of the processor's threads (at most 16), and needs 2 GB free; about 26 seconds on a 6-core PC with an NVMe drive.
+- `!!!!whmm_low_detail_mods.pack` (first sub-option): small copies of the winning copy of each model and texture that an enabled mod holds, listed before every mod line. A path of the game follows the game's rule; new models and textures are treated as unit models and model textures, new files under `terrain\` and `ui\` are left alone. Its key (in `cache.json`) is the generator version and, for every entry, path, rule and source pack identity; so a mod change rebuilds it only if the entries or their packs change. Not listed, and not built again, when nothing comes out of it.
+- `zzzz_whmm_low_detail_filtered.pack` (second sub-option): a copy of the game's pack without the files that stay sharp, listed in its place when the two differ. Key (in `cache.json`): the game pack's key and the removed paths.
+- `protected.json`: the files that stay sharp: the data mods' own visual files, and all that units with changed looks (other root models with the data mods than without, or a file in their chain held by a data mod) are drawn with, their weapons' projectiles included. Key: generator and protection versions, app version, every `manifest.txt` pack and every listed mod with its data flag. So any change to a listed mod scans again when the data mods hold visual files or unit tables; a scan took 5 to 11 seconds the first time and about 3 with the reference cache filled, with 14 enabled mods, 3 or 4 of them in data, in a release build. If it fails, the launch has no low-detail packs at all.
+- A pack is identified by path, size and mtime; one that every launch writes anew (overwrite copies, modding-folder and flow packs) by a hash of its contents.
+- The protection scan writes, and reads, the visual reference files of the headless tools, `<userData>/headless/visuals/references/` (see `docs/HEADLESS.md`, "Automation caches"). They are not part of this folder's cleanup.
+- Disk use: about 700 MB for the game's pack, up to as much again for the filtered copy, plus the mods' pack.
 - `cache.json`: the key, the pack's size and when a launch last used it. Key: generator version (`GENERATOR_VERSION`: bump it when the rules change), group list, data folder, and name, size and mtime of every source pack (the `manifest.txt` packs of the six groups, `Group::of_pack`).
-- `pack.tmp`, `spool.tmp`: exist only during a build; removed on failure or cancel, and at the next cleanup.
+- `pack.tmp`, `mods.tmp`, `spool.tmp` (and `.tmp` files of atomic writes): exist only during a build; removed on failure or cancel, and at the next cleanup.
 
-Unlike the other caches it is deleted when nothing uses it: at app start and at a WH3 launch when it is outdated or incomplete, and at app start when no launch used it for 7 days. Never while the game runs. Only those files, directly in that folder, are removed (no recursion, no link followed; a folder that is a link is left alone).
+Unlike the other caches it is deleted when nothing uses it: at app start and at a WH3 launch when it is outdated or incomplete, and at app start when no launch used it for 7 days. Never while the game runs. All the files above go together. Only those files, directly in that folder, are removed (no recursion, no link followed; a folder that is a link is left alone).
 
 ## Workshop staging and compression analysis
 

@@ -208,3 +208,14 @@ fn flow_options_reach_the_flow_run_whole() {
         ]
     );
 }
+
+#[test]
+fn the_low_detail_sub_options_are_on_unless_false() {
+    let read = |text: &str| {
+        let options = LaunchOptions::from_json(&Json::parse(text).unwrap());
+        (options.low_detail_mod_assets, options.low_detail_skip_data_mods)
+    };
+    assert_eq!(read("{}"), (true, true));
+    assert_eq!(read(r#"{"isLowDetailModAssetsEnabled":false}"#), (false, true));
+    assert_eq!(read(r#"{"isLowDetailSkipDataModsEnabled":false}"#), (true, false));
+}

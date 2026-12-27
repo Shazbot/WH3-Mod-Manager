@@ -100,10 +100,77 @@ describe("faster loading, native logging and low-detail asset options", () => {
     }
   });
 
+  const subKeys = ["isLowDetailModAssetsEnabled", "isLowDetailSkipDataModsEnabled"] as const;
+  const subLabels = ["lowDetailModAssets", "lowDetailSkipDataMods"] as const;
+
+  it("show the low-detail sub-options in the Play button menu, disabled but kept while the main option is off", () => {
+    const store = renderWith(<Sidebar />);
+    const play = document.getElementById("playGame") as HTMLButtonElement;
+    fireEvent.contextMenu(play);
+    const menu = screen.getByRole("menu");
+    const item = (label: string) => within(menu).getByRole("menuitemcheckbox", { name: new RegExp(localized[label]) });
+
+    for (const label of subLabels) {
+      expect(item(label)).toHaveAttribute("aria-disabled", "true");
+      expect(item(label)).toHaveAttribute("aria-checked", "true");
+      expect(item(label)).toHaveTextContent(localized.lowDetailSubOptionRequires);
+      fireEvent.click(item(label));
+    }
+    expect(subKeys.map((key) => store.getState().app[key])).toEqual([true, true]);
+
+    fireEvent.click(item("lowDetailAssets"));
+    for (const label of subLabels) expect(item(label)).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(item("lowDetailModAssets"));
+    // the second option also protects game assets, so it stays usable without the first
+    expect(item("lowDetailSkipDataMods")).not.toHaveAttribute("aria-disabled");
+    fireEvent.click(item("lowDetailSkipDataMods"));
+    expect(subKeys.map((key) => store.getState().app[key])).toEqual([false, false]);
+
+    fireEvent.click(play);
+    expect(startGame.mock.calls.at(-1)![2]).toMatchObject({
+      isLowDetailAssetsEnabled: true,
+      isLowDetailModAssetsEnabled: false,
+      isLowDetailSkipDataModsEnabled: false,
+    });
+  });
+
+  it("show the low-detail sub-options in the Options drawer", () => {
+    const store = renderWith(<OptionsDrawer />);
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(localized.options, "i") }));
+    const box = (label: string) => screen.getByRole("checkbox", { name: new RegExp(localized[label]) });
+
+    for (const label of subLabels) {
+      expect(box(label)).toBeDisabled();
+      expect(box(label)).toBeChecked();
+    }
+    fireEvent.click(box("lowDetailAssets"));
+    fireEvent.click(box("lowDetailModAssets"));
+    expect(box("lowDetailSkipDataMods")).toBeEnabled();
+    fireEvent.click(box("lowDetailSkipDataMods"));
+    expect(subKeys.map((key) => store.getState().app[key])).toEqual([false, false]);
+  });
+
+  it("have low-detail sub-options that are on by default, saved, restored and overridable", () => {
+    const store = renderWith(null);
+    const read = () => subKeys.map((key) => store.getState().app[key]);
+    const saved = { currentPreset: { name: "", mods: [] }, presets: [] };
+    store.dispatch(setFromConfig(configWith(saved)));
+    expect(read()).toEqual([true, true]);
+    const off = { isLowDetailModAssetsEnabled: false, isLowDetailSkipDataModsEnabled: false };
+    store.dispatch(setFromConfig(configWith({ ...saved, ...off })));
+    expect(read()).toEqual([false, false]);
+    expect(selectConfigSavePayload(store.getState().app).config).toMatchObject(off);
+    expect(startGameOptions(store.getState().app)).toMatchObject(off);
+    expect(
+      startGameOptions(store.getState().app, { lowDetailModAssets: true, lowDetailSkipDataMods: true }),
+    ).toMatchObject({ isLowDetailModAssetsEnabled: true, isLowDetailSkipDataModsEnabled: true });
+  });
+
   it("are not offered for a game without them", () => {
     renderWith(<Sidebar />, { currentGame: "wh2" });
     fireEvent.contextMenu(document.getElementById("playGame") as HTMLButtonElement);
-    for (const [, label] of options) expect(screen.queryByText(localized[label])).not.toBeInTheDocument();
+    for (const label of [...options.map(([, label]) => label), ...subLabels])
+      expect(screen.queryByText(localized[label])).not.toBeInTheDocument();
   });
 
   it("are saved, restored, off in older configs, and overridable by app control", () => {

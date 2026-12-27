@@ -285,6 +285,8 @@ declare global {
     isFasterCampaignLoadingEnabled: boolean;
     isNativeLoggingEnabled: boolean;
     isLowDetailAssetsEnabled: boolean;
+    isLowDetailModAssetsEnabled: boolean;
+    isLowDetailSkipDataModsEnabled: boolean;
     isAutoStartCustomBattleEnabled: boolean;
     isAutoStartNewCampaignEnabled: boolean;
     isRemoveUnusedMixerFactionsEnabled: boolean;
@@ -472,6 +474,8 @@ declare global {
     | "isFasterCampaignLoadingEnabled"
     | "isNativeLoggingEnabled"
     | "isLowDetailAssetsEnabled"
+    | "isLowDetailModAssetsEnabled"
+    | "isLowDetailSkipDataModsEnabled"
     | "isAutoStartCustomBattleEnabled"
     | "isAutoStartNewCampaignEnabled"
     | "isRemoveUnusedMixerFactionsEnabled"
@@ -569,6 +573,8 @@ declare global {
     | "isFasterCampaignLoadingEnabled"
     | "isNativeLoggingEnabled"
     | "isLowDetailAssetsEnabled"
+    | "isLowDetailModAssetsEnabled"
+    | "isLowDetailSkipDataModsEnabled"
     | "isScriptLoggingEnabled"
     | "isAutoStartCustomBattleEnabled"
     | "isAutoStartNewCampaignEnabled"

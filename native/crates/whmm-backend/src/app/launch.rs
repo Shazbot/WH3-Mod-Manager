@@ -632,14 +632,6 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
         }
     }
 
-    // The low-detail copies of the game's assets: the last lines of the list, so every other pack wins over them.
-    let wanted = options.low_detail_assets;
-    let Ok(low_detail_lines) = low_detail::prepare(launch, &captured, request, wanted).await else {
-        launch.clean_staging_after_failed_launch().await;
-        return StartGameResult::failed(CANCELED_MESSAGE);
-    };
-    extras.extend(low_detail_lines);
-
     // 4. The mod list's working-directory lines and names.
     let linux_bit = if launch.env.platform == LaunchPlatform::Linux {
         "Z:"
@@ -647,7 +639,7 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
         ""
     };
     let destination = launch.staging_destination(&captured.game_path);
-    let working_directory_lines = build_working_directory_lines(&WorkingDirectoryInput {
+    let mut working_directory_lines = build_working_directory_lines(&WorkingDirectoryInput {
         data_folder: &captured.data_folder,
         destination_path: &destination,
         staged_mod_names: &launch.staging.staged_mod_names,
@@ -662,6 +654,33 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
         return early;
     }
 
+    // The low-detail copies: of the mods' assets listed before every mod, so that they win over the mods' own, of the
+    // game's listed last, so that every other pack wins over them.
+    let low_detail = if options.low_detail_assets {
+        let mods = low_detail::ModsInput {
+            listed: low_detail_listed(launch, &captured, &prepared.sorted_mods, &loaded, &held_back),
+            flow_packs: flows.created_flow_packs.clone(),
+            data_sources: low_detail_listed(launch, &captured, &prepared.sorted_mods, &prepared.sorted_mods, &[])
+                .into_iter()
+                .zip(&prepared.sorted_mods)
+                .filter(|(listed, _)| listed.data)
+                .map(|(_, m)| m.path.clone())
+                .collect(),
+            replaced_pack_paths: flows.replaced_pack_paths.clone(),
+            shrink_mods: options.low_detail_mod_assets,
+            skip_data_mods: options.low_detail_skip_data_mods,
+        };
+        Some(mods)
+    } else {
+        None
+    };
+    let Ok(low_detail) = low_detail::prepare(launch, &captured, request, low_detail).await else {
+        launch.clean_staging_after_failed_launch().await;
+        return StartGameResult::failed(CANCELED_MESSAGE);
+    };
+    working_directory_lines.extend(low_detail.directory);
+    extras.extend(low_detail.last);
+
     // 6. The mod list file.
     launch.env.at("before-mod-list");
     if launch.canceled() {
@@ -674,9 +693,11 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
             .iter()
             .map(|line| line.encode_utf16().collect())
             .collect();
-        let names: Vec<Vec<u16>> = loaded
-            .iter()
-            .map(|m| m.name.encode_utf16().collect())
+        let names: Vec<Vec<u16>> = low_detail
+            .first
+            .into_iter()
+            .chain(loaded.iter().map(|m| m.name.clone()))
+            .map(|name| name.encode_utf16().collect())
             .collect();
         backend
             .spawn_cpu(move || {
@@ -877,6 +898,40 @@ async fn already_running(launch: &Launch<'_>) -> Option<String> {
             None
         }
     }
+}
+
+/// The mods' packs as the game loads them, in the order of the mod list (the option pack, which the launch writes and
+/// which holds no assets, aside): what the low-detail copies of the mods' assets are made of.
+fn low_detail_listed(
+    launch: &Launch<'_>,
+    captured: &Captured,
+    sorted_mods: &[LaunchMod],
+    loaded: &[LaunchMod],
+    held_back: &[prep::OverwritePack],
+) -> Vec<low_detail::ListedMod> {
+    let staging = launch.staging.view();
+    let data_folder = normalize_path(&captured.data_folder);
+    let listed = |m: &LaunchMod| {
+        let path = native::loaded_pack_path(m, &staging, &captured.data_folder);
+        let in_data = Path::new(&path)
+            .parent()
+            .is_some_and(|folder| normalize_path(&folder.to_string_lossy()) == data_folder);
+        low_detail::ListedMod {
+            data: m.is_in_data || m.is_in_modding || m.is_from_modding_folder() || in_data,
+            generated: m.is_from_modding_folder(),
+            path: PathBuf::from(path),
+        }
+    };
+    let overwrites = held_back.iter().filter_map(|entry| {
+        let source = sorted_mods.iter().find(|m| m.path_str() == Some(entry.source_path.as_str()));
+        // a data overwrite copy is as much a data mod as the pack it was made from
+        source.map(|m| low_detail::ListedMod {
+            path: PathBuf::from(&entry.target_path),
+            generated: true,
+            ..listed(m)
+        })
+    });
+    loaded.iter().map(listed).chain(overwrites).collect()
 }
 
 /// `stageLaunchModdingPacks`: enabled modding-folder packs go into the data folder. `Some` ends the launch.

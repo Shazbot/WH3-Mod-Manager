@@ -74,6 +74,11 @@ impl LaunchMod {
         self.raw.get("path").and_then(Json::as_str)
     }
 
+    /// A pack the launch generated from the modding folder (`isInData` and `isInModding` are both off for it).
+    pub(super) fn is_from_modding_folder(&self) -> bool {
+        truthy(&self.raw, "isFromModdingFolder")
+    }
+
     /// A value passed on whole when it is truthy.
     pub(super) fn truthy_value(&self, key: &str) -> Option<&Json> {
         self.raw.get(key).filter(|value| value.is_truthy())
@@ -121,6 +126,10 @@ pub(super) struct LaunchOptions {
     pub faster_campaign_loading: bool,
     pub native_logging: bool,
     pub low_detail_assets: bool,
+    /// Sub-options of `low_detail_assets`, both on unless `false`: shrink the mods' assets too; leave what data mods
+    /// hold or use as it is.
+    pub low_detail_mod_assets: bool,
+    pub low_detail_skip_data_mods: bool,
     pub remove_unused_mixer_factions: bool,
     /// Passed to the flow run whole.
     pub pack_data_overwrites: Option<Json>,
@@ -130,6 +139,7 @@ pub(super) struct LaunchOptions {
 impl LaunchOptions {
     pub(super) fn from_json(value: &Json) -> Self {
         let on = |key: &str| truthy(value, key);
+        let not_false = |key: &str| !matches!(value.get(key), Some(Json::Bool(false)));
         let exactly_true = |key: &str| matches!(value.get(key), Some(Json::Bool(true)));
         Self {
             is_object: value.as_obj().is_some(),
@@ -156,6 +166,8 @@ impl LaunchOptions {
             faster_campaign_loading: on("isFasterCampaignLoadingEnabled"),
             native_logging: on("isNativeLoggingEnabled"),
             low_detail_assets: on("isLowDetailAssetsEnabled"),
+            low_detail_mod_assets: not_false("isLowDetailModAssetsEnabled"),
+            low_detail_skip_data_mods: not_false("isLowDetailSkipDataModsEnabled"),
             remove_unused_mixer_factions: on("isRemoveUnusedMixerFactionsEnabled"),
             pack_data_overwrites: value.get("packDataOverwrites").cloned(),
             user_flow_options: value.get("userFlowOptions").cloned(),

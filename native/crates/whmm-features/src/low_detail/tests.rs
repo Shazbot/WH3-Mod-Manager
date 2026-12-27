@@ -285,3 +285,54 @@ fn build_from_game_data() {
     .unwrap();
     println!("{} source packs, {:?}, {stats:#?}", sources.len(), started.elapsed());
 }
+
+#[test]
+fn a_mod_pack_holds_the_winning_copies_by_the_games_rules() {
+    let dir = temp_dir("mods");
+    let game = dir.join("terrain.pack");
+    pack(&game, &[("terrain\\a.dds", dds(256, 256)), ("a\\b.dds", dds(256, 256))]);
+    let (first, second) = (dir.join("first.pack"), dir.join("second.pack"));
+    pack(&first, &[
+        ("terrain\\a.dds", dds(256, 256)),
+        ("terrain\\new.dds", dds(256, 256)),
+        ("ui\\skins\\new.dds", dds(256, 256)),
+        ("new\\one.dds", dds(256, 256)),
+        ("new\\sharp.dds", dds(256, 256)),
+        ("cloth\\m.rigid_model_v2", rmv2(20)),
+        ("skipped\\s.dds", dds(256, 256)),
+    ]);
+    pack(&second, &[
+        ("New\\One.dds", dds(128, 128)),
+        ("new\\m.rigid_model_v2", rmv2(20)),
+        ("cloth\\m.cloth", vec![0]),
+        ("skipped\\s.dds", dds(256, 256)),
+        ("other\\two.dds", dds(256, 256)),
+    ]);
+    let sources = [(Group::Terrain, game)];
+    let protected = std::iter::once("new\\sharp.dds".to_owned()).collect();
+    let plan = plan_mods(&sources, &[(first.clone(), true), (second.clone(), true)], &protected).unwrap();
+    let found: Vec<(&str, Group, &Path)> = plan.entries().collect();
+    assert_eq!(found, [
+        ("terrain\\a.dds", Group::Terrain, first.as_path()),
+        ("new\\one.dds", Group::Models, first.as_path()),
+        ("skipped\\s.dds", Group::Models, first.as_path()),
+        ("new\\m.rigid_model_v2", Group::Units, second.as_path()),
+        ("other\\two.dds", Group::Models, second.as_path()),
+    ]);
+    // a pack that is not to be shrunk still wins its paths
+    let kept = plan_mods(&sources, &[(first.clone(), false), (second.clone(), true)], &protected).unwrap();
+    let names: Vec<&str> = kept.entries().map(|(name, ..)| name).collect();
+    assert_eq!(names, ["new\\m.rigid_model_v2", "other\\two.dds"]);
+
+    let (output, spool) = (dir.join("out.pack"), dir.join("spool.tmp"));
+    let stats = build_mods(&plan, &output, &spool, 2, &|| false, &|_| {}).unwrap();
+    assert_eq!(stats.pack_bytes, fs::metadata(&output).unwrap().len());
+
+    let copy = dir.join("copy.pack");
+    let without = std::iter::once("new\\one.dds".to_owned()).collect();
+    let (removed, others) = entries_in(&output, &without).unwrap();
+    assert_eq!((removed.len(), others > 0), (1, true));
+    copy_without(&output, &copy, &without, &|| false).unwrap();
+    assert_eq!(entries_in(&copy, &without).unwrap(), (Vec::new(), others));
+    fs::remove_dir_all(dir).unwrap();
+}
