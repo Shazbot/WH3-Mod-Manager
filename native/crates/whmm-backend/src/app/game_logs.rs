@@ -23,6 +23,7 @@ use regress::{Flags, Regex};
 use serde::ser::SerializeMap;
 use serde::{Deserialize, Serialize, Serializer};
 use tokio::task::JoinHandle;
+use whmm_core::json::Json;
 
 use super::folders::node_join;
 use super::state::AppState;
@@ -30,11 +31,14 @@ use crate::backend::CancelToken;
 use crate::events::WindowTarget;
 use crate::game_log_list::{is_game_log_file_name, list_error, list_game_logs, GameLogInfo};
 use crate::game_logs::{count_errors, follow_tail, tail_first_read, GameLogErrorCountState};
+use crate::pack_headers::{self, PackHeadersScanArgs};
 use crate::watch::{watch_run, WatchEventItem, WatchEventKind, WatchOut, WatchPollingArgs, WatchRootArgs, WatchStartArgs};
 
 const MAX_MATCHES_PER_FILE: usize = 200;
 const MAX_MATCHES_TOTAL: usize = 2000;
 const MAX_MATCH_TEXT_UNITS: usize = 500;
+const MAX_SCRIPT_LOOKUPS: usize = 500;
+const MAX_SCRIPT_PATH_BYTES: usize = 500;
 const LIST_CHANGED_DEBOUNCE: Duration = Duration::from_millis(300);
 const TAIL_INTERVAL: Duration = Duration::from_millis(250);
 const LIST_POLL_MS: u32 = 1000;
@@ -740,6 +744,63 @@ impl AppState {
             Ok(result) => result,
             Err(error) => fail_search(error.to_string()),
         }
+    }
+
+    // ---- the mods a script comes from ----
+
+    /// `gameLogScriptMods`: for each script a log's errors name, the installed mods that contain it, in load order
+    /// (the first wins). The renderer knows which of them are enabled.
+    pub(crate) async fn game_log_script_mods(self: &Arc<Self>, scripts: Vec<String>) -> HashMap<String, Vec<String>> {
+        // Keyed by the normalised name; the answer uses each name as it was sent.
+        let mut requested: HashMap<String, Vec<String>> = HashMap::new();
+        for script in scripts.into_iter().take(MAX_SCRIPT_LOOKUPS) {
+            if script.len() > MAX_SCRIPT_PATH_BYTES {
+                continue;
+            }
+            if let Some(name) = pack_headers::script_name(&script) {
+                requested.entry(name).or_default().push(script);
+            }
+        }
+        let game = self.current_game();
+        let Some(user_data_path) = self.facts().map(|facts| facts.user_data_dir) else { return HashMap::new() };
+        if requested.is_empty() {
+            return HashMap::new();
+        }
+        let mods = self.read(|inner| inner.fields.get("allMods").and_then(Json::as_arr).cloned().unwrap_or_default());
+        let paths = self
+            .sort_by_name_and_load_order(mods.into_iter().filter(|m| !m.get("isDeleted").is_some_and(Json::is_truthy)).collect())
+            .iter()
+            .filter_map(|m| m.get("path").and_then(Json::as_str))
+            .filter(|path| !path.is_empty())
+            .map(str::to_owned)
+            .collect();
+        let args = PackHeadersScanArgs { game: game.clone(), user_data_path, paths };
+        let wanted: Vec<String> = requested.keys().cloned().collect();
+        let found = tokio::task::spawn_blocking(move || pack_headers::find_scripts(args, &wanted).map(|found| (wanted, found))).await;
+        let (wanted, found) = match found {
+            Ok(Ok(found)) => found,
+            Ok(Err(error)) => {
+                log::warn!("Script lookup failed: {}", error.message);
+                return HashMap::new();
+            }
+            Err(error) => {
+                log::warn!("Script lookup failed: {error}");
+                return HashMap::new();
+            }
+        };
+        if self.current_game() != game {
+            return HashMap::new();
+        }
+        let mut result = HashMap::new();
+        for (name, packs) in wanted.into_iter().zip(found) {
+            if packs.is_empty() {
+                continue;
+            }
+            for script in requested.remove(&name).unwrap_or_default() {
+                result.insert(script, packs.clone());
+            }
+        }
+        result
     }
 
     // ---- error counts ----

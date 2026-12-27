@@ -1670,6 +1670,16 @@ pub async fn app_game_log_search(
     Ok(backend.app().game_log_search(request).await)
 }
 
+/// `gameLogScriptMods`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_game_log_script_mods(
+    backend: Backends<'_>,
+    scripts: Vec<String>,
+) -> Result<std::collections::HashMap<String, Vec<String>>, String> {
+    Ok(backend.app().game_log_script_mods(scripts).await)
+}
+
 /// `selectContentFolder`: the dialog, then the shared state logic.
 #[tauri::command]
 #[specta::specta]

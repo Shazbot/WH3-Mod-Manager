@@ -329,6 +329,7 @@ export interface TauriAppCommands extends Pick<
     isRegex?: boolean | null;
     caseSensitive?: boolean | null;
   }): Promise<unknown>;
+  appGameLogScriptMods(scripts: string[]): Promise<unknown>;
   appControlReady(): Promise<unknown>;
   appMainPageReady(): Promise<unknown>;
   appControlResponse(responseJson: string): Promise<unknown>;
@@ -1838,6 +1839,12 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
         commands
           .appGameLogSearch(request && typeof request === "object" ? request : {})
           .catch(logFailure) as Promise<GameLogSearchResult>,
+    ),
+    gameLogScriptMods: invoke(
+      "gameLogScriptMods",
+      (commands, scripts: string[]) =>
+        // No answer is no labels.
+        commands.appGameLogScriptMods(scripts).catch(() => ({})) as Promise<Record<string, string[]>>,
     ),
     // The vanilla cache build card (T3a): Rust sends the same `vanillaDbCacheBuildProgress` object Electron's main did.
     onVanillaDbCacheBuildProgress: (callback: Parameters<WhmmApi["onVanillaDbCacheBuildProgress"]>[0]) =>

@@ -109,7 +109,7 @@ Rust paths are below `native/crates/whmm-backend/src/`.
 | Buildings, ancillaries, campaign map and saves                                                         | `buildings.rs`, `ancillaries.rs`, `esf_map.rs`, `campaign_load.rs`, `campaign_save.rs`                                           |
 | Flows ([FLOWS.md](FLOWS.md))                                                                           | `app/manual_flow.rs`, `flows.rs`                                                                                                 |
 | Unit viewer, visuals, asset host                                                                       | `unit_viewer.rs`, `visuals_session/`, `asset_host_manager/`, `app/asset_host.rs`                                                 |
-| Game log tab                                                                                           | `app/game_logs.rs`, `game_log_list.rs`                                                                                           |
+| Game log tab                                                                                           | `app/game_logs.rs`, `game_log_list.rs`; script error mod labels: `pack_headers.rs`                                               |
 | Opening paths and links                                                                                | `shell_open.rs`                                                                                                                  |
 | Game shortcuts (`createGameShortcut`, `requestShortcutGame`)                                           | `app/shortcuts.rs`, `app/game.rs`                                                                                                |
 

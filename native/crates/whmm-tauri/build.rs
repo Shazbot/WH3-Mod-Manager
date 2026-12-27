@@ -22,6 +22,7 @@ const WEBVIEW_COMMANDS: &[&str] = &[
     "app_game_log_close",
     "app_game_log_stop_watching",
     "app_game_log_search",
+    "app_game_log_script_mods",
     "app_control_ready",
     "app_main_page_ready",
     "app_control_response",

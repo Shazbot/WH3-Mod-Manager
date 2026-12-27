@@ -113,6 +113,7 @@ export const API_MEMBER_KINDS: Record<keyof WhmmApi, ApiMemberKind> = {
   gameLogClose: "invoke",
   gameLogStopWatching: "invoke",
   gameLogSearch: "invoke",
+  gameLogScriptMods: "invoke",
   onGameLogAppend: "subscribe",
   onGameLogErrorCounts: "subscribe",
   onGameLogListChanged: "subscribe",

@@ -8,11 +8,13 @@ import {
   filterLines,
   isCompileError,
   errorStartLines,
+  findScriptErrors,
   ALL_TAGS,
   type TagFilter,
   type PrefixMode,
 } from "../../gameLog/parse";
 import { gameToSupportedGameOptions } from "../../supportedGames";
+import { useScriptModLabels } from "./useScriptModLabels";
 import { useGameLogListing } from "./useGameLogListing";
 import GameLogList from "./GameLogList";
 import GameLogTagBar from "./GameLogTagBar";
@@ -161,6 +163,9 @@ const GameLogTab = memo(({ isActive = true }: GameLogTabProps) => {
     });
     return positions;
   }, [rows, errorStarts]);
+
+  const scriptErrors = useMemo(() => findScriptErrors(lines), [lines]);
+  const scriptLabels = useScriptModLabels(scriptErrors, isActive);
 
   // Jump from a search result once that log has loaded.
   useEffect(() => {
@@ -316,6 +321,7 @@ const GameLogTab = memo(({ isActive = true }: GameLogTabProps) => {
             onPinnedChange={setIsPinned}
             scrollRequest={scrollRequest}
             flashIndex={flashIndex}
+            scriptLabels={scriptLabels}
           />
         </div>
         {isSearchOpen && <GameLogSearchPanel onJump={onJump} onClose={() => setIsSearchOpen(false)} />}

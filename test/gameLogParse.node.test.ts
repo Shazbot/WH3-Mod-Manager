@@ -7,6 +7,7 @@ import {
   countTags,
   errorStartLines,
   filterLines,
+  findScriptErrors,
   isCompileError,
   isErrorLine,
   isTagShown,
@@ -124,5 +125,35 @@ describe("tag filter", () => {
   it("filters lines by the only-shown tags", () => {
     const lines = ["[ui] <1s>    a", "[out] <1s>    b", "c"];
     expect(filterLines(lines, { tagFilter: soloTag(ALL_TAGS, "out") })).toEqual([{ kind: "line", index: 1 }]);
+  });
+});
+
+describe("script error sources", () => {
+  const script = "script\\campaign\\mod\\ovn_wizard_caliph.lua";
+  const message = `[string "${script}"]:1073: attempt to index a boolean value`;
+  const sample = [
+    "[out] <80.7s>    \tBIG FAT SCRIPT ERROR",
+    `[out] <80.7s>    \t${message}`,
+    "[out] <80.7s>    \tstack traceback:",
+    '\t[string "script\\_lib\\mod\\pj_error_wrapping.lua"]:18: in function <...>',
+  ];
+
+  it("takes the script from the message under the header, with CRLF remnants or TAB indents", () => {
+    expect(findScriptErrors(sample)).toEqual(new Map([[0, script]]));
+    expect(findScriptErrors(sample.map((line) => `${line}\r`))).toEqual(new Map([[0, script]]));
+    expect(findScriptErrors(["\t\tBIG FAT SCRIPT ERROR", `\t\t${message}`])).toEqual(new Map([[0, script]]));
+  });
+
+  it("ignores the game's own timestamped SCRIPT ERROR blocks", () => {
+    expect(findScriptErrors(["[out] <1s>    SCRIPT ERROR, timestamp <1.0s>", message])).toEqual(new Map());
+  });
+
+  it("never takes a path from the traceback", () => {
+    expect(findScriptErrors([sample[0], "no path here", sample[2], sample[3]])).toEqual(new Map());
+    expect(findScriptErrors([sample[0], "no path here", sample[2], message])).toEqual(new Map());
+  });
+
+  it("has nothing for a header whose message has not arrived", () => {
+    expect(findScriptErrors([sample[0]])).toEqual(new Map());
   });
 });

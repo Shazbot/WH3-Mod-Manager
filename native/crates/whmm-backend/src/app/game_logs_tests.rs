@@ -563,3 +563,48 @@ async fn stopping_everything_ends_the_tail_and_the_watcher() {
     fs::remove_dir_all(user_data).unwrap();
 }
 
+/// A pack holding these names, each a one byte file.
+fn script_pack(path: &Path, names: &[&str]) {
+    let mut index = Vec::new();
+    for name in names {
+        index.extend_from_slice(&1i32.to_le_bytes());
+        index.push(0);
+        index.extend_from_slice(name.as_bytes());
+        index.push(0);
+    }
+    let mut bytes = b"PFH5".to_vec();
+    for value in [0, 0, 0, names.len() as i32, index.len() as i32, 0] {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    bytes.extend(index);
+    bytes.extend(names.iter().map(|_| b'x'));
+    fs::write(path, bytes).unwrap();
+}
+
+#[tokio::test]
+async fn script_mods_are_listed_in_load_order_and_bad_requests_are_dropped() {
+    let dir = temp_dir("script-mods");
+    let (state, _) = booted(Some(&dir), &dir);
+    let pack = |name: &str| dir.join(name).to_string_lossy().into_owned();
+    let mut mods = Vec::new();
+    for (name, enabled, deleted) in [("c.pack", true, false), ("a.pack", false, false), ("b.pack", true, false), ("gone.pack", true, true)] {
+        script_pack(&dir.join(name), &["script\\campaign\\mod\\x.lua", "script\\a.txt", "db\\x.lua"]);
+        mods.push(serde_json::json!({ "name": name, "path": pack(name), "isEnabled": enabled, "isDeleted": deleted }));
+    }
+    mods.push(serde_json::json!({ "name": "no-path.pack", "path": "" }));
+    state.txn(|tx| {
+        tx.set("allMods", Json::parse(&Value::Array(mods).to_string()).unwrap());
+    });
+    let sent = "Script/Campaign/Mod/X.lua";
+    let scripts = [sent, "script\\vanilla.lua", "script\\a.txt", "db\\x.lua"].map(String::from).to_vec();
+    let found = state.game_log_script_mods(scripts).await;
+    // Disabled mods are included: the renderer puts the enabled ones first.
+    assert_eq!(found, HashMap::from([(sent.to_owned(), vec![pack("a.pack"), pack("b.pack"), pack("c.pack")])]));
+    assert!(state.game_log_script_mods(Vec::new()).await.is_empty());
+    let long = format!("script\\{}.lua", "x".repeat(MAX_SCRIPT_PATH_BYTES));
+    assert!(state.game_log_script_mods(vec![long]).await.is_empty());
+    let mut too_many = vec!["script\\vanilla.lua".to_owned(); MAX_SCRIPT_LOOKUPS];
+    too_many.push(sent.to_owned());
+    assert!(state.game_log_script_mods(too_many).await.is_empty());
+    fs::remove_dir_all(dir).unwrap();
+}

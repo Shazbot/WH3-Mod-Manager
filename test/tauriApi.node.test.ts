@@ -858,6 +858,7 @@ describe("tauri game log members (T2b)", () => {
     const appGameLogOpen = vi.fn(async (path: string | null) => ({ success: path !== null, lines: ["a"] }));
     const appGameLogClose = vi.fn(async () => ({ success: true }));
     const appGameLogStopWatching = vi.fn(async () => ({ success: true }));
+    const appGameLogScriptMods = vi.fn(async () => ({ "script\\x.lua": ["C:\\mods\\x.pack"] }));
     const appGameLogSearch = vi.fn(async () => {
       throw new Error("boom");
     });
@@ -869,6 +870,7 @@ describe("tauri game log members (T2b)", () => {
         appGameLogClose,
         appGameLogStopWatching,
         appGameLogSearch,
+        appGameLogScriptMods,
       }),
     }) as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
     await expect(api.gameLogList()).resolves.toEqual({ success: true, logs: [], errorCounts: {} });
@@ -888,6 +890,8 @@ describe("tauri game log members (T2b)", () => {
     });
     await api.gameLogSearch(null);
     expect(appGameLogSearch).toHaveBeenLastCalledWith({});
+    await expect(api.gameLogScriptMods(["script\\x.lua"])).resolves.toEqual({ "script\\x.lua": ["C:\\mods\\x.pack"] });
+    expect(appGameLogScriptMods).toHaveBeenLastCalledWith(["script\\x.lua"]);
   });
 
   it("subscribes to the three game log channels and hands the payloads on", () => {

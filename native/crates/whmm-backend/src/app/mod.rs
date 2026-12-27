@@ -649,6 +649,11 @@ impl AppApi<'_> {
         self.state().game_log_search(args).await
     }
 
+    /// `gameLogScriptMods`: which installed mods contain the scripts a log's errors name.
+    pub async fn game_log_script_mods(&self, scripts: Vec<String>) -> std::collections::HashMap<String, Vec<String>> {
+        self.state().game_log_script_mods(scripts).await
+    }
+
     /// Stops the open game log and the log list watcher and waits for them (main window closed, quit).
     pub async fn stop_game_logs(&self) {
         self.state().stop_game_logs().await;

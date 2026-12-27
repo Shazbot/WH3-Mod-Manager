@@ -59,6 +59,32 @@ export const errorStartLines = (lines: readonly string[]): number[] => {
   return starts;
 };
 
+const SCRIPT_ERROR_HEADER_PATTERN = /^\s*BIG FAT SCRIPT ERROR\s*$/;
+/** `[string "script\campaign\mod\x.lua"]:123: message`, at the start of the line. */
+const SCRIPT_MESSAGE_PATTERN = /^\s*\[string "(script[\\/][^"]+\.lua)"\]:\d+:/i;
+const SCRIPT_MESSAGE_LINES = 3;
+
+/**
+ * For each pj_console "BIG FAT SCRIPT ERROR" header line: the script its error message names. The traceback's paths are
+ * never used, and a header whose message has not arrived yet has no entry.
+ */
+export const findScriptErrors = (lines: readonly string[]): Map<number, string> => {
+  const scripts = new Map<number, string>();
+  lines.forEach((line, index) => {
+    if (!line.includes("BIG FAT SCRIPT ERROR") || !SCRIPT_ERROR_HEADER_PATTERN.test(parseLine(line).body)) return;
+    for (let next = index + 1; next <= index + SCRIPT_MESSAGE_LINES && next < lines.length; next++) {
+      const { body } = parseLine(lines[next]);
+      const script = SCRIPT_MESSAGE_PATTERN.exec(body)?.[1];
+      if (script) {
+        scripts.set(index, script);
+        return;
+      }
+      if (/stack traceback:|script error/i.test(body)) return;
+    }
+  });
+  return scripts;
+};
+
 export const tagOf = (line: string): string => parseLine(line).tag ?? OTHER_TAG;
 
 export const compileQuery = (

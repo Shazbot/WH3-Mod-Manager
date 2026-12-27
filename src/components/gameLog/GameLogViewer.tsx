@@ -13,6 +13,7 @@ import {
 import { AutoSizer } from "react-virtualized";
 import { VscWarning } from "react-icons/vsc";
 import { isErrorLine, stripPrefix, type PrefixMode, type VisibleRow } from "../../gameLog/parse";
+import type { ScriptModLabel } from "../../gameLog/scriptModLabels";
 
 export const ROW_HEIGHT = 20;
 
@@ -46,9 +47,11 @@ export type GameLogViewerProps = {
   /** Row position to scroll to; a new nonce re-triggers the scroll. */
   scrollRequest: { position: number; nonce: number } | undefined;
   flashIndex: number | undefined;
+  /** The mod named on a script error's header line, by line index. */
+  scriptLabels: ReadonlyMap<number, ScriptModLabel>;
 };
 
-type ItemData = Pick<GameLogViewerProps, "lines" | "rows" | "prefixMode" | "flashIndex"> & {
+type ItemData = Pick<GameLogViewerProps, "lines" | "rows" | "prefixMode" | "flashIndex" | "scriptLabels"> & {
   selected: ReadonlySet<number>;
   onGutterMouseDown: (position: number, event: MouseEvent) => void;
 };
@@ -96,6 +99,7 @@ const Row = memo(({ index, style, data }: ListChildComponentProps<ItemData>) => 
   const isError = isErrorLine(line);
   const isFlashing = data.flashIndex === row.index;
   const isSelected = data.selected.has(row.index);
+  const scriptLabel = data.scriptLabels.get(row.index);
   return (
     <div
       style={{ ...style, tabSize: 4 }}
@@ -115,13 +119,24 @@ const Row = memo(({ index, style, data }: ListChildComponentProps<ItemData>) => 
         {isError && <VscWarning aria-label="Error" />}
       </span>
       <span>{stripPrefix(line, data.prefixMode)}</span>
+      {scriptLabel && (
+        <button
+          type="button"
+          className="ml-2 h-4 shrink-0 select-none rounded border border-gray-600 bg-gray-700 px-1 text-[11px] leading-[14px] text-blue-200 hover:bg-gray-600 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-blue-400"
+          title={scriptLabel.title}
+          aria-label={`Open the pack of ${scriptLabel.text}`}
+          onClick={() => window.api?.requestOpenModInViewer(scriptLabel.packPath)}
+        >
+          {scriptLabel.text}
+        </button>
+      )}
     </div>
   );
 });
 Row.displayName = "GameLogRow";
 
 const GameLogViewer = memo((props: GameLogViewerProps) => {
-  const { logPath, lines, rows, prefixMode, flashIndex, isPinned, onPinnedChange, scrollRequest } = props;
+  const { logPath, lines, rows, prefixMode, flashIndex, isPinned, onPinnedChange, scrollRequest, scriptLabels } = props;
   const listRef = useRef<FixedSizeListHandle>(null);
   const outerRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -140,7 +155,9 @@ const GameLogViewer = memo((props: GameLogViewerProps) => {
   let maxChars = 0;
   for (const row of rows) {
     if (row.kind !== "line") continue;
-    const length = stripPrefix(lines[row.index], prefixMode).length;
+    const label = scriptLabels.get(row.index);
+    // The extra characters cover the label's margin and padding and the line's leading TAB.
+    const length = stripPrefix(lines[row.index], prefixMode).length + (label ? label.text.length + 6 : 0);
     if (length > maxChars) maxChars = length;
   }
 
@@ -277,7 +294,7 @@ const GameLogViewer = memo((props: GameLogViewerProps) => {
     void navigator.clipboard.writeText(text);
   };
 
-  const itemData: ItemData = { lines, rows, prefixMode, flashIndex, selected, onGutterMouseDown };
+  const itemData: ItemData = { lines, rows, prefixMode, flashIndex, scriptLabels, selected, onGutterMouseDown };
   const containerStyle = { "--log-width": `calc(${maxChars}ch + 4.5rem)` } as CSSProperties;
 
   return (

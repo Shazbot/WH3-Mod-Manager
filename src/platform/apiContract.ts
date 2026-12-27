@@ -275,6 +275,8 @@ export interface WhmmApi {
     success: boolean;
   }>;
   gameLogSearch: (request: { query: string; isRegex: boolean; caseSensitive: boolean }) => Promise<GameLogSearchResult>;
+  /** The installed mods (pack paths) containing each script, keyed as asked; scripts no mod has are left out. */
+  gameLogScriptMods: (scripts: string[]) => Promise<Record<string, string[]>>;
   onGameLogAppend: (callback: (payload: { path: string; lines: string[]; isReset: boolean }) => void) => () => void;
   onGameLogErrorCounts: (callback: (counts: Record<string, number>) => void) => () => void;
   onGameLogListChanged: (callback: () => void) => () => void;

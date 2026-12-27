@@ -1,5 +1,5 @@
 //! Batched, main-process pack header scans and the compatible zstd JSON cache.
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -83,6 +83,9 @@ struct HeaderCacheEntry {
     load_order_rules_file_name: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     load_order_rules: Option<Value>,
+    /// The pack's Lua scripts (`script_name`), for the Game Log tab. Not sent to the renderer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    script_files: Option<Vec<String>>,
     #[serde(flatten)]
     extra: HashMap<String, Value>,
 }
@@ -193,7 +196,15 @@ fn is_flow(name: &str) -> bool {
     normalized.starts_with("whmmflows\\")
 }
 
-fn read_header(path: &str, game: PackGame) -> PackHeaderData {
+/// A `.lua` file under `script\`, lower case with backslashes: the form the game's error messages are matched in.
+pub(crate) fn script_name(name: &str) -> Option<String> {
+    let normalized = name.replace('/', "\\").to_lowercase();
+    (normalized.starts_with("script\\") && normalized.ends_with(".lua")).then_some(normalized)
+}
+
+/// The header flags, and the pack's scripts. The scripts are `None` when the file could not be read, so that the next
+/// scan reads it again.
+fn read_header(path: &str, game: PackGame) -> (PackHeaderData, Option<Vec<String>>) {
     let mut result = PackHeaderData {
         path: path.into(),
         is_movie: false,
@@ -205,27 +216,27 @@ fn read_header(path: &str, game: PackGame) -> PackHeaderData {
         dependency_packs: Vec::new(),
     };
     let Ok(mut file) = File::open(path) else {
-        return result;
+        return (result, None);
     };
     let Ok(file_size) = file.metadata().map(|metadata| metadata.len()) else {
-        return result;
+        return (result, None);
     };
     let Ok(byte_mask) = read_i32(&mut file, 4) else {
-        return result;
+        return (result, None);
     };
     result.is_movie = byte_mask == 4;
     let Ok(dependency_size) = read_i32(&mut file, 12) else {
-        return result;
+        return (result, None);
     };
     let Ok(file_count) = read_i32(&mut file, 16) else {
-        return result;
+        return (result, None);
     };
     let Ok(index_size) = read_i32(&mut file, 20) else {
-        return result;
+        return (result, None);
     };
     if dependency_size > 0 {
         if HEADER_SIZE.saturating_add(dependency_size as u64) > file_size {
-            return result;
+            return (result, None);
         }
         let mut bytes = vec![0; dependency_size as usize];
         if file.seek(SeekFrom::Start(HEADER_SIZE)).is_ok() && file.read_exact(&mut bytes).is_ok() {
@@ -239,23 +250,24 @@ fn read_header(path: &str, game: PackGame) -> PackHeaderData {
                 }
             }
         } else {
-            return result;
+            return (result, None);
         }
     }
     if file_count <= 0 || index_size <= 0 {
-        return result;
+        return (result, Some(Vec::new()));
     }
     let index_start = HEADER_SIZE.saturating_add(dependency_size.max(0) as u64);
     if index_start.saturating_add(index_size as u64) > file_size {
-        return result;
+        return (result, None);
     }
     let mut index = vec![0; index_size as usize];
     if file.seek(SeekFrom::Start(index_start)).is_err() || file.read_exact(&mut index).is_err() {
-        return result;
+        return (result, None);
     }
     let has_compression = game.supports_compression();
     let has_hash = byte_mask & 0x40 != 0;
     let mut position = 0;
+    let mut scripts = Vec::new();
     for _ in 0..file_count {
         let Some((name, next)) = index_name(&index, position, has_compression, has_hash) else {
             break;
@@ -273,16 +285,10 @@ fn read_header(path: &str, game: PackGame) -> PackHeaderData {
         if !result.has_flows && is_flow(&name) {
             result.has_flows = true;
         }
-        if result.has_startpos
-            && result.has_load_order_rules
-            && result.has_native_patches
-            && result.has_flows
-        {
-            break;
-        }
+        scripts.extend(script_name(&name));
         position = next;
     }
-    result
+    (result, Some(scripts))
 }
 
 fn cache_hit(entry: &HeaderCacheEntry, size: u64, mtime: f64) -> bool {
@@ -292,6 +298,7 @@ fn cache_hit(entry: &HeaderCacheEntry, size: u64, mtime: f64) -> bool {
         && entry.has_load_order_rules.is_some()
         && entry.has_native_patches.is_some()
         && entry.has_flows.is_some()
+        && entry.script_files.is_some()
 }
 
 fn normalize_rule_pack_name(name: &str) -> String {
@@ -432,7 +439,29 @@ pub(crate) fn saved_pack_load_order_rules(path: &str, game: PackGame) -> Vec<Pac
     read_rules(path, game, "whmm\\load_order.whmm")
 }
 
+/// For each wanted script (in `script_name` form), the packs of `args.paths` that hold it, in that order.
+pub(crate) fn find_scripts(args: PackHeadersScanArgs, wanted: &[String]) -> Result<Vec<Vec<String>>, CommandError> {
+    let mut found = vec![Vec::new(); wanted.len()];
+    scan_with(args, &mut |path, scripts| {
+        let scripts: HashSet<&str> = scripts.iter().map(String::as_str).collect();
+        for (packs, script) in found.iter_mut().zip(wanted) {
+            if scripts.contains(script.as_str()) {
+                packs.push(path.to_owned());
+            }
+        }
+    })?;
+    Ok(found)
+}
+
 pub(crate) fn scan(args: PackHeadersScanArgs) -> Result<PackHeadersScanResult, CommandError> {
+    scan_with(args, &mut |_, _| {})
+}
+
+/// `scan`, also handing each readable pack's scripts to `on_scripts`.
+fn scan_with(
+    args: PackHeadersScanArgs,
+    on_scripts: &mut dyn FnMut(&str, &[String]),
+) -> Result<PackHeadersScanResult, CommandError> {
     let game = PackGame::from_id(&args.game)
         .ok_or_else(|| CommandError::invalid_args("unknown pack game"))?;
     let path = cache_file(&args.user_data_path);
@@ -484,6 +513,7 @@ pub(crate) fn scan(args: PackHeadersScanArgs) -> Result<PackHeadersScanResult, C
         let old = old_key.as_ref().and_then(|key| cache.entries.get(key));
         if let Some(entry) = old.filter(|entry| cache_hit(entry, size, mtime)) {
             cache_hits += 1;
+            on_scripts(&raw_path, entry.script_files.as_deref().unwrap_or_default());
             let header = PackHeaderData {
                 path: raw_path,
                 is_movie: entry.is_movie,
@@ -529,7 +559,8 @@ pub(crate) fn scan(args: PackHeadersScanArgs) -> Result<PackHeadersScanResult, C
             headers.push(header);
             continue;
         }
-        let header = read_header(&raw_path, game);
+        let (header, script_files) = read_header(&raw_path, game);
+        on_scripts(&raw_path, script_files.as_deref().unwrap_or_default());
         let reusable_rules = old
             .filter(|entry| {
                 entry.size == Some(size as f64) && entry.last_changed_local == Some(mtime)
@@ -546,6 +577,7 @@ pub(crate) fn scan(args: PackHeadersScanArgs) -> Result<PackHeadersScanResult, C
             has_flows: Some(header.has_flows),
             load_order_rules_file_name: header.load_order_rules_file_name.clone(),
             load_order_rules: reusable_rules,
+            script_files,
             extra: old.map(|entry| entry.extra.clone()).unwrap_or_default(),
         };
         if header.has_load_order_rules {
@@ -643,7 +675,7 @@ mod tests {
             ),
         )
         .unwrap();
-        let header = read_header(path.to_str().unwrap(), PackGame::Wh3);
+        let header = read_header(path.to_str().unwrap(), PackGame::Wh3).0;
         assert!(!header.is_movie);
         assert!(header.has_startpos);
         assert!(header.has_load_order_rules);
@@ -662,7 +694,7 @@ mod tests {
         let mut bytes = make_pack(&[("startpos.esf", b"x")], b"", 4);
         bytes[16..20].copy_from_slice(&2i32.to_le_bytes());
         fs::write(&path, bytes).unwrap();
-        let header = read_header(path.to_str().unwrap(), PackGame::Wh3);
+        let header = read_header(path.to_str().unwrap(), PackGame::Wh3).0;
         assert!(header.is_movie);
         assert!(header.has_startpos);
         fs::remove_dir_all(dir).unwrap();
@@ -731,7 +763,7 @@ mod tests {
         let flags = |names: &[&str], byte_mask: i32| {
             let entries: Vec<(&str, &[u8])> = names.iter().map(|name| (*name, b"x".as_slice())).collect();
             fs::write(&path, make_pack(&entries, b"data.pack\0", byte_mask)).unwrap();
-            let header = read_header(path.to_str().unwrap(), PackGame::Wh3);
+            let header = read_header(path.to_str().unwrap(), PackGame::Wh3).0;
             assert_eq!(header.dependency_packs, ["data.pack"]);
             let found = [header.has_startpos, header.has_load_order_rules, header.has_native_patches, header.has_flows];
             (found, header.load_order_rules_file_name)
@@ -762,7 +794,7 @@ mod tests {
         bytes.extend_from_slice(name);
         bytes.push(b'x');
         fs::write(&path, bytes).unwrap();
-        assert!(read_header(path.to_str().unwrap(), PackGame::Attila).has_startpos);
+        assert!(read_header(path.to_str().unwrap(), PackGame::Attila).0.has_startpos);
         fs::remove_dir_all(dir).unwrap();
     }
 
@@ -806,7 +838,7 @@ mod tests {
             pack("truncated.pack", 0, b"", truncated, 3),
         ];
         let header_of = |path: &std::path::Path| {
-            let mut value = serde_json::to_value(read_header(path.to_str().unwrap(), PackGame::Wh3)).unwrap();
+            let mut value = serde_json::to_value(read_header(path.to_str().unwrap(), PackGame::Wh3).0).unwrap();
             value.as_object_mut().unwrap().remove("path");
             value
         };
@@ -837,14 +869,64 @@ mod tests {
     /// An entry written before a flag existed is read again.
     #[test]
     fn a_cache_entry_without_every_flag_is_not_a_hit() {
-        let full = serde_json::json!({"size": 3, "lastChangedLocal": 5, "hasStartpos": false, "hasLoadOrderRules": false, "hasNativePatches": false, "hasFlows": false});
+        let full = serde_json::json!({"size": 3, "lastChangedLocal": 5, "hasStartpos": false, "hasLoadOrderRules": false, "hasNativePatches": false, "hasFlows": false, "scriptFiles": []});
         let hit = |value: &Value, size: u64, mtime: f64| cache_hit(&serde_json::from_value(value.clone()).unwrap(), size, mtime);
         assert!(hit(&full, 3, 5.0));
         assert!(!hit(&full, 4, 5.0) && !hit(&full, 3, 6.0));
-        for missing in ["size", "lastChangedLocal", "hasStartpos", "hasLoadOrderRules", "hasNativePatches", "hasFlows"] {
+        for missing in ["size", "lastChangedLocal", "hasStartpos", "hasLoadOrderRules", "hasNativePatches", "hasFlows", "scriptFiles"] {
             let mut entry = full.clone();
             entry.as_object_mut().unwrap().remove(missing);
             assert!(!hit(&entry, 3, 5.0), "{missing}");
         }
+    }
+
+    #[test]
+    fn scripts_are_found_per_pack_and_reread_when_the_entry_or_pack_is_old() {
+        let dir = temp_dir("scripts");
+        let user_data = dir.join("userData");
+        fs::create_dir_all(&user_data).unwrap();
+        let (first, second) = (dir.join("a.pack"), dir.join("b.pack"));
+        // The flag files come first: the scripts after them are still read.
+        let entries: [(&str, &[u8]); 7] = [
+            ("campaigns\\x\\startpos.esf", b"x"),
+            ("whmm\\load_order.whmm", b"x"),
+            ("whmm_patches\\x.wh3patch.json", b"x"),
+            ("whmmflows\\x.json", b"x"),
+            ("Script/Campaign/Mod/Wizard.LUA", b"x"),
+            ("script\\notes.txt", b"x"),
+            ("db\\script\\other.lua", b"x"),
+        ];
+        fs::write(&first, make_pack(&entries, b"", 0)).unwrap();
+        fs::write(&second, make_pack(&[("script\\campaign\\mod\\wizard.lua", b"x")], b"", 0)).unwrap();
+        let paths: Vec<String> = [&first, &second].iter().map(|path| path.to_string_lossy().into_owned()).collect();
+        let args = PackHeadersScanArgs {
+            game: "wh3".into(),
+            user_data_path: user_data.to_string_lossy().into_owned(),
+            paths: paths.clone(),
+        };
+        let wanted: Vec<String> = ["script\\campaign\\mod\\wizard.lua", "script\\vanilla.lua", "script\\notes.txt"]
+            .map(String::from)
+            .into();
+        let expected = vec![paths.clone(), Vec::new(), Vec::new()];
+        assert_eq!(find_scripts(args.clone(), &wanted).unwrap(), expected);
+        assert_eq!(scan(args.clone()).unwrap().cache_hits, 2);
+        assert_eq!(find_scripts(args.clone(), &wanted).unwrap(), expected);
+
+        // An entry from before the scripts were stored is read again.
+        {
+            let mut caches = state().lock().unwrap();
+            let cache = caches.get_mut(&normalized_path(&cache_file(&args.user_data_path).to_string_lossy())).unwrap();
+            cache.entries.get_mut(&paths[0]).unwrap().script_files = None;
+        }
+        let rescan = scan(args.clone()).unwrap();
+        assert_eq!((rescan.scanned, rescan.cache_hits), (1, 1));
+        assert_eq!(find_scripts(args.clone(), &wanted).unwrap(), expected);
+
+        fs::write(&first, make_pack(&[("script\\vanilla.lua", b"x")], b"", 0)).unwrap();
+        assert_eq!(
+            find_scripts(args, &wanted).unwrap(),
+            vec![vec![paths[1].clone()], vec![paths[0].clone()], Vec::new()]
+        );
+        fs::remove_dir_all(dir).unwrap();
     }
 }

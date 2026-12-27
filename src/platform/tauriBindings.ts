@@ -49,6 +49,8 @@ export const commands = {
 	appGameLogStopWatching: (options?: InvokeOptions) => __TAURI_INVOKE<GameLogDone>("app_game_log_stop_watching", undefined, options),
 	/**  `gameLogSearch`. */
 	appGameLogSearch: (request: GameLogSearchArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<GameLogSearchResult_Serialize>("app_game_log_search", { request }, options),
+	/**  `gameLogScriptMods`. */
+	appGameLogScriptMods: (scripts: string[], options?: InvokeOptions) => __TAURI_INVOKE<{ [key in string]: string[] }>("app_game_log_script_mods", { scripts }, options),
 	/**  The main window's renderer is ready for the CLI and MCP (`sendAppControlReady`). The one main webview is page 1. */
 	appControlReady: (options?: InvokeOptions) => __TAURI_INVOKE<void>("app_control_ready", undefined, options),
 	/**
