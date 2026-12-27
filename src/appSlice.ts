@@ -1335,12 +1335,13 @@ const appSlice = createSlice({
       state.visualsSplitRatio = fromConfigAppState.visualsSplitRatio ?? state.visualsSplitRatio;
       state.visualsTreeSplitRatio = fromConfigAppState.visualsTreeSplitRatio ?? state.visualsTreeSplitRatio;
       state.unitViewerMode =
-        fromConfigAppState.unitViewerMode === "visualize" || fromConfigAppState.unitViewerMode === "compare"
+        fromConfigAppState.unitViewerMode === "compare" || fromConfigAppState.unitViewerMode === "mods"
           ? fromConfigAppState.unitViewerMode
           : "visualize";
       state.unitViewerShowWireframe = fromConfigAppState.unitViewerShowWireframe ?? true;
       state.unitViewerUnsyncedAnimations = fromConfigAppState.unitViewerUnsyncedAnimations ?? true;
       state.unitViewerShowUnitCard = fromConfigAppState.unitViewerShowUnitCard ?? true;
+      state.unitViewerShowModdedStats = fromConfigAppState.unitViewerShowModdedStats ?? false;
       state.recentPackPaths = sanitizeRecentPackPaths(fromConfigAppState.recentPackPaths, vanillaPackNames);
 
       const categoriesFromMods = new Set(state.currentPreset.mods.map((mod) => mod.categories ?? []).flat());
@@ -1804,6 +1805,9 @@ const appSlice = createSlice({
     setUnitViewerShowUnitCard: (state: AppState, action: PayloadAction<boolean>) => {
       state.unitViewerShowUnitCard = action.payload;
     },
+    setUnitViewerShowModdedStats: (state: AppState, action: PayloadAction<boolean>) => {
+      state.unitViewerShowModdedStats = action.payload;
+    },
     toggleIsPresetAuthorEnabled: (state: AppState) => {
       state.isPresetAuthorEnabled = !state.isPresetAuthorEnabled;
     },
@@ -2265,6 +2269,7 @@ export const {
   setUnitViewerShowWireframe,
   setUnitViewerUnsyncedAnimations,
   setUnitViewerShowUnitCard,
+  setUnitViewerShowModdedStats,
   setModListDensity,
   setBuildingsZoom,
   setModListWidth,

@@ -362,6 +362,7 @@ declare global {
     unitViewerUnsyncedAnimations: boolean;
     /** Whether the Unit Viewer shows the unit card alongside the visualization. */
     unitViewerShowUnitCard: boolean;
+    unitViewerShowModdedStats: boolean;
     mapCampaignName: string;
     mapSelectedRegion?: MapRegionSelection;
     /** Save file name the map panel should import once its map is loaded; cleared when consumed. */
@@ -432,7 +433,7 @@ declare global {
 
   type ModListWidth = "default" | "wide" | "full";
 
-  type UnitViewerMode = "visualize" | "compare";
+  type UnitViewerMode = "visualize" | "compare" | "mods";
 
   type WorkshopModStagingMode = import("./utility/workshopStagingTypes").WorkshopModStagingMode;
   type WorkshopOptimizerOptions = import("./workshopModOptimizer/options").WorkshopOptimizerOptions;
@@ -521,6 +522,7 @@ declare global {
     | "unitViewerShowWireframe"
     | "unitViewerUnsyncedAnimations"
     | "unitViewerShowUnitCard"
+    | "unitViewerShowModdedStats"
     | "recentPackPaths"
   >;
 

@@ -1,10 +1,12 @@
 //! Unit Viewer data (S3c): the 45 tables kept as chunks ([`extract`]), the model assembled from them ([`assemble`]),
+//! one unit as each mod changes it ([`variants`]),
 //! the Visuals tab's part list ([`parts`]) and the vanilla core disk cache ([`cache`]).
 pub mod assemble;
 pub mod cache;
 pub mod extract;
 pub mod model_cache;
 pub mod parts;
+pub mod variants;
 
 #[cfg(test)]
 mod tests;

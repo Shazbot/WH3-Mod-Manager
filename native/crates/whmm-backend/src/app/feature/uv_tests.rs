@@ -13,7 +13,7 @@ use super::ancillaries::Ancillaries;
 use super::env::AppEnv;
 use super::ancillaries::AncillariesCommands;
 use super::buildings::{BuildingsCommands, TableSchemaCommands};
-use super::unit_viewer::{UnitDetails, UnitViewerCommands};
+use super::unit_viewer::{ModVariants, UnitDetails, UnitViewerCommands};
 use super::visuals::VisualsCommands;
 use crate::ancillaries::{AncillariesBuildArgs, AncillariesBuildResult, AncillariesCatalogArgs, AncillariesDetailArgs};
 use crate::app::state::AppState;
@@ -21,7 +21,7 @@ use crate::asset_editor_ipc::AssetEditorOpenArgs;
 use crate::buildings::{BuildingsBuildArgs, BuildingsBuildResult, BuildingsCaiRowsArgs, BuildingsCatalogArgs, BuildingsRegionViewArgs};
 use crate::esf_map::{EsfMapArgs, EsfMapResult};
 use crate::schema_cache::TableSchemasArgs;
-use crate::unit_viewer::{UnitViewerBuildArgs, UnitViewerBuildResult, UnitViewerCatalogArgs, UnitViewerDetailsArgs, UnitViewerSignatureArgs};
+use crate::unit_viewer::{UnitViewerBuildArgs, UnitViewerBuildResult, UnitViewerCatalogArgs, UnitViewerDetailsArgs, UnitViewerModVariantsArgs, UnitViewerSignatureArgs};
 use crate::visuals::VisualsUnitsArgs;
 use crate::visuals_session::commands::{
     VisualsReadVmdArgs, VisualsReadVmdResult, VisualsResolvedFile, VisualsSearchArgs, VisualsSessionDiagnosticsArgs,
@@ -196,6 +196,19 @@ impl UnitViewerCommands for FakeEnv {
                 icon_paths: Vec<String>,
             }
             parsed::<Option<Details>>(&text).map(|d| UnitDetails { unit: d.unit.get().to_owned(), icon_paths: d.icon_paths })
+        })
+    }
+
+    fn unit_viewer_mod_variants(&self, a: UnitViewerModVariantsArgs) -> Fut<'_, Result<Option<ModVariants>, CommandError>> {
+        let build = a.build.as_ref().map(|b| mods_json(b.mods.iter().map(|m| (&m.path, m.load_order, m.last_changed_local))));
+        self.answer("unit_viewer_mod_variants", json!({ "signature": a.signature, "unitKey": a.unit_key, "build": build }), |text| {
+            #[derive(serde::Deserialize)]
+            #[serde(rename_all = "camelCase")]
+            struct Answer {
+                json: Box<serde_json::value::RawValue>,
+                icon_paths: Vec<String>,
+            }
+            parsed::<Option<Answer>>(&text).map(|a| ModVariants { json: a.json.get().to_owned(), icon_paths: a.icon_paths })
         })
     }
 
@@ -742,6 +755,34 @@ async fn details_rebuild_a_lost_model_from_the_session_mods_and_hand_out_session
     env.say("unit_viewer_details", vec![Ok(r#"{"unit":{},"iconPaths":[]}"#.into())]);
     env.say("unit_viewer_assets_resolve", vec![Ok(r#"{"resolved":[],"expired":true}"#.into())]);
     assert_eq!(parse(&uv.details(&session, "u1").await), json!({ "success": false, "error": EXPIRED }));
+}
+
+#[tokio::test]
+async fn mod_variants_load_the_tables_once_asked_and_answer_like_details() {
+    let w = world("uv-variants");
+    let env = FakeEnv::new(&w);
+    let uv = UnitViewer { state: &w.state, env: &env };
+    env.say("unit_viewer_build", vec![build_answer(true, "S1", 1, false)]);
+    env.say("unit_viewer_catalog", vec![Ok("{}".into())]);
+    let mods = vec![a_mod("a.pack", 1.0, 5.0), a_mod("b.pack", 2.0, 5.0)];
+    let session = parse(&uv.catalog(mods).await)["sessionId"].as_str().unwrap().to_owned();
+    env.say("unit_viewer_mod_variants", vec![
+        gone("UNIT_VIEWER_VARIANTS_MISSING"),
+        Ok(r#"{"json":{"vanilla":{"constants":{}},"mods":[]},"iconPaths":["ui\\a.png"]}"#.into()),
+    ]);
+    env.say("unit_viewer_assets_resolve", vec![Ok(r#"{"resolved":["ui\\a.png"],"expired":false}"#.into())]);
+    let url = whmm_features::asset_url::unit_asset_url_with(&w.state.asset_url_base(), &session, "ui\\a.png");
+    assert_eq!(
+        parse(&uv.mod_variants(&session, "u1").await),
+        json!({ "success": true, "vanilla": { "constants": {} }, "mods": [], "icons": { "ui\\a.png": url } })
+    );
+    let calls = env.calls_of("unit_viewer_mod_variants");
+    assert_eq!(calls[0]["build"], Value::Null);
+    let paths: Vec<&str> = calls[1]["build"].as_array().unwrap().iter().map(|m| m["path"].as_str().unwrap()).collect();
+    assert_eq!(paths, ["b.pack", "a.pack"], "the build order: the first sorted mod is applied last");
+    env.say("unit_viewer_mod_variants", vec![Ok("null".into())]);
+    assert_eq!(parse(&uv.mod_variants(&session, "nope").await), json!({ "success": false, "error": "Unit nope was not found" }));
+    assert_eq!(parse(&uv.mod_variants("unknown", "u1").await), json!({ "success": false, "error": EXPIRED }));
 }
 
 #[tokio::test]

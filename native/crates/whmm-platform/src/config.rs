@@ -230,7 +230,7 @@ fn with_defaults(mut config: JsonObject) -> JsonObject {
             _ => default,
         }
     };
-    let unit_viewer_mode = if matches!(get("unitViewerMode"), Some(Json::Str(mode)) if mode == "compare") { "compare" } else { "visualize" };
+    let unit_viewer_mode = string_in(get("unitViewerMode"), &["compare", "mods"]).unwrap_or_else(|| "visualize".into());
     let mod_list_width = string_in(get("modListWidth"), &["default", "wide", "full"]).unwrap_or_else(|| "default".into());
     let orientation = string_in(get("visualsSplitOrientation"), &["columns", "rows"]);
     let mut set = |key: &str, value: Json| {
@@ -263,6 +263,7 @@ fn with_defaults(mut config: JsonObject) -> JsonObject {
     set("unitViewerShowWireframe", nullish_or("unitViewerShowWireframe", true.into()));
     set("unitViewerUnsyncedAnimations", nullish_or("unitViewerUnsyncedAnimations", true.into()));
     set("unitViewerShowUnitCard", nullish_or("unitViewerShowUnitCard", true.into()));
+    set("unitViewerShowModdedStats", nullish_or("unitViewerShowModdedStats", false.into()));
     set("moddersPrefix", nullish_or("moddersPrefix", "".into()));
     set("canDisableAlwaysEnabledMods", nullish_or("canDisableAlwaysEnabledMods", false.into()));
     set("isRigidModelV2CompressionEnabled", nullish_or("isRigidModelV2CompressionEnabled", true.into()));

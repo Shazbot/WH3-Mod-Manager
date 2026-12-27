@@ -2,6 +2,7 @@ use super::assemble::*;
 use super::cache;
 use super::extract::{table_index, Chunk, RawUnits};
 use super::parts::unit_parts;
+use super::variants::{UnitVariants, Variant, VariantSource};
 use crate::cache::PackIdentity;
 use crate::skills::cache::CoreKey;
 use std::collections::HashMap;
@@ -500,4 +501,141 @@ fn the_model_cache_round_trips_lazily_and_misses() {
     assert!(model_cache::load(&path, "sig", "1.0.0").is_none(), "garbage");
     assert!(model_cache::load(&dir.join("missing.bin").to_string_lossy(), "sig", "1.0.0").is_none());
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Per mod variants
+
+const MOD_A: &str = "mods\\a.pack";
+const MOD_B: &str = "mods\\b.pack";
+
+fn source(raw: RawUnits) -> VariantSource {
+    let mods = [MOD_A, MOD_B].map(|m| (m.to_string(), HashMap::new()));
+    VariantSource::new(raw, mods.into())
+}
+
+fn variants(source: &VariantSource, unit: &str) -> UnitVariants {
+    source.variants(unit, &|_| None).unwrap_or_else(|| panic!("no unit {unit}"))
+}
+
+fn num_men(v: &Variant) -> Option<f64> {
+    v.unit.as_ref().map(|u| u.num_men.0)
+}
+
+/// `u_w` with a weapon of its own, so that a mod can change the weapon alone.
+fn armed() -> RawUnits {
+    let mut raw = base();
+    add(&mut raw, "main_units_tables", &["unit", "land_unit", "num_men"], &[&["u_w", "l_w", "10"]], None);
+    add(&mut raw, "land_units_tables", &["key", "man_entity", "primary_melee_weapon"], &[&["l_w", "e_man", "w1"]], None);
+    add(&mut raw, "melee_weapons_tables", &["key", "damage"], &[&["w1", "20"]], None);
+    raw
+}
+
+#[test]
+fn two_mods_on_one_stat() {
+    let mut raw = base();
+    for (men, origin) in [("50", MOD_A), ("60", MOD_B)] {
+        add(&mut raw, "main_units_tables", &["unit", "land_unit", "num_men"], &[&["u_inf", "l_inf", men]], Some(origin));
+    }
+    let v = variants(&source(raw), "u_inf");
+    assert_eq!(num_men(&v.vanilla), Some(40.0));
+    let seen: Vec<_> = v.mods.iter().map(|m| (m.path.as_str(), num_men(&m.alone), num_men(&m.step))).collect();
+    assert_eq!(seen, [(MOD_A, Some(50.0), Some(50.0)), (MOD_B, Some(60.0), Some(60.0))]);
+}
+
+#[test]
+fn a_mod_that_changes_a_shared_weapon_counts_and_an_unrelated_one_does_not() {
+    let mut raw = armed();
+    add(&mut raw, "melee_weapons_tables", &["key", "damage"], &[&["w1", "35"]], Some(MOD_A));
+    add(&mut raw, "melee_weapons_tables", &["key", "damage"], &[&["other", "1"]], Some(MOD_B));
+    let v = variants(&source(raw), "u_w");
+    assert_eq!(v.vanilla.unit.as_ref().unwrap().melee_weapon.base_damage.0, 20.0);
+    assert_eq!(v.mods.len(), 1, "mod b has no row the unit reaches");
+    assert_eq!(v.mods[0].alone.unit.as_ref().unwrap().melee_weapon.base_damage.0, 35.0);
+    assert_eq!(v.mods[0].alone.missing_data, None);
+}
+
+#[test]
+fn a_unit_a_mod_adds() {
+    let mut raw = base();
+    add(&mut raw, "main_units_tables", &["unit", "land_unit", "num_men"], &[&["u_new", "l_new", "5"]], Some(MOD_A));
+    add(&mut raw, "land_units_tables", &["key", "man_entity"], &[&["l_new", "e_man"]], Some(MOD_A));
+    add(&mut raw, "battle_entities_tables", &["key", "hit_points"], &[&["e_man", "200"]], Some(MOD_B));
+    let v = variants(&source(raw), "u_new");
+    assert!(v.vanilla.unit.is_none());
+    assert_eq!(num_men(&v.mods[0].alone), Some(5.0));
+    assert!(v.mods[1].alone.unit.is_none(), "the unit does not exist with mod b alone");
+    assert_eq!(v.mods[1].alone.missing_data, None);
+    assert_eq!(v.mods[1].step.unit.as_ref().unwrap().base_entity.hit_points.0, 200.0);
+    assert!(source(base()).variants("nope", &|_| None).is_none());
+}
+
+#[test]
+fn a_submod_without_the_mod_it_builds_on_reports_missing_data() {
+    let mut raw = armed();
+    add(&mut raw, "melee_weapons_tables", &["key", "damage"], &[&["w_a", "50"]], Some(MOD_A));
+    add(&mut raw, "land_units_tables", &["key", "man_entity", "primary_melee_weapon"], &[&["l_w", "e_man", "w_a"]], Some(MOD_B));
+    let v = variants(&source(raw), "u_w");
+    let by_path = |path: &str| v.mods.iter().find(|m| m.path == path).unwrap();
+    // mod a only adds the weapon, which the unit does not name without mod b
+    assert_eq!(by_path(MOD_A).alone.missing_data, None);
+    assert_eq!(by_path(MOD_B).alone.missing_data, Some(true));
+    assert_eq!(by_path(MOD_B).step.unit.as_ref().unwrap().melee_weapon.base_damage.0, 50.0);
+    assert_eq!(v.vanilla.missing_data, None);
+}
+
+#[test]
+fn variant_texts_are_those_of_the_variants_packs() {
+    let mut raw = base();
+    add(&mut raw, "main_units_tables", &["unit", "land_unit"], &[&["u_inf", "l_inf"]], Some(MOD_A));
+    let text = |name: &str| HashMap::from([("land_units_onscreen_name_l_inf".to_string(), name.to_string())]);
+    let source = VariantSource::new(raw, vec![(MOD_A.to_string(), text("From A"))]);
+    let v = source.variants("u_inf", &|_| Some("Vanilla".into())).unwrap();
+    assert_eq!(v.vanilla.unit.unwrap().name, "Vanilla");
+    assert_eq!(v.mods[0].alone.unit.as_ref().unwrap().name, "From A");
+}
+
+/// Every unit of the build of `raw` comes out the same from its slice (the painter context and the visual parts,
+/// which the variants drop, aside).
+fn assert_slices_match(raw: RawUnits) {
+    let get = |_: &str| None;
+    let full = build(&raw, &get, &HashMap::new());
+    let keys: Vec<String> = full.units.iter().map(|u| u.key.clone()).collect();
+    assert!(!keys.is_empty());
+    let source = source(raw);
+    for key in keys {
+        let sliced = build(&source.slice(&key), &get, &HashMap::new());
+        let json = |built: &Built| {
+            let mut unit = built.unit(&key).unwrap().clone();
+            unit.painter_variant_context = None;
+            unit.visual_parts = Vec::new();
+            serde_json::to_value(unit).unwrap()
+        };
+        assert_eq!(json(&sliced), json(&full), "{key}");
+        let constants = |built: &Built| {
+            let mut constants = built.constants.clone();
+            constants.stat_icon_paths.0.clear();
+            serde_json::to_value(constants).unwrap()
+        };
+        assert_eq!(constants(&sliced), constants(&full), "{key}");
+    }
+}
+
+#[test]
+fn the_slice_build_equals_the_full_build() {
+    assert_slices_match(base());
+    assert_slices_match(visual_raw());
+    let mut raw = armed();
+    add(&mut raw, "land_units_to_unit_abilites_junctions_tables", &["land_unit", "ability"], &[&["l_w", "ab"]], None);
+    add(&mut raw, "special_ability_groups_to_units_junctions_tables", &["unit", "ability_group"], &[&["u_w", "grp"]], Some(MOD_A));
+    add(&mut raw, "special_ability_groups_to_unit_abilities_junctions_tables", &["special_ability_groups", "unit_special_abilities"], &[&["grp", "spell"]], None);
+    add(&mut raw, "unit_abilities_tables", &["key", "icon_name"], &[&["ab", "a"], &["spell", "s"]], None);
+    add(&mut raw, "special_ability_to_special_ability_phase_junctions_tables", &["special_ability", "phase"], &[&["ab", "p"]], None);
+    add(&mut raw, "special_ability_phases_tables", &["id", "fatigue_change_ratio"], &[&["p", "1"]], Some(MOD_B));
+    add(&mut raw, "special_ability_phase_stat_effects_tables", &["phase", "stat", "how", "value"], &[&["p", "stat_armour", "add", "5"]], None);
+    add(&mut raw, "ui_unit_stats_tables", &["key", "icon"], &[&["stat_armour", "armour.png"]], None);
+    add(&mut raw, "unit_abilities_to_additional_ui_effects_juncs_tables", &["ability", "effect"], &[&["ab", "fx"]], None);
+    add(&mut raw, "unit_abilities_additional_ui_effects_tables", &["key", "sort_order"], &[&["fx", "1"]], None);
+    add(&mut raw, "unit_experience_bonuses_tables", &["stat", "growth_rate"], &[&["stat_morale", "1"]], Some(MOD_A));
+    assert_slices_match(raw);
 }

@@ -23,7 +23,7 @@ use crate::error::CommandError;
 use crate::registry::json_text;
 use crate::unit_viewer::{
     self as model, UnitViewerBuildArgs, UnitViewerBuildResult, UnitViewerCatalogArgs, UnitViewerDetailsArgs, UnitViewerModArg,
-    UnitViewerSignatureArgs,
+    UnitViewerModVariantsArgs, UnitViewerSignatureArgs,
 };
 use crate::visuals_session::{
     self as session, UnitViewerAssetsResolveArgs, UnitViewerAssetsResolveResult, UnitViewerBinClipsArgs,
@@ -33,6 +33,7 @@ use crate::visuals_session::{
 pub(crate) const EXPIRED: &str = "Unit Viewer session expired";
 const MODEL_MISSING: &str = "UNIT_VIEWER_MODEL_MISSING";
 const MODEL_STALE: &str = "UNIT_VIEWER_MODEL_STALE";
+const VARIANTS_MISSING: &str = "UNIT_VIEWER_VARIANTS_MISSING";
 
 /// The model of the backend, as the app knows it.
 #[derive(Debug, Clone)]
@@ -92,12 +93,19 @@ pub(crate) struct UnitDetails {
     pub icon_paths: Vec<String>,
 }
 
+/// A unit's per mod variants: the object the renderer parses (without the icons) and the pack paths of its icons.
+pub(crate) struct ModVariants {
+    pub json: String,
+    pub icon_paths: Vec<String>,
+}
+
 /// The backend commands the Unit Viewer members use. A `String` answer is the JSON the renderer parses, serialised here once.
 pub(crate) trait UnitViewerCommands: AppEnv {
     fn unit_viewer_build(&self, args: UnitViewerBuildArgs) -> Fut<'_, Result<UnitViewerBuildResult, CommandError>>;
     fn unit_viewer_parts(&self, args: UnitViewerSignatureArgs) -> Fut<'_, Result<String, CommandError>>;
     fn unit_viewer_catalog(&self, args: UnitViewerCatalogArgs) -> Fut<'_, Result<String, CommandError>>;
     fn unit_viewer_details(&self, args: UnitViewerDetailsArgs) -> Fut<'_, Result<Option<UnitDetails>, CommandError>>;
+    fn unit_viewer_mod_variants(&self, args: UnitViewerModVariantsArgs) -> Fut<'_, Result<Option<ModVariants>, CommandError>>;
     fn unit_viewer_assets_resolve(
         &self,
         args: UnitViewerAssetsResolveArgs,
@@ -124,6 +132,13 @@ impl UnitViewerCommands for RealEnv {
         Box::pin(self.backend.run(None, |ctx| async move {
             let Some(details) = model::unit_viewer_details(ctx, args).await? else { return Ok(None) };
             Ok(Some(UnitDetails { unit: json_text(&details.unit)?, icon_paths: details.icon_paths }))
+        }))
+    }
+
+    fn unit_viewer_mod_variants(&self, args: UnitViewerModVariantsArgs) -> Fut<'_, Result<Option<ModVariants>, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move {
+            let Some(variants) = model::unit_viewer_mod_variants(ctx, args).await? else { return Ok(None) };
+            Ok(Some(ModVariants { json: json_text(&variants)?, icon_paths: variants.icon_paths }))
         }))
     }
 
@@ -233,12 +248,7 @@ impl UnitViewer<'_> {
         if wh3_folder.is_none() {
             return Err(CommandError::internal("Warhammer 3 data folder is not configured"));
         }
-        let args = super::capture::FeatureCaptureArgs { feature: Feature::UnitViewer, mods: mods.to_vec() };
-        let capture = self
-            .state
-            .capture_feature(&args)
-            .map_err(CommandError::internal)?
-            .ok_or_else(|| CommandError::internal("Warhammer 3 data folder is not configured"))?;
+        let capture = self.capture(mods)?;
         let key = handle_key(&capture);
         let state = self.state;
         let captured = capture.clone();
@@ -254,6 +264,14 @@ impl UnitViewer<'_> {
         };
         let env = EnsureEnv { now: &monotonic_ms, confirmed_now: &confirmed_now, confirmed_captured: &confirmed_captured };
         self.state.feature.unit_viewer.ensure(&key, &env, capture, |capture| self.build_handle(key.clone(), capture)).await
+    }
+
+    fn capture(&self, mods: &[ModArg]) -> Result<FeatureCapture, CommandError> {
+        let args = super::capture::FeatureCaptureArgs { feature: Feature::UnitViewer, mods: mods.to_vec() };
+        self.state
+            .capture_feature(&args)
+            .map_err(CommandError::internal)?
+            .ok_or_else(|| CommandError::internal("Warhammer 3 data folder is not configured"))
     }
 
     /// The build of a handle: the finished model on disk first (no index work), then the full build from the capture.
@@ -365,9 +383,15 @@ impl UnitViewer<'_> {
         if expired {
             return Ok(failure_text(EXPIRED));
         }
+        let icons = self.icon_urls(session_id, &resolved);
+        Ok(format!(r#"{{"success":true,"unit":{},"icons":{icons}}}"#, details.unit))
+    }
+
+    /// The `icons` object: the asset URL of each path.
+    fn icon_urls(&self, session_id: &str, paths: &[String]) -> String {
         let base = self.state.asset_url_base();
         let mut icons = String::from("{");
-        for (index, path) in resolved.iter().enumerate() {
+        for (index, path) in paths.iter().enumerate() {
             if index > 0 {
                 icons.push(',');
             }
@@ -376,7 +400,47 @@ impl UnitViewer<'_> {
             icons.push_str(&serde_json::to_string(&whmm_features::asset_url::unit_asset_url_with(&base, session_id, path)).unwrap_or_default());
         }
         icons.push('}');
-        Ok(format!(r#"{{"success":true,"unit":{},"icons":{icons}}}"#, details.unit))
+        icons
+    }
+
+    /// `getUnitViewerModVariants`.
+    pub(crate) async fn mod_variants(&self, session_id: &str, unit_key: &str) -> String {
+        match self.mod_variants_inner(session_id, unit_key).await {
+            Ok(text) => text,
+            Err(error) => failure_text(&message_of(&error, "Failed to load unit")),
+        }
+    }
+
+    async fn mod_variants_inner(&self, session_id: &str, unit_key: &str) -> Result<String, CommandError> {
+        let Some(mods) = self.env.uv_session_mods(session_id) else { return Ok(failure_text(EXPIRED)) };
+        let mods_ref = &mods;
+        let variants = self
+            .run_call(&mods, |handle| async move {
+                let mut args = UnitViewerModVariantsArgs {
+                    signature: handle.signature,
+                    unit_key: unit_key.to_owned(),
+                    build: None,
+                };
+                match self.env.unit_viewer_mod_variants(args.clone()).await {
+                    // The tables are not loaded yet: the full inputs of a build, which a hit on the model cache skipped.
+                    Err(error) if error.code == VARIANTS_MISSING => {
+                        let capture = self.capture(mods_ref)?;
+                        let full = self.state.prepare_feature(self.env.ops(), &capture, false).await?;
+                        args.build = Some(build_args(full.inputs, &capture.sorted_mods, false));
+                        self.env.unit_viewer_mod_variants(args).await
+                    }
+                    other => other,
+                }
+            })
+            .await?;
+        let Some(variants) = variants else { return Ok(failure_text(&format!("Unit {unit_key} was not found"))) };
+        let (resolved, expired) = self.resolve_assets(session_id, &variants.icon_paths, false).await?;
+        if expired {
+            return Ok(failure_text(EXPIRED));
+        }
+        let icons = self.icon_urls(session_id, &resolved);
+        let text = with_fields(r#"{"success":true"#, &variants.json);
+        Ok(format!(r#"{},"icons":{icons}}}"#, &text[..text.len() - 1]))
     }
 
     /// `resolveUnitViewerAssetsNative`: the spellings that resolve, and whether the session has expired.

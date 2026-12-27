@@ -227,6 +227,8 @@ export const commands = {
 	appGetUnitViewerCatalog: (mods: ModArg_Deserialize[], options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_unit_viewer_catalog", { mods }, options),
 	/**  `getUnitViewerDetails`. */
 	appGetUnitViewerDetails: (sessionId: string, unitKey: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_unit_viewer_details", { sessionId, unitKey }, options),
+	/**  `getUnitViewerModVariants`. */
+	appGetUnitViewerModVariants: (sessionId: string, unitKey: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_unit_viewer_mod_variants", { sessionId, unitKey }, options),
 	/**  `getUnitViewerAnimationBinClips` (`profile` defaults to `ground`). */
 	appGetUnitViewerAnimationBinClips: (sessionId: string, tableName: string, profile: string | null, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_unit_viewer_animation_bin_clips", { sessionId, tableName, profile }, options),
 	/**  `getUnitViewerSkeletonAnim`. */

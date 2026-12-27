@@ -369,6 +369,32 @@ export interface UnitViewerDetailsResponse {
   error?: string;
 }
 
+/** A unit built from one set of packs. */
+export interface UnitViewerVariant {
+  /** Absent when the unit does not exist with these packs. */
+  unit?: UnitViewerUnitModel;
+  constants: UnitViewerConstants;
+  /** The unit names rows these packs lack and another enabled mod has. */
+  missingData?: true;
+}
+
+export interface UnitViewerModVariant {
+  path: string;
+  /** Vanilla plus this mod. */
+  alone: UnitViewerVariant;
+  /** Vanilla plus this mod and every one applied before it. */
+  step: UnitViewerVariant;
+}
+
+export interface UnitViewerModVariantsResponse {
+  success: boolean;
+  vanilla?: UnitViewerVariant;
+  /** The mods with rows the unit can reach, in application order. */
+  mods?: UnitViewerModVariant[];
+  icons?: Record<string, string>;
+  error?: string;
+}
+
 /** Reply to a prewarm: which requested paths exist, without the bytes. */
 export interface UnitViewerAssetsPrewarmResponse {
   success: boolean;

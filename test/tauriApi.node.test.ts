@@ -958,6 +958,7 @@ describe("tauri Unit Viewer and Visuals members (T3c)", () => {
       appGetVisualsUnitParts: answer('{"success":true,"units":{}}'),
       appGetUnitViewerCatalog: answer('{"success":true,"sessionId":"s","groups":[]}'),
       appGetUnitViewerDetails: answer('{"success":true,"unit":{},"icons":{}}'),
+      appGetUnitViewerModVariants: answer('{"success":true,"mods":[],"icons":{}}'),
       appGetUnitViewerAnimationBinClips: answer('{"success":true,"clips":[]}'),
       appGetUnitViewerSkeletonAnim: answer('{"success":true,"bones":[]}'),
       appGetUnitViewerVariantMeshCatalog: answer('{"success":true,"catalog":{}}'),
@@ -1004,6 +1005,8 @@ describe("tauri Unit Viewer and Visuals members (T3c)", () => {
     const { api, commands } = makeMembers();
     await api.getUnitViewerDetails("s", "u");
     expect(commands.appGetUnitViewerDetails).toHaveBeenCalledWith("s", "u");
+    await expect(api.getUnitViewerModVariants("s", "u")).resolves.toEqual({ success: true, mods: [], icons: {} });
+    expect(commands.appGetUnitViewerModVariants).toHaveBeenCalledWith("s", "u");
     await api.getUnitViewerAnimationBinClips("s", "table");
     expect(commands.appGetUnitViewerAnimationBinClips).toHaveBeenLastCalledWith("s", "table", "ground");
     await api.getUnitViewerAnimationBinClips("s", "table", "rider");
