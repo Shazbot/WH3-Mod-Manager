@@ -1,5 +1,5 @@
 import {
-  toggleIsFasterCampaignLoadingEnabled,
+  toggleIsGameOptimizationsEnabled,
   toggleIsLowDetailAssetsEnabled,
   toggleIsLowDetailModAssetsEnabled,
   toggleIsLowDetailSkipDataModsEnabled,
@@ -20,11 +20,11 @@ export const describedLaunchOptions = [
     description: "nativeLoggingTooltip",
   },
   {
-    option: "FasterCampaignLoading",
-    stateKey: "isFasterCampaignLoadingEnabled",
-    toggle: toggleIsFasterCampaignLoadingEnabled,
-    label: "fasterCampaignLoading",
-    description: "fasterCampaignLoadingTooltip",
+    option: "GameOptimizations",
+    stateKey: "isGameOptimizationsEnabled",
+    toggle: toggleIsGameOptimizationsEnabled,
+    label: "optimizeGame",
+    description: "optimizeGameTooltip",
   },
   {
     option: "LowDetailAssets",

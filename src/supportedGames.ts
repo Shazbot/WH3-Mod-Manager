@@ -10,7 +10,7 @@ export const supportedGameOptions = [
   "AutoStartCustomBattle",
   "AutoStartNewCampaign",
   "RemoveUnusedMixerFactions",
-  "FasterCampaignLoading",
+  "GameOptimizations",
   "NativeLogging",
   "LowDetailAssets",
 ] as const;
@@ -121,7 +121,7 @@ export const gameToSupportedGameOptions: Record<SupportedGames, SupportedGameOpt
     "AutoStartCustomBattle",
     "AutoStartNewCampaign",
     "RemoveUnusedMixerFactions",
-    "FasterCampaignLoading",
+    "GameOptimizations",
     "NativeLogging",
     "LowDetailAssets",
   ],

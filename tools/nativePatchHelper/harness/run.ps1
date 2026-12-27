@@ -97,6 +97,14 @@ function Invoke-NegativeCase([string] $caseName, [object] $basePlan, [string] $h
       $casePlan.packages[0].signatures = @(@{ id = "ambiguous"; module = "game"; pattern = "00"; scope = "readable" })
     }
     "bad-fixup" { $casePlan.packages[0].fixups[0].target = @{ block = "missing"; offset = 0 } }
+    "two-failing-packages" {
+      # A signature mismatch and an expected-byte mismatch in two packages: both must be reported by one launch.
+      $second = @{ id = "harness.second"; version = "1.0.0"; allocation_policy = $casePlan.packages[0].allocation_policy
+        signatures = @(@{ id = "missing"; module = "game"; pattern = "DE AD BE EF"; scope = "executable" })
+        symbols = @{}; guards = @(); writes = @(); fixups = @(); runtime_functions = @(); blocks = @() }
+      $casePlan.packages[0].writes[0].expected = "FF"
+      $casePlan.packages = @($casePlan.packages[0], $second)
+    }
   }
   [IO.File]::WriteAllText($casePlanPath, ($casePlan | ConvertTo-Json -Depth 30 -Compress), [Text.UTF8Encoding]::new($false))
   $processInfo = [Diagnostics.ProcessStartInfo]::new()
@@ -138,9 +146,18 @@ function Invoke-NegativeCase([string] $caseName, [object] $basePlan, [string] $h
       "missing-signature" { "matched 0 locations" }
       "ambiguous-signature" { "matched [1-9][0-9]* locations" }
       "bad-fixup" { "unknown block reference 'missing'" }
+      "two-failing-packages" { "matched 0 locations.*; .*expected bytes do not match" }
       "cancel-before-release" { "cancelled" }
     }
     if ($caseStatus.message -notmatch $expectedMessage) { throw "$caseName returned an unexpected error: $($caseStatus.message)" }
+    if ($caseName -eq "two-failing-packages") {
+      $ids = (@($caseStatus.failedPackageIds) | Sort-Object) -join ","
+      if ($ids -ne "harness.runtime,harness.second") { throw "$caseName reported failedPackageIds '$ids'." }
+      if ($caseStatus.failedPackageMessages."harness.runtime" -notmatch "expected bytes do not match" -or
+          $caseStatus.failedPackageMessages."harness.second" -notmatch "matched 0 locations") {
+        throw "$caseName reported the wrong per-package messages."
+      }
+    }
     if (Test-Path -LiteralPath $caseLog) {
       $caseRecords = @(Get-Content -LiteralPath $caseLog)
       if ($caseRecords.Count -gt 0) { throw "$caseName reached startup code before failing: $($caseRecords -join ', ')" }
@@ -299,10 +316,10 @@ try {
   if (($companionTlsIndex -ge $executableTlsIndex) -or ($companionDllMainIndex -ge $executableTlsIndex)) {
     throw "Imported companion TLS and DllMain did not both run before the executable TLS callback. Log: $($log -join ', ')"
   }
-  foreach ($caseName in @("wrong-expected", "missing-signature", "ambiguous-signature", "bad-fixup", "cancel-before-release")) {
+  foreach ($caseName in @("wrong-expected", "missing-signature", "ambiguous-signature", "bad-fixup", "two-failing-packages", "cancel-before-release")) {
     Invoke-NegativeCase $caseName $plan $helperPath $harnessDirectory $runRoot
   }
-  Write-Output "Native startup harness passed: early TLS/DllMain gates, chained unwind, final page protections, and five fail-closed launch cases."
+  Write-Output "Native startup harness passed: early TLS/DllMain gates, chained unwind, final page protections, and six fail-closed launch cases."
 } catch {
   if ($helperProcess -and -not $helperProcess.HasExited) {
     if (-not (Test-Path -LiteralPath $decisionPath)) {

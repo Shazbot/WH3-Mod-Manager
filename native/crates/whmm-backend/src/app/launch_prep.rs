@@ -32,7 +32,7 @@ use super::{
 use crate::app::games;
 use crate::launch_io::ExtraModListLine;
 use crate::launch_packs::{
-    self, AutoStartScripts, EncodeOverwriteRowsArgs, OptionPackFlags, OverwriteCell,
+    self, has_enabled_optimizations, AutoStartScripts, EncodeOverwriteRowsArgs, OptionPackFlags, OverwriteCell,
     OverwritePreflightArgs, OverwritePreflightTarget, OverwritePreflightVersion, OverwriteRowRule,
     WriteOptionPackArgs,
 };
@@ -748,7 +748,7 @@ async fn option_pack(
     let wanted = options.units_as_generals
         || options.skip_intro_movies
         || options.script_logging
-        || options.faster_campaign_loading
+        || (options.game_optimizations && has_enabled_optimizations(&options.disabled_game_optimizations))
         || options.native_logging
         || options.auto_start_custom_battle
         || options.auto_start_new_campaign
@@ -847,7 +847,8 @@ async fn option_pack(
             script_logging: options.script_logging,
             auto_start_custom_battle: options.auto_start_custom_battle,
             auto_start_new_campaign: options.auto_start_new_campaign,
-            faster_campaign_loading: options.faster_campaign_loading,
+            game_optimizations: options.game_optimizations,
+            disabled_game_optimizations: options.disabled_game_optimizations.clone(),
             native_logging: options.native_logging,
         },
         auto_start_scripts: auto_start.then(auto_start_scripts),

@@ -409,10 +409,10 @@ fn the_retry_loop_skips_a_failed_optional_package_cleans_up_each_attempt_and_sta
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(&source, "helper bytes").unwrap();
     let app_data = root.join("app");
-    let plan = plan_of("ignored", vec![package("p.warn", "warn", b"aaaa"), package("p.abort", "abort", b"bbbb")]);
+    let plan = plan_of("ignored", vec![package("p.warn", "warn", b"aaaa"), package("p.abort", "abort", b"bbbb"), package("p.other", "warn", b"cccc")]);
     let host = FakeHost::new(Box::new(|spawned, _, attempt| {
         if attempt == 0 {
-            write_status(spawned, "failed", ",\"message\":\"first\",\"failedPackageIds\":[\"p.warn\"]");
+            write_status(spawned, "failed", ",\"message\":\"first; second\",\"failedPackageIds\":[\"p.warn\",\"p.other\"],\"failedPackageMessages\":{\"p.warn\":\"first\",\"p.other\":\"second\"}");
         } else if !spawned.files.release_path.exists() {
             write_status(spawned, "activated", "");
         } else if spawned.files.decision_path.exists() {
@@ -427,7 +427,8 @@ fn the_retry_loop_skips_a_failed_optional_package_cleans_up_each_attempt_and_sta
     let mut attempts = 0;
     let outcome = launch_plan(&host, &input, &mut |notice| notices.push((notice.identity.package_id, notice.policy, notice.message)), &mut |_| attempts += 1);
     assert_eq!(outcome, LaunchOutcome::Started);
-    assert_eq!(notices, vec![("p.warn".to_string(), "warn".to_string(), "first".to_string())]);
+    // Both failures are handled by one restart, each with its own message.
+    assert_eq!(notices, vec![("p.warn".to_string(), "warn".to_string(), "first".to_string()), ("p.other".to_string(), "warn".to_string(), "second".to_string())]);
     assert_eq!(attempts, 2);
     let runs = app_data.join("nativePatchRuns");
     assert!(!runs.join("attempt-1").exists() && !runs.join("attempt-2").exists(), "every attempt's folder is cleaned up");

@@ -1284,7 +1284,8 @@ const appSlice = createSlice({
       state.isMakeUnitsGeneralsEnabled = fromConfigAppState.isMakeUnitsGeneralsEnabled;
       state.isSkipIntroMoviesEnabled = fromConfigAppState.isSkipIntroMoviesEnabled;
       state.isScriptLoggingEnabled = fromConfigAppState.isScriptLoggingEnabled;
-      state.isFasterCampaignLoadingEnabled = !!fromConfigAppState.isFasterCampaignLoadingEnabled;
+      state.isGameOptimizationsEnabled = !!fromConfigAppState.isGameOptimizationsEnabled;
+      state.disabledGameOptimizations = fromConfigAppState.disabledGameOptimizations ?? [];
       state.isNativeLoggingEnabled = !!fromConfigAppState.isNativeLoggingEnabled;
       state.isLowDetailAssetsEnabled = !!fromConfigAppState.isLowDetailAssetsEnabled;
       state.isLowDetailModAssetsEnabled = fromConfigAppState.isLowDetailModAssetsEnabled ?? true;
@@ -1827,8 +1828,17 @@ const appSlice = createSlice({
     toggleIsSkipIntroMoviesEnabled: (state: AppState) => {
       state.isSkipIntroMoviesEnabled = !state.isSkipIntroMoviesEnabled;
     },
-    toggleIsFasterCampaignLoadingEnabled: (state: AppState) => {
-      state.isFasterCampaignLoadingEnabled = !state.isFasterCampaignLoadingEnabled;
+    toggleIsGameOptimizationsEnabled: (state: AppState) => {
+      state.isGameOptimizationsEnabled = !state.isGameOptimizationsEnabled;
+    },
+    toggleGameOptimization: (state: AppState, action: PayloadAction<string>) => {
+      const id = action.payload;
+      state.disabledGameOptimizations = state.disabledGameOptimizations.includes(id)
+        ? state.disabledGameOptimizations.filter((disabled) => disabled !== id)
+        : [...state.disabledGameOptimizations, id];
+    },
+    enableAllGameOptimizations: (state: AppState) => {
+      state.disabledGameOptimizations = [];
     },
     toggleIsNativeLoggingEnabled: (state: AppState) => {
       state.isNativeLoggingEnabled = !state.isNativeLoggingEnabled;
@@ -2296,7 +2306,9 @@ export const {
   toggleMakeUnitsGenerals,
   toggleIsScriptLoggingEnabled,
   toggleIsSkipIntroMoviesEnabled,
-  toggleIsFasterCampaignLoadingEnabled,
+  toggleIsGameOptimizationsEnabled,
+  toggleGameOptimization,
+  enableAllGameOptimizations,
   toggleIsNativeLoggingEnabled,
   toggleIsLowDetailAssetsEnabled,
   toggleIsLowDetailModAssetsEnabled,

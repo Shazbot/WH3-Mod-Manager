@@ -1,0 +1,648 @@
+{
+  "format": "wh3-native-patch",
+  "format_version": 2,
+  "on_failure": "warn",
+  "package": {
+    "id": "whmm.ai.pool-free",
+    "version": "1.0.0",
+    "name": "Faster pool free",
+    "description": "Remembers which chunk of a small-object pool covers an address instead of walking the list."
+  },
+  "requires_loader": {
+    "min_version": "2.1.0",
+    "capabilities": [
+      "blocks.v1",
+      "fixups.v1",
+      "win64-unwind.v1",
+      "startup-activation.v1",
+      "signatures.v2"
+    ]
+  },
+  "target": {
+    "id": "game",
+    "filename": "Warhammer3.exe",
+    "machine": "amd64"
+  },
+  "lifecycle": {
+    "apply": "startup",
+    "before": "game_initialization",
+    "change": "restart",
+    "lifetime": "process"
+  },
+  "allocation_policy": {
+    "type": "module_window",
+    "module": "game",
+    "min_rva": "after_image",
+    "max_rva_exclusive": "0x80000000"
+  },
+  "requires": [],
+  "conflicts": [],
+  "claims": [],
+  "blocks": [
+    {
+      "id": "code",
+      "size": 617,
+      "alignment": 64,
+      "protection": "rx",
+      "source": {
+        "base64": "SYnSSInKi0pQweEFTYnRScHpEEGB4f8PAABMjR0AAAAAT4sEy0yJ0EwpwEg5yHMFTYXAdU5Bg/EBT4sEy0yJ0EwpwEg5yHMFTYXAdTZMi0JI6wRNi0AITYXAdCxJiwBJOcJy70gByEk5wnPnSYsAQYPxAU+LBMtLiQTLQYPxAU+JBMvpAAAAAOkAAAAAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMSYnSSInKi0pQweEETYnRScHpEEGB4f8PAABMjR0AAAAAT4sEy0yJ0EwpwEg5yHMFTYXAdU5Bg/EBT4sEy0yJ0EwpwEg5yHMFTYXAdTZMi0JI6wRNi0AITYXAdCxJiwBJOcJy70gByEk5wnPnSYsAQYPxAU+LBMtLiQTLQYPxAU+JBMvpAAAAAOkAAAAAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMSYnSSInKi0pQweEDTYnRScHpCEGB4f8PAABMjR0AAAAAT4sEy0yJ0EwpwEg5yHMFTYXAdU5Bg/EBT4sEy0yJ0EwpwEg5yHMFTYXAdTZMi0JI6wRNi0AITYXAdCxJiwBJOcJy70gByEk5wnPnSYsAQYPxAU+LBMtLiQTLQYPxAU+JBMvpAAAAAOkAAAAAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMTYX2dB9IjRUAAAAAMcBIxwTCAAAAAP/APQAwAAB17+kAAAAA6QAAAAA=",
+        "sha256": "c398c11ddca49b55738b864cfdc59ed7ab925fa61299ffca1468afac9a89e83f"
+      }
+    },
+    {
+      "id": "unwind",
+      "size": 112,
+      "alignment": 4,
+      "protection": "r",
+      "source": {
+        "base64": "AQQBAATCAAAhAAAAAAAAAAAAAAAAAAAAAQQBAATCAAAhAAAAAAAAAAAAAAAAAAAAAQQBAATCAAAhAAAAAAAAAAAAAAAAAAAAARkKABl0CwAZZAoAGVQJABk0CAAZUhXgIQAAAAAAAAAAAAAAAAAAAA==",
+        "sha256": "50af641825ea1ae41e0f60a45710f9cebb15f0057586941cdbabc308e87e9614"
+      }
+    },
+    {
+      "id": "tables",
+      "size": 98304,
+      "alignment": 16,
+      "protection": "rw",
+      "source": {
+        "zero": true
+      }
+    }
+  ],
+  "signatures": [
+    {
+      "id": "pool_free_32",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 83 EC 68 4C 8B 41 48 4C 8B D2 48 8B D1 EB ?? 4D 3B 10 72 ?? 8B 4A 50 C1 E1 05 49 03 08 4C 3B D1 72 ?? 4D 8B 40 08 4D 85 C0 75 ?? 32 C0 48 83 C4 68 C3 48 8D 4A 30 B8 01 00 00 00 87 01 85 C0 75 ?? 0F 10 41 08 4C 89 54 24 40 F3 0F 7F 44 24 30 87 01 48 8B 44 24 38 4C 8D 44 24 50 48 FF C0 48 8D 54 24 30 48 89 44 24 48 0F 28 44 24 40 48 8B 44 24 30 66 0F 7F 44 24 50 49 89 02 E8 ?? ?? ?? ?? 84 C0 74 ?? B0 01 EB ??"
+    },
+    {
+      "id": "pool_free_16",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 83 EC 68 4C 8B 41 48 4C 8B D2 48 8B D1 EB ?? 4D 3B 10 72 ?? 8B 4A 50 C1 E1 04 49 03 08 4C 3B D1 72 ?? 4D 8B 40 08 4D 85 C0 75 ?? 32 C0 48 83 C4 68 C3 48 8D 4A 30 B8 01 00 00 00 87 01 85 C0 75 ?? 0F 10 41 08 4C 89 54 24 40 F3 0F 7F 44 24 30 87 01 48 8B 44 24 38 4C 8D 44 24 50 48 FF C0 48 8D 54 24 30 48 89 44 24 48 0F 28 44 24 40 48 8B 44 24 30 66 0F 7F 44 24 50 49 89 02 E8 ?? ?? ?? ?? 84 C0 74 ?? B0 01 EB ??"
+    },
+    {
+      "id": "pool_free_8",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 83 EC 68 4C 8B 41 48 4C 8B D2 48 8B D1 EB ?? 4D 3B 10 72 ?? 8B 4A 50 C1 E1 03 49 03 08 4C 3B D1 72 ?? 4D 8B 40 08 4D 85 C0 75 ?? 32 C0 48 83 C4 68 C3 48 8D 4A 30 B8 01 00 00 00 87 01 85 C0 75 ?? 0F 10 41 08 4C 89 54 24 40 F3 0F 7F 44 24 30 87 01 48 8B 44 24 38 4C 8D 44 24 50 48 FF C0 48 8D 54 24 30 48 89 44 24 48 0F 28 44 24 40 48 8B 44 24 30 66 0F 7F 44 24 50 49 89 02 E8 ?? ?? ?? ?? 84 C0 74 ?? B0 01 EB ??"
+    },
+    {
+      "id": "pool_reset",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 48 89 78 20 41 56 48 83 EC 30 48 8B F9 48 83 C1 08 FF 15 ?? ?? ?? ?? FF 07 4C 8B 77 48 33 F6 8B C6 48 87 47 48 4D 85 F6 74 ?? 49 8B 0E 49 8B 5E 08 E8 ?? ?? ?? ?? 49 8B CE E8 ?? ?? ?? ?? 4C 8B F3 48 85 DB 75 ?? 48 89 74 24 20 48 89 74 24 28 B8 01 00 00 00 87 47 30 85 C0 75 ?? 0F 10 44 24 20 48 8D 4F 08 F3 0F 7F 47 38 87 77 30 FF 0F 48 8B 5C 24 40 48 8B 6C 24 48 48 8B 74 24 50 48 8B 7C 24 58 48 83 C4 30 41 5E 48 FF 25 ?? ?? ?? ??"
+    }
+  ],
+  "symbols": {},
+  "guards": [],
+  "writes": [
+    {
+      "id": "search_32",
+      "at": {
+        "signature": "pool_free_32",
+        "offset": 4
+      },
+      "expected": "4c8b41484c8bd2488bd1",
+      "bytes": "e9000000009090909090"
+    },
+    {
+      "id": "search_16",
+      "at": {
+        "signature": "pool_free_16",
+        "offset": 4
+      },
+      "expected": "4c8b41484c8bd2488bd1",
+      "bytes": "e9000000009090909090"
+    },
+    {
+      "id": "search_8",
+      "at": {
+        "signature": "pool_free_8",
+        "offset": 4
+      },
+      "expected": "4c8b41484c8bd2488bd1",
+      "bytes": "e9000000009090909090"
+    },
+    {
+      "id": "clear",
+      "at": {
+        "signature": "pool_reset",
+        "offset": 52
+      },
+      "expected": "4d85f6741c",
+      "bytes": "e900000000"
+    }
+  ],
+  "fixups": [
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 29
+      },
+      "target": {
+        "block": "tables",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 33
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 132
+      },
+      "target": {
+        "signature": "pool_free_32",
+        "offset": 51
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 136
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 137
+      },
+      "target": {
+        "signature": "pool_free_32",
+        "offset": 44
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 141
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 12
+      },
+      "target": {
+        "signature": "pool_free_32",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 16
+      },
+      "target": {
+        "signature": "pool_free_32",
+        "offset": 138
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 20
+      },
+      "target": {
+        "block": "unwind",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "search_32",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "search_32",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 221
+      },
+      "target": {
+        "block": "tables",
+        "offset": 32768
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 225
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 324
+      },
+      "target": {
+        "signature": "pool_free_16",
+        "offset": 51
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 328
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 329
+      },
+      "target": {
+        "signature": "pool_free_16",
+        "offset": 44
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 333
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 36
+      },
+      "target": {
+        "signature": "pool_free_16",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 40
+      },
+      "target": {
+        "signature": "pool_free_16",
+        "offset": 138
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 44
+      },
+      "target": {
+        "block": "unwind",
+        "offset": 24
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "search_16",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 192
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "search_16",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 413
+      },
+      "target": {
+        "block": "tables",
+        "offset": 65536
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 417
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 516
+      },
+      "target": {
+        "signature": "pool_free_8",
+        "offset": 51
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 520
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 521
+      },
+      "target": {
+        "signature": "pool_free_8",
+        "offset": 44
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 525
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 60
+      },
+      "target": {
+        "signature": "pool_free_8",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 64
+      },
+      "target": {
+        "signature": "pool_free_8",
+        "offset": 138
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 68
+      },
+      "target": {
+        "block": "unwind",
+        "offset": 48
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "search_8",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 384
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "search_8",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 584
+      },
+      "target": {
+        "block": "tables",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 588
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 608
+      },
+      "target": {
+        "signature": "pool_reset",
+        "offset": 57
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 612
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 613
+      },
+      "target": {
+        "signature": "pool_reset",
+        "offset": 85
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 617
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 100
+      },
+      "target": {
+        "signature": "pool_reset",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 104
+      },
+      "target": {
+        "signature": "pool_reset",
+        "offset": 159
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 108
+      },
+      "target": {
+        "block": "unwind",
+        "offset": 72
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "clear",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 576
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "clear",
+        "offset": 5
+      }
+    }
+  ],
+  "runtime_functions": [
+    {
+      "begin": {
+        "block": "code",
+        "offset": 0
+      },
+      "end": {
+        "block": "code",
+        "offset": 141
+      },
+      "unwind": {
+        "block": "unwind",
+        "offset": 8
+      }
+    },
+    {
+      "begin": {
+        "block": "code",
+        "offset": 192
+      },
+      "end": {
+        "block": "code",
+        "offset": 333
+      },
+      "unwind": {
+        "block": "unwind",
+        "offset": 32
+      }
+    },
+    {
+      "begin": {
+        "block": "code",
+        "offset": 384
+      },
+      "end": {
+        "block": "code",
+        "offset": 525
+      },
+      "unwind": {
+        "block": "unwind",
+        "offset": 56
+      }
+    },
+    {
+      "begin": {
+        "block": "code",
+        "offset": 576
+      },
+      "end": {
+        "block": "code",
+        "offset": 617
+      },
+      "unwind": {
+        "block": "unwind",
+        "offset": 96
+      }
+    }
+  ],
+  "parameters": [],
+  "assets": []
+}

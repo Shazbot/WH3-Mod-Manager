@@ -32,20 +32,32 @@ class Image(shared.OriginalImage):
         self.count_at = pe + 6
         self.table = pe + 24 + struct.unpack_from("<H", self.data, pe + 20)[0]
         self.matches = {}
+        self.sections_mapped = {}
+
+    def mapped(self, flag):
+        """[(RVA, bytes as loaded)] of the sections with `flag`."""
+        if flag not in self.sections_mapped:
+            self.sections_mapped[flag] = [
+                (rva, self.data[raw:raw + raw_size] + bytes(size - raw_size))
+                for rva, size, raw_size, raw, flags in self.sections if flags & flag]
+        return self.sections_mapped[flag]
 
     def signature(self, pattern, scope="executable"):
         """The one match of a `??`-wildcard pattern in the mapped sections of `scope`."""
         key = (pattern, scope)
         if key not in self.matches:
-            expression = re.compile(b"(?=" + b"".join(
+            # Searched again from the next byte, so that overlapping matches count, as in the loader; unlike a
+            # lookahead, this lets `re` skip ahead to the pattern's first bytes.
+            expression = re.compile(b"".join(
                 b"." if token == "??" else re.escape(bytes.fromhex(token)) for token in pattern.split()
-            ) + b")", re.DOTALL)
+            ), re.DOTALL)
             found = []
             flag = 0x20000000 if scope == "executable" else 0x40000000
-            for rva, size, raw_size, raw, flags in self.sections:
-                if flags & flag:
-                    mapped = self.data[raw:raw + raw_size] + bytes(size - raw_size)
-                    found.extend(rva + match.start() for match in expression.finditer(mapped))
+            for rva, mapped in self.mapped(flag):
+                position = 0
+                while match := expression.search(mapped, position):
+                    found.append(rva + match.start())
+                    position = match.start() + 1
             self.matches[key] = found
         found = self.matches[key]
         if len(found) != 1:
@@ -138,6 +150,10 @@ class Package:
                     base = self.resolve(relative_to)
                 width = 4 if fixup["kind"] == "rel32" else 1
                 destination[field["offset"]:field["offset"] + width] = (target - base).to_bytes(width, "little", signed=True)
+            elif fixup["kind"] == "rva32":
+                destination[field["offset"]:field["offset"] + 4] = (target - self.resolve(fixup["base"])).to_bytes(4, "little")
+            elif fixup["kind"] == "abs64":  # the image is used at its preferred base
+                destination[field["offset"]:field["offset"] + 8] = (self.image.base + target).to_bytes(8, "little")
             else:
                 raise ValueError(f"materializer does not implement fixup kind {fixup['kind']}")
         for function in self.manifest["runtime_functions"]:

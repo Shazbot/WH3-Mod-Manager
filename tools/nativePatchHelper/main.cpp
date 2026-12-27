@@ -460,6 +460,7 @@ struct SessionStatus {
   DWORD pid = 0;
   std::string processCreationTime;
   std::vector<std::string> failedPackageIds;
+  std::vector<std::pair<std::string, std::string>> failedPackageMessages;
   bool terminationConfirmed = true;
   bool retryable = true;
 };
@@ -470,9 +471,15 @@ void writeStatus(const Arguments& args, const SessionStatus& session, const std:
     ids += "\"" + escapeJson(id) + "\"";
   }
   ids += "]";
+  std::string messages = "{";
+  for (const auto& [id, text] : session.failedPackageMessages) {
+    if (messages.size() > 1) messages += ",";
+    messages += "\"" + escapeJson(id) + "\":\"" + escapeJson(text) + "\"";
+  }
+  messages += "}";
   const std::string json = "{\"protocol\":1,\"runId\":\"" + escapeJson(session.runId) + "\",\"state\":\"" +
       escapeJson(state) + "\",\"message\":\"" + escapeJson(message) + "\",\"pid\":" + std::to_string(session.pid) +
-      ",\"processCreationTime\":\"" + escapeJson(session.processCreationTime) + "\",\"failedPackageIds\":" + ids +
+      ",\"processCreationTime\":\"" + escapeJson(session.processCreationTime) + "\",\"failedPackageIds\":" + ids + ",\"failedPackageMessages\":" + messages +
       ",\"terminationConfirmed\":" + (session.terminationConfirmed ? "true" : "false") +
       ",\"retryable\":" + (session.retryable ? "true" : "false") + "}";
   const std::wstring tempPath = args.status + L".tmp." + std::to_wstring(GetCurrentProcessId());
@@ -558,6 +565,8 @@ struct RemoteSession {
   std::vector<uint8_t> imageFile;
   std::vector<PackageWork> packages;
   std::vector<std::string> failurePackageIds;
+  // Packages whose signatures, guards or expected bytes did not match: (id, message), reported together.
+  std::vector<std::pair<std::string, std::string>> mismatches;
   std::map<std::string, std::vector<WriteWork*>> writesByPackage;
   std::vector<std::unique_ptr<WriteWork>> writes;
   std::vector<GuardWork> guards;
@@ -914,6 +923,7 @@ void scanMappedSection(HANDLE process, uint64_t sectionStart, uint64_t sectionEn
 void scanSignatures(HANDLE process, RemoteSession& session) {
   for (PackageWork& package : session.packages) {
     session.failurePackageIds = {package.id};
+    try {
     const auto& signatures = arrayOf(required(*package.node, "signatures", package.id), package.id + ".signatures");
     for (const Json& signature : signatures) {
       const std::string id = stringOf(required(signature, "id", "signature"), "signature.id");
@@ -933,6 +943,9 @@ void scanSignatures(HANDLE process, RemoteSession& session) {
       }
       if (matchCount != 1) fail(package.id + ": signature '" + id + "' matched " + std::to_string(matchCount) + " locations; expected exactly one");
       if (!package.signatures.emplace(id, matchAddress).second) fail(package.id + ": duplicate signature ID");
+    }
+    } catch (const std::exception& error) {
+      session.mismatches.emplace_back(package.id, error.what());
     }
   }
   session.failurePackageIds.clear();
@@ -1013,6 +1026,11 @@ ResolvedAddress resolveReference(RemoteSession& session, PackageWork& package, c
 void prepareGuardAndWrites(RemoteSession& session) {
   for (PackageWork& package : session.packages) {
     session.failurePackageIds = {package.id};
+    const bool unmatched = std::any_of(session.mismatches.begin(), session.mismatches.end(),
+        [&](const auto& mismatch) { return mismatch.first == package.id; });
+    if (unmatched) continue;
+    const size_t firstGuard = session.guards.size();
+    try {
     for (const Json& guard : arrayOf(required(*package.node, "guards", package.id), package.id + ".guards")) {
       const ResolvedAddress address = resolveReference(session, package, required(guard, "at", "guard"));
       std::vector<uint8_t> expected = parseHexBytes(stringOf(required(guard, "expected", "guard"), "guard.expected"), "guard.expected");
@@ -1037,6 +1055,27 @@ void prepareGuardAndWrites(RemoteSession& session) {
       session.writesByPackage[package.id].push_back(pointer);
       session.writes.push_back(std::move(work));
     }
+    for (size_t index = firstGuard; index < session.guards.size(); index++) {
+      const GuardWork& guard = session.guards[index];
+      const std::vector<uint8_t> actual = readRemoteBytes(session.process, guard.address, guard.expected.size(), "guard");
+      if (actual != guard.expected) fail(package.id + ": guard bytes do not match the unpatched game image");
+    }
+    for (const WriteWork* write : session.writesByPackage[package.id]) {
+      const std::vector<uint8_t> actual = readRemoteBytes(session.process, write->address, write->expected.size(), "write expectation");
+      if (actual != write->expected) fail(package.id + ": expected bytes do not match the unpatched game image at write " + write->id);
+    }
+    } catch (const std::exception& error) {
+      session.mismatches.emplace_back(package.id, error.what());
+    }
+  }
+  if (!session.mismatches.empty()) {
+    std::string message;
+    session.failurePackageIds.clear();
+    for (const auto& [id, text] : session.mismatches) {
+      session.failurePackageIds.push_back(id);
+      message += (message.empty() ? "" : "; ") + text;
+    }
+    fail(message);
   }
   session.failurePackageIds.clear();
   std::sort(session.writes.begin(), session.writes.end(), [](const auto& first, const auto& second) { return first->address < second->address; });
@@ -1047,16 +1086,6 @@ void prepareGuardAndWrites(RemoteSession& session) {
       session.failurePackageIds = {previous.package->id, current.package->id};
       fail("resolved module writes overlap: " + previous.package->id + "." + previous.id + " and " + current.package->id + "." + current.id);
     }
-  }
-  for (const GuardWork& guard : session.guards) {
-    session.failurePackageIds = {guard.package->id};
-    const std::vector<uint8_t> actual = readRemoteBytes(session.process, guard.address, guard.expected.size(), "guard");
-    if (actual != guard.expected) fail(guard.package->id + ": guard bytes do not match the unpatched game image");
-  }
-  for (const auto& write : session.writes) {
-    session.failurePackageIds = {write->package->id};
-    const std::vector<uint8_t> actual = readRemoteBytes(session.process, write->address, write->expected.size(), "write expectation");
-    if (actual != write->expected) fail(write->package->id + ": expected bytes do not match the unpatched game image at write " + write->id);
   }
   session.failurePackageIds.clear();
 }
@@ -1876,6 +1905,7 @@ int runHelper(const Arguments& args) {
   } catch (const std::exception& error) {
     terminateCreatedGame(session);
     status.failedPackageIds = session.failurePackageIds;
+    status.failedPackageMessages = session.mismatches;
     status.terminationConfirmed = !session.process || WaitForSingleObject(session.process, 5000) == WAIT_OBJECT_0;
     try { writeStatus(args, status, "failed", error.what()); } catch (...) {}
     if (session.thread) CloseHandle(session.thread);

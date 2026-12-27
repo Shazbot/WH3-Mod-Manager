@@ -21,6 +21,8 @@ pub struct HelperFailure {
     pub message: String,
     pub cancellation_acknowledged: bool,
     pub failed_package_ids: Option<Vec<String>>,
+    /// The helper's own message for each of several failed packages, as (id, message).
+    pub failed_package_messages: Vec<(String, String)>,
     pub retryable: Option<bool>,
 }
 
@@ -32,7 +34,7 @@ pub enum LaunchResult {
 }
 
 fn failed(message: impl Into<String>, cancellation_acknowledged: bool) -> LaunchResult {
-    LaunchResult::Failed(HelperFailure { message: message.into(), cancellation_acknowledged, failed_package_ids: None, retryable: None })
+    LaunchResult::Failed(HelperFailure { message: message.into(), cancellation_acknowledged, failed_package_ids: None, failed_package_messages: Vec::new(), retryable: None })
 }
 
 /// The message of a launch the caller gave up.
@@ -208,6 +210,7 @@ impl Run<'_> {
             message,
             cancellation_acknowledged: acknowledged,
             failed_package_ids: if status_failed { current.as_ref().and_then(HelperStatus::failed_package_ids) } else { None },
+            failed_package_messages: current.as_ref().filter(|_| status_failed).map(HelperStatus::failed_package_messages).unwrap_or_default(),
             retryable: if status_failed { current.as_ref().and_then(HelperStatus::retryable) } else { None },
         }))
     }
@@ -303,7 +306,7 @@ pub fn launch_plan(host: &dyn LaunchHost, input: &LaunchPlanInput, on_skipped_pa
                 safe_to_cleanup = failure.cancellation_acknowledged;
                 failure
             }
-            Err(message) => HelperFailure { message, cancellation_acknowledged: safe_to_cleanup, failed_package_ids: None, retryable: None },
+            Err(message) => HelperFailure { message, cancellation_acknowledged: safe_to_cleanup, failed_package_ids: None, failed_package_messages: Vec::new(), retryable: None },
         };
         if safe_to_cleanup {
             cleanup(host, files.as_ref());
@@ -319,7 +322,14 @@ pub fn launch_plan(host: &dyn LaunchHost, input: &LaunchPlanInput, on_skipped_pa
         if failure.retryable == Some(false) {
             return LaunchOutcome::Failed { message: failure.message, cancellation_acknowledged: true, packages: failed_packages };
         }
-        packages = match skip_failed_native_patches(packages, &failed_ids, &failure.message, on_skipped_package) {
+        // Several packages can fail at once; each skipped one is reported with its own reason, not all of them.
+        let mut notify = |mut notice: SkippedNotice| {
+            if let Some((_, message)) = failure.failed_package_messages.iter().find(|(id, _)| *id == notice.identity.package_id) {
+                notice.message = message.clone();
+            }
+            on_skipped_package(notice)
+        };
+        packages = match skip_failed_native_patches(packages, &failed_ids, &failure.message, &mut notify) {
             Ok(remaining) => remaining,
             Err(NativePatchPackageError { message, packages, .. }) => return LaunchOutcome::Failed { message, cancellation_acknowledged: true, packages },
         };

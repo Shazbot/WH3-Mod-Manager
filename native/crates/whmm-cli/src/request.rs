@@ -114,7 +114,7 @@ const APP_FLAGS: [&str; 27] = [
     "save",
     "skip-intros",
     "script-logging",
-    "fast-loading",
+    "optimize-game",
     "native-logging",
     "low-detail-assets",
     "no-low-detail-mods",
@@ -142,7 +142,7 @@ const LAUNCH_FLAGS: [&str; 24] = [
     "save",
     "skip-intros",
     "script-logging",
-    "fast-loading",
+    "optimize-game",
     "native-logging",
     "low-detail-assets",
     "no-low-detail-mods",
@@ -205,7 +205,7 @@ fn app_request(command: &[String], args: &Args, mut request: Request) -> Result<
     for (flag, key) in [
         ("skip-intros", "skipIntroMovies"),
         ("script-logging", "scriptLogging"),
-        ("fast-loading", "fasterCampaignLoading"),
+        ("optimize-game", "optimizeGame"),
         ("native-logging", "nativeLogging"),
         ("low-detail-assets", "lowDetailAssets"),
         ("lua-socket", "luaSocket"),
@@ -744,7 +744,7 @@ mod tests {
         let arguments = [
             "game",
             "launch",
-            "--fast-loading",
+            "--optimize-game",
             "--native-logging",
             "--low-detail-assets",
             "--no-low-detail-mods",
@@ -756,7 +756,7 @@ mod tests {
         let context = Context::new(policy);
         let request = build(&["game".into(), "launch".into()], &args, &context).unwrap();
         let options = request.get("options").and_then(Json::as_obj).unwrap();
-        for key in ["fasterCampaignLoading", "nativeLogging", "lowDetailAssets"] {
+        for key in ["optimizeGame", "nativeLogging", "lowDetailAssets"] {
             assert_eq!(options.get(key), Some(&Json::Bool(true)), "{key}");
         }
         for key in ["lowDetailModAssets", "lowDetailSkipDataMods"] {

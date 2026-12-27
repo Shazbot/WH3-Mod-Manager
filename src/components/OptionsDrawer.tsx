@@ -1,7 +1,7 @@
 import { rendererLanguages } from "../rendererLocalization";
 import Select, { ActionMeta, SingleValue } from "react-select";
 import { hasEnabledMixer } from "../mixerStartpos/mixerPack";
-import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   toggleAlwaysHiddenMods,
   toggleIgnoredMissingReqMods,
@@ -57,6 +57,7 @@ import ImportSteamCollection from "./ImportSteamCollection";
 import { useLocalizations } from "../localizationContext";
 import SidebarTooltip from "./SidebarTooltip";
 import { launchOptionsFor } from "./launchOptions";
+import GameOptimizationsModal from "./GameOptimizationsModal";
 import OptimizeNowButton from "./OptimizeNowButton";
 import OptimizerRunReportButton from "./OptimizerRunReportButton";
 import ISO6391 from "iso-639-1";
@@ -126,6 +127,8 @@ const OptionsDrawer = memo(() => {
   const [isShowingSetFolderPaths, setIsShowingSetFolderPaths] = useState<boolean>(false);
   const [isShowingAboutScreen, setIsShowingAboutScreen] = useState<boolean>(false);
   const [isShowingCompressionAnalysis, setIsShowingCompressionAnalysis] = useState<boolean>(false);
+  const [isShowingGameOptimizations, setIsShowingGameOptimizations] = useState(false);
+  const chooseGameOptimizationsRef = useRef<HTMLButtonElement>(null);
   const [isForceResubscribeConfirmOpen, setIsForceResubscribeConfirmOpen] = useState(false);
   const [modsToForceResubscribe, setModsToForceResubscribe] = useState<Mod[]>([]);
   const [modFolderMessage, setModFolderMessage] = useState("");
@@ -173,7 +176,7 @@ const OptionsDrawer = memo(() => {
   const modListWidth = useAppSelector((state) => state.app.modListWidth);
   const isMakeUnitsGeneralsEnabled = useAppSelector((state) => state.app.isMakeUnitsGeneralsEnabled);
   const isScriptLoggingEnabled = useAppSelector((state) => state.app.isScriptLoggingEnabled);
-  const isFasterCampaignLoadingEnabled = useAppSelector((state) => state.app.isFasterCampaignLoadingEnabled);
+  const isGameOptimizationsEnabled = useAppSelector((state) => state.app.isGameOptimizationsEnabled);
   const isNativeLoggingEnabled = useAppSelector((state) => state.app.isNativeLoggingEnabled);
   const isLowDetailAssetsEnabled = useAppSelector((state) => state.app.isLowDetailAssetsEnabled);
   const isLowDetailModAssetsEnabled = useAppSelector((state) => state.app.isLowDetailModAssetsEnabled);
@@ -747,6 +750,13 @@ const OptionsDrawer = memo(() => {
       <CreateSteamCollection />
       <ImportSteamCollection />
       <PackSearcher />
+      <GameOptimizationsModal
+        isOpen={isShowingGameOptimizations}
+        onClose={() => {
+          setIsShowingGameOptimizations(false);
+          chooseGameOptimizationsRef.current?.focus();
+        }}
+      />
       <Modal
         dismissible
         show={isForceResubscribeConfirmOpen}
@@ -1675,7 +1685,7 @@ const OptionsDrawer = memo(() => {
                 )}
                 {launchOptionsFor(gameToSupportedGameOptions[currentGame]).map((entry) => {
                   const values = {
-                    isFasterCampaignLoadingEnabled,
+                    isGameOptimizationsEnabled,
                     isNativeLoggingEnabled,
                     isLowDetailAssetsEnabled,
                     isLowDetailModAssetsEnabled,
@@ -1713,6 +1723,16 @@ const OptionsDrawer = memo(() => {
                       <span id={`toggle-${option}-description`} hidden>
                         {localized[description]}
                       </span>
+                      {option === "GameOptimizations" && (
+                        <button
+                          ref={chooseGameOptimizationsRef}
+                          type="button"
+                          className="ml-5 mt-1 rounded-lg bg-gray-600 px-2 py-1 text-xs font-medium text-white hover:bg-gray-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                          onClick={() => setIsShowingGameOptimizations(true)}
+                        >
+                          {localized.chooseGameOptimizations}
+                        </button>
+                      )}
                     </div>
                   );
                 })}

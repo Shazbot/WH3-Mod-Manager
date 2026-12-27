@@ -403,7 +403,7 @@ fn build() -> Vec<(&'static str, Object)> {
         [
             "skipIntroMovies",
             "scriptLogging",
-            "fasterCampaignLoading",
+            "optimizeGame",
             "nativeLogging",
             "lowDetailAssets",
             "lowDetailModAssets",

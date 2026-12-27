@@ -1,0 +1,139 @@
+{
+  "format": "wh3-native-patch",
+  "format_version": 2,
+  "on_failure": "warn",
+  "package": {
+    "id": "whmm.ai.text-filter",
+    "version": "1.0.0",
+    "name": "Faster AI rule filter",
+    "description": "Compares the rule name in registers instead of through temporaries that stall the CPU."
+  },
+  "requires_loader": {
+    "min_version": "2.1.0",
+    "capabilities": [
+      "blocks.v1",
+      "fixups.v1",
+      "win64-unwind.v1",
+      "startup-activation.v1",
+      "signatures.v2"
+    ]
+  },
+  "target": {
+    "id": "game",
+    "filename": "Warhammer3.exe",
+    "machine": "amd64"
+  },
+  "lifecycle": {
+    "apply": "startup",
+    "before": "game_initialization",
+    "change": "restart",
+    "lifetime": "process"
+  },
+  "allocation_policy": {
+    "type": "module_window",
+    "module": "game",
+    "min_rva": "after_image",
+    "max_rva_exclusive": "0x80000000"
+  },
+  "requires": [],
+  "conflicts": [],
+  "claims": [],
+  "blocks": [
+    {
+      "id": "code",
+      "size": 216,
+      "alignment": 64,
+      "protection": "rx",
+      "source": {
+        "base64": "TItRSEyJ0EjB6DyD+AgPhIgAAACLQUCFwHRMTIlEJAhMi1oITYnYScHoPEGD+Ah0fzsCdV6JwoP6CA+ChQAAAE2LRBL4TTtEE/h1R0iD6ghIg/oIc+qF0nQITYsCTTsDdTFMi0QkCEiLQVhIhcB0BUw5wHUeSItBYEiFwHQFTDnIdRBIi0FQSIXAdApIO0QkKHQDMcDDuAEAAADDScHqOEGD4g9EidBMjVFA6Wf///9Jwes4QYPjD0E5w3XWSYnT6XD///9FD7ZEEv9FOkQT/3XB/8p17+uK",
+        "sha256": "4945bd0acb89414c6e88cf1fe0aa59f6ab18ab429ae130d1134d14d2f7399dae"
+      }
+    }
+  ],
+  "signatures": [
+    {
+      "id": "filter",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "4C 8B DC 49 89 5B 08 49 89 6B 10 49 89 73 18 49 89 7B 20 41 56 48 83 EC 60 48 83 64 24 28 00 48 8D 05 ?? ?? ?? ?? 48 89 44 24 20 48 8B D9 0F 28 44 24 20 4C 8B F2 49 8D 53 D8 66 0F 7F 44 24 20 48 83 C1 40 49 8B F1 49 8B F8 E8 ?? ?? ?? ?? 48 8D 54 24 20 48 8D 4C 24 30 0F 10 00 F3 0F 7F 44 24 30 E8 ?? ?? ?? ?? 84 C0 74 ?? 48 8D 54 24 40 49 8B CE E8 ?? ?? ?? ?? 48 8D 54 24 50 48 8D 4B 40 0F 10 00 F3 0F 7F 44 24 30 E8 ?? ?? ?? ?? 48 8D 54 24 30 48 8D 4C 24 20 0F 10 00 F3 0F 7F 44 24 20 E8 ?? ?? ?? ?? 84 C0 75 ?? 48 83 7B 58 00 74 ?? 48 39 7B 58 75 ?? 48 83 7B 60 00 74 ?? 48 39 73 60 75 ?? 48 8B 43 50 48 85 C0 74 ?? 48 3B 84 24 90 00 00 00 74 ?? 32 C0 EB ?? B0 01 4C 8D 5C 24 60 49 8B 5B 10 49 8B 6B 18 49 8B 73 20 49 8B 7B 28 49 8B E3 41 5E C3"
+    },
+    {
+      "id": "string_differs_body",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 57 48 83 EC 20 48 8B 79 08 0F 28 0A 4C 8B C7 48 8B 09 66 0F 6F C1 66 0F 73 D8 08 66 48 0F 7E CA 66 48 0F 7E C3 48 3B DF 4C 0F 42 C3 E8 ?? ?? ?? ?? 85 C0 75 ?? 48 3B FB 72 ?? 48 3B FB B9 01 00 00 00 0F 47 C1 85 C0 0F 95 C0 48 8B 5C 24 30 48 83 C4 20 5F C3 48 8B 5C 24 30 B8 FF FF FF FF 85 C0 0F 95 C0 48 83 C4 20 5F C3"
+    }
+  ],
+  "symbols": {
+    "string_view": {
+      "relative": {
+        "from": {
+          "signature": "filter",
+          "offset": 0
+        },
+        "kind": "rel32",
+        "operand_offset": 75,
+        "instruction_end_offset": 79
+      }
+    },
+    "string_differs": {
+      "relative": {
+        "from": {
+          "signature": "filter",
+          "offset": 0
+        },
+        "kind": "rel32",
+        "operand_offset": 99,
+        "instruction_end_offset": 103
+      }
+    }
+  },
+  "guards": [
+    {
+      "id": "string_view",
+      "at": {
+        "symbol": "string_view"
+      },
+      "expected": "4c8b410849b900000000000000f0498bc04923c149b90000000000000080493bc174108b01498bc848894208488bc248890ac349c1e8384183e00f48890a418bc048894208488bc2c3"
+    },
+    {
+      "id": "string_differs",
+      "at": {
+        "symbol": "string_differs"
+      },
+      "expected": "48895c2408574883ec20488b79080f280a4c8bc7488b09660f6fc1660f73d80866480f7eca66480f7ec3483bdf4c0f42c3"
+    }
+  ],
+  "writes": [
+    {
+      "id": "filter",
+      "at": {
+        "signature": "filter",
+        "offset": 0
+      },
+      "expected": "4c8bdc49895b08",
+      "bytes": "e9000000009090"
+    }
+  ],
+  "fixups": [
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "filter",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "filter",
+        "offset": 5
+      }
+    }
+  ],
+  "runtime_functions": [],
+  "parameters": [],
+  "assets": []
+}

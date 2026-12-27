@@ -32,7 +32,7 @@ Usage:
   whmm mods set [--preset <name>] [--only <mod> ...] [--enable <mod> ...] [--disable <mod> ...] [--order <mod> ...] [--dry-run]
   whmm game launch [--preset <name>] [--only <mod> ...] [--enable <mod> ...] [--disable <mod> ...] [--order <mod> ...] [--temporary]
     [--continue | --save <name>] [--skip-intros] [--script-logging] [--lua-socket] [--auto-start-battle | --auto-start-campaign]
-    [--fast-loading] [--native-logging] [--low-detail-assets] [--no-low-detail-mods] [--low-detail-data-mods]
+    [--optimize-game] [--native-logging] [--low-detail-assets] [--no-low-detail-mods] [--low-detail-data-mods]
     [--time-campaign-load [--campaign-load-timeout <s>]] [--game <game>] [--restart]
   whmm game relaunch [same flags as game launch]
   whmm game stop [--stop-timeout <s>]
@@ -106,7 +106,7 @@ Flags:
   --continue           Load the most recent save
   --save <name>        Load this save
   --skip-intros, --script-logging, --auto-start-battle, --auto-start-campaign  Turn on a launch option for this launch
-  --fast-loading       Turn on faster campaign loading for this launch (wh3 only)
+  --optimize-game      Turn on game optimizations for this launch (wh3 only)
   --native-logging     Turn on native script logging for this launch; also turns on script logging (wh3 only)
   --low-detail-assets  Turn on low-detail test assets for this launch (wh3 only)
   --no-low-detail-mods With low-detail assets, leave the enabled mods' assets as they are for this launch

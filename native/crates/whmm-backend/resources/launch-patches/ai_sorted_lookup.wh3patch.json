@@ -1,0 +1,82 @@
+{
+  "format": "wh3-native-patch",
+  "format_version": 2,
+  "on_failure": "warn",
+  "package": {
+    "id": "whmm.ai.sorted-lookup",
+    "version": "1.0.0",
+    "name": "Faster sorted lookups",
+    "description": "Halves a search range with a shift instead of a 64-bit division."
+  },
+  "requires_loader": {
+    "min_version": "2.1.0",
+    "capabilities": [
+      "blocks.v1",
+      "fixups.v1",
+      "win64-unwind.v1",
+      "startup-activation.v1",
+      "signatures.v2"
+    ]
+  },
+  "target": {
+    "id": "game",
+    "filename": "Warhammer3.exe",
+    "machine": "amd64"
+  },
+  "lifecycle": {
+    "apply": "startup",
+    "before": "game_initialization",
+    "change": "restart",
+    "lifetime": "process"
+  },
+  "allocation_policy": {
+    "type": "module_window",
+    "module": "game",
+    "min_rva": "after_image",
+    "max_rva_exclusive": "0x80000000"
+  },
+  "requires": [],
+  "conflicts": [],
+  "claims": [],
+  "blocks": [],
+  "signatures": [
+    {
+      "id": "lookup_a",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 8B C4 53 48 83 EC 40 83 60 F0 00 83 60 F4 00 66 44 89 48 E0 4C 89 40 E8 44 8B 41 04 88 50 E2 45 8B D0 C6 40 E3 00 41 0F B7 C1 4C 8B 49 08 44 0F B6 DA 49 8B D9 49 C1 E3 10 4C 0B D8 8B 44 24 70 49 C1 E3 28 4C 0B D8 4C 89 5C 24 20 4D 85 C0 74 ?? B9 02 00 00 00 49 8B C2 48 99 48 F7 F9 48 8B C8 48 C1 E1 05 4E 39 1C 09 73 ?? 48 83 C1 20 4C 03 C9 48 83 C9 FF 48 2B C8 4C 03 D1 EB ?? 4C 8B D0 4D 85 D2 7F ?? 49 C1 E0 05 4C 03 C3 4D 3B C8 74 ?? 48 8D 54 24 20 49 8B C9 E8 ?? ?? ?? ?? 84 C0 74 ?? F3 41 0F 10 41 18 EB ?? 0F 57 C0 48 83 C4 40 5B C3"
+    },
+    {
+      "id": "lookup_b",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 8B C4 53 48 83 EC 40 83 60 F0 00 83 60 F4 00 66 44 89 48 E0 4C 89 40 E8 44 8B 41 04 88 50 E2 45 8B D0 C6 40 E3 00 41 0F B7 C1 4C 8B 49 08 44 0F B6 DA 49 8B D9 49 C1 E3 10 4C 0B D8 8B 44 24 70 49 C1 E3 28 4C 0B D8 4C 89 5C 24 20 4D 85 C0 74 ?? B9 02 00 00 00 49 8B C2 48 99 48 F7 F9 48 8B C8 48 C1 E1 05 4E 39 1C 09 73 ?? 48 83 C1 20 4C 03 C9 48 83 C9 FF 48 2B C8 4C 03 D1 EB ?? 4C 8B D0 4D 85 D2 7F ?? 49 C1 E0 05 4C 03 C3 4D 3B C8 74 ?? 48 8D 54 24 20 49 8B C9 E8 ?? ?? ?? ?? 84 C0 74 ?? F3 41 0F 10 41 18 48 83 C4 40 5B E9 ?? ?? ?? ?? 33 C0 48 83 C4 40 5B C3"
+    }
+  ],
+  "symbols": {},
+  "guards": [],
+  "writes": [
+    {
+      "id": "lookup_a",
+      "at": {
+        "signature": "lookup_a",
+        "offset": 82
+      },
+      "expected": "b902000000498bc2489948f7f9",
+      "bytes": "498bc248d1e80f1f8000000000"
+    },
+    {
+      "id": "lookup_b",
+      "at": {
+        "signature": "lookup_b",
+        "offset": 82
+      },
+      "expected": "b902000000498bc2489948f7f9",
+      "bytes": "498bc248d1e80f1f8000000000"
+    }
+  ],
+  "fixups": [],
+  "runtime_functions": [],
+  "parameters": [],
+  "assets": []
+}

@@ -21,7 +21,7 @@ vi.mock("react-select/creatable", () => ({ default: () => <div /> }));
 const localized = en as unknown as Record<string, string>;
 const options = [
   ["isNativeLoggingEnabled", "nativeLogging", "nativeLoggingTooltip"],
-  ["isFasterCampaignLoadingEnabled", "fasterCampaignLoading", "fasterCampaignLoadingTooltip"],
+  ["isGameOptimizationsEnabled", "optimizeGame", "optimizeGameTooltip"],
   ["isLowDetailAssetsEnabled", "lowDetailAssets", "lowDetailAssetsTooltip"],
 ] as const;
 
@@ -50,7 +50,7 @@ const renderWith = (ui: React.ReactNode, state: Partial<AppState> = {}) => {
   return store;
 };
 
-describe("faster loading, native logging and low-detail asset options", () => {
+describe("game optimization, native logging and low-detail asset options", () => {
   it("are toggled from the Play button menu, described for keyboard users, and sent with the launch", () => {
     const store = renderWith(<Sidebar />);
     const play = document.getElementById("playGame") as HTMLButtonElement;
@@ -179,6 +179,7 @@ describe("faster loading, native logging and low-detail asset options", () => {
     const saved = { currentPreset: { name: "", mods: [] }, presets: [] };
     store.dispatch(setFromConfig(configWith(saved)));
     expect(read()).toEqual([false, false, false]);
+    expect(store.getState().app.disabledGameOptimizations).toEqual([]);
 
     const enabled = Object.fromEntries(options.map(([key]) => [key, true]));
     store.dispatch(setFromConfig(configWith({ ...saved, ...enabled })));
@@ -188,7 +189,7 @@ describe("faster loading, native logging and low-detail asset options", () => {
     expect(startGameOptions(store.getState().app)).toMatchObject(enabled);
     expect(
       startGameOptions(store.getState().app, {
-        fasterCampaignLoading: false,
+        optimizeGame: false,
         nativeLogging: false,
         lowDetailAssets: false,
       }),

@@ -122,7 +122,7 @@ pub const SUPPORTED_GAME_OPTIONS: &[(&str, &str)] = &[
     ("AutoStartCustomBattle", "isAutoStartCustomBattleEnabled"),
     ("AutoStartNewCampaign", "isAutoStartNewCampaignEnabled"),
     ("RemoveUnusedMixerFactions", "isRemoveUnusedMixerFactionsEnabled"),
-    ("FasterCampaignLoading", "isFasterCampaignLoadingEnabled"),
+    ("GameOptimizations", "isGameOptimizationsEnabled"),
     ("NativeLogging", "isNativeLoggingEnabled"),
     ("LowDetailAssets", "isLowDetailAssetsEnabled"),
 ];
@@ -138,7 +138,7 @@ pub fn supported_game_options(id: &str) -> &'static [&'static str] {
             "AutoStartCustomBattle",
             "AutoStartNewCampaign",
             "RemoveUnusedMixerFactions",
-            "FasterCampaignLoading",
+            "GameOptimizations",
             "NativeLogging",
             "LowDetailAssets",
         ],
