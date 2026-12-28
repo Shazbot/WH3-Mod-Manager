@@ -74,6 +74,7 @@ Use Codebase Memory MCP for architecture discovery and persistent project knowle
 - Preserve existing behavior unless the task requires changing it.
 - Run targeted tests or checks appropriate to the change.
 - After changes that touch imports in `src`, run `yarn check:deps`; use `yarn deps:baseline` only to intentionally accept a new violation.
+- Format with `yarn format` (oxfmt, not Prettier); check with `yarn format:check`. Both accept file paths.
 - Prefer targeted validation over expensive full-project checks when sufficient.
 
 Use native Windows Git for this repository, ideally from PowerShell or Windows Terminal.
