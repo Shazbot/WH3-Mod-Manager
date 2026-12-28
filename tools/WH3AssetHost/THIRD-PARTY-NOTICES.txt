@@ -2,8 +2,8 @@ Third-party software in WH3AssetHost.exe
 
 Each component names the licence texts that belong to it by number; the texts follow the list.
 
-Checked for host version: 0.6.0+819a04c4161c output=57 scan=2 check=2
-Checked for host sha256: ebe89f1fa58241e76be4df2805760d9a4777baad3bc92a7bc13a03c34598da43
+Checked for host version: 0.6.0+39e044abd47f output=58 scan=2 check=2
+Checked for host sha256: 2e98bdedb1fef416ae7a050fcc8272bd44289bb09e3ae677c4013e5a740d73ec
 
 AssetEditor fork, see host-build.txt
   licence: MIT
