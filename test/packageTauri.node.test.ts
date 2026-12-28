@@ -56,6 +56,18 @@ afterAll(async () => {
   for (const folder of temporary) await fs.rm(folder, { recursive: true, force: true });
 });
 
+describe("Tauri build commands", () => {
+  // `--config` files are merged after `tauri.linux.conf.json`, so the main config there replaces the Linux CSP.
+  it.each(["package.json", "scripts/package-tauri.cjs", "scripts/package-tauri-linux.cjs"])(
+    "%s does not pass the main config, which would undo the Linux one",
+    async (file) => {
+      const text = await fs.readFile(path.resolve(__dirname, "..", file), "utf8");
+      expect(text).toMatch(/tauri build|"build",/);
+      expect(text).not.toContain("whmm-tauri/tauri.conf.json");
+    },
+  );
+});
+
 describe("Tauri package manifest", () => {
   const expected = ["a.exe", "resources/sub/b.dll"];
   const good = [
