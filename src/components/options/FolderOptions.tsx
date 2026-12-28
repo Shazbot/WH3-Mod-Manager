@@ -15,7 +15,15 @@ import OptimizerRunReportButton from "../OptimizerRunReportButton";
 import WorkshopOptimizerOptions, { workshopOptimizerSearchTexts } from "../WorkshopOptimizerOptions";
 import { formatWorkshopStagingBytes, formatWorkshopStagingFolderSize } from "./format";
 import { useOptionsContext } from "./OptionsContext";
-import { CheckboxRow, ModChoiceButtons, modChoiceTexts, OptionButton, OptionHeading, OptionRow } from "./OptionRow";
+import {
+  ActionRow,
+  CheckboxRow,
+  ModChoiceButtons,
+  modChoiceTexts,
+  OptionButton,
+  OptionHeading,
+  OptionRow,
+} from "./OptionRow";
 import { selectEnabledMods } from "./selectors";
 import { useOptionText } from "./text";
 import type { OptionDefinition, OptionSection } from "./types";
@@ -136,11 +144,13 @@ const FolderPathsOption = memo(() => {
   const { openFolderPaths } = useOptionsContext();
 
   return (
-    <OptionRow label={text(TEXT.folderPaths)} help={text(TEXT.folderPathsHelp)} helpId="option-folderPaths-help">
-      <OptionButton aria-describedby="option-folderPaths-help" onClick={openFolderPaths}>
-        {text(TEXT.folderPaths)}
-      </OptionButton>
-    </OptionRow>
+    <ActionRow
+      id="folderPaths"
+      label={TEXT.folderPaths}
+      help={text(TEXT.folderPathsHelp)}
+      action="open"
+      onClick={openFolderPaths}
+    />
   );
 });
 
@@ -333,11 +343,14 @@ const CleanDataOption = memo(() => {
   const text = useOptionText();
 
   return (
-    <OptionRow label={text(TEXT.cleanData)} help={text(TEXT.cleanDataHelp)} helpId="option-cleanData-help">
-      <OptionButton color="red" aria-describedby="option-cleanData-help" onClick={() => cleanData()}>
-        {text(TEXT.cleanData)}
-      </OptionButton>
-    </OptionRow>
+    <ActionRow
+      id="cleanData"
+      label={TEXT.cleanData}
+      help={text(TEXT.cleanDataHelp)}
+      action="clean"
+      color="red"
+      onClick={cleanData}
+    />
   );
 });
 
@@ -388,19 +401,14 @@ const CleanSymbolicLinksOption = memo(() => {
   const text = useOptionText();
 
   return (
-    <OptionRow
-      label={text(TEXT.cleanSymLinks)}
+    <ActionRow
+      id="cleanSymbolicLinks"
+      label={TEXT.cleanSymLinks}
       help={text(TEXT.cleanSymLinksHelp)}
-      helpId="option-cleanSymbolicLinks-help"
-    >
-      <OptionButton
-        color="red"
-        aria-describedby="option-cleanSymbolicLinks-help"
-        onClick={() => cleanSymbolicLinksInData()}
-      >
-        {text(TEXT.cleanSymLinks)}
-      </OptionButton>
-    </OptionRow>
+      action="clean"
+      color="red"
+      onClick={cleanSymbolicLinksInData}
+    />
   );
 });
 

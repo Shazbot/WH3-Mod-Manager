@@ -56,6 +56,9 @@ const openWindow = () => fireEvent.click(openButton());
 const tab = (key: string) => screen.getByRole("tab", { name: localized[key] });
 const showCategory = (key: string) => fireEvent.click(tab(key));
 const button = (key: string) => screen.queryByRole("button", { name: localized[key] });
+/** A row's short button, named after the row as well. */
+const action = (actionKey: string, rowKey: string) =>
+  screen.queryByRole("button", { name: `${localized[actionKey]} ${localized[rowKey]}` });
 const searchBox = () => screen.getByRole("searchbox", { name: localized.optionsSearch });
 const search = (value: string) => fireEvent.change(searchBox(), { target: { value } });
 const checkbox = (key: string) => screen.queryByRole("checkbox", { name: localized[key] });
@@ -82,8 +85,12 @@ describe("options window", () => {
         expect(!!screen.queryByRole("group", { name: localized[key] })).toBe(expected);
       }
       showCategory("optionsCategoryShare");
-      for (const key of ["createSteamCollection", "importSteamCollection"]) expect(!!button(key)).toBe(expected);
-      expect(button("shareModLists")).toBeInTheDocument();
+      for (const [actionKey, rowKey] of [
+        ["optionsActionCreate", "createSteamCollection"],
+        ["optionsActionImport", "importSteamCollection"],
+      ])
+        expect(!!action(actionKey, rowKey)).toBe(expected);
+      expect(action("optionsActionOpen", "shareModLists")).toBeInTheDocument();
       cleanup();
     }
   });
@@ -192,7 +199,7 @@ describe("options window", () => {
     search(localized.extraColumns);
     expect(checkbox("modAuthorColumn")).toBeInTheDocument();
     search(localized.optionsCategoryShare);
-    expect(button("copyModList")).toBeInTheDocument();
+    expect(action("optionsActionCopy", "copyModList")).toBeInTheDocument();
     search(localized.automaticWorkshopStagingDisabled + " " + localized.automaticallyCopyWorkshopModsOnStart);
     expect(screen.getByRole("radio", { name: localized.automaticallyCopyWorkshopModsOnStart })).toBeInTheDocument();
     search("merge compatible meshes");
@@ -361,14 +368,14 @@ describe("options window", () => {
       actions.filter((action) => action.type === "app/createBisectedModListPresets").at(-1)?.payload;
     const click = (key: string, options = {}) => fireEvent.click(button(key) as HTMLElement, options);
 
-    click("bisectModList");
+    click("optionsActionBisect");
     expect(bisected()).toEqual({ isRandom: false, ignoreDependencies: false });
-    click("bisectModListRandomly", { shiftKey: true });
+    click("optionsActionBisectRandomly", { shiftKey: true });
     expect(bisected()).toEqual({ isRandom: true, ignoreDependencies: true });
     fireEvent.click(checkbox("optionsIgnoreDependencies") as HTMLElement);
-    click("bisectModList");
+    click("optionsActionBisect");
     expect(bisected()).toEqual({ isRandom: false, ignoreDependencies: true });
-    click("bisectModListRandomly");
+    click("optionsActionBisectRandomly");
     expect(bisected()).toEqual({ isRandom: true, ignoreDependencies: true });
   });
 

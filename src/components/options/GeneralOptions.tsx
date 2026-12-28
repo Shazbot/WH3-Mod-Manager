@@ -6,7 +6,7 @@ import { useAppDispatch, useAppSelector } from "../../hooks";
 import { rendererLanguages } from "../../rendererLocalization";
 import { useOptionsContext } from "./OptionsContext";
 import OptionsSelect from "./OptionsSelect";
-import { CheckboxRow, OptionButton, OptionRow } from "./OptionRow";
+import { ActionRow, CheckboxRow, OptionRow } from "./OptionRow";
 import { useOptionText } from "./text";
 import type { OptionDefinition } from "./types";
 
@@ -119,14 +119,9 @@ const AppControlOption = memo(() => {
 });
 
 const AboutOption = memo(() => {
-  const text = useOptionText();
   const { openAbout } = useOptionsContext();
 
-  return (
-    <OptionRow label={text(TEXT.about)}>
-      <OptionButton onClick={openAbout}>{text(TEXT.about)}</OptionButton>
-    </OptionRow>
-  );
+  return <ActionRow id="about" label={TEXT.about} action="open" onClick={openAbout} />;
 });
 
 export const generalOptions: OptionDefinition[] = [

@@ -2,7 +2,7 @@ import React, { memo, useCallback, useState } from "react";
 import { createBisectedModListPresets, setIsPackSearcherOpen } from "../../appSlice";
 import { useAppDispatch, useAppSelector } from "../../hooks";
 import { useOptionsContext } from "./OptionsContext";
-import { CheckboxRow, OptionButton, OptionGroup, OptionHeading, OptionRow } from "./OptionRow";
+import { ActionRow, CheckboxRow, OptionButton, OptionGroup, OptionHeading } from "./OptionRow";
 import { useOptionText } from "./text";
 import type { OptionDefinition, OptionText } from "./types";
 
@@ -20,7 +20,8 @@ const TEXT = {
   copyPath: { key: "optionsCopyPath", fallback: "Copy path" },
   bisect: { key: "bisectModList" },
   bisectHelp: { key: "bisectModListMsg" },
-  bisectRandom: { key: "bisectModListRandomly" },
+  bisectAction: { key: "optionsActionBisect", fallback: "Bisect" },
+  bisectRandom: { key: "optionsActionBisectRandomly", fallback: "Bisect randomly" },
   bisectRandomHelp: { key: "bisectModListRandomMsg" },
   ignoreDependencies: { key: "optionsIgnoreDependencies", fallback: "Ignore dependencies" },
   ignoreDependenciesHelp: {
@@ -117,7 +118,7 @@ const BisectOption = memo(() => {
       <OptionGroup>
         <div className="flex flex-wrap gap-2 py-1">
           <OptionButton aria-describedby="option-bisect-help" onClick={(e) => bisectModList(false, e.shiftKey)}>
-            {text(TEXT.bisect)}
+            {text(TEXT.bisectAction)}
           </OptionButton>
           <OptionButton aria-describedby="option-bisectRandom-help" onClick={(e) => bisectModList(true, e.shiftKey)}>
             {text(TEXT.bisectRandom)}
@@ -143,14 +144,13 @@ const SearchInsidePacksOption = memo(() => {
   const dispatch = useAppDispatch();
 
   return (
-    <OptionRow label={text(TEXT.searchPacks)} help={text(TEXT.searchPacksHelp)} helpId="option-searchInsidePacks-help">
-      <OptionButton
-        aria-describedby="option-searchInsidePacks-help"
-        onClick={() => dispatch(setIsPackSearcherOpen(true))}
-      >
-        {text(TEXT.searchPacks)}
-      </OptionButton>
-    </OptionRow>
+    <ActionRow
+      id="searchInsidePacks"
+      label={TEXT.searchPacks}
+      help={text(TEXT.searchPacksHelp)}
+      action="open"
+      onClick={() => dispatch(setIsPackSearcherOpen(true))}
+    />
   );
 });
 

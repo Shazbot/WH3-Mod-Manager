@@ -9,7 +9,7 @@ import {
 } from "../../appSlice";
 import { useAppDispatch, useAppSelector } from "../../hooks";
 import { useOptionsContext } from "./OptionsContext";
-import { CheckboxRow, OptionButton, OptionRow } from "./OptionRow";
+import { ActionRow, CheckboxRow, OptionRow } from "./OptionRow";
 import { selectEnabledMods } from "./selectors";
 import { useOptionText } from "./text";
 import type { OptionDefinition } from "./types";
@@ -155,26 +155,21 @@ const CompressionAnalysisOption = memo(() => {
         : undefined;
 
   return (
-    <OptionRow
-      label={text(TEXT.compression)}
+    <ActionRow
+      id="compressionAnalysis"
+      label={TEXT.compression}
       help={
         <>
           <p>{text(TEXT.compressionHelp)}</p>
           {unavailable && <p className="text-amber-300">{unavailable}</p>}
         </>
       }
-      helpId="option-compressionAnalysis-help"
       level={1}
-    >
-      <OptionButton
-        disabled={!!unavailable}
-        title={unavailable}
-        aria-describedby="option-compressionAnalysis-help"
-        onClick={openCompressionAnalysis}
-      >
-        {text(TEXT.compression)}
-      </OptionButton>
-    </OptionRow>
+      action="open"
+      disabled={!!unavailable}
+      title={unavailable}
+      onClick={openCompressionAnalysis}
+    />
   );
 });
 

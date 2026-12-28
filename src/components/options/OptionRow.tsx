@@ -1,5 +1,6 @@
 import React, { memo, type ComponentProps, type ReactNode } from "react";
 import { useOptionText } from "./text";
+import type { OptionText } from "./types";
 
 const helpClassName = "mt-0.5 max-w-prose text-xs text-gray-500 dark:text-gray-400";
 const levelClassNames = ["", "ml-6", "ml-12"];
@@ -113,6 +114,50 @@ export const OptionButton = memo(({ color = "gray", className, ...props }: Optio
   />
 ));
 OptionButton.displayName = "OptionButton";
+
+/** Short button texts for rows whose label already says what the action is about. */
+export const actionTexts = {
+  open: { key: "optionsActionOpen", fallback: "Open" },
+  copy: { key: "optionsActionCopy", fallback: "Copy" },
+  clean: { key: "optionsActionClean", fallback: "Clean" },
+  create: { key: "optionsActionCreate", fallback: "Create" },
+  import: { key: "optionsActionImport", fallback: "Import" },
+};
+
+type ActionRowProps = {
+  id: string;
+  label: OptionText;
+  help?: ReactNode;
+  action: keyof typeof actionTexts;
+  level?: number;
+  color?: keyof typeof buttonColors;
+  disabled?: boolean;
+  title?: string;
+  onClick: () => void;
+};
+
+/** A row with one short button, which screen readers announce together with the row's label. */
+export const ActionRow = memo(({ id, label, help, action, level, onClick, ...button }: ActionRowProps) => {
+  const text = useOptionText();
+  const labelId = `option-${id}-label`;
+  const helpId = `option-${id}-help`;
+  const buttonId = `option-${id}-button`;
+
+  return (
+    <OptionRow label={text(label)} labelId={labelId} help={help} helpId={helpId} level={level}>
+      <OptionButton
+        {...button}
+        id={buttonId}
+        aria-labelledby={`${buttonId} ${labelId}`}
+        aria-describedby={help ? helpId : undefined}
+        onClick={onClick}
+      >
+        {text(actionTexts[action])}
+      </OptionButton>
+    </OptionRow>
+  );
+});
+ActionRow.displayName = "ActionRow";
 
 export const modChoiceTexts = {
   enabled: { key: "optionsEnabledMods", fallback: "Enabled mods" },

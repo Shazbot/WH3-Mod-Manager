@@ -3,10 +3,10 @@ import { useSelector } from "react-redux";
 import { setIsCreateSteamCollectionOpen, setIsImportSteamCollectionOpen } from "../../appSlice";
 import { useAppDispatch } from "../../hooks";
 import { useOptionsContext } from "./OptionsContext";
-import { OptionButton, OptionRow } from "./OptionRow";
+import { ActionRow } from "./OptionRow";
 import { selectEnabledMods } from "./selectors";
 import { useOptionText } from "./text";
-import type { OptionDefinition, OptionText } from "./types";
+import type { OptionDefinition } from "./types";
 
 const TEXT = {
   shareLists: { key: "shareModLists" },
@@ -23,61 +23,61 @@ const exportModNamesToClipboard = (enabledMods: Mod[]) => {
   window.api?.exportModNamesToClipboard(enabledMods);
 };
 
-/** A row whose one button is named like the option. */
-const ShareRow = memo(
-  ({ id, label, help, onClick }: { id: string; label: OptionText; help: OptionText; onClick: () => void }) => {
-    const text = useOptionText();
-
-    return (
-      <OptionRow label={text(label)} help={text(help)} helpId={`option-${id}-help`}>
-        <OptionButton aria-describedby={`option-${id}-help`} onClick={onClick}>
-          {text(label)}
-        </OptionButton>
-      </OptionRow>
-    );
-  },
-);
-
 const ShareModListsOption = memo(() => {
+  const text = useOptionText();
   const { openShareMods } = useOptionsContext();
 
-  return <ShareRow id="shareModLists" label={TEXT.shareLists} help={TEXT.shareListsHelp} onClick={openShareMods} />;
+  return (
+    <ActionRow
+      id="shareModLists"
+      action="open"
+      label={TEXT.shareLists}
+      help={text(TEXT.shareListsHelp)}
+      onClick={openShareMods}
+    />
+  );
 });
 
 const CopyModNamesOption = memo(() => {
+  const text = useOptionText();
   const enabledMods = useSelector(selectEnabledMods);
 
   return (
-    <ShareRow
+    <ActionRow
       id="copyModNames"
+      action="copy"
       label={TEXT.copyList}
-      help={TEXT.copyListHelp}
+      help={text(TEXT.copyListHelp)}
       onClick={() => exportModNamesToClipboard(enabledMods)}
     />
   );
 });
 
 const CreateSteamCollectionOption = memo(() => {
+  const text = useOptionText();
   const dispatch = useAppDispatch();
 
   return (
-    <ShareRow
+    <ActionRow
       id="createSteamCollection"
+      action="create"
       label={TEXT.createCollection}
-      help={TEXT.createCollectionHelp}
+      help={text(TEXT.createCollectionHelp)}
       onClick={() => dispatch(setIsCreateSteamCollectionOpen(true))}
     />
   );
 });
 
 const ImportSteamCollectionOption = memo(() => {
+  const text = useOptionText();
   const dispatch = useAppDispatch();
 
   return (
-    <ShareRow
+    <ActionRow
       id="importSteamCollection"
+      action="import"
       label={TEXT.importCollection}
-      help={TEXT.importCollectionHelp}
+      help={text(TEXT.importCollectionHelp)}
       onClick={() => dispatch(setIsImportSteamCollectionOpen(true))}
     />
   );

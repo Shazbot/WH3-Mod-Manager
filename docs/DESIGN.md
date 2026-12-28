@@ -245,7 +245,7 @@ Dialogs must show title, purpose, current context, and the safest primary action
 - `Escape` closes an open select menu or child dialog first, then clears a search, then closes the window.
 - One row per option: label and help on the left, control on the right, wrapping below the text when narrow. A sub-option directly follows its parent and is indented one step; nothing else is indented. Search shows it together with its parent. Help is visible text linked with `aria-describedby`, not a tooltip.
 - Large groups (mod folders, automatic staging, logs, tree display, sidebar tabs) have a heading and their own body. The rows under a heading are joined by a line on the left, and separate blocks have a divider between them. A single option gets no heading.
-- Buttons are `rounded-lg`, SM size, in sentence case as translated: gray for ordinary actions, purple for actions that open files or folders, red for "Clean data", cleaning symbolic links and "Remove".
+- Buttons are `rounded-lg`, SM size, in sentence case as translated: gray for ordinary actions, purple for actions that open files or folders, red for "Clean data", cleaning symbolic links and "Remove". A button next to a label is one short verb ("Open", "Copy"), not the label again; its accessible name includes the label.
 - An action on mods shows "Enabled mods" and "All mods" buttons; Shift-clicking "Enabled mods" also takes all of them. A modifier key is never the only way to reach a variant.
 - React Select menus are portaled to `body` with fixed positioning, above the window.
 
