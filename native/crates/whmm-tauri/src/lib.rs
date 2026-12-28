@@ -281,6 +281,7 @@ pub fn specta_builder() -> tauri_specta::Builder<tauri::Wry> {
             commands::app_cancel_compression_analysis,
             commands::app_get_buildings_catalog,
             commands::app_get_buildings_region_view,
+            commands::app_get_buildings_landmarks,
             commands::app_get_buildings_cai_rows,
             commands::app_get_ancillaries_catalog,
             commands::app_get_ancillaries_detail,
@@ -1147,6 +1148,7 @@ mod tests {
             .chain([
                 "app_get_buildings_catalog",
                 "app_get_buildings_region_view",
+                "app_get_buildings_landmarks",
                 "app_get_buildings_cai_rows",
                 "app_get_ancillaries_catalog",
                 "app_get_ancillaries_detail",

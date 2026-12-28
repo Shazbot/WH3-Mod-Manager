@@ -12,7 +12,7 @@ import debounce from "just-debounce-it";
 import { serializeModNames, serializeSharedModList } from "../sharedModList";
 import { toSortedModArgs } from "../featureModArgs";
 import { toBuildingsPendingRows, toAncillariesPendingRows } from "../featurePendingRows";
-import type { BuildingsRegionQuery } from "../buildingsData/types";
+import type { BuildingsLandmarksQuery, BuildingsRegionQuery } from "../buildingsData/types";
 import type { BuildingsEditState } from "../buildingsData/edits";
 import type { AncillariesEditState } from "../ancillariesData/edits";
 import { campaignEditsToJson } from "../esfMap/campaignEdits";
@@ -182,6 +182,7 @@ export interface TauriAppCommands extends Pick<
   | "appCancelCompressionAnalysis"
   | "appGetBuildingsCatalog"
   | "appGetBuildingsRegionView"
+  | "appGetBuildingsLandmarks"
   | "appGetBuildingsCaiRows"
   | "appGetAncillariesCatalog"
   | "appGetAncillariesDetail"
@@ -2224,6 +2225,9 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
             pendingRows: toBuildingsPendingRows(pendingEdits) ?? null,
           }),
         ),
+    ),
+    getBuildingsLandmarks: invoke("getBuildingsLandmarks", (commands, mods: Mod[], query: BuildingsLandmarksQuery) =>
+      parseMember(() => commands.appGetBuildingsLandmarks({ mods: toSortedModArgs(mods), query })),
     ),
     getBuildingsCaiRows: invoke(
       "getBuildingsCaiRows",

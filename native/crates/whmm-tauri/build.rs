@@ -154,6 +154,7 @@ const WEBVIEW_COMMANDS: &[&str] = &[
     "app_cancel_compression_analysis",
     "app_get_buildings_catalog",
     "app_get_buildings_region_view",
+    "app_get_buildings_landmarks",
     "app_get_buildings_cai_rows",
     "app_get_ancillaries_catalog",
     "app_get_ancillaries_detail",

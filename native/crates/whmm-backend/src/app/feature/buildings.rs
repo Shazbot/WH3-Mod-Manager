@@ -3,7 +3,7 @@ use std::future::ready;
 
 use serde::Deserialize;
 use serde_json::{json, Value};
-use whmm_features::buildings::derive::BuildingsRegionQuery;
+use whmm_features::buildings::derive::{BuildingsLandmarksQuery, BuildingsRegionQuery};
 use whmm_features::buildings::icons::DiplomacyIcon;
 use whmm_features::buildings::pending::BuildingsPendingRows;
 
@@ -15,7 +15,7 @@ use crate::app::folders::node_join;
 use crate::app::state::AppState;
 use crate::buildings::{
     self as model, BuildingsBuildArgs, BuildingsBuildResult, BuildingsCaiRowsArgs, BuildingsCatalogArgs, BuildingsModArg,
-    BuildingsRegionViewArgs,
+    BuildingsLandmarksArgs, BuildingsRegionViewArgs,
 };
 use crate::error::CommandError;
 use crate::esf_map::{self, EsfMapArgs, EsfMapBuildArgs, EsfMapDiplomacyIcon, EsfMapModArg, EsfMapResult};
@@ -59,6 +59,7 @@ pub(crate) trait BuildingsCommands: TableSchemaCommands {
     fn buildings_build(&self, args: BuildingsBuildArgs) -> Fut<'_, Result<BuildingsBuildResult, CommandError>>;
     fn buildings_catalog(&self, args: BuildingsCatalogArgs) -> Fut<'_, Result<String, CommandError>>;
     fn buildings_region_view(&self, args: BuildingsRegionViewArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn buildings_landmarks(&self, args: BuildingsLandmarksArgs) -> Fut<'_, Result<String, CommandError>>;
     fn buildings_cai_rows(&self, args: BuildingsCaiRowsArgs) -> Fut<'_, Result<String, CommandError>>;
     fn esf_map(&self, args: EsfMapArgs) -> Fut<'_, Result<EsfMapResult, CommandError>>;
 }
@@ -74,6 +75,10 @@ impl BuildingsCommands for RealEnv {
 
     fn buildings_region_view(&self, args: BuildingsRegionViewArgs) -> Fut<'_, Result<String, CommandError>> {
         Box::pin(self.backend.run(None, |ctx| async move { json_text(&model::buildings_region_view(ctx, args).await?) }))
+    }
+
+    fn buildings_landmarks(&self, args: BuildingsLandmarksArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&model::buildings_landmarks(ctx, args).await?) }))
     }
 
     fn buildings_cai_rows(&self, args: BuildingsCaiRowsArgs) -> Fut<'_, Result<String, CommandError>> {
@@ -299,6 +304,23 @@ impl Buildings<'_> {
                     pending_rows: pending.clone(),
                 }),
                 Err(error) => Box::pin(ready(Err(error))),
+            })
+            .await;
+        success_wrapped(text)
+    }
+
+    pub(crate) async fn landmarks(&self, mods: Vec<ModArg>, query: BuildingsLandmarksQuery) -> String {
+        let capture = match self.capture(&mods) {
+            Ok(capture) => capture,
+            Err(error) => return super::env::failure_text(&error.message),
+        };
+        let text = self
+            .operation(capture, |handle| {
+                self.env.buildings_landmarks(BuildingsLandmarksArgs {
+                    signature: handle.signature.clone(),
+                    icon_generation: handle.icon_generation,
+                    query: query.clone(),
+                })
             })
             .await;
         success_wrapped(text)

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-get-buildings-landmarks"
+description = "Enables the app_get_buildings_landmarks command without any pre-configured scope."
+commands.allow = ["app_get_buildings_landmarks"]
+
+[[permission]]
+identifier = "deny-app-get-buildings-landmarks"
+description = "Denies the app_get_buildings_landmarks command without any pre-configured scope."
+commands.deny = ["app_get_buildings_landmarks"]

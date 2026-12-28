@@ -268,7 +268,7 @@ row_view! {
 // JS helpers
 
 /// A JS `Set<string>`: insertion order, a deleted entry that is added again goes to the end.
-#[derive(Default)]
+#[derive(Debug, Clone, Default)]
 struct JsSet {
     index: HashMap<String, usize>,
     items: Vec<Option<String>>,
@@ -599,6 +599,7 @@ pub fn horde_slot_templates_for(data: &BuiltBuildingsData, campaign: &str) -> Ve
         .collect()
 }
 
+#[derive(Debug, Clone)]
 struct SlotTemplateChains {
     candidate_chains: JsSet,
     sources_by_chain: HashMap<String, Vec<String>>,
@@ -704,18 +705,24 @@ struct RegionChainContext {
 }
 
 /// `resolveRegionChainContext`: slot templates, candidate chains, availability and settlement types of a region.
-fn resolve_region_chain_context(data: &BuiltBuildingsData, query: &BuildingsRegionQuery, lookups: &Lookups<'_>) -> RegionChainContext {
+/// `restriction` replaces the slot templates with chains collected beforehand (the landmarks).
+fn resolve_region_chain_context(
+    data: &BuiltBuildingsData,
+    query: &BuildingsRegionQuery,
+    lookups: &Lookups<'_>,
+    restriction: Option<&SlotTemplateChains>,
+) -> RegionChainContext {
     use BuildingsBoardMode::*;
     let mode = query.board_mode();
     let region_key = format!("{}|{}", query.campaign, query.region);
     let region_slot_templates: Vec<RegionSlot> =
-        if mode == Normal { data.region_slot_templates.get(&region_key).cloned().unwrap_or_default() } else { Vec::new() };
+        if mode == Normal && restriction.is_none() { data.region_slot_templates.get(&region_key).cloned().unwrap_or_default() } else { Vec::new() };
     let foreign_slot_templates: Vec<RegionSlot> = match mode {
         Undercity => match truthy(&query.foreign_slot_type) {
             Some(t) => foreign_slot_templates_for_type(data, t, &query.campaign),
             None => Vec::new(),
         },
-        Normal => match query.faction() {
+        Normal => match query.faction().filter(|_| restriction.is_none()) {
             Some(faction) => data.foreign_region_slot_templates.get(&format!("{region_key}|{faction}")).cloned().unwrap_or_default(),
             None => Vec::new(),
         },
@@ -725,7 +732,10 @@ fn resolve_region_chain_context(data: &BuiltBuildingsData, query: &BuildingsRegi
     let slot_templates: Vec<RegionSlot> =
         region_slot_templates.into_iter().chain(foreign_slot_templates).chain(horde_slot_templates).collect();
 
-    let chains = collect_chains_for_slot_templates(data, &slot_templates, mode == Horde);
+    let chains = match restriction {
+        Some(chains) => chains.clone(),
+        None => collect_chains_for_slot_templates(data, &slot_templates, mode == Horde),
+    };
     let SlotTemplateChains { candidate_chains, sources_by_chain, slot_types_by_chain, foreign_slot_chains, direct_chains } = chains;
 
     // A region chain only a shared chain set or superchain offers, that no availability set names, is one the game no
@@ -914,7 +924,7 @@ pub fn resolve_cultures_without_chains(data: &BuiltBuildingsData, query: &Buildi
                 settlement_type: None,
                 ..query.clone()
             };
-            !resolve_impl(data, &candidate, &lookups, true).has_bands
+            !resolve_impl(data, &candidate, &lookups, true, None).has_bands
         })
         .map(|culture| culture.key.clone())
         .collect()
@@ -932,13 +942,20 @@ struct Resolved {
 /// `resolveRegionBuildings`.
 pub fn resolve_region_buildings(data: &BuiltBuildingsData, query: &BuildingsRegionQuery) -> BuildingsRegionView {
     let lookups = Lookups::new(data);
-    resolve_impl(data, query, &lookups, false).view.expect("a view")
+    resolve_impl(data, query, &lookups, false, None).view.expect("a view")
 }
 
 /// The board; with `probe` set it only answers whether any band would be drawn (no tile is built), which is all
-/// `resolveCulturesWithoutChains` reads of it.
-fn resolve_impl(data: &BuiltBuildingsData, query: &BuildingsRegionQuery, lookups: &Lookups<'_>, probe: bool) -> Resolved {
-    let ctx = resolve_region_chain_context(data, query, lookups);
+/// `resolveCulturesWithoutChains` reads of it. With `restriction` set only those chains are resolved, and neither
+/// upgrade edges nor the max slot count are computed.
+fn resolve_impl(
+    data: &BuiltBuildingsData,
+    query: &BuildingsRegionQuery,
+    lookups: &Lookups<'_>,
+    probe: bool,
+    restriction: Option<&SlotTemplateChains>,
+) -> Resolved {
+    let ctx = resolve_region_chain_context(data, query, lookups, restriction);
     let mode = query.board_mode();
     let normal = mode == BuildingsBoardMode::Normal;
     let region_key = format!("{}|{}", query.campaign, query.region);
@@ -1185,7 +1202,8 @@ fn resolve_impl(data: &BuiltBuildingsData, query: &BuildingsRegionQuery, lookups
     // --- upgrade edges
     let mut edges: Vec<BuildingsUpgradeEdge> = Vec::new();
     let mut explicit_pairs: HashSet<String> = HashSet::new();
-    for upgrade in &data.upgrades {
+    let edges_wanted = restriction.is_none();
+    for upgrade in data.upgrades.iter().filter(|_| edges_wanted) {
         if !visible_level_keys.contains(upgrade.from.as_str()) || !visible_level_keys.contains(upgrade.to.as_str()) {
             continue;
         }
@@ -1207,7 +1225,7 @@ fn resolve_impl(data: &BuiltBuildingsData, query: &BuildingsRegionQuery, lookups
     // has already spoken for either end.
     let explicit_sources: HashSet<String> = edges.iter().map(|e| e.from_level_key.clone()).collect();
     let explicit_targets: HashSet<String> = edges.iter().map(|e| e.to_level_key.clone()).collect();
-    for chain_key in &visible_chains {
+    for chain_key in visible_chains.iter().filter(|_| edges_wanted) {
         let level_keys: Vec<&String> = data
             .level_keys_by_chain
             .get(chain_key.as_str())
@@ -1234,7 +1252,8 @@ fn resolve_impl(data: &BuiltBuildingsData, query: &BuildingsRegionQuery, lookups
         }
     }
 
-    let max_slot_count = resolve_max_building_slot_count(data, query.primary_building.as_deref());
+    let max_slot_count =
+        if restriction.is_none() { resolve_max_building_slot_count(data, query.primary_building.as_deref()) } else { None };
     Resolved {
         view: Some(BuildingsRegionView {
             query: query.clone(),
@@ -1251,4 +1270,145 @@ fn resolve_impl(data: &BuiltBuildingsData, query: &BuildingsRegionQuery, lookups
         }),
         has_bands: true,
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Landmarks
+
+/// The filters of the map's Landmarks view. An absent or empty culture, subculture or faction means all.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildingsLandmarksQuery {
+    pub campaign: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub culture: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub subculture: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub faction: Option<String>,
+    pub include_settlements_and_ports: bool,
+}
+
+row_view! {
+    /// A region with its landmark levels: chains in band then column order, the levels of a chain ascending.
+    pub struct BuildingsLandmarkRegion {
+        pub region: String,
+        pub tiles: Vec<BuildingsTile>,
+    }
+}
+
+/// Per campaign, the regions that hold a landmark chain, each with only those chains. A chain is a landmark when exactly
+/// one region of the campaign offers it and no campaign offers it in more than one region. Only region slot templates
+/// count (not foreign slots).
+#[derive(Debug, Default)]
+pub struct LandmarkIndex {
+    campaigns: HashMap<String, Vec<(String, SlotTemplateChains)>>,
+}
+
+impl LandmarkIndex {
+    pub fn build(data: &BuiltBuildingsData) -> Self {
+        // Regions share slot template sets, and expanding their chain sets is the costly part.
+        let mut memo: HashMap<String, Arc<SlotTemplateChains>> = HashMap::new();
+        let mut regions: Vec<(&str, &str, Arc<SlotTemplateChains>)> = Vec::new();
+        let mut region_counts: HashMap<(String, &str), usize> = HashMap::new();
+        for (region_key, slots) in data.region_slot_templates.iter() {
+            let Some((campaign, region)) = region_key.split_once('|') else { continue };
+            let template_key: String = slots.iter().map(|s| format!("{}\u{1}{}\u{2}", s.slot_template, s.slot_type)).collect();
+            let chains = memo.entry(template_key).or_insert_with(|| Arc::new(collect_chains_for_slot_templates(data, slots, false))).clone();
+            for chain in chains.candidate_chains.iter() {
+                *region_counts.entry((chain.clone(), campaign)).or_insert(0) += 1;
+            }
+            regions.push((campaign, region, chains));
+        }
+        let shared: HashSet<&str> = region_counts.iter().filter(|(_, count)| **count > 1).map(|((chain, _), _)| chain.as_str()).collect();
+
+        let mut campaigns: HashMap<String, Vec<(String, SlotTemplateChains)>> = HashMap::new();
+        for (campaign, region, chains) in regions {
+            let mut own = SlotTemplateChains {
+                candidate_chains: JsSet::default(),
+                sources_by_chain: HashMap::new(),
+                slot_types_by_chain: HashMap::new(),
+                foreign_slot_chains: HashSet::new(),
+                direct_chains: HashSet::new(),
+            };
+            for chain in chains.candidate_chains.iter().filter(|chain| !shared.contains(chain.as_str())) {
+                own.candidate_chains.add(chain);
+                if let Some(sources) = chains.sources_by_chain.get(chain) {
+                    own.sources_by_chain.insert(chain.clone(), sources.clone());
+                }
+                if let Some(slot_types) = chains.slot_types_by_chain.get(chain) {
+                    own.slot_types_by_chain.insert(chain.clone(), slot_types.clone());
+                }
+                if chains.direct_chains.contains(chain) {
+                    own.direct_chains.insert(chain.clone());
+                }
+            }
+            if !own.candidate_chains.index.is_empty() {
+                campaigns.entry(campaign.to_string()).or_default().push((region.to_string(), own));
+            }
+        }
+        for regions in campaigns.values_mut() {
+            regions.sort_by(|a, b| cmp_utf16(&a.0, &b.0));
+        }
+        LandmarkIndex { campaigns }
+    }
+}
+
+/// The landmark levels of every region of the campaign that the filters leave anything in, by the rules of the Buildings
+/// panel with every `include*` option off.
+pub fn resolve_landmarks(data: &BuiltBuildingsData, index: &LandmarkIndex, query: &BuildingsLandmarksQuery) -> Vec<BuildingsLandmarkRegion> {
+    let lookups = Lookups::new(data);
+    // A faction or subculture picked on its own still belongs to one culture; without it the culture rules would not
+    // apply and every other culture's generic building would match.
+    let faction = truthy(&query.faction);
+    let subculture = truthy(&query.subculture).or_else(|| {
+        let faction = faction?;
+        data.factions.iter().find(|f| f.key == faction).map(|f| f.subculture.as_str()).filter(|s| !s.is_empty())
+    });
+    let culture = truthy(&query.culture)
+        .or_else(|| subculture.and_then(|s| lookups.culture_of_subculture(s)))
+        .or_else(|| faction.and_then(|f| lookups.culture_of_faction(f)));
+    let mut region_query = BuildingsRegionQuery {
+        campaign: query.campaign.clone(),
+        culture: culture.map(str::to_string),
+        subculture: subculture.map(str::to_string),
+        faction: faction.map(str::to_string),
+        ..Default::default()
+    };
+
+    let mut out = Vec::new();
+    for (region, chains) in index.campaigns.get(&query.campaign).map_or(&[][..], Vec::as_slice) {
+        region_query.region.clone_from(region);
+        let Some(view) = resolve_impl(data, &region_query, &lookups, false, Some(chains)).view else { continue };
+        // Chains in the order first seen; a level bound to several sets appears once.
+        let mut by_chain: Vec<(String, Vec<BuildingsTile>)> = Vec::new();
+        let mut seen: HashSet<String> = HashSet::new();
+        for tile in view.bands.into_iter().flat_map(|band| band.columns).flat_map(|column| column.tiles) {
+            if tile.is_settlement_or_port && !query.include_settlements_and_ports {
+                continue;
+            }
+            if !seen.insert(tile.level_key.clone()) {
+                continue;
+            }
+            let tile = BuildingsTile { level_row_values: None, recruitable_rows: None, ..tile };
+            match by_chain.iter_mut().find(|entry| entry.0 == tile.chain_key) {
+                Some(entry) => entry.1.push(tile),
+                None => by_chain.push((tile.chain_key.clone(), vec![tile])),
+            }
+        }
+        let tiles: Vec<BuildingsTile> = by_chain
+            .into_iter()
+            .flat_map(|(_, mut tiles)| {
+                tiles.sort_by(|a, b| by_difference(a.level.0, b.level.0));
+                tiles
+            })
+            .collect();
+        if !tiles.is_empty() {
+            out.push(BuildingsLandmarkRegion { region: region.clone(), tiles });
+        }
+    }
+    out
 }

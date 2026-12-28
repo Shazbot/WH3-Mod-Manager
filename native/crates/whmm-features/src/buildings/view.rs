@@ -5,7 +5,7 @@
 //! Icon URLs: the TypeScript gave a URL only when `built.icons[exactPath]` existed, which missed the icons whose cell
 //! spells the path with `/` separators or another casing (`wh_main_vmp_vampire_counts/military_spending.png`,
 //! `ui\Flags\...`); here an icon has a URL when its NORMALISED path was loaded (intentional difference, since the port).
-use super::derive::{resolve_foreign_slot_types, BuildingsForeignSlotTypeOption, BuildingsRegionView};
+use super::derive::{resolve_foreign_slot_types, BuildingsForeignSlotTypeOption, BuildingsRegionView, BuildingsTile};
 use super::extract::variant_loc_key;
 use super::icons::{icon_base_name, BUILDING_FRAME_PATH};
 use super::types::*;
@@ -114,6 +114,35 @@ pub struct DecorateCtx<'a> {
 
 const EFFECT_ICON_PREFIX: &str = "ui\\campaign ui\\effect_bundles\\";
 
+/// The icon and unit card URLs and the clone source pack path of one tile.
+pub fn decorate_tile(tile: &mut BuildingsTile, ctx: &DecorateCtx<'_>) {
+    let variant_source = tile.variant.as_ref().and_then(|v| {
+        ctx.clone_paths?.culture_variants.get(&variant_loc_key(&tile.level_key, &v.culture, &v.subculture, &v.faction)).cloned()
+    });
+    tile.clone_source_pack_path = Some(
+        variant_source
+            .or_else(|| ctx.clone_paths.and_then(|c| c.levels.get(&tile.level_key).cloned()))
+            .unwrap_or_else(|| ctx.db_pack_path.to_string()),
+    );
+    tile.icon_url = tile
+        .icon_path
+        .as_deref()
+        .filter(|p| !p.is_empty())
+        .and_then(|p| ctx.icon_path_by_base_name.get(&icon_base_name(p)))
+        .and_then(|packed| ctx.icons.url(Some(packed)));
+    for effect in &mut tile.effects {
+        effect.icon_url = effect
+            .icon
+            .as_deref()
+            .filter(|i| !i.is_empty())
+            .and_then(|icon| ctx.icons.url(Some(&format!("{EFFECT_ICON_PREFIX}{icon}"))));
+    }
+    let rows = tile.recruitable_rows.iter_mut().flatten();
+    for unit in tile.garrison.iter_mut().chain(tile.recruitable.iter_mut()).chain(rows) {
+        unit.card_url = ctx.icons.url(unit.card_path.as_deref());
+    }
+}
+
 /// `decorateBuildingsView`: the frame, tile and effect icon URLs, unit card URLs and the clone source pack paths.
 pub fn decorate_view(view: &mut BuildingsRegionView, ctx: &DecorateCtx<'_>) {
     view.building_frame_url = ctx.icons.url(Some(BUILDING_FRAME_PATH));
@@ -121,34 +150,7 @@ pub fn decorate_view(view: &mut BuildingsRegionView, ctx: &DecorateCtx<'_>) {
     for band in &mut view.bands {
         for column in &mut band.columns {
             for tile in &mut column.tiles {
-                let variant_source = tile.variant.as_ref().and_then(|v| {
-                    ctx.clone_paths?
-                        .culture_variants
-                        .get(&variant_loc_key(&tile.level_key, &v.culture, &v.subculture, &v.faction))
-                        .cloned()
-                });
-                tile.clone_source_pack_path = Some(
-                    variant_source
-                        .or_else(|| ctx.clone_paths.and_then(|c| c.levels.get(&tile.level_key).cloned()))
-                        .unwrap_or_else(db),
-                );
-                tile.icon_url = tile
-                    .icon_path
-                    .as_deref()
-                    .filter(|p| !p.is_empty())
-                    .and_then(|p| ctx.icon_path_by_base_name.get(&icon_base_name(p)))
-                    .and_then(|packed| ctx.icons.url(Some(packed)));
-                for effect in &mut tile.effects {
-                    effect.icon_url = effect
-                        .icon
-                        .as_deref()
-                        .filter(|i| !i.is_empty())
-                        .and_then(|icon| ctx.icons.url(Some(&format!("{EFFECT_ICON_PREFIX}{icon}"))));
-                }
-                let rows = tile.recruitable_rows.iter_mut().flatten();
-                for unit in tile.garrison.iter_mut().chain(tile.recruitable.iter_mut()).chain(rows) {
-                    unit.card_url = ctx.icons.url(unit.card_path.as_deref());
-                }
+                decorate_tile(tile, ctx);
             }
         }
         band.clone_source_pack_path =

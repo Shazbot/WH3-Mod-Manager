@@ -18,6 +18,12 @@ import DbKey from "./DbKey";
 import GameText, { textTagColours } from "./GameText";
 import SkillSpellTooltip from "./SkillSpellTooltip";
 import { pickRowAbility } from "./pickRowAbility";
+import TooltipLockBar, {
+  tooltipAppearDelayMs,
+  tooltipHideDelayMs,
+  tooltipLockedHideDelayMs,
+  tooltipStickDelayMs,
+} from "../TooltipLockBar";
 import { SkillsDataContext } from "./skillsDataContext";
 import {
   skillAbilityIconBox,
@@ -34,17 +40,9 @@ import {
   skillRankLock,
   skillText,
   skillTooltip,
-  skillTooltipLockBar,
   spellTooltip,
 } from "./skillPanelLayout";
 
-// The game's default tooltip Appear, Stick and Hide delays. A tooltip sticks once it has been up for the stick delay,
-// so the mouse can move into it, and the hide delay gives the mouse time to cross the gap.
-const tooltipAppearDelayMs = 250;
-const tooltipStickDelayMs = 700;
-const tooltipHideDelayMs = 150;
-// A locked tooltip waits longer after the mouse leaves its card, so a slow or crooked move into it does not close it.
-const tooltipLockedHideDelayMs = 300;
 // The least room kept between the tooltip and the skills panel's top or bottom edge.
 const tooltipPanelMargin = 8;
 // The card whose tooltip is open, so another card's tooltip appearing closes it.
@@ -100,28 +98,6 @@ const nameStyle = {
 const padlockStyle = toBox(skillPadlock);
 const rankLockStyle = toBox(skillRankLock);
 const autoUnlockBadgeStyle = toBox(skillAutoUnlockBadge);
-// The lock bar's holder sits in the tooltip frame's padding box, so the bar is moved out into the frame's border.
-const lockBarStyle = {
-  ...toBox(skillTooltipLockBar),
-  left: skillTooltipLockBar.x - skillTooltip.frameSliceX,
-  top:
-    skillTooltipLockBar.holderHeight +
-    skillTooltip.frameSliceY -
-    skillTooltipLockBar.frameEdgeInset -
-    skillTooltipLockBar.height,
-};
-const lockBarFillingStyle = {
-  opacity: skillTooltipLockBar.fillingOpacity,
-  filter: `brightness(${skillTooltipLockBar.fillingBrightness})`,
-  animationDuration: `${tooltipStickDelayMs}ms`,
-};
-const lockGlowStyle = {
-  top: skillTooltipLockBar.glowY,
-  height: skillTooltipLockBar.glowHeight,
-  maskImage: `url('${skillArt.stickyFlameMask}')`,
-  maskSize: "100% 100%",
-};
-const lockLineStyle = { top: skillTooltipLockBar.lineY, height: 1 };
 const titleStyle = {
   fontSize: skillTooltip.titleSize,
   lineHeight: `${skillTooltip.titleLineHeight}px`,
@@ -189,39 +165,6 @@ const getSkillsLockedBy = (skillsData: SkillsData, skillId: string, nextLevel: n
   Object.entries(skillsData.nodeToSkillLocks)
     .filter(([, skillAndLevels]) => skillAndLevels.some(([skill, level]) => skill == skillId && level == nextLevel))
     .flatMap(([nodeId]) => skillsData.currentSkills.filter((skill) => skill.nodeId == nodeId));
-
-/** Props for TooltipLockBar. */
-type TooltipLockBarProps = {
-  /** Whether the tooltip has stuck, which shows the full bar. */
-  isLocked: boolean;
-  /** Bumped each time the stick delay starts, so the fill starts over. */
-  run: number;
-  /** The tooltip's width, which the bar spans less the game's insets. */
-  tooltipWidth: number;
-};
-
-/**
- * Draws the game's stick_progress_bar on a tooltip's bottom edge, filling while the tooltip sticks.
- * @param props.isLocked Whether the tooltip has stuck.
- * @param props.run Bumped each time the stick delay starts.
- * @param props.tooltipWidth The tooltip's width.
- * @returns The bar.
- */
-const TooltipLockBar = ({ isLocked, run, tooltipWidth }: TooltipLockBarProps) => {
-  const barStyle = { ...lockBarStyle, width: tooltipWidth - (skillTooltip.width - skillTooltipLockBar.width) };
-  return (
-    <div className="relative" style={{ height: skillTooltipLockBar.holderHeight }}>
-      <div
-        key={isLocked ? "locked" : run}
-        className={`absolute pointer-events-none ${isLocked ? "" : "skillTooltipLockFill"}`}
-        style={isLocked ? barStyle : { ...barStyle, ...lockBarFillingStyle }}
-      >
-        <div className="absolute w-full skillTooltipLockGlow" style={lockGlowStyle} />
-        <img className="absolute w-full" style={lockLineStyle} src={skillArt.stickyBarFill} alt="lockBar" />
-      </div>
-    </div>
-  );
-};
 
 export type SkillData = {
   skillBackground: string;

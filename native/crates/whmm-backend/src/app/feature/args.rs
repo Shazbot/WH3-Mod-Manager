@@ -1,7 +1,9 @@
 //! The argument shapes of the Tauri shell's Buildings, Ancillaries, Skills and Technology commands.
 use serde::Deserialize;
 use specta_typescript::Unknown;
-use whmm_features::{ancillaries::pending::AncillariesPendingRows, buildings::pending::BuildingsPendingRows};
+use whmm_features::{
+    ancillaries::pending::AncillariesPendingRows, buildings::derive::BuildingsLandmarksQuery, buildings::pending::BuildingsPendingRows,
+};
 
 use super::capture::ModArg;
 
@@ -34,6 +36,13 @@ pub struct AppBuildingsRegionArgs {
     #[serde(default)]
     #[specta(optional)]
     pub pending_rows: Option<BuildingsPendingRows>,
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct AppBuildingsLandmarksArgs {
+    pub mods: Vec<ModArg>,
+    pub query: BuildingsLandmarksQuery,
 }
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]

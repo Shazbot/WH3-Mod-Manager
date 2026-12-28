@@ -123,6 +123,8 @@ Rust paths are below `native/crates/whmm-backend/src/`.
 | Opening paths and links                                                                                | `shell_open.rs`                                                                                                                  |
 | Game shortcuts (`createGameShortcut`, `requestShortcutGame`)                                           | `app/shortcuts.rs`, `app/game.rs`                                                                                                |
 
+Campaign map Landmarks view: `getBuildingsLandmarks(enabledMods, {campaign, culture?, subculture?, faction?, includeSettlementsAndPorts})` answers `{iconUrl?, regions: [{region, tiles}]}`, the levels of the chains only that one region offers (from the Buildings model, enabled mods only, no pending rows). The renderer is in `components/esfMap/`.
+
 Unit Viewer: `getUnitViewerDetails(sessionId, unitKey)` answers one unit of the built model; `getUnitViewerModVariants(sessionId, unitKey)` answers `{vanilla, mods: [{path, alone, step}], icons}` (the unit from vanilla, from vanilla plus each mod, and from the mods applied so far, in application order). The second loads the unit tables on first use ([CACHES.md](CACHES.md)).
 
 ## Behaviour worth knowing

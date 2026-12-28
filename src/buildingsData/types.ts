@@ -350,6 +350,29 @@ export interface BuildingsRegionViewResponse {
   rowIssues?: import("./validate").BuildingsRowIssue[];
 }
 
+/** The filters of the map's Landmarks view. An absent culture, subculture or faction means all. */
+export interface BuildingsLandmarksQuery {
+  campaign: string;
+  culture?: string;
+  subculture?: string;
+  faction?: string;
+  includeSettlementsAndPorts: boolean;
+}
+
+/** A region with the levels of the buildings only it offers: chains in board order, each chain's levels ascending. */
+export interface BuildingsLandmarkRegion {
+  region: string;
+  tiles: BuildingsTile[];
+}
+
+export interface BuildingsLandmarksResponse {
+  success: boolean;
+  error?: string;
+  /** The strategic location marker, when a pack holds it. */
+  iconUrl?: string;
+  regions?: BuildingsLandmarkRegion[];
+}
+
 /** A chain's CAI rows, fetched only when the user asks to clone them. */
 export interface BuildingsCaiRowsResponse {
   success: boolean;

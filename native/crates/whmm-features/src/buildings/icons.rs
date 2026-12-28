@@ -9,6 +9,8 @@ use whmm_core::js::lower;
 
 pub const BUILDING_FRAME_PATH: &str = "ui\\skins\\default\\building_frame.png";
 pub const BUILDING_FRAME_PACK_NAME: &str = "ui2.pack";
+/// The marker the campaign map's Landmarks view draws at a region.
+pub const STRATEGIC_ICON_PATH: &str = "ui\\campaign ui\\effect_bundles\\strategic_location.png";
 
 /// `DIPLOMACY_ICON_PATHS`, in the TypeScript record's order.
 pub const DIPLOMACY_ICON_PATHS: [(&str, &str); 9] = [
@@ -104,7 +106,7 @@ pub struct WantedIcons {
 }
 
 /// The building frame (when there is one), the browse folder, the icons the variants name, effect icons, unit cards,
-/// faction flags and the diplomacy icons.
+/// faction flags, the Landmarks marker and the diplomacy icons.
 pub fn wanted_icons(data: &BuiltBuildingsData, index: &IconIndex, has_frame: bool) -> WantedIcons {
     let mut icon_path_by_base_name: JsRecord<String> = JsRecord::new();
     for variants in data.variants_by_level.values() {
@@ -156,6 +158,7 @@ pub fn wanted_icons(data: &BuiltBuildingsData, index: &IconIndex, has_frame: boo
         }
     }
     out.faction_flag_paths = flags;
+    want(&mut out.paths, STRATEGIC_ICON_PATH.to_string());
     for (_, path) in DIPLOMACY_ICON_PATHS {
         want(&mut out.paths, path.to_string());
     }
