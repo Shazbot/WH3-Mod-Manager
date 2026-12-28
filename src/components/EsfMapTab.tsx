@@ -3097,7 +3097,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
               </span>
             </div>
             <div className="relative min-h-0 flex-1 overflow-hidden" style={{ position: "relative" }}>
-              <div ref={canvasWrapRef} className="h-full overflow-auto p-3">
+              <div ref={canvasWrapRef} data-map-scroller="" className="h-full overflow-auto p-3">
                 <div
                   ref={mapContentRef}
                   className="relative inline-block align-top"

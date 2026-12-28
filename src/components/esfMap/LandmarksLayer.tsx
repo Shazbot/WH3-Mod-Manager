@@ -239,12 +239,7 @@ const LandmarksLayer = ({
           tiles={shownMarker.tiles}
           levels={shownMarker.levels}
           selection={selectionByRegion[shown.region] ?? {}}
-          onSelect={(patch) =>
-            setSelectionByRegion((previous) => ({
-              ...previous,
-              [shown.region]: { ...previous[shown.region], ...patch },
-            }))
-          }
+          onSelect={(selection) => setSelectionByRegion((previous) => ({ ...previous, [shown.region]: selection }))}
           isPinned={isPinned}
           onClose={onUnpin}
           isLocked={isLocked || isPinned}

@@ -2,6 +2,7 @@ import React, { createRef, useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import LandmarkCard from "../src/components/esfMap/LandmarkCard";
 import LandmarksFilters from "../src/components/esfMap/LandmarksFilters";
 import LandmarksLayer from "../src/components/esfMap/LandmarksLayer";
 import localizationContext from "../src/localizationContext";
@@ -19,7 +20,7 @@ const tile = (chainKey: string, level: number): BuildingsTile =>
     chainKey,
     levelKey: `${chainKey}_${level}`,
     title: `${chainKey} level ${level}`,
-    romanNumeral: "I",
+    romanNumeral: "I".repeat(level),
     level,
     createTime: 0,
     createCost: 0,
@@ -49,16 +50,17 @@ const levels: Record<string, LandmarkLevel> = {
     hasOtherVersions: true,
   },
   gate_1: {
-    versions: [version("gate", "emp", [faction("A")]), version("araby gate", "arb", [faction("Araby")])],
+    versions: [version("gate", "emp", [faction("A")]), version("gate", "arb", [faction("Araby")])],
     hasOtherVersions: false,
   },
+  old_gate_1: { versions: [version("gate", "chs", [faction("C")])], hasOtherVersions: false },
 };
 const markers = [
   {
     region: "region_a",
     x: 10,
     y: 10,
-    tiles: [tile("port", 1), tile("port", 2), tile("tower", 3), tile("gate", 1)],
+    tiles: [tile("port", 1), tile("port", 2), tile("tower", 3), tile("gate", 1), tile("old_gate", 1)],
     levels,
   },
   { region: "region_b", x: 50, y: 50, tiles: [tile("mine", 1)], levels: {} },
@@ -107,6 +109,7 @@ const card = () => screen.queryByRole("tooltip", { hidden: true });
 /** The levels of the open card that are not hidden behind the shown one. */
 const shownLevels = () =>
   [...card()!.querySelectorAll('[aria-hidden="false"]')].map((cell) => cell.querySelector(".text-base")?.textContent);
+const shownText = () => card()!.querySelector<HTMLElement>('[aria-hidden="false"]')!;
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 /** Hovers region_a's icon until its card is up and stuck. */
 const openLockedCard = () => {
@@ -131,11 +134,13 @@ describe("LandmarksLayer", () => {
     wait(249);
     expect(card()).toBeNull();
     wait(1);
-    expect(card()).toHaveClass("pointer-events-none");
+    expect(card()!.querySelector(".pointer-events-auto")).toBeNull();
     wait(699);
-    expect(card()).toHaveClass("pointer-events-none");
+    expect(card()!.querySelector(".pointer-events-auto")).toBeNull();
     wait(1);
-    expect(card()).not.toHaveClass("pointer-events-none");
+    expect(card()!.querySelectorAll(".pointer-events-auto")).toHaveLength(2);
+    // the space around the list and the card stays the map's
+    expect(card()).toHaveClass("pointer-events-none");
   });
 
   it("does not open for a mouse that only passes over", () => {
@@ -179,7 +184,8 @@ describe("LandmarksLayer", () => {
     expect(shownLevels()).toEqual(["port level 2"]);
     fireEvent.click(screen.getByRole("button", { name: "tower level 3" }));
     expect(shownLevels()).toEqual(["tower level 3"]);
-    fireEvent.click(screen.getByRole("button", { name: "port level 1 I" }));
+    fireEvent.click(screen.getByRole("button", { name: "port level 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "I" }));
     expect(shownLevels()).toEqual(["port level 1"]);
   });
 
@@ -201,7 +207,7 @@ describe("LandmarksLayer", () => {
     renderLayer();
     openLockedCard();
     expect(card()).toHaveTextContent("Available to: All factions");
-    fireEvent.click(screen.getByRole("button", { name: "port level 1 I" }));
+    fireEvent.click(screen.getByRole("button", { name: "I" }));
     expect(card()!.querySelector('[aria-hidden="false"]')).toHaveTextContent("Available to: No faction");
     fireEvent.click(screen.getByRole("button", { name: "tower level 3" }));
     const shown = card()!.querySelector('[aria-hidden="false"]');
@@ -209,20 +215,60 @@ describe("LandmarksLayer", () => {
     expect(shown).toHaveTextContent("Factions outside the filter get a different version.");
   });
 
-  it("switches between the versions of a building and keeps the choice on another one", () => {
+  it("lists buildings of one name once, with a button for each version", () => {
     renderLayer();
     openLockedCard();
     expect(screen.queryByRole("group", { name: "Versions" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "tower level 3" }));
-    expect(screen.getByRole("button", { name: "Empire +4" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByRole("button", { name: "gate" })).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "gate" }));
+    expect(shownText()).toHaveTextContent("Available to: Faction A");
     fireEvent.click(screen.getByRole("button", { name: "Faction Araby" }));
+    expect(shownText()).toHaveTextContent("Available to: Faction Araby");
+    // another chain of the same name is one of the versions
+    fireEvent.click(screen.getByRole("button", { name: "Faction C" }));
+    expect(shownText()).toHaveTextContent("chain: old_gate");
+    // a version of another name is a building of its own
+    fireEvent.click(screen.getByRole("button", { name: "araby tower level 3" }));
     expect(shownLevels()).toEqual(["araby tower level 3"]);
-    expect(card()!.querySelector('[aria-hidden="false"]')).toHaveTextContent("Available to: Faction Araby");
-    fireEvent.click(screen.getByRole("button", { name: "araby gate" }));
-    expect(shownLevels()).toEqual(["araby gate"]);
-    // a building without that version shows its own first one
-    fireEvent.click(screen.getByRole("button", { name: "port level 2" }));
-    expect(shownLevels()).toEqual(["port level 2"]);
+  });
+
+  it("keeps the version when switching to a building that has it", () => {
+    renderLayer();
+    openLockedCard();
+    fireEvent.click(screen.getByRole("button", { name: "araby tower level 3" }));
+    fireEvent.click(screen.getByRole("button", { name: "gate" }));
+    expect(shownText()).toHaveTextContent("Available to: Faction Araby");
+  });
+
+  it("searches a long list by building and by who gets it", () => {
+    const names = Array.from({ length: 9 }, (_, index) => `b${index}`);
+    const rendered = render(
+      <LandmarkCard
+        anchor={document.body}
+        tiles={names.map((name) => tile(name, 1))}
+        levels={Object.fromEntries(
+          names.map((name) => [
+            `${name}_1`,
+            { versions: [version(`${name} hall`, "", [faction(`of ${name}`)])], hasOtherVersions: false },
+          ]),
+        )}
+        selection={{}}
+        onSelect={vi.fn()}
+        isPinned={false}
+        onClose={vi.fn()}
+        isLocked
+        lockRun={0}
+        onPointerEnter={vi.fn()}
+        onPointerLeave={vi.fn()}
+      />,
+    );
+    const rows = () => rendered.getAllByRole("button").map((row) => row.getAttribute("aria-label"));
+    const search = rendered.getByRole("textbox", { name: "Search buildings" });
+    expect(rows()).toHaveLength(9);
+    fireEvent.change(search, { target: { value: "b3 HALL" } });
+    expect(rows()).toEqual(["b3 hall"]);
+    fireEvent.change(search, { target: { value: "faction of b5" } });
+    expect(rows()).toEqual(["b5 hall"]);
   });
 
   it("keeps a clicked region's card open until it is closed", () => {
