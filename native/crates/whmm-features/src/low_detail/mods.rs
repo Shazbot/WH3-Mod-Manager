@@ -5,10 +5,11 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use serde::{Deserialize, Serialize};
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES};
 use whmm_core::pack_write::{write_raw_pack, PackWriteEntry, WriteData};
 
-use super::{metadata, write_jobs, BuildError, Group, Job, Progress, Stats};
+use super::{metadata, write_jobs, BuildError, Group, Job, Outcome, Progress, Reuse, Stats, REASONS};
 
 /// A pack path as it is compared: lower case, backslashes.
 fn key(name: &str) -> String {
@@ -110,22 +111,129 @@ pub fn plan_mods(
     Ok(plan)
 }
 
+/// What a build made of one entry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Made {
+    /// Path key.
+    pub path: String,
+    pub group: Group,
+    /// Index into [`Record::sources`].
+    pub source: usize,
+    /// Of the entry's stored bytes.
+    pub hash: String,
+    pub compressed: bool,
+    /// Why there is no small copy; `None`: there is one in the pack.
+    pub skipped: Option<String>,
+}
+
+/// What a build of the mods' pack made, for the next one to take over. An entry that could not be read is not in it.
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Record {
+    /// The identity of every source pack; empty for one that has none.
+    pub sources: Vec<String>,
+    pub entries: Vec<Made>,
+}
+
+/// An entry of the previous build that can be taken over.
+pub(super) struct Old<'a> {
+    pub made: &'a Made,
+    pub source: &'a str,
+    /// Where its copy is in the previous pack: (offset, size).
+    pub at: (u64, u64),
+    skipped: Option<&'static str>,
+}
+
+impl Old<'_> {
+    pub fn outcome(&self) -> Outcome<'_> {
+        match self.skipped {
+            Some(reason) => Outcome::Left(reason),
+            None => Outcome::Copied(self),
+        }
+    }
+}
+
+/// The previous build, checked against its pack.
+pub(super) struct Previous<'a> {
+    path: String,
+    entries: HashMap<&'a str, Old<'a>>,
+}
+
+impl<'a> Previous<'a> {
+    /// `None` unless the pack at `pack` (`None`: nothing came out of the build) opens and holds every copy of `record`.
+    fn new(record: &'a Record, pack: Option<&Path>) -> Option<Self> {
+        let mut copies = HashMap::new();
+        if let Some(pack) = pack {
+            for entry in &open(pack).ok()?.index().entries {
+                if entry.is_compressed {
+                    return None;
+                }
+                copies.insert(key(&entry.name), (entry.start_pos, u64::from(entry.file_size)));
+            }
+        }
+        let mut entries = HashMap::new();
+        for made in &record.entries {
+            let skipped = match &made.skipped {
+                Some(reason) => Some(*REASONS.iter().find(|known| **known == reason.as_str())?),
+                None => None,
+            };
+            let at = match skipped {
+                Some(_) => (0, 0),
+                None => *copies.get(&made.path)?,
+            };
+            let source = record.sources.get(made.source)?.as_str();
+            entries.insert(made.path.as_str(), Old { made, source, at, skipped });
+        }
+        let path = pack.map(|pack| pack.to_string_lossy().into_owned()).unwrap_or_default();
+        Some(Self { path, entries })
+    }
+
+    pub fn pack_path(&self) -> String {
+        self.path.clone()
+    }
+
+    pub fn find(&self, path: &str, group: Group) -> Option<&Old<'a>> {
+        self.entries.get(path).filter(|old| old.made.group == group)
+    }
+}
+
 /// Builds the pack of `plan` at `output`; `pack_bytes` is 0, and there is no pack, when every entry is left alone. On
 /// any error neither file is left.
+///
+/// `identities` says which contents each source pack has. `previous` is the record of an earlier build and its pack
+/// (`None`: it gave none), which must not be `output`: what is unchanged is taken from there, and the result is the
+/// same as without it. A record that does not fit its pack is not used.
+#[allow(clippy::too_many_arguments)]
 pub fn build_mods(
     plan: &ModPlan,
+    identities: &HashMap<&Path, String>,
+    previous: Option<(&Record, Option<&Path>)>,
     output: &Path,
     spool: &Path,
     threads: usize,
     canceled: &(dyn Fn() -> bool + Sync),
     progress: &(dyn Fn(Progress) + Sync),
-) -> Result<Stats, BuildError> {
+) -> Result<(Stats, Record), BuildError> {
     let readers = plan.packs.iter().map(|path| open(path)).collect::<Result<Vec<_>, _>>()?;
-    let result = write_jobs(&readers, &plan.jobs, Stats::default(), output, spool, threads, canceled, progress);
+    let reuse = Reuse {
+        names: &plan.names,
+        sources: plan.packs.iter().map(|path| identities.get(path.as_path()).cloned().unwrap_or_default()).collect(),
+        previous: previous.and_then(|(record, pack)| Previous::new(record, pack)),
+    };
+    let result = write_jobs(
+        &readers,
+        &plan.jobs,
+        Stats::default(),
+        Some(&reuse),
+        output,
+        spool,
+        threads,
+        canceled,
+        progress,
+    );
     if result.is_err() {
         let _ = fs::remove_file(output);
     }
-    result
+    result.map(|(stats, entries)| (stats, Record { sources: reuse.sources, entries }))
 }
 
 /// The path keys of `pack` that are among `paths`, sorted, and how many other entries it has.

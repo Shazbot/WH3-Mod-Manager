@@ -15,6 +15,7 @@ use whmm_automation::references::store::{is_fatal, ModelError, Store};
 use whmm_automation::references::visual_roots::{self, is_model_path};
 use whmm_automation::references::{self, resolve_asset, winner_of, Candidate, Inputs};
 use whmm_automation::{AutomationError, CancelToken, Code, Context};
+use whmm_core::sha256::sha256_hex;
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES};
 use whmm_features::low_detail::BuildError;
 
@@ -43,6 +44,8 @@ const TABLES: [&str; 20] = [
 ];
 const VISUAL_EXTENSIONS: [&str; 5] =
     [".variantmeshdefinition", ".wsmodel", ".xml.material", ".rigid_model_v2", ".dds"];
+/// The [`path_extension`]s of the files read as XML for the files they name.
+const XML_KINDS: [&str; 3] = ["variantmeshdefinition", "wsmodel", "xml.material"];
 /// Far more than the game and any set of mods hold: reaching it means the walk cannot be trusted.
 const MAX_FILES: usize = 2_000_000;
 const MEMORY_MIB: u64 = 256;
@@ -54,6 +57,17 @@ fn failed(error: AutomationError) -> BuildError {
     }
 }
 
+fn is_visual(key: &str) -> bool {
+    VISUAL_EXTENSIONS.iter().any(|extension| key.ends_with(extension))
+}
+
+/// Whether the file at `key` is of one of [`TABLES`].
+fn is_unit_table(key: &str) -> bool {
+    key.strip_prefix("db\\")
+        .and_then(|rest| rest.split('\\').next())
+        .is_some_and(|folder| folder.strip_suffix("_tables").is_some_and(|table| TABLES.contains(&table)))
+}
+
 /// Whether any of the data mods holds a visual file or a row of [`TABLES`]; without either nothing is protected.
 pub(super) fn needs_scan(data_packs: &[&Path]) -> Result<bool, BuildError> {
     for path in data_packs {
@@ -61,10 +75,7 @@ pub(super) fn needs_scan(data_packs: &[&Path]) -> Result<bool, BuildError> {
             .map_err(|e| BuildError::Failed(format!("Could not read {}: {}", path.display(), e.0)))?;
         let relevant = reader.index().entries.iter().any(|entry| {
             let name = pack_file_path_key(&entry.name);
-            VISUAL_EXTENSIONS.iter().any(|extension| name.ends_with(extension))
-                || name.strip_prefix("db\\").and_then(|rest| rest.split('\\').next()).is_some_and(|folder| {
-                    folder.strip_suffix("_tables").is_some_and(|table| TABLES.contains(&table))
-                })
+            is_visual(&name) || is_unit_table(&name)
         });
         if relevant {
             return Ok(true);
@@ -161,7 +172,7 @@ impl Graph {
         if let Some(known) = self.resolved.get(&wanted) {
             return known.clone();
         }
-        let named = !VISUAL_EXTENSIONS.iter().any(|extension| wanted.0.ends_with(extension));
+        let named = !is_visual(&wanted.0);
         if named && !(fallback && !wanted.0.rsplit('\\').next().unwrap_or_default().contains('.')) {
             return None;
         }
@@ -250,8 +261,13 @@ impl Graph {
 /// The paths the file that wins `key` names; `None` for a file that names none.
 fn references_of(store: &Store, key: &str) -> Result<Option<Vec<String>>, AutomationError> {
     let Some(source) = winner_of(store.env.assets.get(key)) else { return Ok(None) };
+    references_of_entry(store, source)
+}
+
+/// [`references_of`] for one entry.
+fn references_of_entry(store: &Store, source: Candidate) -> Result<Option<Vec<String>>, AutomationError> {
     Ok(match path_extension(store.entry_name(source)).as_str() {
-        "variantmeshdefinition" | "wsmodel" | "xml.material" => {
+        kind if XML_KINDS.contains(&kind) => {
             let extraction = store.scan_extraction(source)?;
             if let Some(error) = &extraction.error {
                 return Err(AutomationError::invalid(error.clone()));
@@ -270,6 +286,116 @@ fn references_of(store: &Store, key: &str) -> Result<Option<Vec<String>>, Automa
     })
 }
 
+/// A context for reading packs, sharing the reference files of the headless tools.
+fn context(user_data: &Path) -> Context {
+    let mut context = Context::new(FilesystemPolicy::new(None, None, CancelToken::default()));
+    // the reference files on disk are used only along with a memory cache
+    context.set_cache(Arc::new(MemoryCache::new(MEMORY_MIB, false)));
+    context.disk = DiskReferences::new(Some(&user_data.to_string_lossy()), None);
+    context
+}
+
+/// What the scan gets from the entry, as a line of the fingerprint; `None`: it could not be told.
+fn fingerprint_line(store: &Store, source: Candidate, key: &str, first: bool) -> Option<String> {
+    let entry = &store.provider(source).pack.index().entries[source.entry as usize];
+    let contents = || {
+        if u64::from(entry.file_size) > store.context.max_payload_bytes {
+            return None;
+        }
+        let pack = &store.provider(source).pack;
+        let stored = store.env.files.range(pack, source.entry as usize, 0, entry.file_size as usize).ok()?;
+        Some(format!("{}|{}", entry.is_compressed, sha256_hex(&stored)))
+    };
+    // every file of a table counts: its path occurring twice leaves it out of the rows, and its name orders them
+    if is_unit_table(key) {
+        return Some(format!("{}|{}", entry.name, contents()?));
+    }
+    // of a visual path only the first entry is read
+    if !first {
+        return Some(key.to_owned());
+    }
+    match path_extension(&entry.name).as_str() {
+        kind if XML_KINDS.contains(&kind) => Some(format!("{key}|{}", contents()?)),
+        "rigid_model_v2" => match references_of_entry(store, source) {
+            Ok(textures) => Some(format!("{key}|{}", serde_json::to_string(&textures).ok()?)),
+            Err(error) if is_fatal(&error) => None,
+            // the scan gets nothing from it; any change of it may mend that
+            Err(_) => Some(format!("{key}|unreadable|{}", contents()?)),
+        },
+        _ => Some(key.to_owned()),
+    }
+}
+
+/// A hash of all the scan reads from the mod pack at `path`: in the order of its index, its visual files and the files
+/// of [`TABLES`], with what matters of each. `None`: a part of it could not be read.
+fn fingerprint(
+    context: &Context,
+    path: &Path,
+    canceled: &(dyn Fn() -> bool + Sync),
+) -> Result<Option<String>, BuildError> {
+    let path = path.to_string_lossy();
+    let inputs = Inputs { mod_packs: vec![&path], visuals_only: true, ..Default::default() };
+    let env = match references::prepare(context, &inputs) {
+        Ok(env) => env,
+        Err(error) if error.code == Code::Cancelled => return Err(BuildError::Canceled),
+        Err(_) => return Ok(None),
+    };
+    let store = Store::new(context, env);
+    let mut seen = HashSet::new();
+    let wanted: Vec<(u32, String, bool)> = store.env.providers[0]
+        .pack
+        .index()
+        .entries
+        .iter()
+        .enumerate()
+        .filter_map(|(at, entry)| {
+            let key = pack_file_path_key(&entry.name);
+            (is_visual(&key) || is_unit_table(&key)).then(|| {
+                let first = seen.insert(key.clone());
+                (at as u32, key, first)
+            })
+        })
+        .collect();
+    let mut text = String::new();
+    for chunk in wanted.chunks(256) {
+        if canceled() {
+            context.cancel.cancel();
+            return Err(BuildError::Canceled);
+        }
+        let lines: Vec<Option<String>> = chunk
+            .par_iter()
+            .map(|(entry, key, first)| {
+                fingerprint_line(&store, Candidate { provider: 0, entry: *entry }, key, *first)
+            })
+            .collect();
+        for line in lines {
+            let Some(line) = line else { return Ok(None) };
+            text.push_str(&line);
+            text.push('\n');
+        }
+    }
+    if let Err(error) = store.release_references(0) {
+        log::warn!("Could not keep the reference files: {}", error.message);
+    }
+    Ok(Some(sha256_hex(text.as_bytes())))
+}
+
+/// The [`fingerprint`] of every pack, in the current thread pool.
+pub(super) fn fingerprints(
+    user_data: &Path,
+    packs: &[&Path],
+    canceled: &(dyn Fn() -> bool + Sync),
+) -> Result<Vec<Option<String>>, BuildError> {
+    let context = context(user_data);
+    packs.par_iter().map(|path| fingerprint(&context, path, canceled)).collect()
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How often this thread scanned.
+    pub(super) static SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// The path keys (sorted) that must not be shrunk. `mods` are the packs of the mod list, highest priority first, each
 /// with whether it is a data mod.
 pub(super) fn protected_paths(
@@ -278,10 +404,9 @@ pub(super) fn protected_paths(
     mods: &[(PathBuf, bool)],
     canceled: &(dyn Fn() -> bool + Sync),
 ) -> Result<Vec<String>, BuildError> {
-    let mut context = Context::new(FilesystemPolicy::new(None, None, CancelToken::default()));
-    // the reference files on disk, shared with the headless tools, are used only along with a memory cache
-    context.set_cache(Arc::new(MemoryCache::new(MEMORY_MIB, false)));
-    context.disk = DiskReferences::new(Some(&user_data.to_string_lossy()), None);
+    #[cfg(test)]
+    SCANS.set(SCANS.get() + 1);
+    let context = context(user_data);
     let game_data = data_folder.to_string_lossy().into_owned();
     let paths: Vec<(String, bool)> =
         mods.iter().rev().map(|(path, data)| (path.to_string_lossy().into_owned(), *data)).collect();
@@ -326,7 +451,7 @@ pub(super) fn protected_paths(
         .assets
         .iter()
         .filter(|(key, candidates)| {
-            VISUAL_EXTENSIONS.iter().any(|extension| key.ends_with(extension))
+            is_visual(key)
                 && winner_of(candidates).is_some_and(is_data)
         })
         .map(|(key, _)| key.to_string())
