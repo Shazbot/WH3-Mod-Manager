@@ -2150,8 +2150,6 @@ const appSlice = createSlice({
 
       if (selectOperation == "subtraction") {
         return removeCategoryByPayload(state, { mods, category });
-
-        return;
       } else if (selectOperation == "unary") {
         for (const payloadMod of mods) {
           const mod = state.currentPreset.mods.find((iterMod) => iterMod.path == payloadMod.path);
