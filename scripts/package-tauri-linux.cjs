@@ -622,17 +622,7 @@ async function main() {
 
   shared.runScript("typecheck-full.cjs");
   shared.runScript("build-steam-worker.mjs");
-  shared.run(
-    process.execPath,
-    [
-      require.resolve("@tauri-apps/cli/tauri.js"),
-      "build",
-      "--no-bundle",
-      "--config",
-      "native/crates/whmm-tauri/tauri.conf.json",
-    ],
-    "tauri build",
-  );
+  shared.run(process.execPath, [require.resolve("@tauri-apps/cli/tauri.js"), "build", "--no-bundle"], "tauri build");
   shared.run("cargo", ["build", "--release", "-p", "whmm-launcher"], "launcher", { cwd: path.join(root, "native") });
   shared.run("cargo", ["build", "--release", "-p", "whmm-cli"], "whmm-cli", { cwd: path.join(root, "native") });
 

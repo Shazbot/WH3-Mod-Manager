@@ -280,17 +280,7 @@ async function main() {
   runScript("verify-wh3-asset-host.cjs");
   runScript("build-steam-worker.mjs");
   runScript("stage-tauri-onnx.cjs", "release");
-  run(
-    process.execPath,
-    [
-      require.resolve("@tauri-apps/cli/tauri.js"),
-      "build",
-      "--no-bundle",
-      "--config",
-      "native/crates/whmm-tauri/tauri.conf.json",
-    ],
-    "tauri build",
-  );
+  run(process.execPath, [require.resolve("@tauri-apps/cli/tauri.js"), "build", "--no-bundle"], "tauri build");
 
   run("cargo", ["build", "--release", "-p", "whmm-cli"], "whmm-cli", { cwd: path.join(root, "native") });
 

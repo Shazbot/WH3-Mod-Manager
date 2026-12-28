@@ -75,7 +75,8 @@ Other variables: `WHMM_SCHEMA_DIR` (schema folder, needed to run a bare debug ex
 
 - Windows `main`, `viewer`, `skills`, `tech_trees` are undecorated; `TopBar` draws the buttons. Native file drop is off so
   HTML5 drag and drop works; popups are denied and HTTP(S) links open in the system browser.
-- CSP is in `tauri.conf.json` (the Linux asset origin in `tauri.linux.conf.json`).
+- CSP is in `tauri.conf.json` (the Linux asset origin in `tauri.linux.conf.json`). The Tauri CLI finds both itself. Never
+  pass `--config .../tauri.conf.json`: it is merged last and puts the Windows CSP back, which blocks every image on Linux.
 - Assets are served by the `whmm` protocol, `http://whmm.localhost/<host>/<path>` (Linux `whmm://localhost/...`).
   On Windows the map images are fetched in ranges (`src/utility/fetchInRanges.ts`).
 - Unsaved DB/LOC and text edits are one staging overlay in the backend ([IPC.md](IPC.md)).
