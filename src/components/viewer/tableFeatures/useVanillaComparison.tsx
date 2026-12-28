@@ -206,7 +206,7 @@ export const useVanillaComparison = (context: TableFeatureContext | undefined): 
       rememberComparisonOn(!isOn);
       setIsOn(!isOn);
     };
-    const option = (value: ComparisonFilter, label: string) => (
+    const renderOption = (value: ComparisonFilter, label: string) => (
       <option value={value}>{`${label} (${view?.counts[value] ?? 0})`}</option>
     );
     const skippedFiles = result?.skippedFiles ?? [];
@@ -240,15 +240,15 @@ export const useVanillaComparison = (context: TableFeatureContext | undefined): 
             title={localized.viewerCompareFilter || "Rows to show"}
             className="px-2 py-1 text-sm border border-gray-300 rounded dark:border-gray-600 dark:bg-gray-700 dark:text-white"
           >
-            {option("all", localized.viewerCompareAllRows || "All rows")}
+            {renderOption("all", localized.viewerCompareAllRows || "All rows")}
             <optgroup label={localized.viewerCompareGroupChanges || "Compared with vanilla"}>
-              {option("changed", localized.viewerCompareChangedRows || "Changed or new")}
-              {option("identical", localized.viewerCompareIdenticalRows || "Identical to vanilla")}
+              {renderOption("changed", localized.viewerCompareChangedRows || "Changed or new")}
+              {renderOption("identical", localized.viewerCompareIdenticalRows || "Identical to vanilla")}
             </optgroup>
             <optgroup label={localized.viewerCompareGroupEffect || "Effect in the game"}>
-              {option("overridden", localized.viewerCompareOverriddenRows || "Overridden by another file")}
+              {renderOption("overridden", localized.viewerCompareOverriddenRows || "Overridden by another file")}
               {(view.counts.sameName > 0 || filter === "sameName") &&
-                option("sameName", localized.viewerCompareSameNameRows || "Same file name in another pack")}
+                renderOption("sameName", localized.viewerCompareSameNameRows || "Same file name in another pack")}
             </optgroup>
           </select>
         )}
