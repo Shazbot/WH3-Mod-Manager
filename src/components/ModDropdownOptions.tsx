@@ -1,4 +1,4 @@
-import { Tooltip } from "flowbite-react";
+import { Tooltip as FlowbiteTooltip } from "flowbite-react";
 import React, { memo, useCallback, useContext, useMemo, useState } from "react";
 import {
   addToast,
@@ -29,6 +29,7 @@ import { MdOutlineCheckBox, MdHideImage, MdOutlineModeEdit, MdPlaylistRemove } f
 
 import { Modal } from "../flowbite";
 import RenameModal from "./RenameModal";
+import PortalTooltip from "./SidebarTooltip";
 
 import { useAppDispatch, useAppSelector } from "../hooks";
 import localizationContext from "../localizationContext";
@@ -39,6 +40,8 @@ import { runGuarded } from "../utility/runGuarded";
 type ModDropdownOptionsProps = {
   mod?: Mod;
   mods: Mod[];
+  /** Hide the action list when the row menu closes, but keep its modal state mounted. */
+  isMenuOpen?: boolean;
   /** The mods the menu acts on. Defaults to the single `mod` used by the regular mod list. */
   selectedMods?: Mod[];
   /** Called after an action that can be completed immediately. */
@@ -80,6 +83,10 @@ const unsubscribe = (mod: Mod, allMods: Mod[]) => {
   window.api?.unsubscribeToMod(modInContent);
 };
 
+// Keep the modal siblings mounted, while releasing portalled tooltips when the row menu closes.
+const MenuActions = ({ isOpen, children }: { isOpen?: boolean; children: React.ReactNode }) =>
+  isOpen !== false ? <div>{children}</div> : null;
+
 const ModDropdownOptions = memo((props: ModDropdownOptionsProps) => {
   const dispatch = useAppDispatch();
   const allMods = useAppSelector((state) => state.app.allMods);
@@ -94,6 +101,8 @@ const ModDropdownOptions = memo((props: ModDropdownOptionsProps) => {
 
   const localized: Record<string, string> = useContext(localizationContext);
   const { onAction } = props;
+  // The row menu can scroll; the existing portalled tooltip avoids clipping its explanations.
+  const Tooltip = props.isMenuOpen === undefined ? FlowbiteTooltip : PortalTooltip;
 
   const workshopVersion =
     props.mod && getModSourceKind(props.mod) !== "workshop"
@@ -342,7 +351,7 @@ const ModDropdownOptions = memo((props: ModDropdownOptionsProps) => {
           </Modal.Footer>
         </Modal>
 
-        <div>
+        <MenuActions isOpen={props.isMenuOpen}>
           <ul className="py-1 text-sm text-gray-700 dark:text-gray-200" aria-labelledby="dropdownDefault">
             {hasWorkshopModForEverySelection && (
               <>
@@ -769,7 +778,7 @@ const ModDropdownOptions = memo((props: ModDropdownOptionsProps) => {
               </li>
             )}
           </ul>
-        </div>
+        </MenuActions>
       </>
     )
   );
