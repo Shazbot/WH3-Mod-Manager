@@ -229,7 +229,7 @@ const startParameters: OptionSection = {
   id: "startParameters",
   title: TEXT.startParameters,
   help: TEXT.keepInSync,
-  helpClassName: "text-xs text-red-500",
+  helpClassName: "text-sm text-red-500",
 };
 
 const startParameter = (

@@ -236,14 +236,14 @@ Dialogs must show title, purpose, current context, and the safest primary action
 
 ### Settings window
 
-"Other Options" opens a `7xl` modal with a fixed height (`48rem`, less when the window is shorter, leaving room for the title bar). Its code is in `src/components/options/`.
+"Other Options" opens a `5xl` modal with a fixed height (`48rem`, less when the window is shorter, leaving room for the title bar), with `72px` of left padding so it stays clear of the navigation rail, which is drawn above modals. Its code is in `src/components/options/`.
 
 - The header holds the title, the search field and the close button. The search field has focus when the window opens, and closing returns focus to the "Other Options" button.
 - Categories are a vertical tab list on the left (`13rem`, `10rem` below the `md` breakpoint). The selected one has a blue left edge and blue text. Arrow keys, `Home` and `End` move between them, and the last one chosen is remembered until the app closes. A category with nothing to offer is not listed.
-- Only the right pane scrolls, and only vertically. Content is at most `48rem` wide.
+- Only the right pane scrolls, and only vertically.
 - Search matches labels, help text, section titles and category names in the current language and in English. It shows the real controls under category headings, with a message when nothing matches. No category is selected while results show; choosing one clears the search.
 - `Escape` closes an open select menu or child dialog first, then clears a search, then closes the window.
-- One row per option: label and help on the left, control on the right, wrapping below the text when narrow. A sub-option directly follows its parent and is indented one step; nothing else is indented. Search shows it together with its parent. Help is visible text linked with `aria-describedby`, not a tooltip.
+- One row per option: label (`text-base`) and help (`text-sm`) on the left, control on the right and vertically centered, wrapping below the text when narrow. A sub-option directly follows its parent and is indented one step; nothing else is indented. Search shows it together with its parent. Help is visible text linked with `aria-describedby`, not a tooltip.
 - Large groups (mod folders, automatic staging, logs, tree display, sidebar tabs) have a heading and their own body. The rows under a heading are joined by a line on the left, and separate blocks have a divider between them. A single option gets no heading.
 - Buttons are `rounded-lg`, SM size, in sentence case as translated: gray for ordinary actions, purple for actions that open files or folders, red for "Clean data", cleaning symbolic links and "Remove". A button next to a label is one short verb ("Open", "Copy"), not the label again; its accessible name includes the label.
 - An action on mods shows "Enabled mods" and "All mods" buttons; Shift-clicking "Enabled mods" also takes all of them. A modifier key is never the only way to reach a variant.

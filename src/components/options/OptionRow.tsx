@@ -2,7 +2,7 @@ import React, { memo, type ComponentProps, type ReactNode } from "react";
 import { useOptionText } from "./text";
 import type { OptionText } from "./types";
 
-const helpClassName = "mt-0.5 max-w-prose text-xs text-gray-500 dark:text-gray-400";
+const helpClassName = "mt-1 text-sm text-gray-500 dark:text-gray-400";
 const levelClassNames = ["", "ml-6", "ml-12"];
 
 type OptionRowProps = {
@@ -24,10 +24,10 @@ type OptionRowProps = {
 export const OptionRow = memo((props: OptionRowProps) => {
   const { label, controlId, labelId, help, level = 0, disabled, children } = props;
   const helpId = props.helpId ?? (controlId && `${controlId}-help`);
-  const labelClassName = "block text-sm " + (disabled ? "cursor-not-allowed text-gray-400" : "");
+  const labelClassName = "block text-base " + (disabled ? "cursor-not-allowed text-gray-400" : "");
 
   return (
-    <div className={"flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-2 " + levelClassNames[level]}>
+    <div className={"flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-2.5 " + levelClassNames[level]}>
       <div className="min-w-0 flex-1 basis-56">
         {controlId ? (
           <label id={labelId} htmlFor={controlId} className={labelClassName + (disabled ? "" : " cursor-pointer")}>
@@ -79,7 +79,7 @@ CheckboxRow.displayName = "CheckboxRow";
 export const OptionHeading = memo(
   ({ title, titleId, help, helpId }: { title: string; titleId?: string; help?: ReactNode; helpId?: string }) => (
     <>
-      <h5 id={titleId} className="text-sm font-semibold">
+      <h5 id={titleId} className="text-base font-semibold">
         {title}
       </h5>
       {help && (
@@ -94,7 +94,7 @@ OptionHeading.displayName = "OptionHeading";
 
 /** The controls under an OptionHeading, joined by a line on the left. */
 export const OptionGroup = memo(({ children }: { children: ReactNode }) => (
-  <div className="mt-2 border-l-2 border-gray-300 pl-4 dark:border-gray-600">{children}</div>
+  <div className="mt-3 border-l-2 border-gray-300 pl-4 dark:border-gray-600">{children}</div>
 ));
 OptionGroup.displayName = "OptionGroup";
 

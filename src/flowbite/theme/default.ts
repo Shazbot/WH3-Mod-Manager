@@ -38,7 +38,7 @@ const theme: FlowbiteTheme = {
           },
           sizes: {
             sm: "p-2 sm:text-xs",
-            md: "p-2.5 text-sm",
+            md: "p-2.5 pr-9 text-sm",
             lg: "sm:text-md p-4",
           },
           colors: {

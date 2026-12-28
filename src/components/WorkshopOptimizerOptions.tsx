@@ -121,7 +121,7 @@ export default function WorkshopOptimizerOptions() {
   return (
     <details className="mt-3 rounded border border-gray-600 bg-gray-800/40 px-3 py-2 text-sm">
       <summary className="cursor-pointer font-medium text-gray-200">Advanced optimization settings</summary>
-      <p className="mt-2 text-xs text-gray-400">
+      <p className="mt-2 text-sm text-gray-400">
         These settings apply to background optimization, Optimize now, and game launch. Changing an output setting
         creates a new cached result.
       </p>
@@ -132,7 +132,7 @@ export default function WorkshopOptimizerOptions() {
         if (visibleOptions.length === 0) return null;
         return (
           <fieldset key={group.title} className="mt-3 border-t border-gray-600 pt-2">
-            <legend className="text-xs font-semibold uppercase text-gray-300">{group.title}</legend>
+            <legend className="text-sm font-semibold uppercase text-gray-300">{group.title}</legend>
             {visibleOptions.map(({ key, label, help }) => {
               const unavailableReason = getWorkshopOptimizerOptionUnavailableReason(key, options);
               return (
@@ -149,8 +149,8 @@ export default function WorkshopOptimizerOptions() {
                   />
                   <span>
                     <span className="block text-gray-200">{label}</span>
-                    <span className="block text-xs text-gray-400">{help}</span>
-                    {unavailableReason && <span className="block text-xs text-amber-300">{unavailableReason}</span>}
+                    <span className="block text-sm text-gray-400">{help}</span>
+                    {unavailableReason && <span className="block text-sm text-amber-300">{unavailableReason}</span>}
                   </span>
                 </label>
               );
@@ -159,7 +159,7 @@ export default function WorkshopOptimizerOptions() {
         );
       })}
       <div className="mt-3 border-t border-gray-600 pt-2">
-        <label className={`block text-xs text-gray-300 ${armyScopeUnavailable ? "opacity-60" : ""}`}>
+        <label className={`block text-sm text-gray-300 ${armyScopeUnavailable ? "opacity-60" : ""}`}>
           Army scoring scope (affects merge decisions)
           <select
             className="mt-1 block rounded border border-gray-600 bg-gray-800 px-2 py-1 text-sm text-gray-100"
@@ -170,10 +170,10 @@ export default function WorkshopOptimizerOptions() {
             <option value="subculture">Subculture (default)</option>
             <option value="culture">Culture</option>
           </select>
-          {armyScopeUnavailable && <span className="mt-1 block text-xs text-amber-300">{armyScopeUnavailable}</span>}
+          {armyScopeUnavailable && <span className="mt-1 block text-sm text-amber-300">{armyScopeUnavailable}</span>}
         </label>
         {isDev && (
-          <label className={`mt-3 block text-xs text-gray-300 ${siblingScopeUnavailable ? "opacity-60" : ""}`}>
+          <label className={`mt-3 block text-sm text-gray-300 ${siblingScopeUnavailable ? "opacity-60" : ""}`}>
             Shared texture grouping
             <select
               className="mt-1 block rounded border border-gray-600 bg-gray-800 px-2 py-1 text-sm text-gray-100"
@@ -187,16 +187,16 @@ export default function WorkshopOptimizerOptions() {
               <option value="pack">Across pack</option>
             </select>
             {siblingScopeUnavailable && (
-              <span className="mt-1 block text-xs text-amber-300">{siblingScopeUnavailable}</span>
+              <span className="mt-1 block text-sm text-amber-300">{siblingScopeUnavailable}</span>
             )}
           </label>
         )}
-        <p className="mt-3 text-xs text-gray-400">
+        <p className="mt-3 text-sm text-gray-400">
           Rigid-model compression follows the existing WHMM setting and is currently {rigidCompression ? "on" : "off"}.
         </p>
         <button
           type="button"
-          className="mt-3 rounded border border-gray-600 px-2 py-1 text-xs text-gray-200 hover:bg-gray-700"
+          className="mt-3 rounded border border-gray-600 px-2 py-1 text-sm text-gray-200 hover:bg-gray-700"
           onClick={() => {
             for (const [key, value] of Object.entries(DEFAULT_WORKSHOP_OPTIMIZER_OPTIONS)) {
               dispatch(setWorkshopOptimizerOption({ key: key as keyof WorkshopOptimizerOptions, value }));

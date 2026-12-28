@@ -50,7 +50,7 @@ const OptionBlocks = memo(({ options }: { options: OptionDefinition[] }) => {
       {toBlocks(options).map((block) => {
         const rows = block.options.map((option) => <option.Component key={option.id} optionId={option.id} />);
         return (
-          <div key={block.key} className="py-3 first:pt-0 last:pb-0">
+          <div key={block.key} className="py-5 first:pt-0 last:pb-0">
             {block.section ? (
               <>
                 <OptionHeading
@@ -147,12 +147,13 @@ const OptionsWindow = memo(({ onClose }: OptionsWindowProps) => {
       dismissible
       onClose={onClose}
       onEscape={onEscape}
-      size="7xl"
+      size="5xl"
       position="center"
       aria-modal="true"
       aria-labelledby="options-window-title"
       // Fixed height, clear of the title bar, so switching category does not resize the window.
-      explicitClasses={["h-[min(48rem,calc(100vh-3.5rem))]!"]}
+      // The left padding keeps it clear of the navigation rail, which is drawn above modals.
+      explicitClasses={["h-[min(48rem,calc(100vh-3.5rem))]!", "pl-18!"]}
     >
       <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-lg text-gray-900 dark:bg-gray-800 dark:text-gray-100">
         <div className="flex items-center gap-3 border-b border-gray-200 p-4 dark:border-gray-600">
@@ -166,7 +167,7 @@ const OptionsWindow = memo(({ onClose }: OptionsWindowProps) => {
             placeholder={text(TEXT.search)}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="ml-auto block w-full min-w-0 max-w-sm rounded-lg border border-gray-300 bg-white p-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-hidden dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+            className="ml-auto block w-full min-w-0 max-w-sm rounded-lg border border-gray-300 bg-white p-2 text-base text-gray-900 focus:border-blue-500 focus:outline-hidden dark:border-gray-600 dark:bg-gray-700 dark:text-white"
           />
           <button
             type="button"
@@ -204,7 +205,7 @@ const OptionsWindow = memo(({ onClose }: OptionsWindowProps) => {
                   onClick={() => selectCategory(category.id)}
                   onKeyDown={onTabKeyDown}
                   className={
-                    "block w-full border-l-4 px-4 py-2 text-left text-sm focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 " +
+                    "block w-full border-l-4 px-4 py-2 text-left text-base focus:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500 " +
                     (isSelected
                       ? "border-blue-500 font-medium text-blue-600 dark:text-blue-400"
                       : "border-transparent text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white")
@@ -224,14 +225,14 @@ const OptionsWindow = memo(({ onClose }: OptionsWindowProps) => {
             tabIndex={0}
             className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6 scrollbar scrollbar-track-gray-700 scrollbar-thumb-blue-700"
           >
-            <div className="flex max-w-3xl flex-col gap-6">
+            <div className="flex flex-col gap-8">
               {!isSearching && (
                 <div className={blockListClassName}>
                   <OptionBlocks options={options.filter((option) => option.category === selected)} />
                 </div>
               )}
               {isSearching && results.length === 0 && (
-                <p role="status" className="text-sm text-gray-500 dark:text-gray-400">
+                <p role="status" className="text-base text-gray-500 dark:text-gray-400">
                   {text(TEXT.noResults)}
                 </p>
               )}
@@ -242,7 +243,7 @@ const OptionsWindow = memo(({ onClose }: OptionsWindowProps) => {
                     <section key={category.id} aria-labelledby={`options-results-${category.id}`}>
                       <h4
                         id={`options-results-${category.id}`}
-                        className="mb-3 border-b border-gray-200 pb-1 text-base font-semibold text-blue-600 dark:border-gray-600 dark:text-blue-400"
+                        className="mb-3 border-b border-gray-200 pb-1 text-lg font-semibold text-blue-600 dark:border-gray-600 dark:text-blue-400"
                       >
                         {text(category.label)}
                       </h4>

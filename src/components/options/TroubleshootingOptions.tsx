@@ -46,7 +46,7 @@ const LogButtons = memo(({ target, label, disabled }: LogButtonsProps) => {
   } = useOptionsContext();
 
   return (
-    <div role="group" aria-label={text(label)} className="flex flex-wrap gap-2 py-1">
+    <div role="group" aria-label={text(label)} className="flex flex-wrap gap-2 py-1.5">
       <OptionButton
         color="purple"
         disabled={disabled}
@@ -69,7 +69,7 @@ const LogsOption = memo(() => {
   } = useOptionsContext();
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-8">
       <div>
         <OptionHeading title={text(TEXT.appLogs)} help={text(TEXT.appLogsHelp)} />
         <OptionGroup>
@@ -116,7 +116,7 @@ const BisectOption = memo(() => {
     <div>
       <OptionHeading title={text(TEXT.bisect)} help={text(TEXT.bisectHelp)} helpId="option-bisect-help" />
       <OptionGroup>
-        <div className="flex flex-wrap gap-2 py-1">
+        <div className="flex flex-wrap gap-2 py-1.5">
           <OptionButton aria-describedby="option-bisect-help" onClick={(e) => bisectModList(false, e.shiftKey)}>
             {text(TEXT.bisectAction)}
           </OptionButton>
@@ -124,7 +124,7 @@ const BisectOption = memo(() => {
             {text(TEXT.bisectRandom)}
           </OptionButton>
         </div>
-        <p id="option-bisectRandom-help" className="text-xs text-gray-500 dark:text-gray-400">
+        <p id="option-bisectRandom-help" className="mt-1 mb-2 text-sm text-gray-500 dark:text-gray-400">
           {`${text(TEXT.bisectRandom)}: ${text(TEXT.bisectRandomHelp)}`}
         </p>
         <CheckboxRow

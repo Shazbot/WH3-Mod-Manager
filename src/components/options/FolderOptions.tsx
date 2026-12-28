@@ -214,29 +214,29 @@ const ModFoldersOption = memo(() => {
           return (
             <div key={sourceId} className="rounded border border-gray-600 bg-gray-900/40 p-2">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="w-5 text-xs text-gray-400">{index + 1}</span>
+                <span className="w-5 text-sm text-gray-400">{index + 1}</span>
                 <div className="min-w-0 flex-1 basis-40">
-                  <div className="truncate text-sm text-gray-200">
+                  <div className="truncate text-base text-gray-200">
                     {label}
-                    {isMissing && <span className="ml-2 text-xs text-red-400">{localized.missing || "Missing"}</span>}
+                    {isMissing && <span className="ml-2 text-sm text-red-400">{localized.missing || "Missing"}</span>}
                   </div>
                   {sourcePath && !isMissing ? (
                     <button
                       type="button"
-                      className="block w-full truncate text-left text-xs text-gray-500 hover:text-gray-300 hover:underline focus:text-gray-300 focus:underline focus:outline-hidden"
+                      className="block w-full truncate text-left text-sm text-gray-500 hover:text-gray-300 hover:underline focus:text-gray-300 focus:underline focus:outline-hidden"
                       title={sourcePath}
                       onClick={() => window.api?.openDirectoryInExplorer(sourcePath)}
                     >
                       {sourcePath}
                     </button>
                   ) : (
-                    <div className="truncate text-xs text-gray-500" title={sourcePath || ""}>
+                    <div className="truncate text-sm text-gray-500" title={sourcePath || ""}>
                       {sourcePath || "—"}
                     </div>
                   )}
                   {customFolder && (
                     <div
-                      className="mt-1 text-xs text-gray-400"
+                      className="mt-1 text-sm text-gray-400"
                       title="Mods currently selected from this folder by source priority."
                     >
                       {(localized.activeModsFromFolder || "Active mods: {{count}}").replace(
@@ -275,11 +275,10 @@ const ModFoldersOption = memo(() => {
                       disabled={isMissing || syncingCustomFolderId !== undefined}
                       title={text(TEXT.updateHelp)}
                       onClick={() => syncWorkshopModsToCustomFolder(sourceId)}
-                      className="text-xs!"
                     >
                       {syncingCustomFolderId === sourceId ? text(TEXT.updating) : text(TEXT.update)}
                     </OptionButton>
-                    <OptionButton color="red" onClick={() => removeCustomModFolder(sourceId)} className="text-xs!">
+                    <OptionButton color="red" onClick={() => removeCustomModFolder(sourceId)}>
                       {text(TEXT.remove)}
                     </OptionButton>
                   </>
@@ -445,7 +444,7 @@ const StagingOption = memo(() => {
       <OptionHeading title={text(TEXT.staging)} help={text(TEXT.stagingHelp)} helpId="option-workshopStaging-help" />
       <fieldset
         aria-describedby="option-workshopStaging-help"
-        className="mt-2 rounded border border-gray-600 p-3 text-sm"
+        className="mt-2 rounded border border-gray-600 p-3 text-base"
       >
         <legend className="px-1 font-medium text-gray-200">{text(TEXT.stagingMode)}</legend>
         <div className="space-y-2">
@@ -471,7 +470,7 @@ const StagingOption = memo(() => {
             <span className="ml-3 flex min-w-0 flex-1 items-center justify-between gap-2">
               <span>{text(TEXT.stagingCopy)}</span>
               {(isLoadingWorkshopStagingFolderInfo || workshopStagingFolderInfo.size > 0) && (
-                <span className="shrink-0 text-xs text-gray-400">
+                <span className="shrink-0 text-sm text-gray-400">
                   {isLoadingWorkshopStagingFolderInfo
                     ? "…"
                     : formatWorkshopStagingFolderSize(
@@ -504,18 +503,18 @@ const StagingOption = memo(() => {
             <OptionButton disabled={isClearingWorkshopStaging} onClick={clearWorkshopStagingFolder}>
               {isClearingWorkshopStaging ? text(TEXT.clearing) : text(TEXT.clearCopied)}
             </OptionButton>
-            {isWH3Running && <p className="mt-2 text-xs text-amber-300">{text(TEXT.clearHelp)}</p>}
+            {isWH3Running && <p className="mt-2 text-sm text-amber-300">{text(TEXT.clearHelp)}</p>}
           </div>
         )}
         {workshopStagingFolderMessage && (
           <p
-            className={`mt-2 px-2 text-xs ${workshopStagingFolderMessage.isError ? "text-red-400" : "text-green-400"}`}
+            className={`mt-2 px-2 text-sm ${workshopStagingFolderMessage.isError ? "text-red-400" : "text-green-400"}`}
             role={workshopStagingFolderMessage.isError ? "alert" : "status"}
           >
             {workshopStagingFolderMessage.message}
           </p>
         )}
-        {!canCreateSymbolicLinks && <p className="mt-2 px-2 text-xs text-red-400">{text(TEXT.symlinkUnavailable)}</p>}
+        {!canCreateSymbolicLinks && <p className="mt-2 px-2 text-sm text-red-400">{text(TEXT.symlinkUnavailable)}</p>}
 
         {currentGame === "wh3" && workshopModStagingMode === "copy" && (
           <div className="mt-3 border-t border-gray-600 px-2 pt-2">
@@ -537,7 +536,7 @@ const StagingOption = memo(() => {
             <div className="ml-6">
               {optimizeWorkshopModsOnStart && <WorkshopOptimizerOptions />}
               {optimizeWorkshopModsOnStart && lastOptimizerRun && (
-                <p className="mt-2 text-xs text-gray-400">
+                <p className="mt-2 text-sm text-gray-400">
                   {(localized.optimizerLastRun || "Last run: {{summary}}").replace("{{summary}}", lastOptimizerRun)}
                 </p>
               )}
@@ -553,7 +552,7 @@ const StagingOption = memo(() => {
                   >
                     {isClearingWorkshopOptimizerCache ? text(TEXT.clearing) : text(TEXT.clearCache)}
                   </OptionButton>
-                  <span className="text-xs text-gray-400">
+                  <span className="text-sm text-gray-400">
                     {(localized.workshopOptimizerCacheSize || "Cache size: {{size}}").replace(
                       "{{size}}",
                       formatWorkshopStagingBytes(workshopOptimizerCacheInfo.size),
@@ -563,7 +562,7 @@ const StagingOption = memo(() => {
               )}
             </div>
             {(compressWorkshopModsOnStart || optimizeWorkshopModsOnStart) && (
-              <p className="mt-2 text-xs text-amber-300">
+              <p className="mt-2 text-sm text-amber-300">
                 {localized.workshopMultiplayerWarning ||
                   "Multiplayer needs identical packs for every player: turn off Compress and Optimize mods for multiplayer sessions."}
               </p>
