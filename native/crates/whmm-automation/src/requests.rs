@@ -417,6 +417,7 @@ fn build() -> Vec<(&'static str, Object)> {
         ]
         .into_iter()
         .map(|key| f(key, Type::Boolean).optional())
+        .chain([f("lowDetailExcludedMods", array(name(), 5000)).optional()])
         .collect(),
     );
 

@@ -1,5 +1,5 @@
 //! The two sub-options of "low-detail assets": a pack of small copies of the mods' assets, listed before every mod, and
-//! a copy of the game-asset pack without the files the data mods use. A child module of `launch_low_detail.rs`.
+//! a copy of the game-asset pack without the files the sharp mods (the data mods and the excluded ones) use. A child module of `launch_low_detail.rs`.
 
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, File};
@@ -27,7 +27,8 @@ const MAX_PROTECTED_BYTES: u64 = 64 << 20;
 pub(in super::super) struct ListedMod {
     /// The file the game loads.
     pub path: PathBuf,
-    pub data: bool,
+    /// Left as it is, with all that its units use: a data mod (unless those are shrunk too) or an excluded one.
+    pub sharp: bool,
     /// Written anew by launches, so that its contents and not its date identify it.
     pub generated: bool,
 }
@@ -39,10 +40,9 @@ pub(in super::super) struct ModsInput {
     pub listed: Vec<ListedMod>,
     pub flow_packs: Vec<String>,
     pub replaced_pack_paths: Vec<String>,
-    /// The packs of the data mods as the request names them: what flows may have been made from.
-    pub data_sources: Vec<String>,
+    /// The packs of the sharp mods as the request names them: what flows may have been made from.
+    pub sharp_sources: Vec<String>,
     pub shrink_mods: bool,
-    pub skip_data_mods: bool,
 }
 
 /// What a built pack was made from, and its size; 0: nothing to shrink, so no pack.
@@ -85,16 +85,16 @@ pub(super) struct Work<'a> {
     pub free_space: &'a (dyn Fn(&Path) -> io::Result<u64> + Sync),
 }
 
-/// The packs of the list that exist, each once, with the flow packs, which are data packs when a data mod's flow made
+/// The packs of the list that exist, each once, with the flow packs, which are sharp when a sharp mod's flow made
 /// or replaced any of them.
 fn listed(input: &ModsInput) -> Vec<ListedMod> {
-    let data_flows = input.data_sources.iter().any(|source| {
+    let sharp_flows = input.sharp_sources.iter().any(|source| {
         input.replaced_pack_paths.contains(source)
             || (!input.flow_packs.is_empty() && whmm_flows::launch::pack_has_flows(source, whmm_core::pack::PackGame::Wh3))
     });
     let flows = input.flow_packs.iter().map(|path| ListedMod {
         path: PathBuf::from(path),
-        data: data_flows,
+        sharp: sharp_flows,
         generated: true,
     });
     let mut seen = HashSet::new();
@@ -153,7 +153,7 @@ fn protection_key(work: &Work<'_>, mods: &[ListedMod]) -> io::Result<String> {
         }
     }
     for m in mods {
-        text.push_str(&format!("{}|{}\n", identity(&m.path, m.generated)?, m.data));
+        text.push_str(&format!("{}|{}\n", identity(&m.path, m.generated)?, m.sharp));
     }
     Ok(sha256_hex(text.as_bytes()))
 }
@@ -175,8 +175,8 @@ fn protected(
     may_build: bool,
     canceled: &(dyn Fn() -> bool + Sync),
 ) -> Result<Option<HashSet<String>>, BuildError> {
-    let data: Vec<&Path> = mods.iter().filter(|m| m.data).map(|m| m.path.as_path()).collect();
-    if !work.input.skip_data_mods || data.is_empty() {
+    let sharp: Vec<&Path> = mods.iter().filter(|m| m.sharp).map(|m| m.path.as_path()).collect();
+    if sharp.is_empty() {
         return Ok(Some(HashSet::new()));
     }
     let failed = |error: io::Error| BuildError::Failed(error.to_string());
@@ -184,11 +184,11 @@ fn protected(
     if let Some(paths) = read_protected(work.dir, &key) {
         return Ok(Some(paths.into_iter().collect()));
     }
-    let paths = if protect::needs_scan(&data)? {
+    let paths = if protect::needs_scan(&sharp)? {
         if !may_build {
             return Ok(None);
         }
-        let list: Vec<(PathBuf, bool)> = mods.iter().map(|m| (m.path.clone(), m.data)).collect();
+        let list: Vec<(PathBuf, bool)> = mods.iter().map(|m| (m.path.clone(), m.sharp)).collect();
         protect::protected_paths(work.user_data, work.data_folder, &list, canceled)?
     } else {
         Vec::new()
@@ -310,8 +310,7 @@ fn mods_pack(
     canceled: &(dyn Fn() -> bool + Sync),
     progress: &(dyn Fn(Progress) + Sync),
 ) -> Result<Option<Option<&'static str>>, BuildError> {
-    let packs: Vec<(PathBuf, bool)> =
-        mods.iter().map(|m| (m.path.clone(), !(work.input.skip_data_mods && m.data))).collect();
+    let packs: Vec<(PathBuf, bool)> = mods.iter().map(|m| (m.path.clone(), !m.sharp)).collect();
     if !work.input.shrink_mods || !packs.iter().any(|(_, shrink)| *shrink) {
         return Ok(Some(None));
     }
@@ -378,7 +377,7 @@ pub(super) fn run(
         // the whole pack would shrink what was to stay sharp
         Err(BuildError::Failed(message)) => listing
             .warnings
-            .push(format!("Couldn't leave out what the data mods use; launching without the game's low-detail assets: {message}")),
+            .push(format!("Couldn't leave out what the mods kept at full detail use; launching without the game's low-detail assets: {message}")),
         Err(BuildError::Canceled) => return Err(BuildError::Canceled),
     }
     match mods_pack(work, &mods, &protected, may_build, canceled, progress) {

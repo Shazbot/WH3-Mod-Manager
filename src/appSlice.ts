@@ -1290,6 +1290,7 @@ const appSlice = createSlice({
       state.isLowDetailAssetsEnabled = !!fromConfigAppState.isLowDetailAssetsEnabled;
       state.isLowDetailModAssetsEnabled = fromConfigAppState.isLowDetailModAssetsEnabled ?? true;
       state.isLowDetailSkipDataModsEnabled = fromConfigAppState.isLowDetailSkipDataModsEnabled ?? true;
+      state.lowDetailExcludedMods = fromConfigAppState.lowDetailExcludedMods ?? [];
       state.isAutoStartCustomBattleEnabled = fromConfigAppState.isAutoStartCustomBattleEnabled;
       state.isAutoStartNewCampaignEnabled = fromConfigAppState.isAutoStartNewCampaignEnabled ?? false;
       state.isRemoveUnusedMixerFactionsEnabled =
@@ -1852,6 +1853,15 @@ const appSlice = createSlice({
     toggleIsLowDetailSkipDataModsEnabled: (state: AppState) => {
       state.isLowDetailSkipDataModsEnabled = !state.isLowDetailSkipDataModsEnabled;
     },
+    toggleLowDetailExcludedMod: (state: AppState, action: PayloadAction<string>) => {
+      const name = action.payload;
+      state.lowDetailExcludedMods = state.lowDetailExcludedMods.includes(name)
+        ? state.lowDetailExcludedMods.filter((excluded) => excluded !== name)
+        : [...state.lowDetailExcludedMods, name];
+    },
+    clearLowDetailExcludedMods: (state: AppState) => {
+      state.lowDetailExcludedMods = [];
+    },
     toggleIsAutoStartCustomBattleEnabled: (state: AppState) => {
       state.isAutoStartCustomBattleEnabled = !state.isAutoStartCustomBattleEnabled;
       // Both auto-start scripts drive the main menu, so only one can be on.
@@ -2313,6 +2323,8 @@ export const {
   toggleIsLowDetailAssetsEnabled,
   toggleIsLowDetailModAssetsEnabled,
   toggleIsLowDetailSkipDataModsEnabled,
+  toggleLowDetailExcludedMod,
+  clearLowDetailExcludedMods,
   toggleIsAutoStartCustomBattleEnabled,
   toggleIsAutoStartNewCampaignEnabled,
   toggleIsRemoveUnusedMixerFactionsEnabled,

@@ -289,6 +289,8 @@ declare global {
     isLowDetailAssetsEnabled: boolean;
     isLowDetailModAssetsEnabled: boolean;
     isLowDetailSkipDataModsEnabled: boolean;
+    /** Pack names of the mods the low-detail assets leave at full detail, with all that their units use. */
+    lowDetailExcludedMods: string[];
     isAutoStartCustomBattleEnabled: boolean;
     isAutoStartNewCampaignEnabled: boolean;
     isRemoveUnusedMixerFactionsEnabled: boolean;
@@ -479,6 +481,7 @@ declare global {
     | "isLowDetailAssetsEnabled"
     | "isLowDetailModAssetsEnabled"
     | "isLowDetailSkipDataModsEnabled"
+    | "lowDetailExcludedMods"
     | "isAutoStartCustomBattleEnabled"
     | "isAutoStartNewCampaignEnabled"
     | "isRemoveUnusedMixerFactionsEnabled"
@@ -579,6 +582,7 @@ declare global {
     | "isLowDetailAssetsEnabled"
     | "isLowDetailModAssetsEnabled"
     | "isLowDetailSkipDataModsEnabled"
+    | "lowDetailExcludedMods"
     | "isScriptLoggingEnabled"
     | "isAutoStartCustomBattleEnabled"
     | "isAutoStartNewCampaignEnabled"

@@ -38,9 +38,10 @@ fn the_input_schemas_are_those_of_the_node_server() {
     ]
     .map(|key| format!(r#""{key}":{{"type":"boolean"}},"#))
     .concat();
+    let excluded = r#","lowDetailExcludedMods":{"maxItems":5000,"type":"array","items":{"type":"string","minLength":1}}"#;
     for (operation, schema) in operations() {
         assert_eq!(
-            input_schema(schema).to_json_string().replace(&added, ""),
+            input_schema(schema).to_json_string().replace(&added, "").replace(excluded, ""),
             listed[*operation],
             "{operation}"
         );

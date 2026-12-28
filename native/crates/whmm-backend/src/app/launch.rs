@@ -658,17 +658,16 @@ async fn run(launch: &mut Launch<'_>, request: &StartGameRequest) -> StartGameRe
     // game's listed last, so that every other pack wins over them.
     let low_detail = if options.low_detail_assets {
         let mods = low_detail::ModsInput {
-            listed: low_detail_listed(launch, &captured, &prepared.sorted_mods, &loaded, &held_back),
+            listed: low_detail_listed(launch, &captured, &options, &prepared.sorted_mods, &loaded, &held_back),
             flow_packs: flows.created_flow_packs.clone(),
-            data_sources: low_detail_listed(launch, &captured, &prepared.sorted_mods, &prepared.sorted_mods, &[])
+            sharp_sources: low_detail_listed(launch, &captured, &options, &prepared.sorted_mods, &prepared.sorted_mods, &[])
                 .into_iter()
                 .zip(&prepared.sorted_mods)
-                .filter(|(listed, _)| listed.data)
+                .filter(|(listed, _)| listed.sharp)
                 .map(|(_, m)| m.path.clone())
                 .collect(),
             replaced_pack_paths: flows.replaced_pack_paths.clone(),
             shrink_mods: options.low_detail_mod_assets,
-            skip_data_mods: options.low_detail_skip_data_mods,
         };
         Some(mods)
     } else {
@@ -905,26 +904,31 @@ async fn already_running(launch: &Launch<'_>) -> Option<String> {
 fn low_detail_listed(
     launch: &Launch<'_>,
     captured: &Captured,
+    options: &LaunchOptions,
     sorted_mods: &[LaunchMod],
     loaded: &[LaunchMod],
     held_back: &[prep::OverwritePack],
 ) -> Vec<low_detail::ListedMod> {
     let staging = launch.staging.view();
     let data_folder = normalize_path(&captured.data_folder);
+    // with or without `.pack`, which the name of a modding folder may lack
+    let pack_name = |name: &str| name.to_lowercase().trim_end_matches(".pack").to_owned();
+    let excluded: HashSet<String> = options.low_detail_excluded_mods.iter().map(|name| pack_name(name)).collect();
     let listed = |m: &LaunchMod| {
         let path = native::loaded_pack_path(m, &staging, &captured.data_folder);
         let in_data = Path::new(&path)
             .parent()
             .is_some_and(|folder| normalize_path(&folder.to_string_lossy()) == data_folder);
+        let data = m.is_in_data || m.is_in_modding || m.is_from_modding_folder() || in_data;
         low_detail::ListedMod {
-            data: m.is_in_data || m.is_in_modding || m.is_from_modding_folder() || in_data,
+            sharp: (options.low_detail_skip_data_mods && data) || excluded.contains(&pack_name(&m.name)),
             generated: m.is_from_modding_folder(),
             path: PathBuf::from(path),
         }
     };
     let overwrites = held_back.iter().filter_map(|entry| {
         let source = sorted_mods.iter().find(|m| m.path_str() == Some(entry.source_path.as_str()));
-        // a data overwrite copy is as much a data mod as the pack it was made from
+        // a data overwrite copy stays as sharp as the pack it was made from
         source.map(|m| low_detail::ListedMod {
             path: PathBuf::from(&entry.target_path),
             generated: true,

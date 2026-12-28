@@ -132,6 +132,8 @@ pub(super) struct LaunchOptions {
     /// hold or use as it is.
     pub low_detail_mod_assets: bool,
     pub low_detail_skip_data_mods: bool,
+    /// `lowDetailExcludedMods`: pack names of mods to treat like data mods that are left as they are.
+    pub low_detail_excluded_mods: Vec<String>,
     pub remove_unused_mixer_factions: bool,
     /// Passed to the flow run whole.
     pub pack_data_overwrites: Option<Json>,
@@ -142,6 +144,10 @@ impl LaunchOptions {
     pub(super) fn from_json(value: &Json) -> Self {
         let on = |key: &str| truthy(value, key);
         let not_false = |key: &str| !matches!(value.get(key), Some(Json::Bool(false)));
+        let strings = |key: &str| -> Vec<String> {
+            let items = value.get(key).and_then(Json::as_arr).into_iter().flatten();
+            items.filter_map(|item| item.as_str().map(str::to_owned)).collect()
+        };
         let exactly_true = |key: &str| matches!(value.get(key), Some(Json::Bool(true)));
         Self {
             is_object: value.as_obj().is_some(),
@@ -166,17 +172,12 @@ impl LaunchOptions {
             auto_start_custom_battle: on("isAutoStartCustomBattleEnabled"),
             auto_start_new_campaign: on("isAutoStartNewCampaignEnabled"),
             game_optimizations: on("isGameOptimizationsEnabled"),
-            disabled_game_optimizations: value
-                .get("disabledGameOptimizations")
-                .and_then(Json::as_arr)
-                .into_iter()
-                .flatten()
-                .filter_map(|id| id.as_str().map(str::to_owned))
-                .collect(),
+            disabled_game_optimizations: strings("disabledGameOptimizations"),
             native_logging: on("isNativeLoggingEnabled"),
             low_detail_assets: on("isLowDetailAssetsEnabled"),
             low_detail_mod_assets: not_false("isLowDetailModAssetsEnabled"),
             low_detail_skip_data_mods: not_false("isLowDetailSkipDataModsEnabled"),
+            low_detail_excluded_mods: strings("lowDetailExcludedMods"),
             remove_unused_mixer_factions: on("isRemoveUnusedMixerFactionsEnabled"),
             pack_data_overwrites: value.get("packDataOverwrites").cloned(),
             user_flow_options: value.get("userFlowOptions").cloned(),

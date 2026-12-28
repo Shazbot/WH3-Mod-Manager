@@ -170,9 +170,9 @@ impl Fixture {
         pack(&mods.join("data_mod.pack"), &own);
         pack(&mods.join("workshop.pack"), &["ws", "free", "stat"].map(texture).into());
         let listed = [("data_mod.pack", true), ("workshop.pack", false)]
-            .map(|(name, is_data)| ListedMod { path: mods.join(name), data: is_data, generated: false })
+            .map(|(name, sharp)| ListedMod { path: mods.join(name), sharp, generated: false })
             .into();
-        let input = ModsInput { listed, shrink_mods: true, skip_data_mods: true, ..Default::default() };
+        let input = ModsInput { listed, shrink_mods: true, ..Default::default() };
         let dir = root.join("userdata").join(CACHE_DIR);
         Self { root, data, dir, input }
     }
@@ -242,11 +242,11 @@ fn what_data_mods_use_stays_sharp() {
 #[test]
 fn the_sub_options() {
     let mut fixture = Fixture::new("options");
-    fixture.input.skip_data_mods = false;
+    fixture.input.listed[0].sharp = false;
     assert_eq!(fixture.run(), Listing { mods: Some(MODS_PACK_NAME), base: Some(PACK_NAME), warnings: Vec::new() });
     assert_eq!(fixture.textures(MODS_PACK_NAME), ["free", "own", "stat", "ws"]);
 
-    fixture.input.skip_data_mods = true;
+    fixture.input.listed[0].sharp = true;
     fixture.input.shrink_mods = false;
     assert_eq!(fixture.run(), Listing { mods: None, base: Some(FILTERED_PACK_NAME), warnings: Vec::new() });
     assert_eq!(fixture.textures(FILTERED_PACK_NAME), ["stat"]);
@@ -283,13 +283,13 @@ fn failures_leave_out_only_what_cannot_be_trusted() {
     assert_eq!((listing.mods, listing.base, listing.warnings.len()), (None, None, 2), "{listing:?}");
 
     // a mod that cannot be read, with nothing to protect: the game's pack stays
-    fixture.input.skip_data_mods = false;
+    fixture.input.listed[0].sharp = false;
     fs::write(fixture.mod_path("workshop.pack"), "not a pack").unwrap();
     let listing = fixture.run();
     assert_eq!((listing.mods, listing.base, listing.warnings.len()), (None, Some(PACK_NAME), 1), "{listing:?}");
 
     // what must stay sharp cannot be told: nothing at all
-    fixture.input.skip_data_mods = true;
+    fixture.input.listed[0].sharp = true;
     let listing = fixture.run();
     assert_eq!((listing.mods, listing.base, listing.warnings.len()), (None, None, 1), "{listing:?}");
     fs::remove_dir_all(&fixture.root).unwrap();

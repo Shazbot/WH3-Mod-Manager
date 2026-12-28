@@ -91,6 +91,8 @@ const launch = (params: AppControlLaunchParams): AppControlLaunchResult & { warn
   }
 
   const plan = planSelection(appState, params);
+  // Refuses unknown mods in the options before anything is changed.
+  startGameOptions(plan.nextState, params.options);
   if (params.validateOnly)
     return {
       game: appState.currentGame,

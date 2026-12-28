@@ -101,7 +101,7 @@ fn strings(values: &[String]) -> Json {
     Json::Arr(values.iter().map(|v| Json::Str(v.clone())).collect())
 }
 
-const APP_FLAGS: [&str; 27] = [
+const APP_FLAGS: [&str; 28] = [
     "preset",
     "only",
     "enable",
@@ -119,6 +119,7 @@ const APP_FLAGS: [&str; 27] = [
     "low-detail-assets",
     "no-low-detail-mods",
     "low-detail-data-mods",
+    "low-detail-exclude",
     "lua-socket",
     "auto-start-battle",
     "auto-start-campaign",
@@ -131,7 +132,7 @@ const APP_FLAGS: [&str; 27] = [
     "app-path",
 ];
 
-const LAUNCH_FLAGS: [&str; 24] = [
+const LAUNCH_FLAGS: [&str; 25] = [
     "preset",
     "only",
     "enable",
@@ -147,6 +148,7 @@ const LAUNCH_FLAGS: [&str; 24] = [
     "low-detail-assets",
     "no-low-detail-mods",
     "low-detail-data-mods",
+    "low-detail-exclude",
     "lua-socket",
     "time-campaign-load",
     "campaign-load-timeout",
@@ -224,6 +226,9 @@ fn app_request(command: &[String], args: &Args, mut request: Request) -> Result<
         if args.has(flag) {
             options.insert(key, Json::Bool(false));
         }
+    }
+    if let Some(mods) = args.all("low-detail-exclude") {
+        options.insert("lowDetailExcludedMods", strings(mods));
     }
     if !options.is_empty() {
         request.set("options", options);
@@ -749,6 +754,9 @@ mod tests {
             "--low-detail-assets",
             "--no-low-detail-mods",
             "--low-detail-data-mods",
+            "--low-detail-exclude",
+            "a.pack",
+            "--low-detail-exclude=b",
         ]
         .map(str::to_string);
         let args = crate::args::parse(&arguments).unwrap();
@@ -762,5 +770,7 @@ mod tests {
         for key in ["lowDetailModAssets", "lowDetailSkipDataMods"] {
             assert_eq!(options.get(key), Some(&Json::Bool(false)), "{key}");
         }
+        let excluded = options.get("lowDetailExcludedMods").map(Json::to_json_string);
+        assert_eq!(excluded.as_deref(), Some(r#"["a.pack","b"]"#));
     }
 }

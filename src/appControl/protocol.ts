@@ -35,6 +35,8 @@ export interface AppControlLaunchOptions {
   lowDetailModAssets?: boolean;
   /** With low-detail assets: keep what mods in the data folder hold or use at full detail (WH3 only). */
   lowDetailSkipDataMods?: boolean;
+  /** With low-detail assets: the mods to keep at full detail, in place of the app's list (WH3 only). */
+  lowDetailExcludedMods?: string[];
   /** Load the bundled LuaSocket DLL for this launch (WH3 only). */
   luaSocket?: boolean;
   /** Report how long the new campaign took to load (implies auto-start campaign and script logging). */

@@ -198,6 +198,12 @@ const autoStartOptions = (appState: AppState, overrides: AppControlLaunchOptions
   };
 };
 
+const lowDetailExcludedMods = (appState: AppState, overrides: AppControlLaunchOptions) => {
+  const names = asStringList(overrides.lowDetailExcludedMods, "options.lowDetailExcludedMods");
+  return names ? resolveMods(appState.currentPreset.mods, names).map((mod) => mod.name) : appState.lowDetailExcludedMods;
+};
+
+/** Throws a `ControlError` for an override naming a mod that is not there. */
 export const startGameOptions = (appState: AppState, overrides: AppControlLaunchOptions = {}): StartGameOptions => ({
   isMakeUnitsGeneralsEnabled: overrides.makeUnitsGenerals ?? appState.isMakeUnitsGeneralsEnabled,
   isSkipIntroMoviesEnabled: overrides.skipIntroMovies ?? appState.isSkipIntroMoviesEnabled,
@@ -208,6 +214,7 @@ export const startGameOptions = (appState: AppState, overrides: AppControlLaunch
   isLowDetailAssetsEnabled: overrides.lowDetailAssets ?? appState.isLowDetailAssetsEnabled,
   isLowDetailModAssetsEnabled: overrides.lowDetailModAssets ?? appState.isLowDetailModAssetsEnabled,
   isLowDetailSkipDataModsEnabled: overrides.lowDetailSkipDataMods ?? appState.isLowDetailSkipDataModsEnabled,
+  lowDetailExcludedMods: lowDetailExcludedMods(appState, overrides),
   ...autoStartOptions(appState, overrides),
   isLuaSocketEnabled: overrides.luaSocket ?? false,
   isRemoveUnusedMixerFactionsEnabled: appState.isRemoveUnusedMixerFactionsEnabled,

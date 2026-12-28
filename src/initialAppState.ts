@@ -53,6 +53,7 @@ const initialState = {
   isLowDetailAssetsEnabled: false,
   isLowDetailModAssetsEnabled: true,
   isLowDetailSkipDataModsEnabled: true,
+  lowDetailExcludedMods: [],
   isAutoStartCustomBattleEnabled: false,
   isAutoStartNewCampaignEnabled: false,
   isRemoveUnusedMixerFactionsEnabled: false,

@@ -1520,6 +1520,10 @@ async fn the_low_detail_pack_is_built_once_and_listed_below_every_mod() {
     let names: Vec<&str> = built.index().entries.iter().map(|entry| entry.name.as_str()).collect();
     assert_eq!(names, ["x\\workshop.dds"]);
     drop(built);
+    // the Workshop mod excluded by name, whatever the case: nothing is left to shrink
+    let excluded = json!({ "isLowDetailAssetsEnabled": true, "lowDetailExcludedMods": ["ZZZ_mod.pack"] });
+    fixture.launch(fixture.request(both.clone(), excluded, None), fixture.env()).await;
+    assert!(!list().contains("low_detail_mods") && list().contains("zzzz_whmm_low_detail.pack"), "{}", list());
     let base_only = json!({ "isLowDetailAssetsEnabled": true, "isLowDetailModAssetsEnabled": false });
     fixture.launch(fixture.request(both, base_only, None), fixture.env()).await;
     assert!(!list().contains("low_detail_mods") && list().contains("zzzz_whmm_low_detail.pack"), "{}", list());

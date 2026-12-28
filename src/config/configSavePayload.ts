@@ -112,6 +112,7 @@ export function selectConfigSavePayload(appState: AppState): ConfigSavePayload {
       isLowDetailAssetsEnabled: appState.isLowDetailAssetsEnabled,
       isLowDetailModAssetsEnabled: appState.isLowDetailModAssetsEnabled,
       isLowDetailSkipDataModsEnabled: appState.isLowDetailSkipDataModsEnabled,
+      lowDetailExcludedMods: appState.lowDetailExcludedMods,
       isAutoStartCustomBattleEnabled: appState.isAutoStartCustomBattleEnabled,
       isAutoStartNewCampaignEnabled: appState.isAutoStartNewCampaignEnabled,
       isRemoveUnusedMixerFactionsEnabled: appState.isRemoveUnusedMixerFactionsEnabled,

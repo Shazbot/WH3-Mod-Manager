@@ -58,6 +58,7 @@ import { useLocalizations } from "../localizationContext";
 import SidebarTooltip from "./SidebarTooltip";
 import { launchOptionsFor } from "./launchOptions";
 import GameOptimizationsModal from "./GameOptimizationsModal";
+import LowDetailExclusionsModal from "./LowDetailExclusionsModal";
 import OptimizeNowButton from "./OptimizeNowButton";
 import OptimizerRunReportButton from "./OptimizerRunReportButton";
 import ISO6391 from "iso-639-1";
@@ -129,6 +130,8 @@ const OptionsDrawer = memo(() => {
   const [isShowingCompressionAnalysis, setIsShowingCompressionAnalysis] = useState<boolean>(false);
   const [isShowingGameOptimizations, setIsShowingGameOptimizations] = useState(false);
   const chooseGameOptimizationsRef = useRef<HTMLButtonElement>(null);
+  const [isShowingLowDetailExclusions, setIsShowingLowDetailExclusions] = useState(false);
+  const chooseLowDetailExclusionsRef = useRef<HTMLButtonElement>(null);
   const [isForceResubscribeConfirmOpen, setIsForceResubscribeConfirmOpen] = useState(false);
   const [modsToForceResubscribe, setModsToForceResubscribe] = useState<Mod[]>([]);
   const [modFolderMessage, setModFolderMessage] = useState("");
@@ -181,6 +184,7 @@ const OptionsDrawer = memo(() => {
   const isLowDetailAssetsEnabled = useAppSelector((state) => state.app.isLowDetailAssetsEnabled);
   const isLowDetailModAssetsEnabled = useAppSelector((state) => state.app.isLowDetailModAssetsEnabled);
   const isLowDetailSkipDataModsEnabled = useAppSelector((state) => state.app.isLowDetailSkipDataModsEnabled);
+  const lowDetailExcludedMods = useAppSelector((state) => state.app.lowDetailExcludedMods);
   const isSkipIntroMoviesEnabled = useAppSelector((state) => state.app.isSkipIntroMoviesEnabled);
   const isAutoStartCustomBattleEnabled = useAppSelector((state) => state.app.isAutoStartCustomBattleEnabled);
   const isAutoStartNewCampaignEnabled = useAppSelector((state) => state.app.isAutoStartNewCampaignEnabled);
@@ -755,6 +759,13 @@ const OptionsDrawer = memo(() => {
         onClose={() => {
           setIsShowingGameOptimizations(false);
           chooseGameOptimizationsRef.current?.focus();
+        }}
+      />
+      <LowDetailExclusionsModal
+        isOpen={isShowingLowDetailExclusions}
+        onClose={() => {
+          setIsShowingLowDetailExclusions(false);
+          chooseLowDetailExclusionsRef.current?.focus();
         }}
       />
       <Modal
@@ -1731,6 +1742,17 @@ const OptionsDrawer = memo(() => {
                           onClick={() => setIsShowingGameOptimizations(true)}
                         >
                           {localized.chooseGameOptimizations}
+                        </button>
+                      )}
+                      {option === "LowDetailSkipDataMods" && (
+                        <button
+                          ref={chooseLowDetailExclusionsRef}
+                          type="button"
+                          className="mt-1 rounded-lg bg-gray-600 px-2 py-1 text-xs font-medium text-white hover:bg-gray-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                          onClick={() => setIsShowingLowDetailExclusions(true)}
+                        >
+                          {localized.chooseLowDetailExclusions}
+                          {lowDetailExcludedMods.length > 0 && ` (${lowDetailExcludedMods.length})`}
                         </button>
                       )}
                     </div>

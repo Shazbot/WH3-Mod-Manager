@@ -1,4 +1,4 @@
-//! What "skip data mods" keeps sharp: everything a data mod's own visuals, or a unit it changes the look of, is drawn
+//! What "skip data mods" and the excluded mods, both called data mods here, keep sharp: everything a data mod's own visuals, or a unit it changes the look of, is drawn
 //! with. A child module of `launch_low_detail_mods.rs`.
 
 use std::collections::{BTreeSet, HashMap, HashSet};

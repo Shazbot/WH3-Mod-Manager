@@ -142,6 +142,7 @@ const SaveGame = memo((props: SaveGameProps) => {
   const isLowDetailAssetsEnabled = useAppSelector((state) => state.app.isLowDetailAssetsEnabled);
   const isLowDetailModAssetsEnabled = useAppSelector((state) => state.app.isLowDetailModAssetsEnabled);
   const isLowDetailSkipDataModsEnabled = useAppSelector((state) => state.app.isLowDetailSkipDataModsEnabled);
+  const lowDetailExcludedMods = useAppSelector((state) => state.app.lowDetailExcludedMods);
   const isAutoStartCustomBattleEnabled = useAppSelector((state) => state.app.isAutoStartCustomBattleEnabled);
   const isAutoStartNewCampaignEnabled = useAppSelector((state) => state.app.isAutoStartNewCampaignEnabled);
   const isRemoveUnusedMixerFactionsEnabled = useAppSelector((state) => state.app.isRemoveUnusedMixerFactionsEnabled);
@@ -187,6 +188,7 @@ const SaveGame = memo((props: SaveGameProps) => {
           isLowDetailAssetsEnabled,
           isLowDetailModAssetsEnabled,
           isLowDetailSkipDataModsEnabled,
+          lowDetailExcludedMods,
           isScriptLoggingEnabled,
           isAutoStartCustomBattleEnabled,
           isAutoStartNewCampaignEnabled,
@@ -215,6 +217,7 @@ const SaveGame = memo((props: SaveGameProps) => {
       isLowDetailAssetsEnabled,
       isLowDetailModAssetsEnabled,
       isLowDetailSkipDataModsEnabled,
+      lowDetailExcludedMods,
       isScriptLoggingEnabled,
       isAutoStartCustomBattleEnabled,
       isAutoStartNewCampaignEnabled,

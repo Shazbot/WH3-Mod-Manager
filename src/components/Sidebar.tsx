@@ -26,6 +26,7 @@ import SaveGames from "./SaveGames";
 import SidebarTooltip from "./SidebarTooltip";
 import { launchOptionsFor } from "./launchOptions";
 import GameOptimizationsModal from "./GameOptimizationsModal";
+import LowDetailExclusionsModal from "./LowDetailExclusionsModal";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import CompatScreen from "./CompatScreen";
@@ -100,6 +101,7 @@ const Sidebar = memo(() => {
   const isLowDetailAssetsEnabled = useAppSelector((state) => state.app.isLowDetailAssetsEnabled);
   const isLowDetailModAssetsEnabled = useAppSelector((state) => state.app.isLowDetailModAssetsEnabled);
   const isLowDetailSkipDataModsEnabled = useAppSelector((state) => state.app.isLowDetailSkipDataModsEnabled);
+  const lowDetailExcludedMods = useAppSelector((state) => state.app.lowDetailExcludedMods);
   const isAutoStartCustomBattleEnabled = useAppSelector((state) => state.app.isAutoStartCustomBattleEnabled);
   const isAutoStartNewCampaignEnabled = useAppSelector((state) => state.app.isAutoStartNewCampaignEnabled);
   const isRemoveUnusedMixerFactionsEnabled = useAppSelector((state) => state.app.isRemoveUnusedMixerFactionsEnabled);
@@ -146,6 +148,7 @@ const Sidebar = memo(() => {
   const [gameStartMenuPosition, setGameStartMenuPosition] = useState<{ left: number; top: number } | null>(null);
   const [isWorkshopRepairModalOpen, setIsWorkshopRepairModalOpen] = useState(false);
   const [isGameOptimizationsModalOpen, setIsGameOptimizationsModalOpen] = useState(false);
+  const [isLowDetailExclusionsModalOpen, setIsLowDetailExclusionsModalOpen] = useState(false);
   const [workshopRepairCandidateIds, setWorkshopRepairCandidateIds] = useState<string[]>([]);
   const [selectedWorkshopRepairIds, setSelectedWorkshopRepairIds] = useState<string[]>([]);
 
@@ -326,6 +329,7 @@ const Sidebar = memo(() => {
               isLowDetailAssetsEnabled,
               isLowDetailModAssetsEnabled,
               isLowDetailSkipDataModsEnabled,
+              lowDetailExcludedMods,
               isScriptLoggingEnabled,
               isAutoStartCustomBattleEnabled,
               isAutoStartNewCampaignEnabled,
@@ -354,6 +358,7 @@ const Sidebar = memo(() => {
         isLowDetailAssetsEnabled,
         isLowDetailModAssetsEnabled,
         isLowDetailSkipDataModsEnabled,
+        lowDetailExcludedMods,
         isScriptLoggingEnabled,
         isAutoStartCustomBattleEnabled,
         isAutoStartNewCampaignEnabled,
@@ -391,6 +396,7 @@ const Sidebar = memo(() => {
       isLowDetailAssetsEnabled,
       isLowDetailModAssetsEnabled,
       isLowDetailSkipDataModsEnabled,
+      lowDetailExcludedMods,
       isWaitingForContinueRelaunch,
       isWaitingForRelaunch,
       isWH3Running,
@@ -436,6 +442,7 @@ const Sidebar = memo(() => {
                 isLowDetailAssetsEnabled,
                 isLowDetailModAssetsEnabled,
                 isLowDetailSkipDataModsEnabled,
+                lowDetailExcludedMods,
                 isScriptLoggingEnabled,
                 isAutoStartCustomBattleEnabled,
                 isAutoStartNewCampaignEnabled,
@@ -469,6 +476,7 @@ const Sidebar = memo(() => {
           isLowDetailAssetsEnabled,
           isLowDetailModAssetsEnabled,
           isLowDetailSkipDataModsEnabled,
+          lowDetailExcludedMods,
           isScriptLoggingEnabled,
           isAutoStartCustomBattleEnabled,
           isAutoStartNewCampaignEnabled,
@@ -507,6 +515,7 @@ const Sidebar = memo(() => {
       isLowDetailAssetsEnabled,
       isLowDetailModAssetsEnabled,
       isLowDetailSkipDataModsEnabled,
+      lowDetailExcludedMods,
       isWaitingForContinueRelaunch,
       isWaitingForRelaunch,
       isWH3Running,
@@ -787,6 +796,13 @@ const Sidebar = memo(() => {
         onClose={() => {
           setIsGameOptimizationsModalOpen(false);
           // The menu item that opened it is gone with the menu.
+          document.getElementById("playGame")?.focus();
+        }}
+      />
+      <LowDetailExclusionsModal
+        isOpen={isLowDetailExclusionsModalOpen}
+        onClose={() => {
+          setIsLowDetailExclusionsModalOpen(false);
           document.getElementById("playGame")?.focus();
         }}
       />
@@ -1258,6 +1274,20 @@ const Sidebar = memo(() => {
                         }}
                       >
                         {localized.chooseGameOptimizations}
+                      </button>
+                    )}
+                    {entry.option === "LowDetailSkipDataMods" && (
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className="mb-1 ml-13 rounded-lg bg-gray-600 px-2 py-1 text-xs font-medium text-white hover:bg-gray-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
+                        onClick={() => {
+                          setGameStartMenuPosition(null);
+                          setIsLowDetailExclusionsModalOpen(true);
+                        }}
+                      >
+                        {localized.chooseLowDetailExclusions}
+                        {lowDetailExcludedMods.length > 0 && ` (${lowDetailExcludedMods.length})`}
                       </button>
                     )}
                   </React.Fragment>

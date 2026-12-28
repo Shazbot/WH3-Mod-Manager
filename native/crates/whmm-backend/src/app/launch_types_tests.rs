@@ -218,4 +218,7 @@ fn the_low_detail_sub_options_are_on_unless_false() {
     assert_eq!(read("{}"), (true, true));
     assert_eq!(read(r#"{"isLowDetailModAssetsEnabled":false}"#), (false, true));
     assert_eq!(read(r#"{"isLowDetailSkipDataModsEnabled":false}"#), (true, false));
+    let excluded = |text: &str| LaunchOptions::from_json(&Json::parse(text).unwrap()).low_detail_excluded_mods;
+    assert!(excluded("{}").is_empty() && excluded(r#"{"lowDetailExcludedMods":"a"}"#).is_empty());
+    assert_eq!(excluded(r#"{"lowDetailExcludedMods":["a.pack",1]}"#), ["a.pack"]);
 }
