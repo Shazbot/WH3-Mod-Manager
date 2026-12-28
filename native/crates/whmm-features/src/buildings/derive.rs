@@ -1292,11 +1292,198 @@ pub struct BuildingsLandmarksQuery {
     pub include_settlements_and_ports: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum LandmarkAudienceKind {
+    Culture,
+    Subculture,
+    Faction,
+}
+
+row_view! {
+    pub struct LandmarkAudienceEntry {
+        pub kind: LandmarkAudienceKind,
+        pub key: String,
+        pub localized_name: String,
+    }
+}
+
+row_view! {
+    /// Who gets a version of a level, whatever the filters: a whole culture or subculture where all its factions do, else
+    /// the factions. Empty when nobody does.
+    pub struct LandmarkAudience {
+        pub is_everyone: bool,
+        pub entries: Vec<LandmarkAudienceEntry>,
+    }
+}
+
+row_view! {
+    /// What one culture variant makes of a level, and who gets it.
+    pub struct LandmarkVersion {
+        pub title: String,
+        #[serde(skip_serializing_if = "Option::is_none")] pub short_description: Opt,
+        #[serde(skip_serializing_if = "Option::is_none")] pub long_description: Opt,
+        #[serde(skip_serializing_if = "Option::is_none")] pub icon_path: Opt,
+        #[serde(skip_serializing_if = "Option::is_none")] pub icon_url: Opt,
+        #[serde(skip_serializing_if = "Option::is_none")] pub variant: Option<BuildingVariantRow>,
+        pub audience: LandmarkAudience,
+    }
+}
+
+row_view! {
+    pub struct LandmarkLevel {
+        /// The versions the filter's factions get, the one most of them get first; its tile shows that one. Never empty.
+        pub versions: Vec<LandmarkVersion>,
+        /// Whether factions outside the filter get yet another version.
+        pub has_other_versions: bool,
+    }
+}
+
 row_view! {
     /// A region with its landmark levels: chains in band then column order, the levels of a chain ascending.
     pub struct BuildingsLandmarkRegion {
         pub region: String,
         pub tiles: Vec<BuildingsTile>,
+        /// By level key.
+        pub levels: JsRecord<LandmarkLevel>,
+    }
+}
+
+/// Finds who gets a landmark level, by asking the panel's own rules for each faction.
+struct AudienceResolver<'a> {
+    data: &'a BuiltBuildingsData,
+    lookups: &'a Lookups<'a>,
+    /// Each faction with the query that picks exactly it.
+    factions: Vec<(&'a BuildingsFactionOption, BuildingsRegionQuery)>,
+}
+
+impl<'a> AudienceResolver<'a> {
+    fn new(data: &'a BuiltBuildingsData, lookups: &'a Lookups<'a>, campaign: &str) -> Self {
+        // Quest and rebel factions hold no regions, and would keep a culture from ever being complete.
+        let factions = data
+            .factions
+            .iter()
+            .filter(|f| !f.is_quest_faction && !f.is_rebel && !f.culture.is_empty())
+            .map(|f| {
+                let query = BuildingsRegionQuery {
+                    campaign: campaign.to_string(),
+                    culture: Some(f.culture.clone()),
+                    subculture: Some(f.subculture.clone()),
+                    faction: Some(f.key.clone()),
+                    ..Default::default()
+                };
+                (f, query)
+            })
+            .collect();
+        AudienceResolver { data, lookups, factions }
+    }
+
+    /// The factions (by index) that may build the chain at all.
+    fn factions_of_chain(&self, chain: &str) -> Vec<usize> {
+        let sets = self.data.availability_sets_by_chain.get(chain).filter(|ids| !ids.is_empty());
+        let rows: Option<Vec<&AvailabilityRow>> =
+            sets.map(|ids| ids.iter().filter_map(|id| self.data.availabilities_by_set_id.get(id)).flatten().collect());
+        let mut other_culture: HashMap<&str, bool> = HashMap::new();
+        (0..self.factions.len())
+            .filter(|&at| {
+                let (faction, query) = &self.factions[at];
+                rows.as_ref().is_none_or(|rows| rows.iter().any(|row| availability_matches(row, query, self.lookups)))
+                    && !*other_culture
+                        .entry(faction.culture.as_str())
+                        .or_insert_with(|| is_chain_for_another_culture(self.data, chain, Some(&faction.culture)))
+            })
+            .collect()
+    }
+
+    /// The versions of a level the filter's factions get. Shows the first one on the tile.
+    fn resolve(&self, tile: &mut BuildingsTile, chain_factions: &[usize], filter: &BuildingsRegionQuery) -> LandmarkLevel {
+        struct Group<'v> {
+            variant: &'v BuildingVariantRow,
+            members: HashSet<usize>,
+            /// How many of the members the filter allows.
+            wanted: usize,
+        }
+        let allows = |wanted: Option<&str>, value: &str| wanted.is_none_or(|w| w == value);
+        let same = |a: &BuildingVariantRow, b: &BuildingVariantRow| a.culture == b.culture && a.subculture == b.subculture && a.faction == b.faction;
+        let mut groups: Vec<Group<'a>> = Vec::new();
+        for &at in chain_factions {
+            let (faction, query) = &self.factions[at];
+            let Some(variant) = pick_culture_variant(self.data, &tile.level_key, query, self.lookups).variant else { continue };
+            let group = match groups.iter().position(|g| same(g.variant, variant)) {
+                Some(found) => &mut groups[found],
+                None => {
+                    groups.push(Group { variant, members: HashSet::new(), wanted: 0 });
+                    groups.last_mut().expect("just pushed")
+                }
+            };
+            group.members.insert(at);
+            if allows(filter.culture(), &faction.culture) && allows(filter.subculture(), &faction.subculture) && allows(filter.faction(), &faction.key) {
+                group.wanted += 1;
+            }
+        }
+        groups.sort_by_key(|g| std::cmp::Reverse(g.wanted));
+        let has_other_versions = groups.iter().any(|g| g.wanted == 0);
+        let mut versions: Vec<LandmarkVersion> = groups
+            .iter()
+            .filter(|g| g.wanted > 0)
+            .map(|g| {
+                show_variant(self.data, tile, g.variant);
+                version_of(tile, self.audience(&g.members))
+            })
+            .collect();
+        match versions.first().and_then(|v| v.variant.clone()) {
+            Some(first) => show_variant(self.data, tile, &first),
+            None => {
+                // No ordinary faction of the filter gets the level: the tile stays as the panel's rules made it. A quest or
+                // rebel faction picked by name gets just that.
+                let picked = filter.faction().and_then(|key| self.data.factions.iter().find(|f| f.key == key));
+                let entries = picked.map(|f| LandmarkAudienceEntry {
+                    kind: LandmarkAudienceKind::Faction,
+                    key: f.key.clone(),
+                    localized_name: f.localized_name.clone(),
+                });
+                versions.push(version_of(tile, LandmarkAudience { is_everyone: false, entries: entries.into_iter().collect() }));
+            }
+        }
+        LandmarkLevel { versions, has_other_versions }
+    }
+
+    fn audience(&self, members: &HashSet<usize>) -> LandmarkAudience {
+        if members.len() == self.factions.len() {
+            return LandmarkAudience { is_everyone: true, entries: Vec::new() };
+        }
+
+        // A culture or subculture is named once, and only when none of its factions is left out.
+        let mut partial_cultures: HashSet<&str> = HashSet::new();
+        let mut partial_subcultures: HashSet<&str> = HashSet::new();
+        for (at, (faction, _)) in self.factions.iter().enumerate() {
+            if !members.contains(&at) {
+                partial_cultures.insert(&faction.culture);
+                partial_subcultures.insert(&faction.subculture);
+            }
+        }
+        let mut entries: Vec<LandmarkAudienceEntry> = Vec::new();
+        for (at, (faction, _)) in self.factions.iter().enumerate() {
+            if !members.contains(&at) {
+                continue;
+            }
+            let (kind, key, localized_name) = if !partial_cultures.contains(faction.culture.as_str()) {
+                let option = self.data.cultures.iter().find(|o| o.key == faction.culture);
+                (LandmarkAudienceKind::Culture, &faction.culture, option.map_or(&faction.culture, |o| &o.localized_name))
+            } else if !partial_subcultures.contains(faction.subculture.as_str()) {
+                let option = self.data.subcultures.iter().find(|o| o.key == faction.subculture);
+                (LandmarkAudienceKind::Subculture, &faction.subculture, option.map_or(&faction.subculture, |o| &o.localized_name))
+            } else {
+                (LandmarkAudienceKind::Faction, &faction.key, &faction.localized_name)
+            };
+            if !entries.iter().any(|e| e.kind == kind && e.key == *key) {
+                entries.push(LandmarkAudienceEntry { kind, key: key.clone(), localized_name: localized_name.clone() });
+            }
+        }
+        entries.sort_by(|a, b| {
+            (a.kind as u8).cmp(&(b.kind as u8)).then_with(|| collation::compare(&a.localized_name, &b.localized_name)).then_with(|| cmp_utf16(&a.key, &b.key))
+        });
+        LandmarkAudience { is_everyone: false, entries }
     }
 }
 
@@ -1357,6 +1544,28 @@ impl LandmarkIndex {
     }
 }
 
+fn version_of(tile: &BuildingsTile, audience: LandmarkAudience) -> LandmarkVersion {
+    LandmarkVersion {
+        title: tile.title.clone(),
+        short_description: tile.short_description.clone(),
+        long_description: tile.long_description.clone(),
+        icon_path: tile.icon_path.clone(),
+        icon_url: None,
+        variant: tile.variant.clone(),
+        audience,
+    }
+}
+
+/// Swaps the variant a tile shows, with the texts and icon it gives.
+fn show_variant(data: &BuiltBuildingsData, tile: &mut BuildingsTile, variant: &BuildingVariantRow) {
+    let loc = data.variant_loc.get(&variant_loc_key(&tile.level_key, &variant.culture, &variant.subculture, &variant.faction));
+    tile.title = loc.and_then(|l| l.name.clone()).filter(|n| !n.is_empty()).unwrap_or_else(|| tile.level_key.clone());
+    tile.short_description = loc.and_then(|l| l.short.clone());
+    tile.long_description = loc.and_then(|l| l.long.clone());
+    tile.icon_path = variant.icon.clone();
+    tile.variant = Some(variant.clone());
+}
+
 /// The landmark levels of every region of the campaign that the filters leave anything in, by the rules of the Buildings
 /// panel with every `include*` option off.
 pub fn resolve_landmarks(data: &BuiltBuildingsData, index: &LandmarkIndex, query: &BuildingsLandmarksQuery) -> Vec<BuildingsLandmarkRegion> {
@@ -1379,6 +1588,7 @@ pub fn resolve_landmarks(data: &BuiltBuildingsData, index: &LandmarkIndex, query
         ..Default::default()
     };
 
+    let audience_resolver = AudienceResolver::new(data, &lookups, &query.campaign);
     let mut out = Vec::new();
     for (region, chains) in index.campaigns.get(&query.campaign).map_or(&[][..], Vec::as_slice) {
         region_query.region.clone_from(region);
@@ -1399,15 +1609,19 @@ pub fn resolve_landmarks(data: &BuiltBuildingsData, index: &LandmarkIndex, query
                 None => by_chain.push((tile.chain_key.clone(), vec![tile])),
             }
         }
-        let tiles: Vec<BuildingsTile> = by_chain
-            .into_iter()
-            .flat_map(|(_, mut tiles)| {
-                tiles.sort_by(|a, b| by_difference(a.level.0, b.level.0));
-                tiles
-            })
-            .collect();
+        let mut levels: JsRecord<LandmarkLevel> = JsRecord::new();
+        let mut tiles: Vec<BuildingsTile> = Vec::new();
+        for (chain, mut chain_tiles) in by_chain {
+            chain_tiles.sort_by(|a, b| by_difference(a.level.0, b.level.0));
+            let chain_factions = audience_resolver.factions_of_chain(&chain);
+            for tile in &mut chain_tiles {
+                let level = audience_resolver.resolve(tile, &chain_factions, &region_query);
+                levels.insert(&tile.level_key, level);
+            }
+            tiles.append(&mut chain_tiles);
+        }
         if !tiles.is_empty() {
-            out.push(BuildingsLandmarkRegion { region: region.clone(), tiles });
+            out.push(BuildingsLandmarkRegion { region: region.clone(), tiles, levels });
         }
     }
     out

@@ -867,3 +867,58 @@ fn landmarks_can_leave_out_settlement_and_port_chains() {
     let query = BuildingsLandmarksQuery { include_settlements_and_ports: false, ..landmarks_query("main") };
     assert_eq!(landmarks(query), expected(&[("r1", &["own1", "own2"]), ("r2", &["b1"])]));
 }
+
+#[test]
+fn landmark_versions_name_who_gets_them() {
+    let mut tables = landmark_world();
+    let extra = world(&[
+        (
+            "factions_tables",
+            &[
+                &[("key", "f_emp"), ("subculture", "sub_emp")],
+                &[("key", "f_emp2"), ("subculture", "sub_emp")],
+                &[("key", "f_emp3"), ("subculture", "sub_emp")],
+                &[("key", "f_chs"), ("subculture", "sub_chs")],
+            ],
+        ),
+        (
+            "building_culture_variants_tables",
+            &[
+                &[("building", "own1"), ("culture", "emp")],
+                &[("building", "own2"), ("culture", "emp")],
+                &[("building", "own2"), ("culture", ""), ("faction", "f_emp2")],
+                &[("building", "port1"), ("culture", "")],
+                &[("building", "port1"), ("culture", ""), ("subculture", "sub_without_factions")],
+                &[("building", "b1"), ("culture", ""), ("subculture", "sub_without_factions")],
+            ],
+        ),
+    ]);
+    for table in ["factions_tables", "building_culture_variants_tables"] {
+        let at = table_index(table).unwrap();
+        tables[at] = extra[at].clone();
+    }
+    let data = build(&tables, &HashMap::new());
+    let regions = resolve_landmarks(&data, &LandmarkIndex::build(&data), &landmarks_query("main"));
+    let versions = |regions: &[BuildingsLandmarkRegion], level: &str| {
+        let level = regions.iter().find_map(|r| r.levels.get(level)).unwrap().clone();
+        let who = |a: &LandmarkAudience| if a.is_everyone { "everyone".to_string() } else { a.entries.iter().map(|e| format!("{:?} {}", e.kind, e.key)).collect::<Vec<_>>().join(", ") };
+        (level.versions.iter().map(|v| who(&v.audience)).collect::<Vec<_>>(), level.has_other_versions)
+    };
+    let want = |names: &[&str], others: bool| (names.iter().map(|n| n.to_string()).collect::<Vec<_>>(), others);
+    // the open filter picks the variant of the subculture without factions, so the one everybody gets is shown
+    assert_eq!(versions(&regions, "port1"), want(&["everyone"], false));
+    let port = regions[0].tiles.iter().find(|t| t.level_key == "port1").unwrap();
+    assert_eq!(port.variant.as_ref().unwrap().subculture, "");
+    assert_eq!(versions(&regions, "own1"), want(&["Culture emp"], false));
+    // the version most factions get comes first, and is the tile's
+    assert_eq!(versions(&regions, "own2"), want(&["Faction f_emp, Faction f_emp3", "Faction f_emp2"], false));
+    let own = regions[0].tiles.iter().find(|t| t.level_key == "own2").unwrap();
+    assert_eq!(own.variant.as_ref().unwrap().culture, "emp");
+    // nobody can build it
+    assert_eq!(versions(&regions, "b1"), want(&[""], false));
+
+    // only versions the filter's factions get, and whether there are others
+    let query = BuildingsLandmarksQuery { faction: Some("f_emp2".into()), ..landmarks_query("main") };
+    let regions = resolve_landmarks(&data, &LandmarkIndex::build(&data), &query);
+    assert_eq!(versions(&regions, "own2"), want(&["Faction f_emp2"], true));
+}

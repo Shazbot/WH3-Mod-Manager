@@ -683,8 +683,10 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
     mapView === "terrain" || mapView === "landmarks" ? "regions" : mapView;
   const isLandmarksOpen = isActive && mapView === "landmarks";
   const landmarks = useLandmarks(isLandmarksOpen, signatureToRequest, enabledModsRef, map?.campaignKey);
-  const landmarkTilesByRegion = useMemo(
-    () => new Map((landmarks.response?.regions ?? []).map((entry) => [entry.region.toLowerCase(), entry.tiles])),
+  /** The region whose landmark card stays open: the last one clicked in the landmarks view. */
+  const [pinnedLandmark, setPinnedLandmark] = useState<string>();
+  const landmarksByRegion = useMemo(
+    () => new Map((landmarks.response?.regions ?? []).map((entry) => [entry.region.toLowerCase(), entry])),
     [landmarks.response],
   );
   const mapDisplayWidthPx = map ? mapDisplaySize(map.width, map.height, zoom).width : 0;
@@ -750,14 +752,22 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
   const landmarkMarkers =
     isLandmarksOpen && map
       ? map.markers.flatMap((marker) => {
-          const tiles = landmarkTilesByRegion.get(marker.key.toLowerCase());
-          if (!tiles) return [];
+          const landmark = landmarksByRegion.get(marker.key.toLowerCase());
+          if (!landmark) return [];
           const center = regionGeometricCenters.get(marker.key.trim().toLowerCase());
           const x = center?.x ?? marker.gx;
           const y = center
             ? displayYFromVertex(map.height, center.y, map.displayFlipY)
             : displayYFromCell(map.height, marker.gy, map.displayFlipY);
-          return [{ region: marker.key, x: x * mapScaleX, y: y * mapScaleY, tiles }];
+          return [
+            {
+              region: marker.key,
+              x: x * mapScaleX,
+              y: y * mapScaleY,
+              tiles: landmark.tiles,
+              levels: landmark.levels,
+            },
+          ];
         })
       : [];
   // Each character gets its card candidates in preference order. A unit's card path is derived from
@@ -875,7 +885,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
     if (!map) return [];
     const listed =
       mapView === "landmarks"
-        ? map.markers.filter((marker) => landmarkTilesByRegion.has(marker.key.toLowerCase()))
+        ? map.markers.filter((marker) => landmarksByRegion.has(marker.key.toLowerCase()))
         : map.markers;
     const query = filter.trim().toLowerCase();
     if (!query) return listed;
@@ -884,7 +894,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
         .filter((value): value is string => !!value)
         .some((value) => value.toLowerCase().includes(query)),
     );
-  }, [filter, landmarkTilesByRegion, map, mapView]);
+  }, [filter, landmarksByRegion, map, mapView]);
 
   const selectedMarker = useMemo(
     () => (selectedCharacterKey ? undefined : map?.markers.find((marker) => marker.id === selectedMarkerId)),
@@ -2220,6 +2230,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
     setSelectedCharacterKey(undefined);
     setCharacterDragPreview(undefined);
     setSelectedMarkerId(marker?.id);
+    setPinnedLandmark(mapView === "landmarks" ? marker?.key : undefined);
     if (marker?.ownerFaction) setSelectedFactionKey(factionKey(marker.ownerFaction));
     if (marker && map) {
       dispatch(selectMapRegion({ campaign: map.campaignKey, region: marker.key }));
@@ -2233,6 +2244,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
     // Character and region selection are mutually exclusive. Clearing both the local marker and
     // the app-level handoff is important: the latter is what drives the Buildings tab.
     setSelectedMarkerId(undefined);
+    setPinnedLandmark(undefined);
     setSelectedFactionKey(faction.toLowerCase());
     setClimateSelectionKey(undefined);
     setSelectedCharacterKey({ faction, id: character.id });
@@ -3173,6 +3185,8 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
                       width={mapDisplayWidthPx}
                       height={mapDisplayHeightPx}
                       scrollerRef={canvasWrapRef}
+                      pinnedRegion={pinnedLandmark}
+                      onUnpin={() => setPinnedLandmark(undefined)}
                       onSelect={(region) => selectMapMarker(markersByRegion.get(region))}
                     />
                   )}

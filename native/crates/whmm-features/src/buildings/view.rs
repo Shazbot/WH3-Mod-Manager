@@ -114,6 +114,12 @@ pub struct DecorateCtx<'a> {
 
 const EFFECT_ICON_PREFIX: &str = "ui\\campaign ui\\effect_bundles\\";
 
+/// The URL of the icon a culture variant names.
+pub fn building_icon_url(icon_path: Option<&str>, ctx: &DecorateCtx<'_>) -> Option<String> {
+    let path = icon_path.filter(|p| !p.is_empty())?;
+    ctx.icons.url(ctx.icon_path_by_base_name.get(&icon_base_name(path)).map(String::as_str))
+}
+
 /// The icon and unit card URLs and the clone source pack path of one tile.
 pub fn decorate_tile(tile: &mut BuildingsTile, ctx: &DecorateCtx<'_>) {
     let variant_source = tile.variant.as_ref().and_then(|v| {
@@ -124,12 +130,7 @@ pub fn decorate_tile(tile: &mut BuildingsTile, ctx: &DecorateCtx<'_>) {
             .or_else(|| ctx.clone_paths.and_then(|c| c.levels.get(&tile.level_key).cloned()))
             .unwrap_or_else(|| ctx.db_pack_path.to_string()),
     );
-    tile.icon_url = tile
-        .icon_path
-        .as_deref()
-        .filter(|p| !p.is_empty())
-        .and_then(|p| ctx.icon_path_by_base_name.get(&icon_base_name(p)))
-        .and_then(|packed| ctx.icons.url(Some(packed)));
+    tile.icon_url = building_icon_url(tile.icon_path.as_deref(), ctx);
     for effect in &mut tile.effects {
         effect.icon_url = effect
             .icon

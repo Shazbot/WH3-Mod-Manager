@@ -23,7 +23,7 @@ use whmm_features::buildings::icons::{
 use whmm_features::buildings::model_cache::{self, IconBytes, PackedBlob, Sources};
 use whmm_features::buildings::pending::{apply_pending, validate_rows, BuildingsPendingRows, BuildingsRowIssue};
 use whmm_features::buildings::types::BuiltBuildingsData;
-use whmm_features::buildings::view::{build_catalog, cai_rows, decorate_tile, decorate_view, BuildingsCaiRows, BuildingsCatalog, DecorateCtx, IconUrls};
+use whmm_features::buildings::view::{build_catalog, building_icon_url, cai_rows, decorate_tile, decorate_view, BuildingsCaiRows, BuildingsCatalog, DecorateCtx, IconUrls};
 use whmm_features::buildings::JsRecord;
 use whmm_features::cache::{schema_hash, PackIdentity};
 use whmm_features::esf_map::loader::{load_startpos_region_slot_templates, SlotArgs};
@@ -988,8 +988,13 @@ pub async fn buildings_landmarks(ctx: CommandContext, args: BuildingsLandmarksAr
                 clone_paths: data.clone_source_pack_paths.as_ref(),
                 db_pack_path: &model.db_pack_path,
             };
-            for tile in regions.iter_mut().flat_map(|region| region.tiles.iter_mut()) {
-                decorate_tile(tile, &decorate);
+            for region in &mut regions {
+                for tile in &mut region.tiles {
+                    decorate_tile(tile, &decorate);
+                }
+                for version in region.levels.values_mut().flat_map(|level| level.versions.iter_mut()) {
+                    version.icon_url = building_icon_url(version.icon_path.as_deref(), &decorate);
+                }
             }
             Ok(BuildingsLandmarksResult { icon_url: decorate.icons.url(Some(STRATEGIC_ICON_PATH)), regions })
         })
@@ -1528,6 +1533,7 @@ mod tests {
         assert_eq!(tile["levelKey"], "lvl_1");
         assert_eq!(tile["iconUrl"], "whmm://icon/3/ui%5Cbuildings%5Cicons%5Cic.png");
         assert_eq!(tile["effects"][0]["iconUrl"], "whmm://icon/3/ui%5Ccampaign%20ui%5Ceffect_bundles%5Ce.png");
+        assert_eq!(answer["regions"][0]["levels"]["lvl_1"]["versions"][0]["iconUrl"], tile["iconUrl"]);
         assert!(tile.get("levelRowValues").is_none() && tile.get("recruitableRows").is_none());
 
         // the only slot is not a secondary one, so its chain is a settlement's or a port's

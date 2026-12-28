@@ -359,10 +359,32 @@ export interface BuildingsLandmarksQuery {
   includeSettlementsAndPorts: boolean;
 }
 
+/** Who gets a version of a landmark level, whatever the filters. */
+export interface LandmarkAudience {
+  isEveryone: boolean;
+  /** Whole cultures and subcultures where all their factions get it, else factions. Empty when nobody does. */
+  entries: Array<BuildingsOption & { kind: "culture" | "subculture" | "faction" }>;
+}
+
+/** What one culture variant makes of a landmark level. */
+export type LandmarkVersion = Pick<
+  BuildingsTile,
+  "title" | "shortDescription" | "longDescription" | "iconPath" | "iconUrl" | "variant"
+> & { audience: LandmarkAudience };
+
+export interface LandmarkLevel {
+  /** The versions the filter's factions get, the one most of them get first. Never empty. */
+  versions: LandmarkVersion[];
+  /** Whether factions outside the filter get yet another version. */
+  hasOtherVersions: boolean;
+}
+
 /** A region with the levels of the buildings only it offers: chains in board order, each chain's levels ascending. */
 export interface BuildingsLandmarkRegion {
   region: string;
   tiles: BuildingsTile[];
+  /** By level key. */
+  levels: Record<string, LandmarkLevel>;
 }
 
 export interface BuildingsLandmarksResponse {

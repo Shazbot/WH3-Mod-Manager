@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { FaMapMarkerAlt } from "react-icons/fa";
-import type { BuildingsTile } from "../../buildingsData/types";
+import type { BuildingsTile, LandmarkLevel } from "../../buildingsData/types";
 import {
   tooltipAppearDelayMs,
   tooltipHideDelayMs,
   tooltipLockedHideDelayMs,
   tooltipStickDelayMs,
 } from "../TooltipLockBar";
-import LandmarkCard from "./LandmarkCard";
+import LandmarkCard, { type LandmarkSelection } from "./LandmarkCard";
 
 /** A landmark's icon size on screen, whatever the zoom. */
 const ICON_SIZE = 28;
@@ -24,6 +24,7 @@ export type LandmarkMarker = {
   x: number;
   y: number;
   tiles: BuildingsTile[];
+  levels: Record<string, LandmarkLevel>;
 };
 
 type OpenCard = { region: string; anchor: HTMLElement };
@@ -36,14 +37,30 @@ export type LandmarksLayerProps = {
   /** The scrolling box around the map. */
   scrollerRef: React.RefObject<HTMLDivElement | null>;
   onSelect: (region: string) => void;
+  /** The region whose card stays open, until it is closed or another region is chosen. */
+  pinnedRegion: string | undefined;
+  onUnpin: () => void;
 };
 
 /**
  * The landmark icons over the map and the card of the one the mouse rests on: it opens after the appear delay, sticks
  * after the stick delay so the mouse can move into it, and hides after a delay once the mouse leaves. Scrolling, zooming
- * and dragging the map close it. Remount (by `key`) to close it when what is marked changes.
+ * and dragging the map close it. Remount (by `key`) to close it when what is marked changes. The pinned region's card
+ * has none of these timers, follows its icon as the map moves, and gives way to a hovered one while that is up.
  */
-const LandmarksLayer = ({ markers, iconUrl, width, height, scrollerRef, onSelect }: LandmarksLayerProps) => {
+const LandmarksLayer = ({
+  markers,
+  iconUrl,
+  width,
+  height,
+  scrollerRef,
+  onSelect,
+  pinnedRegion,
+  onUnpin,
+}: LandmarksLayerProps) => {
+  const [pinnedAnchor, setPinnedAnchor] = useState<HTMLElement | null>(null);
+  /** What was chosen in each region's card, kept while another card is up. */
+  const [selectionByRegion, setSelectionByRegion] = useState<Record<string, LandmarkSelection>>({});
   const [card, setCard] = useState<OpenCard>();
   const [isLocked, setIsLocked] = useState(false);
   const [lockRun, setLockRun] = useState(0);
@@ -79,6 +96,7 @@ const LandmarksLayer = ({ markers, iconUrl, width, height, scrollerRef, onSelect
   };
   const enterIcon = (region: string, anchor: HTMLElement) => {
     clearTimeout(openTimer.current);
+    if (region === pinnedRegion) return;
     if (card?.region === region) {
       clearTimeout(hideTimer.current);
       if (!isLocked) startStickDelay();
@@ -116,7 +134,9 @@ const LandmarksLayer = ({ markers, iconUrl, width, height, scrollerRef, onSelect
       if (!(event.target as Element).closest("[data-landmark-icon]")) close();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+      if (event.key !== "Escape") return;
+      close();
+      onUnpin();
     };
     scroller.addEventListener("wheel", close, { passive: true });
     scroller.addEventListener("scroll", close, { passive: true });
@@ -128,7 +148,7 @@ const LandmarksLayer = ({ markers, iconUrl, width, height, scrollerRef, onSelect
       scroller.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [close, scrollerRef]);
+  }, [close, onUnpin, scrollerRef]);
   // The zoom buttons move the icons without a wheel or scroll event.
   useEffect(() => close, [close, height, width]);
 
@@ -165,13 +185,17 @@ const LandmarksLayer = ({ markers, iconUrl, width, height, scrollerRef, onSelect
     dragRef.current = undefined;
   };
 
-  const openTiles = card && markers.find((marker) => marker.region === card.region)?.tiles;
+  const shown: OpenCard | undefined =
+    card ?? (pinnedRegion && pinnedAnchor ? { region: pinnedRegion, anchor: pinnedAnchor } : undefined);
+  const shownMarker = shown && markers.find((marker) => marker.region === shown.region);
+  const isPinned = !card;
 
   return (
     <div className="pointer-events-none absolute left-0 top-0 z-20" style={{ width, height }}>
       {markers.map((marker) => (
         <button
           key={marker.region}
+          ref={marker.region === pinnedRegion ? setPinnedAnchor : undefined}
           type="button"
           data-landmark-icon=""
           aria-label={marker.region}
@@ -184,7 +208,11 @@ const LandmarksLayer = ({ markers, iconUrl, width, height, scrollerRef, onSelect
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
           onClick={() => {
-            if (!suppressClickRef.current) onSelect(marker.region);
+            if (!suppressClickRef.current) {
+              // The pinned card takes over from the hovered one.
+              close();
+              onSelect(marker.region);
+            }
             suppressClickRef.current = false;
           }}
           className="pointer-events-auto absolute flex touch-none select-none items-center justify-center"
@@ -204,12 +232,22 @@ const LandmarksLayer = ({ markers, iconUrl, width, height, scrollerRef, onSelect
           )}
         </button>
       ))}
-      {card && openTiles && (
+      {shown && shownMarker && (
         <LandmarkCard
-          key={card.region}
-          anchor={card.anchor}
-          tiles={openTiles}
-          isLocked={isLocked}
+          key={shown.region}
+          anchor={shown.anchor}
+          tiles={shownMarker.tiles}
+          levels={shownMarker.levels}
+          selection={selectionByRegion[shown.region] ?? {}}
+          onSelect={(patch) =>
+            setSelectionByRegion((previous) => ({
+              ...previous,
+              [shown.region]: { ...previous[shown.region], ...patch },
+            }))
+          }
+          isPinned={isPinned}
+          onClose={onUnpin}
+          isLocked={isLocked || isPinned}
           lockRun={lockRun}
           onPointerEnter={enterCard}
           onPointerLeave={leaveCard}

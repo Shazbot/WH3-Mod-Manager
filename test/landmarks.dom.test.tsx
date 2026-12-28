@@ -1,4 +1,4 @@
-import React, { createRef } from "react";
+import React, { createRef, useState } from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -6,7 +6,13 @@ import LandmarksFilters from "../src/components/esfMap/LandmarksFilters";
 import LandmarksLayer from "../src/components/esfMap/LandmarksLayer";
 import localizationContext from "../src/localizationContext";
 import enTranslation from "../locales/en/translation.json";
-import type { BuildingsCatalog, BuildingsTile } from "../src/buildingsData/types";
+import type {
+  BuildingsCatalog,
+  BuildingsTile,
+  LandmarkAudience,
+  LandmarkLevel,
+  LandmarkVersion,
+} from "../src/buildingsData/types";
 
 const tile = (chainKey: string, level: number): BuildingsTile =>
   ({
@@ -26,31 +32,81 @@ const tile = (chainKey: string, level: number): BuildingsTile =>
     variantCount: 1,
   }) as unknown as BuildingsTile;
 
+const version = (title: string, culture: string, entries: LandmarkAudience["entries"], isEveryone = false) =>
+  ({ title, variant: { culture, subculture: "", faction: "" }, audience: { isEveryone, entries } }) as LandmarkVersion;
+const faction = (name: string) => ({ kind: "faction" as const, key: name, localizedName: `Faction ${name}` });
+const levels: Record<string, LandmarkLevel> = {
+  port_1: { versions: [version("port level 1", "emp", [])], hasOtherVersions: false },
+  port_2: { versions: [version("port level 2", "emp", [], true)], hasOtherVersions: false },
+  tower_3: {
+    versions: [
+      version("tower level 3", "emp", [
+        { kind: "culture", key: "emp", localizedName: "Empire" },
+        ...["A", "B", "C", "D"].map(faction),
+      ]),
+      version("araby tower level 3", "arb", [faction("Araby")]),
+    ],
+    hasOtherVersions: true,
+  },
+  gate_1: {
+    versions: [version("gate", "emp", [faction("A")]), version("araby gate", "arb", [faction("Araby")])],
+    hasOtherVersions: false,
+  },
+};
 const markers = [
-  { region: "region_a", x: 10, y: 10, tiles: [tile("port", 1), tile("port", 2), tile("tower", 3)] },
-  { region: "region_b", x: 50, y: 50, tiles: [tile("mine", 1)] },
+  {
+    region: "region_a",
+    x: 10,
+    y: 10,
+    tiles: [tile("port", 1), tile("port", 2), tile("tower", 3), tile("gate", 1)],
+    levels,
+  },
+  { region: "region_b", x: 50, y: 50, tiles: [tile("mine", 1)], levels: {} },
 ];
+
+/** The layer with the map's part of pinning: a selected region is pinned until it is closed. */
+const Harness = ({
+  scrollerRef,
+  onSelect,
+}: {
+  scrollerRef: React.RefObject<HTMLDivElement | null>;
+  onSelect: (region: string) => void;
+}) => {
+  const [pinnedRegion, setPinnedRegion] = useState<string>();
+  return (
+    <LandmarksLayer
+      markers={markers}
+      iconUrl="icon.png"
+      width={100}
+      height={100}
+      scrollerRef={scrollerRef}
+      onSelect={(region) => {
+        onSelect(region);
+        setPinnedRegion(region);
+      }}
+      pinnedRegion={pinnedRegion}
+      onUnpin={() => setPinnedRegion(undefined)}
+    />
+  );
+};
 
 const renderLayer = () => {
   const onSelect = vi.fn();
   const scrollerRef = createRef<HTMLDivElement>();
   const rendered = render(
     <div ref={scrollerRef}>
-      <LandmarksLayer
-        markers={markers}
-        iconUrl="icon.png"
-        width={100}
-        height={100}
-        scrollerRef={scrollerRef}
-        onSelect={onSelect}
-      />
+      <Harness scrollerRef={scrollerRef} onSelect={onSelect} />
     </div>,
   );
   return { ...rendered, onSelect, scroller: scrollerRef.current! };
 };
 
 const icon = (region: string) => screen.getByRole("button", { name: region });
-const card = () => screen.queryByRole("tooltip");
+// Without layout every icon counts as scrolled away, which hides a pinned card.
+const card = () => screen.queryByRole("tooltip", { hidden: true });
+/** The levels of the open card that are not hidden behind the shown one. */
+const shownLevels = () =>
+  [...card()!.querySelectorAll('[aria-hidden="false"]')].map((cell) => cell.querySelector(".text-base")?.textContent);
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 /** Hovers region_a's icon until its card is up and stuck. */
 const openLockedCard = () => {
@@ -120,10 +176,82 @@ describe("LandmarksLayer", () => {
   it("starts on the highest level of the first chain and switches with the building row", () => {
     renderLayer();
     openLockedCard();
-    expect(card()).toHaveTextContent("port level 2");
-    fireEvent.mouseEnter(screen.getByRole("button", { name: "tower level 3" }));
-    expect(card()).toHaveTextContent("tower_3");
-    expect(card()).not.toHaveTextContent("port_2");
+    expect(shownLevels()).toEqual(["port level 2"]);
+    fireEvent.click(screen.getByRole("button", { name: "tower level 3" }));
+    expect(shownLevels()).toEqual(["tower level 3"]);
+    fireEvent.click(screen.getByRole("button", { name: "port level 1 I" }));
+    expect(shownLevels()).toEqual(["port level 1"]);
+  });
+
+  it("switches for a mouse that rests on a building, not for one passing over", () => {
+    renderLayer();
+    openLockedCard();
+    const tower = screen.getByRole("button", { name: "tower level 3" });
+    fireEvent.mouseEnter(tower);
+    wait(249);
+    fireEvent.mouseLeave(tower, { relatedTarget: card() });
+    wait(500);
+    expect(shownLevels()).toEqual(["port level 2"]);
+    fireEvent.mouseEnter(tower);
+    wait(250);
+    expect(shownLevels()).toEqual(["tower level 3"]);
+  });
+
+  it("says who gets the shown building", () => {
+    renderLayer();
+    openLockedCard();
+    expect(card()).toHaveTextContent("Available to: All factions");
+    fireEvent.click(screen.getByRole("button", { name: "port level 1 I" }));
+    expect(card()!.querySelector('[aria-hidden="false"]')).toHaveTextContent("Available to: No faction");
+    fireEvent.click(screen.getByRole("button", { name: "tower level 3" }));
+    const shown = card()!.querySelector('[aria-hidden="false"]');
+    expect(shown).toHaveTextContent("Available to: Empire (all factions), Faction A, Faction B, Faction C +1 more");
+    expect(shown).toHaveTextContent("Factions outside the filter get a different version.");
+  });
+
+  it("switches between the versions of a building and keeps the choice on another one", () => {
+    renderLayer();
+    openLockedCard();
+    expect(screen.queryByRole("group", { name: "Versions" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "tower level 3" }));
+    expect(screen.getByRole("button", { name: "Empire +4" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Faction Araby" }));
+    expect(shownLevels()).toEqual(["araby tower level 3"]);
+    expect(card()!.querySelector('[aria-hidden="false"]')).toHaveTextContent("Available to: Faction Araby");
+    fireEvent.click(screen.getByRole("button", { name: "araby gate" }));
+    expect(shownLevels()).toEqual(["araby gate"]);
+    // a building without that version shows its own first one
+    fireEvent.click(screen.getByRole("button", { name: "port level 2" }));
+    expect(shownLevels()).toEqual(["port level 2"]);
+  });
+
+  it("keeps a clicked region's card open until it is closed", () => {
+    const { scroller } = renderLayer();
+    fireEvent.click(icon("region_a"));
+    fireEvent.mouseLeave(icon("region_a"));
+    fireEvent.wheel(scroller);
+    fireEvent.scroll(scroller);
+    fireEvent.pointerDown(scroller);
+    wait(5000);
+    expect(shownLevels()).toEqual(["port level 2"]);
+    fireEvent.click(screen.getByRole("button", { name: "Close", hidden: true }));
+    expect(card()).toBeNull();
+    fireEvent.click(icon("region_a"));
+    expect(card()).not.toBeNull();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(card()).toBeNull();
+  });
+
+  it("shows a hovered card over the pinned one and then goes back to it", () => {
+    renderLayer();
+    fireEvent.click(icon("region_a"));
+    fireEvent.click(screen.getByRole("button", { name: "tower level 3", hidden: true }));
+    fireEvent.mouseEnter(icon("region_b"));
+    wait(250);
+    expect(shownLevels()).toEqual(["mine level 1"]);
+    fireEvent.mouseLeave(icon("region_b"));
+    wait(150);
+    expect(shownLevels()).toEqual(["tower level 3"]);
   });
 
   it("keeps one card open and has no building row for a single level", () => {
@@ -131,7 +259,7 @@ describe("LandmarksLayer", () => {
     openLockedCard();
     fireEvent.mouseEnter(icon("region_b"));
     wait(250);
-    expect(screen.getAllByRole("tooltip")).toHaveLength(1);
+    expect(screen.getAllByRole("tooltip", { hidden: true })).toHaveLength(1);
     expect(card()).toHaveTextContent("mine level 1");
     expect(screen.queryByRole("button", { name: "mine level 1" })).toBeNull();
   });
