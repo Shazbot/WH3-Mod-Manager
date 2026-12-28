@@ -1,6 +1,6 @@
 import React from "react";
 import { configureStore } from "@reduxjs/toolkit";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { describe, expect, it, vi } from "vitest";
 
@@ -16,6 +16,10 @@ vi.mock("../src/components/RenameModal", () => ({
 
 vi.mock("flowbite-react", () => ({
   Tooltip: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+vi.mock("../src/components/SidebarTooltip", () => ({
+  default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
 const createMod = (overrides: Partial<Mod>): Mod => ({
@@ -39,6 +43,28 @@ const createMod = (overrides: Partial<Mod>): Mod => ({
 });
 
 describe("ModDropdownOptions", () => {
+  it("removes the closed action list without unmounting its confirmation dialog", () => {
+    const dataMod = createMod({ isInData: true, sourceKind: "data" });
+    const store = configureStore({ reducer: { app: appReducer } });
+    const content = (isOpen: boolean) => (
+      <Provider store={store}>
+        <localizationContext.Provider value={enTranslation}>
+          <ModDropdownOptions mod={dataMod} mods={[dataMod]} isMenuOpen={isOpen} />
+        </localizationContext.Provider>
+      </Provider>
+    );
+    const view = render(content(true));
+    fireEvent.click(screen.getByText(enTranslation.deleteMod));
+    expect(screen.getByRole("dialog")).toBeVisible();
+
+    view.rerender(content(false));
+    expect(screen.queryByText(enTranslation.showInExplorer)).not.toBeInTheDocument();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toBeVisible();
+    fireEvent.click(within(dialog).getByRole("button", { name: enTranslation.cancel }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
   it("resubscribes the matching Workshop mod when opened for a data copy", () => {
     const workshopMod = createMod({});
     const dataMod = createMod({
