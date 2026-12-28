@@ -14,12 +14,6 @@ import { ModalHeader } from "./ModalHeader";
 /** Every modal that is showing, oldest first, so Escape only ever reaches the one on top. */
 const openModalStack: symbol[] = [];
 
-/**
- * Whether any modal is showing.
- * @returns True while at least one modal is open.
- */
-export const isAnyModalOpen = () => openModalStack.length > 0;
-
 export interface ModalPositions extends FlowbitePositions {
   [key: string]: string;
 }

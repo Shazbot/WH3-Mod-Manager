@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import appReducer, { setFromConfig } from "../src/appSlice";
 import { startGameOptions } from "../src/appControl/modSelection";
-import OptionsDrawer from "../src/components/OptionsDrawer";
+import OptionsMenu from "../src/components/OptionsMenu";
 import Sidebar from "../src/components/Sidebar";
 import { selectConfigSavePayload } from "../src/config/configSavePayload";
 import initialState from "../src/initialAppState";
@@ -31,7 +31,15 @@ beforeEach(() => {
 });
 
 const mod = (name: string, humanName: string, isEnabled: boolean) =>
-  ({ name, humanName, isEnabled, path: `C:/mods/${name}`, workshopId: name, categories: [], tags: [] }) as unknown as Mod;
+  ({
+    name,
+    humanName,
+    isEnabled,
+    path: `C:/mods/${name}`,
+    workshopId: name,
+    categories: [],
+    tags: [],
+  }) as unknown as Mod;
 
 const mods = [mod("a_off.pack", "Off", false), mod("b_on.pack", "Shiny Units", true)];
 
@@ -85,12 +93,13 @@ describe("low-detail excluded mods", () => {
     expect(startGame.mock.calls[0][2].lowDetailExcludedMods).toEqual(["b_on.pack"]);
   });
 
-  it("are cleared from the Options drawer, which gets the focus back", () => {
-    const store = renderWith(<OptionsDrawer />, {
+  it("are cleared from the Options window, which gets the focus back", () => {
+    const store = renderWith(<OptionsMenu />, {
       isLowDetailAssetsEnabled: true,
       lowDetailExcludedMods: ["b_on.pack"],
     });
     fireEvent.click(screen.getByRole("button", { name: new RegExp(localized.options, "i") }));
+    fireEvent.click(screen.getByRole("tab", { name: localized.optionsCategoryLaunch }));
     const choose = screen.getByRole("button", { name: `${localized.chooseLowDetailExclusions} (1)` });
     fireEvent.click(choose);
     const dialog = within(modal() as HTMLElement);

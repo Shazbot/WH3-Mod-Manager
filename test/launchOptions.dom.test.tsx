@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import appReducer, { setFromConfig } from "../src/appSlice";
 import { startGameOptions } from "../src/appControl/modSelection";
-import OptionsDrawer from "../src/components/OptionsDrawer";
+import OptionsMenu from "../src/components/OptionsMenu";
 import Sidebar from "../src/components/Sidebar";
 import GameLogTab from "../src/components/gameLog/GameLogTab";
 import { selectConfigSavePayload } from "../src/config/configSavePayload";
@@ -86,9 +86,10 @@ describe("game optimization, native logging and low-detail asset options", () =>
     expect(screen.getByRole("menu")).toHaveClass("z-250");
   });
 
-  it("are toggled from the Options drawer, with the tooltip text", () => {
-    const store = renderWith(<OptionsDrawer />);
+  it("are toggled from the Options window, with the tooltip text", () => {
+    const store = renderWith(<OptionsMenu />);
     fireEvent.click(screen.getByRole("button", { name: new RegExp(localized.options, "i") }));
+    fireEvent.click(screen.getByRole("tab", { name: localized.optionsCategoryLaunch }));
 
     for (const [key, label, description] of options) {
       const checkbox = screen.getByRole("checkbox", { name: localized[label] });
@@ -134,9 +135,10 @@ describe("game optimization, native logging and low-detail asset options", () =>
     });
   });
 
-  it("show the low-detail sub-options in the Options drawer", () => {
-    const store = renderWith(<OptionsDrawer />);
+  it("show the low-detail sub-options in the Options window", () => {
+    const store = renderWith(<OptionsMenu />);
     fireEvent.click(screen.getByRole("button", { name: new RegExp(localized.options, "i") }));
+    fireEvent.click(screen.getByRole("tab", { name: localized.optionsCategoryLaunch }));
     const box = (label: string) => screen.getByRole("checkbox", { name: new RegExp(localized[label]) });
 
     for (const label of subLabels) {

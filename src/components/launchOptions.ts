@@ -7,7 +7,7 @@ import {
 } from "../appSlice";
 
 /**
- * The launch options that explain themselves with a tooltip, in the order shown by both the Options drawer and the
+ * The launch options that explain themselves with a tooltip, in the order shown by both the Other Options window and the
  * Play button's menu. The keys under `label` and `description` are localization keys. A sub-option follows its `parent`
  * and is indented one step (`level`) further; it is disabled while the option named by `requires` is off.
  */

@@ -19,7 +19,7 @@ import {
   toggleMakeUnitsGenerals,
 } from "../appSlice";
 import { UpdateNotification } from "./UpdateNotification";
-import OptionsDrawer from "./OptionsDrawer";
+import OptionsMenu from "./OptionsMenu";
 import GameSwitcher from "./GameSwitcher";
 import selectStyle, { wrappedValueSelectStyle } from "../styles/selectStyle";
 import SaveGames from "./SaveGames";
@@ -1380,7 +1380,7 @@ const Sidebar = memo(() => {
         </div>
 
         <div className="mt-6">
-          <OptionsDrawer />
+          <OptionsMenu />
         </div>
         <div className="mt-4">
           <CompatScreen />

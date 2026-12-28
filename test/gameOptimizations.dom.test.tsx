@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import appReducer, { setFromConfig } from "../src/appSlice";
 import { startGameOptions } from "../src/appControl/modSelection";
-import OptionsDrawer from "../src/components/OptionsDrawer";
+import OptionsMenu from "../src/components/OptionsMenu";
 import Sidebar from "../src/components/Sidebar";
 import { selectConfigSavePayload } from "../src/config/configSavePayload";
 import { gameOptimizations } from "../src/gameOptimizations";
@@ -128,9 +128,10 @@ describe("Choose optimizations", () => {
     expect(startGame.mock.calls[0][2].enabledGameOptimizations).toEqual(["mimalloc"]);
   });
 
-  it("opens from the Options drawer, and Escape closes the dialog but not the drawer", () => {
-    renderWith(<OptionsDrawer />, { isGameOptimizationsEnabled: true });
+  it("opens from the Options window, and Escape closes the dialog but not the window", () => {
+    renderWith(<OptionsMenu />, { isGameOptimizationsEnabled: true });
     fireEvent.click(screen.getByRole("button", { name: new RegExp(localized.options, "i") }));
+    fireEvent.click(screen.getByRole("tab", { name: localized.optionsCategoryLaunch }));
     const choose = screen.getByRole("button", { name: localized.chooseGameOptimizations });
     fireEvent.click(choose);
     const dialog = modal() as HTMLElement;

@@ -18,7 +18,7 @@ describe("optimizer localization keys", () => {
     const keys = new Set<string>();
     for (const file of [
       "components/WorkshopGameStartProgress.tsx",
-      "components/OptionsDrawer.tsx",
+      ...fs.readdirSync(path.join(root, "components/options")).map((file) => `components/options/${file}`),
       "components/ModDropdownOptions.tsx",
     ]) {
       for (const match of read(file).matchAll(/localized\.(\w+)/g)) if (isOptimizerKey(match[1])) keys.add(match[1]);

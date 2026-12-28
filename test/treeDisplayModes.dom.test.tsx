@@ -32,9 +32,9 @@ vi.mock("@/components/ui/accordion", () => ({
   AccordionTrigger: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 
-vi.mock("../src/components/OptionsDrawer", () => ({
+vi.mock("../src/components/OptionsMenu", () => ({
   __esModule: true,
-  default: () => <div data-testid="options-drawer" />,
+  default: () => <div data-testid="options-menu" />,
 }));
 
 vi.mock("../src/components/CompatScreen", () => ({
