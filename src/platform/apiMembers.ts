@@ -225,6 +225,7 @@ export const API_MEMBER_KINDS: Record<keyof WhmmApi, ApiMemberKind> = {
   getVisualsUnitParts: "invoke",
   getUnitViewerCatalog: "invoke",
   getUnitViewerDetails: "invoke",
+  getUnitViewerModVariants: "invoke",
   getUnitViewerAnimationBinClips: "invoke",
   getUnitViewerSkeletonAnim: "invoke",
   getUnitViewerVariantMeshCatalog: "invoke",

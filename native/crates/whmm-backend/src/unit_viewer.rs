@@ -7,7 +7,9 @@ use std::sync::{Arc, Mutex};
 
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
+use whmm_core::db::Schema;
 use whmm_core::pack::PackGame;
+use whmm_core::vanilla_db_cache::reader::VanillaDbCache;
 use whmm_core::vanilla_pack_index::{select_packs_holding_files, PackIndexIdentity};
 use whmm_features::cache::{schema_hash, PackIdentity};
 use whmm_features::icons::{icon_asset_url, IconLoad, IconLocator, ModIconFiles};
@@ -23,6 +25,7 @@ use whmm_features::unit_viewer::cache as core_cache;
 use whmm_features::unit_viewer::model_cache::{self, PackedUnits, StatIcon};
 use whmm_features::unit_viewer::extract::{RawUnits, UNIT_VIEWER_TABLES};
 use whmm_features::unit_viewer::parts::{unit_parts, UnitPartsInfo};
+use whmm_features::unit_viewer::variants::{UnitVariants, VariantSource};
 
 use crate::visuals_session::mime_type;
 use crate::backend::CommandContext;
@@ -39,22 +42,52 @@ use crate::vanilla_pack_cache::{degraded_for, degraded_model_hits, resolve_index
 pub const UNIT_VIEWER_MODEL_MISSING: &str = "UNIT_VIEWER_MODEL_MISSING";
 /// The model in memory was built for another signature than the one asked for.
 pub const UNIT_VIEWER_MODEL_STALE: &str = "UNIT_VIEWER_MODEL_STALE";
+/// The per mod tables are not loaded: repeat the call with the build arguments.
+pub const UNIT_VIEWER_VARIANTS_MISSING: &str = "UNIT_VIEWER_VARIANTS_MISSING";
 
-/// What the backend keeps between commands: the latest model only.
+/// What the backend keeps between commands: the latest model, and the tables behind its per mod values.
 #[derive(Default)]
 pub(crate) struct UnitViewerState {
     model: Mutex<Option<Arc<UnitViewerModel>>>,
+    variants: Mutex<VariantSlot>,
+    /// Held while the tables load, so that concurrent calls load them once.
+    variants_loading: tokio::sync::Mutex<()>,
+}
+
+#[derive(Default)]
+struct VariantSlot {
+    /// Moved by every drop: a load that was running then is not kept.
+    generation: u64,
+    /// The model signature it was loaded for, and the source.
+    loaded: Option<(String, Arc<VariantSource>)>,
 }
 
 impl UnitViewerState {
     /// Drops the model (the next build starts empty).
     pub(crate) fn clear(&self) {
         *self.model.lock().expect("model lock") = None;
+        self.drop_variants();
+    }
+
+    pub(crate) fn drop_variants(&self) {
+        let mut slot = self.variants.lock().expect("variants lock");
+        slot.generation += 1;
+        slot.loaded = None;
+    }
+
+    /// Makes `model` the current one; the tables of another signature go, and so does a load still running.
+    fn set_model(&self, model: Arc<UnitViewerModel>) {
+        let kept = self.variants.lock().expect("variants lock").loaded.as_ref().is_some_and(|(s, _)| *s == model.signature);
+        if !kept {
+            self.drop_variants();
+        }
+        *self.model.lock().expect("model lock") = Some(model);
     }
 }
 
 pub(crate) struct UnitViewerModel {
     signature: String,
+    vanilla_loc_cache_path: Option<String>,
     built: Built,
     build: UnitViewerBuildResult,
     /// The stat icons that exist, as the catalog names them.
@@ -232,6 +265,92 @@ pub(crate) fn ui_files(pack: &SortedPack) -> Vec<String> {
     pack.file_names().filter(|n| n.to_lowercase().starts_with("ui\\")).map(str::to_string).collect()
 }
 
+struct UnitTables {
+    /// The vanilla rows only.
+    raw: RawUnits,
+    core_from_cache: bool,
+    /// In the order of `args.mods`.
+    reads: Vec<ModRead>,
+}
+
+/// The unit tables of a build: the vanilla core (disk cache, else the vanilla packs) and each mod's, read in parallel.
+fn read_unit_tables(
+    ctx: &CommandContext,
+    args: &UnitViewerBuildArgs,
+    game: PackGame,
+    schema: &Schema,
+    hash: &str,
+    vanilla_db: Option<&VanillaDbCache>,
+) -> Result<UnitTables, CommandError> {
+    // The vanilla core: disk cache, else the vanilla packs.
+    let table_packs: Vec<String> = if args.vanilla_table_pack_paths.is_empty() {
+        vec![args.db_pack_path.clone()]
+    } else {
+        args.vanilla_table_pack_paths.clone()
+    };
+    let identities: Option<Vec<PackIdentity>> = table_packs.iter().map(|p| PackIdentity::of(p)).collect();
+    let key = identities.as_ref().map(|ids| CoreKey::new(&args.game, &args.app_version, hash, ids));
+    let cached = key.as_ref().and_then(|k| core_cache::load(&args.cache_path, k));
+    let core_from_cache = cached.is_some();
+    let raw: RawUnits = match cached {
+        Some(core) => core,
+        None => {
+            let mut raw = RawUnits::default();
+            for path in &table_packs {
+                ctx.check_cancelled()?;
+                let pack = SortedPack::open(path, game)
+                    .map_err(|e| CommandError::internal(format!("Failed to read the vanilla unit tables: {e}")))?;
+                raw.apply_pack(read_tables(&pack, UNIT_VIEWER_TABLES, schema, vanilla_db), None);
+            }
+            if let Some(key) = &key {
+                if let Err(e) = core_cache::save(&args.cache_path, key, &raw) {
+                    log::warn!("unit viewer: cannot write {}: {e}", args.cache_path);
+                }
+            }
+            raw
+        }
+    };
+    ctx.check_cancelled()?;
+
+    let reads = args
+        .mods
+        .par_iter()
+        .map(|m| {
+            if ctx.is_cancelled() {
+                return Err(CommandError::cancelled());
+            }
+            Ok(match SortedPack::open(&m.path, game) {
+                Ok(pack) => ModRead {
+                    tables: read_tables(&pack, UNIT_VIEWER_TABLES, schema, None),
+                    locs: read_pack_locs_exact(&pack),
+                    ui_files: ui_files(&pack),
+                },
+                Err(message) => {
+                    // like `readPack`: an unreadable pack is an empty one
+                    log::warn!("unit viewer: {message}");
+                    ModRead { tables: Default::default(), locs: HashMap::new(), ui_files: Vec::new() }
+                }
+            })
+        })
+        .collect::<Vec<Result<ModRead, CommandError>>>()
+        .into_iter()
+        .collect::<Result<_, _>>()?;
+    Ok(UnitTables { raw, core_from_cache, reads })
+}
+
+/// The tables of vanilla and the mods, as the per mod values need them.
+fn variant_source(tables: UnitTables, mods: &[UnitViewerModArg]) -> VariantSource {
+    let mut raw = tables.raw;
+    let mut owners = Vec::new();
+    for (m, read) in mods.iter().zip(tables.reads) {
+        if read.tables.tables.values().flatten().any(|file| file.row_count > 0) {
+            owners.push((m.path.clone(), read.locs));
+        }
+        raw.apply_pack(read.tables, Some(&m.path));
+    }
+    VariantSource::new(raw, owners)
+}
+
 /// Builds the unit viewer model (vanilla core from the disk cache or the vanilla packs, then the mods in order) and
 /// keeps it as the current one. A build for the signature that is already current is answered from memory.
 pub async fn unit_viewer_build(ctx: CommandContext, args: UnitViewerBuildArgs) -> Result<UnitViewerBuildResult, CommandError> {
@@ -289,6 +408,7 @@ async fn unit_viewer_build_inner(ctx: CommandContext, args: UnitViewerBuildArgs)
                 };
                 let model = UnitViewerModel {
                     signature,
+                    vanilla_loc_cache_path: args.vanilla_loc_cache_path.clone(),
                     built: cached.built,
                     stat_icons: result.icon_load_plan.iter().map(|l| l.path.clone()).collect(),
                     stat_icon_data: cached.stat_icons,
@@ -298,7 +418,7 @@ async fn unit_viewer_build_inner(ctx: CommandContext, args: UnitViewerBuildArgs)
                     degraded_for: None,
                 };
                 ctx.check_cancelled()?;
-                *ctx.backend().shared.unit_viewer.model.lock().expect("unit viewer lock") = Some(Arc::new(model));
+                ctx.backend().shared.unit_viewer.set_model(Arc::new(model));
                 return Ok(result);
             }
             if let Some(model) = &degraded_model {
@@ -325,58 +445,8 @@ async fn unit_viewer_build_inner(ctx: CommandContext, args: UnitViewerBuildArgs)
             let degraded = degraded_for(arg, &used);
             let index = used.index().cloned();
 
-            // The vanilla core: disk cache, else the vanilla packs.
-            let table_packs: Vec<String> = if args.vanilla_table_pack_paths.is_empty() {
-                vec![args.db_pack_path.clone()]
-            } else {
-                args.vanilla_table_pack_paths.clone()
-            };
-            let identities: Option<Vec<PackIdentity>> = table_packs.iter().map(|p| PackIdentity::of(p)).collect();
-            let key = identities.as_ref().map(|ids| CoreKey::new(&args.game, &args.app_version, &hash, ids));
-            let cached = key.as_ref().and_then(|k| core_cache::load(&args.cache_path, k));
-            let core_from_cache = cached.is_some();
-            let mut raw: RawUnits = match cached {
-                Some(core) => core,
-                None => {
-                    let mut raw = RawUnits::default();
-                    for path in &table_packs {
-                        ctx.check_cancelled()?;
-                        let pack = SortedPack::open(path, game)
-                            .map_err(|e| CommandError::internal(format!("Failed to read the vanilla unit tables: {e}")))?;
-                        raw.apply_pack(read_tables(&pack, UNIT_VIEWER_TABLES, &schema, vanilla_db.as_deref()), None);
-                    }
-                    if let Some(key) = &key {
-                        if let Err(e) = core_cache::save(&args.cache_path, key, &raw) {
-                            log::warn!("unit viewer: cannot write {}: {e}", args.cache_path);
-                        }
-                    }
-                    raw
-                }
-            };
-            ctx.check_cancelled()?;
-
-            // The mods, read in parallel; rows append in list order, texts take the last listed mod first.
-            let reads: Vec<Result<ModRead, CommandError>> = args
-                .mods
-                .par_iter()
-                .map(|m| {
-                    if ctx.is_cancelled() {
-                        return Err(CommandError::cancelled());
-                    }
-                    Ok(match SortedPack::open(&m.path, game) {
-                        Ok(pack) => ModRead {
-                            tables: read_tables(&pack, UNIT_VIEWER_TABLES, &schema, None),
-                            locs: read_pack_locs_exact(&pack),
-                            ui_files: ui_files(&pack),
-                        },
-                        Err(message) => {
-                            // like `readPack`: an unreadable pack is an empty one
-                            log::warn!("unit viewer: {message}");
-                            ModRead { tables: Default::default(), locs: HashMap::new(), ui_files: Vec::new() }
-                        }
-                    })
-                })
-                .collect();
+            let UnitTables { mut raw, core_from_cache, reads } =
+                read_unit_tables(&ctx, &args, game, &schema, &hash, vanilla_db.as_deref())?;
             let mut mod_locs: Vec<HashMap<String, String>> = Vec::new();
             let mut mod_icons: Vec<ModIconFiles> = Vec::new();
             if index.is_none() {
@@ -402,7 +472,6 @@ async fn unit_viewer_build_inner(ctx: CommandContext, args: UnitViewerBuildArgs)
             }
             let mut origins_by_mod: Vec<(String, whmm_features::input::PackTables)> = Vec::new();
             for (m, read) in args.mods.iter().zip(reads) {
-                let read = read?;
                 origins_by_mod.push((m.path.clone(), read.tables));
                 mod_icons.push(ModIconFiles::new(&m.path, read.ui_files.iter().map(String::as_str)));
                 mod_locs.push(read.locs);
@@ -479,6 +548,7 @@ async fn unit_viewer_build_inner(ctx: CommandContext, args: UnitViewerBuildArgs)
             };
             let model = Arc::new(UnitViewerModel {
                 signature,
+                vanilla_loc_cache_path: args.vanilla_loc_cache_path.clone(),
                 built,
                 stat_icons: result.icon_load_plan.iter().map(|l| l.path.clone()).collect(),
                 stat_icon_data: stat_icons,
@@ -582,6 +652,93 @@ pub async fn unit_viewer_details(ctx: CommandContext, args: UnitViewerDetailsArg
         .await?
 }
 
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct UnitViewerModVariantsArgs {
+    pub signature: String,
+    pub unit_key: String,
+    /// What the model of `signature` was built from: needed once, to load the tables.
+    #[serde(default)]
+    #[specta(optional)]
+    pub build: Option<UnitViewerBuildArgs>,
+}
+
+/// The tables behind the per mod values of the current model, loaded on first use.
+async fn variant_source_for(
+    ctx: &CommandContext,
+    signature: &str,
+    build: Option<UnitViewerBuildArgs>,
+) -> Result<Arc<VariantSource>, CommandError> {
+    let backend = ctx.backend().clone();
+    let state = &backend.shared.unit_viewer;
+    let _loading = state.variants_loading.lock().await;
+    ctx.check_cancelled()?;
+    let generation = {
+        let slot = state.variants.lock().expect("variants lock");
+        match &slot.loaded {
+            Some((loaded, source)) if loaded == signature => return Ok(source.clone()),
+            _ => slot.generation,
+        }
+    };
+    let args = build.ok_or_else(|| {
+        CommandError::new(UNIT_VIEWER_VARIANTS_MISSING, "The per mod unit data was not loaded")
+    })?;
+    state.drop_variants();
+    let generation = generation + 1;
+    let (load_ctx, wanted) = (ctx.clone(), signature.to_string());
+    let source = backend
+        .spawn_heavy(move || {
+            let ctx = load_ctx;
+            let game = PackGame::from_id(&args.game)
+                .ok_or_else(|| CommandError::invalid_args(format!("Unknown game {}", args.game)))?;
+            let schema_bytes = std::fs::read(&args.schema_path)
+                .map_err(|e| CommandError::invalid_args(format!("Cannot read schema {}: {e}", args.schema_path)))?;
+            let hash = schema_hash(&schema_bytes);
+            let db_identity = PackIdentity::of(&args.db_pack_path)
+                .ok_or_else(|| CommandError::internal(format!("Cannot read {}", args.db_pack_path)))?;
+            let loc_identity = args.vanilla_loc_cache_path.as_deref().and_then(PackIdentity::of);
+            let mod_identities: Vec<Option<PackIdentity>> = args.mods.iter().map(|m| PackIdentity::of(&m.path)).collect();
+            if signature_of(&args, &hash, &db_identity, loc_identity.as_ref(), &mod_identities) != wanted {
+                return Err(CommandError::new(UNIT_VIEWER_MODEL_STALE, "The mods changed; build the unit viewer data again"));
+            }
+            let registry = &ctx.backend().shared.caches;
+            let schema = load_schema(&args.schema_path)?;
+            let vanilla_db = args.vanilla_db_cache_path.as_deref().and_then(|p| db_reader(registry, p).ok());
+            let tables = read_unit_tables(&ctx, &args, game, &schema, &hash, vanilla_db.as_deref())?;
+            ctx.check_cancelled()?;
+            Ok(Arc::new(variant_source(tables, &args.mods)))
+        })
+        .await??;
+    let mut slot = state.variants.lock().expect("variants lock");
+    if slot.generation == generation {
+        slot.loaded = Some((signature.to_string(), source.clone()));
+    }
+    Ok(source)
+}
+
+/// `getUnitViewerModVariants`: one unit as each mod changes it; `null` for an unknown key.
+pub async fn unit_viewer_mod_variants(
+    ctx: CommandContext,
+    args: UnitViewerModVariantsArgs,
+) -> Result<Option<UnitVariants>, CommandError> {
+    model_for(&ctx, &args.signature)?;
+    // The vanilla texts come from the loc cache, whose path the model keeps.
+    let source = variant_source_for(&ctx, &args.signature, args.build).await?;
+    let model = model_for(&ctx, &args.signature)?;
+    let backend = ctx.backend().clone();
+    backend
+        .spawn_cpu(move || {
+            ctx.check_cancelled()?;
+            let vanilla_loc = model
+                .vanilla_loc_cache_path
+                .as_deref()
+                .and_then(|p| loc_reader(&ctx.backend().shared.caches, p).ok());
+            let vanilla = |key: &str| vanilla_loc.as_ref().and_then(|v| v.get(key).ok().flatten());
+            Ok(source.variants(&args.unit_key, &vanilla))
+        })
+        .await?
+}
+
 #[derive(Debug, Clone, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct UnitViewerParts {
@@ -603,7 +760,7 @@ pub async fn unit_viewer_parts(ctx: CommandContext, args: UnitViewerSignatureArg
 
 #[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
-    collect_commands![unit_viewer_build, unit_viewer_catalog, unit_viewer_details, unit_viewer_parts]
+    collect_commands![unit_viewer_build, unit_viewer_catalog, unit_viewer_details, unit_viewer_mod_variants, unit_viewer_parts]
 }
 
 #[cfg(test)]
@@ -1022,6 +1179,135 @@ mod tests {
         args["schemaPath"] = w.dir.join("missing.zst").to_string_lossy().to_string().into();
         assert_eq!(call(&b, "unit_viewer_build", args).await.unwrap_err().code, crate::INVALID_ARGS);
         let _ = std::fs::remove_dir_all(&w.dir);
+    }
+
+    #[tokio::test]
+    async fn mod_variants_load_once_and_show_each_mods_values() {
+        let w = world("variants");
+        let b = backend();
+        let built = call(&b, "unit_viewer_build", build_args_json(&w.args)).await.unwrap();
+        let signature = built["signature"].as_str().unwrap().to_string();
+        let ask = |unit: &str| serde_json::json!({"signature": signature, "unitKey": unit});
+        let missing = call(&b, "unit_viewer_mod_variants", ask("u_inf")).await.unwrap_err();
+        assert_eq!(missing.code, UNIT_VIEWER_VARIANTS_MISSING);
+
+        let mut loading = ask("u_inf");
+        loading["build"] = build_args_json(&w.args);
+        let answer = call(&b, "unit_viewer_mod_variants", loading).await.unwrap();
+        let men = |v: &Value| v["unit"]["numMen"].clone();
+        assert_eq!(men(&answer["vanilla"]), 40);
+        assert_eq!(answer["vanilla"]["unit"]["name"], "u_inf");
+        let mods = answer["mods"].as_array().unwrap();
+        assert_eq!(mods.len(), 2);
+        assert_eq!(mods[0]["path"], w.args.mods[0].path.as_str());
+        assert_eq!((men(&mods[0]["alone"]), men(&mods[0]["step"])), (10.into(), 10.into()));
+        assert_eq!((men(&mods[1]["alone"]), men(&mods[1]["step"])), (7.into(), 7.into()));
+        assert_eq!(mods[1]["step"]["unit"]["name"], "From B");
+        assert!(answer.get("iconPaths").is_none());
+
+        // loaded now: no build arguments needed
+        assert_eq!(call(&b, "unit_viewer_mod_variants", ask("u_inf")).await.unwrap(), answer);
+        assert_eq!(call(&b, "unit_viewer_mod_variants", ask("nope")).await.unwrap(), Value::Null);
+        // a model for other mods takes the tables with it
+        let mut changed = w.args.clone();
+        changed.mods.clear();
+        let other = call(&b, "unit_viewer_build", build_args_json(&changed)).await.unwrap();
+        assert_eq!(call(&b, "unit_viewer_mod_variants", ask("u_inf")).await.unwrap_err().code, UNIT_VIEWER_MODEL_STALE);
+        let now = serde_json::json!({"signature": other["signature"], "unitKey": "u_inf"});
+        assert_eq!(call(&b, "unit_viewer_mod_variants", now).await.unwrap_err().code, UNIT_VIEWER_VARIANTS_MISSING);
+        let _ = std::fs::remove_dir_all(&w.dir);
+    }
+
+    /// Every unit of the real game and mods comes out the same from its slice as from the full build.
+    ///
+    /// `WHMM_UV_DATA` (the game's data folder), `WHMM_UV_SCHEMA` (`schema_wh3.json.zst`), `WHMM_UV_MODS` (the enabled
+    /// packs in application order, `;` between them) and, optionally, `WHMM_UV_TABLE_PACKS` (vanilla packs in load order,
+    /// `db.pack` alone without it). Run it with `--release`.
+    #[test]
+    #[ignore = "needs the real game and mod packs"]
+    fn unit_viewer_slices_equal_the_full_build_on_real_data() {
+        let var = |name: &str| std::env::var(name).unwrap_or_else(|_| panic!("set {name}"));
+        let list = |value: String| value.split(';').filter(|p| !p.is_empty()).map(str::to_string).collect::<Vec<_>>();
+        let dir = std::env::temp_dir().join(format!("whmm-unit-slices-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let data = var("WHMM_UV_DATA");
+        let args = UnitViewerBuildArgs {
+            game: "wh3".into(),
+            language: "en".into(),
+            schema_path: var("WHMM_UV_SCHEMA"),
+            db_pack_path: std::path::Path::new(&data).join("db.pack").to_string_lossy().into_owned(),
+            vanilla_table_pack_paths: list(std::env::var("WHMM_UV_TABLE_PACKS").unwrap_or_default()),
+            vanilla_db_cache_path: None,
+            vanilla_loc_cache_path: None,
+            vanilla_pack_index: None,
+            vanilla_pack_paths: Vec::new(),
+            mods: list(var("WHMM_UV_MODS"))
+                .into_iter()
+                .map(|path| {
+                    assert!(std::path::Path::new(&path).is_file(), "no such mod {path}");
+                    UnitViewerModArg { path, load_order: None, last_changed_local: None }
+                })
+                .collect(),
+            model_cache_path: String::new(),
+            cache_only: None,
+            cache_path: dir.join("units-core.bin").to_string_lossy().into_owned(),
+            app_version: "test".into(),
+        };
+        let backend = backend();
+        let ctx = backend.standalone_context();
+        let schema = load_schema(&args.schema_path).unwrap();
+        let game = PackGame::from_id("wh3").unwrap();
+        // The first read writes the vanilla core cache, so the second is timed as the app's first use is.
+        drop(read_unit_tables(&ctx, &args, game, &schema, "test", None).unwrap());
+        let started = std::time::Instant::now();
+        let tables = read_unit_tables(&ctx, &args, game, &schema, "test", None).unwrap();
+        assert!(tables.core_from_cache);
+        let source = variant_source(tables, &args.mods);
+        println!("tables loaded in {:?}", started.elapsed());
+        let cells = source.raw().tables.iter().flatten().flat_map(|c| &c.data).flatten();
+        let bytes: usize = cells.map(|v| v.capacity() + std::mem::size_of::<String>()).sum();
+        println!("table cells hold {} MB (without the indexes and texts)", bytes >> 20);
+        let get = |_: &str| None;
+        let full = build(source.raw(), &get, &HashMap::new());
+        let json = |built: &Built, key: &str| {
+            built.unit(key).map(|unit| {
+                let mut unit = unit.clone();
+                unit.painter_variant_context = None;
+                unit.visual_parts = Vec::new();
+                serde_json::to_value(unit).unwrap()
+            })
+        };
+        let constants = |built: &Built| {
+            let mut constants = built.constants.clone();
+            constants.stat_icon_paths.0.clear();
+            serde_json::to_value(constants).unwrap()
+        };
+        let full_constants = constants(&full);
+        let different: Vec<&str> = full
+            .units
+            .par_iter()
+            .map(|unit| unit.key.as_str())
+            .filter(|key| {
+                let sliced = build(&source.slice(key), &|_| None, &HashMap::new());
+                json(&sliced, key) != json(&full, key) || constants(&sliced) != full_constants
+            })
+            .collect();
+        let _ = std::fs::remove_dir_all(&dir);
+        println!("{} units compared", full.units.len());
+        let mut times: Vec<_> = full
+            .units
+            .iter()
+            .step_by(full.units.len() / 100 + 1)
+            .map(|unit| {
+                let started = std::time::Instant::now();
+                assert!(source.variants(&unit.key, &|_| None).is_some(), "{}", unit.key);
+                started.elapsed()
+            })
+            .collect();
+        times.sort();
+        println!("one unit's variants: median {:?}, slowest {:?}", times[times.len() / 2], times[times.len() - 1]);
+        assert!(full.units.len() > 100, "the tables were not read");
+        assert!(different.is_empty(), "{} units differ: {:?}", different.len(), &different[..different.len().min(20)]);
     }
 
     /// The index of a call that main could not confirm never reaches the model (see `index_test_support`).

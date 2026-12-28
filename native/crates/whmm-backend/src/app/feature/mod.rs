@@ -161,6 +161,9 @@ impl FeatureHost {
         // they rebuild for the new one; a handle holding a generation the clear dropped would hand out dead icon URLs.
         self.icons.clear();
         self.unit_viewer.clear();
+        if let Some(shared) = self.sessions.get().and_then(Weak::upgrade) {
+            shared.unit_viewer.drop_variants();
+        }
         self.buildings.clear();
         self.ancillaries.clear();
         self.skills.clear();
@@ -371,6 +374,17 @@ impl AppApi<'_> {
             env: &env,
         }
         .prewarm(session_id, paths)
+        .await
+    }
+
+    /// `getUnitViewerModVariants`.
+    pub async fn unit_viewer_mod_variants_text(&self, session_id: &str, unit_key: &str) -> String {
+        let env = self.uv_env();
+        unit_viewer::UnitViewer {
+            state: self.state(),
+            env: &env,
+        }
+        .mod_variants(session_id, unit_key)
         .await
     }
 

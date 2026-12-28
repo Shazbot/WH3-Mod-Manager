@@ -124,6 +124,7 @@ const initialState = {
   unitViewerShowWireframe: true,
   unitViewerUnsyncedAnimations: true,
   unitViewerShowUnitCard: true,
+  unitViewerShowModdedStats: false,
   mapCampaignName: "wh3_main_combi",
   mapSelectedRegion: undefined,
   currentFlowFileReloadNonce: 0,

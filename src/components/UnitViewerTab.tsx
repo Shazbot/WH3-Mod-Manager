@@ -15,6 +15,7 @@ import {
 } from "react-icons/io5";
 import {
   setUnitViewerMode,
+  setUnitViewerShowModdedStats,
   setUnitViewerShowUnitCard,
   setUnitViewerShowWireframe,
   setUnitViewerUnsyncedAnimations,
@@ -26,6 +27,15 @@ import { useDeferredWhileInactive } from "./useDeferredWhileInactive";
 import AbilityTooltipCard from "./skillsViewer/AbilityTooltipCard";
 import { calculateUnitViewerStats } from "../unitViewer/calculator";
 import { getPartAnimationProfile, getUnitViewerAnimationProfile } from "../unitViewer/animationProfile";
+import {
+  getAddingMod,
+  getChangingMods,
+  getModChange,
+  getModHistory,
+  type UnitViewerModChange,
+  type UnitViewerModHistory,
+  type UnitViewerStatSelector,
+} from "../unitViewer/modVariants";
 import type {
   UnitViewerAbility,
   UnitViewerCalculatedStats,
@@ -34,9 +44,11 @@ import type {
   UnitViewerConstants,
   UnitViewerContext,
   UnitViewerFatigue,
+  UnitViewerModVariantsResponse,
   UnitViewerUiGroup,
   UnitViewerUnitModel,
   UnitViewerUnitSize,
+  UnitViewerVariant,
 } from "../unitViewer/types";
 import type { UnitViewerVisualPart } from "../unitViewer/types";
 
@@ -91,6 +103,9 @@ const formatLocalized = (
     (text, [key, value]) => text.replaceAll(`{{${key}}}`, String(value)),
     template || fallback,
   );
+
+const getModLabel = (mod: { humanName?: string; name: string }) =>
+  mod.humanName?.trim() || mod.name.replace(/\.pack$/i, "");
 
 const getUnitDisplayName = (unit: { name: string; mountName?: string }) =>
   unit.mountName ? `${unit.name} (${unit.mountName})` : unit.name;
@@ -187,6 +202,36 @@ const StatValue = ({
   );
 };
 
+type StatMod<T> = { change: UnitViewerModChange<T>; getName: (path: string) => string };
+
+const formatStepValue = (value: number | string | undefined, suffix?: string) =>
+  typeof value === "number" ? formatValue(value, suffix) : value || "—";
+
+/** Each mod that changed the value, in application order. */
+const getModStepsTitle = <T extends number | string | undefined>(mod: StatMod<T>, suffix?: string) =>
+  mod.change.steps
+    .map(
+      (step) =>
+        `${mod.getName(step.path)}: ${formatStepValue(step.from, suffix)} -> ${formatStepValue(step.to, suffix)}`,
+    )
+    .join("\n");
+
+const StatLabel = ({ label, iconData, modName }: { label: string; iconData?: string; modName?: string }) => (
+  <span className="flex min-w-0 items-center gap-2 text-gray-300">
+    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+      {iconData && <img src={iconData} className="h-5 w-5 object-contain" alt="" title={label} />}
+    </span>
+    {modName ? (
+      <span className="min-w-0 leading-tight">
+        <span className="block truncate">{label}</span>
+        <span className="block truncate text-[11px] text-gray-400">{modName}</span>
+      </span>
+    ) : (
+      <span className="truncate">{label}</span>
+    )}
+  </span>
+);
+
 const StatRow = ({
   label,
   value,
@@ -194,6 +239,7 @@ const StatRow = ({
   suffix,
   lowerIsBetter,
   iconData,
+  mod,
 }: {
   label: string;
   value: number | undefined;
@@ -201,28 +247,35 @@ const StatRow = ({
   suffix?: string;
   lowerIsBetter?: boolean;
   iconData?: string;
+  mod?: StatMod<number | undefined>;
 }) => (
-  <div className="grid h-10 grid-cols-[minmax(8rem,1fr)_minmax(8.5rem,auto)] items-center gap-3 overflow-hidden border-b border-gray-700/60 px-3 text-[15px]">
-    <span className="flex min-w-0 items-center gap-2 text-gray-300">
-      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
-        {iconData && <img src={iconData} className="h-5 w-5 object-contain" alt="" title={label} />}
-      </span>
-      <span className="truncate">{label}</span>
-    </span>
+  <div
+    className="grid h-10 grid-cols-[minmax(8rem,1fr)_minmax(8.5rem,auto)] items-center gap-3 overflow-hidden border-b border-gray-700/60 px-3 text-[15px]"
+    title={mod && getModStepsTitle(mod, suffix)}
+  >
+    <StatLabel label={label} iconData={iconData} modName={mod && mod.getName(mod.change.lastPath)} />
     <span className="text-right">
       <StatValue value={value} baseline={baseline} suffix={suffix} lowerIsBetter={lowerIsBetter} />
     </span>
   </div>
 );
 
-const StatTextRow = ({ label, value, iconData }: { label: string; value: string; iconData?: string }) => (
-  <div className="grid h-10 grid-cols-[minmax(8rem,1fr)_minmax(8.5rem,auto)] items-center gap-3 overflow-hidden border-b border-gray-700/60 px-3 text-[15px]">
-    <span className="flex min-w-0 items-center gap-2 text-gray-300">
-      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
-        {iconData && <img src={iconData} className="h-5 w-5 object-contain" alt="" title={label} />}
-      </span>
-      <span className="truncate">{label}</span>
-    </span>
+const StatTextRow = ({
+  label,
+  value,
+  iconData,
+  mod,
+}: {
+  label: string;
+  value: string;
+  iconData?: string;
+  mod?: StatMod<string | undefined>;
+}) => (
+  <div
+    className="grid h-10 grid-cols-[minmax(8rem,1fr)_minmax(8.5rem,auto)] items-center gap-3 overflow-hidden border-b border-gray-700/60 px-3 text-[15px]"
+    title={mod && getModStepsTitle(mod)}
+  >
+    <StatLabel label={label} iconData={iconData} modName={mod && mod.getName(mod.change.lastPath)} />
     <span className="truncate text-right font-medium text-gray-100">{value || "—"}</span>
   </div>
 );
@@ -238,10 +291,13 @@ const AbilityButton = ({
   ability,
   icons,
   compareAbility,
+  modName,
 }: {
   ability: UnitViewerAbility;
   icons: Record<string, string>;
   compareAbility?: UnitViewerAbility;
+  /** The mod that added the ability. */
+  modName?: string;
 }) => {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
@@ -301,7 +357,14 @@ const AbilityButton = ({
         ) : (
           <span className="h-8 w-8 rounded bg-gray-700" />
         )}
-        <span className="leading-tight">{ability.tooltip.name}</span>
+        <span className="min-w-0 leading-tight">
+          {ability.tooltip.name}
+          {modName && (
+            <span className="block truncate text-[11px] text-gray-400" title={modName}>
+              {modName}
+            </span>
+          )}
+        </span>
       </button>
       {isOpen &&
         createPortal(
@@ -330,6 +393,10 @@ const UnitCard = ({
   onRemove,
   onMoveLeft,
   onMoveRight,
+  modHistory,
+  getModName,
+  caption,
+  warning,
 }: {
   unit: UnitViewerUnitModel;
   stats: UnitViewerCalculatedStats;
@@ -338,11 +405,32 @@ const UnitCard = ({
   statIconPaths: Record<string, string>;
   icons: Record<string, string>;
   imageSrc?: string;
-  onRemove: () => void;
+  /** Absent for a card that cannot be removed or moved. */
+  onRemove?: () => void;
   onMoveLeft?: () => void;
   onMoveRight?: () => void;
+  /** Set to show what the mods changed: the deltas are then against the start of the history. */
+  modHistory?: UnitViewerModHistory;
+  getModName: (path: string) => string;
+  /** Which packs the card is of. */
+  caption?: string;
+  warning?: string;
 }) => {
   const localized = useLocalizations();
+  const getMod = <T,>(select: UnitViewerStatSelector<T>): StatMod<T> | undefined => {
+    const change = modHistory && getModChange(modHistory, select);
+    return change && { change, getName: getModName };
+  };
+  /** The value, what it is compared with, and the mod that changed it. */
+  const statProps = (select: UnitViewerStatSelector<number | undefined>) => {
+    const mod = getMod(select);
+    const compared = compareUnit && compareStats ? select(compareUnit, compareStats) : undefined;
+    return { value: select(unit, stats), baseline: mod ? mod.change.baseline : compared, mod };
+  };
+  const addedBy = (has: (candidate: UnitViewerUnitModel) => boolean) => {
+    const path = modHistory && getAddingMod(modHistory, has);
+    return path ? getModName(path) : undefined;
+  };
   const statIcon = (statKey: string) => icons[statIconPaths[statKey]];
   const compareAbilities = new Map((compareUnit?.abilities || []).map((ability) => [ability.key, ability]));
   const abilitiesBySection = {
@@ -361,137 +449,132 @@ const UnitCard = ({
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <div className="font-semibold leading-tight text-amber-100">{unit.name}</div>
-          <div className="mt-1 truncate text-[11px] text-gray-500" title={unit.key}>
+          {caption && (
+            <div className="truncate text-[13px] font-semibold leading-tight text-gray-100" title={caption}>
+              {caption}
+            </div>
+          )}
+          <div className={`font-semibold leading-tight text-amber-100 ${caption ? "truncate" : ""}`}>{unit.name}</div>
+          <div className={`${caption ? "" : "mt-1 "}truncate text-[11px] text-gray-500`} title={unit.key}>
             {unit.key}
           </div>
           {unit.mountName && <div className="truncate text-[11px] text-gray-400">{unit.mountName}</div>}
         </div>
-        <div className="flex self-start">
-          <button
-            type="button"
-            disabled={!onMoveLeft}
-            onClick={onMoveLeft}
-            className="p-1 text-gray-400 hover:text-white disabled:text-gray-700"
-            aria-label={formatLocalized(localized.unitViewerMoveUnitLeft, "Move {{name}} left", {
-              name: getUnitDisplayName(unit),
-            })}
-          >
-            <IoArrowBack size={17} />
-          </button>
-          <button
-            type="button"
-            disabled={!onMoveRight}
-            onClick={onMoveRight}
-            className="p-1 text-gray-400 hover:text-white disabled:text-gray-700"
-            aria-label={formatLocalized(localized.unitViewerMoveUnitRight, "Move {{name}} right", {
-              name: getUnitDisplayName(unit),
-            })}
-          >
-            <IoArrowForward size={17} />
-          </button>
-          <button
-            type="button"
-            onClick={onRemove}
-            className="p-1 text-gray-400 hover:text-white"
-            aria-label={formatLocalized(localized.unitViewerRemoveUnit, "Remove {{name}}", {
-              name: getUnitDisplayName(unit),
-            })}
-          >
-            <IoClose size={19} />
-          </button>
-        </div>
+        {onRemove && (
+          <div className="flex self-start">
+            <button
+              type="button"
+              disabled={!onMoveLeft}
+              onClick={onMoveLeft}
+              className="p-1 text-gray-400 hover:text-white disabled:text-gray-700"
+              aria-label={formatLocalized(localized.unitViewerMoveUnitLeft, "Move {{name}} left", {
+                name: getUnitDisplayName(unit),
+              })}
+            >
+              <IoArrowBack size={17} />
+            </button>
+            <button
+              type="button"
+              disabled={!onMoveRight}
+              onClick={onMoveRight}
+              className="p-1 text-gray-400 hover:text-white disabled:text-gray-700"
+              aria-label={formatLocalized(localized.unitViewerMoveUnitRight, "Move {{name}} right", {
+                name: getUnitDisplayName(unit),
+              })}
+            >
+              <IoArrowForward size={17} />
+            </button>
+            <button
+              type="button"
+              onClick={onRemove}
+              className="p-1 text-gray-400 hover:text-white"
+              aria-label={formatLocalized(localized.unitViewerRemoveUnit, "Remove {{name}}", {
+                name: getUnitDisplayName(unit),
+              })}
+            >
+              <IoClose size={19} />
+            </button>
+          </div>
+        )}
       </header>
 
       <div className="px-2 pb-3">
+        {warning && (
+          <div
+            role="alert"
+            className="mt-2 rounded border border-amber-700 bg-amber-950/70 px-3 py-2 text-xs text-amber-200"
+          >
+            {warning}
+          </div>
+        )}
         <Section title={localized.unitViewerCosts || "Costs"}>
           <StatRow
             label={localized.unitViewerStatSpCost || "SP Cost"}
-            value={stats.recruitmentCost}
-            baseline={compareStats?.recruitmentCost}
+            {...statProps((_, s) => s.recruitmentCost)}
             lowerIsBetter
           />
           <StatRow
             label={localized.unitViewerStatSpUpkeep || "SP Upkeep"}
-            value={stats.upkeepCost}
-            baseline={compareStats?.upkeepCost}
+            {...statProps((_, s) => s.upkeepCost)}
             lowerIsBetter
           />
           <StatRow
             label={localized.unitViewerStatMpCost || "MP Cost"}
-            value={stats.multiplayerCost}
-            baseline={compareStats?.multiplayerCost}
+            {...statProps((_, s) => s.multiplayerCost)}
             lowerIsBetter
           />
         </Section>
         <Section title={localized.unitViewerDefence || "Defence"}>
           <StatRow
             label={localized.unitViewerStatHealth || "Health"}
-            value={stats.health}
-            baseline={compareStats?.health}
+            {...statProps((_, s) => s.health)}
             iconData={statIcon("stat_health")}
           />
-          <StatRow
-            label={localized.unitViewerStatEntities || "Entities"}
-            value={stats.entityCount}
-            baseline={compareStats?.entityCount}
-          />
+          <StatRow label={localized.unitViewerStatEntities || "Entities"} {...statProps((_, s) => s.entityCount)} />
           <StatRow
             label={localized.unitViewerStatHealthPerEntity || "Health / Entity"}
-            value={stats.healthPerEntity}
-            baseline={compareStats?.healthPerEntity}
+            {...statProps((_, s) => s.healthPerEntity)}
             iconData={statIcon("stat_health")}
           />
-          <StatRow
-            label={localized.unitViewerStatBarrier || "Barrier"}
-            value={stats.barrier}
-            baseline={compareStats?.barrier}
-          />
+          <StatRow label={localized.unitViewerStatBarrier || "Barrier"} {...statProps((_, s) => s.barrier)} />
           <StatRow
             label={localized.unitViewerStatArmour || "Armour"}
-            value={stats.armour}
-            baseline={compareStats?.armour}
+            {...statProps((_, s) => s.armour)}
             iconData={statIcon("stat_armour")}
           />
           <StatRow
             label={localized.unitViewerStatMissileBlock || "Missile Block"}
-            value={stats.shieldBlock}
-            baseline={compareStats?.shieldBlock}
+            {...statProps((_, s) => s.shieldBlock)}
             suffix="%"
             iconData={statIcon("stat_missile_block_chance")}
           />
           <StatRow
             label={localized.unitViewerStatWardSave || "Ward Save"}
-            value={unit.wardSave}
-            baseline={compareUnit?.wardSave}
+            {...statProps((u) => u.wardSave)}
             suffix="%"
             iconData={statIcon("stat_resistance_all")}
           />
           <StatRow
             label={localized.unitViewerStatPhysicalResistance || "Physical Resistance"}
-            value={unit.physicalResistance}
-            baseline={compareUnit?.physicalResistance}
+            {...statProps((u) => u.physicalResistance)}
             suffix="%"
             iconData={statIcon("stat_resistance_physical")}
           />
           <StatRow
             label={localized.unitViewerStatMissileResistance || "Missile Resistance"}
-            value={unit.missileResistance}
-            baseline={compareUnit?.missileResistance}
+            {...statProps((u) => u.missileResistance)}
             suffix="%"
             iconData={statIcon("stat_resistance_missile")}
           />
           <StatRow
             label={localized.unitViewerStatMagicResistance || "Magic Resistance"}
-            value={unit.magicResistance}
-            baseline={compareUnit?.magicResistance}
+            {...statProps((u) => u.magicResistance)}
             suffix="%"
             iconData={statIcon("stat_resistance_magic")}
           />
           <StatRow
             label={localized.unitViewerStatFireResistance || "Fire Resistance"}
-            value={unit.fireResistance}
-            baseline={compareUnit?.fireResistance}
+            {...statProps((u) => u.fireResistance)}
             suffix="%"
             iconData={statIcon("stat_resistance_flame")}
           />
@@ -499,188 +582,159 @@ const UnitCard = ({
         <Section title={localized.unitViewerBattleStats || "Battle Stats"}>
           <StatRow
             label={localized.unitViewerStatLeadership || "Leadership"}
-            value={stats.leadership}
-            baseline={compareStats?.leadership}
+            {...statProps((_, s) => s.leadership)}
             iconData={statIcon("stat_morale")}
           />
           <StatRow
             label={localized.unitViewerStatSpeed || "Speed"}
-            value={stats.speed}
-            baseline={compareStats?.speed}
+            {...statProps((_, s) => s.speed)}
             iconData={statIcon("scalar_speed")}
           />
           <StatRow
             label={localized.unitViewerStatChargeSpeed || "Charge Speed"}
-            value={stats.chargeSpeed}
-            baseline={compareStats?.chargeSpeed}
+            {...statProps((_, s) => s.chargeSpeed)}
             iconData={statIcon("scalar_charge_speed")}
           />
           <StatRow
             label={localized.unitViewerStatMeleeAttack || "Melee Attack"}
-            value={stats.meleeAttack}
-            baseline={compareStats?.meleeAttack}
+            {...statProps((_, s) => s.meleeAttack)}
             iconData={statIcon("stat_melee_attack")}
           />
           <StatRow
             label={localized.unitViewerStatMeleeDefence || "Melee Defence"}
-            value={stats.meleeDefence}
-            baseline={compareStats?.meleeDefence}
+            {...statProps((_, s) => s.meleeDefence)}
             iconData={statIcon("stat_melee_defence")}
           />
           <StatRow
             label={localized.unitViewerStatWeaponStrength || "Weapon Strength"}
-            value={stats.weaponStrength}
-            baseline={compareStats?.weaponStrength}
+            {...statProps((_, s) => s.weaponStrength)}
             iconData={statIcon("stat_weapon_damage")}
           />
           <StatRow
             label={localized.unitViewerStatBaseDamage || "Base Damage"}
-            value={stats.baseDamage}
-            baseline={compareStats?.baseDamage}
+            {...statProps((_, s) => s.baseDamage)}
             iconData={statIcon("stat_melee_damage_base")}
           />
           <StatRow
             label={localized.unitViewerStatApDamage || "AP Damage"}
-            value={stats.apDamage}
-            baseline={compareStats?.apDamage}
+            {...statProps((_, s) => s.apDamage)}
             iconData={statIcon("stat_melee_damage_ap")}
           />
           <StatRow
             label={localized.unitViewerStatBonusVsLarge || "Bonus vs Large"}
-            value={stats.bonusVsLarge}
-            baseline={compareStats?.bonusVsLarge}
+            {...statProps((_, s) => s.bonusVsLarge)}
             iconData={statIcon("stat_bonus_vs_large")}
           />
           <StatRow
             label={localized.unitViewerStatBonusVsInfantry || "Bonus vs Infantry"}
-            value={stats.bonusVsInfantry}
-            baseline={compareStats?.bonusVsInfantry}
+            {...statProps((_, s) => s.bonusVsInfantry)}
             iconData={statIcon("stat_bonus_vs_infantry")}
           />
           <StatRow
             label={localized.unitViewerStatChargeBonus || "Charge Bonus"}
-            value={stats.chargeBonus}
-            baseline={compareStats?.chargeBonus}
+            {...statProps((_, s) => s.chargeBonus)}
             iconData={statIcon("stat_charge_bonus")}
           />
           <StatRow
             label={localized.unitViewerStatAttackInterval || "Attack Interval"}
-            value={stats.attackInterval}
-            baseline={compareStats?.attackInterval}
+            {...statProps((_, s) => s.attackInterval)}
             suffix="s"
             lowerIsBetter
           />
           <StatRow
             label={localized.unitViewerStatSplashMaxAttacks || "Splash Max Attacks"}
-            value={unit.meleeWeapon.splashMaxAttacks}
-            baseline={compareUnit?.meleeWeapon.splashMaxAttacks}
+            {...statProps((u) => u.meleeWeapon.splashMaxAttacks)}
           />
           <StatTextRow
             label={localized.unitViewerStatSplashTargetSize || "Splash Target Size"}
             value={unit.meleeWeapon.splashTargetSize || ""}
+            mod={getMod((u) => u.meleeWeapon.splashTargetSize)}
           />
           <StatRow
             label={localized.unitViewerStatMass || "Mass"}
-            value={stats.mass}
-            baseline={compareStats?.mass}
+            {...statProps((_, s) => s.mass)}
             iconData={statIcon("stat_mass")}
           />
         </Section>
         {[
           {
             label: localized.unitViewerMissileWeapon || "Missile Weapon",
-            stats: stats.primaryMissile,
-            base: compareStats?.primaryMissile,
+            of: (s: UnitViewerCalculatedStats) => s.primaryMissile,
           },
           {
             label: localized.unitViewerSecondaryMissile || "Secondary Missile",
-            stats: stats.secondaryMissile,
-            base: compareStats?.secondaryMissile,
+            of: (s: UnitViewerCalculatedStats) => s.secondaryMissile,
           },
         ]
-          .filter((missile) => missile.stats)
+          .filter((missile) => missile.of(stats))
           .map((missile) => (
             <Section key={missile.label} title={missile.label}>
               <StatRow
                 label={localized.unitViewerStatAmmunition || "Ammunition"}
-                value={missile.stats?.ammo}
-                baseline={missile.base?.ammo}
+                {...statProps((_, s) => missile.of(s)?.ammo)}
                 iconData={statIcon("stat_ammo")}
               />
               <StatRow
                 label={localized.unitViewerStatRange || "Range"}
-                value={missile.stats?.range}
-                baseline={missile.base?.range}
+                {...statProps((_, s) => missile.of(s)?.range)}
                 iconData={statIcon("scalar_missile_range")}
               />
               <StatRow
                 label={localized.unitViewerStatDamagePer10Seconds || "Damage / 10s"}
-                value={missile.stats?.damagePerTenSeconds}
-                baseline={missile.base?.damagePerTenSeconds}
+                {...statProps((_, s) => missile.of(s)?.damagePerTenSeconds)}
                 iconData={statIcon("stat_missile_damage_over_time")}
               />
               <StatRow
                 label={localized.unitViewerStatReloadTime || "Reload Time"}
-                value={missile.stats?.reloadTime}
-                baseline={missile.base?.reloadTime}
+                {...statProps((_, s) => missile.of(s)?.reloadTime)}
                 suffix="s"
                 lowerIsBetter
                 iconData={statIcon("stat_reloading")}
               />
               <StatRow
                 label={localized.unitViewerStatProjectileDamage || "Projectile Damage"}
-                value={missile.stats?.baseDamage}
-                baseline={missile.base?.baseDamage}
+                {...statProps((_, s) => missile.of(s)?.baseDamage)}
                 iconData={statIcon("scalar_missile_damage_base")}
               />
               <StatRow
                 label={localized.unitViewerStatProjectileAp || "Projectile AP"}
-                value={missile.stats?.apDamage}
-                baseline={missile.base?.apDamage}
+                {...statProps((_, s) => missile.of(s)?.apDamage)}
                 iconData={statIcon("scalar_missile_damage_ap")}
               />
               <StatRow
                 label={localized.unitViewerStatExplosionDamage || "Explosion Damage"}
-                value={missile.stats?.explosionBaseDamage}
-                baseline={missile.base?.explosionBaseDamage}
+                {...statProps((_, s) => missile.of(s)?.explosionBaseDamage)}
                 iconData={statIcon("scalar_missile_explosion_damage_base")}
               />
               <StatRow
                 label={localized.unitViewerStatExplosionAp || "Explosion AP"}
-                value={missile.stats?.explosionApDamage}
-                baseline={missile.base?.explosionApDamage}
+                {...statProps((_, s) => missile.of(s)?.explosionApDamage)}
                 iconData={statIcon("scalar_missile_explosion_damage_ap")}
               />
               <StatRow
                 label={localized.unitViewerStatExplosionRadius || "Explosion Radius"}
-                value={missile.stats?.explosionRadius}
-                baseline={missile.base?.explosionRadius}
+                {...statProps((_, s) => missile.of(s)?.explosionRadius)}
               />
               <StatRow
                 label={localized.unitViewerStatShotsPerVolley || "Shots / Volley"}
-                value={missile.stats?.shotsPerVolley}
-                baseline={missile.base?.shotsPerVolley}
+                {...statProps((_, s) => missile.of(s)?.shotsPerVolley)}
               />
               <StatRow
                 label={localized.unitViewerStatProjectiles || "Projectiles"}
-                value={missile.stats?.projectileNumber}
-                baseline={missile.base?.projectileNumber}
+                {...statProps((_, s) => missile.of(s)?.projectileNumber)}
               />
               <StatRow
                 label={localized.unitViewerStatBurstSize || "Burst Size"}
-                value={missile.stats?.burstSize}
-                baseline={missile.base?.burstSize}
+                {...statProps((_, s) => missile.of(s)?.burstSize)}
               />
               <StatRow
                 label={localized.unitViewerStatBonusVsLarge || "Bonus vs Large"}
-                value={missile.stats?.bonusVsLarge}
-                baseline={missile.base?.bonusVsLarge}
+                {...statProps((_, s) => missile.of(s)?.bonusVsLarge)}
                 iconData={statIcon("stat_bonus_vs_large")}
               />
               <StatRow
                 label={localized.unitViewerStatBonusVsInfantry || "Bonus vs Infantry"}
-                value={missile.stats?.bonusVsInfantry}
-                baseline={missile.base?.bonusVsInfantry}
+                {...statProps((_, s) => missile.of(s)?.bonusVsInfantry)}
                 iconData={statIcon("stat_bonus_vs_infantry")}
               />
             </Section>
@@ -725,20 +779,26 @@ const UnitCard = ({
         {unit.attributes.length > 0 && (
           <Section title={localized.unitViewerUnitAttributes || "Unit Attributes"}>
             <div className="space-y-1.5 p-2">
-              {unit.attributes.map((attribute) => (
-                <div
-                  key={attribute.key}
-                  title={attribute.description}
-                  className="flex min-h-9 items-center gap-2 rounded bg-gray-900 px-2 py-1 text-xs text-gray-200"
-                >
-                  {icons[attribute.iconPath] ? (
-                    <img src={icons[attribute.iconPath]} className="h-7 w-7 shrink-0 object-contain" alt="" />
-                  ) : (
-                    <span className="h-7 w-7 shrink-0 rounded bg-gray-800" />
-                  )}
-                  <span>{attribute.name}</span>
-                </div>
-              ))}
+              {unit.attributes.map((attribute) => {
+                const modName = addedBy((candidate) => candidate.attributes.some(({ key }) => key === attribute.key));
+                return (
+                  <div
+                    key={attribute.key}
+                    title={attribute.description}
+                    className="flex min-h-9 items-center gap-2 rounded bg-gray-900 px-2 py-1 text-xs text-gray-200"
+                  >
+                    {icons[attribute.iconPath] ? (
+                      <img src={icons[attribute.iconPath]} className="h-7 w-7 shrink-0 object-contain" alt="" />
+                    ) : (
+                      <span className="h-7 w-7 shrink-0 rounded bg-gray-800" />
+                    )}
+                    <span className="min-w-0">
+                      {attribute.name}
+                      {modName && <span className="block truncate text-[11px] text-gray-400">{modName}</span>}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </Section>
         )}
@@ -762,6 +822,7 @@ const UnitCard = ({
                       ability={ability}
                       icons={icons}
                       compareAbility={compareAbilities.get(ability.key)}
+                      modName={addedBy((candidate) => candidate.abilities.some(({ key }) => key === ability.key))}
                     />
                   ))}
                 </div>
@@ -772,6 +833,14 @@ const UnitCard = ({
     </article>
   );
 };
+
+/** A card's place holding only a message. */
+const CardNotice = ({ caption, children }: { caption?: string; children: React.ReactNode }) => (
+  <div className="flex h-40 w-[370px] shrink-0 flex-col items-center justify-center gap-2 rounded border border-gray-700 bg-gray-900 px-4 text-center text-gray-300">
+    {caption && <div className="max-w-full truncate font-semibold text-gray-100">{caption}</div>}
+    <div>{children}</div>
+  </div>
+);
 
 const RosterUnitTile = memo(
   ({
@@ -788,7 +857,7 @@ const RosterUnitTile = memo(
     mode: UnitViewerMode;
   }) => {
     const localized = useLocalizations();
-    const isVisualizeMode = mode === "visualize";
+    const isVisualizeMode = mode !== "compare";
     return (
       <button
         type="button"
@@ -851,7 +920,10 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
   const unitViewerShowWireframe = useAppSelector((state) => state.app.unitViewerShowWireframe);
   const unitViewerUnsyncedAnimations = useAppSelector((state) => state.app.unitViewerUnsyncedAnimations);
   const unitViewerShowUnitCard = useAppSelector((state) => state.app.unitViewerShowUnitCard);
+  const unitViewerShowModdedStats = useAppSelector((state) => state.app.unitViewerShowModdedStats);
   const isVisualizeMode = unitViewerMode === "visualize";
+  const isModsMode = unitViewerMode === "mods";
+  const isSingleSelection = unitViewerMode !== "compare";
   const mods = useAppSelector((state) => state.app.currentPreset.mods);
   const enabledMods = useMemo(() => mods.filter((mod) => mod.isEnabled), [mods]);
   const signature = enabledMods
@@ -886,6 +958,12 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
   const [previewViewId, setPreviewViewId] = useState("");
   const [rosterGroupKey, setRosterGroupKey] = useState<string>();
   const [loadingCards, setLoadingCards] = useState(false);
+  const [modVariants, setModVariants] = useState<{
+    unitKey: string;
+    sessionId: string;
+    response?: UnitViewerModVariantsResponse;
+    error?: string;
+  }>();
   const localizedRef = useRef(localized);
   useLayoutEffect(() => {
     localizedRef.current = localized;
@@ -917,6 +995,7 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
     setIcons({});
     setStatIcons({});
     setLoadingKeys(new Set());
+    setModVariants(undefined);
     setError(undefined);
     setSessionRefreshToken((token) => token + 1);
     return true;
@@ -926,16 +1005,16 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
     (unitKey: string) => {
       setSelectedKeys((keys) => {
         if (keys.includes(unitKey)) return keys.filter((key) => key !== unitKey);
-        return isVisualizeMode ? [unitKey] : [...keys, unitKey];
+        return isSingleSelection ? [unitKey] : [...keys, unitKey];
       });
     },
-    [isVisualizeMode],
+    [isSingleSelection],
   );
 
   const changeUnitViewerMode = useCallback(
     (mode: UnitViewerMode) => {
       dispatch(setUnitViewerMode(mode));
-      if (mode === "visualize") setSelectedKeys((keys) => keys.slice(0, 1));
+      if (mode !== "compare") setSelectedKeys((keys) => keys.slice(0, 1));
     },
     [dispatch],
   );
@@ -1026,14 +1105,38 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
     }
   }, [details, loadingKeys, recoverMissingSession, selectedKeys, sessionId]);
 
+  const wantsModVariants = isModsMode || (isVisualizeMode && unitViewerShowUnitCard && unitViewerShowModdedStats);
+  const modVariantsKey = wantsModVariants && selectedKeys.length === 1 ? selectedKeys[0] : undefined;
+  useEffect(() => {
+    if (!sessionId || !modVariantsKey) return;
+    const request = { unitKey: modVariantsKey, sessionId };
+    let cancelled = false;
+    const fail = (message: string) => {
+      if (cancelled || sessionIdRef.current !== request.sessionId) return;
+      if (isMissingUnitViewerSessionError(message) && recoverMissingSession(request.sessionId)) return;
+      setModVariants({ ...request, error: message });
+    };
+    const fallback = () =>
+      formatLocalized(localizedRef.current.unitViewerDetailsLoadFailed, "Failed to load {{key}}", {
+        key: request.unitKey,
+      });
+    window.api
+      ?.getUnitViewerModVariants(request.sessionId, request.unitKey)
+      .then((response) => {
+        if (!response?.success || !response.vanilla || !response.mods) return fail(response?.error || fallback());
+        if (!cancelled && sessionIdRef.current === request.sessionId) setModVariants({ ...request, response });
+      })
+      .catch((reason) => fail(reason instanceof Error ? reason.message : fallback()));
+    return () => {
+      cancelled = true;
+    };
+  }, [modVariantsKey, recoverMissingSession, sessionId]);
+
   const unitModOptions = useMemo(
     () =>
       enabledMods
         .filter((mod) => groups.some((group) => group.units.some((unit) => unit.originPackPath === mod.path)))
-        .map((mod) => ({
-          value: mod.path,
-          label: mod.humanName?.trim() || mod.name.replace(/\.pack$/i, ""),
-        })),
+        .map((mod) => ({ value: mod.path, label: getModLabel(mod) })),
     [enabledMods, groups],
   );
 
@@ -1247,6 +1350,84 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
     );
   };
 
+  const getModName = useCallback(
+    (path: string) => {
+      const mod = enabledMods.find((candidate) => candidate.path === path);
+      return mod ? getModLabel(mod) : getModLabel({ name: path.split(/[\\/]/).pop() || path });
+    },
+    [enabledMods],
+  );
+  const shownModVariants =
+    modVariants && modVariants.unitKey === modVariantsKey && modVariants.sessionId === sessionId
+      ? modVariants
+      : undefined;
+  const vanillaVariant = shownModVariants?.response?.vanilla;
+  const modSteps = shownModVariants?.response?.mods;
+  const modHistory = useMemo(
+    () =>
+      vanillaVariant && modSteps ? getModHistory({ vanilla: vanillaVariant, mods: modSteps }, context) : undefined,
+    [context, modSteps, vanillaVariant],
+  );
+  const addedByCaption = modHistory?.addedBy
+    ? formatLocalized(localized.unitViewerAddedBy, "Added by {{name}}", { name: getModName(modHistory.addedBy) })
+    : undefined;
+
+  const renderModCards = () => {
+    if (!modVariantsKey || !shownModVariants)
+      return <CardNotice>{localized.unitViewerLoadingUnit || "Loading unit…"}</CardNotice>;
+    if (!vanillaVariant || !modSteps)
+      return (
+        <CardNotice>
+          <span className="text-red-300">{shownModVariants.error}</span>
+        </CardNotice>
+      );
+    const cardIcons = { ...statIcons, ...(shownModVariants.response?.icons || {}) };
+    const vanillaStats = vanillaVariant.unit
+      ? calculateUnitViewerStats(vanillaVariant.unit, vanillaVariant.constants, context)
+      : undefined;
+    const card = (variant: UnitViewerVariant, caption: string, key: string, isVanilla?: boolean) => {
+      if (!variant.unit)
+        return (
+          <CardNotice key={key} caption={caption}>
+            {localized.unitViewerNotWithModAlone || "This unit does not exist with this mod alone."}
+          </CardNotice>
+        );
+      return (
+        <UnitCard
+          key={key}
+          unit={variant.unit}
+          stats={calculateUnitViewerStats(variant.unit, variant.constants, context)}
+          compareUnit={isVanilla ? undefined : vanillaVariant.unit}
+          compareStats={isVanilla ? undefined : vanillaStats}
+          statIconPaths={constants?.statIconPaths || {}}
+          icons={cardIcons}
+          imageSrc={cardImageSrc(variant.unit.unitCardPath)}
+          getModName={getModName}
+          caption={caption}
+          warning={
+            variant.missingData
+              ? localized.unitViewerMissingModData ||
+                "This unit uses data that is missing with this mod alone. Another enabled mod has it."
+              : undefined
+          }
+        />
+      );
+    };
+    // The mod list order: the last applied mod is the first in the list.
+    const changing = getChangingMods({ vanilla: vanillaVariant, mods: modSteps }, context).reverse();
+    return (
+      <>
+        {vanillaVariant.unit && card(vanillaVariant, localized.unitViewerVanilla || "Vanilla", "vanilla", true)}
+        {changing.map((mod) =>
+          card(mod.alone, mod.path === modHistory?.addedBy ? addedByCaption! : getModName(mod.path), `mod:${mod.path}`),
+        )}
+        {changing.length === 0 && (
+          <CardNotice>{localized.unitViewerNoModChanges || "No enabled mod changes this unit."}</CardNotice>
+        )}
+      </>
+    );
+  };
+
   const previewUnit = selectedKeys.length === 1 ? details[selectedKeys[0]] : undefined;
   const previewViews = useMemo(() => getPreviewViews(previewUnit?.visualParts ?? []), [previewUnit?.visualParts]);
   const previewView = previewViews.find((view) => view.id === previewViewId) ?? previewViews[0];
@@ -1307,7 +1488,7 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
         {localized.unitViewerOnlyWarhammer3 || "Unit Viewer is available only for Warhammer 3."}
       </div>
     );
-  const visibleUnitCardKeys = isVisualizeMode && !unitViewerShowUnitCard ? [] : selectedKeys;
+  const visibleUnitCardKeys = isModsMode || (isVisualizeMode && !unitViewerShowUnitCard) ? [] : selectedKeys;
 
   // Base surfaces use neutral-800: the app body colour (index.css) they showed through before
   // Tailwind 3.3 made the gray-950 shade resolve.
@@ -1396,7 +1577,7 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
             role="tablist"
             aria-label={localized.unitViewerMode || "Unit viewer mode"}
           >
-            {(["visualize", "compare"] as const).map((mode) => (
+            {(["visualize", "compare", "mods"] as const).map((mode) => (
               <button
                 key={mode}
                 type="button"
@@ -1411,7 +1592,9 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
               >
                 {mode === "visualize"
                   ? localized.unitViewerVisualize || "Visualize"
-                  : localized.unitViewerCompare || "Compare"}
+                  : mode === "compare"
+                    ? localized.unitViewerCompare || "Compare"
+                    : localized.unitViewerByMod || "By mod"}
               </button>
             ))}
           </div>
@@ -1472,6 +1655,17 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
                 />
                 {localized.unitViewerShowUnitCard || "Show unit card"}
               </label>
+              {unitViewerShowUnitCard && (
+                <label className="flex items-center gap-1 text-xs text-gray-400">
+                  <input
+                    type="checkbox"
+                    checked={unitViewerShowModdedStats}
+                    onChange={(event) => dispatch(setUnitViewerShowModdedStats(event.target.checked))}
+                    className="h-3.5 w-3.5 accent-blue-500"
+                  />
+                  {localized.unitViewerShowModdedStats || "Modded stats"}
+                </label>
+              )}
               <label className="flex items-center gap-1 text-xs text-gray-400">
                 <input
                   type="checkbox"
@@ -1492,7 +1686,7 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
               </label>
             </>
           )}
-          {!isVisualizeMode && (
+          {unitViewerMode === "compare" && (
             <label className="text-xs text-gray-400">
               {localized.unitViewerComparison || "Comparison"}{" "}
               <select
@@ -1519,27 +1713,29 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
         {error && groups.length > 0 && (
           <div className="border-b border-red-900 bg-red-950/70 px-4 py-2 text-sm text-red-200">{error}</div>
         )}
+        {isVisualizeMode && shownModVariants?.error && (
+          <div className="border-b border-red-900 bg-red-950/70 px-4 py-2 text-sm text-red-200">
+            {shownModVariants.error}
+          </div>
+        )}
         <div className="min-h-0 flex-1 overflow-auto p-4">
           {selectedKeys.length === 0 ? (
             <div className="flex h-full items-center justify-center text-gray-500">
               {isVisualizeMode
                 ? localized.unitViewerSelectUnitToVisualize || "Select a unit from the roster to visualize it."
-                : localized.unitViewerSelectUnits || "Select units from the roster to compare them."}
+                : isModsMode
+                  ? localized.unitViewerSelectUnitForMods ||
+                    "Select a unit from the roster to see what each mod changes."
+                  : localized.unitViewerSelectUnits || "Select units from the roster to compare them."}
             </div>
           ) : (
             <div className="flex items-start gap-3">
+              {isModsMode && renderModCards()}
               {visibleUnitCardKeys.map((key, index) => {
                 const unit = details[key];
                 const stats = calculated[key];
                 if (!unit || !stats)
-                  return (
-                    <div
-                      key={key}
-                      className="flex h-40 w-[370px] shrink-0 items-center justify-center rounded border border-gray-700 bg-gray-900 text-gray-300"
-                    >
-                      {localized.unitViewerLoadingUnit || "Loading unit…"}
-                    </div>
-                  );
+                  return <CardNotice key={key}>{localized.unitViewerLoadingUnit || "Loading unit…"}</CardNotice>;
                 const comparisonKey = getComparisonKey(key, index);
                 return (
                   <UnitCard
@@ -1551,6 +1747,9 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
                     statIconPaths={constants?.statIconPaths || {}}
                     icons={{ ...statIcons, ...(icons[key] || {}) }}
                     imageSrc={cardImageSrc(details[key]?.unitCardPath)}
+                    modHistory={isVisualizeMode ? modHistory : undefined}
+                    getModName={getModName}
+                    caption={isVisualizeMode ? addedByCaption : undefined}
                     onRemove={() => setSelectedKeys((keys) => keys.filter((unitKey) => unitKey !== key))}
                     onMoveLeft={index > 0 ? () => moveSelectedUnit(index, -1) : undefined}
                     onMoveRight={index < selectedKeys.length - 1 ? () => moveSelectedUnit(index, 1) : undefined}

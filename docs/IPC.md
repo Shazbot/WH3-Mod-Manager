@@ -114,6 +114,8 @@ Rust paths are below `native/crates/whmm-backend/src/`.
 | Opening paths and links                                                                                | `shell_open.rs`                                                                                                                  |
 | Game shortcuts (`createGameShortcut`, `requestShortcutGame`)                                           | `app/shortcuts.rs`, `app/game.rs`                                                                                                |
 
+Unit Viewer: `getUnitViewerDetails(sessionId, unitKey)` answers one unit of the built model; `getUnitViewerModVariants(sessionId, unitKey)` answers `{vanilla, mods: [{path, alone, step}], icons}` (the unit from vanilla, from vanilla plus each mod, and from the mods applied so far, in application order). The second loads the unit tables on first use ([CACHES.md](CACHES.md)).
+
 ## Behaviour worth knowing
 
 - **Game store.** `appFolderPaths.store` is `"steam"` or `"epic"` (missing means Steam). An Epic game has an empty

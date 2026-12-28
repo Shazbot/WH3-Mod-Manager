@@ -6,6 +6,7 @@ import appReducer, {
   setSkillTreesDisplayMode,
   setTechnologyTreesDisplayMode,
   setUnitViewerMode,
+  setUnitViewerShowModdedStats,
   setUnitViewerShowUnitCard,
   setUnitViewerShowWireframe,
   setUnitViewerUnsyncedAnimations,
@@ -109,6 +110,8 @@ describe("unit viewer mode", () => {
     const invalid = appReducer(initialState, setFromConfig({ ...initialState, unitViewerMode: "other" } as never));
     expect(invalid.unitViewerMode).toBe("visualize");
     expect(appReducer(restored, setUnitViewerMode("compare")).unitViewerMode).toBe("compare");
+    const byMod = appReducer(initialState, setFromConfig(configWith({ ...initialState, unitViewerMode: "mods" })));
+    expect(byMod.unitViewerMode).toBe("mods");
   });
 
   it("restores and updates the wireframe option", () => {
@@ -127,6 +130,19 @@ describe("unit viewer mode", () => {
     );
     expect(restored.unitViewerUnsyncedAnimations).toBe(false);
     expect(appReducer(restored, setUnitViewerUnsyncedAnimations(true)).unitViewerUnsyncedAnimations).toBe(true);
+  });
+
+  it("restores and updates the modded stats option, off unless saved", () => {
+    const legacyConfig = { ...initialState } as Partial<AppState>;
+    delete legacyConfig.unitViewerShowModdedStats;
+    expect(appReducer(initialState, setFromConfig(configWith(legacyConfig))).unitViewerShowModdedStats).toBe(false);
+
+    const restored = appReducer(
+      initialState,
+      setFromConfig(configWith({ ...initialState, unitViewerShowModdedStats: true })),
+    );
+    expect(restored.unitViewerShowModdedStats).toBe(true);
+    expect(appReducer(restored, setUnitViewerShowModdedStats(false)).unitViewerShowModdedStats).toBe(false);
   });
 
   it("restores and updates the unit card option", () => {

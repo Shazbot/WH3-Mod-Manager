@@ -11,6 +11,7 @@ import type {
   UnitViewerAssetsPrewarmResponse,
   UnitViewerCatalogResponse,
   UnitViewerDetailsResponse,
+  UnitViewerModVariantsResponse,
 } from "../unitViewer/types";
 import type { VariantMeshCatalogResponse } from "../visuals/variantMesh";
 import type { AppControlRequest, AppControlResponse } from "../appControl/protocol";
@@ -629,6 +630,7 @@ export interface WhmmApi {
   }>;
   getUnitViewerCatalog: (enabledMods: Mod[]) => Promise<UnitViewerCatalogResponse>;
   getUnitViewerDetails: (sessionId: string, unitKey: string) => Promise<UnitViewerDetailsResponse>;
+  getUnitViewerModVariants: (sessionId: string, unitKey: string) => Promise<UnitViewerModVariantsResponse>;
   getUnitViewerAnimationBinClips: (
     sessionId: string,
     tableName: string,

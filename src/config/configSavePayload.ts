@@ -163,6 +163,7 @@ export function selectConfigSavePayload(appState: AppState): ConfigSavePayload {
       unitViewerShowWireframe: appState.unitViewerShowWireframe,
       unitViewerUnsyncedAnimations: appState.unitViewerUnsyncedAnimations,
       unitViewerShowUnitCard: appState.unitViewerShowUnitCard,
+      unitViewerShowModdedStats: appState.unitViewerShowModdedStats,
       recentPackPaths: appState.recentPackPaths,
       loadOrderRules: appState.loadOrderRules,
       disabledModLoadOrderRules: appState.disabledModLoadOrderRules,

@@ -161,6 +161,7 @@ export interface TauriAppCommands extends Pick<
   | "appGetVisualsUnitParts"
   | "appGetUnitViewerCatalog"
   | "appGetUnitViewerDetails"
+  | "appGetUnitViewerModVariants"
   | "appGetUnitViewerAnimationBinClips"
   | "appGetUnitViewerSkeletonAnim"
   | "appGetUnitViewerVariantMeshCatalog"
@@ -1880,6 +1881,9 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     ),
     getUnitViewerCatalog: invoke("getUnitViewerCatalog", (commands, mods: Mod[]) =>
       parseMember(() => commands.appGetUnitViewerCatalog(toSortedModArgs(mods))),
+    ),
+    getUnitViewerModVariants: invoke("getUnitViewerModVariants", (commands, sessionId: string, unitKey: string) =>
+      parseMember(() => commands.appGetUnitViewerModVariants(sessionId, unitKey)),
     ),
     getUnitViewerDetails: invoke("getUnitViewerDetails", (commands, sessionId: string, unitKey: string) =>
       parseMember(() => commands.appGetUnitViewerDetails(sessionId, unitKey)),

@@ -1767,6 +1767,22 @@ pub async fn app_get_unit_viewer_catalog(
     ))
 }
 
+/// `getUnitViewerModVariants`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_unit_viewer_mod_variants(
+    backend: Backends<'_>,
+    session_id: String,
+    unit_key: String,
+) -> MemberAnswer {
+    Ok(member_answer(
+        backend
+            .app()
+            .unit_viewer_mod_variants_text(&session_id, &unit_key)
+            .await,
+    ))
+}
+
 /// `getUnitViewerDetails`.
 #[tauri::command]
 #[specta::specta]

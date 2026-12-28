@@ -624,4 +624,96 @@ describe("Unit Viewer UI", () => {
     expect(screen.queryByText("Unit Viewer session expired")).not.toBeInTheDocument();
     expect(await screen.findByText("Test Attribute")).toBeInTheDocument();
   });
+
+  const unitA = built.units.get("unit_a")!;
+  const variantOf = (changes?: Partial<UnitViewerUnitModel>) => ({
+    constants: built.constants,
+    unit: changes && { ...unitA, ...changes },
+  });
+  const openAlpha = async () => {
+    await screen.findByText("Culture");
+    fireEvent.click(screen.getByText("Culture"));
+    fireEvent.click(screen.getByRole("button", { name: "Alpha" }));
+  };
+
+  it("tags the stats and attributes the mods changed while Modded stats is on", async () => {
+    const mod = createEnabledMod();
+    const attributes = [...unitA.attributes, { key: "new", name: "New Attribute", description: "", iconPath: "" }];
+    const changed = { armour: 25, attributes };
+    window.api!.getUnitViewerDetails = vi
+      .fn()
+      .mockResolvedValue({ success: true, unit: { ...unitA, ...changed }, icons: {} });
+    window.api!.getUnitViewerModVariants = vi.fn().mockResolvedValue({
+      success: true,
+      vanilla: variantOf({}),
+      mods: [{ path: mod.path, alone: variantOf(changed), step: variantOf(changed) }],
+      icons: {},
+    });
+    const { store } = renderViewer([mod]);
+    await openAlpha();
+
+    const checkbox = screen.getByRole("checkbox", { name: "Modded stats" });
+    expect(checkbox).not.toBeChecked();
+    expect(window.api!.getUnitViewerModVariants).not.toHaveBeenCalled();
+    fireEvent.click(checkbox);
+    expect(store.getState().app.unitViewerShowModdedStats).toBe(true);
+
+    const row = await screen.findByTitle("Example: 0 -> 25");
+    expect(row).toHaveTextContent("Armour");
+    expect(row).toHaveTextContent("Example");
+    expect(row).toHaveTextContent("25(+25)");
+    expect(screen.getByText("New Attribute").parentElement).toHaveTextContent("Example");
+    expect(screen.getByText("Test Attribute").parentElement).not.toHaveTextContent("Example");
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Show unit card" }));
+    expect(screen.queryByRole("checkbox", { name: "Modded stats" })).not.toBeInTheDocument();
+  });
+
+  it("shows vanilla and one card per changing mod in By mod mode", async () => {
+    const mod = createEnabledMod();
+    const second = { ...mod, humanName: "Second", name: "second.pack", path: "/game/data/second.pack" };
+    window.api!.getUnitViewerModVariants = vi.fn().mockResolvedValue({
+      success: true,
+      vanilla: variantOf({}),
+      // application order: the mod list shows the reverse
+      mods: [
+        { path: second.path, alone: variantOf(), step: variantOf({}) },
+        {
+          path: mod.path,
+          alone: { ...variantOf({ armour: 30 }), missingData: true },
+          step: variantOf({ armour: 30 }),
+        },
+      ],
+      icons: {},
+    });
+    previewModel.mockClear();
+    renderViewer([mod, second]);
+    await screen.findByText("Culture");
+    fireEvent.click(screen.getByRole("tab", { name: "By mod" }));
+    await openAlpha();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("missing with this mod alone");
+    const cards = document.querySelectorAll("article");
+    expect(cards).toHaveLength(2);
+    expect(cards[0]).toHaveTextContent("Vanilla");
+    expect(cards[1]).toHaveTextContent("Example");
+    expect(cards[1]).toHaveTextContent("30(+30)");
+    expect(screen.getByText("This unit does not exist with this mod alone.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Remove Alpha/ })).not.toBeInTheDocument();
+    expect(previewModel).not.toHaveBeenCalled();
+  });
+
+  it("says so in By mod mode when no mod changes the unit, and recovers an expired session", async () => {
+    window.api!.getUnitViewerModVariants = vi
+      .fn()
+      .mockResolvedValueOnce({ success: false, error: "Unit Viewer session expired" })
+      .mockResolvedValue({ success: true, vanilla: variantOf({}), mods: [], icons: {} });
+    renderViewer();
+    await screen.findByText("Culture");
+    fireEvent.click(screen.getByRole("tab", { name: "By mod" }));
+    await openAlpha();
+
+    expect(await screen.findByText("No enabled mod changes this unit.")).toBeInTheDocument();
+    expect(window.api!.getUnitViewerCatalog).toHaveBeenCalledTimes(2);
+  });
 });

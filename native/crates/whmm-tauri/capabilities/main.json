@@ -123,6 +123,7 @@
     "allow-app-get-visuals-unit-parts",
     "allow-app-get-unit-viewer-catalog",
     "allow-app-get-unit-viewer-details",
+    "allow-app-get-unit-viewer-mod-variants",
     "allow-app-get-unit-viewer-animation-bin-clips",
     "allow-app-get-unit-viewer-skeleton-anim",
     "allow-app-get-unit-viewer-variant-mesh-catalog",
