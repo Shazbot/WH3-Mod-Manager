@@ -22,6 +22,8 @@ export type OptionDefinition = {
   id: string;
   category: OptionCategoryId;
   section?: OptionSection;
+  /** The option this one is a sub-option of: listed right after it, and found together with it. */
+  parent?: string;
   label: OptionText;
   /** Help texts, and the labels of further controls of a grouped option. */
   help: OptionText[];

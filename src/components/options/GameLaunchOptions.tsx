@@ -262,6 +262,9 @@ export const gameLaunchOptions: OptionDefinition[] = [
     id: entry.option,
     category: "launch",
     section: startParameters,
+    // The deepest sub-option is shown under the one before it, whatever it requires.
+    parent:
+      entry.option === "LowDetailSkipDataMods" ? "LowDetailModAssets" : "parent" in entry ? entry.parent : undefined,
     label: { key: entry.label },
     help: [
       { key: entry.description },

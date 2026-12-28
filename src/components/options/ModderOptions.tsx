@@ -133,6 +133,7 @@ const CompatCheckVanillaOption = memo(() => {
   return (
     <CheckboxRow
       id="enable-compatCheckVanillaPacksMsg"
+      level={1}
       label={text(TEXT.compat)}
       help={text(TEXT.compatHelp)}
       checked={!!isCompatCheckingVanillaPacks}
@@ -163,6 +164,7 @@ const CompressionAnalysisOption = memo(() => {
         </>
       }
       helpId="option-compressionAnalysis-help"
+      level={1}
     >
       <OptionButton
         disabled={!!unavailable}
@@ -185,6 +187,33 @@ export const modderOptions: OptionDefinition[] = [
     Component: FeaturesForModdersOption,
   },
   {
+    id: "moddersPrefix",
+    category: "modders",
+    parent: "featuresForModders",
+    label: TEXT.prefix,
+    help: [TEXT.prefixHelp],
+    isVisible: ({ isModder }) => isModder,
+    Component: ModdersPrefixOption,
+  },
+  {
+    id: "compatCheckVanillaPacks",
+    category: "modders",
+    parent: "featuresForModders",
+    label: TEXT.compat,
+    help: [TEXT.compatHelp],
+    isVisible: ({ isModder }) => isModder,
+    Component: CompatCheckVanillaOption,
+  },
+  {
+    id: "compressionAnalysis",
+    category: "modders",
+    parent: "featuresForModders",
+    label: TEXT.compression,
+    help: [TEXT.compressionHelp, TEXT.compressionOnlyWH3, TEXT.compressionNoMods],
+    isVisible: ({ isModder }) => isModder,
+    Component: CompressionAnalysisOption,
+  },
+  {
     id: "allowDisablingAlwaysEnabledMods",
     category: "modders",
     label: TEXT.allowDisabling,
@@ -197,29 +226,5 @@ export const modderOptions: OptionDefinition[] = [
     label: TEXT.compressUpload,
     help: [TEXT.compressUploadHelp],
     Component: CompressOnUploadOption,
-  },
-  {
-    id: "moddersPrefix",
-    category: "modders",
-    label: TEXT.prefix,
-    help: [TEXT.prefixHelp],
-    isVisible: ({ isModder }) => isModder,
-    Component: ModdersPrefixOption,
-  },
-  {
-    id: "compatCheckVanillaPacks",
-    category: "modders",
-    label: TEXT.compat,
-    help: [TEXT.compatHelp],
-    isVisible: ({ isModder }) => isModder,
-    Component: CompatCheckVanillaOption,
-  },
-  {
-    id: "compressionAnalysis",
-    category: "modders",
-    label: TEXT.compression,
-    help: [TEXT.compressionHelp, TEXT.compressionOnlyWH3, TEXT.compressionNoMods],
-    isVisible: ({ isModder }) => isModder,
-    Component: CompressionAnalysisOption,
   },
 ];

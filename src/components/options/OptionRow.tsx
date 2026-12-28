@@ -91,6 +91,12 @@ export const OptionHeading = memo(
 );
 OptionHeading.displayName = "OptionHeading";
 
+/** The controls under an OptionHeading, joined by a line on the left. */
+export const OptionGroup = memo(({ children }: { children: ReactNode }) => (
+  <div className="mt-2 border-l-2 border-gray-300 pl-4 dark:border-gray-600">{children}</div>
+));
+OptionGroup.displayName = "OptionGroup";
+
 const buttonColors = {
   gray: "bg-gray-600 enabled:hover:bg-gray-500",
   purple: "bg-purple-600 enabled:hover:bg-purple-700",

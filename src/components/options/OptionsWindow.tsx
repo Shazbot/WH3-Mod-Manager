@@ -5,7 +5,7 @@ import { useAppSelector } from "../../hooks";
 import { useLocalizations } from "../../localizationContext";
 import { gameToSupportedGameOptions } from "../../supportedGames";
 import { Modal } from "../../flowbite";
-import { OptionHeading } from "./OptionRow";
+import { OptionGroup, OptionHeading } from "./OptionRow";
 import { optionCategories, visibleOptions } from "./registry";
 import { searchOptions } from "./search";
 import { useOptionText } from "./text";
@@ -18,14 +18,16 @@ const rememberCategory = (category: OptionCategoryId) => {
   rememberedCategory = category;
 };
 
-/** Consecutive options of one section, shown under one heading. */
+/** Consecutive options of one section, shown under one heading, or an option with its sub-options. */
 type Block = { key: string; section?: OptionSection; options: OptionDefinition[] };
 
 const toBlocks = (options: OptionDefinition[]) => {
   const blocks: Block[] = [];
   for (const option of options) {
     const previous = blocks[blocks.length - 1];
-    if (option.section && previous?.section?.id === option.section.id) previous.options.push(option);
+    const isInSection = option.section && previous?.section?.id === option.section.id;
+    const isSubOption = option.parent && previous?.options.some((other) => other.id === option.parent);
+    if (previous && (isInSection || isSubOption)) previous.options.push(option);
     else blocks.push({ key: option.section?.id ?? option.id, section: option.section, options: [option] });
   }
   return blocks;
@@ -37,24 +39,32 @@ const TEXT = {
   close: { key: "close", fallback: "Close" },
 };
 
+// A line between blocks, so what belongs together reads as one.
+const blockListClassName = "divide-y divide-gray-200 dark:divide-gray-700";
+
 const OptionBlocks = memo(({ options }: { options: OptionDefinition[] }) => {
   const text = useOptionText();
 
   return (
     <>
-      {toBlocks(options).map((block) => (
-        <div key={block.key}>
-          {block.section && (
-            <OptionHeading
-              title={text(block.section.title)}
-              help={block.section.help && <p className={block.section.helpClassName}>{text(block.section.help)}</p>}
-            />
-          )}
-          {block.options.map((option) => (
-            <option.Component key={option.id} optionId={option.id} />
-          ))}
-        </div>
-      ))}
+      {toBlocks(options).map((block) => {
+        const rows = block.options.map((option) => <option.Component key={option.id} optionId={option.id} />);
+        return (
+          <div key={block.key} className="py-3 first:pt-0 last:pb-0">
+            {block.section ? (
+              <>
+                <OptionHeading
+                  title={text(block.section.title)}
+                  help={block.section.help && <p className={block.section.helpClassName}>{text(block.section.help)}</p>}
+                />
+                <OptionGroup>{rows}</OptionGroup>
+              </>
+            ) : (
+              rows
+            )}
+          </div>
+        );
+      })}
     </>
   );
 });
@@ -215,7 +225,11 @@ const OptionsWindow = memo(({ onClose }: OptionsWindowProps) => {
             className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6 scrollbar scrollbar-track-gray-700 scrollbar-thumb-blue-700"
           >
             <div className="flex max-w-3xl flex-col gap-6">
-              {!isSearching && <OptionBlocks options={options.filter((option) => option.category === selected)} />}
+              {!isSearching && (
+                <div className={blockListClassName}>
+                  <OptionBlocks options={options.filter((option) => option.category === selected)} />
+                </div>
+              )}
               {isSearching && results.length === 0 && (
                 <p role="status" className="text-sm text-gray-500 dark:text-gray-400">
                   {text(TEXT.noResults)}
@@ -232,7 +246,7 @@ const OptionsWindow = memo(({ onClose }: OptionsWindowProps) => {
                       >
                         {text(category.label)}
                       </h4>
-                      <div className="flex flex-col gap-6">
+                      <div className={blockListClassName}>
                         <OptionBlocks options={results.filter((option) => option.category === category.id)} />
                       </div>
                     </section>

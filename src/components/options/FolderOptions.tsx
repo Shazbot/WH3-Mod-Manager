@@ -15,7 +15,7 @@ import OptimizerRunReportButton from "../OptimizerRunReportButton";
 import WorkshopOptimizerOptions, { workshopOptimizerSearchTexts } from "../WorkshopOptimizerOptions";
 import { formatWorkshopStagingBytes, formatWorkshopStagingFolderSize } from "./format";
 import { useOptionsContext } from "./OptionsContext";
-import { ModChoiceButtons, modChoiceTexts, OptionButton, OptionHeading, OptionRow } from "./OptionRow";
+import { CheckboxRow, ModChoiceButtons, modChoiceTexts, OptionButton, OptionHeading, OptionRow } from "./OptionRow";
 import { selectEnabledMods } from "./selectors";
 import { useOptionText } from "./text";
 import type { OptionDefinition, OptionSection } from "./types";
@@ -510,64 +510,52 @@ const StagingOption = memo(() => {
         {!canCreateSymbolicLinks && <p className="mt-2 px-2 text-xs text-red-400">{text(TEXT.symlinkUnavailable)}</p>}
 
         {currentGame === "wh3" && workshopModStagingMode === "copy" && (
-          <div className="mt-3 border-t border-gray-600 pt-3">
-            <label className="flex cursor-pointer items-start px-2">
-              <input
-                className="mt-1"
-                type="checkbox"
-                id="compress-workshop-mods-on-start"
-                checked={!!compressWorkshopModsOnStart || !!optimizeWorkshopModsOnStart}
-                disabled={!!optimizeWorkshopModsOnStart}
-                onChange={() => dispatch(toggleCompressWorkshopModsOnStart())}
-              />
-              <span className={`ml-3 ${optimizeWorkshopModsOnStart ? "opacity-60" : ""}`}>
-                <span className="block">{text(TEXT.compress)}</span>
-                <span className="mt-1 block text-xs text-gray-400">
-                  {optimizeWorkshopModsOnStart ? text(TEXT.compressOptimizeHelp) : text(TEXT.compressHelp)}
-                </span>
-              </span>
-            </label>
-            <label className="mt-3 flex cursor-pointer items-start px-2">
-              <input
-                className="mt-1"
-                type="checkbox"
-                id="optimize-workshop-mods-on-start"
-                checked={!!optimizeWorkshopModsOnStart}
-                onChange={() => dispatch(toggleOptimizeWorkshopModsOnStart())}
-              />
-              <span className="ml-3">
-                <span className="block">{text(TEXT.optimize)}</span>
-                <span className="mt-1 block text-xs text-gray-400">{text(TEXT.optimizeHelp)}</span>
-              </span>
-            </label>
-            {optimizeWorkshopModsOnStart && <WorkshopOptimizerOptions />}
-            {optimizeWorkshopModsOnStart && lastOptimizerRun && (
-              <p className="mt-2 px-2 text-xs text-gray-400">
-                {(localized.optimizerLastRun || "Last run: {{summary}}").replace("{{summary}}", lastOptimizerRun)}
-              </p>
-            )}
-            <div className="mt-2 flex flex-wrap items-center gap-2 px-2">
-              {optimizeWorkshopModsOnStart && <OptimizeNowButton />}
-              <OptimizerRunReportButton />
-            </div>
-            {(workshopOptimizerCacheInfo.hasContents || isClearingWorkshopOptimizerCache) && (
-              <div className="mt-2 flex flex-wrap items-center gap-3 px-2">
-                <OptionButton
-                  disabled={isClearingWorkshopOptimizerCache}
-                  onClick={() => void clearWorkshopOptimizerCache()}
-                >
-                  {isClearingWorkshopOptimizerCache ? text(TEXT.clearing) : text(TEXT.clearCache)}
-                </OptionButton>
-                <span className="text-xs text-gray-400">
-                  {(localized.workshopOptimizerCacheSize || "Cache size: {{size}}").replace(
-                    "{{size}}",
-                    formatWorkshopStagingBytes(workshopOptimizerCacheInfo.size),
-                  )}
-                </span>
+          <div className="mt-3 border-t border-gray-600 px-2 pt-2">
+            <CheckboxRow
+              id="compress-workshop-mods-on-start"
+              label={text(TEXT.compress)}
+              help={optimizeWorkshopModsOnStart ? text(TEXT.compressOptimizeHelp) : text(TEXT.compressHelp)}
+              disabled={!!optimizeWorkshopModsOnStart}
+              checked={!!compressWorkshopModsOnStart || !!optimizeWorkshopModsOnStart}
+              onChange={() => dispatch(toggleCompressWorkshopModsOnStart())}
+            />
+            <CheckboxRow
+              id="optimize-workshop-mods-on-start"
+              label={text(TEXT.optimize)}
+              help={text(TEXT.optimizeHelp)}
+              checked={!!optimizeWorkshopModsOnStart}
+              onChange={() => dispatch(toggleOptimizeWorkshopModsOnStart())}
+            />
+            <div className="ml-6">
+              {optimizeWorkshopModsOnStart && <WorkshopOptimizerOptions />}
+              {optimizeWorkshopModsOnStart && lastOptimizerRun && (
+                <p className="mt-2 text-xs text-gray-400">
+                  {(localized.optimizerLastRun || "Last run: {{summary}}").replace("{{summary}}", lastOptimizerRun)}
+                </p>
+              )}
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {optimizeWorkshopModsOnStart && <OptimizeNowButton />}
+                <OptimizerRunReportButton />
               </div>
-            )}
+              {(workshopOptimizerCacheInfo.hasContents || isClearingWorkshopOptimizerCache) && (
+                <div className="mt-2 flex flex-wrap items-center gap-3">
+                  <OptionButton
+                    disabled={isClearingWorkshopOptimizerCache}
+                    onClick={() => void clearWorkshopOptimizerCache()}
+                  >
+                    {isClearingWorkshopOptimizerCache ? text(TEXT.clearing) : text(TEXT.clearCache)}
+                  </OptionButton>
+                  <span className="text-xs text-gray-400">
+                    {(localized.workshopOptimizerCacheSize || "Cache size: {{size}}").replace(
+                      "{{size}}",
+                      formatWorkshopStagingBytes(workshopOptimizerCacheInfo.size),
+                    )}
+                  </span>
+                </div>
+              )}
+            </div>
             {(compressWorkshopModsOnStart || optimizeWorkshopModsOnStart) && (
-              <p className="mt-2 px-2 text-xs text-amber-300">
+              <p className="mt-2 text-xs text-amber-300">
                 {localized.workshopMultiplayerWarning ||
                   "Multiplayer needs identical packs for every player: turn off Compress and Optimize mods for multiplayer sessions."}
               </p>
@@ -576,20 +564,14 @@ const StagingOption = memo(() => {
         )}
 
         {workshopModStagingMode !== "disabled" && (
-          <div className="mt-3 border-t border-gray-600 pt-3">
-            <label className="flex cursor-pointer items-start px-2">
-              <input
-                className="mt-1"
-                type="checkbox"
-                id="clean-up-workshop-mods-after-game-exit"
-                checked={!!cleanUpWorkshopModStagingAfterGameExit}
-                onChange={() => dispatch(toggleCleanUpWorkshopModStagingAfterGameExit())}
-              />
-              <span className="ml-3">
-                <span className="block">{text(TEXT.cleanUp)}</span>
-                <span className="mt-1 block text-xs text-gray-400">{text(TEXT.cleanUpHelp)}</span>
-              </span>
-            </label>
+          <div className="mt-3 border-t border-gray-600 px-2 pt-2">
+            <CheckboxRow
+              id="clean-up-workshop-mods-after-game-exit"
+              label={text(TEXT.cleanUp)}
+              help={text(TEXT.cleanUpHelp)}
+              checked={!!cleanUpWorkshopModStagingAfterGameExit}
+              onChange={() => dispatch(toggleCleanUpWorkshopModStagingAfterGameExit())}
+            />
           </div>
         )}
       </fieldset>

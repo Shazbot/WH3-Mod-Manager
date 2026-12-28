@@ -2,7 +2,7 @@ import React, { memo, useCallback, useState } from "react";
 import { createBisectedModListPresets, setIsPackSearcherOpen } from "../../appSlice";
 import { useAppDispatch, useAppSelector } from "../../hooks";
 import { useOptionsContext } from "./OptionsContext";
-import { CheckboxRow, OptionButton, OptionHeading, OptionRow } from "./OptionRow";
+import { CheckboxRow, OptionButton, OptionGroup, OptionHeading, OptionRow } from "./OptionRow";
 import { useOptionText } from "./text";
 import type { OptionDefinition, OptionText } from "./types";
 
@@ -71,12 +71,16 @@ const LogsOption = memo(() => {
     <div className="flex flex-col gap-4">
       <div>
         <OptionHeading title={text(TEXT.appLogs)} help={text(TEXT.appLogsHelp)} />
-        <LogButtons target="appLogFile" label={TEXT.mainLog} />
-        <LogButtons target="appLogsFolder" label={TEXT.logsFolder} />
+        <OptionGroup>
+          <LogButtons target="appLogFile" label={TEXT.mainLog} />
+          <LogButtons target="appLogsFolder" label={TEXT.logsFolder} />
+        </OptionGroup>
       </div>
       <div>
         <OptionHeading title={text(TEXT.gameLogs)} help={text(TEXT.gameLogsHelp)} />
-        <LogButtons target="latestGameScriptLog" label={TEXT.latestLog} disabled={!gamePath} />
+        <OptionGroup>
+          <LogButtons target="latestGameScriptLog" label={TEXT.latestLog} disabled={!gamePath} />
+        </OptionGroup>
       </div>
       {logPathStatus && (
         <p
@@ -109,23 +113,27 @@ const BisectOption = memo(() => {
 
   return (
     <div>
-      <CheckboxRow
-        id="bisect-ignore-dependencies"
-        label={text(TEXT.ignoreDependencies)}
-        help={text(TEXT.ignoreDependenciesHelp)}
-        checked={isIgnoringDependencies}
-        onChange={setIsIgnoringDependencies}
-      />
-      <OptionRow label={text(TEXT.bisect)} help={text(TEXT.bisectHelp)} helpId="option-bisect-help">
-        <OptionButton aria-describedby="option-bisect-help" onClick={(e) => bisectModList(false, e.shiftKey)}>
-          {text(TEXT.bisect)}
-        </OptionButton>
-      </OptionRow>
-      <OptionRow label={text(TEXT.bisectRandom)} help={text(TEXT.bisectRandomHelp)} helpId="option-bisectRandom-help">
-        <OptionButton aria-describedby="option-bisectRandom-help" onClick={(e) => bisectModList(true, e.shiftKey)}>
-          {text(TEXT.bisectRandom)}
-        </OptionButton>
-      </OptionRow>
+      <OptionHeading title={text(TEXT.bisect)} help={text(TEXT.bisectHelp)} helpId="option-bisect-help" />
+      <OptionGroup>
+        <div className="flex flex-wrap gap-2 py-1">
+          <OptionButton aria-describedby="option-bisect-help" onClick={(e) => bisectModList(false, e.shiftKey)}>
+            {text(TEXT.bisect)}
+          </OptionButton>
+          <OptionButton aria-describedby="option-bisectRandom-help" onClick={(e) => bisectModList(true, e.shiftKey)}>
+            {text(TEXT.bisectRandom)}
+          </OptionButton>
+        </div>
+        <p id="option-bisectRandom-help" className="text-xs text-gray-500 dark:text-gray-400">
+          {`${text(TEXT.bisectRandom)}: ${text(TEXT.bisectRandomHelp)}`}
+        </p>
+        <CheckboxRow
+          id="bisect-ignore-dependencies"
+          label={text(TEXT.ignoreDependencies)}
+          help={text(TEXT.ignoreDependenciesHelp)}
+          checked={isIgnoringDependencies}
+          onChange={setIsIgnoringDependencies}
+        />
+      </OptionGroup>
     </div>
   );
 });

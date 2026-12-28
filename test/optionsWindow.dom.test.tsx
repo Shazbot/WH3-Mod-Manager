@@ -201,6 +201,24 @@ describe("options window", () => {
     expect(screen.getByRole("status")).toHaveTextContent(localized.optionsNoResults);
   });
 
+  it("lists every sub-option after its parent, and finds the two together", () => {
+    for (const [index, option] of optionRegistry.entries()) {
+      if (!option.parent) continue;
+      const parent = optionRegistry.findIndex((other) => other.id === option.parent);
+      expect(parent).toBeGreaterThanOrEqual(0);
+      expect(parent).toBeLessThan(index);
+      // Only the parent and its other sub-options come before it.
+      for (const between of optionRegistry.slice(parent + 1, index)) expect(between.parent).toBeTruthy();
+    }
+
+    renderMenu({ isFeaturesForModdersEnabled: true });
+    openWindow();
+    search(localized.prefixForModders);
+    expect(screen.getByRole("textbox", { name: localized.prefixForModders })).toBeInTheDocument();
+    expect(checkbox("featuresForModders")).toBeInTheDocument();
+    expect(checkbox("compressModsOnUpload")).not.toBeInTheDocument();
+  });
+
   it("finds options by their English text while another language shows", () => {
     const german = de as unknown as Record<string, string>;
     renderMenu({}, german);

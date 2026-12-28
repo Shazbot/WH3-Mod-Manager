@@ -20,7 +20,7 @@ import { Select as FormSelect } from "../../flowbite";
 import { useAppDispatch, useAppSelector } from "../../hooks";
 import { hideableMainWindowTabs } from "../../utility/frontend/mainWindowTabs";
 import OptionsSelect from "./OptionsSelect";
-import { CheckboxRow, OptionHeading, OptionRow } from "./OptionRow";
+import { CheckboxRow, OptionGroup, OptionHeading, OptionRow } from "./OptionRow";
 import { useOptionText } from "./text";
 import type { OptionDefinition, OptionSection, OptionText } from "./types";
 
@@ -240,18 +240,20 @@ const SidebarTabsOption = memo(() => {
   return (
     <div>
       <OptionHeading title={text(TEXT.sidebarTabs)} help={text(TEXT.sidebarTabsHelp)} />
-      {/* Tabs that need Features For Modders stay listed, with a note, so they can be set up ahead of time. */}
-      {hideableMainWindowTabs.map((tabOption) => (
-        <CheckboxRow
-          key={tabOption.tab}
-          id={`toggleSidebarTab-${tabOption.tab}`}
-          label={text({ key: tabOption.labelKey, fallback: tabOption.fallbackLabel })}
-          help={tabOption.isForModders ? `(${text(TEXT.needsModders)})` : undefined}
-          level={1}
-          checked={!hiddenMainWindowTabs.includes(tabOption.tab)}
-          onChange={() => dispatch(toggleMainWindowTabHidden(tabOption.tab))}
-        />
-      ))}
+      <OptionGroup>
+        {/* Tabs that need Features For Modders stay listed, with a note, so they can be set up ahead of time. */}
+        {hideableMainWindowTabs.map((tabOption) => (
+          <CheckboxRow
+            key={tabOption.tab}
+            id={`toggleSidebarTab-${tabOption.tab}`}
+            label={text({ key: tabOption.labelKey, fallback: tabOption.fallbackLabel })}
+            help={tabOption.isForModders ? `(${text(TEXT.needsModders)})` : undefined}
+
+            checked={!hiddenMainWindowTabs.includes(tabOption.tab)}
+            onChange={() => dispatch(toggleMainWindowTabHidden(tabOption.tab))}
+          />
+        ))}
+      </OptionGroup>
     </div>
   );
 });
@@ -270,24 +272,26 @@ const TreeDisplayOption = memo(() => {
   return (
     <div>
       <OptionHeading title={text(TEXT.treeDisplay)} help={text(TEXT.treeDisplayHelp)} />
-      <OptionRow label={text(TEXT.skillTrees)} controlId="skillTreesDisplayMode" level={1}>
-        <FormSelect
-          id="skillTreesDisplayMode"
-          value={skillTreesDisplayMode}
-          onChange={(event) => dispatch(setSkillTreesDisplayMode(event.target.value as TreeDisplayMode))}
-        >
-          {modes}
-        </FormSelect>
-      </OptionRow>
-      <OptionRow label={text(TEXT.techTrees)} controlId="technologyTreesDisplayMode" level={1}>
-        <FormSelect
-          id="technologyTreesDisplayMode"
-          value={technologyTreesDisplayMode}
-          onChange={(event) => dispatch(setTechnologyTreesDisplayMode(event.target.value as TreeDisplayMode))}
-        >
-          {modes}
-        </FormSelect>
-      </OptionRow>
+      <OptionGroup>
+        <OptionRow label={text(TEXT.skillTrees)} controlId="skillTreesDisplayMode">
+          <FormSelect
+            id="skillTreesDisplayMode"
+            value={skillTreesDisplayMode}
+            onChange={(event) => dispatch(setSkillTreesDisplayMode(event.target.value as TreeDisplayMode))}
+          >
+            {modes}
+          </FormSelect>
+        </OptionRow>
+        <OptionRow label={text(TEXT.techTrees)} controlId="technologyTreesDisplayMode">
+          <FormSelect
+            id="technologyTreesDisplayMode"
+            value={technologyTreesDisplayMode}
+            onChange={(event) => dispatch(setTechnologyTreesDisplayMode(event.target.value as TreeDisplayMode))}
+          >
+            {modes}
+          </FormSelect>
+        </OptionRow>
+      </OptionGroup>
     </div>
   );
 });
@@ -366,6 +370,7 @@ export const modListOptions: OptionDefinition[] = [
   {
     id: "modListDensity",
     category: "modList",
+    parent: "dualModListLayout",
     label: TEXT.density,
     help: [TEXT.densityHelp, ...densityOptions.map((option) => option.text)],
     isVisible: ({ isDualModListLayoutEnabled }) => isDualModListLayoutEnabled,
@@ -374,6 +379,7 @@ export const modListOptions: OptionDefinition[] = [
   {
     id: "disabledModsLoadOrder",
     category: "modList",
+    parent: "dualModListLayout",
     label: TEXT.numbering,
     help: [TEXT.numberingHelp],
     isVisible: ({ isDualModListLayoutEnabled }) => isDualModListLayoutEnabled,
@@ -411,6 +417,13 @@ export const modListOptions: OptionDefinition[] = [
     Component: SubbedTimeColumnOption,
   },
   {
+    id: "treeDisplayModes",
+    category: "modList",
+    label: TEXT.treeDisplay,
+    help: [TEXT.treeDisplayHelp, TEXT.skillTrees, TEXT.techTrees, ...treeDisplayOptions.map((option) => option.text)],
+    Component: TreeDisplayOption,
+  },
+  {
     id: "sidebarTabs",
     category: "modList",
     label: TEXT.sidebarTabs,
@@ -419,13 +432,6 @@ export const modListOptions: OptionDefinition[] = [
       ...hideableMainWindowTabs.map((tabOption) => ({ key: tabOption.labelKey, fallback: tabOption.fallbackLabel })),
     ],
     Component: SidebarTabsOption,
-  },
-  {
-    id: "treeDisplayModes",
-    category: "modList",
-    label: TEXT.treeDisplay,
-    help: [TEXT.treeDisplayHelp, TEXT.skillTrees, TEXT.techTrees, ...treeDisplayOptions.map((option) => option.text)],
-    Component: TreeDisplayOption,
   },
   {
     id: "hiddenMods",

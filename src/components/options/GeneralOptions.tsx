@@ -6,7 +6,7 @@ import { useAppDispatch, useAppSelector } from "../../hooks";
 import { rendererLanguages } from "../../rendererLocalization";
 import { useOptionsContext } from "./OptionsContext";
 import OptionsSelect from "./OptionsSelect";
-import { CheckboxRow, OptionButton, OptionHeading, OptionRow } from "./OptionRow";
+import { CheckboxRow, OptionButton, OptionRow } from "./OptionRow";
 import { useOptionText } from "./text";
 import type { OptionDefinition } from "./types";
 
@@ -108,16 +108,13 @@ const AppControlOption = memo(() => {
   const isAppControlEnabled = useAppSelector((state) => state.app.isAppControlEnabled);
 
   return (
-    <div>
-      <OptionHeading title={text(TEXT.appControl)} />
-      <CheckboxRow
-        id="toggleIsAppControlEnabled"
-        label={text(TEXT.appControlEnabled)}
-        help={`${text(TEXT.appControlEnabled1)} ${text(TEXT.appControlEnabled2)}`}
-        checked={!!isAppControlEnabled}
-        onChange={() => dispatch(toggleIsAppControlEnabled())}
-      />
-    </div>
+    <CheckboxRow
+      id="toggleIsAppControlEnabled"
+      label={text(TEXT.appControlEnabled)}
+      help={`${text(TEXT.appControlEnabled1)} ${text(TEXT.appControlEnabled2)}`}
+      checked={!!isAppControlEnabled}
+      onChange={() => dispatch(toggleIsAppControlEnabled())}
+    />
   );
 });
 
