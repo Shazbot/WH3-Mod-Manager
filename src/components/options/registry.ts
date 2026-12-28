@@ -13,9 +13,9 @@ export const optionCategories: { id: OptionCategoryId; label: OptionText }[] = [
   { id: "modList", label: { key: "optionsCategoryModList", fallback: "Mod list & display" } },
   { id: "folders", label: { key: "optionsCategoryFolders", fallback: "Folders & Workshop" } },
   { id: "launch", label: { key: "optionsCategoryLaunch", fallback: "Game launch" } },
-  { id: "share", label: { key: "shareMods" } },
+  { id: "share", label: { key: "optionsCategoryShare", fallback: "Share" } },
   { id: "troubleshooting", label: { key: "optionsCategoryTroubleshooting", fallback: "Troubleshooting" } },
-  { id: "modders", label: { key: "forModders" } },
+  { id: "modders", label: { key: "optionsCategoryModders", fallback: "Modders" } },
 ];
 
 /** Every option of the window. The order within a category is the order shown. */

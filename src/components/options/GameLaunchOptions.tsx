@@ -1,4 +1,3 @@
-import { Tooltip } from "flowbite-react";
 import React, { memo } from "react";
 import { useSelector } from "react-redux";
 import {
@@ -11,236 +10,91 @@ import {
   toggleMakeUnitsGenerals,
 } from "../../appSlice";
 import { useAppDispatch, useAppSelector } from "../../hooks";
-import { useLocalizations } from "../../localizationContext";
 import { hasEnabledMixer } from "../../mixerStartpos/mixerPack";
 import type { SupportedGameOptions } from "../../supportedGames";
 import { describedLaunchOptions, launchOptionsFor } from "../launchOptions";
-import SidebarTooltip from "../SidebarTooltip";
 import { useOptionsContext } from "./OptionsContext";
+import { CheckboxRow, OptionButton } from "./OptionRow";
 import { selectEnabledMods } from "./selectors";
-import type { OptionDefinition, OptionSection } from "./types";
+import { useOptionText } from "./text";
+import type { OptionDefinition, OptionSection, OptionText } from "./types";
+
+const TEXT = {
+  startParameters: { key: "gameStartParameters", fallback: "Game Start Parameters" },
+  keepInSync: { key: "keepInSync" },
+  generals: { key: "makeCustomBattleGenerals" },
+  generalsHelp: { key: "forCustomBattleTesting" },
+  scriptLogging: { key: "enableScriptLogging" },
+  scriptLogging1: { key: "enableScriptLogging1" },
+  scriptLogging2: { key: "enableScriptLogging2" },
+  skipIntro: { key: "skipIntroMovies" },
+  chooseOptimizations: { key: "chooseGameOptimizations" },
+  chooseExclusions: { key: "chooseLowDetailExclusions" },
+  subOptionRequires: { key: "lowDetailSubOptionRequires" },
+  customBattle: { key: "autoStartCustomBattles" },
+  customBattle1: { key: "autoStartCustomBattles1" },
+  customBattle2: { key: "autoStartCustomBattles2" },
+  newCampaign: { key: "autoStartNewCampaign" },
+  newCampaign1: { key: "autoStartNewCampaign1" },
+  newCampaign2: { key: "autoStartNewCampaign2" },
+  mixer: { key: "removeUnusedMixerFactions" },
+  mixer1: { key: "removeUnusedMixerFactions1" },
+  mixer2: { key: "removeUnusedMixerFactions2" },
+  mixerRequires: { key: "removeUnusedMixerFactionsRequiresMixer" },
+  priority: { key: "changeGameProcessPriority" },
+  priority1: { key: "changeGameProcessPriority1" },
+  priority2: { key: "changeGameProcessPriority2" },
+};
 
 const MakeUnitsGeneralsOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const isMakeUnitsGeneralsEnabled = useAppSelector((state) => state.app.isMakeUnitsGeneralsEnabled);
 
   return (
-    <div className="flex items-center ml-1 mt-2">
-      <input
-        className=""
-        type="checkbox"
-        id="make-general-units"
-        checked={!!isMakeUnitsGeneralsEnabled}
-        onChange={() => dispatch(toggleMakeUnitsGenerals())}
-      ></input>
-      <label className="ml-2" htmlFor="make-general-units">
-        <Tooltip
-          placement="left"
-          style="light"
-          content={
-            <>
-              <div>{localized.forCustomBattleTesting}</div>
-            </>
-          }
-        >
-          {localized.makeCustomBattleGenerals}
-        </Tooltip>
-      </label>
-    </div>
+    <CheckboxRow
+      id="make-general-units"
+      label={text(TEXT.generals)}
+      help={text(TEXT.generalsHelp)}
+      checked={!!isMakeUnitsGeneralsEnabled}
+      onChange={() => dispatch(toggleMakeUnitsGenerals())}
+    />
   );
 });
 
 const ScriptLoggingOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const isScriptLoggingEnabled = useAppSelector((state) => state.app.isScriptLoggingEnabled);
 
   return (
-    <div className="flex items-center ml-1 mt-2">
-      <input
-        className=""
-        type="checkbox"
-        id="toggle-script-logging"
-        checked={!!isScriptLoggingEnabled}
-        onChange={() => dispatch(toggleIsScriptLoggingEnabled())}
-      ></input>
-      <label className="ml-2" htmlFor="toggle-script-logging">
-        <Tooltip
-          placement="left"
-          style="light"
-          content={
-            <>
-              <div>{localized.enableScriptLogging1}</div>
-              <div>{localized.enableScriptLogging2}</div>
-            </>
-          }
-        >
-          {localized.enableScriptLogging}
-        </Tooltip>
-      </label>
-    </div>
+    <CheckboxRow
+      id="toggle-script-logging"
+      label={text(TEXT.scriptLogging)}
+      help={`${text(TEXT.scriptLogging1)} ${text(TEXT.scriptLogging2)}`}
+      checked={!!isScriptLoggingEnabled}
+      onChange={() => dispatch(toggleIsScriptLoggingEnabled())}
+    />
   );
 });
 
 const SkipIntroMoviesOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const isSkipIntroMoviesEnabled = useAppSelector((state) => state.app.isSkipIntroMoviesEnabled);
 
   return (
-    <div className="flex items-center ml-1 mt-2">
-      <input
-        className=""
-        type="checkbox"
-        id="toggle-intro-movies"
-        checked={!!isSkipIntroMoviesEnabled}
-        onChange={() => dispatch(toggleIsSkipIntroMoviesEnabled())}
-      ></input>
-      <label className="ml-2" htmlFor="toggle-intro-movies">
-        {localized.skipIntroMovies}
-      </label>
-    </div>
-  );
-});
-
-const AutoStartCustomBattleOption = memo(() => {
-  const localized = useLocalizations();
-  const dispatch = useAppDispatch();
-  const isAutoStartCustomBattleEnabled = useAppSelector((state) => state.app.isAutoStartCustomBattleEnabled);
-
-  return (
-    <div className="flex items-center ml-1 mt-2">
-      <input
-        className=""
-        type="checkbox"
-        id="toggleIsAutoStartCustomBattleEnabled"
-        checked={!!isAutoStartCustomBattleEnabled}
-        onChange={() => dispatch(toggleIsAutoStartCustomBattleEnabled())}
-      ></input>
-      <label className="ml-2" htmlFor="toggleIsAutoStartCustomBattleEnabled">
-        <Tooltip
-          placement="bottom"
-          style="light"
-          content={
-            <>
-              <div>{localized.autoStartCustomBattles1}</div>
-              <div>{localized.autoStartCustomBattles2}</div>
-            </>
-          }
-        >
-          {localized.autoStartCustomBattles}
-        </Tooltip>
-      </label>
-    </div>
-  );
-});
-
-const AutoStartNewCampaignOption = memo(() => {
-  const localized = useLocalizations();
-  const dispatch = useAppDispatch();
-  const isAutoStartNewCampaignEnabled = useAppSelector((state) => state.app.isAutoStartNewCampaignEnabled);
-
-  return (
-    <div className="flex items-center ml-1 mt-2">
-      <input
-        className=""
-        type="checkbox"
-        id="toggleIsAutoStartNewCampaignEnabled"
-        checked={!!isAutoStartNewCampaignEnabled}
-        onChange={() => dispatch(toggleIsAutoStartNewCampaignEnabled())}
-      ></input>
-      <label className="ml-2" htmlFor="toggleIsAutoStartNewCampaignEnabled">
-        <Tooltip
-          placement="bottom"
-          style="light"
-          content={
-            <>
-              <div>{localized.autoStartNewCampaign1}</div>
-              <div>{localized.autoStartNewCampaign2}</div>
-            </>
-          }
-        >
-          {localized.autoStartNewCampaign}
-        </Tooltip>
-      </label>
-    </div>
-  );
-});
-
-const RemoveUnusedMixerFactionsOption = memo(() => {
-  const localized = useLocalizations();
-  const dispatch = useAppDispatch();
-  const isRemoveUnusedMixerFactionsEnabled = useAppSelector((state) => state.app.isRemoveUnusedMixerFactionsEnabled);
-  const enabledMods = useSelector(selectEnabledMods);
-  const isMixerEnabled = hasEnabledMixer(enabledMods);
-
-  return (
-    <div className="flex items-center ml-1 mt-2">
-      <input
-        className=""
-        type="checkbox"
-        id="toggleIsRemoveUnusedMixerFactionsEnabled"
-        checked={!!isRemoveUnusedMixerFactionsEnabled}
-        disabled={!isMixerEnabled}
-        onChange={() => dispatch(toggleIsRemoveUnusedMixerFactionsEnabled())}
-      ></input>
-      <label
-        className={isMixerEnabled ? "ml-2" : "ml-2 text-gray-400"}
-        htmlFor="toggleIsRemoveUnusedMixerFactionsEnabled"
-      >
-        <Tooltip
-          placement="bottom"
-          style="light"
-          content={
-            <>
-              <div>{localized.removeUnusedMixerFactions1}</div>
-              <div>{localized.removeUnusedMixerFactions2}</div>
-              {!isMixerEnabled && <div>{localized.removeUnusedMixerFactionsRequiresMixer}</div>}
-            </>
-          }
-        >
-          {localized.removeUnusedMixerFactions}
-        </Tooltip>
-      </label>
-    </div>
-  );
-});
-
-const ProcessPriorityOption = memo(() => {
-  const localized = useLocalizations();
-  const dispatch = useAppDispatch();
-  const isChangingGameProcessPriority = useAppSelector((state) => state.app.isChangingGameProcessPriority);
-
-  return (
-    <div className="flex items-center ml-1 mt-2">
-      <input
-        className=""
-        type="checkbox"
-        id="toggleIsChangingGameProcessPriority"
-        checked={!!isChangingGameProcessPriority}
-        onChange={() => dispatch(toggleIsChangingGameProcessPriority())}
-      ></input>
-      <label className="ml-2" htmlFor="toggleIsChangingGameProcessPriority">
-        <Tooltip
-          placement="bottom"
-          style="light"
-          content={
-            <>
-              <div>{localized.changeGameProcessPriority1}</div>
-              <div>{localized.changeGameProcessPriority2}</div>
-            </>
-          }
-        >
-          {localized.changeGameProcessPriority}
-        </Tooltip>
-      </label>
-    </div>
+    <CheckboxRow
+      id="toggle-intro-movies"
+      label={text(TEXT.skipIntro)}
+      checked={!!isSkipIntroMoviesEnabled}
+      onChange={() => dispatch(toggleIsSkipIntroMoviesEnabled())}
+    />
   );
 });
 
 const DescribedLaunchOption = memo(({ optionId }: { optionId: string }) => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const isGameOptimizationsEnabled = useAppSelector((state) => state.app.isGameOptimizationsEnabled);
   const isNativeLoggingEnabled = useAppSelector((state) => state.app.isNativeLoggingEnabled);
@@ -263,100 +117,157 @@ const DescribedLaunchOption = memo(({ optionId }: { optionId: string }) => {
   const { option, stateKey, toggle, label, description } = entry;
   const disabled = "requires" in entry && !values[entry.requires];
   const level = "level" in entry ? entry.level : 0;
+
   return (
-    <div className={["ml-1 mt-2", "ml-6 mt-2", "ml-11 mt-2"][level]} key={option}>
-      {/* Around the whole row, so focusing the checkbox shows the tooltip too. */}
-      <SidebarTooltip placement="left" content={<p className="max-w-xs">{localized[description]}</p>}>
-        <div className="flex items-center">
-          <input
-            type="checkbox"
-            id={`toggle-${option}`}
-            aria-describedby={`toggle-${option}-description`}
-            aria-disabled={disabled ? true : undefined}
-            disabled={disabled}
-            className={disabled ? "cursor-not-allowed opacity-50" : ""}
-            checked={!!values[stateKey]}
-            onChange={() => dispatch(toggle())}
-          />
-          <label className={disabled ? "ml-2 cursor-not-allowed text-gray-400" : "ml-2"} htmlFor={`toggle-${option}`}>
-            {localized[label]}
-            {disabled && <span className="block text-xs text-gray-400">{localized.lowDetailSubOptionRequires}</span>}
-          </label>
-        </div>
-      </SidebarTooltip>
-      <span id={`toggle-${option}-description`} hidden>
-        {localized[description]}
-      </span>
-      {option === "GameOptimizations" && (
-        <button
-          ref={chooseGameOptimizationsRef}
-          type="button"
-          className="ml-5 mt-1 rounded-lg bg-gray-600 px-2 py-1 text-xs font-medium text-white hover:bg-gray-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
-          onClick={openGameOptimizations}
-        >
-          {localized.chooseGameOptimizations}
-        </button>
-      )}
-      {option === "LowDetailSkipDataMods" && (
-        <button
-          ref={chooseLowDetailExclusionsRef}
-          type="button"
-          className="mt-1 rounded-lg bg-gray-600 px-2 py-1 text-xs font-medium text-white hover:bg-gray-500 focus:outline-hidden focus:ring-2 focus:ring-blue-500"
-          onClick={openLowDetailExclusions}
-        >
-          {localized.chooseLowDetailExclusions}
-          {lowDetailExcludedMods.length > 0 && ` (${lowDetailExcludedMods.length})`}
-        </button>
-      )}
-    </div>
+    <CheckboxRow
+      id={`toggle-${option}`}
+      label={text({ key: label })}
+      labelId={`toggle-${option}-label`}
+      help={
+        <>
+          <p>{text({ key: description })}</p>
+          {disabled && <p className="text-amber-300">{text(TEXT.subOptionRequires)}</p>}
+        </>
+      }
+      helpId={`toggle-${option}-description`}
+      level={level}
+      disabled={disabled}
+      checked={!!values[stateKey]}
+      onChange={() => dispatch(toggle())}
+      action={
+        <>
+          {option === "GameOptimizations" && (
+            <OptionButton ref={chooseGameOptimizationsRef} onClick={openGameOptimizations}>
+              {text(TEXT.chooseOptimizations)}
+            </OptionButton>
+          )}
+          {option === "LowDetailSkipDataMods" && (
+            <OptionButton ref={chooseLowDetailExclusionsRef} onClick={openLowDetailExclusions}>
+              {text(TEXT.chooseExclusions)}
+              {lowDetailExcludedMods.length > 0 && ` (${lowDetailExcludedMods.length})`}
+            </OptionButton>
+          )}
+        </>
+      }
+    />
+  );
+});
+
+const AutoStartCustomBattleOption = memo(() => {
+  const text = useOptionText();
+  const dispatch = useAppDispatch();
+  const isAutoStartCustomBattleEnabled = useAppSelector((state) => state.app.isAutoStartCustomBattleEnabled);
+
+  return (
+    <CheckboxRow
+      id="toggleIsAutoStartCustomBattleEnabled"
+      label={text(TEXT.customBattle)}
+      help={`${text(TEXT.customBattle1)} ${text(TEXT.customBattle2)}`}
+      checked={!!isAutoStartCustomBattleEnabled}
+      onChange={() => dispatch(toggleIsAutoStartCustomBattleEnabled())}
+    />
+  );
+});
+
+const AutoStartNewCampaignOption = memo(() => {
+  const text = useOptionText();
+  const dispatch = useAppDispatch();
+  const isAutoStartNewCampaignEnabled = useAppSelector((state) => state.app.isAutoStartNewCampaignEnabled);
+
+  return (
+    <CheckboxRow
+      id="toggleIsAutoStartNewCampaignEnabled"
+      label={text(TEXT.newCampaign)}
+      help={`${text(TEXT.newCampaign1)} ${text(TEXT.newCampaign2)}`}
+      checked={!!isAutoStartNewCampaignEnabled}
+      onChange={() => dispatch(toggleIsAutoStartNewCampaignEnabled())}
+    />
+  );
+});
+
+const RemoveUnusedMixerFactionsOption = memo(() => {
+  const text = useOptionText();
+  const dispatch = useAppDispatch();
+  const isRemoveUnusedMixerFactionsEnabled = useAppSelector((state) => state.app.isRemoveUnusedMixerFactionsEnabled);
+  const enabledMods = useSelector(selectEnabledMods);
+  const isMixerEnabled = hasEnabledMixer(enabledMods);
+
+  return (
+    <CheckboxRow
+      id="toggleIsRemoveUnusedMixerFactionsEnabled"
+      label={text(TEXT.mixer)}
+      help={
+        <>
+          <p>{`${text(TEXT.mixer1)} ${text(TEXT.mixer2)}`}</p>
+          {!isMixerEnabled && <p className="text-amber-300">{text(TEXT.mixerRequires)}</p>}
+        </>
+      }
+      disabled={!isMixerEnabled}
+      checked={!!isRemoveUnusedMixerFactionsEnabled}
+      onChange={() => dispatch(toggleIsRemoveUnusedMixerFactionsEnabled())}
+    />
+  );
+});
+
+const ProcessPriorityOption = memo(() => {
+  const text = useOptionText();
+  const dispatch = useAppDispatch();
+  const isChangingGameProcessPriority = useAppSelector((state) => state.app.isChangingGameProcessPriority);
+
+  return (
+    <CheckboxRow
+      id="toggleIsChangingGameProcessPriority"
+      label={text(TEXT.priority)}
+      help={`${text(TEXT.priority1)} ${text(TEXT.priority2)}`}
+      checked={!!isChangingGameProcessPriority}
+      onChange={() => dispatch(toggleIsChangingGameProcessPriority())}
+    />
   );
 });
 
 const startParameters: OptionSection = {
   id: "startParameters",
-  title: { key: "gameStartParameters", fallback: "Game Start Parameters" },
-  help: { key: "keepInSync" },
-  helpClassName: "mb-1 text-sm text-gray-500 dark:text-red-500",
+  title: TEXT.startParameters,
+  help: TEXT.keepInSync,
+  helpClassName: "text-xs text-red-500",
 };
 
 const startParameter = (
   id: string,
   gameOption: SupportedGameOptions,
-  labelKey: string,
-  helpKeys: string[],
+  label: OptionText,
+  help: OptionText[],
   Component: OptionDefinition["Component"],
 ): OptionDefinition => ({
   id,
   category: "launch",
   section: startParameters,
-  label: { key: labelKey },
-  help: helpKeys.map((key) => ({ key })),
+  label,
+  help,
   isVisible: ({ gameOptions }) => gameOptions.includes(gameOption),
   Component,
 });
 
 export const gameLaunchOptions: OptionDefinition[] = [
-  startParameter(
-    "makeUnitsGenerals",
-    "MakeUnitsGenerals",
-    "makeCustomBattleGenerals",
-    ["forCustomBattleTesting"],
-    MakeUnitsGeneralsOption,
-  ),
+  startParameter("makeUnitsGenerals", "MakeUnitsGenerals", TEXT.generals, [TEXT.generalsHelp], MakeUnitsGeneralsOption),
   startParameter(
     "scriptLogging",
     "ScriptLogging",
-    "enableScriptLogging",
-    ["enableScriptLogging1", "enableScriptLogging2"],
+    TEXT.scriptLogging,
+    [TEXT.scriptLogging1, TEXT.scriptLogging2],
     ScriptLoggingOption,
   ),
-  startParameter("skipIntroMovies", "SkipIntroMovies", "skipIntroMovies", [], SkipIntroMoviesOption),
+  startParameter("skipIntroMovies", "SkipIntroMovies", TEXT.skipIntro, [], SkipIntroMoviesOption),
   ...describedLaunchOptions.map((entry): OptionDefinition => ({
     id: entry.option,
     category: "launch",
     section: startParameters,
     label: { key: entry.label },
-    help: [{ key: entry.description }],
+    help: [
+      { key: entry.description },
+      ...(entry.option === "GameOptimizations" ? [TEXT.chooseOptimizations] : []),
+      ...(entry.option === "LowDetailSkipDataMods" ? [TEXT.chooseExclusions] : []),
+    ],
     isVisible: ({ gameOptions }) =>
       launchOptionsFor(gameOptions).some((supported) => supported.option === entry.option),
     Component: DescribedLaunchOption,
@@ -364,30 +275,30 @@ export const gameLaunchOptions: OptionDefinition[] = [
   startParameter(
     "autoStartCustomBattle",
     "AutoStartCustomBattle",
-    "autoStartCustomBattles",
-    ["autoStartCustomBattles1", "autoStartCustomBattles2"],
+    TEXT.customBattle,
+    [TEXT.customBattle1, TEXT.customBattle2],
     AutoStartCustomBattleOption,
   ),
   startParameter(
     "autoStartNewCampaign",
     "AutoStartNewCampaign",
-    "autoStartNewCampaign",
-    ["autoStartNewCampaign1", "autoStartNewCampaign2"],
+    TEXT.newCampaign,
+    [TEXT.newCampaign1, TEXT.newCampaign2],
     AutoStartNewCampaignOption,
   ),
   startParameter(
     "removeUnusedMixerFactions",
     "RemoveUnusedMixerFactions",
-    "removeUnusedMixerFactions",
-    ["removeUnusedMixerFactions1", "removeUnusedMixerFactions2", "removeUnusedMixerFactionsRequiresMixer"],
+    TEXT.mixer,
+    [TEXT.mixer1, TEXT.mixer2, TEXT.mixerRequires],
     RemoveUnusedMixerFactionsOption,
   ),
   {
     id: "gameProcessPriority",
     category: "launch",
     section: startParameters,
-    label: { key: "changeGameProcessPriority" },
-    help: [{ key: "changeGameProcessPriority1" }, { key: "changeGameProcessPriority2" }],
+    label: TEXT.priority,
+    help: [TEXT.priority1, TEXT.priority2],
     isVisible: ({ gameOptions }) => gameOptions.length > 0,
     Component: ProcessPriorityOption,
   },

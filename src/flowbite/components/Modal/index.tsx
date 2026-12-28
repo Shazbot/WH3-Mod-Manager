@@ -32,6 +32,8 @@ export interface ModalProps extends PropsWithChildren<Omit<ComponentProps<"div">
   explicitClasses?: string[];
   /** Close on a click outside the modal or on Escape. Needs `onClose` to do anything. */
   dismissible?: boolean;
+  /** Replaces `onClose` for Escape, for a modal that does something smaller first. Needs `dismissible` and `onClose`. */
+  onEscape?: () => void;
 }
 
 const ModalComponent: FC<ModalProps> = ({
@@ -43,6 +45,7 @@ const ModalComponent: FC<ModalProps> = ({
   position = "center",
   explicitClasses = [],
   onClose,
+  onEscape,
   dismissible = false,
   onClick,
   onMouseDown,
@@ -56,7 +59,7 @@ const ModalComponent: FC<ModalProps> = ({
   // Read by the Escape listener so it does not have to be re-registered on every render.
   const closeOnEscapeRef = useRef<(() => void) | undefined>(undefined);
   useLayoutEffect(() => {
-    closeOnEscapeRef.current = canDismiss ? onClose : undefined;
+    closeOnEscapeRef.current = canDismiss ? (onEscape ?? onClose) : undefined;
   });
 
   // A drag that starts inside the modal and ends on the backdrop still fires a click on the backdrop.

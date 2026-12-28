@@ -18,10 +18,11 @@ import {
 } from "../../appSlice";
 import { Select as FormSelect } from "../../flowbite";
 import { useAppDispatch, useAppSelector } from "../../hooks";
-import { useLocalizations } from "../../localizationContext";
 import { hideableMainWindowTabs } from "../../utility/frontend/mainWindowTabs";
 import OptionsSelect from "./OptionsSelect";
-import type { OptionDefinition, OptionSection } from "./types";
+import { CheckboxRow, OptionHeading, OptionRow } from "./OptionRow";
+import { useOptionText } from "./text";
+import type { OptionDefinition, OptionSection, OptionText } from "./types";
 
 type OptionType = {
   value: string;
@@ -46,285 +47,253 @@ const selectHiddenModOptions = createSelector(
   toModNameOptions,
 );
 
+const TEXT = {
+  dualList: { key: "dualModListLayout", fallback: "Dual List Layout" },
+  dualListHelp: {
+    key: "dualModListLayoutHelp",
+    fallback:
+      "Split the All Mods tab into two lists: disabled mods on the left, enabled mods on the right. Click a mod to move it between them.",
+  },
+  density: { key: "modListDensity", fallback: "Row Size" },
+  densityHelp: {
+    key: "modListDensityHelp",
+    fallback: "How much room each mod gets in the two lists. Larger rows are easier to read but fewer fit on screen.",
+  },
+  numbering: { key: "showDisabledModsLoadOrder", fallback: "Number The Disabled Mods List" },
+  numberingHelp: {
+    key: "showDisabledModsLoadOrderHelp",
+    fallback:
+      "A disabled mod's position is its rank among all mods, which is not where it lands once enabled. Load orders you have pinned are shown either way.",
+  },
+  width: { key: "modListWidth", fallback: "Mod List Width" },
+  thumbnails: { key: "modThumbnailColumn" },
+  author: { key: "modAuthorColumn" },
+  subbedTime: { key: "lastSubscribedColumn" },
+  extraColumns: { key: "extraColumns" },
+  sidebarTabs: { key: "sidebarTabs", fallback: "Sidebar Tabs" },
+  sidebarTabsHelp: {
+    key: "sidebarTabsDescription",
+    fallback:
+      "Uncheck a tab to hide it from the left sidebar. All Mods is always shown, and Skill Trees and Tech Trees are set above.",
+  },
+  needsModders: { key: "needsFeaturesForModders", fallback: "needs Features For Modders" },
+  treeDisplay: { key: "treeDisplayModes", fallback: "Tree Display" },
+  treeDisplayHelp: {
+    key: "treeDisplayModesDescription",
+    fallback: "Choose whether Skill Trees and Tech Trees appear as tabs, standalone windows, or not at all.",
+  },
+  skillTrees: { key: "skillTrees", fallback: "Skill Trees" },
+  techTrees: { key: "techTreesTab", fallback: "Tech Trees" },
+  hiddenMods: { key: "hiddenMods" },
+  unhideMods: { key: "unhideMods" },
+  ignoredMods: { key: "ignoredMissingRequiredModsOption", fallback: "Ignored Required Mods" },
+  ignoredModsHelp: {
+    key: "unignoreMissingRequiredMods",
+    fallback: "Select a mod to warn about its missing required mods again:",
+  },
+};
+
+const densityOptions: { value: ModListDensity; text: OptionText }[] = [
+  { value: "compact", text: { key: "modListDensityCompact", fallback: "Compact" } },
+  { value: "comfortable", text: { key: "modListDensityComfortable", fallback: "Comfortable" } },
+  { value: "roomy", text: { key: "modListDensityRoomy", fallback: "Roomy" } },
+];
+const widthOptions: { value: ModListWidth; text: OptionText }[] = [
+  { value: "default", text: { key: "modListWidthDefault", fallback: "Default (1600px)" } },
+  { value: "wide", text: { key: "modListWidthWide", fallback: "Wide (1920px)" } },
+  { value: "full", text: { key: "modListWidthFull", fallback: "Full width" } },
+];
+const treeDisplayOptions: { value: TreeDisplayMode; text: OptionText }[] = [
+  { value: "off", text: { key: "off", fallback: "Off" } },
+  { value: "tab", text: { key: "tab", fallback: "Tab" } },
+  { value: "window", text: { key: "window", fallback: "Window" } },
+];
+
 const DualListLayoutOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const isDualModListLayoutEnabled = useAppSelector((state) => state.app.isDualModListLayoutEnabled);
 
   return (
-    <div>
-      <div className="flex items-center ml-1">
-        <input
-          className="mt-1"
-          type="checkbox"
-          id="enable-dual-mod-list-layout"
-          checked={!!isDualModListLayoutEnabled}
-          onChange={() => dispatch(toggleIsDualModListLayoutEnabled())}
-        ></input>
-        <label className="ml-2 mt-1" htmlFor="enable-dual-mod-list-layout">
-          {localized.dualModListLayout || "Dual List Layout"}
-        </label>
-      </div>
-      <p className="ml-1 mt-1 text-sm text-gray-500 dark:text-gray-400">
-        {localized.dualModListLayoutHelp ||
-          "Split the All Mods tab into two lists: disabled mods on the left, enabled mods on the right. Click a mod to move it between them."}
-      </p>
-    </div>
+    <CheckboxRow
+      id="enable-dual-mod-list-layout"
+      label={text(TEXT.dualList)}
+      help={text(TEXT.dualListHelp)}
+      checked={!!isDualModListLayoutEnabled}
+      onChange={() => dispatch(toggleIsDualModListLayoutEnabled())}
+    />
   );
 });
 
 const RowSizeOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const modListDensity = useAppSelector((state) => state.app.modListDensity);
-  const modListDensityOptions: { value: ModListDensity; label: string }[] = [
-    { value: "compact", label: localized.modListDensityCompact || "Compact" },
-    { value: "comfortable", label: localized.modListDensityComfortable || "Comfortable" },
-    { value: "roomy", label: localized.modListDensityRoomy || "Roomy" },
-  ];
 
   return (
-    <div className="ml-6 mt-3">
-      <label className="block mb-1" htmlFor="modListDensity">
-        {localized.modListDensity || "Row Size"}
-      </label>
+    <OptionRow label={text(TEXT.density)} help={text(TEXT.densityHelp)} controlId="modListDensity" level={1}>
       <FormSelect
         id="modListDensity"
+        aria-describedby="modListDensity-help"
         value={modListDensity}
         onChange={(event) => dispatch(setModListDensity(event.target.value as ModListDensity))}
       >
-        {modListDensityOptions.map((option) => (
+        {densityOptions.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label}
+            {text(option.text)}
           </option>
         ))}
       </FormSelect>
-      <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-        {localized.modListDensityHelp ||
-          "How much room each mod gets in the two lists. Larger rows are easier to read but fewer fit on screen."}
-      </p>
-    </div>
+    </OptionRow>
   );
 });
 
 const DisabledModsNumberingOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const isShowingDisabledModsLoadOrder = useAppSelector((state) => state.app.isShowingDisabledModsLoadOrder);
 
   return (
-    <div>
-      <div className="flex items-center ml-6">
-        <input
-          className="mt-1"
-          type="checkbox"
-          id="show-disabled-mods-load-order"
-          checked={!!isShowingDisabledModsLoadOrder}
-          onChange={() => dispatch(toggleIsShowingDisabledModsLoadOrder())}
-        ></input>
-        <label className="ml-2 mt-1" htmlFor="show-disabled-mods-load-order">
-          {localized.showDisabledModsLoadOrder || "Number The Disabled Mods List"}
-        </label>
-      </div>
-      <p className="ml-6 mt-1 text-sm text-gray-500 dark:text-gray-400">
-        {localized.showDisabledModsLoadOrderHelp ||
-          "A disabled mod's position is its rank among all mods, which is not where it lands once enabled. Load orders you have pinned are shown either way."}
-      </p>
-    </div>
+    <CheckboxRow
+      id="show-disabled-mods-load-order"
+      label={text(TEXT.numbering)}
+      help={text(TEXT.numberingHelp)}
+      level={1}
+      checked={!!isShowingDisabledModsLoadOrder}
+      onChange={() => dispatch(toggleIsShowingDisabledModsLoadOrder())}
+    />
   );
 });
 
 const ModListWidthOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const modListWidth = useAppSelector((state) => state.app.modListWidth);
-  const modListWidthOptions: { value: ModListWidth; label: string }[] = [
-    { value: "default", label: localized.modListWidthDefault || "Default (1600px)" },
-    { value: "wide", label: localized.modListWidthWide || "Wide (1920px)" },
-    { value: "full", label: localized.modListWidthFull || "Full width" },
-  ];
 
   return (
-    <div className="ml-6 mt-3">
-      <label className="block mb-1" htmlFor="modListWidth">
-        {localized.modListWidth || "Mod List Width"}
-      </label>
+    <OptionRow label={text(TEXT.width)} controlId="modListWidth">
       <FormSelect
         id="modListWidth"
         value={modListWidth}
         onChange={(event) => dispatch(setModListWidth(event.target.value as ModListWidth))}
       >
-        {modListWidthOptions.map((option) => (
+        {widthOptions.map((option) => (
           <option key={option.value} value={option.value}>
-            {option.label}
+            {text(option.text)}
           </option>
         ))}
       </FormSelect>
-    </div>
+    </OptionRow>
   );
 });
 
 const ThumbnailColumnOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const areThumbnailsEnabled = useAppSelector((state) => state.app.areThumbnailsEnabled);
 
   return (
-    <div className="flex items-center ml-1">
-      <input
-        className="mt-1"
-        type="checkbox"
-        id="enable-thumbnails"
-        checked={!!areThumbnailsEnabled}
-        onChange={() => dispatch(toggleAreThumbnailsEnabled())}
-      ></input>
-      <label className="ml-2 mt-1" htmlFor="enable-thumbnails">
-        {localized.modThumbnailColumn}
-      </label>
-    </div>
+    <CheckboxRow
+      id="enable-thumbnails"
+      label={text(TEXT.thumbnails)}
+      checked={!!areThumbnailsEnabled}
+      onChange={() => dispatch(toggleAreThumbnailsEnabled())}
+    />
   );
 });
 
 const AuthorColumnOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const isAuthorEnabled = useAppSelector((state) => state.app.isAuthorEnabled);
 
   return (
-    <div className="flex items-center ml-1">
-      <input
-        className="mt-1"
-        type="checkbox"
-        id="enable-mod-author"
-        checked={!!isAuthorEnabled}
-        onChange={() => dispatch(toggleIsAuthorEnabled())}
-      ></input>
-      <label className="ml-2 mt-1" htmlFor="enable-mod-author">
-        {localized.modAuthorColumn}
-      </label>
-    </div>
+    <CheckboxRow
+      id="enable-mod-author"
+      label={text(TEXT.author)}
+      checked={!!isAuthorEnabled}
+      onChange={() => dispatch(toggleIsAuthorEnabled())}
+    />
   );
 });
 
 const SubbedTimeColumnOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const isSubbedTimeEnabled = useAppSelector((state) => state.app.isSubbedTimeEnabled);
 
   return (
-    <div className="flex items-center ml-1">
-      <input
-        className="mt-1"
-        type="checkbox"
-        id="enable-subbed-time"
-        checked={!!isSubbedTimeEnabled}
-        onChange={() => dispatch(toggleIsSubbedTimeEnabled())}
-      ></input>
-      <label className="ml-2 mt-1" htmlFor="enable-subbed-time">
-        {localized.lastSubscribedColumn}
-      </label>
-    </div>
+    <CheckboxRow
+      id="enable-subbed-time"
+      label={text(TEXT.subbedTime)}
+      checked={!!isSubbedTimeEnabled}
+      onChange={() => dispatch(toggleIsSubbedTimeEnabled())}
+    />
   );
 });
 
 const SidebarTabsOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const hiddenMainWindowTabs = useAppSelector((state) => state.app.hiddenMainWindowTabs);
-  // Tabs that need Features For Modders stay listed, with a badge, so they can be set up ahead of time.
-  const sidebarTabOptions = hideableMainWindowTabs;
-  // Their labels are looked up by key, which the type generated from the English translations cannot index.
-  const localizedByKey = localized as Record<string, string | undefined>;
 
   return (
-    <div className="max-w-md">
-      <div className="block text-sm font-medium text-gray-900 dark:text-gray-100">
-        {localized.sidebarTabs || "Sidebar Tabs"}
-      </div>
-      <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-        {localized.sidebarTabsDescription ||
-          "Uncheck a tab to hide it from the left sidebar. All Mods is always shown, and Skill Trees and Tech Trees are set above."}
-      </p>
-      <div className="mt-3 grid gap-2">
-        {sidebarTabOptions.map((tabOption) => (
-          <div key={tabOption.tab} className="flex items-center ml-1">
-            <input
-              type="checkbox"
-              id={`toggleSidebarTab-${tabOption.tab}`}
-              checked={!hiddenMainWindowTabs.includes(tabOption.tab)}
-              onChange={() => dispatch(toggleMainWindowTabHidden(tabOption.tab))}
-            ></input>
-            <label className="ml-2" htmlFor={`toggleSidebarTab-${tabOption.tab}`}>
-              {localizedByKey[tabOption.labelKey] || tabOption.fallbackLabel}
-              {tabOption.isForModders && (
-                <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
-                  ({localized.needsFeaturesForModders || "needs Features For Modders"})
-                </span>
-              )}
-            </label>
-          </div>
-        ))}
-      </div>
+    <div>
+      <OptionHeading title={text(TEXT.sidebarTabs)} help={text(TEXT.sidebarTabsHelp)} />
+      {/* Tabs that need Features For Modders stay listed, with a note, so they can be set up ahead of time. */}
+      {hideableMainWindowTabs.map((tabOption) => (
+        <CheckboxRow
+          key={tabOption.tab}
+          id={`toggleSidebarTab-${tabOption.tab}`}
+          label={text({ key: tabOption.labelKey, fallback: tabOption.fallbackLabel })}
+          help={tabOption.isForModders ? `(${text(TEXT.needsModders)})` : undefined}
+          level={1}
+          checked={!hiddenMainWindowTabs.includes(tabOption.tab)}
+          onChange={() => dispatch(toggleMainWindowTabHidden(tabOption.tab))}
+        />
+      ))}
     </div>
   );
 });
 
 const TreeDisplayOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const skillTreesDisplayMode = useAppSelector((state) => state.app.skillTreesDisplayMode);
   const technologyTreesDisplayMode = useAppSelector((state) => state.app.technologyTreesDisplayMode);
-  const treeDisplayModeOptions: { value: TreeDisplayMode; label: string }[] = [
-    { value: "off", label: localized.off || "Off" },
-    { value: "tab", label: localized.tab || "Tab" },
-    { value: "window", label: localized.window || "Window" },
-  ];
+  const modes = treeDisplayOptions.map((option) => (
+    <option key={option.value} value={option.value}>
+      {text(option.text)}
+    </option>
+  ));
 
   return (
-    <div className="max-w-md">
-      <div className="block text-sm font-medium text-gray-900 dark:text-gray-100">
-        {localized.treeDisplayModes || "Tree Display"}
-      </div>
-      <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
-        {localized.treeDisplayModesDescription ||
-          "Choose whether Skill Trees and Tech Trees appear as tabs, standalone windows, or not at all."}
-      </p>
-      <div className="mt-3 grid gap-3">
-        <label className="block text-sm text-gray-900 dark:text-gray-100" htmlFor="skillTreesDisplayMode">
-          {localized.skillTrees || "Skill Trees"}
-        </label>
+    <div>
+      <OptionHeading title={text(TEXT.treeDisplay)} help={text(TEXT.treeDisplayHelp)} />
+      <OptionRow label={text(TEXT.skillTrees)} controlId="skillTreesDisplayMode" level={1}>
         <FormSelect
           id="skillTreesDisplayMode"
           value={skillTreesDisplayMode}
           onChange={(event) => dispatch(setSkillTreesDisplayMode(event.target.value as TreeDisplayMode))}
         >
-          {treeDisplayModeOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          {modes}
         </FormSelect>
-        <label className="block text-sm text-gray-900 dark:text-gray-100" htmlFor="technologyTreesDisplayMode">
-          {localized.techTreesTab || "Tech Trees"}
-        </label>
+      </OptionRow>
+      <OptionRow label={text(TEXT.techTrees)} controlId="technologyTreesDisplayMode" level={1}>
         <FormSelect
           id="technologyTreesDisplayMode"
           value={technologyTreesDisplayMode}
           onChange={(event) => dispatch(setTechnologyTreesDisplayMode(event.target.value as TreeDisplayMode))}
         >
-          {treeDisplayModeOptions.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
+          {modes}
         </FormSelect>
-      </div>
+      </OptionRow>
     </div>
   );
 });
 
 const HiddenModsOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const hiddenModNames = useAppSelector((state) => state.app.hiddenModNames);
   const options: OptionType[] = useSelector(selectHiddenModOptions);
@@ -340,19 +309,21 @@ const HiddenModsOption = memo(() => {
   );
 
   return (
-    <div>
-      <h6>{localized.hiddenMods}</h6>
-      <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">{localized.unhideMods}</p>
-
-      <div>
-        <OptionsSelect options={options} onChange={onDeleteChange} value={null}></OptionsSelect>
+    <OptionRow label={text(TEXT.hiddenMods)} help={text(TEXT.unhideMods)}>
+      <div className="w-64">
+        <OptionsSelect
+          aria-label={text(TEXT.hiddenMods)}
+          options={options}
+          onChange={onDeleteChange}
+          value={null}
+        ></OptionsSelect>
       </div>
-    </div>
+    </OptionRow>
   );
 });
 
 const IgnoredRequiredModsOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const ignoredMissingReqModNames = useAppSelector((state) => state.app.ignoredMissingReqModNames);
   const currentMods = useAppSelector((state) => state.app.currentPreset.mods);
@@ -369,86 +340,57 @@ const IgnoredRequiredModsOption = memo(() => {
   );
 
   return (
-    <div>
-      <h6>{localized.ignoredMissingRequiredModsOption || "Ignored Required Mods"}</h6>
-      <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">
-        {localized.unignoreMissingRequiredMods || "Select a mod to warn about its missing required mods again:"}
-      </p>
-
-      <div>
+    <OptionRow label={text(TEXT.ignoredMods)} help={text(TEXT.ignoredModsHelp)}>
+      <div className="w-64">
         <OptionsSelect
+          aria-label={text(TEXT.ignoredMods)}
           options={ignoredMissingReqModOptions}
           onChange={onUnignoreMissingReqModChange}
           value={null}
         ></OptionsSelect>
       </div>
-    </div>
+    </OptionRow>
   );
 });
 
-const extraColumns: OptionSection = { id: "extraColumns", title: { key: "extraColumns" } };
+const extraColumns: OptionSection = { id: "extraColumns", title: TEXT.extraColumns };
 
 export const modListOptions: OptionDefinition[] = [
   {
     id: "dualModListLayout",
     category: "modList",
-    label: { key: "dualModListLayout", fallback: "Dual List Layout" },
-    help: [
-      {
-        key: "dualModListLayoutHelp",
-        fallback:
-          "Split the All Mods tab into two lists: disabled mods on the left, enabled mods on the right. Click a mod to move it between them.",
-      },
-    ],
+    label: TEXT.dualList,
+    help: [TEXT.dualListHelp],
     Component: DualListLayoutOption,
   },
   {
     id: "modListDensity",
     category: "modList",
-    label: { key: "modListDensity", fallback: "Row Size" },
-    help: [
-      {
-        key: "modListDensityHelp",
-        fallback:
-          "How much room each mod gets in the two lists. Larger rows are easier to read but fewer fit on screen.",
-      },
-      { key: "modListDensityCompact", fallback: "Compact" },
-      { key: "modListDensityComfortable", fallback: "Comfortable" },
-      { key: "modListDensityRoomy", fallback: "Roomy" },
-    ],
+    label: TEXT.density,
+    help: [TEXT.densityHelp, ...densityOptions.map((option) => option.text)],
     isVisible: ({ isDualModListLayoutEnabled }) => isDualModListLayoutEnabled,
     Component: RowSizeOption,
   },
   {
     id: "disabledModsLoadOrder",
     category: "modList",
-    label: { key: "showDisabledModsLoadOrder", fallback: "Number The Disabled Mods List" },
-    help: [
-      {
-        key: "showDisabledModsLoadOrderHelp",
-        fallback:
-          "A disabled mod's position is its rank among all mods, which is not where it lands once enabled. Load orders you have pinned are shown either way.",
-      },
-    ],
+    label: TEXT.numbering,
+    help: [TEXT.numberingHelp],
     isVisible: ({ isDualModListLayoutEnabled }) => isDualModListLayoutEnabled,
     Component: DisabledModsNumberingOption,
   },
   {
     id: "modListWidth",
     category: "modList",
-    label: { key: "modListWidth", fallback: "Mod List Width" },
-    help: [
-      { key: "modListWidthDefault", fallback: "Default (1600px)" },
-      { key: "modListWidthWide", fallback: "Wide (1920px)" },
-      { key: "modListWidthFull", fallback: "Full width" },
-    ],
+    label: TEXT.width,
+    help: widthOptions.map((option) => option.text),
     Component: ModListWidthOption,
   },
   {
     id: "thumbnailColumn",
     category: "modList",
     section: extraColumns,
-    label: { key: "modThumbnailColumn" },
+    label: TEXT.thumbnails,
     help: [],
     Component: ThumbnailColumnOption,
   },
@@ -456,7 +398,7 @@ export const modListOptions: OptionDefinition[] = [
     id: "authorColumn",
     category: "modList",
     section: extraColumns,
-    label: { key: "modAuthorColumn" },
+    label: TEXT.author,
     help: [],
     Component: AuthorColumnOption,
   },
@@ -464,20 +406,16 @@ export const modListOptions: OptionDefinition[] = [
     id: "subbedTimeColumn",
     category: "modList",
     section: extraColumns,
-    label: { key: "lastSubscribedColumn" },
+    label: TEXT.subbedTime,
     help: [],
     Component: SubbedTimeColumnOption,
   },
   {
     id: "sidebarTabs",
     category: "modList",
-    label: { key: "sidebarTabs", fallback: "Sidebar Tabs" },
+    label: TEXT.sidebarTabs,
     help: [
-      {
-        key: "sidebarTabsDescription",
-        fallback:
-          "Uncheck a tab to hide it from the left sidebar. All Mods is always shown, and Skill Trees and Tech Trees are set above.",
-      },
+      TEXT.sidebarTabsHelp,
       ...hideableMainWindowTabs.map((tabOption) => ({ key: tabOption.labelKey, fallback: tabOption.fallbackLabel })),
     ],
     Component: SidebarTabsOption,
@@ -485,31 +423,22 @@ export const modListOptions: OptionDefinition[] = [
   {
     id: "treeDisplayModes",
     category: "modList",
-    label: { key: "treeDisplayModes", fallback: "Tree Display" },
-    help: [
-      {
-        key: "treeDisplayModesDescription",
-        fallback: "Choose whether Skill Trees and Tech Trees appear as tabs, standalone windows, or not at all.",
-      },
-      { key: "skillTrees", fallback: "Skill Trees" },
-      { key: "techTreesTab", fallback: "Tech Trees" },
-    ],
+    label: TEXT.treeDisplay,
+    help: [TEXT.treeDisplayHelp, TEXT.skillTrees, TEXT.techTrees, ...treeDisplayOptions.map((option) => option.text)],
     Component: TreeDisplayOption,
   },
   {
     id: "hiddenMods",
     category: "modList",
-    label: { key: "hiddenMods" },
-    help: [{ key: "unhideMods" }],
+    label: TEXT.hiddenMods,
+    help: [TEXT.unhideMods],
     Component: HiddenModsOption,
   },
   {
     id: "ignoredRequiredMods",
     category: "modList",
-    label: { key: "ignoredMissingRequiredModsOption", fallback: "Ignored Required Mods" },
-    help: [
-      { key: "unignoreMissingRequiredMods", fallback: "Select a mod to warn about its missing required mods again:" },
-    ],
+    label: TEXT.ignoredMods,
+    help: [TEXT.ignoredModsHelp],
     Component: IgnoredRequiredModsOption,
   },
 ];

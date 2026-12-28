@@ -86,7 +86,7 @@ describe("game optimization, native logging and low-detail asset options", () =>
     expect(screen.getByRole("menu")).toHaveClass("z-250");
   });
 
-  it("are toggled from the Options window, with the tooltip text", () => {
+  it("are toggled from the Options window, with the tooltip text visible", () => {
     const store = renderWith(<OptionsMenu />);
     fireEvent.click(screen.getByRole("button", { name: new RegExp(localized.options, "i") }));
     fireEvent.click(screen.getByRole("tab", { name: localized.optionsCategoryLaunch }));
@@ -95,7 +95,8 @@ describe("game optimization, native logging and low-detail asset options", () =>
       const checkbox = screen.getByRole("checkbox", { name: localized[label] });
       expect(checkbox).not.toBeChecked();
       expect(checkbox).toHaveAccessibleDescription(localized[description]);
-      expect(screen.getAllByText(localized[description]).length).toBeGreaterThan(1);
+      // the tooltip text is shown as help under the label
+      expect(screen.getByText(localized[description])).toBeVisible();
       fireEvent.click(checkbox);
       expect(store.getState().app[key]).toBe(true);
     }

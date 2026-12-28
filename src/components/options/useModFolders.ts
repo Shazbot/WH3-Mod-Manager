@@ -1,4 +1,3 @@
-import type React from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 import { setAppFolderPaths } from "../../appSlice";
@@ -126,8 +125,8 @@ export const useModFolders = () => {
   );
 
   const copyModsToNewCustomFolder = useCallback(
-    async (event: React.MouseEvent<HTMLButtonElement>) => {
-      const modsToCopy = event.shiftKey ? currentMods : enabledMods;
+    async (isAllMods: boolean) => {
+      const modsToCopy = isAllMods ? currentMods : enabledMods;
       if (modsToCopy.length === 0) {
         setModFolderMessage("No mods selected to copy.");
         return;

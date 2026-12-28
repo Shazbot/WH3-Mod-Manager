@@ -21,7 +21,9 @@ describe("optimizer localization keys", () => {
       ...fs.readdirSync(path.join(root, "components/options")).map((file) => `components/options/${file}`),
       "components/ModDropdownOptions.tsx",
     ]) {
-      for (const match of read(file).matchAll(/localized\.(\w+)/g)) if (isOptimizerKey(match[1])) keys.add(match[1]);
+      for (const match of read(file).matchAll(/(?:localized\.|key: ")(\w+)/g)) {
+        if (isOptimizerKey(match[1])) keys.add(match[1]);
+      }
     }
     for (const file of ["launch_staging.rs", "shell_actions.rs"]) {
       for (const match of read(`../native/crates/whmm-backend/src/app/${file}`).matchAll(/translated\(\s*"(\w+)"/g)) {

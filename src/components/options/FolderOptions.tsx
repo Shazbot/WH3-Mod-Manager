@@ -1,4 +1,3 @@
-import { Tooltip } from "flowbite-react";
 import React, { memo, useCallback, useMemo } from "react";
 import { useSelector } from "react-redux";
 import {
@@ -13,10 +12,12 @@ import { useLocalizations } from "../../localizationContext";
 import { DATA_MOD_SOURCE_ID, isWorkshopMod, WORKSHOP_MOD_SOURCE_ID } from "../../modSources";
 import OptimizeNowButton from "../OptimizeNowButton";
 import OptimizerRunReportButton from "../OptimizerRunReportButton";
-import WorkshopOptimizerOptions from "../WorkshopOptimizerOptions";
+import WorkshopOptimizerOptions, { workshopOptimizerSearchTexts } from "../WorkshopOptimizerOptions";
 import { formatWorkshopStagingBytes, formatWorkshopStagingFolderSize } from "./format";
 import { useOptionsContext } from "./OptionsContext";
+import { ModChoiceButtons, modChoiceTexts, OptionButton, OptionHeading, OptionRow } from "./OptionRow";
 import { selectEnabledMods } from "./selectors";
+import { useOptionText } from "./text";
 import type { OptionDefinition, OptionSection } from "./types";
 
 const cleanData = () => {
@@ -32,28 +33,120 @@ const useWorkshopMods = () => {
   return useMemo(() => allMods.filter(isWorkshopMod), [allMods]);
 };
 
+const TEXT = {
+  folderPaths: { key: "setFolderPaths" },
+  folderPathsHelp: { key: "setFolderPathsMsg" },
+  modFolders: { key: "modFolders", fallback: "Mod Folders" },
+  modFoldersHelp: {
+    key: "modFoldersHelp",
+    fallback: "Add folders containing pack files and order them from highest to lowest priority.",
+  },
+  priorityHelp: {
+    key: "modFolderPriorityHelp",
+    fallback: "Priority: If a mod exists in multiple folders, the copy from the highest-priority folder is used.",
+  },
+  versionHelp: {
+    key: "customModFoldersVersionHelp",
+    fallback:
+      "Tip: Copy enabled mods to a higher-priority custom folder to keep those exact versions. Workshop updates will not replace the active custom copies; use Update when you want to refresh them.",
+  },
+  addFolder: { key: "addModFolder", fallback: "Add Folder" },
+  copyToFolder: { key: "copyModsToFolder", fallback: "Copy Mods to New Folder" },
+  copyToFolderHelp: {
+    key: "copyModsToFolderHelp",
+    fallback: "Copies enabled mods, or all mods, to a folder you choose.",
+  },
+  update: { key: "update", fallback: "Update" },
+  updating: { key: "updating", fallback: "Updating…" },
+  updateHelp: {
+    key: "updateCustomFolderFromWorkshopHelp",
+    fallback: "Copies newer Workshop versions already in this folder and adds enabled Workshop mods.",
+  },
+  remove: { key: "remove", fallback: "Remove" },
+  dataFolder: { key: "dataFolder", fallback: "Data" },
+  workshop: { key: "workshop", fallback: "Workshop" },
+  contentVsData: { key: "contentVsData" },
+  contentVsDataHelp: { key: "contentVsDataMsg" },
+  copyToData: { key: "copyToData" },
+  copyToData1: { key: "copyToDataMsg1" },
+  copyToData3: { key: "copyToDataMsg3" },
+  copyToData4: { key: "copyToDataMsg4" },
+  cleanData: { key: "cleanData" },
+  cleanDataHelp: { key: "cleanDataMsg" },
+  symLinks: { key: "createSymLinks" },
+  symLinksIntro: { key: "symLink" },
+  symLinks1: { key: "symLinkMsg1" },
+  symLinks3: { key: "symLinkMsg3" },
+  symLinks4: { key: "symLinkMsg4" },
+  reqAdmin: { key: "reqAdmin" },
+  cleanSymLinks: { key: "cleanSymLinks" },
+  cleanSymLinksHelp: { key: "cleanSymLinksMsg" },
+  staging: { key: "automaticWorkshopStagingTitle", fallback: "Automatic Workshop Mod Staging" },
+  stagingHelp: {
+    key: "automaticWorkshopStagingHelp",
+    fallback:
+      "This is the automatic launch-time alternative to the copy and symbolic-link tools above. It prepares enabled Workshop mods in game_folder/whmm_copied_mods.",
+  },
+  stagingMode: { key: "automaticWorkshopStagingMode", fallback: "On game start" },
+  stagingOff: { key: "automaticWorkshopStagingDisabled", fallback: "Off" },
+  stagingCopy: { key: "automaticallyCopyWorkshopModsOnStart", fallback: "Copy mod files" },
+  stagingLink: { key: "automaticallyCopySymbolicLinksOnStart", fallback: "Create symbolic links" },
+  clearCopied: { key: "automaticWorkshopStagingClearFolder", fallback: "Clear copied mods" },
+  clearing: { key: "automaticWorkshopStagingClearing", fallback: "Clearing…" },
+  clearHelp: {
+    key: "automaticWorkshopStagingClearHelp",
+    fallback:
+      "Clearing these copied packs will fail while the game is running. Close the game before clearing this folder.",
+  },
+  symlinkUnavailable: {
+    key: "automaticWorkshopSymlinkUnavailable",
+    fallback: "Symbolic-link staging requires administrator access or Windows Developer Mode.",
+  },
+  compress: { key: "compressWorkshopModsOnStart", fallback: "Compress mods" },
+  compressHelp: {
+    key: "compressWorkshopModsHelp",
+    fallback: "Copies the pack, then compresses eligible files in the staged copy.",
+  },
+  compressOptimizeHelp: {
+    key: "compressWorkshopModsOptimizeHelp",
+    fallback: "Compression is part of mod optimization and stays on while it is enabled.",
+  },
+  optimize: { key: "optimizeWorkshopModsOnStart", fallback: "Optimize mods (experimental)" },
+  optimizeHelp: {
+    key: "optimizeWorkshopModsHelp",
+    fallback:
+      "Merges and shrinks the unit models and textures of Workshop and custom-folder mods, never mods in the Data folder. Results are kept in whmm_optimized_mods and made in the background while you change the mod list.",
+  },
+  optimizeNow: { key: "optimizeNowButton", fallback: "Optimize now" },
+  optimizerResults: { key: "optimizerReportButton", fallback: "Optimizer results" },
+  clearCache: { key: "clearWorkshopOptimizerCache", fallback: "Clear optimized mods cache" },
+  cleanUp: { key: "cleanUpWorkshopModsAfterGameExit", fallback: "Clean up after game exit" },
+  cleanUpHelp: {
+    key: "cleanUpWorkshopModsHelp",
+    fallback: "Applies to both copy and symbolic-link modes and removes staged mods after the game closes.",
+  },
+  reDownload: { key: "forceReDownload" },
+  reDownloadHelp: { key: "forceDownloadMsg" },
+  resubscribe: { key: "forceResubscribe" },
+  resubscribeHelp: { key: "forceResubscribeMsg" },
+};
+
 const FolderPathsOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const { openFolderPaths } = useOptionsContext();
 
   return (
-    <div>
-      <h6>{localized.setFolderPaths}</h6>
-      <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">{localized.setFolderPathsMsg}</p>
-      <div className="flex mt-2 w-full">
-        <button
-          className="make-tooltip-w-full inline-block px-6 py-2.5 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"
-          onClick={openFolderPaths}
-        >
-          <span className="uppercase">{localized.setFolderPaths}</span>
-        </button>
-      </div>
-    </div>
+    <OptionRow label={text(TEXT.folderPaths)} help={text(TEXT.folderPathsHelp)} helpId="option-folderPaths-help">
+      <OptionButton aria-describedby="option-folderPaths-help" onClick={openFolderPaths}>
+        {text(TEXT.folderPaths)}
+      </OptionButton>
+    </OptionRow>
   );
 });
 
 const ModFoldersOption = memo(() => {
   const localized = useLocalizations();
+  const text = useOptionText();
   const appFolderPaths = useAppSelector((state) => state.app.appFolderPaths);
   const isFeaturesForModdersEnabled = useAppSelector((state) => state.app.isFeaturesForModdersEnabled);
   // Epic has no Workshop: its Steam actions and the Workshop source are not offered.
@@ -76,19 +169,16 @@ const ModFoldersOption = memo(() => {
 
   return (
     <div>
-      <h6>{localized.modFolders || "Mod Folders"}</h6>
-      <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">
-        {localized.modFoldersHelp ||
-          "Add folders containing pack files and order them from highest to lowest priority."}
-      </p>
-      <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">
-        {localized.modFolderPriorityHelp ||
-          "Priority: If a mod exists in multiple folders, the copy from the highest-priority folder is used."}
-      </p>
-      <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">
-        {localized.customModFoldersVersionHelp ||
-          "Tip: Copy enabled mods to a higher-priority custom folder to keep those exact versions. Workshop updates will not replace the active custom copies; use Update when you want to refresh them."}
-      </p>
+      <OptionHeading
+        title={text(TEXT.modFolders)}
+        help={
+          <div className="mb-2 space-y-1">
+            <p>{text(TEXT.modFoldersHelp)}</p>
+            <p>{text(TEXT.priorityHelp)}</p>
+            <p>{text(TEXT.versionHelp)}</p>
+          </div>
+        }
+      />
       <div className="space-y-2">
         {listedSourceOrder.map((sourceId, index) => {
           const customFolder = customModFolders.find((folder) => folder.id === sourceId);
@@ -96,9 +186,9 @@ const ModFoldersOption = memo(() => {
           const canMoveSource = !isBuiltIn || isFeaturesForModdersEnabled;
           const label =
             sourceId === DATA_MOD_SOURCE_ID
-              ? localized.dataFolder || "Data"
+              ? text(TEXT.dataFolder)
               : sourceId === WORKSHOP_MOD_SOURCE_ID
-                ? localized.workshop || "Workshop"
+                ? text(TEXT.workshop)
                 : sourceId === EPIC_MODS_SOURCE_ID
                   ? localized.gameModsFolder
                   : customFolder?.path.split(/[\\/]/).filter(Boolean).pop() || "Custom folder";
@@ -113,9 +203,9 @@ const ModFoldersOption = memo(() => {
           const isMissing = customFolder ? customFolderStatuses[customFolder.path] === false : false;
           return (
             <div key={sourceId} className="rounded border border-gray-600 bg-gray-900/40 p-2">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="w-5 text-xs text-gray-400">{index + 1}</span>
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-40">
                   <div className="truncate text-sm text-gray-200">
                     {label}
                     {isMissing && <span className="ml-2 text-xs text-red-400">{localized.missing || "Missing"}</span>}
@@ -170,28 +260,18 @@ const ModFoldersOption = memo(() => {
                 )}
                 {customFolder && (
                   <>
-                    <button
-                      type="button"
+                    <OptionButton
                       hidden={isEpic}
                       disabled={isMissing || syncingCustomFolderId !== undefined}
-                      title={
-                        localized.updateCustomFolderFromWorkshopHelp ||
-                        "Copies newer Workshop versions already in this folder and adds enabled Workshop mods."
-                      }
+                      title={text(TEXT.updateHelp)}
                       onClick={() => syncWorkshopModsToCustomFolder(sourceId)}
-                      className="px-2 py-1 text-xs text-purple-300 hover:text-purple-200 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="text-xs!"
                     >
-                      {syncingCustomFolderId === sourceId
-                        ? localized.updating || "Updating…"
-                        : localized.update || "Update"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeCustomModFolder(sourceId)}
-                      className="px-2 py-1 text-xs text-red-400 hover:text-red-300"
-                    >
-                      {localized.remove || "Remove"}
-                    </button>
+                      {syncingCustomFolderId === sourceId ? text(TEXT.updating) : text(TEXT.update)}
+                    </OptionButton>
+                    <OptionButton color="red" onClick={() => removeCustomModFolder(sourceId)} className="text-xs!">
+                      {text(TEXT.remove)}
+                    </OptionButton>
                   </>
                 )}
               </div>
@@ -200,34 +280,35 @@ const ModFoldersOption = memo(() => {
         })}
       </div>
       {modFolderMessage && <p className="mt-2 text-sm text-gray-300">{modFolderMessage}</p>}
-      <div className="mt-3 flex gap-2">
-        <button
-          type="button"
-          onClick={addCustomModFolder}
-          className="flex-1 rounded bg-purple-600 px-3 py-2 text-xs font-medium uppercase text-white hover:bg-purple-700"
-        >
-          {localized.addModFolder || "Add Folder"}
-        </button>
-        <button
-          type="button"
-          onClick={copyModsToNewCustomFolder}
-          title={localized.copyModsToFolderHelp || "Copies enabled mods; hold Shift to copy all mods."}
-          className="flex-1 rounded bg-purple-600 px-3 py-2 text-xs font-medium uppercase text-white hover:bg-purple-700"
-        >
-          {localized.copyModsToFolder || "Copy Mods to New Folder"}
-        </button>
+      <div className="mt-3">
+        <OptionButton color="purple" onClick={addCustomModFolder}>
+          {text(TEXT.addFolder)}
+        </OptionButton>
       </div>
+      <OptionRow
+        label={text(TEXT.copyToFolder)}
+        labelId="option-copyModsToFolder-label"
+        help={text(TEXT.copyToFolderHelp)}
+        helpId="option-copyModsToFolder-help"
+      >
+        <ModChoiceButtons
+          labelId="option-copyModsToFolder-label"
+          describedBy="option-copyModsToFolder-help"
+          color="purple"
+          onRun={copyModsToNewCustomFolder}
+        />
+      </OptionRow>
     </div>
   );
 });
 
 const CopyToDataOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const enabledMods = useSelector(selectEnabledMods);
 
   const copyToData = useCallback(
-    (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
-      if (e.shiftKey) {
+    (isAllMods: boolean) => {
+      if (isAllMods) {
         window.api?.copyToData();
       } else {
         window.api?.copyToData(enabledMods.map((mod) => mod.path));
@@ -237,53 +318,39 @@ const CopyToDataOption = memo(() => {
   );
 
   return (
-    <div>
-      <div className="flex mt-2">
-        <button
-          className="make-tooltip-w-full inline-block px-6 py-2.5 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"
-          onClick={(e) => copyToData(e)}
-        >
-          <Tooltip
-            placement="top"
-            style="light"
-            content={
-              <>
-                <div>{localized.copyToDataMsg1}</div>
-                <div>{localized.copyToDataMsg2}</div>
-                <div>{localized.copyToDataMsg3}</div>
-                <div>{localized.copyToDataMsg4}</div>
-              </>
-            }
-          >
-            <span className="uppercase">{localized.copyToData}</span>
-          </Tooltip>
-        </button>
-      </div>
+    <OptionRow
+      label={text(TEXT.copyToData)}
+      labelId="option-copyToData-label"
+      help={`${text(TEXT.copyToData1)} ${text(TEXT.copyToData3)} ${text(TEXT.copyToData4)}`}
+      helpId="option-copyToData-help"
+    >
+      <ModChoiceButtons labelId="option-copyToData-label" describedBy="option-copyToData-help" onRun={copyToData} />
+    </OptionRow>
+  );
+});
 
-      <div className="flex mt-2 w-full">
-        <button
-          className="make-tooltip-w-full inline-block px-6 py-2.5 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"
-          onClick={() => cleanData()}
-        >
-          <Tooltip placement="bottom" style="light" content={localized.cleanDataMsg}>
-            <span className="uppercase">{localized.cleanData}</span>
-          </Tooltip>
-        </button>
-      </div>
-    </div>
+const CleanDataOption = memo(() => {
+  const text = useOptionText();
+
+  return (
+    <OptionRow label={text(TEXT.cleanData)} help={text(TEXT.cleanDataHelp)} helpId="option-cleanData-help">
+      <OptionButton color="red" aria-describedby="option-cleanData-help" onClick={() => cleanData()}>
+        {text(TEXT.cleanData)}
+      </OptionButton>
+    </OptionRow>
   );
 });
 
 const SymbolicLinksOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const enabledMods = useSelector(selectEnabledMods);
   const isDev = useAppSelector((state) => state.app.isDev);
   const isAdmin = useAppSelector((state) => state.app.isAdmin);
 
   const copyToDataAsSymbolicLink = useCallback(
-    (e: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
-      if (e.shiftKey) {
+    (isAllMods: boolean) => {
+      if (isAllMods) {
         window.api?.copyToDataAsSymbolicLink();
       } else {
         const modsToCopy = enabledMods.filter((mod) => !mod.isInData);
@@ -295,53 +362,51 @@ const SymbolicLinksOption = memo(() => {
   );
 
   return (
-    <div>
-      <p className="mt-6 mb-4 text-sm text-gray-500 dark:text-gray-400">{localized.symLink}</p>
+    <OptionRow
+      label={text(TEXT.symLinks)}
+      labelId="option-symbolicLinks-label"
+      help={
+        <>
+          {!isAdmin && <p className="font-bold text-red-400">{text(TEXT.reqAdmin)}</p>}
+          <p>{text(TEXT.symLinksIntro)}</p>
+          <p>{`${text(TEXT.symLinks1)} ${text(TEXT.symLinks3)} ${text(TEXT.symLinks4)}`}</p>
+        </>
+      }
+      helpId="option-symbolicLinks-help"
+    >
+      <ModChoiceButtons
+        labelId="option-symbolicLinks-label"
+        describedBy="option-symbolicLinks-help"
+        disabled={!isAdmin && !isDev}
+        onRun={copyToDataAsSymbolicLink}
+      />
+    </OptionRow>
+  );
+});
 
-      <div className="flex mt-2">
-        <button
-          className={
-            "make-tooltip-w-full inline-block px-6 py-2.5 font-medium text-xs leading-tight rounded shadow-md hover:shadow-lg focus:shadow-lg focus:outline-hidden focus:ring-0 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%] " +
-            ((!isAdmin &&
-              "bg-purple-600/50 hover:bg-purple-700/50 text-white/50 cursor-not-allowed focus:bg-purple-700/50 active:bg-purple-800/50") ||
-              "bg-purple-600 hover:bg-purple-700 text-white focus:bg-purple-700 active:bg-purple-800")
-          }
-          onClick={(e) => copyToDataAsSymbolicLink(e)}
-          disabled={!isAdmin && !isDev}
-        >
-          <Tooltip
-            placement="top"
-            style="light"
-            content={
-              <>
-                {!isAdmin && <div className="text-red-700 font-bold">{localized.reqAdmin}</div>}
-                <div>{localized.symLinkMsg1}</div>
-                <div>{localized.symLinkMsg2}</div>
-                <div>{localized.symLinkMsg3}</div>
-                <div>{localized.symLinkMsg4}</div>
-              </>
-            }
-          >
-            <span className="uppercase">{localized.createSymLinks}</span>
-          </Tooltip>
-        </button>
-      </div>
-      <div className="flex mt-2 w-full">
-        <button
-          className="make-tooltip-w-full inline-block px-6 py-2.5 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"
-          onClick={() => cleanSymbolicLinksInData()}
-        >
-          <Tooltip placement="bottom" style="light" content={localized.cleanSymLinksMsg}>
-            <span className="uppercase">{localized.cleanSymLinks}</span>
-          </Tooltip>
-        </button>
-      </div>
-    </div>
+const CleanSymbolicLinksOption = memo(() => {
+  const text = useOptionText();
+
+  return (
+    <OptionRow
+      label={text(TEXT.cleanSymLinks)}
+      help={text(TEXT.cleanSymLinksHelp)}
+      helpId="option-cleanSymbolicLinks-help"
+    >
+      <OptionButton
+        color="red"
+        aria-describedby="option-cleanSymbolicLinks-help"
+        onClick={() => cleanSymbolicLinksInData()}
+      >
+        {text(TEXT.cleanSymLinks)}
+      </OptionButton>
+    </OptionRow>
   );
 });
 
 const StagingOption = memo(() => {
   const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const currentGame = useAppSelector((state) => state.app.currentGame);
   const isWH3Running = useAppSelector((state) => state.app.isWH3Running);
@@ -369,16 +434,12 @@ const StagingOption = memo(() => {
 
   return (
     <div>
-      <h6>{localized.automaticWorkshopStagingTitle || "Automatic Workshop Mod Staging"}</h6>
-      <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
-        {localized.automaticWorkshopStagingHelp ||
-          "This is the automatic launch-time alternative to the copy and symbolic-link tools above. It prepares enabled Workshop mods in game_folder/whmm_copied_mods."}
-      </p>
-
-      <fieldset className="mb-3 rounded border border-gray-600 p-3 text-sm">
-        <legend className="px-1 font-medium text-gray-200">
-          {localized.automaticWorkshopStagingMode || "On game start"}
-        </legend>
+      <OptionHeading title={text(TEXT.staging)} help={text(TEXT.stagingHelp)} helpId="option-workshopStaging-help" />
+      <fieldset
+        aria-describedby="option-workshopStaging-help"
+        className="mt-2 rounded border border-gray-600 p-3 text-sm"
+      >
+        <legend className="px-1 font-medium text-gray-200">{text(TEXT.stagingMode)}</legend>
         <div className="space-y-2">
           <label className="flex cursor-pointer items-center rounded px-2 py-2 hover:bg-gray-700/50">
             <input
@@ -388,19 +449,19 @@ const StagingOption = memo(() => {
               checked={workshopModStagingMode === "disabled"}
               onChange={() => changeWorkshopModStagingMode("disabled")}
             />
-            <span className="ml-3">{localized.automaticWorkshopStagingDisabled || "Off"}</span>
+            <span className="ml-3">{text(TEXT.stagingOff)}</span>
           </label>
           <label className="flex cursor-pointer items-center rounded px-2 py-2 hover:bg-gray-700/50">
             <input
               type="radio"
               name="automatic-workshop-staging-mode"
               id="automatically-copy-workshop-mods-on-start"
-              aria-label={localized.automaticallyCopyWorkshopModsOnStart || "Copy mod files"}
+              aria-label={text(TEXT.stagingCopy)}
               checked={workshopModStagingMode === "copy"}
               onChange={() => changeWorkshopModStagingMode("copy")}
             />
             <span className="ml-3 flex min-w-0 flex-1 items-center justify-between gap-2">
-              <span>{localized.automaticallyCopyWorkshopModsOnStart || "Copy mod files"}</span>
+              <span>{text(TEXT.stagingCopy)}</span>
               {(isLoadingWorkshopStagingFolderInfo || workshopStagingFolderInfo.size > 0) && (
                 <span className="shrink-0 text-xs text-gray-400">
                   {isLoadingWorkshopStagingFolderInfo
@@ -427,27 +488,15 @@ const StagingOption = memo(() => {
               disabled={!canCreateSymbolicLinks}
               onChange={() => changeWorkshopModStagingMode("symlink")}
             />
-            <span className="ml-3">{localized.automaticallyCopySymbolicLinksOnStart || "Create symbolic links"}</span>
+            <span className="ml-3">{text(TEXT.stagingLink)}</span>
           </label>
         </div>
         {workshopStagingFolderInfo.hasContents && (
           <div className="mt-2 border-t border-gray-600 px-2 pt-2">
-            <button
-              type="button"
-              className="rounded border border-gray-600 bg-gray-800 px-3 py-1.5 text-xs font-medium uppercase text-gray-200 hover:bg-gray-700 focus:outline-hidden focus:ring-1 focus:ring-gray-500 disabled:cursor-not-allowed disabled:opacity-50"
-              disabled={isClearingWorkshopStaging}
-              onClick={clearWorkshopStagingFolder}
-            >
-              {isClearingWorkshopStaging
-                ? localized.automaticWorkshopStagingClearing || "Clearing…"
-                : localized.automaticWorkshopStagingClearFolder || "Clear copied mods"}
-            </button>
-            {isWH3Running && (
-              <p className="mt-2 text-xs text-amber-300">
-                {localized.automaticWorkshopStagingClearHelp ||
-                  "Clearing these copied packs will fail while the game is running. Close the game before clearing this folder."}
-              </p>
-            )}
+            <OptionButton disabled={isClearingWorkshopStaging} onClick={clearWorkshopStagingFolder}>
+              {isClearingWorkshopStaging ? text(TEXT.clearing) : text(TEXT.clearCopied)}
+            </OptionButton>
+            {isWH3Running && <p className="mt-2 text-xs text-amber-300">{text(TEXT.clearHelp)}</p>}
           </div>
         )}
         {workshopStagingFolderMessage && (
@@ -458,12 +507,7 @@ const StagingOption = memo(() => {
             {workshopStagingFolderMessage.message}
           </p>
         )}
-        {!canCreateSymbolicLinks && (
-          <p className="mt-2 px-2 text-xs text-red-400">
-            {localized.automaticWorkshopSymlinkUnavailable ||
-              "Symbolic-link staging requires administrator access or Windows Developer Mode."}
-          </p>
-        )}
+        {!canCreateSymbolicLinks && <p className="mt-2 px-2 text-xs text-red-400">{text(TEXT.symlinkUnavailable)}</p>}
 
         {currentGame === "wh3" && workshopModStagingMode === "copy" && (
           <div className="mt-3 border-t border-gray-600 pt-3">
@@ -477,13 +521,9 @@ const StagingOption = memo(() => {
                 onChange={() => dispatch(toggleCompressWorkshopModsOnStart())}
               />
               <span className={`ml-3 ${optimizeWorkshopModsOnStart ? "opacity-60" : ""}`}>
-                <span className="block">{localized.compressWorkshopModsOnStart || "Compress mods"}</span>
+                <span className="block">{text(TEXT.compress)}</span>
                 <span className="mt-1 block text-xs text-gray-400">
-                  {optimizeWorkshopModsOnStart
-                    ? localized.compressWorkshopModsOptimizeHelp ||
-                      "Compression is part of mod optimization and stays on while it is enabled."
-                    : localized.compressWorkshopModsHelp ||
-                      "Copies the pack, then compresses eligible files in the staged copy."}
+                  {optimizeWorkshopModsOnStart ? text(TEXT.compressOptimizeHelp) : text(TEXT.compressHelp)}
                 </span>
               </span>
             </label>
@@ -496,11 +536,8 @@ const StagingOption = memo(() => {
                 onChange={() => dispatch(toggleOptimizeWorkshopModsOnStart())}
               />
               <span className="ml-3">
-                <span className="block">{localized.optimizeWorkshopModsOnStart || "Optimize mods (experimental)"}</span>
-                <span className="mt-1 block text-xs text-gray-400">
-                  {localized.optimizeWorkshopModsHelp ||
-                    "Merges and shrinks the unit models and textures of Workshop and custom-folder mods, never mods in the Data folder. Results are kept in whmm_optimized_mods and made in the background while you change the mod list."}
-                </span>
+                <span className="block">{text(TEXT.optimize)}</span>
+                <span className="mt-1 block text-xs text-gray-400">{text(TEXT.optimizeHelp)}</span>
               </span>
             </label>
             {optimizeWorkshopModsOnStart && <WorkshopOptimizerOptions />}
@@ -515,16 +552,12 @@ const StagingOption = memo(() => {
             </div>
             {(workshopOptimizerCacheInfo.hasContents || isClearingWorkshopOptimizerCache) && (
               <div className="mt-2 flex flex-wrap items-center gap-3 px-2">
-                <button
-                  type="button"
-                  className="rounded border border-gray-600 bg-gray-800 px-3 py-1.5 text-xs font-medium uppercase text-gray-200 hover:bg-gray-700 focus:outline-hidden focus:ring-1 focus:ring-gray-500 disabled:cursor-not-allowed disabled:opacity-50"
+                <OptionButton
                   disabled={isClearingWorkshopOptimizerCache}
                   onClick={() => void clearWorkshopOptimizerCache()}
                 >
-                  {isClearingWorkshopOptimizerCache
-                    ? localized.automaticWorkshopStagingClearing || "Clearing…"
-                    : localized.clearWorkshopOptimizerCache || "Clear optimized mods cache"}
-                </button>
+                  {isClearingWorkshopOptimizerCache ? text(TEXT.clearing) : text(TEXT.clearCache)}
+                </OptionButton>
                 <span className="text-xs text-gray-400">
                   {(localized.workshopOptimizerCacheSize || "Cache size: {{size}}").replace(
                     "{{size}}",
@@ -553,13 +586,8 @@ const StagingOption = memo(() => {
                 onChange={() => dispatch(toggleCleanUpWorkshopModStagingAfterGameExit())}
               />
               <span className="ml-3">
-                <span className="block">
-                  {localized.cleanUpWorkshopModsAfterGameExit || "Clean up after game exit"}
-                </span>
-                <span className="mt-1 block text-xs text-gray-400">
-                  {localized.cleanUpWorkshopModsHelp ||
-                    "Applies to both copy and symbolic-link modes and removes staged mods after the game closes."}
-                </span>
+                <span className="block">{text(TEXT.cleanUp)}</span>
+                <span className="mt-1 block text-xs text-gray-400">{text(TEXT.cleanUpHelp)}</span>
               </span>
             </label>
           </div>
@@ -570,100 +598,102 @@ const StagingOption = memo(() => {
 });
 
 const ForceReDownloadOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const enabledMods = useSelector(selectEnabledMods);
   const workshopMods = useWorkshopMods();
-  const forceDownloadMods = useCallback((contentModsWorshopIds: string[]) => {
-    window.api?.forceDownloadMods(contentModsWorshopIds);
-  }, []);
+
+  const forceDownload = useCallback(
+    (isAllMods: boolean) => {
+      const modIds = (
+        isAllMods
+          ? workshopMods
+          : workshopMods.filter((mod) => enabledMods.some((enabledMod) => enabledMod.name === mod.name))
+      ).map((mod) => mod.workshopId);
+      window.api?.forceDownloadMods(modIds);
+    },
+    [enabledMods, workshopMods],
+  );
 
   return (
-    <div>
-      <h6>{localized.forceReDownload}</h6>
-      <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">{localized.forceDownloadMsg}</p>
-
-      <div className="flex mt-2">
-        <button
-          className="inline-block px-6 py-2.5 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"
-          onClick={(e) => {
-            const modIds = (
-              e.shiftKey
-                ? workshopMods
-                : workshopMods.filter((mod) => enabledMods.some((enabledMod) => enabledMod.name === mod.name))
-            ).map((mod) => mod.workshopId);
-            forceDownloadMods(modIds);
-          }}
-        >
-          <span className="uppercase">{localized.forceReDownload}</span>
-        </button>
-      </div>
-    </div>
+    <OptionRow
+      label={text(TEXT.reDownload)}
+      labelId="option-forceReDownload-label"
+      help={text(TEXT.reDownloadHelp)}
+      helpId="option-forceReDownload-help"
+    >
+      <ModChoiceButtons
+        labelId="option-forceReDownload-label"
+        describedBy="option-forceReDownload-help"
+        onRun={forceDownload}
+      />
+    </OptionRow>
   );
 });
 
 const ForceResubscribeOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const enabledMods = useSelector(selectEnabledMods);
   const workshopMods = useWorkshopMods();
   const { openForceResubscribeConfirm } = useOptionsContext();
 
-  return (
-    <div>
-      <h6>{localized.forceResubscribe}</h6>
-      <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">{localized.forceResubscribeMsg}</p>
+  const resubscribe = useCallback(
+    (isAllMods: boolean) => {
+      const mods = isAllMods
+        ? workshopMods
+        : workshopMods.filter((mod) => enabledMods.some((enabledMod) => enabledMod.name === mod.name));
+      openForceResubscribeConfirm(mods);
+    },
+    [enabledMods, openForceResubscribeConfirm, workshopMods],
+  );
 
-      <div className="flex mt-2">
-        <button
-          className="inline-block px-6 py-2.5 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[70%]"
-          onClick={(e) => {
-            const mods = e.shiftKey
-              ? workshopMods
-              : workshopMods.filter((mod) => enabledMods.some((enabledMod) => enabledMod.name === mod.name));
-            openForceResubscribeConfirm(mods);
-          }}
-        >
-          <span className="uppercase">{localized.forceResubscribe}</span>
-        </button>
-      </div>
-    </div>
+  return (
+    <OptionRow
+      label={text(TEXT.resubscribe)}
+      labelId="option-forceResubscribe-label"
+      help={text(TEXT.resubscribeHelp)}
+      helpId="option-forceResubscribe-help"
+    >
+      <ModChoiceButtons
+        labelId="option-forceResubscribe-label"
+        describedBy="option-forceResubscribe-help"
+        onRun={resubscribe}
+      />
+    </OptionRow>
   );
 });
 
 const contentVsData: OptionSection = {
   id: "contentVsData",
-  title: { key: "contentVsData" },
-  help: { key: "contentVsDataMsg" },
+  title: TEXT.contentVsData,
+  help: TEXT.contentVsDataHelp,
 };
 
 export const folderOptions: OptionDefinition[] = [
   {
     id: "folderPaths",
     category: "folders",
-    label: { key: "setFolderPaths" },
-    help: [{ key: "setFolderPathsMsg" }],
+    label: TEXT.folderPaths,
+    help: [TEXT.folderPathsHelp],
     Component: FolderPathsOption,
   },
   {
     id: "modFolders",
     category: "folders",
-    label: { key: "modFolders", fallback: "Mod Folders" },
+    label: TEXT.modFolders,
     help: [
-      {
-        key: "modFoldersHelp",
-        fallback: "Add folders containing pack files and order them from highest to lowest priority.",
-      },
-      {
-        key: "modFolderPriorityHelp",
-        fallback: "Priority: If a mod exists in multiple folders, the copy from the highest-priority folder is used.",
-      },
-      {
-        key: "customModFoldersVersionHelp",
-        fallback:
-          "Tip: Copy enabled mods to a higher-priority custom folder to keep those exact versions. Workshop updates will not replace the active custom copies; use Update when you want to refresh them.",
-      },
-      { key: "addModFolder", fallback: "Add Folder" },
-      { key: "copyModsToFolder", fallback: "Copy Mods to New Folder" },
-      { key: "copyModsToFolderHelp", fallback: "Copies enabled mods; hold Shift to copy all mods." },
+      TEXT.modFoldersHelp,
+      TEXT.priorityHelp,
+      TEXT.versionHelp,
+      TEXT.addFolder,
+      TEXT.copyToFolder,
+      TEXT.copyToFolderHelp,
+      TEXT.update,
+      TEXT.updateHelp,
+      TEXT.remove,
+      TEXT.dataFolder,
+      TEXT.workshop,
+      modChoiceTexts.enabled,
+      modChoiceTexts.all,
     ],
     Component: ModFoldersOption,
   },
@@ -671,78 +701,79 @@ export const folderOptions: OptionDefinition[] = [
     id: "copyToData",
     category: "folders",
     section: contentVsData,
-    label: { key: "copyToData" },
-    help: [
-      { key: "copyToDataMsg1" },
-      { key: "copyToDataMsg2" },
-      { key: "copyToDataMsg3" },
-      { key: "copyToDataMsg4" },
-      { key: "cleanData" },
-      { key: "cleanDataMsg" },
-    ],
+    label: TEXT.copyToData,
+    help: [TEXT.copyToData1, TEXT.copyToData3, TEXT.copyToData4, modChoiceTexts.enabled, modChoiceTexts.all],
     Component: CopyToDataOption,
+  },
+  {
+    id: "cleanData",
+    category: "folders",
+    section: contentVsData,
+    label: TEXT.cleanData,
+    help: [TEXT.cleanDataHelp],
+    Component: CleanDataOption,
   },
   {
     id: "symbolicLinks",
     category: "folders",
     section: contentVsData,
-    label: { key: "createSymLinks" },
+    label: TEXT.symLinks,
     help: [
-      { key: "symLink" },
-      { key: "symLinkMsg1" },
-      { key: "symLinkMsg2" },
-      { key: "symLinkMsg3" },
-      { key: "symLinkMsg4" },
-      { key: "cleanSymLinks" },
-      { key: "cleanSymLinksMsg" },
+      TEXT.symLinksIntro,
+      TEXT.symLinks1,
+      TEXT.symLinks3,
+      TEXT.symLinks4,
+      TEXT.reqAdmin,
+      modChoiceTexts.enabled,
+      modChoiceTexts.all,
     ],
     Component: SymbolicLinksOption,
   },
   {
+    id: "cleanSymbolicLinks",
+    category: "folders",
+    section: contentVsData,
+    label: TEXT.cleanSymLinks,
+    help: [TEXT.cleanSymLinksHelp],
+    Component: CleanSymbolicLinksOption,
+  },
+  {
     id: "workshopStaging",
     category: "folders",
-    label: { key: "automaticWorkshopStagingTitle", fallback: "Automatic Workshop Mod Staging" },
+    label: TEXT.staging,
     help: [
-      {
-        key: "automaticWorkshopStagingHelp",
-        fallback:
-          "This is the automatic launch-time alternative to the copy and symbolic-link tools above. It prepares enabled Workshop mods in game_folder/whmm_copied_mods.",
-      },
-      { key: "automaticWorkshopStagingMode", fallback: "On game start" },
-      { key: "automaticallyCopyWorkshopModsOnStart", fallback: "Copy mod files" },
-      { key: "automaticallyCopySymbolicLinksOnStart", fallback: "Create symbolic links" },
-      { key: "compressWorkshopModsOnStart", fallback: "Compress mods" },
-      {
-        key: "compressWorkshopModsHelp",
-        fallback: "Copies the pack, then compresses eligible files in the staged copy.",
-      },
-      { key: "optimizeWorkshopModsOnStart", fallback: "Optimize mods (experimental)" },
-      {
-        key: "optimizeWorkshopModsHelp",
-        fallback:
-          "Merges and shrinks the unit models and textures of Workshop and custom-folder mods, never mods in the Data folder. Results are kept in whmm_optimized_mods and made in the background while you change the mod list.",
-      },
-      { key: "cleanUpWorkshopModsAfterGameExit", fallback: "Clean up after game exit" },
-      {
-        key: "cleanUpWorkshopModsHelp",
-        fallback: "Applies to both copy and symbolic-link modes and removes staged mods after the game closes.",
-      },
+      TEXT.stagingHelp,
+      TEXT.stagingMode,
+      TEXT.stagingOff,
+      TEXT.stagingCopy,
+      TEXT.stagingLink,
+      TEXT.clearCopied,
+      TEXT.compress,
+      TEXT.compressHelp,
+      TEXT.optimize,
+      TEXT.optimizeHelp,
+      TEXT.optimizeNow,
+      TEXT.optimizerResults,
+      TEXT.clearCache,
+      TEXT.cleanUp,
+      TEXT.cleanUpHelp,
+      ...workshopOptimizerSearchTexts.map((fallback) => ({ key: "", fallback })),
     ],
     Component: StagingOption,
   },
   {
     id: "forceReDownload",
     category: "folders",
-    label: { key: "forceReDownload" },
-    help: [{ key: "forceDownloadMsg" }],
+    label: TEXT.reDownload,
+    help: [TEXT.reDownloadHelp, modChoiceTexts.enabled, modChoiceTexts.all],
     isVisible: ({ isEpic }) => !isEpic,
     Component: ForceReDownloadOption,
   },
   {
     id: "forceResubscribe",
     category: "folders",
-    label: { key: "forceResubscribe" },
-    help: [{ key: "forceResubscribeMsg" }],
+    label: TEXT.resubscribe,
+    help: [TEXT.resubscribeHelp, modChoiceTexts.enabled, modChoiceTexts.all],
     isVisible: ({ isEpic }) => !isEpic,
     Component: ForceResubscribeOption,
   },

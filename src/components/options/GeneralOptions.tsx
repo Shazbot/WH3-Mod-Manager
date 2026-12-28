@@ -1,14 +1,29 @@
 import ISO6391 from "iso-639-1";
 import React, { memo, useCallback, useMemo } from "react";
 import type { ActionMeta, SingleValue } from "react-select";
-import { Tooltip } from "flowbite-react";
 import { toggleIsAppControlEnabled, toggleIsClosedOnPlay, toggleIsUsingEnglishLocalizations } from "../../appSlice";
 import { useAppDispatch, useAppSelector } from "../../hooks";
-import { useLocalizations } from "../../localizationContext";
 import { rendererLanguages } from "../../rendererLocalization";
 import { useOptionsContext } from "./OptionsContext";
 import OptionsSelect from "./OptionsSelect";
+import { CheckboxRow, OptionButton, OptionHeading, OptionRow } from "./OptionRow";
+import { useOptionText } from "./text";
 import type { OptionDefinition } from "./types";
+
+const TEXT = {
+  language: { key: "language" },
+  englishLocalizations: { key: "useEnglishLocalizations", fallback: "Use English Localizations" },
+  englishLocalizationsHelp: {
+    key: "useEnglishLocalizationsHelp",
+    fallback: "Read the game's English text even when the manager is set to another language.",
+  },
+  closeOnPlay: { key: "closeOnPlay" },
+  appControl: { key: "appControl" },
+  appControlEnabled: { key: "appControlEnabled" },
+  appControlEnabled1: { key: "appControlEnabled1" },
+  appControlEnabled2: { key: "appControlEnabled2" },
+  about: { key: "about" },
+};
 
 type OptionType = {
   value: string;
@@ -16,7 +31,7 @@ type OptionType = {
 };
 
 const LanguageOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const availableLanguages = rendererLanguages;
   const currentLanguage = useAppSelector((state) => state.app.currentLanguage);
   const languageOptions = useMemo(
@@ -41,143 +56,98 @@ const LanguageOption = memo(() => {
   );
 
   return (
-    <div className="flex justify-center items-center">
-      <label className="" htmlFor="languageSelect">
-        {localized.language}
-      </label>
+    <OptionRow label={text(TEXT.language)} controlId="languageSelectInput">
       <OptionsSelect
-        className="ml-2"
+        className="w-56"
         id="languageSelect"
+        inputId="languageSelectInput"
         options={languageOptions}
         onChange={onLanguageChange}
         isClearable={false}
         isSearchable={false}
         value={languageOptions.find((option) => option.value === currentLanguage) ?? null}
       ></OptionsSelect>
-    </div>
+    </OptionRow>
   );
 });
 
 const EnglishLocalizationsOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const isUsingEnglishLocalizations = useAppSelector((state) => state.app.isUsingEnglishLocalizations);
 
   return (
-    <div>
-      <div className="flex items-center ml-1">
-        <input
-          className="mt-1"
-          type="checkbox"
-          id="use-english-localizations"
-          checked={!!isUsingEnglishLocalizations}
-          onChange={() => dispatch(toggleIsUsingEnglishLocalizations())}
-        ></input>
-        <label className="ml-2 mt-1" htmlFor="use-english-localizations">
-          {localized.useEnglishLocalizations || "Use English Localizations"}
-        </label>
-      </div>
-      <p className="ml-1 mt-1 text-sm text-gray-500 dark:text-gray-400">
-        {localized.useEnglishLocalizationsHelp ||
-          "Read the game's English text even when the manager is set to another language."}
-      </p>
-    </div>
+    <CheckboxRow
+      id="use-english-localizations"
+      label={text(TEXT.englishLocalizations)}
+      help={text(TEXT.englishLocalizationsHelp)}
+      checked={!!isUsingEnglishLocalizations}
+      onChange={() => dispatch(toggleIsUsingEnglishLocalizations())}
+    />
   );
 });
 
 const CloseOnPlayOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const isClosedOnPlay = useAppSelector((state) => state.app.isClosedOnPlay);
 
   return (
-    <div className="flex items-center ml-1">
-      <input
-        className="mt-1"
-        type="checkbox"
-        id="enable-closed-on-play"
-        checked={!!isClosedOnPlay}
-        onChange={() => dispatch(toggleIsClosedOnPlay())}
-      ></input>
-      <label className="ml-2 mt-1" htmlFor="enable-closed-on-play">
-        {localized.closeOnPlay}
-      </label>
-    </div>
+    <CheckboxRow
+      id="enable-closed-on-play"
+      label={text(TEXT.closeOnPlay)}
+      checked={!!isClosedOnPlay}
+      onChange={() => dispatch(toggleIsClosedOnPlay())}
+    />
   );
 });
 
 const AppControlOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const dispatch = useAppDispatch();
   const isAppControlEnabled = useAppSelector((state) => state.app.isAppControlEnabled);
 
   return (
     <div>
-      <h6>{localized.appControl}</h6>
-      <div className="flex items-center ml-1 mt-2">
-        <input
-          className=""
-          type="checkbox"
-          id="toggleIsAppControlEnabled"
-          checked={!!isAppControlEnabled}
-          onChange={() => dispatch(toggleIsAppControlEnabled())}
-        ></input>
-        <label className="ml-2" htmlFor="toggleIsAppControlEnabled">
-          <Tooltip
-            placement="bottom"
-            style="light"
-            content={
-              <>
-                <div>{localized.appControlEnabled1}</div>
-                <div>{localized.appControlEnabled2}</div>
-              </>
-            }
-          >
-            {localized.appControlEnabled}
-          </Tooltip>
-        </label>
-      </div>
+      <OptionHeading title={text(TEXT.appControl)} />
+      <CheckboxRow
+        id="toggleIsAppControlEnabled"
+        label={text(TEXT.appControlEnabled)}
+        help={`${text(TEXT.appControlEnabled1)} ${text(TEXT.appControlEnabled2)}`}
+        checked={!!isAppControlEnabled}
+        onChange={() => dispatch(toggleIsAppControlEnabled())}
+      />
     </div>
   );
 });
 
 const AboutOption = memo(() => {
-  const localized = useLocalizations();
+  const text = useOptionText();
   const { openAbout } = useOptionsContext();
 
   return (
-    <div className="flex">
-      <button
-        className="inline-block px-6 py-2.5 bg-purple-600 text-white font-medium text-xs leading-tight rounded shadow-md hover:bg-purple-700 hover:shadow-lg focus:bg-purple-700 focus:shadow-lg focus:outline-hidden focus:ring-0 active:bg-purple-800 active:shadow-lg transition duration-150 ease-in-out m-auto w-[50%]"
-        onClick={openAbout}
-      >
-        <span className="uppercase">{localized.about}</span>
-      </button>
-    </div>
+    <OptionRow label={text(TEXT.about)}>
+      <OptionButton onClick={openAbout}>{text(TEXT.about)}</OptionButton>
+    </OptionRow>
   );
 });
 
 export const generalOptions: OptionDefinition[] = [
-  { id: "language", category: "general", label: { key: "language" }, help: [], Component: LanguageOption },
+  { id: "language", category: "general", label: TEXT.language, help: [], Component: LanguageOption },
   {
     id: "englishLocalizations",
     category: "general",
-    label: { key: "useEnglishLocalizations", fallback: "Use English Localizations" },
-    help: [
-      {
-        key: "useEnglishLocalizationsHelp",
-        fallback: "Read the game's English text even when the manager is set to another language.",
-      },
-    ],
+    label: TEXT.englishLocalizations,
+    help: [TEXT.englishLocalizationsHelp],
     Component: EnglishLocalizationsOption,
   },
-  { id: "closeOnPlay", category: "general", label: { key: "closeOnPlay" }, help: [], Component: CloseOnPlayOption },
+  { id: "closeOnPlay", category: "general", label: TEXT.closeOnPlay, help: [], Component: CloseOnPlayOption },
   {
     id: "appControl",
     category: "general",
-    label: { key: "appControlEnabled" },
-    help: [{ key: "appControl" }, { key: "appControlEnabled1" }, { key: "appControlEnabled2" }],
+    label: TEXT.appControlEnabled,
+    help: [TEXT.appControl, TEXT.appControlEnabled1, TEXT.appControlEnabled2],
     Component: AppControlOption,
   },
-  { id: "about", category: "general", label: { key: "about" }, help: [], Component: AboutOption },
+  { id: "about", category: "general", label: TEXT.about, help: [], Component: AboutOption },
 ];

@@ -25,7 +25,7 @@ Any visual redesign must preserve these product constraints:
 - Preserve load-order insertion feedback and stable scroll positions while rows are toggled or reordered.
 - Keep table/grid interactions direct: editing, selection, row headers, pinned columns, context menus, and automatic scroll-to-cell behavior must remain discoverable.
 - Keep large mod lists and pack tables virtualized. A visual change must not add a per-row layout or measurement cost that defeats virtualization.
-- Keep scroll ownership clear. The list, viewer table/tree, drawer, menu, and page shell may each scroll only when that is already their responsibility.
+- Keep scroll ownership clear. The list, viewer table/tree, settings window pane, menu, and page shell may each scroll only when that is already their responsibility.
 - Use color and icons as reinforcement for text and position, never as the only way to understand state.
 - Design for long names, authors, pack names, translated strings, and large numeric values. Truncate only where the existing component already truncates and provide the existing tooltip or expansion path.
 - Reuse established controls, menu surfaces, modal structure, and typography roles instead of introducing a second visual language for every feature.
@@ -219,7 +219,7 @@ Avoid pill-shaped controls unless the control is explicitly a status chip or the
 - Desktop checkboxes and gear icons use a `1.2` scale at widths of at least `1024px` and their base size below that breakpoint. Keep the hit target aligned with the row rather than increasing row height arbitrarily.
 - Existing global CSS removes box shadows from checkbox, radio, and text-input focus states. A redesign should replace that suppression with one consistent, visible keyboard-focus ring using the blue accent/ring token while preserving the current dimensions.
 
-## Dialogs, drawers, and overlays
+## Dialogs and overlays
 
 ### Modals
 
@@ -234,15 +234,24 @@ Flowbite modal structure is the baseline:
 
 Dialogs must show title, purpose, current context, and the safest primary action without relying on color. Preserve `Escape` dismissal where it exists and keep focus handling accessible.
 
-### Drawers
+### Settings window
 
-The options drawer is a right-side full-height panel. Its overlay is fixed to the viewport with a low-opacity dark gray backdrop and a high stacking level. The panel is full height, white in the shared generic drawer and dark in the actual options surface, with a maximum width of `32rem` (`max-w-lg`), `16px` internal padding, and a shadow.
+"Other Options" opens a `7xl` modal with a fixed height (`48rem`, less when the window is shorter, leaving room for the title bar). Its code is in `src/components/options/`.
 
-Opening and closing currently use opacity/translation transitions around `500ms`; `Escape` closes the drawer. Keep section grouping, headings, separators, and the drawer’s own scrollbar. Options are form controls, not dashboard cards: use compact vertical rhythm and reserve larger gaps for real section breaks.
+- The header holds the title, the search field and the close button. The search field has focus when the window opens, and closing returns focus to the "Other Options" button.
+- Categories are a vertical tab list on the left (`13rem`, `10rem` below the `md` breakpoint). The selected one has a blue left edge and blue text. Arrow keys, `Home` and `End` move between them, and the last one chosen is remembered until the app closes. A category with nothing to offer is not listed.
+- Only the right pane scrolls, and only vertically. Content is at most `48rem` wide.
+- Search matches labels, help text, section titles and category names in the current language and in English. It shows the real controls under category headings, with a message when nothing matches. No category is selected while results show; choosing one clears the search.
+- `Escape` closes an open select menu or child dialog first, then clears a search, then closes the window.
+- One row per option: label and help on the left, control on the right, wrapping below the text when narrow. Sub-options are indented under their parent. Help is visible text linked with `aria-describedby`, not a tooltip.
+- Large groups (mod folders, automatic staging, logs, tree display, sidebar tabs) have a heading and their own body.
+- Buttons are `rounded-lg`, SM size, in sentence case as translated: gray for ordinary actions, purple for actions that open files or folders, red for "Clean data", cleaning symbolic links and "Remove".
+- An action on mods shows "Enabled mods" and "All mods" buttons; Shift-clicking "Enabled mods" also takes all of them. A modifier key is never the only way to reach a variant.
+- React Select menus are portaled to `body` with fixed positioning, above the window.
 
 ### Fixed overlays and stacking
 
-Respect the existing overlay layers: the title bar is around `z-1000`, the navigation rail around `z-200`, sidebar tooltips around `z-300`, row placement status around `z-60`, generic drawers around `z-50`, and toasts around `z-100`. New overlays should choose an explicit layer that does not accidentally cover the title bar or a modal.
+Respect the existing overlay layers: the title bar is around `z-1000`, the navigation rail around `z-200`, sidebar tooltips around `z-300`, row placement status around `z-60`, modals (the settings window among them, with later ones on top) around `z-50`, and toasts around `z-100`. New overlays should choose an explicit layer that does not accidentally cover the title bar or a modal.
 
 ## Context menus
 
@@ -315,7 +324,7 @@ The body itself currently uses `rgb(38,38,38)` (`#262626`), while many surfaces 
 - `#394250` is the blue-gray control/select surface.
 - `#404040` is the mod-list header surface.
 - `#525252` is a functional row hover/active surface.
-- `gray-700`/`gray-800` are the primary dark control, menu, drawer, and viewer surfaces.
+- `gray-700`/`gray-800` are the primary dark control, menu, modal, and viewer surfaces.
 - Blue (`blue-500` through `blue-700`) is the main interaction accent: selection, focus, links, active controls, and load-order affordances where specified.
 - Purple, green, and red distinguish file/run/success and failure/destructive action families. Keep those meanings stable.
 - Slate text is the neutral light-text family. Use muted slate for metadata and counts, not for information that is required to complete an action.
@@ -324,7 +333,7 @@ Category colors are domain identity only: blue, emerald, red, amber, purple, ros
 
 ### Borders, radius, and elevation
 
-The Tailwind semantic radius roles are approximately `4px` (`sm`), `6px` (`md`), and `8px` (`lg`, from `--radius`). Use thin borders to define dense surfaces, with stronger borders only for focus, active selection, or menu separation. Shadows are functional depth cues for drawers, menus, modals, toolbars, and toasts; they should not be a general decoration.
+The Tailwind semantic radius roles are approximately `4px` (`sm`), `6px` (`md`), and `8px` (`lg`, from `--radius`). Use thin borders to define dense surfaces, with stronger borders only for focus, active selection, or menu separation. Shadows are functional depth cues for menus, modals, toolbars, and toasts; they should not be a general decoration.
 
 ## Icons and imagery
 
@@ -340,7 +349,6 @@ The interface uses `react-icons` from several established families. Keep icons o
 Motion is subtle, local, and functional:
 
 - Gear hover uses a roughly `200ms` transition with a slight opacity/scale response.
-- Drawer open/close uses opacity and translation over roughly `500ms`.
 - Reorder feedback uses the existing `2.4s` highlight animation.
 - AG Grid rows use `animateRows: false`; do not add broad row animations to large tables.
 
@@ -368,7 +376,7 @@ These are observed inconsistencies worth addressing in a future visual pass, wit
 5. Explicit Tailwind gray/slate colors, body `#262626`, and semantic HSL tokens coexist. Create named surface/state roles gradually and verify contrast before replacing literals.
 6. Navigation icons come from multiple icon families and have slightly different optical weights. Normalize alignment and perceived size without changing the icon’s meaning.
 7. Z-index values are component-specific. Keep the current effective stacking order documented and centralize it only when doing so cannot put menus behind the title bar or modals.
-8. The list, drawer, menus, toasts, and viewer each own scrolling in slightly different ways. Standardize scrollbar appearance and affordances while preserving each owner and its virtualization boundary.
+8. The list, settings window, menus, toasts, and viewer each own scrolling in slightly different ways. Standardize scrollbar appearance and affordances while preserving each owner and its virtualization boundary.
 
 ## Do not
 

@@ -103,6 +103,12 @@ const groups: { title: string; options: { key: BooleanOption; label: string; hel
   },
 ];
 
+/** The group and setting names, for searching the options window. */
+export const workshopOptimizerSearchTexts = groups.flatMap((group) => [
+  group.title,
+  ...group.options.map((option) => option.label),
+]);
+
 const ATLAS_DEPENDENT_KEYS: string[] = ["shareAtlasesAcrossVmds", "lodAwareAtlasPlanning"];
 
 export default function WorkshopOptimizerOptions() {
