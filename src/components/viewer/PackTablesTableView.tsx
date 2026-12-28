@@ -50,6 +50,7 @@ import { makeSelectCurrentPackData, makeSelectCurrentPackUnsavedFiles } from "./
 import { vanillaPackNames } from "@/src/supportedGames";
 import { isDBCloneTableIgnored } from "@/src/utility/dbCloneTableRouting";
 import CopyIntoSubmenu from "./CopyIntoSubmenu";
+import TableOptionsMenu, { TableOptionCheckbox } from "./TableOptionsMenu";
 import type { CopyIntoSource, ViewerPackTarget } from "./PackTablesTreeView";
 import { getFullySelectedRowIndices, getRowsForCopy, getSelectedRowIndices } from "./copyRows";
 import localizationContext from "../../localizationContext";
@@ -3156,32 +3157,6 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
           onChange={(e) => onFilterInputChange(e.target.value)}
           className="bg-gray-50 w-48 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block px-2 py-1 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500 focus:outline-hidden"
         />
-        {keyColumnIndexes.length > 0 && (
-          <>
-            <button
-              type="button"
-              onClick={() => dispatch(setViewerTableOptions({ isViewerKeyColumnFirst: !isKeyColumnFirst }))}
-              aria-pressed={isKeyColumnFirst}
-              title={localized.viewerKeyColumnFirstTitle || "Show the key column beside the row numbers"}
-              className={toggleButtonClass(isKeyColumnFirst)}
-            >
-              {localized.viewerKeyColumnFirst || "Key column first"}
-            </button>
-            <button
-              type="button"
-              onClick={() => dispatch(setViewerTableOptions({ isViewerKeyColumnPinned: !isKeyColumnPinned }))}
-              disabled={!isKeyColumnFirst}
-              aria-pressed={isKeyColumnFirst && isKeyColumnPinned}
-              title={
-                localized.viewerPinKeyColumnTitle ||
-                "Keep the first key column beside the row numbers when scrolling right"
-              }
-              className={`${toggleButtonClass(isKeyColumnFirst && isKeyColumnPinned)} disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-gray-700`}
-            >
-              {localized.viewerPinKeyColumn || "Pin key column"}
-            </button>
-          </>
-        )}
         {canHideDefaultColumns && (
           <button
             type="button"
@@ -3199,20 +3174,40 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
           </button>
         )}
         {features.map((feature) => feature.toolbar && <Fragment key={feature.id}>{feature.toolbar}</Fragment>)}
-        <label className="flex items-center gap-1 text-sm text-gray-200">
-          {localized.viewerTextSize || "Text size"}
-          <select
-            value={textSize}
-            onChange={(e) => dispatch(setViewerTableOptions({ viewerTableTextSize: Number(e.target.value) }))}
-            className="px-2 py-1 text-sm border border-gray-300 rounded dark:border-gray-600 dark:bg-gray-700 dark:text-white"
-          >
-            {TEXT_SIZE_OPTIONS.map((size) => (
-              <option key={size} value={size}>
-                {size}px
-              </option>
-            ))}
-          </select>
-        </label>
+        <TableOptionsMenu>
+          <TableOptionCheckbox
+            label={localized.viewerKeyColumnFirst || "Key column first"}
+            title={localized.viewerKeyColumnFirstTitle || "Show the key column beside the row numbers"}
+            checked={isKeyColumnFirst}
+            onChange={(isViewerKeyColumnFirst) => dispatch(setViewerTableOptions({ isViewerKeyColumnFirst }))}
+          />
+          <TableOptionCheckbox
+            label={localized.viewerPinKeyColumn || "Pin key column"}
+            title={
+              localized.viewerPinKeyColumnTitle ||
+              "Keep the first key column beside the row numbers when scrolling right"
+            }
+            checked={isKeyColumnFirst && isKeyColumnPinned}
+            disabled={!isKeyColumnFirst}
+            isSubOption
+            onChange={(isViewerKeyColumnPinned) => dispatch(setViewerTableOptions({ isViewerKeyColumnPinned }))}
+          />
+          {features.map((feature) => feature.options && <Fragment key={feature.id}>{feature.options}</Fragment>)}
+          <label className="flex items-center justify-between gap-4 py-1 px-2">
+            {localized.viewerTextSize || "Text size"}
+            <select
+              value={textSize}
+              onChange={(e) => dispatch(setViewerTableOptions({ viewerTableTextSize: Number(e.target.value) }))}
+              className="px-2 py-1 text-sm border border-gray-300 rounded dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+            >
+              {TEXT_SIZE_OPTIONS.map((size) => (
+                <option key={size} value={size}>
+                  {size}px
+                </option>
+              ))}
+            </select>
+          </label>
+        </TableOptionsMenu>
       </div>
     </div>
   );

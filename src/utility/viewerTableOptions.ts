@@ -28,6 +28,7 @@ export const createViewerTableOptionsSync = (send: (options: ViewerTableOptions)
       if (
         lastKnown.isViewerKeyColumnFirst === state.isViewerKeyColumnFirst &&
         lastKnown.isViewerKeyColumnPinned === state.isViewerKeyColumnPinned &&
+        lastKnown.isViewerShowingNames === state.isViewerShowingNames &&
         lastKnown.viewerTableTextSize === state.viewerTableTextSize
       ) {
         return;
@@ -35,6 +36,7 @@ export const createViewerTableOptionsSync = (send: (options: ViewerTableOptions)
       lastKnown = {
         isViewerKeyColumnFirst: state.isViewerKeyColumnFirst,
         isViewerKeyColumnPinned: state.isViewerKeyColumnPinned,
+        isViewerShowingNames: state.isViewerShowingNames,
         viewerTableTextSize: state.viewerTableTextSize,
       };
       send(lastKnown);

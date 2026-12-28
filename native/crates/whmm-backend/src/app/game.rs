@@ -525,6 +525,7 @@ impl AppState {
                 "isCheckingSkillRequirements",
                 "isViewerKeyColumnFirst",
                 "isViewerKeyColumnPinned",
+                "isViewerShowingNames",
                 "viewerTableTextSize",
                 "skillTreesDisplayMode",
                 "technologyTreesDisplayMode",
@@ -678,6 +679,7 @@ impl AppState {
                 "isGroupingSkillSetsByCulture",
                 "isViewerKeyColumnFirst",
                 "isViewerKeyColumnPinned",
+                "isViewerShowingNames",
                 "viewerTableTextSize",
             ] {
                 if let Some(value) = config.get(key).filter(|value| !matches!(value, Json::Null)) {
@@ -880,7 +882,7 @@ impl AppState {
     /// saves them. An option left out keeps its value.
     pub(crate) fn set_viewer_table_options(&self, options: &JsonObject) {
         self.txn(|tx| {
-            for key in ["isViewerKeyColumnFirst", "isViewerKeyColumnPinned"] {
+            for key in ["isViewerKeyColumnFirst", "isViewerKeyColumnPinned", "isViewerShowingNames"] {
                 if let Some(value) = options.get(key) {
                     tx.set_bool(key, value.is_truthy());
                 }

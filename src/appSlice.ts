@@ -1328,6 +1328,7 @@ const appSlice = createSlice({
         fromConfigAppState.isCheckingSkillRequirements ?? state.isCheckingSkillRequirements;
       state.isViewerKeyColumnFirst = fromConfigAppState.isViewerKeyColumnFirst ?? state.isViewerKeyColumnFirst;
       state.isViewerKeyColumnPinned = fromConfigAppState.isViewerKeyColumnPinned ?? state.isViewerKeyColumnPinned;
+      state.isViewerShowingNames = fromConfigAppState.isViewerShowingNames ?? state.isViewerShowingNames;
       state.viewerTableTextSize = clampViewerTableTextSize(
         fromConfigAppState.viewerTableTextSize ?? state.viewerTableTextSize,
       );
@@ -2197,9 +2198,10 @@ const appSlice = createSlice({
       state.isCheckingSkillRequirements = action.payload.isCheckingSkillRequirements;
     },
     setViewerTableOptions: (state: AppState, action: PayloadAction<Partial<ViewerTableOptions>>) => {
-      const { isViewerKeyColumnFirst, isViewerKeyColumnPinned, viewerTableTextSize } = action.payload;
+      const { isViewerKeyColumnFirst, isViewerKeyColumnPinned, isViewerShowingNames, viewerTableTextSize } = action.payload;
       if (isViewerKeyColumnFirst !== undefined) state.isViewerKeyColumnFirst = isViewerKeyColumnFirst;
       if (isViewerKeyColumnPinned !== undefined) state.isViewerKeyColumnPinned = isViewerKeyColumnPinned;
+      if (isViewerShowingNames !== undefined) state.isViewerShowingNames = isViewerShowingNames;
       if (viewerTableTextSize !== undefined) {
         state.viewerTableTextSize = clampViewerTableTextSize(viewerTableTextSize);
       }

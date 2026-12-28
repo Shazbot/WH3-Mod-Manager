@@ -496,7 +496,12 @@ describe("tauri config and game members", () => {
   it("sends the DB viewer table options as JSON", async () => {
     const appSetViewerTableOptions = vi.fn(async () => null);
     const { api } = make({ appSetViewerTableOptions });
-    const options = { isViewerKeyColumnFirst: true, isViewerKeyColumnPinned: false, viewerTableTextSize: 16 };
+    const options = {
+      isViewerKeyColumnFirst: true,
+      isViewerKeyColumnPinned: false,
+      isViewerShowingNames: true,
+      viewerTableTextSize: 16,
+    };
 
     api.setViewerTableOptions(options);
 

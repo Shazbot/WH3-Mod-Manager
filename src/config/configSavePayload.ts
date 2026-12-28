@@ -151,6 +151,7 @@ export function selectConfigSavePayload(appState: AppState): ConfigSavePayload {
       isCheckingSkillRequirements: appState.isCheckingSkillRequirements,
       isViewerKeyColumnFirst: appState.isViewerKeyColumnFirst,
       isViewerKeyColumnPinned: appState.isViewerKeyColumnPinned,
+      isViewerShowingNames: appState.isViewerShowingNames,
       viewerTableTextSize: appState.viewerTableTextSize,
       skillTreesDisplayMode: appState.skillTreesDisplayMode,
       technologyTreesDisplayMode: appState.technologyTreesDisplayMode,

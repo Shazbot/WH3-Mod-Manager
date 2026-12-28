@@ -155,7 +155,7 @@ Keep pane captions, counts, category headings, and empty states aligned to the s
 
 ### Pack-table viewer
 
-Pack-table inspection uses AG Grid and must remain a data-dense editable grid, not a card or tile layout. Cell text is `14px` by default; a "Text size" picker in the bottom action row sets it from `12px` to `18px` in whole pixels, remembered between sessions. It changes cells only. Row height follows the text size:
+Pack-table inspection uses AG Grid and must remain a data-dense editable grid, not a card or tile layout. Cell text is `14px` by default; a "Text size" picker in the "Options" panel sets it from `12px` to `18px` in whole pixels, remembered between sessions. It changes cells only. Row height follows the text size:
 
 | Table mode  |    Row height | At `14px` | Use             |
 | ----------- | ------------: | --------: | --------------- |
@@ -167,7 +167,7 @@ Additional verified geometry:
 - AG Grid headers are `14px` at medium weight and may wrap to a maximum of two lines with `1.15` line height. A header takes about `40px` around its label, filter button included; the filter button stays visible.
 - A column is sized to the 95th percentile of all its rows, empty ones included, capped at `260px` of content, and never narrower than its header. A cell whose value is cut off shows the whole value in its tooltip. Dragging a column wider still works.
 - Horizontal cell padding is `10px`. Numeric columns have a `44px` minimum; checkbox columns `32px`; row-index columns at least `50px` plus approximately `20px` internal padding; ordinary text content has a `64px` minimum.
-- "Key column first" (on by default) puts the key columns beside the row numbers, in schema order; off, the table uses schema order. "Pin key column" (on by default) keeps the first of them in view while scrolling right, and is disabled while "Key column first" is off. Both are hidden for a table without a key. The key is the schema's key flag, or else the columns other tables reference. Selection, copy and paste follow the order on screen; whole rows are copied in schema order.
+- "Key column first" (on by default) puts the key columns beside the row numbers, in schema order; off, the table uses schema order. "Pin key column" (on by default) keeps the first of them in view while scrolling right, and is disabled while "Key column first" is off. Both stay available in a table without a key, where they change nothing. The key is the schema's key flag, or else the columns other tables reference. Selection, copy and paste follow the order on screen; whole rows are copied in schema order.
 - The pinned key column may expand to a `280px` maximum-content width on hover. Pinned/selection affordances must remain visible while horizontal scrolling.
 - Header and cell separators use a solid `rgba(148,163,184,.32)` line. Odd rows use `rgba(148,163,184,.07)`; hover uses `rgba(96,165,250,.12)`.
 - Selected cells use `rgba(59,130,246,.22)` with an inset border around `rgba(96,165,250,.7)`. Selected headers and row indexes use the existing darker blue overlays.
@@ -176,7 +176,7 @@ Additional verified geometry:
 
 The grid supports direct cell editing where allowed, sorting, filtering, resizing, row and cell selection, row-header selection, context menus, and automatic scroll-to-cell. `Ctrl`/`Cmd` is additive selection. These interactions must remain available without relying on hover-only controls.
 
-The bottom action row uses compact buttons around `px-3 py-2` and `text-sm`. The key-column selector is compact (`px-2 py-1`), the table filter is about `192px` wide, and pin/hide controls use blue for active and gray for inactive states. The auto-scroll anchor is a small `22px` control with a `13px` label, dark translucent background, a thin border, and a fully rounded shape.
+The bottom action row uses compact buttons around `px-3 py-2` and `text-sm`. The key-column selector is compact (`px-2 py-1`), the table filter is about `192px` wide, and the hide and compare toggles use blue for active and gray for inactive states. Display preferences that are set once ("Key column first", "Pin key column", "Show names", "Text size") are not in the row but in a small panel that the "Options" button at its right end opens above it; it closes on `Escape` or a press outside, and what it holds is remembered between sessions. These options hold for every table, so none is hidden or disabled because the open table has nothing to show for it; "Show names" says so under its label instead. The auto-scroll anchor is a small `22px` control with a `13px` label, dark translucent background, a thin border, and a fully rounded shape.
 
 ### Viewer shell and tabs
 

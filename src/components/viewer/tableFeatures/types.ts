@@ -114,6 +114,8 @@ export interface TableFeature {
   onPaste?: (event: ClipboardEvent, target: TableActionTarget | undefined) => boolean;
   /** Controls in the row below the grid. */
   toolbar?: ReactNode;
+  /** Display options in the panel of the "Options" button in that row. */
+  options?: ReactNode;
   /** Shown below the grid while `activePanelId` is this feature's id. */
   panel?: ReactNode;
   /** Modals and other elements that position themselves. */

@@ -425,6 +425,7 @@ declare global {
     //DB viewer tables
     isViewerKeyColumnFirst: boolean;
     isViewerKeyColumnPinned: boolean;
+    isViewerShowingNames: boolean;
     /** Table cell text in whole pixels. */
     viewerTableTextSize: number;
     skillTreesDisplayMode: TreeDisplayMode;
@@ -465,7 +466,7 @@ declare global {
 
   type ViewerTableOptions = Pick<
     AppState,
-    "isViewerKeyColumnFirst" | "isViewerKeyColumnPinned" | "viewerTableTextSize"
+    "isViewerKeyColumnFirst" | "isViewerKeyColumnPinned" | "isViewerShowingNames" | "viewerTableTextSize"
   >;
 
   /** The options block shared by the config file and the renderer payload. */
@@ -533,6 +534,7 @@ declare global {
     | "isCheckingSkillRequirements"
     | "isViewerKeyColumnFirst"
     | "isViewerKeyColumnPinned"
+    | "isViewerShowingNames"
     | "viewerTableTextSize"
     | "skillTreesDisplayMode"
     | "technologyTreesDisplayMode"

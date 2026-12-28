@@ -9,21 +9,24 @@ import { configWith } from "./configFixture";
 const DEFAULTS: ViewerTableOptions = {
   isViewerKeyColumnFirst: true,
   isViewerKeyColumnPinned: true,
+  isViewerShowingNames: false,
   viewerTableTextSize: 14,
 };
 const CHOSEN: ViewerTableOptions = {
   isViewerKeyColumnFirst: false,
   isViewerKeyColumnPinned: false,
+  isViewerShowingNames: true,
   viewerTableTextSize: 16,
 };
 const pick = (state: AppState): ViewerTableOptions => ({
   isViewerKeyColumnFirst: state.isViewerKeyColumnFirst,
   isViewerKeyColumnPinned: state.isViewerKeyColumnPinned,
+  isViewerShowingNames: state.isViewerShowingNames,
   viewerTableTextSize: state.viewerTableTextSize,
 });
 
 describe("DB viewer table options", () => {
-  it("keeps the key first and pinned, at 14px, by default", () => {
+  it("keeps the key first and pinned, without names, at 14px, by default", () => {
     expect(pick(initialState)).toEqual(DEFAULTS);
   });
 
@@ -34,6 +37,7 @@ describe("DB viewer table options", () => {
     const legacy = { ...initialState } as Partial<AppState>;
     delete legacy.isViewerKeyColumnFirst;
     delete legacy.isViewerKeyColumnPinned;
+    delete legacy.isViewerShowingNames;
     delete legacy.viewerTableTextSize;
     expect(pick(appReducer(initialState, setFromConfig(configWith(legacy))))).toEqual(DEFAULTS);
   });

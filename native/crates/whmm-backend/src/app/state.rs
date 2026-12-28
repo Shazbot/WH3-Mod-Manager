@@ -278,6 +278,7 @@ fn initial_fields() -> JsonObject {
         ("isCheckingSkillRequirements", true.into()),
         ("isViewerKeyColumnFirst", true.into()),
         ("isViewerKeyColumnPinned", true.into()),
+        ("isViewerShowingNames", false.into()),
         ("viewerTableTextSize", viewer_table_text_size(None).into()),
         ("skillTreesDisplayMode", "window".into()),
         ("technologyTreesDisplayMode", "window".into()),
@@ -834,6 +835,7 @@ pub(crate) fn viewer_table_options(tx: &Txn<'_>) -> serde_json::Value {
     serde_json::json!({
         "isViewerKeyColumnFirst": tx.get_bool("isViewerKeyColumnFirst"),
         "isViewerKeyColumnPinned": tx.get_bool("isViewerKeyColumnPinned"),
+        "isViewerShowingNames": tx.get_bool("isViewerShowingNames"),
         "viewerTableTextSize": viewer_table_text_size(tx.get("viewerTableTextSize")) as u32,
     })
 }

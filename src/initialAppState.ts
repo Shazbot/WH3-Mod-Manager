@@ -164,6 +164,7 @@ const initialState = {
   isCheckingSkillRequirements: true,
   isViewerKeyColumnFirst: true,
   isViewerKeyColumnPinned: true,
+  isViewerShowingNames: false,
   viewerTableTextSize: VIEWER_TABLE_TEXT_SIZE_DEFAULT,
   skillTreesDisplayMode: "window",
   technologyTreesDisplayMode: "window",

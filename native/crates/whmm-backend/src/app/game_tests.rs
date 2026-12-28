@@ -1123,12 +1123,12 @@ async fn the_viewer_table_options_default_load_clamped_and_reach_both_windows() 
     let options = |state: &Arc<AppState>| state.txn(|tx| super::state::viewer_table_options(tx));
     assert_eq!(
         options(&state),
-        serde_json::json!({ "isViewerKeyColumnFirst": true, "isViewerKeyColumnPinned": true, "viewerTableTextSize": 14 })
+        serde_json::json!({ "isViewerKeyColumnFirst": true, "isViewerKeyColumnPinned": true, "isViewerShowingNames": false, "viewerTableTextSize": 14 })
     );
     assert_eq!(windows(&recorder, "setViewerTableOptions").len(), 1, "the main window gets them when it says hello");
 
     give_folders(&state, &dir);
-    let config = serde_json::json!({ "configVersion": 3, "currentGame": "wh3", "isViewerKeyColumnPinned": false, "viewerTableTextSize": 40 });
+    let config = serde_json::json!({ "configVersion": 3, "currentGame": "wh3", "isViewerKeyColumnPinned": false, "isViewerShowingNames": true, "viewerTableTextSize": 40 });
     std::fs::write(dir.join("config.json"), config.to_string()).unwrap();
     let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
     let reading = {
@@ -1138,17 +1138,17 @@ async fn the_viewer_table_options_default_load_clamped_and_reach_both_windows() 
     driver.until("the read", |_| reading.is_finished()).await;
     assert_eq!(
         options(&state),
-        serde_json::json!({ "isViewerKeyColumnFirst": true, "isViewerKeyColumnPinned": false, "viewerTableTextSize": 18 })
+        serde_json::json!({ "isViewerKeyColumnFirst": true, "isViewerKeyColumnPinned": false, "isViewerShowingNames": true, "viewerTableTextSize": 18 })
     );
 
     let before = windows(&recorder, "setViewerTableOptions").len();
-    let change = Json::parse(r#"{ "isViewerKeyColumnFirst": false, "viewerTableTextSize": 3 }"#).unwrap();
+    let change = Json::parse(r#"{ "isViewerKeyColumnFirst": false, "isViewerShowingNames": false, "viewerTableTextSize": 3 }"#).unwrap();
     state.set_viewer_table_options(change.as_obj().unwrap());
     let sent: Vec<serde_json::Value> = windows(&recorder, "setViewerTableOptions")[before..]
         .iter()
         .map(|payload| serde_json::from_str(payload).unwrap())
         .collect();
-    let expected = serde_json::json!({ "isViewerKeyColumnFirst": false, "isViewerKeyColumnPinned": false, "viewerTableTextSize": 12 });
+    let expected = serde_json::json!({ "isViewerKeyColumnFirst": false, "isViewerKeyColumnPinned": false, "isViewerShowingNames": false, "viewerTableTextSize": 12 });
     assert_eq!(sent, [expected.clone(), expected], "to the main window and the viewer");
     std::fs::remove_dir_all(dir).unwrap();
 }

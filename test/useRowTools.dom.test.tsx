@@ -1,6 +1,11 @@
+import { configureStore } from "@reduxjs/toolkit";
 import { act, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import React from "react";
+import { Provider } from "react-redux";
 
+import appReducer from "../src/appSlice";
+import initialState from "../src/initialAppState";
 import type { TableActionTarget, TableFeatureContext } from "../src/components/viewer/tableFeatures/types";
 import { useRowTools } from "../src/components/viewer/tableFeatures/useRowTools";
 import type { AmendedSchemaField } from "../src/packFileTypes";
@@ -43,17 +48,30 @@ const target = (selectedRows: number[]) => ({ row: selectedRows[0], col: 0, sele
 const runDbTableTool = vi.fn();
 
 const renderTools = (context: TableFeatureContext) => {
+  const store = configureStore({
+    reducer: { app: appReducer },
+    middleware: (getDefault) => getDefault({ serializableCheck: false, immutableCheck: false }),
+    preloadedState: { app: initialState },
+  });
+  const wrapper = ({ children }: { children: React.ReactNode }) => <Provider store={store}>{children}</Provider>;
   const hook = renderHook((props: TableFeatureContext | undefined) => useRowTools(props), {
     initialProps: context as TableFeatureContext | undefined,
+    wrapper,
   });
-  const toolbar = render(<>{hook.result.current.toolbar}</>);
+  const controls = () => (
+    <>
+      {hook.result.current.toolbar}
+      {hook.result.current.options}
+    </>
+  );
+  const toolbar = render(controls());
   const flush = async (ms: number) => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(ms);
     });
-    toolbar.rerender(<>{hook.result.current.toolbar}</>);
+    toolbar.rerender(controls());
   };
-  return { ...hook, flush };
+  return { ...hook, flush, store };
 };
 
 describe("useRowTools", () => {
@@ -139,11 +157,13 @@ describe("useRowTools", () => {
       names: { "0": "[[col:red]]Spears[[/col]]\\nof war", "1": long },
       hasVanillaTexts: true,
     });
-    const { result, flush, rerender } = renderTools(makeContext(["a", "b"]));
+    const { result, flush, rerender, store } = renderTools(makeContext(["a", "b"]));
     await flush(1000);
     expect(runDbTableTool).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByText("Show names"));
+    // Kept with the other table options, so that it holds for the next session.
+    expect(store.getState().app.isViewerShowingNames).toBe(true);
     await flush(0);
     expect(result.current.getCellNote!(0, 1)).toBe("Spears of war");
     expect(result.current.getCellNote!(0, 0)).toBeUndefined();
@@ -176,11 +196,14 @@ describe("useRowTools", () => {
     expect(screen.getByText("Could not load the names: no such file")).toBeTruthy();
   });
 
-  it("disables the names, with the reason, for a table without localised fields", () => {
+  it("can be switched on in a table without localised fields, and says that it has none", async () => {
     const context = makeContext(["a"]);
-    renderTools({ ...context, schema: { ...context.schema, localised_fields: [] } });
-    const button = screen.getByText("Show names") as HTMLButtonElement;
-    expect(button.disabled).toBe(true);
-    expect(button.title).toBe("This table has no localised names");
+    const { flush, store } = renderTools({ ...context, schema: { ...context.schema, localised_fields: [] } });
+    expect(screen.getByText("This table has no localised names")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Show names/ }));
+    await flush(1000);
+    expect(store.getState().app.isViewerShowingNames).toBe(true);
+    expect((screen.getByRole("checkbox", { name: /Show names/ }) as HTMLInputElement).checked).toBe(true);
+    expect(runDbTableTool).not.toHaveBeenCalled();
   });
 });

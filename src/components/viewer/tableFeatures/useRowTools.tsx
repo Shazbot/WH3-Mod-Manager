@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { setViewerTableOptions } from "../../../appSlice";
+import { useAppDispatch, useAppSelector } from "../../../hooks";
 import type { AmendedSchemaField } from "../../../packFileTypes";
 import { parseGameText } from "../../skillsViewer/GameText";
+import { TableOptionCheckbox } from "../TableOptionsMenu";
 import { matchRows, parseRowFilter } from "./rowTextFilter";
 import type { TableActionTarget, TableFeature, TableFeatureContext, TableMenuItem } from "./types";
 
@@ -47,7 +50,8 @@ const getNameColumn = (context: TableFeatureContext): number => {
 export const useRowTools = (context: TableFeatureContext | undefined): TableFeature => {
   const [filterInput, setFilterInput] = useState("");
   const [filterText, setFilterText] = useState("");
-  const [isShowingNames, setIsShowingNames] = useState(false);
+  const dispatch = useAppDispatch();
+  const isShowingNames = useAppSelector((state) => state.app.isViewerShowingNames);
   const [rowNames, setRowNames] = useState<RowNames | undefined>(undefined);
   const [namesError, setNamesError] = useState<{ tableKey: string; message: string } | undefined>(undefined);
   const requestedTableKeyRef = useRef<string | undefined>(undefined);
@@ -197,9 +201,6 @@ export const useRowTools = (context: TableFeatureContext | undefined): TableFeat
 
   const toolbar = useMemo(() => {
     if (!localized) return undefined;
-    const namesTitle = canShowNames
-      ? localized.viewerShowNamesTitle || "Show each row's in-game name after its key"
-      : localized.viewerShowNamesUnavailable || "This table has no localised names";
     const namesProblem = error
       ? (localized.viewerShowNamesFailed || "Could not load the names: {{error}}").replace("{{error}}", error)
       : isMissingVanillaTexts
@@ -226,40 +227,28 @@ export const useRowTools = (context: TableFeatureContext | undefined): TableFeat
               .replace("{{total}}", rowCount.toLocaleString())}
           </span>
         )}
-        <button
-          type="button"
-          onClick={() => {
-            // The key can be far to the right, and the button would then seem to do nothing.
-            if (!isShowingNames) revealColumn?.(nameColumn);
-            setIsShowingNames(!isShowingNames);
-          }}
-          disabled={!canShowNames}
-          aria-pressed={isShowingNames && canShowNames}
-          title={namesTitle}
-          className={
-            "px-2 py-1 text-sm rounded border disabled:opacity-50 disabled:cursor-not-allowed " +
-            (isShowingNames && canShowNames
-              ? "bg-blue-700 border-blue-500 text-white hover:bg-blue-600"
-              : "bg-gray-700 border-gray-600 text-gray-200 enabled:hover:bg-gray-600")
-          }
-        >
-          {localized.viewerShowNames || "Show names"}
-        </button>
         {namesProblem && <span className="text-sm text-red-400">{namesProblem}</span>}
       </>
     );
-  }, [
-    canShowNames,
-    error,
-    filterInput,
-    isMissingVanillaTexts,
-    isShowingNames,
-    localized,
-    matches,
-    nameColumn,
-    revealColumn,
-    rowCount,
-  ]);
+  }, [error, filterInput, isMissingVanillaTexts, localized, matches, rowCount]);
+
+  const options = useMemo(() => {
+    if (!localized) return undefined;
+    return (
+      <TableOptionCheckbox
+        label={localized.viewerShowNames || "Show names"}
+        title={localized.viewerShowNamesTitle || "Show each row's in-game name after its key"}
+        // One setting for every table, so it can be changed here too, where it has nothing to show.
+        note={canShowNames ? undefined : localized.viewerShowNamesUnavailable || "This table has no localised names"}
+        checked={isShowingNames}
+        onChange={(isViewerShowingNames) => {
+          // The key can be far to the right, and the option would then seem to do nothing.
+          if (isViewerShowingNames && canShowNames) revealColumn?.(nameColumn);
+          dispatch(setViewerTableOptions({ isViewerShowingNames }));
+        }}
+      />
+    );
+  }, [canShowNames, dispatch, isShowingNames, localized, nameColumn, revealColumn]);
 
   return useMemo(
     () => ({
@@ -271,7 +260,8 @@ export const useRowTools = (context: TableFeatureContext | undefined): TableFeat
       getMenuItems,
       onKeyDown,
       toolbar,
+      options,
     }),
-    [clearRowFilter, getCellNote, getCellTooltip, getMenuItems, onKeyDown, rowFilter, shownNames, toolbar],
+    [clearRowFilter, getCellNote, getCellTooltip, getMenuItems, onKeyDown, options, rowFilter, shownNames, toolbar],
   );
 };

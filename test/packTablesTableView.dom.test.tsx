@@ -331,9 +331,18 @@ describe("DB table grid", () => {
     Array.from(document.querySelectorAll<HTMLElement>(".ag-header .ag-grid-pinned-left-cells .ag-header-cell-text"))
       .map((text) => text.textContent!.replace("🔑 ", ""))
       .filter((name) => name !== "");
-  const toggle = (name: string) => screen.queryByRole("button", { name }) as HTMLButtonElement | null;
-  const chooseTextSize = (size: number) =>
+  const openOptions = () => {
+    const button = screen.getByRole("button", { name: "Options" });
+    if (button.getAttribute("aria-expanded") !== "true") fireEvent.click(button);
+  };
+  const toggle = (name: string) => {
+    openOptions();
+    return screen.queryByRole("checkbox", { name }) as HTMLInputElement | null;
+  };
+  const chooseTextSize = (size: number) => {
+    openOptions();
     fireEvent.change(screen.getByRole("combobox", { name: "Text size" }), { target: { value: String(size) } });
+  };
   const rowHeight = () => document.querySelector<HTMLElement>('.ag-row[row-index="0"]')!.style.height;
   const widthOf = (name: string) => parseFloat(header(name).style.width);
   const captureClipboard = () => {
@@ -441,6 +450,30 @@ describe("DB table grid", () => {
     await waitFor(() => expect(pinnedColumns()).toEqual(["key"]));
   });
 
+  it("keeps the display options in a panel that closes on Escape and on a press outside", async () => {
+    probe.feature = { id: "probe", options: "From the feature" };
+    await openTable(movedKey());
+    const button = screen.getByRole("button", { name: "Options" });
+    const panel = () => screen.queryByRole("group", { name: "Options" });
+    expect(panel()).toBeNull();
+    expect(screen.queryByText("Key column first")).toBeNull();
+
+    fireEvent.click(button);
+    const text = panel()!.textContent!;
+    for (const name of ["Key column first", "Pin key column", "From the feature", "Text size"])
+      expect(text).toContain(name);
+    fireEvent.pointerDown(toggle("Key column first")!);
+    expect(panel()).not.toBeNull();
+
+    fireEvent.keyDown(panel()!, { key: "Escape" });
+    expect(panel()).toBeNull();
+    expect(document.activeElement).toBe(button);
+
+    fireEvent.click(button);
+    fireEvent.pointerDown(cellOf("30"));
+    expect(panel()).toBeNull();
+  });
+
   it("moves several keys to the front in schema order and pins only the first", async () => {
     await openTable(textTable([["cost"], ["key", true], ["note"], ["variant", true]], [["30", "a", "n", "v"]]), "30");
     expect(shownColumns()).toEqual(["key", "variant", "cost", "note"]);
@@ -454,13 +487,13 @@ describe("DB table grid", () => {
     expect(pinnedColumns()).toEqual(["id"]);
   });
 
-  it("offers neither toggle for a table without a key", async () => {
+  it("offers both key options in a table without a key, as they hold for every table", async () => {
     dataFromBackend.referencedColums = {};
     await openTable(textTable([["cost"], ["note"]], [["30", "n"]]), "30");
     expect(shownColumns()).toEqual(["cost", "note"]);
     expect(pinnedColumns()).toEqual([]);
-    expect(toggle("Key column first")).toBeNull();
-    expect(toggle("Pin key column")).toBeNull();
+    expect(toggle("Key column first")!.checked).toBe(true);
+    expect(toggle("Pin key column")!.checked).toBe(true);
   });
 
   it("never hides a key column for holding only defaults", async () => {
