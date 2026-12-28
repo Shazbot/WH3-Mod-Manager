@@ -8,7 +8,7 @@ mod texture;
 #[cfg(test)]
 mod tests;
 
-pub use mods::{build_mods, copy_without, entries_in, plan_mods, ModPlan};
+pub use mods::{build_mods, copy_without, entries_in, plan_mods, Made, ModPlan, Record};
 
 use std::collections::{BTreeMap, HashSet};
 use std::fs::{self, File};
@@ -18,15 +18,17 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 
 use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES};
 use whmm_core::pack_write::{compare_packed_file_names, write_raw_pack, PackWriteEntry, PackWriteMetadata, WriteData};
+use whmm_core::sha256::sha256_hex;
 
 /// Changes whenever the same game files would give another pack: a part of the cache key.
 pub const GENERATOR_VERSION: u32 = 1;
 /// Offsets in a pack are not limited to 32 bits, but no build comes near this.
 const MAX_OUTPUT: u64 = 4 << 30;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Group {
     Terrain,
     Models,
@@ -104,6 +106,8 @@ pub struct Stats {
     /// Entries left to the game's own file, per reason.
     pub skipped: BTreeMap<&'static str, usize>,
     pub pack_bytes: u64,
+    /// Of the entries looked at, those whose outcome was taken from the previous build.
+    pub reused: usize,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -112,6 +116,21 @@ pub struct Progress {
     pub done: u64,
     pub total: u64,
 }
+
+/// Every reason an entry is left alone for, as a record names it.
+const REASONS: [&str; 11] = [
+    "unreadable",
+    "skipped format",
+    "already small",
+    "bad length",
+    "version",
+    "gaps",
+    "trailing",
+    "cloth",
+    "small gain",
+    "duplicate path",
+    "cloth folder",
+];
 
 struct Job {
     pack: usize,
@@ -195,8 +214,8 @@ impl Drop for Removed<'_> {
 struct Spool {
     file: BufWriter<File>,
     length: u64,
-    /// (name, offset, size) of every payload.
-    entries: Vec<(String, u64, u64)>,
+    /// (name, where its payload is) of every entry.
+    entries: Vec<(String, WriteData)>,
 }
 
 /// Builds the pack at `output` from `sources` (game packs, read only), with `spool` as scratch file beside it. On any
@@ -236,11 +255,36 @@ fn build_inner(
     let mut stats = Stats::default();
     let jobs = plan(&readers, &mut stats);
     let readers: Vec<PackReader> = readers.into_iter().map(|(_, reader)| reader).collect();
-    let stats = write_jobs(&readers, &jobs, stats, output, spool, threads, canceled, progress)?;
+    let (stats, _) = write_jobs(&readers, &jobs, stats, None, output, spool, threads, canceled, progress)?;
     if stats.pack_bytes == 0 {
         return Err(failed("The game packs have nothing to make low-detail copies of".to_owned()));
     }
     Ok(stats)
+}
+
+/// What a build of the mods' pack needs beyond that of the game's: a record of it, and what of the previous one may
+/// be taken over.
+struct Reuse<'a> {
+    /// The path key of every job.
+    names: &'a [String],
+    /// The identity of every reader's pack; empty for one that is not known.
+    sources: Vec<String>,
+    previous: Option<mods::Previous<'a>>,
+}
+
+/// What became of an entry: the data of its small copy, or the reason it is left to the pack it is in.
+enum Outcome<'a> {
+    Built(Vec<u8>),
+    /// The copy in the previous pack.
+    Copied(&'a mods::Old<'a>),
+    Left(&'static str),
+}
+
+#[derive(Default)]
+struct Totals {
+    written: BTreeMap<Group, usize>,
+    skipped: BTreeMap<&'static str, usize>,
+    reused: usize,
 }
 
 /// Writes the small copies of `jobs` into a pack at `output`; none of them giving one leaves no pack (`pack_bytes` 0).
@@ -249,12 +293,13 @@ fn write_jobs(
     readers: &[PackReader],
     jobs: &[Job],
     mut stats: Stats,
+    reuse: Option<&Reuse<'_>>,
     output: &Path,
     spool: &Path,
     threads: usize,
     canceled: &(dyn Fn() -> bool + Sync),
     progress: &(dyn Fn(Progress) + Sync),
-) -> Result<Stats, BuildError> {
+) -> Result<(Stats, Vec<Made>), BuildError> {
     let failed = |error: String| BuildError::Failed(error);
     let check = || if canceled() { Err(BuildError::Canceled) } else { Ok(()) };
     let size_of = |job: &Job| u64::from(readers[job.pack].index().entries[job.entry].file_size);
@@ -264,64 +309,141 @@ fn write_jobs(
     let file = File::create(spool).map_err(io)?;
     let _spool_removed = Removed(spool);
     let spooled = Mutex::new(Spool { file: BufWriter::with_capacity(1 << 20, file), length: 0, entries: Vec::new() });
-    let skipped = Mutex::new(BTreeMap::<&'static str, usize>::new());
-    let written = Mutex::new(BTreeMap::<Group, usize>::new());
+    let totals = Mutex::new(Totals::default());
     let done = AtomicU64::new(0);
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(threads.max(1))
         .build()
         .map_err(|e| failed(e.to_string()))?;
-    pool.install(|| {
-        jobs.par_iter().try_for_each(|job| {
-            check()?;
-            let reader = &readers[job.pack];
-            let name = &reader.index().entries[job.entry].name;
-            let outcome = reader
-                .with_payload(job.entry, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES, |data| transform(job.group, name, data))
-                .unwrap_or(Err("unreadable"));
-            match outcome {
-                Ok(data) => {
-                    let mut spool = spooled.lock().unwrap_or_else(|p| p.into_inner());
-                    let (at, size) = (spool.length, data.len() as u64);
-                    spool.length += size;
-                    if spool.length > MAX_OUTPUT {
-                        return Err(failed("The low-detail files are unexpectedly large".to_owned()));
+    let spool_path = spool.to_string_lossy().into_owned();
+    let previous = reuse.and_then(|reuse| reuse.previous.as_ref());
+    let old_path = previous.map(|previous| previous.pack_path()).unwrap_or_default();
+    let made: Vec<Option<Made>> = pool.install(|| {
+        jobs.par_iter()
+            .enumerate()
+            .map(|(at, job)| {
+                check()?;
+                let reader = &readers[job.pack];
+                let entry = &reader.index().entries[job.entry];
+                let name = &entry.name;
+                let old = reuse.and_then(|reuse| {
+                    previous?.find(&reuse.names[at], job.group)
+                });
+                let identity = reuse.map_or("", |reuse| reuse.sources[job.pack].as_str());
+                // the outcome, and the hash and compression of the stored bytes it is of
+                let (outcome, of) = match old {
+                    Some(old) if !identity.is_empty() && old.source == identity => {
+                        (old.outcome(), Some((old.made.hash.clone(), old.made.compressed)))
                     }
-                    spool.file.write_all(&data).map_err(io)?;
-                    spool.entries.push((name.clone(), at, size));
-                    *written.lock().unwrap_or_else(|p| p.into_inner()).entry(job.group).or_default() += 1;
+                    _ => {
+                        let read = reader.with_stored_payload(
+                            job.entry,
+                            DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES,
+                            |stored| {
+                                if reuse.is_none() {
+                                    return Err(None);
+                                }
+                                let of = (sha256_hex(stored), entry.is_compressed);
+                                match old {
+                                    Some(old) if (&old.made.hash, old.made.compressed) == (&of.0, of.1) => {
+                                        Ok((old.outcome(), Some(of)))
+                                    }
+                                    _ => Err(Some(of)),
+                                }
+                            },
+                            |data, of| match transform(job.group, name, data) {
+                                Ok(data) => (Outcome::Built(data), of),
+                                Err(reason) => (Outcome::Left(reason), of),
+                            },
+                        );
+                        // what could not be read is not remembered: it may be readable next time
+                        read.unwrap_or((Outcome::Left("unreadable"), None))
+                    }
+                };
+                let reused = match (&outcome, &of) {
+                    (Outcome::Built(_), _) | (_, None) => false,
+                    (Outcome::Copied(_), _) => true,
+                    (Outcome::Left(_), Some(of)) => old.is_some_and(|old| old.made.hash == of.0),
+                };
+                let skipped = match &outcome {
+                    Outcome::Left(reason) => Some(*reason),
+                    _ => None,
+                };
+                match outcome {
+                    Outcome::Built(data) => {
+                        let mut spool = spooled.lock().unwrap_or_else(|p| p.into_inner());
+                        let (start_pos, file_size) = (spool.length, data.len() as u64);
+                        spool.length += file_size;
+                        if spool.length > MAX_OUTPUT {
+                            return Err(failed("The low-detail files are unexpectedly large".to_owned()));
+                        }
+                        spool.file.write_all(&data).map_err(io)?;
+                        let source = WriteData::Source { path: spool_path.clone(), start_pos, file_size };
+                        spool.entries.push((name.clone(), source));
+                    }
+                    Outcome::Copied(old) => {
+                        let (start_pos, file_size) = old.at;
+                        let source = WriteData::Source { path: old_path.clone(), start_pos, file_size };
+                        spooled.lock().unwrap_or_else(|p| p.into_inner()).entries.push((name.clone(), source));
+                    }
+                    Outcome::Left(_) => {}
                 }
-                Err(reason) => *skipped.lock().unwrap_or_else(|p| p.into_inner()).entry(reason).or_default() += 1,
-            }
-            let size = size_of(job);
-            progress(Progress { done: done.fetch_add(size, Ordering::Relaxed) + size, total });
-            Ok(())
-        })
+                {
+                    let mut totals = totals.lock().unwrap_or_else(|p| p.into_inner());
+                    match skipped {
+                        Some(reason) => *totals.skipped.entry(reason).or_default() += 1,
+                        None => *totals.written.entry(job.group).or_default() += 1,
+                    }
+                    totals.reused += usize::from(reused);
+                }
+                let size = size_of(job);
+                progress(Progress { done: done.fetch_add(size, Ordering::Relaxed) + size, total });
+                Ok(reuse.zip(of).map(|(reuse, (hash, compressed))| Made {
+                    path: reuse.names[at].clone(),
+                    group: job.group,
+                    source: job.pack,
+                    hash,
+                    compressed,
+                    skipped: skipped.map(str::to_owned),
+                }))
+            })
+            .collect::<Result<_, BuildError>>()
     })?;
     check()?;
+    let made = made.into_iter().flatten().collect();
 
     let mut spooled = spooled.into_inner().unwrap_or_else(|p| p.into_inner());
     spooled.file.flush().map_err(io)?;
     drop(spooled.file);
+    let totals = totals.into_inner().unwrap_or_else(|p| p.into_inner());
+    stats.skipped.extend(totals.skipped);
+    stats.reused = totals.reused;
     if spooled.entries.is_empty() {
-        stats.skipped.extend(skipped.into_inner().unwrap_or_else(|p| p.into_inner()));
-        return Ok(stats);
+        return Ok((stats, made));
     }
     spooled.entries.sort_by(|a, b| compare_packed_file_names(&a.0, &b.0));
-    let spool_path = spool.to_string_lossy().into_owned();
     let entries: Vec<PackWriteEntry> = spooled
         .entries
         .into_iter()
-        .map(|(name, start_pos, file_size)| {
+        .map(|(name, data)| {
             let mut entry = PackWriteEntry::buffer(name, Vec::new(), false);
-            entry.data = WriteData::Source { path: spool_path.clone(), start_pos, file_size };
+            entry.data = data;
             entry
         })
         .collect();
+    let bytes: u64 = entries
+        .iter()
+        .map(|e| match &e.data {
+            WriteData::Source { file_size, .. } => *file_size,
+            _ => 0,
+        })
+        .sum();
+    if bytes > MAX_OUTPUT {
+        return Err(failed("The low-detail files are unexpectedly large".to_owned()));
+    }
     write_raw_pack(&output.to_string_lossy(), &entries, &metadata()).map_err(|e| failed(e.0))?;
     check()?;
-    stats.skipped.extend(skipped.into_inner().unwrap_or_else(|p| p.into_inner()));
-    stats.written = written.into_inner().unwrap_or_else(|p| p.into_inner());
+    stats.written = totals.written;
     stats.pack_bytes = fs::metadata(output).map_err(io)?.len();
-    Ok(stats)
+    Ok((stats, made))
 }

@@ -477,21 +477,43 @@ impl PackReader {
     /// [`Self::read_payload`] for a caller that only looks at the bytes. Reading many entries is much faster this way:
     /// the thread's buffers are reused, where a new one for every entry costs more than the decompression.
     pub fn with_payload<T>(&self, i: usize, max_logical: u64, run: impl FnOnce(&[u8]) -> T) -> Result<T, PackError> {
+        self.with_stored_payload(i, max_logical, |_| Err(()), |data, ()| run(data))
+    }
+
+    /// [`Self::with_payload`] for a caller that looks at the stored bytes first, which are read once: `stored` answers
+    /// from them (`Ok`), or has `run` given the payload, with what it passes on (`Err`).
+    pub fn with_stored_payload<T, S>(
+        &self,
+        i: usize,
+        max_logical: u64,
+        stored: impl FnOnce(&[u8]) -> Result<T, S>,
+        run: impl FnOnce(&[u8], S) -> T,
+    ) -> Result<T, PackError> {
         let entry = entry_at(&self.index, i)?;
         if u64::from(entry.file_size) > max_logical.min(REUSED_MAX as u64) {
-            return self.read_payload(i, max_logical).map(|data| run(&data));
+            within_limit(entry, max_logical)?;
+            let raw = self.read_raw(i)?;
+            return match stored(&raw) {
+                Ok(done) => Ok(done),
+                Err(passed) if !entry.is_compressed => Ok(run(&raw, passed)),
+                Err(passed) => logical_payload(entry, &raw, max_logical).map(|data| run(&data, passed)),
+            };
         }
         // Taken, not borrowed: `run` may read another entry.
         let mut buffers = REUSED.take();
         let result = (|| {
             read_raw_into(&self.file, &self.index, i, &mut buffers.stored)?;
+            let passed = match stored(&buffers.stored) {
+                Ok(done) => return Ok(done),
+                Err(passed) => passed,
+            };
             if !entry.is_compressed {
-                return Ok(run(&buffers.stored));
+                return Ok(run(&buffers.stored, passed));
             }
             let max = usize::try_from(max_logical).unwrap_or(usize::MAX).min(REUSED_MAX);
             match decompress_usual_payload(&mut buffers.zstd, &buffers.stored, &mut buffers.logical, max) {
-                Some(size) => Ok(run(&buffers.logical[..size])),
-                None => self.read_payload(i, max_logical).map(|data| run(&data)),
+                Some(size) => Ok(run(&buffers.logical[..size], passed)),
+                None => logical_payload(entry, &buffers.stored, max_logical).map(|data| run(&data, passed)),
             }
         })();
         REUSED.set(buffers);
@@ -608,18 +630,28 @@ pub fn read_payload_from<R: ReadAt + ?Sized>(
     max_logical: u64,
 ) -> Result<Vec<u8>, PackError> {
     let entry = entry_at(index, i)?;
+    within_limit(entry, max_logical)?;
+    let raw = read_raw_from(src, index, i)?;
+    if !entry.is_compressed {
+        return Ok(raw);
+    }
+    logical_payload(entry, &raw, max_logical)
+}
+
+fn within_limit(entry: &PackEntry, max_logical: u64) -> Result<(), PackError> {
     if u64::from(entry.file_size) > max_logical {
         return Err(PackError(format!(
             "Stored payload {} exceeds configured {max_logical} byte limit",
             entry.name
         )));
     }
-    let raw = read_raw_from(src, index, i)?;
-    if !entry.is_compressed {
-        return Ok(raw);
-    }
+    Ok(())
+}
+
+/// The logical payload of a compressed entry's stored bytes.
+fn logical_payload(entry: &PackEntry, raw: &[u8], max_logical: u64) -> Result<Vec<u8>, PackError> {
     let max = usize::try_from(max_logical).unwrap_or(usize::MAX);
-    let logical = decompress_packed_payload(&raw, max).map_err(|e| {
+    let logical = decompress_packed_payload(raw, max).map_err(|e| {
         PackError(format!("Failed to decompress packed payload ({}): {}", entry.name, e.0))
     })?;
     if logical.len() as u64 > max_logical {

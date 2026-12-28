@@ -1,6 +1,7 @@
+use std::collections::HashMap;
 use std::fs;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
 use super::model::{self, Skip as ModelSkip};
 use super::texture::{self, Skip};
@@ -325,7 +326,8 @@ fn a_mod_pack_holds_the_winning_copies_by_the_games_rules() {
     assert_eq!(names, ["new\\m.rigid_model_v2", "other\\two.dds"]);
 
     let (output, spool) = (dir.join("out.pack"), dir.join("spool.tmp"));
-    let stats = build_mods(&plan, &output, &spool, 2, &|| false, &|_| {}).unwrap();
+    let (stats, _) =
+        build_mods(&plan, &HashMap::new(), None, &output, &spool, 2, &|| false, &|_| {}).unwrap();
     assert_eq!(stats.pack_bytes, fs::metadata(&output).unwrap().len());
 
     let copy = dir.join("copy.pack");
@@ -334,5 +336,134 @@ fn a_mod_pack_holds_the_winning_copies_by_the_games_rules() {
     assert_eq!((removed.len(), others > 0), (1, true));
     copy_without(&output, &copy, &without, &|| false).unwrap();
     assert_eq!(entries_in(&copy, &without).unwrap(), (Vec::new(), others));
+    fs::remove_dir_all(dir).unwrap();
+}
+
+/// Builds the mods' pack of `packs` (all to be shrunk, `identities` naming their contents) into `dir/name`.
+fn build_of(
+    dir: &Path,
+    name: &str,
+    packs: &[(&Path, &str)],
+    protected: &[&str],
+    previous: Option<(&Record, Option<&Path>)>,
+) -> Result<(Stats, Record), BuildError> {
+    let mods: Vec<(PathBuf, bool)> = packs.iter().map(|(path, _)| (path.to_path_buf(), true)).collect();
+    let protected = protected.iter().map(|path| (*path).to_owned()).collect();
+    let plan = plan_mods(&[], &mods, &protected).unwrap();
+    let identities: HashMap<&Path, String> = packs.iter().map(|(path, id)| (*path, (*id).to_owned())).collect();
+    let (done, total) = (AtomicU64::new(0), AtomicU64::new(0));
+    let progress = |progress: Progress| {
+        done.fetch_max(progress.done, Ordering::Relaxed);
+        total.store(progress.total, Ordering::Relaxed);
+    };
+    let result =
+        build_mods(&plan, &identities, previous, &dir.join(name), &dir.join("spool.tmp"), 3, &|| false, &progress);
+    assert_eq!(done.into_inner(), total.into_inner());
+    result
+}
+
+#[test]
+fn an_incremental_build_of_the_mods_pack_is_that_of_a_full_one() {
+    let dir = temp_dir("incremental");
+    let (first, second) = (dir.join("first.pack"), dir.join("second.pack"));
+    let one: Vec<(&str, Vec<u8>)> = vec![
+        ("a\\one.dds", dds(256, 256)),
+        ("a\\two.dds", dds(256, 128)),
+        ("a\\small.dds", dds(64, 64)),
+        ("m\\a.rigid_model_v2", rmv2(64)),
+        ("m\\b.rigid_model_v2", rmv2(4)),
+    ];
+    pack(&first, &one);
+    pack(&second, &[("b\\three.dds", dds(256, 256)), ("b\\four.dds", dds(512, 512))]);
+    let old = dir.join("old.pack");
+    let (stats, record) = build_of(&dir, "old.pack", &[(&first, "1"), (&second, "1")], &[], None).unwrap();
+    assert_eq!((stats.reused, record.entries.len()), (0, 7));
+    let previous = Some((&record, Some(old.as_path())));
+    // what the next build gives, checked against a build from nothing
+    let next = |packs: &[(&Path, &str)], protected: &[&str]| {
+        let (stats, made) = build_of(&dir, "next.pack", packs, protected, previous).unwrap();
+        let (full, full_made) = build_of(&dir, "full.pack", packs, protected, None).unwrap();
+        assert_eq!(fs::read(dir.join("next.pack")).unwrap(), fs::read(dir.join("full.pack")).unwrap());
+        assert_eq!((&stats.written, &stats.skipped, &made), (&full.written, &full.skipped, &full_made));
+        stats.reused
+    };
+
+    // the second pack is as it was: its bytes are not looked at
+    let kept = fs::read(&second).unwrap();
+    let mut damaged = kept.clone();
+    *damaged.last_mut().unwrap() ^= 0xff;
+    fs::write(&second, &damaged).unwrap();
+    let (stats, _) = build_of(&dir, "next.pack", &[(&first, "1"), (&second, "1")], &[], previous).unwrap();
+    assert_eq!(stats.reused, 7);
+    assert_eq!(fs::read(dir.join("next.pack")).unwrap(), fs::read(&old).unwrap());
+    fs::write(&second, &kept).unwrap();
+
+    // one texture edited: it alone is transformed
+    let mut edited = one.clone();
+    *edited[0].1.last_mut().unwrap() ^= 1;
+    edited[0].1[128 + 256 * 256 / 2] ^= 1;
+    pack(&first, &edited);
+    assert_eq!(next(&[(&first, "2"), (&second, "1")], &[]), 6);
+    // a file added, under another priority too, and one removed
+    let mut added = one.clone();
+    added.insert(1, ("a\\new.dds", dds(256, 256)));
+    pack(&first, &added);
+    assert_eq!(next(&[(&second, "1"), (&first, "3")], &[]), 7);
+    pack(&first, &one[1..]);
+    assert_eq!(next(&[(&first, "4"), (&second, "1")], &[]), 6);
+    // what stays sharp changed
+    pack(&first, &one);
+    assert_eq!(next(&[(&first, "1"), (&second, "1")], &["a\\two.dds"]), 6);
+
+    // a record that does not fit its pack, or a truncated pack: everything is transformed
+    let packs: [(&Path, &str); 2] = [(&first, "1"), (&second, "1")];
+    let mut unknown = record.clone();
+    unknown.entries[0].skipped = Some("no such reason".to_owned());
+    let mut extra = record.clone();
+    extra.entries.push(Made { path: "gone.dds".to_owned(), skipped: None, ..extra.entries[0].clone() });
+    for record in [&unknown, &extra] {
+        let previous = Some((record, Some(old.as_path())));
+        assert_eq!(build_of(&dir, "next.pack", &packs, &[], previous).unwrap().0.reused, 0);
+    }
+    let bytes = fs::read(&old).unwrap();
+    fs::write(&old, &bytes[..bytes.len() - 100]).unwrap();
+    assert_eq!(next(&packs, &[]), 0);
+    fs::write(&old, &bytes).unwrap();
+
+    // another rule for a path
+    let mut ruled = record.clone();
+    ruled.entries.iter_mut().for_each(|made| made.group = Group::Sky);
+    let previous = Some((&ruled, Some(old.as_path())));
+    assert_eq!(build_of(&dir, "next.pack", &packs, &[], previous).unwrap().0.reused, 0);
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_previous_build_that_gave_nothing_is_reused_and_a_cancel_leaves_it() {
+    let dir = temp_dir("empty");
+    let first = dir.join("first.pack");
+    pack(&first, &[("a\\small.dds", dds(64, 64))]);
+    let (stats, record) = build_of(&dir, "old.pack", &[(&first, "1")], &[], None).unwrap();
+    assert_eq!((stats.pack_bytes, dir.join("old.pack").exists()), (0, false));
+    pack(&first, &[("a\\small.dds", dds(64, 64)), ("a\\big.dds", dds(256, 256))]);
+    let (stats, record) = build_of(&dir, "old.pack", &[(&first, "2")], &[], Some((&record, None))).unwrap();
+    assert_eq!((stats.reused, stats.written.values().sum::<usize>()), (1, 1));
+
+    let old = dir.join("old.pack");
+    let bytes = fs::read(&old).unwrap();
+    let plan = plan_mods(&[], &[(first.clone(), true)], &Default::default()).unwrap();
+    let canceled = build_mods(
+        &plan,
+        &HashMap::new(),
+        Some((&record, Some(old.as_path()))),
+        &dir.join("next.tmp"),
+        &dir.join("spool.tmp"),
+        2,
+        &|| true,
+        &|_| {},
+    );
+    assert_eq!(canceled, Err(BuildError::Canceled));
+    assert_eq!(fs::read(&old).unwrap(), bytes);
+    assert!(!dir.join("next.tmp").exists() && !dir.join("spool.tmp").exists());
     fs::remove_dir_all(dir).unwrap();
 }

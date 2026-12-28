@@ -8,19 +8,23 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use whmm_core::sha256::sha256_hex;
-use whmm_features::low_detail::{self, BuildError, Group, Progress, GENERATOR_VERSION};
+use whmm_features::low_detail::{self, BuildError, Group, ModPlan, Progress, Record, Stats, GENERATOR_VERSION};
 
 use super::{
     build_threads, is_real_dir, lock, read_meta, write_meta, Key, Meta, BUILD_FAILED, FILTERED_PACK_NAME,
-    FREE_SPACE_NEEDED, MODS_PACK_NAME, MODS_PACK_TEMP, PACK_NAME, PACK_TEMP, PROTECTED_NAME, SPOOL_TEMP,
+    FREE_SPACE_NEEDED, MODS_PACK_NAME, MODS_PACK_TEMP, MODS_RECORD_NAME, PACK_NAME, PACK_TEMP, PROTECTED_NAME,
+    SPOOL_TEMP,
 };
 
 #[path = "launch_low_detail_protect.rs"]
 mod protect;
 
 /// Bump when the rules of what stays sharp change.
-const PROTECTION_VERSION: u32 = 1;
-const MAX_PROTECTED_BYTES: u64 = 64 << 20;
+const PROTECTION_VERSION: u32 = 2;
+/// The format of [`MODS_RECORD_NAME`].
+const RECORD_VERSION: u32 = 1;
+/// For [`PROTECTED_NAME`] and [`MODS_RECORD_NAME`].
+const MAX_RECORD_BYTES: u64 = 64 << 20;
 
 /// A pack of the mod list.
 #[derive(Debug, Clone)]
@@ -54,8 +58,23 @@ pub(super) struct Part {
 
 #[derive(Serialize, Deserialize)]
 struct Protected {
+    /// The key over the identities of the packs.
+    identities: String,
+    /// The key over what the scan reads from the packs; empty when nothing had to be scanned.
     key: String,
     paths: Vec<String>,
+    /// What the scan reads from a pack, by the pack's identity.
+    fingerprints: HashMap<String, String>,
+}
+
+/// The record of the mods' pack, and which pack it is of.
+#[derive(Serialize, Deserialize)]
+struct ModsRecord {
+    version: u32,
+    generator: u32,
+    key: String,
+    size: u64,
+    record: Record,
 }
 
 /// The packs to list, and what to tell the user.
@@ -141,8 +160,8 @@ fn identity(path: &Path, generated: bool) -> io::Result<String> {
     Ok(format!("{}|{size}|{changed}", path.to_string_lossy()))
 }
 
-/// The identity of every pack the protected files depend on.
-fn protection_key(work: &Work<'_>, mods: &[ListedMod]) -> io::Result<String> {
+/// What the protected files depend on besides the listed mods.
+fn protection_base(work: &Work<'_>) -> io::Result<String> {
     let mut text = format!("{GENERATOR_VERSION}|{PROTECTION_VERSION}|{}\n", env!("CARGO_PKG_VERSION"));
     let manifest = fs::read(work.data_folder.join("manifest.txt"))?;
     for line in String::from_utf8_lossy(&manifest).lines() {
@@ -152,23 +171,37 @@ fn protection_key(work: &Work<'_>, mods: &[ListedMod]) -> io::Result<String> {
             text.push('\n');
         }
     }
-    for m in mods {
-        text.push_str(&format!("{}|{}\n", identity(&m.path, m.generated)?, m.sharp));
-    }
-    Ok(sha256_hex(text.as_bytes()))
+    Ok(text)
 }
 
-fn read_protected(dir: &Path, key: &str) -> Option<Vec<String>> {
-    let path = dir.join(PROTECTED_NAME);
+/// `base` and, in the order of the list, what stands for each mod and whether it is sharp.
+fn protection_key<'a>(base: &str, mods: &[ListedMod], stands: impl Iterator<Item = &'a str>) -> String {
+    let mut text = base.to_owned();
+    for (m, stands) in mods.iter().zip(stands) {
+        text.push_str(&format!("{stands}|{}\n", m.sharp));
+    }
+    sha256_hex(text.as_bytes())
+}
+
+/// A cache file of ours: a regular file of a plausible size.
+fn read_cache_file<T: serde::de::DeserializeOwned>(dir: &Path, name: &str) -> Option<T> {
+    let path = dir.join(name);
     let metadata = fs::symlink_metadata(&path).ok()?;
-    if !metadata.is_file() || metadata.len() > MAX_PROTECTED_BYTES {
+    if !metadata.is_file() || metadata.len() > MAX_RECORD_BYTES {
         return None;
     }
-    let protected: Protected = serde_json::from_slice(&fs::read(path).ok()?).ok()?;
-    (protected.key == key).then_some(protected.paths)
+    serde_json::from_slice(&fs::read(path).ok()?).ok()
+}
+
+fn write_cache_file(dir: &Path, name: &str, value: &impl Serialize) -> io::Result<()> {
+    let bytes = serde_json::to_vec(value).map_err(io::Error::other)?;
+    whmm_core::fs_safe::write_file_safely(&dir.join(name), &bytes)
 }
 
 /// The files that stay sharp. `None`: finding them needs a scan, which `may_build` does not allow.
+///
+/// Unchanged packs are told by their identities alone. A changed one is read for what the scan would get from it; only
+/// when that differs is everything scanned again.
 fn protected(
     work: &Work<'_>,
     mods: &[ListedMod],
@@ -180,25 +213,48 @@ fn protected(
         return Ok(Some(HashSet::new()));
     }
     let failed = |error: io::Error| BuildError::Failed(error.to_string());
-    let key = protection_key(work, mods).map_err(failed)?;
-    if let Some(paths) = read_protected(work.dir, &key) {
-        return Ok(Some(paths.into_iter().collect()));
-    }
-    let paths = if protect::needs_scan(&sharp)? {
+    let base = protection_base(work).map_err(failed)?;
+    let ids = mods.iter().map(|m| identity(&m.path, m.generated)).collect::<io::Result<Vec<_>>>().map_err(failed)?;
+    let identities = protection_key(&base, mods, ids.iter().map(String::as_str));
+    let stored: Option<Protected> = read_cache_file(work.dir, PROTECTED_NAME);
+    let (old_key, old_paths, mut fingerprints) = match stored {
+        Some(stored) if stored.identities == identities => return Ok(Some(stored.paths.into_iter().collect())),
+        Some(stored) => (stored.key, stored.paths, stored.fingerprints),
+        None => Default::default(),
+    };
+    fingerprints.retain(|identity, _| ids.contains(identity));
+    let (key, paths) = if !protect::needs_scan(&sharp)? {
+        (String::new(), Vec::new())
+    } else {
         if !may_build {
             return Ok(None);
         }
-        let list: Vec<(PathBuf, bool)> = mods.iter().map(|m| (m.path.clone(), m.sharp)).collect();
-        protect::protected_paths(work.user_data, work.data_folder, &list, canceled)?
-    } else {
-        Vec::new()
+        let missing: Vec<(&str, &Path)> = ids
+            .iter()
+            .zip(mods)
+            .filter(|(identity, _)| !fingerprints.contains_key(*identity))
+            .map(|(identity, m)| (identity.as_str(), m.path.as_path()))
+            .collect();
+        let packs: Vec<&Path> = missing.iter().map(|(_, path)| *path).collect();
+        let made = protect::fingerprints(work.user_data, &packs, canceled)?;
+        for ((identity, _), fingerprint) in missing.iter().zip(made) {
+            // without one the identity stands for the pack, and it is tried again next time
+            if let Some(fingerprint) = fingerprint {
+                fingerprints.insert((*identity).to_owned(), fingerprint);
+            }
+        }
+        let key = protection_key(&base, mods, ids.iter().map(|id| fingerprints.get(id).unwrap_or(id).as_str()));
+        let paths = if key == old_key {
+            old_paths
+        } else {
+            let list: Vec<(PathBuf, bool)> = mods.iter().map(|m| (m.path.clone(), m.sharp)).collect();
+            protect::protected_paths(work.user_data, work.data_folder, &list, canceled)?
+        };
+        (key, paths)
     };
     let _lock = lock();
-    let stored = Protected { key, paths };
-    let written = serde_json::to_vec(&stored)
-        .map_err(io::Error::other)
-        .and_then(|bytes| whmm_core::fs_safe::write_file_safely(&work.dir.join(PROTECTED_NAME), &bytes));
-    if let Err(error) = written {
+    let stored = Protected { identities, key, paths, fingerprints };
+    if let Err(error) = write_cache_file(work.dir, PROTECTED_NAME, &stored) {
         log::warn!("Could not keep the list of the files that stay sharp: {error}");
     }
     Ok(Some(stored.paths.into_iter().collect()))
@@ -227,7 +283,7 @@ fn room(work: &Work<'_>, needed: u64) -> Result<(), BuildError> {
     Ok(())
 }
 
-/// Replaces the pack `name` by what `write` makes at `temp`, recording it in `cache.json` with `record`.
+/// Replaces the pack `name`, deleting it first, by what `write` makes at `temp`, recording it in `cache.json` with `record`.
 fn replace(
     work: &Work<'_>,
     name: &str,
@@ -301,6 +357,76 @@ fn base_pack(
     Ok(Some(Some(FILTERED_PACK_NAME)))
 }
 
+/// Builds the mods' pack anew, taking what is unchanged from the one there is, which stays, with its records, until
+/// the new one is complete; its size.
+fn rebuild_mods(
+    work: &Work<'_>,
+    plan: &ModPlan,
+    identities: &HashMap<&Path, String>,
+    key: String,
+    canceled: &(dyn Fn() -> bool + Sync),
+    progress: &(dyn Fn(Progress) + Sync),
+) -> Result<Stats, BuildError> {
+    let _lock = lock();
+    let dir = work.dir;
+    let failed = |error: io::Error| BuildError::Failed(format!("{}: {error}", dir.display()));
+    if !is_real_dir(dir) {
+        return Err(BuildError::Failed(format!("{} is a link, not a folder", dir.display())));
+    }
+    let Some(mut meta) = read_meta(dir) else {
+        return Err(BuildError::Failed("The low-detail assets changed while they were used".to_owned()));
+    };
+    let (temp, target, spool) = (dir.join(MODS_PACK_TEMP), dir.join(MODS_PACK_NAME), dir.join(SPOOL_TEMP));
+    let record = meta.mods.as_ref().and_then(|part| {
+        read_cache_file::<ModsRecord>(dir, MODS_RECORD_NAME).filter(|record| {
+            (record.version, record.generator, &record.key, record.size)
+                == (RECORD_VERSION, GENERATOR_VERSION, &part.key, part.size)
+        })
+    });
+    let previous = record.as_ref().and_then(|record| {
+        let complete = |pack: fs::Metadata| pack.is_file() && pack.len() == record.size;
+        match record.size {
+            0 => Some((&record.record, None)),
+            _ => fs::symlink_metadata(&target)
+                .is_ok_and(complete)
+                .then_some((&record.record, Some(target.as_path()))),
+        }
+    });
+    let threads = build_threads(std::thread::available_parallelism().map_or(1, usize::from));
+    let built =
+        low_detail::build_mods(plan, identities, previous, &temp, &spool, threads, canceled, progress);
+    let result = built.and_then(|(stats, record)| {
+        let size = stats.pack_bytes;
+        let old = meta.mods.take();
+        // nothing is recorded while the pack is swapped
+        write_meta(dir, &meta).map_err(failed)?;
+        let swapped = if size > 0 {
+            fs::rename(&temp, &target)
+        } else {
+            fs::remove_file(&target).or_else(|error| match error.kind() {
+                io::ErrorKind::NotFound => Ok(()),
+                _ => Err(error),
+            })
+        };
+        if let Err(error) = swapped {
+            meta.mods = old;
+            write_meta(dir, &meta).map_err(failed)?;
+            return Err(failed(error));
+        }
+        let record = ModsRecord { version: RECORD_VERSION, generator: GENERATOR_VERSION, key, size, record };
+        if let Err(error) = write_cache_file(dir, MODS_RECORD_NAME, &record) {
+            log::warn!("Could not keep the record of the mods' low-detail assets: {error}");
+        }
+        meta.mods = Some(Part { key: record.key, size });
+        write_meta(dir, &meta).map_err(failed)?;
+        Ok(stats)
+    });
+    if result.is_err() {
+        let _ = fs::remove_file(&temp);
+    }
+    result
+}
+
 /// The mods' pack to list, if any mod has something to shrink. `Ok(None)`: nothing to build is allowed.
 fn mods_pack(
     work: &Work<'_>,
@@ -339,13 +465,9 @@ fn mods_pack(
             }
             // the copies and, while they are written, the pack are never larger than what they are made from
             room(work, plan.source_bytes.saturating_mul(2).min(FREE_SPACE_NEEDED))?;
-            let spool = work.dir.join(SPOOL_TEMP);
-            let threads = build_threads(std::thread::available_parallelism().map_or(1, usize::from));
-            replace(work, MODS_PACK_NAME, MODS_PACK_TEMP, key, |meta| &mut meta.mods, |temp| {
-                let stats = low_detail::build_mods(&plan, temp, &spool, threads, canceled, progress)?;
-                log::info!("Built the low-detail assets of the mods: {stats:?}");
-                Ok(stats.pack_bytes)
-            })?
+            let stats = rebuild_mods(work, &plan, &identities, key, canceled, progress)?;
+            log::info!("Built the low-detail assets of the mods: {stats:?}");
+            stats.pack_bytes
         }
     };
     Ok(Some((size > 0).then_some(MODS_PACK_NAME)))

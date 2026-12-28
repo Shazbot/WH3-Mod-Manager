@@ -37,6 +37,8 @@ const FILTERED_PACK_NAME: &str = "zzzz_whmm_low_detail_filtered.pack";
 /// The mods' assets: it must win over the mods, so it is listed, and sorts, before them.
 const MODS_PACK_NAME: &str = "!!!!whmm_low_detail_mods.pack";
 const PROTECTED_NAME: &str = "protected.json";
+/// What each entry of the mods' pack was made from.
+const MODS_RECORD_NAME: &str = "mods_record.json";
 const MODS_PACK_TEMP: &str = "mods.tmp";
 const META_NAME: &str = "cache.json";
 const PACK_TEMP: &str = "pack.tmp";
@@ -142,7 +144,7 @@ fn pack_is_complete(dir: &Path, meta: &Meta) -> bool {
 /// recursion, no link is followed (a link with one of these names is removed as a link), and a `dir` that is itself a
 /// link is left alone.
 fn delete_cache(dir: &Path) -> io::Result<()> {
-    let ours = [PACK_NAME, FILTERED_PACK_NAME, MODS_PACK_NAME, PROTECTED_NAME, META_NAME];
+    let ours = [PACK_NAME, FILTERED_PACK_NAME, MODS_PACK_NAME, MODS_RECORD_NAME, PROTECTED_NAME, META_NAME];
     delete_files(dir, |name| ours.contains(&name) || name.ends_with(".tmp"))
 }
 
