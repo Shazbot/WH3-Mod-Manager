@@ -145,9 +145,16 @@ impl Fixture {
         fixture.folders(json!({}));
         fixture.state.txn(|tx| {
             tx.set("currentGame", "wh3".into());
+            // An empty game folder is looked up again: never in the machine's own Steam library.
+            let steam_apps = json!({ "wh3": s(&fixture.steam_apps()) }).to_string();
+            tx.set("gamesToSteamAppsFolderPaths", Json::parse(&steam_apps).unwrap());
         });
         fixture.forget();
         fixture
+    }
+
+    fn steam_apps(&self) -> PathBuf {
+        self.root.join("steamapps")
     }
 
     /// The folders of the game; `changed` replaces single keys.
@@ -355,10 +362,20 @@ async fn symbolic_links_in_data_never_replace_and_report_the_new_mods() {
         .all(|line| !line.starts_with("CREATING") || line.contains("data")));
 
     f.forget();
+    // Without a game folder the game is looked up in its Steam library, and the links go there.
     std::fs::remove_file(&link).unwrap();
+    let found = put(
+        f.steam_apps().join("workshop/content/1142710/3/c.pack"),
+        "c",
+    );
+    let found_data = f.steam_apps().join("common/Total War WARHAMMER III/data");
+    std::fs::create_dir_all(&found_data).unwrap();
     f.folders(json!({ "gamePath": "" }));
     f.state.copy_to_data_as_symbolic_link(None).await;
     assert!(gone(&link));
+    assert_eq!(read(&found_data.join("c.pack")), "c");
+    assert_eq!(names(&found_data), ["c.pack"]);
+    assert_eq!(read(&found), "c");
     f.finish();
 }
 
