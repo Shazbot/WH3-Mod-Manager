@@ -1,3 +1,4 @@
+import { aboutOptions } from "./AboutOptions";
 import { folderOptions } from "./FolderOptions";
 import { gameLaunchOptions } from "./GameLaunchOptions";
 import { generalOptions } from "./GeneralOptions";
@@ -16,6 +17,7 @@ export const optionCategories: { id: OptionCategoryId; label: OptionText }[] = [
   { id: "share", label: { key: "optionsCategoryShare", fallback: "Share" } },
   { id: "troubleshooting", label: { key: "optionsCategoryTroubleshooting", fallback: "Troubleshooting" } },
   { id: "modders", label: { key: "optionsCategoryModders", fallback: "Modders" } },
+  { id: "about", label: { key: "about" } },
 ];
 
 /** Every option of the window. The order within a category is the order shown. */
@@ -27,6 +29,7 @@ export const optionRegistry: OptionDefinition[] = [
   ...shareOptions,
   ...troubleshootingOptions,
   ...modderOptions,
+  ...aboutOptions,
 ];
 
 export const visibleOptions = (visibility: OptionVisibility) =>

@@ -11,7 +11,6 @@ export type OptionsContextValue = {
   openForceResubscribeConfirm: (mods: Mod[]) => void;
   openShareMods: () => void;
   openFolderPaths: () => void;
-  openAbout: () => void;
   openCompressionAnalysis: () => void;
   openGameOptimizations: () => void;
   openLowDetailExclusions: () => void;

@@ -225,7 +225,12 @@ const OptionsWindow = memo(({ onClose }: OptionsWindowProps) => {
             tabIndex={0}
             className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6 scrollbar scrollbar-track-gray-700 scrollbar-thumb-blue-700"
           >
-            <div className="flex flex-col gap-8">
+            <div
+              className={
+                // About is a short page rather than a list, so it sits in the middle of the pane.
+                "flex flex-col gap-8" + (selected === "about" && !isSearching ? " min-h-full justify-center" : "")
+              }
+            >
               {!isSearching && (
                 <div className={blockListClassName}>
                   <OptionBlocks options={options.filter((option) => option.category === selected)} />

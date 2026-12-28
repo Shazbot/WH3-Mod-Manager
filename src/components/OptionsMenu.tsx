@@ -4,7 +4,6 @@ import { setIsCreateSteamCollectionOpen, setIsRigidModelV2CompressionEnabled } f
 import { Modal } from "../flowbite";
 import { useAppDispatch, useAppSelector } from "../hooks";
 import { useLocalizations } from "../localizationContext";
-import AboutScreen from "./AboutScreen";
 import CompressionAnalysis from "./CompressionAnalysis";
 import CreateSteamCollection from "./CreateSteamCollection";
 import GameOptimizationsModal from "./GameOptimizationsModal";
@@ -24,7 +23,6 @@ import ShareMods from "./ShareMods";
 const OptionsMenu = memo(() => {
   const [isShowingShareMods, setIsShowingShareMods] = useState<boolean>(false);
   const [isShowingSetFolderPaths, setIsShowingSetFolderPaths] = useState<boolean>(false);
-  const [isShowingAboutScreen, setIsShowingAboutScreen] = useState<boolean>(false);
   const [isShowingCompressionAnalysis, setIsShowingCompressionAnalysis] = useState<boolean>(false);
   const [isShowingGameOptimizations, setIsShowingGameOptimizations] = useState(false);
   const chooseGameOptimizationsRef = useRef<HTMLButtonElement>(null);
@@ -79,7 +77,6 @@ const OptionsMenu = memo(() => {
   return (
     <div>
       <GamePathsSetup isOpen={isShowingSetFolderPaths} setIsOpen={setIsShowingSetFolderPaths}></GamePathsSetup>
-      <AboutScreen isOpen={isShowingAboutScreen} setIsOpen={setIsShowingAboutScreen}></AboutScreen>
       <CompressionAnalysis
         isOpen={isShowingCompressionAnalysis}
         onClose={() => setIsShowingCompressionAnalysis(false)}
@@ -200,7 +197,6 @@ const OptionsMenu = memo(() => {
             openForceResubscribeConfirm,
             openShareMods: () => setIsShowingShareMods(true),
             openFolderPaths: () => setIsShowingSetFolderPaths(true),
-            openAbout: () => setIsShowingAboutScreen(true),
             openCompressionAnalysis: () => setIsShowingCompressionAnalysis(true),
             openGameOptimizations: () => setIsShowingGameOptimizations(true),
             openLowDetailExclusions: () => setIsShowingLowDetailExclusions(true),

@@ -1,7 +1,15 @@
 import type { ComponentType } from "react";
 import type { SupportedGameOptions } from "../../supportedGames";
 
-export type OptionCategoryId = "general" | "modList" | "folders" | "launch" | "share" | "troubleshooting" | "modders";
+export type OptionCategoryId =
+  | "general"
+  | "modList"
+  | "folders"
+  | "launch"
+  | "share"
+  | "troubleshooting"
+  | "modders"
+  | "about";
 
 /** A localization key, with the English text the code falls back to when it has one. */
 export type OptionText = { key: string; fallback?: string };

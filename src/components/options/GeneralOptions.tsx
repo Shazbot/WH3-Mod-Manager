@@ -4,9 +4,8 @@ import type { ActionMeta, SingleValue } from "react-select";
 import { toggleIsAppControlEnabled, toggleIsClosedOnPlay, toggleIsUsingEnglishLocalizations } from "../../appSlice";
 import { useAppDispatch, useAppSelector } from "../../hooks";
 import { rendererLanguages } from "../../rendererLocalization";
-import { useOptionsContext } from "./OptionsContext";
 import OptionsSelect from "./OptionsSelect";
-import { ActionRow, CheckboxRow, OptionRow } from "./OptionRow";
+import { CheckboxRow, OptionRow } from "./OptionRow";
 import { useOptionText } from "./text";
 import type { OptionDefinition } from "./types";
 
@@ -22,7 +21,6 @@ const TEXT = {
   appControlEnabled: { key: "appControlEnabled" },
   appControlEnabled1: { key: "appControlEnabled1" },
   appControlEnabled2: { key: "appControlEnabled2" },
-  about: { key: "about" },
 };
 
 type OptionType = {
@@ -118,12 +116,6 @@ const AppControlOption = memo(() => {
   );
 });
 
-const AboutOption = memo(() => {
-  const { openAbout } = useOptionsContext();
-
-  return <ActionRow id="about" label={TEXT.about} action="open" onClick={openAbout} />;
-});
-
 export const generalOptions: OptionDefinition[] = [
   { id: "language", category: "general", label: TEXT.language, help: [], Component: LanguageOption },
   {
@@ -141,5 +133,4 @@ export const generalOptions: OptionDefinition[] = [
     help: [TEXT.appControl, TEXT.appControlEnabled1, TEXT.appControlEnabled2],
     Component: AppControlOption,
   },
-  { id: "about", category: "general", label: TEXT.about, help: [], Component: AboutOption },
 ];

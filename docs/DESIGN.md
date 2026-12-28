@@ -239,7 +239,7 @@ Dialogs must show title, purpose, current context, and the safest primary action
 "Other Options" opens a `5xl` modal with a fixed height (`48rem`, less when the window is shorter, leaving room for the title bar), with `72px` of left padding so it stays clear of the navigation rail, which is drawn above modals. Its code is in `src/components/options/`.
 
 - The header holds the title, the search field and the close button. The search field has focus when the window opens, and closing returns focus to the "Other Options" button.
-- Categories are a vertical tab list on the left (`13rem`, `10rem` below the `md` breakpoint). The selected one has a blue left edge and blue text. Arrow keys, `Home` and `End` move between them, and the last one chosen is remembered until the app closes. A category with nothing to offer is not listed.
+- Categories are a vertical tab list on the left (`13rem`, `10rem` below the `md` breakpoint). The selected one has a blue left edge and blue text. Arrow keys, `Home` and `End` move between them, and the last one chosen is remembered until the app closes. A category with nothing to offer is not listed. "About" is the last category and holds the version and links instead of options.
 - Only the right pane scrolls, and only vertically.
 - Search matches labels, help text, section titles and category names in the current language and in English. It shows the real controls under category headings, with a message when nothing matches. No category is selected while results show; choosing one clears the search.
 - `Escape` closes an open select menu or child dialog first, then clears a search, then closes the window.

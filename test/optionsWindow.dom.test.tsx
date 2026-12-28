@@ -120,10 +120,11 @@ describe("options window", () => {
     expect(tab("optionsCategoryModList")).toHaveFocus();
     expect(tab("optionsCategoryModList")).toHaveAttribute("aria-selected", "true");
     fireEvent.keyDown(tab("optionsCategoryModList"), { key: "End" });
-    expect(tab("optionsCategoryModders")).toHaveFocus();
+    expect(tab("about")).toHaveFocus();
     pressEscape();
     openWindow();
-    expect(tab("optionsCategoryModders")).toHaveAttribute("aria-selected", "true");
+    expect(tab("about")).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("link", { name: "GitHub" })).toBeInTheDocument();
     expect(searchBox()).toHaveFocus();
   });
 
