@@ -57,14 +57,14 @@ struct Selection {
 }
 
 #[derive(Clone, Default)]
-struct CatalogPack {
-    path: String,
-    name: String,
-    human_name: String,
-    deleted: bool,
+pub(super) struct CatalogPack {
+    pub(super) path: String,
+    pub(super) name: String,
+    pub(super) human_name: String,
+    pub(super) deleted: bool,
 }
 
-fn catalog_pack(value: &Json) -> Option<CatalogPack> {
+pub(super) fn catalog_pack(value: &Json) -> Option<CatalogPack> {
     let text = |key| {
         value
             .get(key)
@@ -84,11 +84,11 @@ fn catalog_pack(value: &Json) -> Option<CatalogPack> {
     })
 }
 
-fn key(path: &str) -> String {
+pub(super) fn key(path: &str) -> String {
     node_resolve(path).to_lowercase()
 }
 
-fn basename(path: &str) -> &str {
+pub(super) fn basename(path: &str) -> &str {
     path.rsplit(['/', '\\'])
         .next()
         .filter(|name| !name.is_empty())

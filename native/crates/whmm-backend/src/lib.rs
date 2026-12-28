@@ -28,6 +28,7 @@ mod compat;
 pub mod config_io;
 mod customizable_mods;
 mod db_clone;
+mod db_tools;
 mod error;
 mod esf_common;
 mod esf_map;

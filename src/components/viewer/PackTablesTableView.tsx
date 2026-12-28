@@ -1,6 +1,17 @@
-import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, memo, useState } from "react";
+import React, {
+  Fragment,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  memo,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
-import { useAppDispatch, useAppSelector } from "../../hooks";
+import { Resizable } from "re-resizable";
+import { useAppDispatch, useAppSelector, useEventCallback } from "../../hooks";
 import { AgGridReact, type CustomCellRendererProps } from "ag-grid-react";
 import type {
   CellContextMenuEvent,
@@ -41,6 +52,16 @@ import type { CopyIntoSource, ViewerPackTarget } from "./PackTablesTreeView";
 import { getFullySelectedRowIndices, getRowsForCopy, getSelectedRowIndices } from "./copyRows";
 import localizationContext from "../../localizationContext";
 import { getGridViewport, scrollGridBy } from "./gridScrolling";
+import type {
+  TableActionTarget,
+  TableCellEdit,
+  TableEditBatch,
+  TableEditOutcome,
+  TableFeature,
+  TableFeatureContext,
+  TableRowTarget,
+} from "./tableFeatures/types";
+import { useTableFeatures } from "./tableFeatures/useTableFeatures";
 
 const BIG_TABLE_ROW_THRESHOLD = 20000;
 const BIG_TABLE_CELL_THRESHOLD = 2000000;
@@ -65,6 +86,11 @@ const MIDDLE_AUTO_SCROLL_MAX_STEP_PX = 40;
  * unless it is turned off, since a table this wide is the case the toggle exists for.
  */
 const HIDE_DEFAULT_COLUMNS_MIN_COLUMN_COUNT = 12;
+const NOTE_WIDTH_SAMPLE_ROWS = 2000;
+const NOTE_WIDTH_TARGET_PERCENTILE = 0.95;
+const NOTE_MAX_WIDTH_PX = 280;
+/** The margin of `.pack-table-cell-note`. */
+const NOTE_GAP_PX = 8;
 /** Enough hidden columns named in the tooltip to be useful without turning it into a wall of text. */
 const HIDDEN_COLUMN_TOOLTIP_LIMIT = 30;
 /** Below this the middle button counts as a click, which leaves auto-scroll running after the release. */
@@ -153,7 +179,10 @@ export type ReferenceNavigationRequest = {
 
 type ReferenceSelection = {
   requestId: number;
-  displayedRowIndex: number;
+  /** Index of the row in the table's data, whatever the grid is sorted or filtered by. */
+  sourceRowIndex: number;
+  /** Selects this cell; the whole row when absent. */
+  colIndex?: number;
 };
 
 export type SearchNavigationRequest = {
@@ -163,11 +192,20 @@ export type SearchNavigationRequest = {
   rowIndex?: number;
   /** Loc results identify their row by its key because vanilla loc search is cache-backed. */
   rowKey?: string;
+  /** Selects this column's cell instead of the whole row. */
+  columnName?: string;
 };
 
 let textMeasureContext: CanvasRenderingContext2D | undefined;
 
 const getColumnFieldKey = (colIndex: number): string => String(colIndex);
+
+/** Every row carries its index in the table's data, so it is found again however the grid has moved it. */
+const getSourceRowIndex = (row: Pick<PreparedRowData, "__rowId"> | undefined): number | undefined =>
+  row === undefined ? undefined : Number(row.__rowId);
+
+const IN_CELL_EDITOR_SELECTOR =
+  "input, textarea, select, [contenteditable='true'], .ag-cell-inline-editing, .ag-rich-select, .ag-popup-editor";
 
 const measureTextWidth = (text: string, font: string): number => {
   if (text.length === 0) return 0;
@@ -241,6 +279,8 @@ const resolveCellValue = (cell: AmendedSchemaField): TableCellValue => {
   }
   return cell.resolvedKeyValue;
 };
+
+const compareNumericCells = (first: unknown, second: unknown): number => Number(first) - Number(second);
 
 const getReferenceValue = (value: TableCellValue | string | undefined): string => {
   if (typeof value === "boolean") return value ? "1" : "0";
@@ -391,10 +431,11 @@ const buildTableCacheKey = (
   packFile: PackedFile,
   schema: DBVersion,
 ): string => {
+  // The paths come first: `clearPreparedTableForPackedFile` finds a table's entries by them.
   return [
-    TABLE_PREP_CACHE_VERSION,
     packPath,
     packedFilePath,
+    TABLE_PREP_CACHE_VERSION,
     packFile.file_size,
     packFile.start_pos,
     schema.version,
@@ -738,16 +779,58 @@ const getAutoScrollDelta = (pointer: number, start: number, end: number): number
  * out of the way when the column is being scanned, and back - dimmed, in place, and without the
  * value having moved - when the expansion is showing the whole key.
  */
-const PinnedKeyCellRenderer = (props: CustomCellRendererProps & { shortened?: Map<string, string> }) => {
+type GetCellNote = (row: RowData | undefined, colIndex: number) => string | undefined;
+
+const NO_NOTE_WIDTHS: ReadonlyMap<number, number> = new Map<number, number>();
+
+/** The room each text column needs for its notes, beside what its own values take. */
+const getNoteWidths = (
+  rows: RowData[],
+  columns: Array<{ type?: string }>,
+  getNote: NonNullable<TableFeature["getCellNote"]>,
+): ReadonlyMap<number, number> => {
+  const widths = new Map<number, number>();
+  const sample = rows.slice(0, NOTE_WIDTH_SAMPLE_ROWS);
+  columns.forEach((column, colIndex) => {
+    if (column.type !== "text") return;
+    const noteWidths = sample.flatMap((row) => {
+      const note = getNote(Number(row.__rowId), colIndex);
+      return note ? [measureTextWidth(note, GRID_CELL_FONT)] : [];
+    });
+    if (noteWidths.length === 0) return;
+    const width = getPercentileWidth(noteWidths, NOTE_WIDTH_TARGET_PERCENTILE, 0, NOTE_MAX_WIDTH_PX);
+    widths.set(colIndex, width + NOTE_GAP_PX);
+  });
+  return widths;
+};
+
+const PinnedKeyCellRenderer = (
+  props: CustomCellRendererProps & { shortened?: Map<string, string>; getNote?: GetCellNote },
+) => {
   const full = props.value == null ? "" : String(props.value);
   const shown = props.shortened?.get(full);
-  if (shown === undefined) return <span className="pack-table-pinned-key-value">{full}</span>;
-
+  const note = props.getNote?.(props.data, Number(props.column?.getColId()));
   return (
     <span className="pack-table-pinned-key-value">
-      <span className="pack-table-pinned-key-prefix">{full.slice(0, full.length - shown.length)}</span>
-      {shown}
+      {shown !== undefined && (
+        <span className="pack-table-pinned-key-prefix">{full.slice(0, full.length - shown.length)}</span>
+      )}
+      {shown ?? full}
+      {note && <span className="pack-table-cell-note">{note}</span>}
     </span>
+  );
+};
+
+/** A text value with a feature's dimmed note after it. */
+const NotedCellRenderer = (props: CustomCellRendererProps & { getNote?: GetCellNote }) => {
+  const value = props.value == null ? "" : String(props.value);
+  const note = props.getNote?.(props.data, Number(props.column?.getColId()));
+  if (!note) return <>{value}</>;
+  return (
+    <>
+      {value}
+      <span className="pack-table-cell-note">{note}</span>
+    </>
   );
 };
 
@@ -781,7 +864,10 @@ const AgGridWrapper = memo(
     rowCount,
     tableSelectionKey,
     hiddenColumnIndexes,
+    columnToReveal,
     pinFirstKeyColumn,
+    features,
+    getSourceRowNote,
   }: {
     rowData: RowData[];
     columns: Array<{ type: "numeric" | "checkbox" | "text" }>;
@@ -791,14 +877,14 @@ const AgGridWrapper = memo(
     canDeepCloneTable: boolean;
     onCellValueChangedCallback: (event: CellValueChangedEvent<RowData>) => void;
     onAddRow?: () => void | Promise<void>;
-    onDeleteRows?: (displayedRows: number[]) => Promise<boolean>;
+    onDeleteRows?: (rowIndices: number[]) => Promise<boolean>;
     onContextMenuCallback: (row: number, col: number) => void;
     onGoToReference?: (request: GoToReferenceRequest) => void;
     referenceSelection?: ReferenceSelection;
     onReferenceSelectionHandled?: (requestId: number) => void;
     searchSelection?: ReferenceSelection;
     onSearchSelectionHandled?: (requestId: number) => void;
-    onCopyRowsInto?: (displayedRows: number[], targetPackPath: string, openAfterCopy: boolean) => void | Promise<void>;
+    onCopyRowsInto?: (rowIndices: number[], targetPackPath: string, openAfterCopy: boolean) => void | Promise<void>;
     otherOpenPacks?: ViewerPackTarget[];
     showDialog: ShowViewerDialog;
     sourcePackPath: string;
@@ -811,7 +897,12 @@ const AgGridWrapper = memo(
     rowCount: number;
     tableSelectionKey: string;
     hiddenColumnIndexes: ReadonlySet<number>;
+    /** Scrolled to when this is a new object. */
+    columnToReveal: { col: number } | undefined;
     pinFirstKeyColumn: boolean;
+    features: TableFeature[];
+    /** `getCellNote` of the feature that has it. By itself, so that notes can key the column widths. */
+    getSourceRowNote: TableFeature["getCellNote"];
   }) => {
     const localized: Record<string, string> = useContext(localizationContext);
     const keyColumnSet = useMemo(() => new Set(keyColumnNamesUnderscore), [keyColumnNamesUnderscore]);
@@ -820,6 +911,110 @@ const AgGridWrapper = memo(
     const [selectionRanges, setSelectionRanges] = useState<SelectionRange[]>([]);
     const [gridReadyVersion, setGridReadyVersion] = useState(0);
     const selectionRangesRef = useRef<SelectionRange[]>([]);
+    // Read by the grid's callbacks, so that a feature that changes does not rebuild every column definition.
+    const featuresRef = useRef<TableFeature[]>([]);
+    // For the column definitions, which may not hold functions that read a ref themselves.
+    const getFeatureCellClasses = useEventCallback((row: number, colIndex: number): string[] =>
+      features.flatMap((feature) => feature.getCellClass?.(row, colIndex)?.split(" ") ?? []),
+    );
+    const getFeatureCellEditor = useEventCallback((colIndex: number) =>
+      features.map((feature) => feature.getCellEditor?.(colIndex)).find(Boolean),
+    );
+    const hasCellNotes = getSourceRowNote !== undefined;
+    // Not read through the ref: the cell renderers only draw again when the function they are given is another one.
+    const getCellNote = useCallback<GetCellNote>(
+      (row, colIndex) => {
+        const rowIndex = getSourceRowIndex(row);
+        return rowIndex === undefined ? undefined : getSourceRowNote?.(rowIndex, colIndex);
+      },
+      [getSourceRowNote],
+    );
+
+    const toSourceRows = useCallback((displayedRows: number[]): number[] => {
+      const api = gridRef.current?.api;
+      if (!api) return [];
+      return displayedRows
+        .map((rowIndex) => getSourceRowIndex(api.getDisplayedRowAtIndex(rowIndex)?.data))
+        .filter((rowIndex): rowIndex is number => rowIndex !== undefined);
+    }, []);
+
+    /** What a menu, key or paste acts on: the cell given (in display rows), with the selection around it. */
+    const buildActionTarget = useCallback(
+      (displayedRow: number, col: number, isWholeSelection = false): TableActionTarget | undefined => {
+        const api = gridRef.current?.api;
+        const data = api?.getDisplayedRowAtIndex(displayedRow)?.data;
+        const row = getSourceRowIndex(data);
+        if (!api || row === undefined) return undefined;
+
+        const visibleColumns = api
+          .getAllDisplayedColumns()
+          .map((column) => Number(column.getColId()))
+          .filter((colIndex) => Number.isInteger(colIndex) && colIndex >= 0);
+        const visibleColumnSet = new Set(visibleColumns);
+        const ranges = selectionRangesRef.current;
+        const isInSelection =
+          isWholeSelection ||
+          ranges.some(
+            (range) =>
+              displayedRow >= range.startRow &&
+              displayedRow <= range.endRow &&
+              (col === -1 || (col >= range.startCol && col <= range.endCol)),
+          );
+
+        return {
+          row,
+          col,
+          selectedRows: toSourceRows(
+            isWholeSelection
+              ? getSelectedRowIndices(ranges, Math.min(...ranges.map((range) => range.startRow)))
+              : getSelectedRowIndices(ranges, displayedRow),
+          ),
+          getSelectedCells: () => {
+            if (!isInSelection)
+              return col === -1 ? visibleColumns.map((colIndex) => ({ row, col: colIndex })) : [{ row, col }];
+
+            const columnsByRow = new Map<number, Set<number>>();
+            for (const range of ranges) {
+              for (let rowIndex = range.startRow; rowIndex <= range.endRow; rowIndex++) {
+                const selectedColumns = columnsByRow.get(rowIndex) ?? new Set<number>();
+                for (let colIndex = range.startCol; colIndex <= range.endCol; colIndex++) {
+                  if (visibleColumnSet.has(colIndex)) selectedColumns.add(colIndex);
+                }
+                columnsByRow.set(rowIndex, selectedColumns);
+              }
+            }
+            return [...columnsByRow.entries()]
+              .sort(([first], [second]) => first - second)
+              .flatMap(([rowIndex, selectedColumns]) => {
+                const sourceRow = getSourceRowIndex(api.getDisplayedRowAtIndex(rowIndex)?.data);
+                if (sourceRow === undefined) return [];
+                return visibleColumns
+                  .filter((colIndex) => selectedColumns.has(colIndex))
+                  .map((colIndex) => ({ row: sourceRow, col: colIndex }));
+              });
+          },
+          getRowBelow: (offset) => getSourceRowIndex(api.getDisplayedRowAtIndex(displayedRow + offset)?.data),
+          visibleColumns,
+          value: col === -1 ? undefined : data?.[getColumnFieldKey(col)],
+        };
+      },
+      [toSourceRows],
+    );
+
+    /** The target of a key press or paste: the top left of the selection, or the focused cell. */
+    const getKeyboardTarget = useCallback((): TableActionTarget | undefined => {
+      const ranges = selectionRangesRef.current;
+      if (ranges.length > 0) {
+        const startRow = Math.min(...ranges.map((range) => range.startRow));
+        const startCol = Math.min(...ranges.map((range) => range.startCol));
+        // That corner is not itself selected when separate ranges make up the selection.
+        return buildActionTarget(startRow, startCol, true);
+      }
+      const focused = gridRef.current?.api?.getFocusedCell();
+      if (!focused) return undefined;
+      const colId = focused.column.getColId();
+      return buildActionTarget(focused.rowIndex, colId === "__rowIndex" ? -1 : Number(colId));
+    }, [buildActionTarget]);
     const dragSelectionRef = useRef<DragSelectionState | null>(null);
     const dragPointerRef = useRef<{ clientX: number; clientY: number } | null>(null);
     const autoScrollFrameRef = useRef<number | null>(null);
@@ -1079,6 +1274,11 @@ const AgGridWrapper = memo(
       [columns, getContentWidth],
     );
 
+    const noteWidths = useMemo(
+      () => (getSourceRowNote ? getNoteWidths(rowData, columns, getSourceRowNote) : NO_NOTE_WIDTHS),
+      [columns, getSourceRowNote, rowData],
+    );
+
     const defaultColDef = useMemo<ColDef<RowData>>(
       () => ({
         editable: canEditTable,
@@ -1087,6 +1287,15 @@ const AgGridWrapper = memo(
         resizable: true,
         suppressHeaderMenuButton: true,
         suppressMovable: true,
+        tooltipValueGetter: (params) => {
+          const rowIndex = getSourceRowIndex(params.data);
+          const colIndex = Number(params.colDef && "colId" in params.colDef ? params.colDef.colId : undefined);
+          if (rowIndex === undefined || !Number.isInteger(colIndex)) return undefined;
+          const lines = featuresRef.current
+            .map((feature) => feature.getCellTooltip?.(rowIndex, colIndex))
+            .filter(Boolean);
+          return lines.length > 0 ? lines.join("\n") : undefined;
+        },
         // autoHeaderHeight: true,
         // wrapHeaderText: true,
       }),
@@ -1172,7 +1381,10 @@ const AgGridWrapper = memo(
         const contentWidth = isPinnedKeyColumn
           ? Math.min(pinnedKeyContentWidth ?? getColumnWidth(colIndex), PINNED_KEY_COLUMN_MAX_CONTENT_WIDTH_PX)
           : getColumnWidth(colIndex);
-        const width = Math.max(contentWidth, getHeaderMinWidth(displayHeaderName, isKey, headerChromePx));
+        const width = Math.max(
+          contentWidth + (noteWidths.get(colIndex) ?? 0),
+          getHeaderMinWidth(displayHeaderName, isKey, headerChromePx),
+        );
         const columnDefaultValue = columnDefaultValues[colIndex];
         return {
           headerName,
@@ -1198,12 +1410,25 @@ const AgGridWrapper = memo(
           // The pinned key column's values are the only ones that need a wrapper element: see
           // PinnedKeyCellRenderer for why the hover expansion cannot use the cell itself.
           cellRenderer:
-            colType === "checkbox" ? "agCheckboxCellRenderer" : isPinnedKeyColumn ? PinnedKeyCellRenderer : undefined,
+            colType === "checkbox"
+              ? "agCheckboxCellRenderer"
+              : isPinnedKeyColumn
+                ? PinnedKeyCellRenderer
+                : hasCellNotes && colType === "text"
+                  ? NotedCellRenderer
+                  : undefined,
           // Display only. The cell's value stays the whole key, so sorting, filtering and editing
           // all still work off it - a sort on this column orders by the full key, prefix included.
-          cellRendererParams: isPinnedKeyColumn ? { shortened: pinnedKeyPrefix?.shortened } : undefined,
+          cellRendererParams: isPinnedKeyColumn
+            ? { shortened: pinnedKeyPrefix?.shortened, getNote: getCellNote }
+            : hasCellNotes && colType === "text"
+              ? { getNote: getCellNote }
+              : undefined,
           cellEditor: colType === "checkbox" ? "agCheckboxCellEditor" : undefined,
+          cellEditorSelector: colType === "checkbox" ? undefined : () => getFeatureCellEditor(colIndex),
           field: getColumnFieldKey(colIndex),
+          // Numbers are held as text, which would sort 10 before 9.
+          comparator: colType === "numeric" ? compareNumericCells : undefined,
           valueFormatter: isFloatColumn ? (p) => formatFloatDisplayValue(p.value) : undefined,
           cellClass: (p) => {
             const rowIndex = p.node?.rowIndex;
@@ -1221,6 +1446,10 @@ const AgGridWrapper = memo(
             if (typeof rowIndex === "number" && isCellSelected(rowIndex, colIndex)) {
               classes.push("pack-table-cell-selected");
             }
+            const sourceRowIndex = getSourceRowIndex(p.data);
+            if (sourceRowIndex !== undefined) {
+              classes.push(...getFeatureCellClasses(sourceRowIndex, colIndex));
+            }
             return classes;
           },
         };
@@ -1234,6 +1463,11 @@ const AgGridWrapper = memo(
       getColumnWidth,
       headerChromePx,
       canEditTable,
+      getCellNote,
+      getFeatureCellClasses,
+      getFeatureCellEditor,
+      hasCellNotes,
+      noteWidths,
       keyColumnSet,
       rowIndexColumnWidth,
       isCellSelected,
@@ -1257,6 +1491,7 @@ const AgGridWrapper = memo(
           label?: string;
           reference?: GoToReferenceRequest;
           copyRows: number[];
+          target?: TableActionTarget;
         }
       | undefined
     >(undefined);
@@ -1337,6 +1572,11 @@ const AgGridWrapper = memo(
     }, [selectionRanges]);
 
     useEffect(() => {
+      featuresRef.current = features;
+      gridRef.current?.api?.refreshCells({ force: true });
+    }, [features]);
+
+    useEffect(() => {
       const root = gridRootRef.current;
       if (!root) return;
 
@@ -1359,49 +1599,47 @@ const AgGridWrapper = memo(
       setSelectionRanges([]);
     }, [tableSelectionKey]);
 
+    /** Selects and scrolls to a row or cell of the data. False when the grid does not hold it (yet). */
+    const revealSelection = useCallback(
+      (selection: ReferenceSelection): boolean => {
+        const api = gridRef.current?.api;
+        if (!api) return false;
+        const node = api.getRowNode(String(selection.sourceRowIndex));
+        if (!node) return false;
+        // A filter set from a column menu hides the row: the table's own filters were cleared before this.
+        if (node.rowIndex == null) api.setFilterModel(null);
+        if (node.rowIndex == null) return false;
+
+        const lastColumnIndex = Math.max(0, currentSchema.fields.length - 1);
+        setSelectionRanges([
+          normalizeSelectionRange(
+            node.rowIndex,
+            selection.colIndex ?? 0,
+            node.rowIndex,
+            selection.colIndex ?? lastColumnIndex,
+          ),
+        ]);
+        api.ensureIndexVisible(node.rowIndex, "middle");
+        if (selection.colIndex !== undefined) api.ensureColumnVisible(String(selection.colIndex));
+        return true;
+      },
+      [currentSchema.fields.length],
+    );
+
     useEffect(() => {
-      if (!referenceSelection) return;
-      if (referenceSelection.displayedRowIndex < 0 || referenceSelection.displayedRowIndex >= rowData.length) return;
+      // To the left edge: a column that gets notes becomes wider a moment later.
+      if (columnToReveal) gridRef.current?.api?.ensureColumnVisible(String(columnToReveal.col), "start");
+    }, [columnToReveal]);
 
-      const api = gridRef.current?.api;
-      if (!api) return;
-
-      setSelectionRanges([
-        normalizeSelectionRange(
-          referenceSelection.displayedRowIndex,
-          0,
-          referenceSelection.displayedRowIndex,
-          Math.max(0, currentSchema.fields.length - 1),
-        ),
-      ]);
-      api.ensureIndexVisible(referenceSelection.displayedRowIndex, "middle");
+    useEffect(() => {
+      if (!referenceSelection || !revealSelection(referenceSelection)) return;
       onReferenceSelectionHandled?.(referenceSelection.requestId);
-    }, [
-      currentSchema.fields.length,
-      gridReadyVersion,
-      onReferenceSelectionHandled,
-      referenceSelection,
-      rowData.length,
-    ]);
+    }, [gridReadyVersion, onReferenceSelectionHandled, referenceSelection, revealSelection, rowData]);
 
     useEffect(() => {
-      if (!searchSelection) return;
-      if (searchSelection.displayedRowIndex < 0 || searchSelection.displayedRowIndex >= rowData.length) return;
-
-      const api = gridRef.current?.api;
-      if (!api) return;
-
-      setSelectionRanges([
-        normalizeSelectionRange(
-          searchSelection.displayedRowIndex,
-          0,
-          searchSelection.displayedRowIndex,
-          Math.max(0, currentSchema.fields.length - 1),
-        ),
-      ]);
-      api.ensureIndexVisible(searchSelection.displayedRowIndex, "middle");
+      if (!searchSelection || !revealSelection(searchSelection)) return;
       onSearchSelectionHandled?.(searchSelection.requestId);
-    }, [currentSchema.fields.length, gridReadyVersion, onSearchSelectionHandled, rowData.length, searchSelection]);
+    }, [gridReadyVersion, onSearchSelectionHandled, revealSelection, rowData, searchSelection]);
 
     useEffect(() => {
       const onWindowMouseUp = () => {
@@ -1545,12 +1783,14 @@ const AgGridWrapper = memo(
               }
             : undefined;
 
+        const target = buildActionTarget(displayedRowIndex, Number.isFinite(clickedColIndex) ? clickedColIndex : -1);
         if (
           !onAddRow &&
           !onDeleteRows &&
           (!canDeepCloneTable || keyColumnSet.size === 0) &&
           !onCopyRowsInto &&
-          !reference
+          !reference &&
+          !(target && featuresRef.current.some((feature) => (feature.getMenuItems?.(target).length ?? 0) > 0))
         ) {
           setMenuPosition(undefined);
           setMenuState(undefined);
@@ -1571,14 +1811,16 @@ const AgGridWrapper = memo(
         setMenuState({
           clientX: mouse?.clientX ?? 0,
           clientY: mouse?.clientY ?? 0,
-          row: displayedRowIndex,
+          row: target?.row ?? displayedRowIndex,
           col: deepCloneColIndex === -1 ? 0 : deepCloneColIndex,
           label,
           reference,
-          copyRows: getSelectedRowIndices(selectionRangesRef.current, displayedRowIndex),
+          copyRows: target?.selectedRows ?? [],
+          target,
         });
       },
       [
+        buildActionTarget,
         canDeepCloneTable,
         currentSchema.fields,
         firstKeyColumnIndex,
@@ -1656,15 +1898,18 @@ const AgGridWrapper = memo(
 
     const onKeyDownCapture = useCallback(
       async (ev: React.KeyboardEvent) => {
-        if (ev.key === "Delete" && onDeleteRows) {
-          const target = ev.target as Element | null;
-          if (
-            target?.closest(
-              "input, textarea, select, [contenteditable='true'], .ag-cell-inline-editing, .ag-rich-select, .ag-popup-editor",
-            )
-          ) {
+        const isEditing = !!(ev.target as Element | null)?.closest(IN_CELL_EDITOR_SELECTOR);
+        if (!isEditing) {
+          const target = getKeyboardTarget();
+          if (featuresRef.current.some((feature) => feature.onKeyDown?.(ev, target))) {
+            ev.preventDefault();
+            ev.stopPropagation();
             return;
           }
+        }
+
+        if (ev.key === "Delete" && onDeleteRows) {
+          if (isEditing) return;
 
           const selectedRows = getFullySelectedRowIndices(
             selectionRangesRef.current,
@@ -1675,7 +1920,7 @@ const AgGridWrapper = memo(
 
           ev.preventDefault();
           ev.stopPropagation();
-          if (await onDeleteRows(selectedRows)) {
+          if (await onDeleteRows(toSourceRows(selectedRows))) {
             setSelectionRanges([]);
           }
           return;
@@ -1716,7 +1961,12 @@ const AgGridWrapper = memo(
                 }
               }
 
-              const orderedColumns = Array.from(selectedColumns).sort((first, second) => first - second);
+              // Whole rows are copied complete. In a part of a row a hidden column would be a value nobody saw, and
+              // would shift the ones after it when the block is pasted over the visible columns again.
+              const isWholeRow = selectedColumns.size === currentSchema.fields.length;
+              const orderedColumns = Array.from(selectedColumns)
+                .filter((colIndex) => isWholeRow || api.getColumn(String(colIndex))?.isVisible())
+                .sort((first, second) => first - second);
               if (orderedColumns.length === 0) return "";
 
               const lines: string[] = [];
@@ -1762,8 +2012,37 @@ const AgGridWrapper = memo(
         await copyTextToClipboard(value == null ? "" : String(value));
         ev.preventDefault();
       },
-      [currentSchema.fields.length, onDeleteRows, rowData.length],
+      [currentSchema.fields.length, getKeyboardTarget, onDeleteRows, rowData.length, toSourceRows],
     );
+
+    const onPaste = (ev: React.ClipboardEvent) => {
+      if ((ev.target as Element | null)?.closest(IN_CELL_EDITOR_SELECTOR)) return;
+      const target = getKeyboardTarget();
+      if (features.some((feature) => feature.onPaste?.(ev, target))) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+    };
+
+    const menuTarget = menuState?.target;
+    const featureMenuItems = menuTarget ? features.flatMap((feature) => feature.getMenuItems?.(menuTarget) ?? []) : [];
+    const renderFeatureMenuItems = (group: "inspect" | "edit") =>
+      featureMenuItems
+        .filter((item) => item.group === group)
+        .map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            disabled={item.disabled}
+            className="block w-full text-left px-3 py-2 text-sm hover:bg-gray-700 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+            onClick={() => {
+              setMenuState(undefined);
+              item.onSelect();
+            }}
+          >
+            {item.label}
+          </button>
+        ));
 
     const contextMenu = menuState ? (
       <div
@@ -1779,6 +2058,8 @@ const AgGridWrapper = memo(
         className="rounded-md border border-gray-600 bg-gray-800 text-gray-100 shadow-lg overflow-visible"
         onMouseDownCapture={(e) => e.stopPropagation()}
       >
+        {renderFeatureMenuItems("inspect")}
+        {renderFeatureMenuItems("edit")}
         {onAddRow && (
           <button
             type="button"
@@ -1860,6 +2141,7 @@ const AgGridWrapper = memo(
         className="ag-theme-material-dark pack-tables-grid"
         style={{ height: "100%", width: "100%" }}
         onKeyDownCapture={onKeyDownCapture}
+        onPaste={onPaste}
         onMouseDownCapture={(ev) => {
           if (ev.button === 1) {
             ev.stopPropagation();
@@ -1929,6 +2211,8 @@ const AgGridWrapper = memo(
 );
 
 type PackTablesTableViewProps = {
+  /** False while the pane shows something else. Nothing is rendered then, but the features keep their results. */
+  isActive?: boolean;
   showDialog: ShowViewerDialog;
   otherOpenPacks?: ViewerPackTarget[];
   onCopyInto?: (source: CopyIntoSource, targetPackPath: string, openAfterCopy: boolean) => void | Promise<void>;
@@ -1937,6 +2221,8 @@ type PackTablesTableViewProps = {
   onReferenceNavigationHandled?: (requestId: number) => void;
   searchNavigation?: SearchNavigationRequest;
   onSearchNavigationHandled?: (requestId: number) => void;
+  /** Opens a row of any table of any pack, loading the pack when needed. */
+  onOpenTableRow?: (target: TableRowTarget) => void;
 };
 
 // Kept outside the component so the try/catch that awaits it holds no optional chaining, which React Compiler
@@ -1945,6 +2231,7 @@ const saveDBTableEdits = (packPath: string, packFile: PackedFile) => window.api?
 
 const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
   const {
+    isActive = true,
     showDialog,
     otherOpenPacks,
     onCopyInto,
@@ -1953,6 +2240,7 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
     onReferenceNavigationHandled,
     searchNavigation,
     onSearchNavigationHandled,
+    onOpenTableRow,
   } = props;
   const dispatch = useAppDispatch();
   const localized: Record<string, string> = useContext(localizationContext);
@@ -2073,7 +2361,8 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
   }, []);
 
   useEffect(() => {
-    if (!openedTableKey) {
+    // Out of sight, the table lets go of its working copy: the file may change before it is shown again.
+    if (!openedTableKey || !isActive) {
       hydratedTableKeyRef.current = null;
       setHydratedTableKey(null);
       setWorkingPackFile(undefined);
@@ -2091,13 +2380,13 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
     setHydratedTableKey(openedTableKey);
     setWorkingPackFile(selectedPackFile);
     setWorkingPreparedTableData(preparedTableData);
-  }, [openedTableKey, preparedTableData, selectedPackFile, workingPackFile, workingPreparedTableData]);
+  }, [isActive, openedTableKey, preparedTableData, selectedPackFile, workingPackFile, workingPreparedTableData]);
 
   useEffect(() => {
     historyPastRef.current = [];
     historyFutureRef.current = [];
     setHistorySize({ past: 0, future: 0 });
-  }, [openedTableKey]);
+  }, [isActive, openedTableKey]);
 
   const activePackFile = workingPackFile ?? selectedPackFile;
   const activePreparedTableData = workingPreparedTableData ?? preparedTableData;
@@ -2119,252 +2408,6 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
   const rowCount = activePreparedTableData?.data.length ?? 0;
   const colCount = activePreparedTableData?.columnHeaders.length ?? 0;
   const isBigTable = rowCount >= BIG_TABLE_ROW_THRESHOLD || rowCount * colCount >= BIG_TABLE_CELL_THRESHOLD;
-
-  const filteredRowIndices = useMemo(() => {
-    if (!activePreparedTableData) return [];
-    if (indexOfFilteredColumn === -1 || normalizedTableFilter === "") {
-      return activePreparedTableData.data.map((_row, rowIndex) => rowIndex);
-    }
-
-    const lowerCaseColumn = activePreparedTableData.lowerCaseColumnValues[indexOfFilteredColumn] || [];
-    const filteredIndices: number[] = [];
-    for (let rowIndex = 0; rowIndex < lowerCaseColumn.length; rowIndex++) {
-      const value = lowerCaseColumn[rowIndex];
-      if (value && value.includes(normalizedTableFilter)) {
-        filteredIndices.push(rowIndex);
-      }
-    }
-
-    return filteredIndices;
-  }, [activePreparedTableData, indexOfFilteredColumn, normalizedTableFilter]);
-
-  const filteredData = useMemo(() => {
-    if (!activePreparedTableData) return [];
-    return filteredRowIndices.map((rowIndex) => activePreparedTableData.data[rowIndex]);
-  }, [activePreparedTableData, filteredRowIndices]);
-
-  const clearTableFilter = useCallback(() => {
-    (setTableFilterDebounced as unknown as { cancel?: () => void }).cancel?.();
-    setTableFilterInput("");
-    setTableFilter("");
-  }, [setTableFilterDebounced]);
-
-  const handleSearchSelectionHandled = useCallback(
-    (requestId: number) => {
-      setSearchSelection((current) => (current?.requestId === requestId ? undefined : current));
-      onSearchNavigationHandled?.(requestId);
-    },
-    [onSearchNavigationHandled],
-  );
-
-  useEffect(() => {
-    setReferenceSelection(undefined);
-    setSearchSelection(undefined);
-  }, [openedTableKey]);
-
-  useEffect(() => {
-    if (!referenceNavigation) setReferenceSelection(undefined);
-  }, [referenceNavigation]);
-
-  useEffect(() => {
-    if (!referenceNavigation || handledReferenceRequestIdRef.current === referenceNavigation.requestId) return;
-
-    const target = referenceNavigation.target;
-    const current = currentDBTableSelection;
-    if (
-      !current ||
-      current.packPath !== target.packPath ||
-      current.dbName !== target.dbName ||
-      current.dbSubname !== target.dbSubname ||
-      (current.dbFolder ?? DEFAULT_DB_TABLE_ROOT) !== (target.dbFolder ?? DEFAULT_DB_TABLE_ROOT)
-    ) {
-      return;
-    }
-
-    // The table component stays mounted while the active tab changes. Do not inspect the previous
-    // table's prepared data during that handoff.
-    if (!currentSchema || !activePreparedTableData || !openedTableKey || hydratedTableKey !== openedTableKey) {
-      return;
-    }
-
-    if (normalizedTableFilter !== "") {
-      clearTableFilter();
-      return;
-    }
-
-    const targetColumnIndex = currentSchema.fields.findIndex(
-      (field) => field.name === referenceNavigation.targetColumnName,
-    );
-    if (targetColumnIndex < 0) {
-      handledReferenceRequestIdRef.current = referenceNavigation.requestId;
-      onReferenceNavigationHandled?.(referenceNavigation.requestId);
-      return;
-    }
-
-    const targetField = currentSchema.fields[targetColumnIndex];
-    const targetValue = toComparableCellValue(referenceNavigation.value, targetField.field_type);
-    const targetRowIndex = activePreparedTableData.data.findIndex(
-      (row) => toComparableCellValue(row[getColumnFieldKey(targetColumnIndex)], targetField.field_type) === targetValue,
-    );
-    if (targetRowIndex < 0) {
-      handledReferenceRequestIdRef.current = referenceNavigation.requestId;
-      onReferenceNavigationHandled?.(referenceNavigation.requestId);
-      return;
-    }
-
-    const displayedRowIndex = filteredRowIndices.indexOf(targetRowIndex);
-    if (displayedRowIndex < 0) {
-      clearTableFilter();
-      return;
-    }
-
-    handledReferenceRequestIdRef.current = referenceNavigation.requestId;
-    setReferenceSelection({ requestId: referenceNavigation.requestId, displayedRowIndex });
-  }, [
-    activePreparedTableData,
-    clearTableFilter,
-    currentDBTableSelection,
-    currentSchema,
-    filteredRowIndices,
-    hydratedTableKey,
-    normalizedTableFilter,
-    onReferenceNavigationHandled,
-    openedTableKey,
-    referenceNavigation,
-  ]);
-
-  useEffect(() => {
-    if (!searchNavigation || handledSearchNavigationRequestIdRef.current === searchNavigation.requestId) {
-      return;
-    }
-
-    const target = searchNavigation.target;
-    const current = currentDBTableSelection;
-    if (
-      !current ||
-      current.packPath !== target.packPath ||
-      current.dbName !== target.dbName ||
-      current.dbSubname !== target.dbSubname ||
-      (current.dbFolder ?? DEFAULT_DB_TABLE_ROOT) !== (target.dbFolder ?? DEFAULT_DB_TABLE_ROOT)
-    ) {
-      return;
-    }
-
-    // The table component remains mounted while a tab is being switched. Wait for this target's
-    // prepared data rather than trying to navigate the table that was active one render ago.
-    if (!currentSchema || !activePreparedTableData || !openedTableKey || hydratedTableKey !== openedTableKey) {
-      return;
-    }
-
-    if (normalizedTableFilter !== "") {
-      clearTableFilter();
-      return;
-    }
-
-    const targetRowIndex =
-      typeof searchNavigation.rowIndex === "number"
-        ? searchNavigation.rowIndex
-        : searchNavigation.rowKey === undefined
-          ? -1
-          : activePreparedTableData.data.findIndex(
-              (row) => String(row[getColumnFieldKey(0)] ?? "") === searchNavigation.rowKey,
-            );
-    if (targetRowIndex < 0 || targetRowIndex >= activePreparedTableData.data.length) {
-      handledSearchNavigationRequestIdRef.current = searchNavigation.requestId;
-      onSearchNavigationHandled?.(searchNavigation.requestId);
-      return;
-    }
-
-    const displayedRowIndex = filteredRowIndices.indexOf(targetRowIndex);
-    if (displayedRowIndex < 0) {
-      clearTableFilter();
-      return;
-    }
-
-    handledSearchNavigationRequestIdRef.current = searchNavigation.requestId;
-    setSearchSelection({ requestId: searchNavigation.requestId, displayedRowIndex });
-  }, [
-    activePreparedTableData,
-    clearTableFilter,
-    currentDBTableSelection,
-    currentSchema,
-    filteredRowIndices,
-    hydratedTableKey,
-    normalizedTableFilter,
-    openedTableKey,
-    onSearchNavigationHandled,
-    searchNavigation,
-  ]);
-
-  const canHideDefaultColumns = colCount > HIDE_DEFAULT_COLUMNS_MIN_COLUMN_COUNT;
-
-  /**
-   * Scanned over the whole table rather than the filtered rows: which columns are hidden should not
-   * change under you as you type in the filter box. Only computed while the toggle is on and the
-   * table is wide enough to offer it, since it is a pass over every cell.
-   */
-  const hiddenColumnIndexes = useMemo(() => {
-    if (!hideDefaultColumns || !canHideDefaultColumns || !activePreparedTableData || !currentSchema) {
-      return NO_HIDDEN_COLUMNS;
-    }
-    return findAllDefaultColumnIndexes(activePreparedTableData.data, currentSchema, keyColumnNamesUnderscore);
-  }, [activePreparedTableData, canHideDefaultColumns, currentSchema, hideDefaultColumns, keyColumnNamesUnderscore]);
-
-  /** Which columns went missing, named, so the toggle can say what it took away. */
-  const hiddenColumnsTooltip = useMemo(() => {
-    if (hiddenColumnIndexes.size === 0 || !activePreparedTableData) {
-      return localized.viewerHideDefaultColumnsTooltip || "Hide columns where every row still holds the schema default";
-    }
-
-    const hiddenNames = [...hiddenColumnIndexes]
-      .sort((first, second) => first - second)
-      .map((colIndex) => activePreparedTableData.columnHeaders[colIndex] ?? String(colIndex));
-    const namedColumns = hiddenNames.slice(0, HIDDEN_COLUMN_TOOLTIP_LIMIT).join("\n");
-    const remaining = hiddenNames.length - HIDDEN_COLUMN_TOOLTIP_LIMIT;
-
-    return (
-      `${localized.viewerHiddenColumns || "Hidden columns:"}\n${namedColumns}` +
-      (remaining > 0
-        ? `\n${(localized.viewerMoreColumns || "+{{count}} more").replace("{{count}}", String(remaining))}`
-        : "")
-    );
-  }, [activePreparedTableData, hiddenColumnIndexes, localized]);
-
-  const handleContextMenuCallback = useCallback(
-    (row: number, col: number) => {
-      const unfilteredRowIndex = filteredRowIndices[row] ?? row;
-      dispatch(setDeepCloneTarget({ row: unfilteredRowIndex, col }));
-    },
-    [dispatch, filteredRowIndices],
-  );
-
-  const handleCopyRowsInto = useCallback(
-    (displayedRows: number[], targetPackPath: string, openAfterCopy: boolean) => {
-      if (!onCopyInto || !currentDBTableSelection || !activePackFile || !currentSchema) return;
-
-      const columnCount = currentSchema.fields.length;
-      if (columnCount === 0 || !activePackFile.schemaFields) return;
-
-      const sourceSchemaFields = activePackFile.schemaFields as AmendedSchemaField[];
-      const unfilteredRows = [
-        ...new Set(displayedRows.map((row) => filteredRowIndices[row]).filter((row) => row != null)),
-      ];
-      const rows = getRowsForCopy(sourceSchemaFields, unfilteredRows, columnCount);
-      if (rows.length === 0) return;
-
-      const source: CopyIntoSource = {
-        packPath,
-        filePath: activePackFile.name || packedFilePath,
-        kind: "dbRows",
-        dbSelection: currentDBTableSelection,
-        rows,
-        tableSchema: currentSchema,
-        version: activePackFile.version,
-      };
-      void onCopyInto(source, targetPackPath, openAfterCopy);
-    },
-    [activePackFile, currentDBTableSelection, currentSchema, filteredRowIndices, onCopyInto, packPath, packedFilePath],
-  );
 
   const applyPackFileLocally = useCallback(
     (nextPackFile: PackedFile, nextPreparedTableData?: PreparedTableData) => {
@@ -2443,6 +2486,356 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
     [applyPackFileLocally, currentSchema, localized, packPath, showDialog, syncHistorySize],
   );
 
+  const applyEdits = useCallback(
+    async (batch: TableEditBatch): Promise<TableEditOutcome> => {
+      if (!canEditTable || !activePackFile?.schemaFields || !currentSchema || !activePreparedTableData) {
+        return { success: false, rejected: batch.cells ?? [] };
+      }
+
+      const columnCount = currentSchema.fields.length;
+      let nextSchemaFields = [...(activePackFile.schemaFields as AmendedSchemaField[])];
+      const rejected: TableCellEdit[] = [];
+      let hasChanges = false;
+
+      for (const edit of batch.cells ?? []) {
+        const fieldDefinition = currentSchema.fields[edit.col];
+        const flatFieldIndex = edit.row * columnCount + edit.col;
+        const previousCell = nextSchemaFields[flatFieldIndex];
+        const parsed = fieldDefinition && parseEditedCellValue(fieldDefinition.field_type, edit.value);
+        if (!previousCell || !parsed) {
+          rejected.push(edit);
+          continue;
+        }
+        // An empty optional cell reads "0" like one that holds the text 0: only its first field tells them apart.
+        const isSamePresence =
+          fieldDefinition.field_type !== "OptionalStringU8" || parsed.fields[0]?.val === previousCell.fields[0]?.val;
+        if (parsed.resolvedKeyValue === previousCell.resolvedKeyValue && isSamePresence) continue;
+        nextSchemaFields[flatFieldIndex] = {
+          ...previousCell,
+          fields: parsed.fields,
+          resolvedKeyValue: parsed.resolvedKeyValue,
+        };
+        hasChanges = true;
+      }
+
+      const insertedRows = batch.insertRows?.rows.filter((row) => row.length === columnCount) ?? [];
+      if (insertedRows.length > 0) {
+        const insertAt =
+          batch.insertRows?.at === undefined ? nextSchemaFields.length : batch.insertRows.at * columnCount;
+        // Not a splice: spreading that many arguments overflows the stack for a large paste.
+        nextSchemaFields = nextSchemaFields
+          .slice(0, insertAt)
+          .concat(insertedRows.flat(), nextSchemaFields.slice(insertAt));
+        hasChanges = true;
+      }
+      if (!hasChanges) return { success: true, rejected };
+
+      const success = await commitPackFileChange(
+        { ...activePackFile, schemaFields: nextSchemaFields } as PackedFile,
+        activePackFile,
+        activePreparedTableData,
+      );
+      return { success, rejected };
+    },
+    [activePackFile, activePreparedTableData, canEditTable, commitPackFileChange, currentSchema],
+  );
+
+  const [activePanelId, setActivePanelId] = useState<string | undefined>(undefined);
+  // An object, so that asking for the same column again scrolls again.
+  const [columnToReveal, setColumnToReveal] = useState<{ col: number } | undefined>(undefined);
+  const revealColumn = useCallback((col: number) => setColumnToReveal({ col }), []);
+  const featureContext = useMemo<TableFeatureContext | undefined>(() => {
+    // Until the opened table is hydrated, the working copy is still the one of the previous table.
+    if (!currentDBTableSelection || !currentSchema || !activePackFile || !activePreparedTableData || !onOpenTableRow) {
+      return undefined;
+    }
+    if (hydratedTableKey !== openedTableKey) return undefined;
+    return {
+      packPath,
+      packedFilePath: activePackFile.name || packedFilePath,
+      selection: currentDBTableSelection,
+      schema: currentSchema,
+      packFile: activePackFile,
+      prepared: activePreparedTableData,
+      keyColumnNames: keyColumnNamesUnderscore,
+      canEdit: canEditTable,
+      localized,
+      showDialog,
+      applyEdits,
+      openTableRow: onOpenTableRow,
+      activePanelId,
+      setActivePanelId,
+      revealColumn,
+    };
+  }, [
+    activePackFile,
+    activePanelId,
+    revealColumn,
+    activePreparedTableData,
+    applyEdits,
+    canEditTable,
+    currentDBTableSelection,
+    currentSchema,
+    hydratedTableKey,
+    keyColumnNamesUnderscore,
+    localized,
+    onOpenTableRow,
+    openedTableKey,
+    packPath,
+    packedFilePath,
+    showDialog,
+  ]);
+  const features = useTableFeatures(featureContext);
+  const activePanel = features.find((feature) => feature.id === activePanelId)?.panel;
+
+  const filteredRowIndices = useMemo(() => {
+    if (!activePreparedTableData) return [];
+    const rowFilters = features.flatMap((feature) => feature.rowFilter ?? []);
+    const passesFeatures = (rowIndex: number) => rowFilters.every((rowFilter) => rowFilter(rowIndex));
+    if (indexOfFilteredColumn === -1 || normalizedTableFilter === "") {
+      return activePreparedTableData.data.map((_row, rowIndex) => rowIndex).filter(passesFeatures);
+    }
+
+    const lowerCaseColumn = activePreparedTableData.lowerCaseColumnValues[indexOfFilteredColumn] || [];
+    const filteredIndices: number[] = [];
+    for (let rowIndex = 0; rowIndex < lowerCaseColumn.length; rowIndex++) {
+      const value = lowerCaseColumn[rowIndex];
+      if (value && value.includes(normalizedTableFilter) && passesFeatures(rowIndex)) {
+        filteredIndices.push(rowIndex);
+      }
+    }
+
+    return filteredIndices;
+  }, [activePreparedTableData, features, indexOfFilteredColumn, normalizedTableFilter]);
+
+  const filteredData = useMemo(() => {
+    if (!activePreparedTableData) return [];
+    return filteredRowIndices.map((rowIndex) => activePreparedTableData.data[rowIndex]);
+  }, [activePreparedTableData, filteredRowIndices]);
+
+  const clearTableFilter = useCallback(() => {
+    (setTableFilterDebounced as unknown as { cancel?: () => void }).cancel?.();
+    setTableFilterInput("");
+    setTableFilter("");
+    for (const feature of features) feature.clearRowFilter?.();
+  }, [features, setTableFilterDebounced]);
+
+  const handleSearchSelectionHandled = useCallback(
+    (requestId: number) => {
+      setSearchSelection((current) => (current?.requestId === requestId ? undefined : current));
+      onSearchNavigationHandled?.(requestId);
+    },
+    [onSearchNavigationHandled],
+  );
+
+  useEffect(() => {
+    setReferenceSelection(undefined);
+    setSearchSelection(undefined);
+  }, [openedTableKey]);
+
+  useEffect(() => {
+    if (!referenceNavigation) setReferenceSelection(undefined);
+  }, [referenceNavigation]);
+
+  useEffect(() => {
+    if (!referenceNavigation || handledReferenceRequestIdRef.current === referenceNavigation.requestId) return;
+
+    const target = referenceNavigation.target;
+    const current = currentDBTableSelection;
+    if (
+      !current ||
+      current.packPath !== target.packPath ||
+      current.dbName !== target.dbName ||
+      current.dbSubname !== target.dbSubname ||
+      (current.dbFolder ?? DEFAULT_DB_TABLE_ROOT) !== (target.dbFolder ?? DEFAULT_DB_TABLE_ROOT)
+    ) {
+      return;
+    }
+
+    // The table component stays mounted while the active tab changes. Do not inspect the previous
+    // table's prepared data during that handoff.
+    if (!currentSchema || !activePreparedTableData || !openedTableKey || hydratedTableKey !== openedTableKey) {
+      return;
+    }
+
+    if (normalizedTableFilter !== "") {
+      clearTableFilter();
+      return;
+    }
+
+    const targetColumnIndex = currentSchema.fields.findIndex(
+      (field) => field.name === referenceNavigation.targetColumnName,
+    );
+    if (targetColumnIndex < 0) {
+      handledReferenceRequestIdRef.current = referenceNavigation.requestId;
+      onReferenceNavigationHandled?.(referenceNavigation.requestId);
+      return;
+    }
+
+    const targetField = currentSchema.fields[targetColumnIndex];
+    const targetValue = toComparableCellValue(referenceNavigation.value, targetField.field_type);
+    const targetRowIndex = activePreparedTableData.data.findIndex(
+      (row) => toComparableCellValue(row[getColumnFieldKey(targetColumnIndex)], targetField.field_type) === targetValue,
+    );
+    if (targetRowIndex < 0) {
+      handledReferenceRequestIdRef.current = referenceNavigation.requestId;
+      onReferenceNavigationHandled?.(referenceNavigation.requestId);
+      return;
+    }
+
+    if (!filteredRowIndices.includes(targetRowIndex)) {
+      clearTableFilter();
+      return;
+    }
+
+    handledReferenceRequestIdRef.current = referenceNavigation.requestId;
+    setReferenceSelection({ requestId: referenceNavigation.requestId, sourceRowIndex: targetRowIndex });
+  }, [
+    activePreparedTableData,
+    clearTableFilter,
+    currentDBTableSelection,
+    currentSchema,
+    filteredRowIndices,
+    hydratedTableKey,
+    normalizedTableFilter,
+    onReferenceNavigationHandled,
+    openedTableKey,
+    referenceNavigation,
+  ]);
+
+  useEffect(() => {
+    if (!searchNavigation || handledSearchNavigationRequestIdRef.current === searchNavigation.requestId) {
+      return;
+    }
+
+    const target = searchNavigation.target;
+    const current = currentDBTableSelection;
+    if (
+      !current ||
+      current.packPath !== target.packPath ||
+      current.dbName !== target.dbName ||
+      current.dbSubname !== target.dbSubname ||
+      (current.dbFolder ?? DEFAULT_DB_TABLE_ROOT) !== (target.dbFolder ?? DEFAULT_DB_TABLE_ROOT)
+    ) {
+      return;
+    }
+
+    // The table component remains mounted while a tab is being switched. Wait for this target's
+    // prepared data rather than trying to navigate the table that was active one render ago.
+    if (!currentSchema || !activePreparedTableData || !openedTableKey || hydratedTableKey !== openedTableKey) {
+      return;
+    }
+
+    if (normalizedTableFilter !== "") {
+      clearTableFilter();
+      return;
+    }
+
+    const targetRowIndex =
+      typeof searchNavigation.rowIndex === "number"
+        ? searchNavigation.rowIndex
+        : searchNavigation.rowKey === undefined
+          ? -1
+          : activePreparedTableData.data.findIndex(
+              (row) => String(row[getColumnFieldKey(0)] ?? "") === searchNavigation.rowKey,
+            );
+    if (targetRowIndex < 0 || targetRowIndex >= activePreparedTableData.data.length) {
+      handledSearchNavigationRequestIdRef.current = searchNavigation.requestId;
+      onSearchNavigationHandled?.(searchNavigation.requestId);
+      return;
+    }
+
+    if (!filteredRowIndices.includes(targetRowIndex)) {
+      clearTableFilter();
+      return;
+    }
+
+    handledSearchNavigationRequestIdRef.current = searchNavigation.requestId;
+    const targetColIndex = currentSchema.fields.findIndex((field) => field.name === searchNavigation.columnName);
+    setSearchSelection({
+      requestId: searchNavigation.requestId,
+      sourceRowIndex: targetRowIndex,
+      colIndex: targetColIndex === -1 ? undefined : targetColIndex,
+    });
+  }, [
+    activePreparedTableData,
+    clearTableFilter,
+    currentDBTableSelection,
+    currentSchema,
+    filteredRowIndices,
+    hydratedTableKey,
+    normalizedTableFilter,
+    openedTableKey,
+    onSearchNavigationHandled,
+    searchNavigation,
+  ]);
+
+  const canHideDefaultColumns = colCount > HIDE_DEFAULT_COLUMNS_MIN_COLUMN_COUNT;
+
+  /**
+   * Scanned over the whole table rather than the filtered rows: which columns are hidden should not
+   * change under you as you type in the filter box. Only computed while the toggle is on and the
+   * table is wide enough to offer it, since it is a pass over every cell.
+   */
+  const hiddenColumnIndexes = useMemo(() => {
+    if (!hideDefaultColumns || !canHideDefaultColumns || !activePreparedTableData || !currentSchema) {
+      return NO_HIDDEN_COLUMNS;
+    }
+    return findAllDefaultColumnIndexes(activePreparedTableData.data, currentSchema, keyColumnNamesUnderscore);
+  }, [activePreparedTableData, canHideDefaultColumns, currentSchema, hideDefaultColumns, keyColumnNamesUnderscore]);
+
+  /** Which columns went missing, named, so the toggle can say what it took away. */
+  const hiddenColumnsTooltip = useMemo(() => {
+    if (hiddenColumnIndexes.size === 0 || !activePreparedTableData) {
+      return localized.viewerHideDefaultColumnsTooltip || "Hide columns where every row still holds the schema default";
+    }
+
+    const hiddenNames = [...hiddenColumnIndexes]
+      .sort((first, second) => first - second)
+      .map((colIndex) => activePreparedTableData.columnHeaders[colIndex] ?? String(colIndex));
+    const namedColumns = hiddenNames.slice(0, HIDDEN_COLUMN_TOOLTIP_LIMIT).join("\n");
+    const remaining = hiddenNames.length - HIDDEN_COLUMN_TOOLTIP_LIMIT;
+
+    return (
+      `${localized.viewerHiddenColumns || "Hidden columns:"}\n${namedColumns}` +
+      (remaining > 0
+        ? `\n${(localized.viewerMoreColumns || "+{{count}} more").replace("{{count}}", String(remaining))}`
+        : "")
+    );
+  }, [activePreparedTableData, hiddenColumnIndexes, localized]);
+
+  const handleContextMenuCallback = useCallback(
+    (row: number, col: number) => {
+      dispatch(setDeepCloneTarget({ row, col }));
+    },
+    [dispatch],
+  );
+
+  const handleCopyRowsInto = useCallback(
+    (rowIndices: number[], targetPackPath: string, openAfterCopy: boolean) => {
+      if (!onCopyInto || !currentDBTableSelection || !activePackFile || !currentSchema) return;
+
+      const columnCount = currentSchema.fields.length;
+      if (columnCount === 0 || !activePackFile.schemaFields) return;
+
+      const sourceSchemaFields = activePackFile.schemaFields as AmendedSchemaField[];
+      const rows = getRowsForCopy(sourceSchemaFields, rowIndices, columnCount);
+      if (rows.length === 0) return;
+
+      const source: CopyIntoSource = {
+        packPath,
+        filePath: activePackFile.name || packedFilePath,
+        kind: "dbRows",
+        dbSelection: currentDBTableSelection,
+        rows,
+        tableSchema: currentSchema,
+        version: activePackFile.version,
+      };
+      void onCopyInto(source, targetPackPath, openAfterCopy);
+    },
+    [activePackFile, currentDBTableSelection, currentSchema, onCopyInto, packPath, packedFilePath],
+  );
+
   const handleCellValueChangedCallback = useCallback(
     async (event: CellValueChangedEvent<RowData>) => {
       if (!canEditTable || !activePackFile?.schemaFields || !currentSchema || !activePreparedTableData) {
@@ -2450,17 +2843,15 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
       }
       if (event.newValue === event.oldValue) return;
 
-      const displayedRowIndex = event.node?.rowIndex;
-      if (typeof displayedRowIndex !== "number" || displayedRowIndex < 0) return;
-
       const colId = event.column?.getColId() ?? "";
       if (colId === "__rowIndex") return;
 
       const colIndex = Number(colId);
       if (!Number.isFinite(colIndex) || colIndex < 0) return;
 
-      const unfilteredRowIndex = filteredRowIndices[displayedRowIndex];
-      if (unfilteredRowIndex == null) return;
+      // Not the row's position in the grid: sorting or a column filter moves it.
+      const unfilteredRowIndex = getSourceRowIndex(event.data);
+      if (unfilteredRowIndex === undefined) return;
 
       const fieldDefinition = currentSchema.fields[colIndex];
       if (!fieldDefinition) return;
@@ -2509,7 +2900,7 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
         event.node?.setDataValue(colId, event.oldValue);
       }
     },
-    [activePackFile, activePreparedTableData, canEditTable, commitPackFileChange, currentSchema, filteredRowIndices],
+    [activePackFile, activePreparedTableData, canEditTable, commitPackFileChange, currentSchema],
   );
 
   const handleAddRow = useCallback(async () => {
@@ -2539,7 +2930,7 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
   }, [activePackFile, activePreparedTableData, canEditTable, commitPackFileChange, currentSchema]);
 
   const handleDeleteRows = useCallback(
-    async (displayedRowIndices: number[]) => {
+    async (rowIndices: number[]) => {
       if (!canEditTable || !activePackFile || !currentSchema || !activePreparedTableData) {
         return false;
       }
@@ -2547,11 +2938,7 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
       const columnCount = currentSchema.fields.length;
       if (columnCount === 0) return false;
 
-      const rowIndicesToDelete = [
-        ...new Set(
-          displayedRowIndices.map((rowIndex) => filteredRowIndices[rowIndex]).filter((rowIndex) => rowIndex != null),
-        ),
-      ].sort((first, second) => first - second);
+      const rowIndicesToDelete = [...new Set(rowIndices)].sort((first, second) => first - second);
       if (rowIndicesToDelete.length === 0) return false;
 
       const rowsToDelete = new Set(rowIndicesToDelete);
@@ -2574,7 +2961,7 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
         "push",
       );
     },
-    [activePackFile, activePreparedTableData, canEditTable, commitPackFileChange, currentSchema, filteredRowIndices],
+    [activePackFile, activePreparedTableData, canEditTable, commitPackFileChange, currentSchema],
   );
 
   const handleUndo = useCallback(async () => {
@@ -2600,7 +2987,7 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
   }, [activePackFile, activePreparedTableData, canEditTable, commitPackFileChange]);
 
   useEffect(() => {
-    if (!canEditTable) return;
+    if (!canEditTable || !isActive) return;
 
     const onWindowKeyDown = (event: KeyboardEvent) => {
       if (!(event.ctrlKey || event.metaKey)) return;
@@ -2641,9 +3028,25 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
     return () => {
       window.removeEventListener("keydown", onWindowKeyDown);
     };
-  }, [activePackFile, activePreparedTableData, canEditTable, currentSchema, handleAddRow, handleRedo, handleUndo]);
+  }, [
+    activePackFile,
+    activePreparedTableData,
+    canEditTable,
+    currentSchema,
+    handleAddRow,
+    handleRedo,
+    handleUndo,
+    isActive,
+  ]);
 
-  if (!currentDBTableSelection || !packData || !activePackFile || !currentSchema || !activePreparedTableData) {
+  if (
+    !isActive ||
+    !currentDBTableSelection ||
+    !packData ||
+    !activePackFile ||
+    !currentSchema ||
+    !activePreparedTableData
+  ) {
     return <></>;
   }
 
@@ -2684,9 +3087,24 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
           rowCount={rowCount}
           tableSelectionKey={`${currentDBTableSelection.packPath}|${currentDBTableSelection.dbFolder ?? DEFAULT_DB_TABLE_ROOT}|${currentDBTableSelection.dbName}|${currentDBTableSelection.dbSubname}`}
           hiddenColumnIndexes={hiddenColumnIndexes}
+          columnToReveal={columnToReveal}
           pinFirstKeyColumn={pinFirstKeyColumn}
+          features={features}
+          getSourceRowNote={features.find((feature) => feature.getCellNote)?.getCellNote}
         />
       </div>
+      {activePanel && (
+        <Resizable
+          defaultSize={{ width: "100%", height: 260 }}
+          minHeight={120}
+          maxHeight="60%"
+          enable={{ top: true }}
+          className="mt-2 shrink-0 min-h-0 overflow-hidden border-t border-gray-600 bg-gray-800 text-gray-100"
+        >
+          {activePanel}
+        </Resizable>
+      )}
+      {features.map((feature) => feature.overlay && <Fragment key={feature.id}>{feature.overlay}</Fragment>)}
       <div className="mt-3 px-2 flex gap-4 shrink-0 items-center flex-wrap">
         {canEditTable && (
           <>
@@ -2762,6 +3180,7 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
               : localized.viewerHideEmptyColumns || "Hide empty columns"}
           </button>
         )}
+        {features.map((feature) => feature.toolbar && <Fragment key={feature.id}>{feature.toolbar}</Fragment>)}
       </div>
     </div>
   );

@@ -29,6 +29,7 @@ import type {
   GlobalSearchResponse,
   GlobalSearchResultBatch,
 } from "../globalSearch/types";
+import type { RunDbTableTool } from "../dbTableTools/types";
 import type { EsfMapResponse } from "../esfMap/types";
 import type { PackRowsForSave } from "../utility/packRowsForSave";
 import type { PackFileRenameEntry } from "../utility/packFileRenamePlan";
@@ -454,6 +455,7 @@ export interface WhmmApi {
     selectedNodesByName: IViewerTreeNodeWithData[],
     existingTree?: IViewerTreeNodeWithData,
   ) => Promise<IViewerTreeNodeWithData | undefined>;
+  runDbTableTool: RunDbTableTool;
   getDBNameToDBVersions: () => Promise<Record<string, DBVersion[]>>;
   getDefaultTableVersions: () => Promise<Record<string, number>>;
   getListOfPacksInSave: (saveName: string) => Promise<string[]>;

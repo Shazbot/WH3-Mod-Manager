@@ -820,6 +820,77 @@ pub async fn pack_staged_view(
         .await?
 }
 
+/// One staged file of a DB table.
+pub(crate) struct StagedTable {
+    pub(crate) name: String,
+    /// The table folder (`units_tables`).
+    pub(crate) table: String,
+    pub(crate) revision: u32,
+    bytes: Arc<[u8]>,
+}
+
+impl StagedTable {
+    pub(crate) fn read(&self, schema: &ViewSchema) -> crate::pack_view::TableData {
+        read_db_table_bytes(self.bytes.to_vec(), &self.table, schema)
+    }
+}
+
+/// One staged localisation file.
+pub(crate) struct StagedLoc {
+    pub(crate) name: String,
+    bytes: Arc<[u8]>,
+}
+
+impl StagedLoc {
+    pub(crate) fn read(&self) -> crate::pack_view::TableData {
+        read_loc_table_bytes(self.bytes.to_vec())
+    }
+}
+
+/// The staged edits of one pack as a reader of its `db` tables and loc files needs them.
+pub(crate) struct StagedTables {
+    pub(crate) upserts: Vec<StagedTable>,
+    pub(crate) locs: Vec<StagedLoc>,
+    /// Normalised names of every staged or deleted file.
+    replaced: HashSet<String>,
+}
+
+impl StagedTables {
+    /// Whether the file on disk is no longer the pack's content: it was edited or deleted.
+    pub(crate) fn replaces(&self, name: &str) -> bool {
+        !self.replaced.is_empty() && self.replaced.contains(&normalize_pack_file_path_key(name))
+    }
+}
+
+impl super::registry::PackRegistry {
+    pub(crate) fn staged_tables(&self, path: &str) -> StagedTables {
+        let staging = self.staging(path).unwrap_or_default();
+        let names = staging.upserts.iter().map(|file| &file.name).chain(&staging.deleted);
+        StagedTables {
+            replaced: names.map(|name| normalize_pack_file_path_key(name)).collect(),
+            locs: staging
+                .upserts
+                .iter()
+                .filter(|file| is_loc_name(&file.name))
+                .map(|file| StagedLoc { name: file.name.clone(), bytes: file.bytes.clone() })
+                .collect(),
+            upserts: staging
+                .upserts
+                .iter()
+                .filter_map(|file| {
+                    let ("db", table, _) = parse_db_table_path(&file.name)? else { return None };
+                    Some(StagedTable {
+                        name: file.name.clone(),
+                        table: table.to_owned(),
+                        revision: file.revision,
+                        bytes: file.bytes.clone(),
+                    })
+                })
+                .collect(),
+        }
+    }
+}
+
 fn staged_table_view(file: &StagedFile, schema: &Arc<ViewSchema>) -> Option<PackedFileView> {
     let (data, columns, table_schema) = if is_loc_name(&file.name) {
         let data = read_loc_table_bytes(file.bytes.to_vec());

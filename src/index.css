@@ -1176,6 +1176,51 @@ body:not(.disable-row-hover) .row-hover-highlight:hover > div:not(.drop-ghost) {
   color: rgba(226, 232, 240, 0.38);
 }
 
+/* What a table feature adds after a value, such as its localised name. Not part of the value. */
+.pack-tables-grid .pack-table-cell-note {
+  margin-left: 0.5rem;
+  color: rgba(226, 232, 240, 0.5);
+}
+
+/*
+ * Comparison with vanilla. The tint is a background, so a selected cell shows the selection colour instead, and the
+ * text colour stays. A row without effect is dimmed and slanted, and the line is on its key: not only colour says so.
+ */
+.pack-tables-grid .pack-table-cell-changed {
+  background: rgba(245, 158, 11, 0.2);
+  color: #fcd34d;
+}
+
+.pack-tables-grid .pack-table-cell-new {
+  background: rgba(16, 185, 129, 0.16);
+  color: #a7f3d0;
+}
+
+.pack-tables-grid .pack-table-cell-overridden {
+  color: rgba(226, 232, 240, 0.5);
+  font-style: italic;
+}
+
+.pack-tables-grid .pack-table-cell-overridden.pack-table-cell-override-key {
+  text-decoration: line-through 1px rgba(248, 113, 113, 0.9);
+}
+
+.pack-tables-grid .pack-table-cell-same-name.pack-table-cell-override-key {
+  text-decoration: underline dotted rgba(248, 113, 113, 0.9);
+  text-underline-offset: 3px;
+}
+
+/* A cell the table check reports. The underline differs as well, so the two do not rely on colour. */
+.pack-tables-grid .pack-table-cell-problem-error {
+  background: rgba(248, 113, 113, 0.18);
+  text-decoration: underline wavy rgb(248, 113, 113);
+}
+
+.pack-tables-grid .pack-table-cell-problem-warning {
+  background: rgba(251, 191, 36, 0.14);
+  text-decoration: underline dashed rgb(251, 191, 36);
+}
+
 .pack-tables-grid .pack-table-cell-selected {
   background: var(--pack-table-cell-selected-color) !important;
   box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.7);

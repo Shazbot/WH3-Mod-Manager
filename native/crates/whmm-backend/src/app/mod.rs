@@ -7,6 +7,7 @@ mod compression;
 pub use whmm_platform::config;
 mod config_store;
 mod customizable;
+mod db_tools;
 mod diagnostics;
 pub(crate) mod epic;
 pub mod feature;

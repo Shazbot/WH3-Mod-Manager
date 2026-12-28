@@ -49,6 +49,7 @@ import {
   hasLoadedDBTable,
 } from "./viewerHelpers";
 import GlobalSearchPanel from "./GlobalSearchPanel";
+import type { TableRowTarget } from "./tableFeatures/types";
 import LoadOrderRulesView from "./LoadOrderRulesView";
 import OpenPackDialog from "./OpenPackDialog";
 import { isLoadOrderRulesPackedFilePath } from "@/src/utility/loadOrderRulesFile";
@@ -387,7 +388,7 @@ const ModsViewer = memo(() => {
   const didRunTestDBCloneRef = useRef(false);
   const lastObservedPackOpenNonceRef = useRef(0);
   const pendingPackOpenRequestsRef = useRef<PackOpenRequest[]>([]);
-  /** Do not re-open the default table after the user deliberately closes the pack's last tab. */
+  /** Packs not to open the default table in: the user closed their last tab, or something else is opened in them. */
   const suppressDefaultTableOpenForPackPathsRef = useRef(new Set<string>());
   const [packOpenRequestVersion, setPackOpenRequestVersion] = useState(0);
   const lastSelectionKeyRef = useRef<string | null>(null);
@@ -937,6 +938,8 @@ const ModsViewer = memo(() => {
     const pending = pendingSearchNavigationRef.current;
     if (!pending || !isPackLoaded(pending.packPath)) return;
     pendingSearchNavigationRef.current = null;
+    // The effect for the default table runs in this same pass, when the pack still has no tab.
+    suppressDefaultTableOpenForPackPathsRef.current.add(pending.packPath);
     pending.apply();
   }, [isPackLoaded, packsDataByPath]);
 
@@ -963,6 +966,26 @@ const ModsViewer = memo(() => {
       };
 
       navigateToPack(result.packPath, () => {
+        setSearchNavigation(navigation);
+        handleOpenDBTable(target);
+      });
+    },
+    [handleOpenDBTable, navigateToPack],
+  );
+
+  const handleOpenTableRow = useCallback(
+    (row: TableRowTarget) => {
+      const parsed = parseDBTablePath(row.filePath.replaceAll("/", "\\"));
+      if (!parsed) return;
+
+      const target = { packPath: row.packPath, ...parsed };
+      const navigation: SearchNavigationRequest = {
+        requestId: ++searchNavigationIdRef.current,
+        target,
+        rowIndex: row.rowIndex,
+        columnName: row.columnName,
+      };
+      navigateToPack(row.packPath, () => {
         setSearchNavigation(navigation);
         handleOpenDBTable(target);
       });
@@ -2168,6 +2191,14 @@ const ModsViewer = memo(() => {
 
   // console.log(`currentPackData.data is ${currentPackData.data}`);
 
+  const isTableViewActive =
+    !!activePackPath &&
+    !!currentPackData &&
+    !!activeTab &&
+    !(activeTab.kind === "db" && !activeTab.dbName && !activeTab.dbSubname) &&
+    !(activeTab.kind === "flow" && activeTab.flowFile) &&
+    !((activeTab.kind === "loadOrderRules" || activeTab.kind === "file") && activeTab.filePath);
+
   return (
     <>
       {isFileDragOver && (
@@ -2971,7 +3002,23 @@ const ModsViewer = memo(() => {
                   )}
                 </div>
                 <div className="flex-1 min-h-0">
-                  {!activePackPath ? (
+                  {/* First and always in the tree: a panel of the table (found references, problems) has to outlive the
+                      moment a result opens another pack, which shows a placeholder here until it has loaded. */}
+                  <PackTablesTableView
+                    isActive={isTableViewActive}
+                    showDialog={showDialog}
+                    otherOpenPacks={
+                      (activeTab && otherOpenPacksByPackPath.get(activeTab.packPath)) ?? EMPTY_PACK_TARGETS
+                    }
+                    onCopyInto={handleCopyInto}
+                    onGoToReference={handleGoToReference}
+                    referenceNavigation={referenceNavigation}
+                    onReferenceNavigationHandled={handleReferenceNavigationHandled}
+                    searchNavigation={searchNavigation}
+                    onSearchNavigationHandled={handleSearchNavigationHandled}
+                    onOpenTableRow={handleOpenTableRow}
+                  />
+                  {isTableViewActive ? null : !activePackPath ? (
                     <div className="h-full flex items-center justify-center text-sm text-gray-400">
                       {localized.viewerSelectPack || "Select a pack to view"}
                     </div>
@@ -3010,18 +3057,7 @@ const ModsViewer = memo(() => {
                         filePath={activeTab.filePath}
                         showDialog={showDialog}
                       />
-                    ) : (
-                      <PackTablesTableView
-                        showDialog={showDialog}
-                        otherOpenPacks={otherOpenPacksByPackPath.get(activeTab.packPath) ?? EMPTY_PACK_TARGETS}
-                        onCopyInto={handleCopyInto}
-                        onGoToReference={handleGoToReference}
-                        referenceNavigation={referenceNavigation}
-                        onReferenceNavigationHandled={handleReferenceNavigationHandled}
-                        searchNavigation={searchNavigation}
-                        onSearchNavigationHandled={handleSearchNavigationHandled}
-                      />
-                    )
+                    ) : null
                   ) : (
                     <div className="h-full flex items-center justify-center text-sm text-gray-400">
                       {packFileInventory?.isEmpty

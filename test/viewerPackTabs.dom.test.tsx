@@ -5,7 +5,13 @@ import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import appReducer, { requestOpenPackTab, selectDBTable, selectFlowFile, setUnsavedPacksData } from "../src/appSlice";
+import appReducer, {
+  requestOpenPackTab,
+  selectDBTable,
+  selectFlowFile,
+  setPacksData,
+  setUnsavedPacksData,
+} from "../src/appSlice";
 import initialState from "../src/initialAppState";
 import LocalizationContext from "../src/localizationContext";
 import ModsViewer from "../src/components/viewer/ModsViewer";
@@ -113,7 +119,27 @@ vi.mock("../src/components/viewer/PackTablesTreeView", () => {
 });
 
 vi.mock("../src/components/viewer/PackTablesTableView", () => ({
-  default: () => <div data-testid="table-view">table</div>,
+  default: (props: {
+    isActive: boolean;
+    onOpenTableRow: (row: { packPath: string; filePath: string; rowIndex: number }) => void;
+  }) =>
+    props.isActive ? (
+      <div data-testid="table-view">
+        table
+        <button
+          type="button"
+          onClick={() =>
+            props.onOpenTableRow({
+              packPath: "A:\\mods\\result.pack",
+              filePath: "db\\units_tables\\data__",
+              rowIndex: 3,
+            })
+          }
+        >
+          Open result row
+        </button>
+      </div>
+    ) : null,
 }));
 
 vi.mock("../src/components/viewer/PackFileView", () => ({
@@ -566,6 +592,52 @@ describe("multiple pack viewer tabs", () => {
     await waitFor(() => expect(screen.getByText("No files open")).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: /^Close main_units_tables\/data__/ })).not.toBeInTheDocument();
     expect(getPackData).toHaveBeenCalledTimes(1);
+  });
+
+  it("opens a result's table, not the default one, in a pack that was not open", async () => {
+    const user = userEvent.setup();
+    const sourcePath = "A:\\mods\\source.pack";
+    const resultPath = "A:\\mods\\result.pack";
+    const requestOpenModInViewer = vi.fn();
+    window.api = {
+      getPackData: vi.fn(),
+      setViewerActivePack: vi.fn(),
+      requestOpenModInViewer,
+    } as unknown as NonNullable<Window["api"]>;
+    const store = configureStore({
+      reducer: { app: appReducer },
+      preloadedState: { app: { ...initialState, packsData: { [sourcePath]: pack(sourcePath, "Source") } } },
+    });
+    render(
+      <Provider store={store}>
+        <LocalizationContext.Provider value={{ filter: "Filter" }}>
+          <ModsViewer />
+        </LocalizationContext.Provider>
+      </Provider>,
+    );
+    store.dispatch(requestOpenPackTab(sourcePath));
+    await user.click(await screen.findByTestId(`open-table-${sourcePath}`));
+    await user.click(await screen.findByText("Open result row"));
+    expect(requestOpenModInViewer).toHaveBeenCalledWith(resultPath);
+
+    // As the backend answers: the pack's tab first, then its content.
+    store.dispatch(requestOpenPackTab(resultPath));
+    await waitFor(() => expect(screen.queryByTestId("table-view")).toBeNull());
+    store.dispatch(
+      setPacksData([
+        {
+          ...pack(resultPath, "Result"),
+          tables: ["db\\main_units_tables\\data__", "db\\units_tables\\data__"],
+        },
+      ]),
+    );
+    await screen.findByTestId("table-view");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.queryByText(/main_units_tables\/data__/)).toBeNull();
+    expect(store.getState().app.currentDBTableSelection).toMatchObject({
+      packPath: resultPath,
+      dbName: "units_tables",
+    });
   });
 
   it("offers no save actions until a pack tab is open", async () => {

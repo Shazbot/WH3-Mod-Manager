@@ -136,6 +136,7 @@
     "allow-app-db-clone-indirect-refs",
     "allow-app-db-clone-execute",
     "allow-app-db-clone-cancel",
+    "allow-app-db-table-tool",
     "allow-app-compression-analysis",
     "allow-app-compress-pack",
     "allow-app-cancel-compression-analysis",

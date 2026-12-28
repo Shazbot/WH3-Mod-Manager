@@ -41,6 +41,8 @@ pub(crate) use self::save::{write_generated, writer_error};
 pub use self::staging::{
     pack_discard, pack_stage, pack_staged_view, pack_staging, PackStageArgs, PackStageOperation, PackStagedViewArgs,
 };
+#[allow(unused_imports)]
+pub(crate) use self::staging::{StagedTable, StagedTables};
 pub(crate) use self::tables::{read_db_table, read_loc_table};
 pub(crate) use self::view::{files_list, read_flow_entries};
 pub use self::view::{pack_view, PackSelector, PackViewArgs};

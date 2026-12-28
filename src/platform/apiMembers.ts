@@ -204,6 +204,7 @@ export const API_MEMBER_KINDS: Record<keyof WhmmApi, ApiMemberKind> = {
   cancelDBDuplication: "send",
   buildDBIndirectReferences: "invoke",
   buildDBReferenceTree: "invoke",
+  runDbTableTool: "invoke",
   getDBNameToDBVersions: "invoke",
   getDefaultTableVersions: "invoke",
   getListOfPacksInSave: "invoke",

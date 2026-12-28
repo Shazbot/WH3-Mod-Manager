@@ -104,6 +104,7 @@ Rust paths are below `native/crates/whmm-backend/src/`.
 | Saves                                                                                                  | `app/saves.rs`                                                                                                                   |
 | Compatibility, search, compression                                                                     | `app/compatibility.rs`, `app/global_search.rs`, `app/compression.rs`                                                             |
 | Pack viewer: read, edit, save, import, export                                                          | `pack_view.rs`, `packs/`, `pack_import_plan.rs`, `rpfm_tsv.rs`                                                                   |
+| DB table tools: vanilla comparison, references, key picker, names, table check (`runDbTableTool`)      | `app/db_tools.rs`, `db_tools/`; renderer: `dbTableTools/`, `components/viewer/tableFeatures/`                                    |
 | DB duplication                                                                                         | `db_clone/`                                                                                                                      |
 | Skills and tech trees                                                                                  | `app/feature/`, `skills.rs`, `tech.rs`, `app/skills_save.rs`, `app/tech_save.rs`                                                 |
 | Buildings, ancillaries, campaign map and saves                                                         | `buildings.rs`, `ancillaries.rs`, `esf_map.rs`, `campaign_load.rs`, `campaign_save.rs`                                           |
@@ -137,6 +138,13 @@ Rust paths are below `native/crates/whmm-backend/src/`.
   (`{path, imgPath, imgVersion}[]`, `imgVersion` the image's mtime in ms) for listed mods whose thumbnail changed or whose
   image was touched. Images in `whmm_backups` and `whmm_uploads_<id>` are ignored; Workshop images are not watched. Images are
   refreshed in one batch after they pause, and at the latest ten such pauses after the first one.
+- **DB table tools.** All of them go through one command, `app_db_table_tool(request_json)`, with
+  `{packPath, request: {tool, args}}`; the types are in `src/dbTableTools/`. A request reads the open pack, the other open
+  packs, the enabled mods and vanilla (`PackOrigin`), staged edits included, and keeps nothing afterwards.
+  `runDbTableTool` first waits for the pack's staged edits to reach Rust, without holding back later ones. A new tool is a
+  `DbTool` variant plus its entry in `DbTableTools`; no new command. In the grid each tool is a hook that returns a
+  `TableFeature` (`tableFeatures/types.ts`: menu items, keys, cell classes and notes, row filter, panel). Its rows are
+  always indexes into the file, never positions in the sorted or filtered grid.
 - **Viewer files changed on disk** send `viewerPackChangedOnDisk`, except for the app's own writes. A failed read sends
   `viewerPackLoadFailed` so the viewer shows the error.
 - **Flows** run only on the Rust engine; an unsupported node type is refused (`UNSUPPORTED_NODE_TYPES`).

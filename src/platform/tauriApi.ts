@@ -37,6 +37,7 @@ import {
   rebuildDBCloneTree,
   rebuildDbCloneGeneratedFiles,
 } from "../dbCloneTreeWire";
+import type { DbTableTools, RunDbTableTool } from "../dbTableTools/types";
 import type {
   DbCloneExecuteResult,
   DbCloneProgress,
@@ -173,6 +174,7 @@ export interface TauriAppCommands extends Pick<
   | "appDbCloneIndirectRefs"
   | "appDbCloneExecute"
   | "appDbCloneCancel"
+  | "appDbTableTool"
   | "appCompressionAnalysis"
   | "appCompressPack"
   | "appCancelCompressionAnalysis"
@@ -2088,6 +2090,14 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
         return wire ? rebuildDBCloneTree(wire) : undefined;
       },
     ),
+    runDbTableTool: invoke(
+      "runDbTableTool",
+      async (commands, tool: keyof DbTableTools, packPath: string, args: DbTableTools[keyof DbTableTools]["args"]) => {
+        // The table's latest edits may still be on their way to the backend. Later ones do not wait for the tool.
+        await stagingQueues.get(packPath);
+        return JSON.parse(await commands.appDbTableTool(JSON.stringify({ packPath, request: { tool, args } })));
+      },
+    ) as RunDbTableTool,
     buildDBIndirectReferences: invoke(
       "buildDBIndirectReferences",
       async (commands, packPath: string, selectedNode: IViewerTreeNodeWithData, refs: DBCell[]) => {

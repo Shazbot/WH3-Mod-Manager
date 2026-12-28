@@ -1983,6 +1983,16 @@ pub fn app_db_clone_cancel(backend: Backends<'_>, request_id: String) {
     backend.cancel(&request_id);
 }
 
+/// Runs one of the pack viewer's table tools (`src/dbTableTools`).
+#[tauri::command]
+#[specta::specta]
+pub async fn app_db_table_tool(
+    backend: Backends<'_>,
+    request_json: String,
+) -> Result<String, String> {
+    backend.app().db_table_tool(&request_json).await.map_err(|error| error.message)
+}
+
 // ---- Pack compression ----
 
 #[tauri::command]

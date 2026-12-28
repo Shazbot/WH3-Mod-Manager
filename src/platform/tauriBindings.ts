@@ -255,6 +255,8 @@ export const commands = {
 	appDbCloneExecute: (argsJson: string, requestId: string | null, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_db_clone_execute", { argsJson, requestId }, options),
 	/**  Cancels one in-flight DB Clone request. */
 	appDbCloneCancel: (requestId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("app_db_clone_cancel", { requestId }, options),
+	/**  Runs one of the pack viewer's table tools (`src/dbTableTools`). */
+	appDbTableTool: (requestJson: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_db_table_tool", { requestJson }, options),
 	appCompressionAnalysis: (argsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_compression_analysis", { argsJson }, options),
 	appCompressPack: (argsJson: string, options?: InvokeOptions) => __TAURI_INVOKE<string>("app_compress_pack", { argsJson }, options),
 	appCancelCompressionAnalysis: (requestId: string, options?: InvokeOptions) => __TAURI_INVOKE<void>("app_cancel_compression_analysis", { requestId }, options),

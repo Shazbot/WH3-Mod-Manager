@@ -10,7 +10,7 @@ mod localization;
 mod output;
 pub(crate) mod refs;
 mod rewrite;
-mod routing;
+pub(crate) mod routing;
 pub(crate) mod source;
 mod tree;
 #[cfg(test)]

@@ -146,6 +146,7 @@ const WEBVIEW_COMMANDS: &[&str] = &[
     "app_db_clone_indirect_refs",
     "app_db_clone_execute",
     "app_db_clone_cancel",
+    "app_db_table_tool",
     "app_compression_analysis",
     "app_compress_pack",
     "app_cancel_compression_analysis",
