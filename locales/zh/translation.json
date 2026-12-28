@@ -253,7 +253,7 @@
   "nativeLogging": "原生脚本日志",
   "nativeLoggingTooltip": "保持脚本日志打开并分批写入，而不是每写一行都重新打开文件。同时会为本次启动开启脚本日志。未测得 AI 回合变快。",
   "optimizeGame": "优化游戏",
-  "optimizeGameTooltip": "加快 AI 回合和战役载入。在一次测试中，每个 AI 回合节省约 10 秒，载入存档节省约 20 秒（仅启用部分优化时测得）。可用下方按钮单独选择。",
+  "optimizeGameTooltip": "加快 AI 回合和战役载入。在一次测试中，每个 AI 回合节省约 10 秒，载入存档节省约 20 秒（仅启用部分优化时测得）。可通过“选择优化项”单独选择。",
   "chooseGameOptimizations": "选择优化项…",
   "gameOptimizationsTitle": "游戏优化项",
   "gameOptimizationsPurpose": "选择“优化游戏”要使用的提速项。",

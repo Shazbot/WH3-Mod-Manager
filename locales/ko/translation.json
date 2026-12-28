@@ -276,7 +276,7 @@
   "nativeLogging": "네이티브 스크립트 로깅",
   "nativeLoggingTooltip": "줄마다 파일을 다시 여는 대신 스크립트 로그를 열어 둔 채 묶어서 기록합니다. 이번 실행에서는 스크립트 로깅도 함께 켭니다. AI 턴이 빨라지는 것은 측정되지 않았습니다.",
   "optimizeGame": "게임 최적화",
-  "optimizeGameTooltip": "AI 턴과 캠페인 로딩을 빠르게 합니다. 한 테스트에서는 AI 턴당 약 10초, 세이브를 불러올 때 약 20초가 줄었습니다(일부 최적화만 적용해 측정). 아래 버튼으로 하나씩 고를 수 있습니다.",
+  "optimizeGameTooltip": "AI 턴과 캠페인 로딩을 빠르게 합니다. 한 테스트에서는 AI 턴당 약 10초, 세이브를 불러올 때 약 20초가 줄었습니다(일부 최적화만 적용해 측정). ‘최적화 선택’에서 하나씩 고를 수 있습니다.",
   "chooseGameOptimizations": "최적화 선택…",
   "gameOptimizationsTitle": "게임 최적화 항목",
   "gameOptimizationsPurpose": "“게임 최적화”가 사용할 속도 향상 기능을 고릅니다.",

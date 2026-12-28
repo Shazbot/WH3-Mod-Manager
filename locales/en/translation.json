@@ -499,7 +499,7 @@
   "nativeLogging": "Native script logging",
   "nativeLoggingTooltip": "Keeps the script log open and writes it in batches instead of reopening the file for every line. Also turns on script logging for the launch. No faster AI turns were measured.",
   "optimizeGame": "Optimize game",
-  "optimizeGameTooltip": "Faster AI turns and campaign loading. In one test this saved about 10 s per AI turn and 20 s when loading a save, measured with part of these optimizations. Choose single ones with the button below.",
+  "optimizeGameTooltip": "Faster AI turns and campaign loading. In one test this saved about 10 s per AI turn and 20 s when loading a save, measured with part of these optimizations. Pick single ones with “Choose optimizations”.",
   "chooseGameOptimizations": "Choose optimizations…",
   "gameOptimizationsTitle": "Game optimizations",
   "gameOptimizationsPurpose": "Choose which speed-ups “Optimize game” uses.",

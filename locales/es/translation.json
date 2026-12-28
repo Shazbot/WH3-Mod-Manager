@@ -276,7 +276,7 @@
   "nativeLogging": "Registro de scripts nativo",
   "nativeLoggingTooltip": "Mantiene abierto el registro de scripts y lo escribe por lotes en lugar de reabrir el archivo para cada línea. También activa el registro de scripts en este inicio. No se han medido turnos de la IA más rápidos.",
   "optimizeGame": "Optimizar el juego",
-  "optimizeGameTooltip": "Turnos de la IA y carga de campaña más rápidos. En una prueba ahorró unos 10 s por turno de la IA y 20 s al cargar una partida, medido con parte de estas optimizaciones. Elige cada una con el botón de abajo.",
+  "optimizeGameTooltip": "Turnos de la IA y carga de campaña más rápidos. En una prueba ahorró unos 10 s por turno de la IA y 20 s al cargar una partida, medido con parte de estas optimizaciones. Elige cada una con «Elegir optimizaciones».",
   "chooseGameOptimizations": "Elegir optimizaciones…",
   "gameOptimizationsTitle": "Optimizaciones del juego",
   "gameOptimizationsPurpose": "Elige qué mejoras de velocidad usa «Optimizar el juego».",

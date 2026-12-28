@@ -276,7 +276,7 @@
   "nativeLogging": "Natives Skript-Protokoll",
   "nativeLoggingTooltip": "Hält das Skript-Protokoll geöffnet und schreibt es gebündelt, statt die Datei für jede Zeile neu zu öffnen. Aktiviert für diesen Start auch die Skript-Protokollierung. Schnellere KI-Züge wurden nicht gemessen.",
   "optimizeGame": "Spiel optimieren",
-  "optimizeGameTooltip": "Schnellere KI-Züge und schnelleres Laden der Kampagne. In einem Test sparte das etwa 10 s pro KI-Zug und 20 s beim Laden eines Spielstands, gemessen mit einem Teil dieser Optimierungen. Einzelne wählst du mit dem Knopf darunter.",
+  "optimizeGameTooltip": "Schnellere KI-Züge und schnelleres Laden der Kampagne. In einem Test sparte das etwa 10 s pro KI-Zug und 20 s beim Laden eines Spielstands, gemessen mit einem Teil dieser Optimierungen. Einzelne wählst du mit „Optimierungen wählen“.",
   "chooseGameOptimizations": "Optimierungen wählen…",
   "gameOptimizationsTitle": "Spieloptimierungen",
   "gameOptimizationsPurpose": "Wähle, welche Beschleunigungen „Spiel optimieren“ verwendet.",

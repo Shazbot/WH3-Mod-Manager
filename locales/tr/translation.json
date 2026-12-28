@@ -276,7 +276,7 @@
   "nativeLogging": "Yerel betik günlüğü",
   "nativeLoggingTooltip": "Her satırda dosyayı yeniden açmak yerine betik günlüğünü açık tutar ve toplu olarak yazar. Bu başlatmada betik günlüğünü de açar. Daha hızlı yapay zekâ turları ölçülmedi.",
   "optimizeGame": "Oyunu optimize et",
-  "optimizeGameTooltip": "Daha hızlı yapay zekâ turları ve kampanya yükleme. Bir testte yapay zekâ turu başına yaklaşık 10 sn, kayıt yüklerken 20 sn kazandırdı (bu optimizasyonların bir kısmıyla ölçüldü). Tek tek seçmek için alttaki düğmeyi kullanın.",
+  "optimizeGameTooltip": "Daha hızlı yapay zekâ turları ve kampanya yükleme. Bir testte yapay zekâ turu başına yaklaşık 10 sn, kayıt yüklerken 20 sn kazandırdı (bu optimizasyonların bir kısmıyla ölçüldü). Tek tek seçmek için “Optimizasyonları seç” düğmesini kullanın.",
   "chooseGameOptimizations": "Optimizasyonları seç…",
   "gameOptimizationsTitle": "Oyun optimizasyonları",
   "gameOptimizationsPurpose": "“Oyunu optimize et” seçeneğinin hangi hızlandırmaları kullanacağını seçin.",

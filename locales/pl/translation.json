@@ -276,7 +276,7 @@
   "nativeLogging": "Natywne logowanie skryptów",
   "nativeLoggingTooltip": "Trzyma log skryptów otwarty i zapisuje go partiami, zamiast otwierać plik ponownie dla każdej linii. Włącza też logowanie skryptów przy tym uruchomieniu. Nie zmierzono szybszych tur SI.",
   "optimizeGame": "Optymalizuj grę",
-  "optimizeGameTooltip": "Szybsze tury SI i wczytywanie kampanii. W jednym teście zaoszczędziło to około 10 s na turę SI i 20 s przy wczytywaniu zapisu (zmierzono z częścią tych optymalizacji). Pojedyncze wybierzesz przyciskiem poniżej.",
+  "optimizeGameTooltip": "Szybsze tury SI i wczytywanie kampanii. W jednym teście zaoszczędziło to około 10 s na turę SI i 20 s przy wczytywaniu zapisu (zmierzono z częścią tych optymalizacji). Pojedyncze wybierzesz przyciskiem „Wybierz optymalizacje”.",
   "chooseGameOptimizations": "Wybierz optymalizacje…",
   "gameOptimizationsTitle": "Optymalizacje gry",
   "gameOptimizationsPurpose": "Wybierz przyspieszenia, których używa „Optymalizuj grę”.",

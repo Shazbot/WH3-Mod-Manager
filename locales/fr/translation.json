@@ -276,7 +276,7 @@
   "nativeLogging": "Journalisation native des scripts",
   "nativeLoggingTooltip": "Garde le journal des scripts ouvert et l'écrit par lots au lieu de rouvrir le fichier à chaque ligne. Active aussi la journalisation des scripts pour ce lancement. Aucun gain de vitesse des tours de l'IA n'a été mesuré.",
   "optimizeGame": "Optimiser le jeu",
-  "optimizeGameTooltip": "Tours de l'IA et chargement des campagnes plus rapides. Lors d'un test, cela a fait gagner environ 10 s par tour de l'IA et 20 s au chargement d'une sauvegarde, mesurés avec une partie de ces optimisations. Choisissez-les une par une avec le bouton ci-dessous.",
+  "optimizeGameTooltip": "Tours de l'IA et chargement des campagnes plus rapides. Lors d'un test, cela a fait gagner environ 10 s par tour de l'IA et 20 s au chargement d'une sauvegarde, mesurés avec une partie de ces optimisations. Choisissez-les une par une avec « Choisir les optimisations ».",
   "chooseGameOptimizations": "Choisir les optimisations…",
   "gameOptimizationsTitle": "Optimisations du jeu",
   "gameOptimizationsPurpose": "Choisissez les accélérations utilisées par « Optimiser le jeu ».",
