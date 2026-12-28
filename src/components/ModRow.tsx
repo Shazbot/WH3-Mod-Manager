@@ -10,6 +10,7 @@ import { Icons } from "./icons";
 import CustomModFolderIcon from "./CustomModFolderIcon";
 import PortalTooltip from "./SidebarTooltip";
 import { BsArrowDownUp } from "react-icons/bs";
+import { GoX } from "react-icons/go";
 import { ModListLayout } from "../utility/frontend/modListLayout";
 import { getModLastChanged } from "../modSortingHelpers";
 import { useMinuteClock } from "./useMinuteClock";
@@ -51,6 +52,12 @@ type ModRowProps = {
   layout: ModListLayout;
   /** The compact layout only shows the configuration column on the enabled-mods pane. */
   showConfigColumn: boolean;
+  /**
+   * Set on the compact enabled pane when a single click must not disable a mod: its cells stop being labels
+   * for the checkbox, and the row gets a remove button and a double-click instead.
+   */
+  isSingleClickDisablePrevented?: boolean;
+  canDisableAlwaysEnabledMods?: boolean;
   isLast: boolean;
   rowIndex: number;
   /** Suffix for DOM ids when a category view renders the same mod more than once. */
@@ -203,6 +210,8 @@ const ModRow = ({
   showPositionIndex,
   layout,
   showConfigColumn,
+  isSingleClickDisablePrevented,
+  canDisableAlwaysEnabledMods,
   onCustomizeModClicked,
   onCustomizeModRightClick,
   onFlowOptionsClicked,
@@ -256,6 +265,17 @@ const ModRow = ({
     (showPositionIndex && <span>{loadOrderIndex + 1}</span>) ||
     null;
 
+  /** A compact cell's content, which toggles the mod on click unless single-click disabling is prevented. */
+  const toggleTarget = (className: string | undefined, children: React.ReactNode) =>
+    isSingleClickDisablePrevented ? (
+      // A span like the label it stands in for: a div would pick up the row's cell padding a second time.
+      <span className={classNames("cursor-default", className)}>{children}</span>
+    ) : (
+      <label className={classNames("cursor-pointer", className)} htmlFor={checkboxId}>
+        {children}
+      </label>
+    );
+
   const reorderButton = (
     <button
       type="button"
@@ -288,8 +308,8 @@ const ModRow = ({
   return (
     <div
       className={`relative grid row-div-paddings ${isCompact ? "row-div-paddings-compact" : ""} ${
-        isLoadOrderPlacementMode ? "" : "row-hover-highlight"
-      } ${gridClass} ${
+        isSingleClickDisablePrevented ? "group" : ""
+      } ${isLoadOrderPlacementMode ? "" : "row-hover-highlight"} ${gridClass} ${
         isLoadOrderPlacementSource || isContextMenuTarget ? "row-bg-color-manually" : ""
       } ${isRecentlyReordered ? "recently-reordered-row" : ""}`}
       key={mod.name}
@@ -306,6 +326,15 @@ const ModRow = ({
         event.stopPropagation();
         onModOpenInViewer(mod);
       }}
+      onMouseDown={(event) => {
+        // Keeps the second press of a double-click from selecting the row's text.
+        if (isSingleClickDisablePrevented && event.detail > 1) event.preventDefault();
+      }}
+      onDoubleClick={(event) => {
+        if (!isSingleClickDisablePrevented || isLoadOrderPlacementMode || event.ctrlKey) return;
+        if (event.target instanceof Element && event.target.closest("button, input, .bigger-gear-icon")) return;
+        onModToggled(mod);
+      }}
       id={rowId}
       data-load-order={mod.loadOrder}
       style={style}
@@ -318,7 +347,8 @@ const ModRow = ({
           {/*
            * The compact layout has no enabled column, so the checkbox stays in the DOM purely as the
            * target every cell's <label htmlFor> points at - that is what makes clicking a row move the
-           * mod between the two lists.
+           * mod between the two lists. Where single-click disabling is prevented the cells are plain
+           * spans, and the checkbox remains for the keyboard.
            */}
           <div
             id={`load-order-row-anchor-${rowId}`}
@@ -343,48 +373,50 @@ const ModRow = ({
 
           {areThumbnailsEnabled && (
             <div onContextMenu={(e) => onModRightClick(e, mod)} className="flex place-items-center">
-              <label className="cursor-pointer" htmlFor={checkboxId}>
-                <img className="mod-row-thumb aspect-square" src={thumbnailSrc} decoding="async"></img>
-              </label>
+              {toggleTarget(
+                undefined,
+                <img className="mod-row-thumb aspect-square" src={thumbnailSrc} decoding="async"></img>,
+              )}
             </div>
           )}
 
           <div className="flex flex-col justify-center min-w-0" onContextMenu={(e) => onModRightClick(e, mod)}>
-            <label className="cursor-pointer min-w-0" htmlFor={checkboxId}>
-              {(hasHumanName && (
-                <span
-                  className={classNames("block", "truncate", "mod-row-title", {
-                    ["text-violet-400"]: isAlwaysEnabled,
-                  })}
-                  title={decodedHumanName}
-                >
-                  {decodedHumanName}
-                </span>
-              )) || (
-                // PackName colours itself by source, and those colours were picked for a small
-                // secondary line. Promoted to the primary line the data-mod orange glares, so the line
-                // is knocked back - dimming here rather than in PackName keeps the wide layout as it is.
-                <span className="block truncate mod-row-title opacity-80" title={mod.name}>
-                  <PackName mod={mod} customFolderPath={customFolderPath} />
-                </span>
-              )}
-              {hasAuthor && (
-                <span className="block truncate mod-row-meta opacity-75" title={decodedAuthor}>
-                  {decodedAuthor}
-                </span>
-              )}
-              {hasHumanName && (
-                <span className="block truncate mod-row-meta opacity-90" title={mod.name}>
-                  <PackName mod={mod} customFolderPath={customFolderPath} />
-                </span>
-              )}
-            </label>
+            {toggleTarget(
+              "min-w-0",
+              <>
+                {(hasHumanName && (
+                  <span
+                    className={classNames("block", "truncate", "mod-row-title", {
+                      ["text-violet-400"]: isAlwaysEnabled,
+                    })}
+                    title={decodedHumanName}
+                  >
+                    {decodedHumanName}
+                  </span>
+                )) || (
+                  // PackName colours itself by source, and those colours were picked for a small
+                  // secondary line. Promoted to the primary line the data-mod orange glares, so the line
+                  // is knocked back - dimming here rather than in PackName keeps the wide layout as it is.
+                  <span className="block truncate mod-row-title opacity-80" title={mod.name}>
+                    <PackName mod={mod} customFolderPath={customFolderPath} />
+                  </span>
+                )}
+                {hasAuthor && (
+                  <span className="block truncate mod-row-meta opacity-75" title={decodedAuthor}>
+                    {decodedAuthor}
+                  </span>
+                )}
+                {hasHumanName && (
+                  <span className="block truncate mod-row-meta opacity-90" title={mod.name}>
+                    <PackName mod={mod} customFolderPath={customFolderPath} />
+                  </span>
+                )}
+              </>,
+            )}
           </div>
 
           <div className="flex place-items-center" onContextMenu={(e) => onModRightClick(e, mod)}>
-            <label className="cursor-pointer mod-row-meta" htmlFor={checkboxId}>
-              {timeColumnValue}
-            </label>
+            {toggleTarget("mod-row-meta", timeColumnValue)}
           </div>
 
           {showConfigColumn && (
@@ -400,6 +432,28 @@ const ModRow = ({
                   onFlowOptionsClicked,
                 }}
               />
+            </div>
+          )}
+
+          {isSingleClickDisablePrevented && (
+            <div className="flex place-items-center justify-center">
+              {/* A locked mod keeps the empty cell so the columns stay aligned. */}
+              {!(isAlwaysEnabled && !canDisableAlwaysEnabledMods) && (
+                <button
+                  type="button"
+                  className="cursor-pointer rounded p-1 opacity-40 transition-opacity group-hover:opacity-100 hover:bg-slate-700 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-blue-500 disabled:cursor-default disabled:opacity-20"
+                  title={localization.disableMod || "Disable mod"}
+                  aria-label={localization.disableMod || "Disable mod"}
+                  disabled={isLoadOrderPlacementMode}
+                  onClick={(event) => {
+                    // The first click moves the next row under the pointer, so a double-click would take that mod too.
+                    if (event.detail > 1) return;
+                    onModToggled(mod);
+                  }}
+                >
+                  <GoX size="1.25rem" aria-hidden />
+                </button>
+              )}
             </div>
           )}
         </>

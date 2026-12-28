@@ -1275,6 +1275,7 @@ const appSlice = createSlice({
         : "default";
       state.isShowingDisabledModsLoadOrder =
         fromConfigAppState.isShowingDisabledModsLoadOrder ?? state.isShowingDisabledModsLoadOrder;
+      state.isSingleClickDisablePrevented = !!fromConfigAppState.isSingleClickDisablePrevented;
       state.isModListCategoryViewEnabled = !!fromConfigAppState.isModListCategoryViewEnabled;
       state.isPresetAuthorEnabled = !!fromConfigAppState.isPresetAuthorEnabled;
       state.arePresetThumbnailsEnabled = !!fromConfigAppState.arePresetThumbnailsEnabled;
@@ -1782,6 +1783,9 @@ const appSlice = createSlice({
     toggleIsShowingDisabledModsLoadOrder: (state: AppState) => {
       state.isShowingDisabledModsLoadOrder = !state.isShowingDisabledModsLoadOrder;
     },
+    toggleIsSingleClickDisablePrevented: (state: AppState) => {
+      state.isSingleClickDisablePrevented = !state.isSingleClickDisablePrevented;
+    },
     toggleIsModListCategoryViewEnabled: (state: AppState) => {
       state.isModListCategoryViewEnabled = !state.isModListCategoryViewEnabled;
     },
@@ -1847,7 +1851,9 @@ const appSlice = createSlice({
     },
     toggleGameOptimization: (state: AppState, action: PayloadAction<string>) => {
       const id = action.payload;
-      const isOffByDefault = gameOptimizations.some((optimization) => optimization.id === id && optimization.offByDefault);
+      const isOffByDefault = gameOptimizations.some(
+        (optimization) => optimization.id === id && optimization.offByDefault,
+      );
       const key = isOffByDefault ? "enabledGameOptimizations" : "disabledGameOptimizations";
       state[key] = state[key].includes(id) ? state[key].filter((other) => other !== id) : [...state[key], id];
     },
@@ -2198,7 +2204,8 @@ const appSlice = createSlice({
       state.isCheckingSkillRequirements = action.payload.isCheckingSkillRequirements;
     },
     setViewerTableOptions: (state: AppState, action: PayloadAction<Partial<ViewerTableOptions>>) => {
-      const { isViewerKeyColumnFirst, isViewerKeyColumnPinned, isViewerShowingNames, viewerTableTextSize } = action.payload;
+      const { isViewerKeyColumnFirst, isViewerKeyColumnPinned, isViewerShowingNames, viewerTableTextSize } =
+        action.payload;
       if (isViewerKeyColumnFirst !== undefined) state.isViewerKeyColumnFirst = isViewerKeyColumnFirst;
       if (isViewerKeyColumnPinned !== undefined) state.isViewerKeyColumnPinned = isViewerKeyColumnPinned;
       if (isViewerShowingNames !== undefined) state.isViewerShowingNames = isViewerShowingNames;
@@ -2302,6 +2309,7 @@ export const {
   toggleAreThumbnailsEnabled,
   toggleIsDualModListLayoutEnabled,
   toggleIsShowingDisabledModsLoadOrder,
+  toggleIsSingleClickDisablePrevented,
   toggleIsModListCategoryViewEnabled,
   toggleIsVisualsSortByCultureEnabled,
   toggleIsVisualsHideDuplicatesEnabled,

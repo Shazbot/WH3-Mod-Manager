@@ -37,6 +37,8 @@ const compactGrids = [
   "grid-mods-compact-thumbs",
   "grid-mods-compact-config",
   "grid-mods-compact-thumbs-config",
+  "grid-mods-compact-config-remove",
+  "grid-mods-compact-thumbs-config-remove",
 ];
 
 const densities = [".mod-list-compact", ".mod-list-compact.mod-list-comfortable", ".mod-list-compact.mod-list-roomy"];
@@ -51,6 +53,25 @@ describe("compact mod list grid templates", () => {
     expect(trackCount("grid-mods-compact-config")).toBe(4);
     expect(trackCount("grid-mods-compact-thumbs-config")).toBe(5);
   });
+
+  it.each([false, true])(
+    "adds a remove column and widens the ghost to match, thumbnails %s",
+    (areThumbnailsEnabled) => {
+      const options = {
+        areThumbnailsEnabled,
+        isAuthorEnabled: true,
+        isSubbedTimeEnabled: false,
+        showConfigColumn: true,
+        showRemoveColumn: true,
+      };
+      const expectedTracks = 5 + Number(areThumbnailsEnabled);
+
+      expect(getGridTemplate(`.${getModListGridClass("compact", options)}`).split(/\s+/)).toHaveLength(expectedTracks);
+      expect(getBody(`.${getModListGhostClass("compact", options)}`)).toContain(
+        `span ${expectedTracks} / span ${expectedTracks}`,
+      );
+    },
+  );
 
   it.each(compactGrids)("%s sizes every track without intrinsic keywords", (name) => {
     expect(getGridTemplate(`.${name}`)).not.toMatch(INTRINSIC);

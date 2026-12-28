@@ -51,6 +51,7 @@ import {
   ModListRow,
 } from "../utility/frontend/modListLayout";
 import { GoListUnordered } from "react-icons/go";
+import { useActivationClickGuard } from "./useActivationClickGuard";
 
 const noHiddenModNames = new Set<string>();
 const REORDER_HIGHLIGHT_MS = 2400;
@@ -159,6 +160,7 @@ const ModRows = memo((props: ModRowsProps) => {
   const areThumbnailsEnabled = useAppSelector((state) => state.app.areThumbnailsEnabled);
   const isDualModListLayoutEnabled = useAppSelector((state) => state.app.isDualModListLayoutEnabled);
   const isShowingDisabledModsLoadOrder = useAppSelector((state) => state.app.isShowingDisabledModsLoadOrder);
+  const isSingleClickDisablePrevented = useAppSelector((state) => state.app.isSingleClickDisablePrevented);
   const isModListCategoryViewEnabled = useAppSelector((state) => state.app.isModListCategoryViewEnabled);
   const categoryColors = useAppSelector((state) => state.app.categoryColors);
   const modListDensity = useAppSelector((state) => state.app.modListDensity);
@@ -180,6 +182,8 @@ const ModRows = memo((props: ModRowsProps) => {
   const [activeLoadOrderPosition, setActiveLoadOrderPosition] = useState(0);
   const [recentlyReorderedModNames, setRecentlyReorderedModNames] = useState<Set<string>>(new Set());
   const [collapsedCategories, setCollapsedCategories] = useState<Set<string>>(new Set());
+  const rowsParentRef = useRef<HTMLDivElement>(null);
+  useActivationClickGuard(rowsParentRef);
   const loadOrderScrollSnapshotRef = useRef<LoadOrderScrollSnapshot>(undefined);
   const skipInitialPlaceholderScrollRef = useRef(false);
   const pendingLoadOrderAnchorFramesRef = useRef<number[]>([]);
@@ -911,10 +915,16 @@ const ModRows = memo((props: ModRowsProps) => {
   };
 
   const compactGridOptions = { isAuthorEnabled, areThumbnailsEnabled, isSubbedTimeEnabled };
+  const enabledPaneGridOptions = {
+    ...compactGridOptions,
+    showConfigColumn: true,
+    showRemoveColumn: isSingleClickDisablePrevented,
+  };
 
   return (
     <>
       <div
+        ref={rowsParentRef}
         onContextMenuCapture={(event) => {
           if (!loadOrderModName) return;
           event.preventDefault();
@@ -1047,8 +1057,10 @@ const ModRows = memo((props: ModRowsProps) => {
                   isInsidePane
                   canReorder
                   showPositionIndex
-                  gridClass={getModListGridClass("compact", { ...compactGridOptions, showConfigColumn: true })}
-                  ghostClass={getModListGhostClass("compact", { ...compactGridOptions, showConfigColumn: true })}
+                  isSingleClickDisablePrevented={isSingleClickDisablePrevented}
+                  canDisableAlwaysEnabledMods={canDisableAlwaysEnabledMods}
+                  gridClass={getModListGridClass("compact", enabledPaneGridOptions)}
+                  ghostClass={getModListGhostClass("compact", enabledPaneGridOptions)}
                   loadOrderIndexByModName={enabledModsView?.loadOrderIndexByModName ?? loadOrderIndexByModName}
                   isLoadOrderPlacementMode={!!loadOrderModName}
                 />

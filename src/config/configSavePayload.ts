@@ -98,6 +98,7 @@ export function selectConfigSavePayload(appState: AppState): ConfigSavePayload {
       modListWidth: appState.modListWidth,
       buildingsZoom: appState.buildingsZoom,
       isShowingDisabledModsLoadOrder: appState.isShowingDisabledModsLoadOrder,
+      isSingleClickDisablePrevented: appState.isSingleClickDisablePrevented,
       isModListCategoryViewEnabled: appState.isModListCategoryViewEnabled,
       isPresetAuthorEnabled: appState.isPresetAuthorEnabled,
       arePresetThumbnailsEnabled: appState.arePresetThumbnailsEnabled,

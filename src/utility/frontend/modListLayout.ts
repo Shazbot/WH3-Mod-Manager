@@ -31,6 +31,8 @@ type GridClassOptions = {
   /** Whether the wide layout shows the Last Subscribed column. The compact layout ignores it. */
   isSubbedTimeEnabled: boolean;
   showConfigColumn: boolean;
+  /** Whether the compact layout adds a remove button column after the configuration one. */
+  showRemoveColumn?: boolean;
 };
 
 /**
@@ -39,9 +41,13 @@ type GridClassOptions = {
  */
 export const getModListGridClass = (
   layout: ModListLayout,
-  { isAuthorEnabled, areThumbnailsEnabled, isSubbedTimeEnabled, showConfigColumn }: GridClassOptions,
+  { isAuthorEnabled, areThumbnailsEnabled, isSubbedTimeEnabled, showConfigColumn, showRemoveColumn }: GridClassOptions,
 ) => {
   if (layout === "compact") {
+    // Only the enabled pane has the remove column, and it always shows the configuration column too.
+    if (showRemoveColumn && showConfigColumn) {
+      return areThumbnailsEnabled ? "grid-mods-compact-thumbs-config-remove" : "grid-mods-compact-config-remove";
+    }
     if (areThumbnailsEnabled && showConfigColumn) return "grid-mods-compact-thumbs-config";
     if (areThumbnailsEnabled) return "grid-mods-compact-thumbs";
     if (showConfigColumn) return "grid-mods-compact-config";
@@ -59,10 +65,11 @@ export const getModListGridClass = (
 /** How far a load-order drop placeholder has to stretch to span the whole row. */
 export const getModListGhostClass = (
   layout: ModListLayout,
-  { isAuthorEnabled, areThumbnailsEnabled, isSubbedTimeEnabled, showConfigColumn }: GridClassOptions,
+  { isAuthorEnabled, areThumbnailsEnabled, isSubbedTimeEnabled, showConfigColumn, showRemoveColumn }: GridClassOptions,
 ) => {
   if (layout === "compact") {
-    const columnCount = 3 + (areThumbnailsEnabled ? 1 : 0) + (showConfigColumn ? 1 : 0);
+    const columnCount =
+      3 + (areThumbnailsEnabled ? 1 : 0) + (showConfigColumn ? 1 : 0) + (showConfigColumn && showRemoveColumn ? 1 : 0);
     return `grid-column-compact-${columnCount}`;
   }
 

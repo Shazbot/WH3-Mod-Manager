@@ -13,6 +13,7 @@ import {
   toggleIsAuthorEnabled,
   toggleIsDualModListLayoutEnabled,
   toggleIsShowingDisabledModsLoadOrder,
+  toggleIsSingleClickDisablePrevented,
   toggleIsSubbedTimeEnabled,
   toggleMainWindowTabHidden,
 } from "../../appSlice";
@@ -64,6 +65,11 @@ const TEXT = {
     key: "showDisabledModsLoadOrderHelp",
     fallback:
       "A disabled mod's position is its rank among all mods, which is not where it lands once enabled. Load orders you have pinned are shown either way.",
+  },
+  singleClick: { key: "preventSingleClickDisable", fallback: "Prevent disabling mods with a single click" },
+  singleClickHelp: {
+    key: "preventSingleClickDisableHelp",
+    fallback: "Mods in the enabled list are then disabled with the remove button or a double-click.",
   },
   width: { key: "modListWidth", fallback: "Mod List Width" },
   thumbnails: { key: "modThumbnailColumn" },
@@ -161,6 +167,23 @@ const DisabledModsNumberingOption = memo(() => {
       level={1}
       checked={!!isShowingDisabledModsLoadOrder}
       onChange={() => dispatch(toggleIsShowingDisabledModsLoadOrder())}
+    />
+  );
+});
+
+const SingleClickDisableOption = memo(() => {
+  const text = useOptionText();
+  const dispatch = useAppDispatch();
+  const isSingleClickDisablePrevented = useAppSelector((state) => state.app.isSingleClickDisablePrevented);
+
+  return (
+    <CheckboxRow
+      id="prevent-single-click-disable"
+      label={text(TEXT.singleClick)}
+      help={text(TEXT.singleClickHelp)}
+      level={1}
+      checked={!!isSingleClickDisablePrevented}
+      onChange={() => dispatch(toggleIsSingleClickDisablePrevented())}
     />
   );
 });
@@ -384,6 +407,15 @@ export const modListOptions: OptionDefinition[] = [
     help: [TEXT.numberingHelp],
     isVisible: ({ isDualModListLayoutEnabled }) => isDualModListLayoutEnabled,
     Component: DisabledModsNumberingOption,
+  },
+  {
+    id: "singleClickDisable",
+    category: "modList",
+    parent: "dualModListLayout",
+    label: TEXT.singleClick,
+    help: [TEXT.singleClickHelp],
+    isVisible: ({ isDualModListLayoutEnabled }) => isDualModListLayoutEnabled,
+    Component: SingleClickDisableOption,
   },
   {
     id: "modListWidth",

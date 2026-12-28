@@ -10,6 +10,8 @@ type ModListHeaderProps = {
   layout: ModListLayout;
   /** The compact layout only shows the configuration column on the enabled-mods pane. */
   showConfigColumn: boolean;
+  /** The compact enabled pane's extra column for the remove buttons, after the configuration column. */
+  showRemoveColumn?: boolean;
   /** Sticky headers offset against the page padding unless the list scrolls inside its own pane. */
   isInsidePane: boolean;
   /** Whether the list holds a data mod; the compact name column skips that sort when it does not. */
@@ -33,6 +35,7 @@ const ModListHeader = memo(
   ({
     layout,
     showConfigColumn,
+    showRemoveColumn,
     isInsidePane,
     hasDataMods,
     areThumbnailsEnabled,
@@ -164,7 +167,7 @@ const ModListHeader = memo(
 
     const configHeader = (
       <div
-        className={`flex place-items-center justify-center rounded-tr-xl ${isCompact ? "" : "pl-1 "}${headerClass}`}
+        className={`flex place-items-center justify-center ${showRemoveColumn ? "" : "rounded-tr-xl "}${isCompact ? "" : "pl-1 "}${headerClass}`}
         onClick={(event) => setSortingType(SortingType.IsCustomizable, event.shiftKey)}
         title={columnTitle(localized.configurationColumn || "Configuration")}
       >
@@ -224,6 +227,7 @@ const ModListHeader = memo(
           </div>
           {lastUpdatedHeader}
           {showConfigColumn && configHeader}
+          {showRemoveColumn && <div className={`rounded-tr-xl cursor-default ${headerClass}`} />}
         </>
       );
     }

@@ -8,6 +8,7 @@ import appReducer, {
   toggleIsDualModListLayoutEnabled,
   toggleIsModListCategoryViewEnabled,
   toggleIsShowingDisabledModsLoadOrder,
+  toggleIsSingleClickDisablePrevented,
 } from "../src/appSlice";
 import initialState from "../src/initialAppState";
 import { configWith } from "./configFixture";
@@ -75,6 +76,36 @@ describe("disabled mods load order option", () => {
     resetConfigSavePayloadCache();
     const payload = selectConfigSavePayload({ ...initialState, isShowingDisabledModsLoadOrder: false });
     expect(payload.config.isShowingDisabledModsLoadOrder).toBe(false);
+  });
+});
+
+describe("prevent single-click disable option", () => {
+  it("is off by default", () => {
+    expect(initialState.isSingleClickDisablePrevented).toBe(false);
+  });
+
+  it("toggles", () => {
+    const on = appReducer(initialState, toggleIsSingleClickDisablePrevented());
+    expect(on.isSingleClickDisablePrevented).toBe(true);
+    expect(appReducer(on, toggleIsSingleClickDisablePrevented()).isSingleClickDisablePrevented).toBe(false);
+  });
+
+  it("is restored from the config, and stays off when the config predates it", () => {
+    const restored = appReducer(
+      initialState,
+      setFromConfig(configWith({ ...initialState, isSingleClickDisablePrevented: true })),
+    );
+    expect(restored.isSingleClickDisablePrevented).toBe(true);
+
+    const legacyConfig = { ...initialState } as Partial<AppState>;
+    delete legacyConfig.isSingleClickDisablePrevented;
+    expect(appReducer(initialState, setFromConfig(configWith(legacyConfig))).isSingleClickDisablePrevented).toBe(false);
+  });
+
+  it("is written to the config, so it survives a restart", () => {
+    resetConfigSavePayloadCache();
+    const payload = selectConfigSavePayload({ ...initialState, isSingleClickDisablePrevented: true });
+    expect(payload.config.isSingleClickDisablePrevented).toBe(true);
   });
 });
 
