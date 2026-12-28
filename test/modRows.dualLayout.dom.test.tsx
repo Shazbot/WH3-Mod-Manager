@@ -423,6 +423,105 @@ describe("dual mod list layout", () => {
   });
 });
 
+const isEnabled = (testStore: ReturnType<typeof renderDualLayout>["testStore"], workshopId: string) =>
+  testStore.getState().app.currentPreset.mods.find((mod) => mod.workshopId === workshopId)?.isEnabled;
+
+const getRow = (pane: HTMLElement, name: string) =>
+  pane.querySelector<HTMLElement>(`[id='${name}.pack']`) as HTMLElement;
+
+describe("preventing single-click disabling", () => {
+  beforeEach(() => {
+    window.api = {
+      ...window.api,
+      getCustomizableMods: vi.fn(),
+      requestOpenModInViewer: vi.fn(),
+    } as unknown as NonNullable<Window["api"]>;
+  });
+
+  const renderSafer = async (extraState: Partial<AppState> = {}) => {
+    const utils = renderDualLayout([createMod("alpha", false), createMod("beta", true, 0)], {
+      isSingleClickDisablePrevented: true,
+      ...extraState,
+    });
+    const panes = getPanes();
+    await waitFor(() => expect(within(panes.right).queryByText("beta human name")).toBeInTheDocument());
+    return { ...utils, ...panes };
+  };
+
+  it("leaves the enabled pane as it was while the option is off", async () => {
+    const { testStore, right } = await renderSafer({ isSingleClickDisablePrevented: false });
+
+    expect(within(right).queryByRole("button", { name: "Disable mod" })).toBeNull();
+    fireEvent.doubleClick(getRow(right, "beta"));
+    expect(isEnabled(testStore, "beta")).toBe(true);
+    await act(async () => fireEvent.click(within(right).getByText("beta human name")));
+    expect(isEnabled(testStore, "beta")).toBe(false);
+  });
+
+  it("ignores a single click on the enabled pane's cells", async () => {
+    const { testStore, right } = await renderSafer({ areThumbnailsEnabled: true });
+    const row = getRow(right, "beta");
+
+    expect(row.querySelector("label")).toBeNull();
+    for (const target of [within(right).getByText("beta human name"), row.querySelector("img") as HTMLElement, row])
+      await act(async () => fireEvent.click(target, { detail: 1 }));
+
+    expect(isEnabled(testStore, "beta")).toBe(true);
+  });
+
+  it("disables on a double-click of the row", async () => {
+    const { testStore, right } = await renderSafer();
+
+    fireEvent.doubleClick(within(right).getByText("beta human name"), { ctrlKey: true });
+    fireEvent.doubleClick(right.querySelector("input[type='checkbox']") as HTMLElement);
+    expect(isEnabled(testStore, "beta")).toBe(true);
+
+    await act(async () => fireEvent.doubleClick(within(right).getByText("beta human name")));
+    expect(isEnabled(testStore, "beta")).toBe(false);
+  });
+
+  it("disables with the remove button, which only the enabled pane has", async () => {
+    const { testStore, left, right } = await renderSafer();
+
+    expect(within(left).queryByRole("button", { name: "Disable mod" })).toBeNull();
+    await act(async () => fireEvent.click(within(right).getByRole("button", { name: "Disable mod" })));
+    expect(isEnabled(testStore, "beta")).toBe(false);
+  });
+
+  it("ignores the second click of a double-click on the remove button", async () => {
+    const { testStore, right } = await renderSafer();
+
+    await act(async () => fireEvent.click(within(right).getByRole("button", { name: "Disable mod" }), { detail: 2 }));
+    expect(isEnabled(testStore, "beta")).toBe(true);
+  });
+
+  it("gives a locked mod no remove button but keeps its cell", async () => {
+    const { right } = await renderSafer({ alwaysEnabledModNames: ["beta.pack"] });
+
+    expect(within(right).queryByRole("button", { name: "Disable mod" })).toBeNull();
+    expect(getRow(right, "beta").children).toHaveLength(5);
+  });
+
+  it("still opens the viewer on Ctrl-click and toggles from the checkbox", async () => {
+    const { testStore, right } = await renderSafer();
+
+    await act(async () => fireEvent.click(within(right).getByText("beta human name"), { ctrlKey: true }));
+    expect(window.api?.requestOpenModInViewer).toHaveBeenCalledWith("/mods/beta.pack");
+    expect(isEnabled(testStore, "beta")).toBe(true);
+
+    // What Space on the focused checkbox dispatches.
+    await act(async () => fireEvent.click(right.querySelector("input[type='checkbox']") as HTMLElement));
+    expect(isEnabled(testStore, "beta")).toBe(false);
+  });
+
+  it("still enables from the left pane on one click", async () => {
+    const { testStore, left } = await renderSafer();
+
+    await act(async () => fireEvent.click(within(left).getByText("alpha human name")));
+    expect(isEnabled(testStore, "alpha")).toBe(true);
+  });
+});
+
 describe("categories view in the dual layout", () => {
   beforeEach(() => {
     window.api = {

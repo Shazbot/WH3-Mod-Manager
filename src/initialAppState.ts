@@ -39,6 +39,7 @@ const initialState = {
   modListWidth: "default",
   buildingsZoom: 1,
   isShowingDisabledModsLoadOrder: true,
+  isSingleClickDisablePrevented: false,
   isModListCategoryViewEnabled: false,
   isPresetAuthorEnabled: false,
   arePresetThumbnailsEnabled: false,

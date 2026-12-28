@@ -262,6 +262,8 @@ declare global {
      * list. Pinned load orders show either way.
      */
     isShowingDisabledModsLoadOrder: boolean;
+    /** Disable a mod in the dual layout's enabled list by remove button or double-click, not a single click. */
+    isSingleClickDisablePrevented: boolean;
     /**
      * Group the dual layout's left list under category headers instead of showing one flat list. Only
      * that list is grouped: the enabled pane's row order is the load order, which grouping would scramble.
@@ -481,6 +483,7 @@ declare global {
     | "modListWidth"
     | "buildingsZoom"
     | "isShowingDisabledModsLoadOrder"
+    | "isSingleClickDisablePrevented"
     | "isModListCategoryViewEnabled"
     | "isPresetAuthorEnabled"
     | "arePresetThumbnailsEnabled"

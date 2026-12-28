@@ -115,7 +115,7 @@ The floor values are important to virtualization and visual rhythm. A redesign m
 
 ### Row content and states
 
-The title is the human-readable mod name. The author and pack name are secondary metadata. In compact mode, clicking the row or labels toggles the mod because the checkbox is intentionally hidden; in wide mode, order, checkbox, thumbnail, pack, name, author, time, and configuration controls occupy their respective columns.
+The title is the human-readable mod name. The author and pack name are secondary metadata. In compact mode, clicking the row or labels toggles the mod because the checkbox is intentionally hidden (the enabled pane can opt out, see the interaction contract); in wide mode, order, checkbox, thumbnail, pack, name, author, time, and configuration controls occupy their respective columns.
 
 | State or meaning      | Existing treatment                                                                                         | Design rule                                                              |
 | --------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -138,6 +138,8 @@ Use opacity only where the current UI already uses it for counts or secondary in
 ### Interaction contract
 
 - Clicking the row/label or checkbox toggles the mod according to the existing mode.
+- A pointer press that activates the window never toggles a mod, in either dual pane or the wide list; the next click works normally. Keyboard toggling is unaffected.
+- With "Prevent disabling mods with a single click" on (off by default, dual layout only), a single click in the enabled pane does nothing: its cells have no pointer cursor, and a mod is disabled by double-clicking the row or by the `×` "Disable mod" button in an extra far-right column. The button is dimmed until row hover or keyboard focus and is absent for locked always-enabled mods. `Space` on the checkbox still toggles, and the disabled pane still enables on one click.
 - Right-click opens the row context menu at the pointer and preserves the relevant scroll position when the menu closes.
 - `Ctrl`-clicking a mod can open it in the viewer, excluding clicks on row controls.
 - Sorting is available from the header. Clicking toggles the sort; in dual mode, `Shift`-click can synchronize both panes. Right-click header actions must remain available.

@@ -57,6 +57,10 @@ type ModListPaneProps = {
   gridId?: string;
   layout: ModListLayout;
   showConfigColumn: boolean;
+  /** Rows disable their mod through a remove button or a double-click instead of a single click. */
+  isSingleClickDisablePrevented?: boolean;
+  /** Whether always-enabled mods can be disabled, which decides if their rows get a remove button. */
+  canDisableAlwaysEnabledMods?: boolean;
   isInsidePane: boolean;
   /** Whether the list holds a data mod; the compact name column skips that sort when it does not. */
   hasDataMods: boolean;
@@ -110,6 +114,8 @@ const ModListPane = memo(
     gridId,
     layout,
     showConfigColumn,
+    isSingleClickDisablePrevented,
+    canDisableAlwaysEnabledMods,
     isInsidePane,
     hasDataMods,
     density,
@@ -169,6 +175,7 @@ const ModListPane = memo(
       isCompact,
       hasSubbedTimeColumn,
       isLoadOrderPlacementMode,
+      isSingleClickDisablePrevented,
       listRef,
       rowData,
       showConfigColumn,
@@ -273,6 +280,8 @@ const ModListPane = memo(
                 showPositionIndex,
                 layout,
                 showConfigColumn,
+                isSingleClickDisablePrevented,
+                canDisableAlwaysEnabledMods,
                 isLast: rowData.length == index + 1,
                 domIdSuffix: uniqueModIds ? String(index) : undefined,
                 isAlwaysEnabled: row.isAlwaysEnabled,
@@ -312,6 +321,7 @@ const ModListPane = memo(
             {...{
               layout,
               showConfigColumn,
+              showRemoveColumn: isSingleClickDisablePrevented,
               isInsidePane,
               hasDataMods,
               areThumbnailsEnabled,
