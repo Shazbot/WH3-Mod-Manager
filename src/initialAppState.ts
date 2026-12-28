@@ -49,6 +49,7 @@ const initialState = {
   isSkipIntroMoviesEnabled: false,
   isGameOptimizationsEnabled: false,
   disabledGameOptimizations: [],
+  enabledGameOptimizations: [],
   isNativeLoggingEnabled: false,
   isLowDetailAssetsEnabled: false,
   isLowDetailModAssetsEnabled: true,

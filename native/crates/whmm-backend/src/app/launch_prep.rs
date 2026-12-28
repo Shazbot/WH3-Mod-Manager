@@ -27,7 +27,7 @@ use whmm_core::pack::{
 use whmm_core::pack_write::compare_packed_file_names;
 
 use super::{
-    Captured, Launch, LaunchEnv, LaunchMod, LaunchOptions, LaunchPlatform, StartGameResult, STOPPED_MESSAGE,
+    Captured, Launch, LaunchMod, LaunchOptions, LaunchPlatform, StartGameResult, STOPPED_MESSAGE,
 };
 use crate::app::games;
 use crate::launch_io::ExtraModListLine;
@@ -47,6 +47,7 @@ const MIXER_CAMPAIGN: &str = "wh3_main_combi";
 const MIXER_CACHE_DIR: &str = "mixer-startpos";
 const MIXER_FAILED_MESSAGE: &str = "Couldn't trim Mixer startpos; launching with Mixer's original";
 const LUA_SOCKET_DLL: &str = "WH3LuaSocketLate.dll";
+const MIMALLOC_DLL: &str = "WHMMMimalloc.dll";
 
 fn text(value: &Json, key: &str) -> String {
     value.get(key).map(Json::to_js_string).unwrap_or_default()
@@ -408,14 +409,9 @@ pub(super) fn units_as_generals_entry(
 
 /// `luaSocketLoaderScript`: the loader the option pack carries; on Linux the DLL path is a Wine path.
 pub(super) fn lua_socket_loader_script(dll_path: &str, platform: LaunchPlatform) -> String {
-    let game_path = if platform == LaunchPlatform::Linux {
-        whmm_native_patches::helper::to_wine_path(dll_path)
-    } else {
-        dll_path.to_owned()
-    };
     let lua_string = format!(
         "\"{}\"",
-        game_path.replace('\\', "\\\\").replace('"', "\\\"")
+        game_path(dll_path, platform).replace('\\', "\\\\").replace('"', "\\\"")
     );
     LUA_SOCKET_LOADER.replace("{DLL_PATH}", &lua_string)
 }
@@ -455,18 +451,18 @@ core:add_ui_created_callback(arm)
 if core:is_battle() or core.ui_is_created then arm() end
 ";
 
-/// `ensureLuaSocketDll`: copies the DLL to `<userData>/luaSocket/<hash16>/`; the game pins loaded DLLs, so versions
-/// never overwrite each other.
-pub(super) fn ensure_lua_socket_dll(user_data: &Path, source: &Path) -> Result<PathBuf, String> {
+/// Copies a DLL the game loads to `<userData>/<folder>/<hash16>/`: a running game keeps it open, so versions never
+/// overwrite each other. `label` names it in errors.
+pub(super) fn ensure_game_dll(user_data: &Path, source: &Path, folder: &str, name: &str, label: &str) -> Result<PathBuf, String> {
     let is_file = std::fs::metadata(source).is_ok_and(|meta| meta.is_file());
     if !is_file {
-        return Err(format!("LuaSocket DLL is missing: {}", source.display()));
+        return Err(format!("{label} DLL is missing: {}", source.display()));
     }
     let bytes = std::fs::read(source).map_err(|error| error.to_string())?;
     let source_hash = whmm_core::sha256::sha256_hex(&bytes);
-    let directory = user_data.join("luaSocket").join(&source_hash[..16]);
+    let directory = user_data.join(folder).join(&source_hash[..16]);
     std::fs::create_dir_all(&directory).map_err(|error| error.to_string())?;
-    let target = directory.join(LUA_SOCKET_DLL);
+    let target = directory.join(name);
     let existing = std::fs::read(&target)
         .ok()
         .map(|existing| whmm_core::sha256::sha256_hex(&existing));
@@ -476,24 +472,30 @@ pub(super) fn ensure_lua_socket_dll(user_data: &Path, source: &Path) -> Result<P
     Ok(target)
 }
 
-/// `luaSocketDllResourcePath`: the packaged copy beside the executable, else the repository's `tools/luaSocket`.
-fn lua_socket_dll_source(env: &LaunchEnv, exe_dir: &str, is_packaged: bool) -> PathBuf {
-    if let Some(path) = &env.lua_socket_dll {
+/// The packaged copy of `folder`/`name` beside the executable, else the repository's in `tools`.
+fn game_dll_source(chosen: Option<&PathBuf>, exe_dir: &str, is_packaged: bool, folder: &str, name: &str) -> PathBuf {
+    if let Some(path) = chosen {
         return path.clone();
     }
     let packaged = [
-        Path::new(exe_dir)
-            .join("resources")
-            .join("luaSocket")
-            .join(LUA_SOCKET_DLL),
-        Path::new(exe_dir).join("luaSocket").join(LUA_SOCKET_DLL),
+        Path::new(exe_dir).join("resources").join(folder).join(name),
+        Path::new(exe_dir).join(folder).join(name),
     ];
     if let Some(found) = packaged.iter().find(|path| path.exists()) {
         return found.clone();
     }
     match super::super::launch_resources::development_root(is_packaged) {
-        Some(root) => root.join("tools").join("luaSocket").join(LUA_SOCKET_DLL),
+        Some(root) => root.join("tools").join(folder).join(name),
         None => packaged[0].clone(),
+    }
+}
+
+/// A path as the game sees it: on Linux a Wine path.
+fn game_path(path: &str, platform: LaunchPlatform) -> String {
+    if platform == LaunchPlatform::Linux {
+        whmm_native_patches::helper::to_wine_path(path)
+    } else {
+        path.to_owned()
     }
 }
 
@@ -748,7 +750,7 @@ async fn option_pack(
     let wanted = options.units_as_generals
         || options.skip_intro_movies
         || options.script_logging
-        || (options.game_optimizations && has_enabled_optimizations(&options.disabled_game_optimizations))
+        || (options.game_optimizations && (options.mimalloc || has_enabled_optimizations(&options.disabled_game_optimizations)))
         || options.native_logging
         || options.auto_start_custom_battle
         || options.auto_start_new_campaign
@@ -766,12 +768,12 @@ async fn option_pack(
 
     let mut lua_loader: Option<String> = None;
     if options.lua_socket {
-        let source = lua_socket_dll_source(launch.env, &exe_dir, is_packaged);
+        let source = game_dll_source(launch.env.lua_socket_dll.as_ref(), &exe_dir, is_packaged, "luaSocket", LUA_SOCKET_DLL);
         let (data, platform) = (user_data.clone(), launch.env.platform);
         let prepared = launch
             .backend
             .spawn_cpu(move || {
-                ensure_lua_socket_dll(&data, &source)
+                ensure_game_dll(&data, &source, "luaSocket", LUA_SOCKET_DLL, "LuaSocket")
                     .map(|dll| lua_socket_loader_script(&dll.to_string_lossy(), platform))
             })
             .await;
@@ -779,6 +781,24 @@ async fn option_pack(
             Ok(Ok(script)) => lua_loader = Some(script),
             Ok(Err(error)) => return Err(luasocket_failed(launch, &error).await),
             Err(error) => return Err(luasocket_failed(launch, &error.message).await),
+        }
+    }
+    let mut mimalloc_dll: Option<String> = None;
+    if options.game_optimizations && options.mimalloc && captured.game == "wh3" {
+        let source = game_dll_source(launch.env.mimalloc_dll.as_ref(), &exe_dir, is_packaged, "mimalloc", MIMALLOC_DLL);
+        let (data, platform) = (user_data.clone(), launch.env.platform);
+        let prepared = launch
+            .backend
+            .spawn_cpu(move || ensure_game_dll(&data, &source, "mimalloc", MIMALLOC_DLL, "mimalloc"))
+            .await
+            .unwrap_or_else(|error| Err(error.message));
+        match prepared {
+            Ok(dll) => mimalloc_dll = Some(game_path(&dll.to_string_lossy(), platform)),
+            // Only a speed-up: the game starts with its own allocator.
+            Err(error) => {
+                log::warn!("launch: mimalloc left out: {error}");
+                launch.toast("warning", &format!("Starting without mimalloc: {error}"));
+            }
         }
     }
     launch.log("making temp dir");
@@ -853,6 +873,7 @@ async fn option_pack(
         },
         auto_start_scripts: auto_start.then(auto_start_scripts),
         mixer_startpos_path: mixer_path,
+        mimalloc_dll,
         lua_socket_loader: lua_loader,
         units_as_generals_base64: units_as_generals,
     };

@@ -1,6 +1,7 @@
 /**
  * What "Optimize game" is made of, in the order the dialog shows it. The ids are what `disabledGameOptimizations`
- * saves and match `GAME_OPTIMIZATIONS` in `native/crates/whmm-backend/src/launch_packs.rs`. The other strings are
+ * saves and match `GAME_OPTIMIZATIONS` in `native/crates/whmm-backend/src/launch_packs.rs`; those with
+ * `offByDefault` are saved in `enabledGameOptimizations` instead, when the user turns them on. The other strings are
  * localization keys.
  */
 import type en from "../locales/en/translation.json";
@@ -9,11 +10,12 @@ type TextKey = keyof typeof en;
 
 export interface GameOptimization {
   id: string;
-  group: "aiTurns" | "loading" | "saving";
+  group: "aiTurns" | "loading" | "saving" | "experimental";
   label: TextKey;
   description: TextKey;
   gain: TextKey;
   caveat?: TextKey;
+  offByDefault?: true;
 }
 
 export const gameOptimizations: readonly GameOptimization[] = [
@@ -135,10 +137,20 @@ export const gameOptimizations: readonly GameOptimization[] = [
     description: "gameOptSaveAffinityDescription",
     gain: "gameOptSaveAffinityGain",
   },
+  {
+    id: "mimalloc",
+    group: "experimental",
+    label: "gameOptMimalloc",
+    description: "gameOptMimallocDescription",
+    gain: "gameOptMimallocGain",
+    caveat: "gameOptMimallocCaveat",
+    offByDefault: true,
+  },
 ];
 
 export const gameOptimizationGroups = [
   { group: "aiTurns", title: "gameOptimizationsAiTurns" },
   { group: "loading", title: "gameOptimizationsLoading" },
   { group: "saving", title: "gameOptimizationsSaving" },
+  { group: "experimental", title: "gameOptimizationsExperimental" },
 ] as const;

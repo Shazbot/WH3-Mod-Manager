@@ -31,6 +31,7 @@ import { SupportedGames, vanillaPackNames } from "./supportedGames";
 import { getUsedModImport } from "./usedMods";
 import { isSupportedLanguage } from "./utility/sharedHelpers";
 import { isWorkshopMod, resolveModsBySourcePriority } from "./modSources";
+import { gameOptimizations } from "./gameOptimizations";
 import { sharedModMatchesInstalledMod } from "./sharedModList";
 import { isHideableMainWindowTab } from "./utility/frontend/mainWindowTabs";
 import { DEFAULT_DB_TABLE_ROOT } from "./utility/packFileHelpers";
@@ -1286,6 +1287,7 @@ const appSlice = createSlice({
       state.isScriptLoggingEnabled = fromConfigAppState.isScriptLoggingEnabled;
       state.isGameOptimizationsEnabled = !!fromConfigAppState.isGameOptimizationsEnabled;
       state.disabledGameOptimizations = fromConfigAppState.disabledGameOptimizations ?? [];
+      state.enabledGameOptimizations = fromConfigAppState.enabledGameOptimizations ?? [];
       state.isNativeLoggingEnabled = !!fromConfigAppState.isNativeLoggingEnabled;
       state.isLowDetailAssetsEnabled = !!fromConfigAppState.isLowDetailAssetsEnabled;
       state.isLowDetailModAssetsEnabled = fromConfigAppState.isLowDetailModAssetsEnabled ?? true;
@@ -1834,10 +1836,11 @@ const appSlice = createSlice({
     },
     toggleGameOptimization: (state: AppState, action: PayloadAction<string>) => {
       const id = action.payload;
-      state.disabledGameOptimizations = state.disabledGameOptimizations.includes(id)
-        ? state.disabledGameOptimizations.filter((disabled) => disabled !== id)
-        : [...state.disabledGameOptimizations, id];
+      const isOffByDefault = gameOptimizations.some((optimization) => optimization.id === id && optimization.offByDefault);
+      const key = isOffByDefault ? "enabledGameOptimizations" : "disabledGameOptimizations";
+      state[key] = state[key].includes(id) ? state[key].filter((other) => other !== id) : [...state[key], id];
     },
+    /** Those that are off by default stay as they are. */
     enableAllGameOptimizations: (state: AppState) => {
       state.disabledGameOptimizations = [];
     },

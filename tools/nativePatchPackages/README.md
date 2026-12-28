@@ -38,11 +38,14 @@ whole-executable hash requirement.
 
 ## Optimize game
 
-`export_game_optimizations.py [exe]` exports the eleven "Optimize game" packages (`ai_*`, `load_read_ahead`,
+`export_game_optimizations.py [exe]` exports twelve "Optimize game" packages (`ai_*`, `mimalloc`, `load_read_ahead`,
 `load_file_mapping`, `load_unpacking`, `load_memory_steps`, `save_affinity`) into the same `launch-patches/` directory;
 the app adds them to the option pack for "Optimize game" (see `docs/NATIVE_PATCHES.md`). It accepts only the audited 9.0.6 EXE (checked here, not in the manifests), finds code by
 signatures made from it, derives every other address from matched instructions, and fails unless all manifests of the
 directory resolve together. `zstd/` holds the decoder of the unpacking package (see its README).
+
+`mimalloc` and `ai_small_blocks` replace the same code, so only one of them can be applied; `run.py` below leaves
+`mimalloc` out, which has its own check in `tools/mimalloc/src/check.py`. Give `unwind_check.py` one of the two.
 
 `fixtures/` checks them offline; nothing of the game is started and the game folder is only read:
 

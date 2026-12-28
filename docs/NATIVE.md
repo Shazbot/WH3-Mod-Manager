@@ -129,7 +129,7 @@ same version.
 
 - **Contents** (`manifest()`; repository files are listed in `scripts/tauri-runtime-files.cjs`, also used by the development
   staging): `wh3mm.exe`, `onnxruntime.dll`, `whmm-cli.exe`, `LICENSE`, `licenses/THIRD-PARTY-NOTICES.txt`, `schema/`, and under
-  `resources/`: `WH3AssetHost/`, `luaSocket/`, `WH3NativePatchHelper.exe`, `whmm-steam.exe`, `steam_api64.dll`,
+  `resources/`: `WH3AssetHost/`, `luaSocket/`, `mimalloc/`, `WH3NativePatchHelper.exe`, `whmm-steam.exe`, `steam_api64.dll`,
   `MicrosoftEdgeWebview2Setup.exe`, `scripts/out/vanilla-pack-compression-by-extension.csv`.
 - **WebView2 bootstrapper.** Downloaded from Microsoft's permanent link into `%LOCALAPPDATA%\whmm-build-cache\webview2`; the file
   changes, so each use requires a valid Authenticode signature of "Microsoft Corporation".

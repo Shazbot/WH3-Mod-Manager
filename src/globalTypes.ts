@@ -285,6 +285,8 @@ declare global {
     isGameOptimizationsEnabled: boolean;
     /** Ids of the optimizations (`src/gameOptimizations.ts`) "Optimize game" leaves out. */
     disabledGameOptimizations: string[];
+    /** Ids of the optimizations that are off by default (`offByDefault`) and that the user turned on. */
+    enabledGameOptimizations: string[];
     isNativeLoggingEnabled: boolean;
     isLowDetailAssetsEnabled: boolean;
     isLowDetailModAssetsEnabled: boolean;
@@ -477,6 +479,7 @@ declare global {
     | "isSkipIntroMoviesEnabled"
     | "isGameOptimizationsEnabled"
     | "disabledGameOptimizations"
+    | "enabledGameOptimizations"
     | "isNativeLoggingEnabled"
     | "isLowDetailAssetsEnabled"
     | "isLowDetailModAssetsEnabled"
@@ -578,6 +581,7 @@ declare global {
     | "isSkipIntroMoviesEnabled"
     | "isGameOptimizationsEnabled"
     | "disabledGameOptimizations"
+    | "enabledGameOptimizations"
     | "isNativeLoggingEnabled"
     | "isLowDetailAssetsEnabled"
     | "isLowDetailModAssetsEnabled"

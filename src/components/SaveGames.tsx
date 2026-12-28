@@ -138,6 +138,7 @@ const SaveGame = memo((props: SaveGameProps) => {
   const isSkipIntroMoviesEnabled = useAppSelector((state) => state.app.isSkipIntroMoviesEnabled);
   const isGameOptimizationsEnabled = useAppSelector((state) => state.app.isGameOptimizationsEnabled);
   const disabledGameOptimizations = useAppSelector((state) => state.app.disabledGameOptimizations);
+  const enabledGameOptimizations = useAppSelector((state) => state.app.enabledGameOptimizations);
   const isNativeLoggingEnabled = useAppSelector((state) => state.app.isNativeLoggingEnabled);
   const isLowDetailAssetsEnabled = useAppSelector((state) => state.app.isLowDetailAssetsEnabled);
   const isLowDetailModAssetsEnabled = useAppSelector((state) => state.app.isLowDetailModAssetsEnabled);
@@ -184,6 +185,7 @@ const SaveGame = memo((props: SaveGameProps) => {
           isSkipIntroMoviesEnabled,
           isGameOptimizationsEnabled,
           disabledGameOptimizations,
+          enabledGameOptimizations,
           isNativeLoggingEnabled,
           isLowDetailAssetsEnabled,
           isLowDetailModAssetsEnabled,
@@ -213,6 +215,7 @@ const SaveGame = memo((props: SaveGameProps) => {
       isSkipIntroMoviesEnabled,
       isGameOptimizationsEnabled,
       disabledGameOptimizations,
+      enabledGameOptimizations,
       isNativeLoggingEnabled,
       isLowDetailAssetsEnabled,
       isLowDetailModAssetsEnabled,

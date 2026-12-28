@@ -87,17 +87,41 @@ const GAME_OPTIMIZATIONS: [(&str, &[StaticEntry]); 16] = [
     ("saveAffinity", &[manifest!("save_affinity")]),
 ];
 
+/// The optimization the mimalloc patch replaces: both change the same code of the game.
+const REPLACED_BY_MIMALLOC: &str = "smallBlocks";
+
+/// The mimalloc patch, the one part of "Optimize game" that is off unless the user turns it on.
+const MIMALLOC_ENTRY: StaticEntry = manifest!("mimalloc");
+
+/// The mimalloc manifest with the DLL's path (as the game sees it) in its `dll_path` block, UTF-16 and NUL-terminated.
+fn mimalloc_manifest(dll_path: &str) -> Result<Vec<u8>, CommandError> {
+    let bad = |what: &str| invalid(format!("The mimalloc patch {what}"));
+    let mut manifest: serde_json::Value = serde_json::from_slice(MIMALLOC_ENTRY.1).map_err(|error| bad(&error.to_string()))?;
+    let block = manifest["blocks"]
+        .as_array_mut()
+        .and_then(|blocks| blocks.iter_mut().find(|block| block["id"] == "dll_path"))
+        .ok_or_else(|| bad("has no path block"))?;
+    let size = block["size"].as_u64().ok_or_else(|| bad("has no path size"))? as usize;
+    let mut bytes: Vec<u8> = dll_path.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    if bytes.len() + 2 > size {
+        return Err(bad("cannot hold a DLL path this long"));
+    }
+    bytes.resize(size, 0);
+    block["source"] = serde_json::json!({ "base64": crate::packs::base64(&bytes), "sha256": whmm_core::sha256::sha256_hex(&bytes) });
+    serde_json::to_vec_pretty(&manifest).map_err(|error| bad(&error.to_string()))
+}
+
 /// The files of every optimization that is not switched off. Unknown ids are ignored.
-fn optimization_entries(disabled: &[String]) -> impl Iterator<Item = StaticEntry> + '_ {
+fn optimization_entries(disabled: &[String], mimalloc: bool) -> impl Iterator<Item = StaticEntry> + '_ {
     GAME_OPTIMIZATIONS
         .iter()
-        .filter(|(id, _)| !disabled.iter().any(|off| off == id))
+        .filter(move |(id, _)| !(mimalloc && *id == REPLACED_BY_MIMALLOC) && !disabled.iter().any(|off| off == id))
         .flat_map(|(_, files)| files.iter().copied())
 }
 
 /// Whether "Optimize game" has anything left to add to the option pack.
 pub(crate) fn has_enabled_optimizations(disabled: &[String]) -> bool {
-    optimization_entries(disabled).next().is_some()
+    optimization_entries(disabled, false).next().is_some()
 }
 
 /// Native logging: the manifest and the script it requires (its hash is in the manifest).
@@ -162,6 +186,10 @@ pub struct WriteOptionPackArgs {
     #[serde(default)]
     #[specta(optional)]
     pub mixer_startpos_path: Option<String>,
+    /// The mimalloc DLL as the game sees it; adds its patch when `flags.game_optimizations` is on. `None`: off.
+    #[serde(default)]
+    #[specta(optional)]
+    pub mimalloc_dll: Option<String>,
     /// LuaSocket loader script text; empty means none.
     pub lua_socket_loader: Option<String>,
     /// The already serialised units-as-generals entry (guid and version blocks plus fields), base64.
@@ -243,8 +271,12 @@ fn build_entries(
         }
     }
     let optimize = args.flags.game_optimizations && game == PackGame::Wh3;
+    let mimalloc_dll = args.mimalloc_dll.as_deref().filter(|_| optimize);
+    if let Some(dll_path) = mimalloc_dll {
+        entries.push((MIMALLOC_ENTRY.0, mimalloc_manifest(dll_path)?));
+    }
     let patches = optimize
-        .then(|| optimization_entries(&args.flags.disabled_game_optimizations))
+        .then(|| optimization_entries(&args.flags.disabled_game_optimizations, mimalloc_dll.is_some()))
         .into_iter()
         .flatten()
         .chain(native_logging.then_some(NATIVE_LOGGING_ENTRIES).into_iter().flatten());
@@ -750,6 +782,7 @@ mod tests {
             flags: OptionPackFlags::default(),
             auto_start_scripts: None,
             mixer_startpos_path: None,
+            mimalloc_dll: None,
             lua_socket_loader: None,
             units_as_generals_base64: None,
         }
@@ -897,6 +930,37 @@ mod tests {
         let order = names(&options, "wh3");
         assert!(!order.contains(&FOLLOWERS_SCRIPT), "{order:?}");
         assert!(order.contains(&INITIATIVES_SCRIPT) && order.contains(&CONTACT_SCRIPT), "{order:?}");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn mimalloc_replaces_the_small_blocks_and_carries_the_dll_path() {
+        let dir = temp_dir("mimalloc");
+        let target = dir.join("!!!!out.pack");
+        let dll = r"C:\Users\Żółć\AppData\WHMMMimalloc.dll";
+        let mut options = optimize(&[]);
+        options.mimalloc_dll = Some(dll.to_owned());
+        assert!(write(&target, "wh3", options.clone()).unwrap().written);
+        let mut expected = expected_packages(&["smallBlocks"], false);
+        expected.push("whmm.mimalloc");
+        expected.sort_unstable();
+        assert_eq!(planned(&target), expected);
+
+        let entries = build_entries(PackGame::Wh3, &options).unwrap().0;
+        let manifest: serde_json::Value =
+            serde_json::from_slice(&entries.iter().find(|(name, _)| *name == MIMALLOC_ENTRY.0).unwrap().1).unwrap();
+        let block = manifest["blocks"].as_array().unwrap().iter().find(|block| block["id"] == "dll_path").unwrap();
+        let bytes = base64_decode(block["source"]["base64"].as_str().unwrap()).unwrap();
+        let units: Vec<u16> = bytes.chunks(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect();
+        assert_eq!(String::from_utf16(&units).unwrap().trim_end_matches('\0'), dll);
+
+        // Without "Optimize game", or on another game, it adds nothing.
+        options.flags.game_optimizations = false;
+        assert!(build_entries(PackGame::Wh3, &options).unwrap().0.is_empty());
+        options.flags.game_optimizations = true;
+        assert!(build_entries(PackGame::Attila, &options).unwrap().0.is_empty());
+        assert!(mimalloc_manifest(&"x".repeat(1040)).is_err());
+        assert!(mimalloc_manifest(&"x".repeat(1039)).is_ok());
         fs::remove_dir_all(dir).unwrap();
     }
 

@@ -86,6 +86,8 @@ pub struct LaunchEnv {
     pub mixer_timeout: Duration,
     /// The LuaSocket DLL to copy (`None`: the packaged copy beside the executable, else `tools/luaSocket`).
     pub lua_socket_dll: Option<PathBuf>,
+    /// The mimalloc DLL to copy (`None`: the packaged copy beside the executable, else `tools/mimalloc`).
+    pub mimalloc_dll: Option<PathBuf>,
     /// Stops the game when the option pack stays locked (`None`: `taskkill` / `pkill`; T6b1 owns the real one).
     pub terminate_game: Option<Arc<dyn Fn() + Send + Sync>>,
     /// `-new Date().getTimezoneOffset()` for the flows' clock (`utcOffsetMinutes` in the request JSON); `None`: UTC.
@@ -126,6 +128,7 @@ impl LaunchEnv {
             option_pack_retry_delay: Duration::from_millis(500),
             mixer_timeout: Duration::from_secs(180),
             lua_socket_dll: None,
+            mimalloc_dll: None,
             terminate_game: None,
             utc_offset_minutes: None,
             native_patch_helper: None,

@@ -297,7 +297,7 @@ fn the_lua_socket_dll_is_copied_by_hash_and_a_missing_one_is_named() {
     let source = dir.join("src.dll");
     std::fs::write(&source, "dll-bytes").unwrap();
     let hash = sha256_hex(b"dll-bytes");
-    let first = prep::ensure_lua_socket_dll(&dir.join("appData"), &source).unwrap();
+    let first = prep::ensure_game_dll(&dir.join("appData"), &source, "luaSocket", "WH3LuaSocketLate.dll", "LuaSocket").unwrap();
     assert_eq!(
         first,
         dir.join("appData/luaSocket")
@@ -306,12 +306,12 @@ fn the_lua_socket_dll_is_copied_by_hash_and_a_missing_one_is_named() {
     );
     assert_eq!(std::fs::read_to_string(&first).unwrap(), "dll-bytes");
     assert_eq!(
-        prep::ensure_lua_socket_dll(&dir.join("appData"), &source).unwrap(),
+        prep::ensure_game_dll(&dir.join("appData"), &source, "luaSocket", "WH3LuaSocketLate.dll", "LuaSocket").unwrap(),
         first
     );
     let missing = dir.join("nope.dll");
     assert_eq!(
-        prep::ensure_lua_socket_dll(&dir, &missing).unwrap_err(),
+        prep::ensure_game_dll(&dir, &missing, "luaSocket", "WH3LuaSocketLate.dll", "LuaSocket").unwrap_err(),
         format!("LuaSocket DLL is missing: {}", missing.display())
     );
     let _ = std::fs::remove_dir_all(dir);
@@ -426,6 +426,7 @@ fn dir_pack_bytes(entries: Vec<(&str, Vec<u8>)>) -> Vec<u8> {
         flags: Default::default(),
         auto_start_scripts: None,
         mixer_startpos_path: None,
+        mimalloc_dll: None,
         lua_socket_loader: None,
         units_as_generals_base64: entries
             .first()
@@ -593,6 +594,31 @@ mod game {
             String::from_utf8(loader).unwrap(),
             prep::lua_socket_loader_script(&dll.to_string_lossy(), LaunchPlatform::Direct)
         );
+    }
+
+    #[tokio::test]
+    async fn mimalloc_copies_the_dll_and_a_missing_one_only_warns() {
+        const MANIFEST: &str = "whmm_patches\\mimalloc.wh3patch.json";
+        let options = json!({ "isGameOptimizationsEnabled": true, "enabledGameOptimizations": ["mimalloc"] });
+        let shipped = repo("tools/mimalloc/WHMMMimalloc.dll");
+        let hash = sha256_hex(&std::fs::read(&shipped).unwrap());
+        let copied = format!("mimalloc/{}/WHMMMimalloc.dll", &hash[..16]);
+        for present in [true, false] {
+            let fixture = Fixture::new(if present { "mimalloc" } else { "mimalloc-missing" }, true);
+            let missing = fixture.root.join("missing/WHMMMimalloc.dll");
+            let env = LaunchEnv {
+                mimalloc_dll: Some(if present { shipped.clone() } else { missing.clone() }),
+                // The patches need the helper; without one the launch ends after the option pack was written.
+                native_patch_helper: Some(fixture.root.join("missing/helper.exe")),
+                ..env_of(&fixture)
+            };
+            fixture.launch(fixture.request(vec![], options.clone(), None), env).await;
+            assert_eq!(user_file(&fixture, &copied).exists(), present);
+            let pack = user_file(&fixture, "tempPacks/!!!!out.pack");
+            assert_eq!(pack_entry(&pack, MANIFEST).is_some(), present);
+            let small_blocks = "whmm_patches\\ai_small_blocks.wh3patch.json";
+            assert_eq!(pack_entry(&pack, small_blocks).is_some(), !present, "the small blocks stay when it is left out");
+        }
     }
 
     #[tokio::test]
@@ -1515,6 +1541,7 @@ fn option_packs_with_a_mixer_startpos_are_the_golden_ones() {
             flags: launch_packs::OptionPackFlags { skip_intro_movies, script_logging, auto_start_custom_battle: false, auto_start_new_campaign, ..Default::default() },
             auto_start_scripts: auto_start_new_campaign.then(crate::app::launch::prep::auto_start_scripts),
             mixer_startpos_path: startpos,
+            mimalloc_dll: None,
             lua_socket_loader: None,
             units_as_generals_base64: None,
         };
@@ -1584,6 +1611,7 @@ fn every_option_pack_manifest_case_is_written_byte_for_byte() {
                 },
                 auto_start_scripts: auto.then(prep::auto_start_scripts),
                 mixer_startpos_path: startpos,
+                mimalloc_dll: None,
                 lua_socket_loader: case["luaSocketLoader"].as_str().map(str::to_owned),
                 units_as_generals_base64: units,
             };

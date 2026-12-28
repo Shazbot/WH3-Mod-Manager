@@ -103,6 +103,7 @@ tools/packCore/dist
 /dist/
 tools/nativePatchHelper/.build/
 tools/luaSocket/src/.build/
+tools/mimalloc/src/.build/
 
 # Built from the AssetEditor fork: scripts/update-wh3-asset-host.ps1
 /tools/WH3AssetHost/WH3AssetHost.exe

@@ -126,6 +126,8 @@ pub(super) struct LaunchOptions {
     pub game_optimizations: bool,
     /// `disabledGameOptimizations`: the ids of the optimizations left out.
     pub disabled_game_optimizations: Vec<String>,
+    /// `enabledGameOptimizations` has "mimalloc", the only optimization that is off by default.
+    pub mimalloc: bool,
     pub native_logging: bool,
     pub low_detail_assets: bool,
     /// Sub-options of `low_detail_assets`, both on unless `false`: shrink the mods' assets too; leave what data mods
@@ -173,6 +175,7 @@ impl LaunchOptions {
             auto_start_new_campaign: on("isAutoStartNewCampaignEnabled"),
             game_optimizations: on("isGameOptimizationsEnabled"),
             disabled_game_optimizations: strings("disabledGameOptimizations"),
+            mimalloc: strings("enabledGameOptimizations").iter().any(|id| id == "mimalloc"),
             native_logging: on("isNativeLoggingEnabled"),
             low_detail_assets: on("isLowDetailAssetsEnabled"),
             low_detail_mod_assets: not_false("isLowDetailModAssetsEnabled"),

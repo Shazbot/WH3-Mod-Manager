@@ -1,0 +1,720 @@
+{
+  "format": "wh3-native-patch",
+  "format_version": 2,
+  "on_failure": "warn",
+  "package": {
+    "id": "whmm.mimalloc",
+    "version": "1.0.0",
+    "name": "mimalloc memory allocator",
+    "description": "Replaces the game's general memory allocator with mimalloc 3.6.1, loaded from WHMM's own folder."
+  },
+  "requires_loader": {
+    "min_version": "2.1.0",
+    "capabilities": [
+      "blocks.v1",
+      "fixups.v1",
+      "win64-unwind.v1",
+      "startup-activation.v1",
+      "signatures.v2"
+    ]
+  },
+  "target": {
+    "id": "game",
+    "filename": "Warhammer3.exe",
+    "machine": "amd64"
+  },
+  "lifecycle": {
+    "apply": "startup",
+    "before": "game_initialization",
+    "change": "restart",
+    "lifetime": "process"
+  },
+  "allocation_policy": {
+    "type": "module_window",
+    "module": "game",
+    "min_rva": "after_image",
+    "max_rva_exclusive": "0x80000000"
+  },
+  "requires": [],
+  "conflicts": [],
+  "claims": [],
+  "blocks": [
+    {
+      "id": "code",
+      "size": 531,
+      "alignment": 64,
+      "protection": "rx",
+      "source": {
+        "base64": "SIsFAAAAAEiFwA+EAAAAAP/gzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzEiLBQAAAABIhcAPhAAAAAD/4MzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMxIiwUAAAAASIXAD4QAAAAA/+DMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMSIPsWEiFyekAAAAAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzIM9AAAAAAAPhQAAAAAxwLoBAAAA8A+xFQAAAAAPhQAAAADpAAAAAMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMxIg+woSIlMJCBIjQ0AAAAA/xUAAAAASIXAdCxIicFIjRUAAAAA/xUAAAAASIXAdBdIjQ0AAAAASI0VAAAAAEyNBQAAAAD/0EiLTCQgSIPEKOkAAAAAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzEjHwQEAAABIiQhIx4C4AAAAAAAAAMPMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMxXaG1tTWltYWxsb2NBdHRhY2gA",
+        "sha256": "ddae6297bb68481f88d4a7083cc9a830aa9cc242c1abee14861070eb4ad9ba85"
+      }
+    },
+    {
+      "id": "unwind",
+      "size": 32,
+      "alignment": 4,
+      "protection": "r",
+      "source": {
+        "base64": "AQQBAASiAAAhAAAAAAAAAAAAAAAAAAAAAQQBAARCAAA=",
+        "sha256": "cdac43129572cf94a95b806b00d19caf18f5ec2a54e16cf018280101c4d60a21"
+      }
+    },
+    {
+      "id": "state",
+      "size": 32,
+      "alignment": 16,
+      "protection": "rw",
+      "source": {
+        "zero": true
+      }
+    },
+    {
+      "id": "dll_path",
+      "size": 2080,
+      "alignment": 16,
+      "protection": "r",
+      "source": {
+        "zero": true
+      }
+    }
+  ],
+  "signatures": [
+    {
+      "id": "alloc_wrapper",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 57 48 83 EC 30 65 48 8B 04 25 58 00 00 00 48 8B F9 B9 18 00 00 00 48 8B 10 8B 04 11 39 05 ?? ?? ?? ?? 7F ?? 48 8B CF E8 ?? ?? ?? ?? 48 8B D8 48 85 C0 0F 84 ?? ?? ?? ?? 80 3D ?? ?? ?? ?? 00 0F 85 ?? ?? ?? ?? 48 8B 05 ?? ?? ?? ?? 48 85 C0 75 ?? 48 8B C3 48 8B 5C 24 40 48 83 C4 30 5F C3 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 83 3D ?? ?? ?? ?? FF 75 ?? 80 3D ?? ?? ?? ?? 00 75 ?? C6 05 ?? ?? ?? ?? 01 E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? EB ?? 8B D7 48 8B CB FF D0 EB ??"
+    },
+    {
+      "id": "heap_free",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 83 EC 58 48 85 C9 0F 84 ?? ?? ?? ?? F6 05 ?? ?? ?? ?? 02"
+    },
+    {
+      "id": "resize_call",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "E8 ?? ?? ?? ?? 48 85 C0 75 ?? 48 21 03"
+    },
+    {
+      "id": "fiber_constructor",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 C8 48 83 E8 28 48 83 E0 F0 48 2D 20 0F A2 C3 48 05 F8 0D A2 C3 4C 89 80 18 01 00 00 48 89 88 D0 00 00 00 48 F7 DA 48 8D 0C 11 48 89 88 C8 00 00 00 48 89 88 C0 00 00 00 0F AE 98 A8 00 00 00 D9 B8 AC 00 00 00 48 8D 0D ?? ?? ?? ?? 48 89 88 20 01 00 00 48 C7 C1 01 00 00 00 48 89 08 C3"
+    },
+    {
+      "id": "stock_malloc_body",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "40 53 48 83 EC 20 48 83 3D ?? ?? ?? ?? 00 48 8B D9 0F 84 ?? ?? ?? ?? F6 05 ?? ?? ?? ?? 02 74 ?? B8 01 00 00 00 87 05 ?? ?? ?? ?? 85 C0 0F 85 ?? ?? ?? ??"
+    },
+    {
+      "id": "stock_resize_body",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 48 89 78 20 41 56 48 83 EC 20 33 FF 48 8B DA 48 8B E9 48 85 C9 75 ?? 48 8B CA E8 ?? ?? ?? ?? 48 8B F8 E9 ?? ?? ?? ?? 48 83 FB 80 0F 83 ?? ?? ?? ?? 48 83 FB 17 73 ?? BE 20 00 00 00 EB ?? 48 8D 72 17 48 83 E6 F0 F6 05 ?? ?? ?? ?? 02 74 ?? B8 01 00 00 00 87 05 ?? ?? ?? ?? 85 C0 74 ?? 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? EB ?? 33 C0 85 C0 75 ?? 4C 8B C6 48 8D 55 F0 E8 ?? ?? ?? ?? F6 05 ?? ?? ?? ?? 02 74 ?? 33 C9 87 0D ?? ?? ?? ?? 48 85 C0 74 ?? 48 8D 78 10 EB ?? 48 8B CB E8 ?? ?? ?? ?? 48 8B F8 48 85 C0 74 ?? 48 8B 55 F8 8A C2 24 03 F6 D8 48 1B C9 48 83 E2 F8 48 83 E1 F8 48 83 C1 10 48 2B D1 48 8B CF 48 3B D3 48 0F 42 DA 48 8B D5 4C 8B C3 E8 ?? ?? ?? ?? 48 8B CD E8 ?? ?? ?? ?? 48 8B 5C 24 30 48 8B C7 48 8B 7C 24 48 48 8B 6C 24 38 48 8B 74 24 40 48 83 C4 20 41 5E C3"
+    },
+    {
+      "id": "load_library",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "FF 15 ?? ?? ?? ?? 48 8B F8 48 85 C0 0F 84 ?? ?? ?? ?? 48 8D 15 ?? ?? ?? ?? 48 8B C8 FF 15 ?? ?? ?? ?? 4C 8B E0"
+    },
+    {
+      "id": "get_address",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "FF 15 ?? ?? ?? ?? 48 8D 4C 24 20 48 85 C0 74 ??"
+    }
+  ],
+  "symbols": {
+    "stock_malloc": {
+      "relative": {
+        "from": {
+          "signature": "alloc_wrapper",
+          "offset": 0
+        },
+        "kind": "rel32",
+        "operand_offset": 45,
+        "instruction_end_offset": 49
+      }
+    },
+    "stock_resize": {
+      "relative": {
+        "from": {
+          "signature": "resize_call",
+          "offset": 0
+        },
+        "kind": "rel32",
+        "operand_offset": 1,
+        "instruction_end_offset": 5
+      }
+    }
+  },
+  "guards": [
+    {
+      "id": "stock_malloc",
+      "at": {
+        "symbol": "stock_malloc"
+      },
+      "expected": "40534883ec20"
+    },
+    {
+      "id": "stock_resize",
+      "at": {
+        "symbol": "stock_resize"
+      },
+      "expected": "488bc44889580848896810488970184889782041564883ec2033ff488bda488be94885c97510488bca"
+    }
+  ],
+  "writes": [
+    {
+      "id": "malloc_call",
+      "at": {
+        "signature": "alloc_wrapper",
+        "offset": 44
+      },
+      "expected": "e87f000000",
+      "bytes": "e800000000"
+    },
+    {
+      "id": "resize_call",
+      "at": {
+        "signature": "resize_call",
+        "offset": 0
+      },
+      "expected": "e8892d0000",
+      "bytes": "e800000000"
+    },
+    {
+      "id": "free_entry",
+      "at": {
+        "signature": "heap_free",
+        "offset": 0
+      },
+      "expected": "4883ec584885c9",
+      "bytes": "e9000000009090"
+    },
+    {
+      "id": "fiber_end",
+      "at": {
+        "signature": "fiber_constructor",
+        "offset": 85
+      },
+      "expected": "48c7c101000000488908c3",
+      "bytes": "e900000000909090909090"
+    }
+  ],
+  "fixups": [
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 3
+      },
+      "target": {
+        "block": "state",
+        "offset": 8
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 7
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 12
+      },
+      "target": {
+        "block": "code",
+        "offset": 256
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 16
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 67
+      },
+      "target": {
+        "block": "state",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 71
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 76
+      },
+      "target": {
+        "block": "code",
+        "offset": 192
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 80
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 131
+      },
+      "target": {
+        "block": "state",
+        "offset": 16
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 135
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 140
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "resize_call",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 1,
+          "instruction_end_offset": 5
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 144
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 200
+      },
+      "target": {
+        "signature": "heap_free",
+        "offset": 7
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 204
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 12
+      },
+      "target": {
+        "signature": "heap_free",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 16
+      },
+      "target": {
+        "signature": "heap_free",
+        "offset": 20
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 20
+      },
+      "target": {
+        "block": "unwind",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 258
+      },
+      "target": {
+        "block": "state",
+        "offset": 24
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 263
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 265
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "alloc_wrapper",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 45,
+          "instruction_end_offset": 49
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 269
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 280
+      },
+      "target": {
+        "block": "state",
+        "offset": 24
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 284
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 286
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "alloc_wrapper",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 45,
+          "instruction_end_offset": 49
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 290
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 291
+      },
+      "target": {
+        "block": "code",
+        "offset": 320
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 295
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 332
+      },
+      "target": {
+        "block": "dll_path",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 336
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 338
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "load_library",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 2,
+          "instruction_end_offset": 6
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 342
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 353
+      },
+      "target": {
+        "block": "code",
+        "offset": 512
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 357
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 359
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "get_address",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 2,
+          "instruction_end_offset": 6
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 363
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 371
+      },
+      "target": {
+        "block": "state",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 375
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 378
+      },
+      "target": {
+        "block": "code",
+        "offset": 192
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 382
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 385
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "resize_call",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 1,
+          "instruction_end_offset": 5
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 389
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 401
+      },
+      "target": {
+        "block": "code",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 405
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "malloc_call",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "malloc_call",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "resize_call",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 128
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "resize_call",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "free_entry",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 64
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "free_entry",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "fiber_end",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 448
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "fiber_end",
+        "offset": 5
+      }
+    }
+  ],
+  "runtime_functions": [
+    {
+      "begin": {
+        "block": "code",
+        "offset": 196
+      },
+      "end": {
+        "block": "code",
+        "offset": 204
+      },
+      "unwind": {
+        "block": "unwind",
+        "offset": 8
+      }
+    },
+    {
+      "begin": {
+        "block": "code",
+        "offset": 320
+      },
+      "end": {
+        "block": "code",
+        "offset": 400
+      },
+      "unwind": {
+        "block": "unwind",
+        "offset": 24
+      }
+    }
+  ],
+  "parameters": [],
+  "assets": [],
+  "validation": {
+    "limitations": "Experimental. If the DLL cannot be loaded the stock allocator stays. Stock ignores a second free of the same block; mimalloc does not check for it."
+  }
+}

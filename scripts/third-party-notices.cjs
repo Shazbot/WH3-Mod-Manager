@@ -358,6 +358,17 @@ function zstdComponent() {
   };
 }
 
+/** The allocator in `tools/mimalloc/WHMMMimalloc.dll`. */
+function mimallocComponent() {
+  return {
+    kind: "other",
+    name: "mimalloc",
+    version: "3.6.1",
+    licence: "MIT",
+    texts: [readText(path.join(root, "tools", "mimalloc", "MIMALLOC-LICENSE"))],
+  };
+}
+
 /** The notices file. Fails, naming them, for components without a licence text that are not reviewed. */
 function render(components, reviewed = REVIEWED) {
   const unique = new Map();
@@ -419,6 +430,7 @@ function thirdPartyNotices(inputs, platform = "win32") {
     onnxRuntimeComponent(),
     steamworksComponent(),
     zstdComponent(),
+    mimallocComponent(),
     ...(platform === "win32" ? [webview2Component(), webview2LoaderComponent()] : []),
   ];
   const unusual = components

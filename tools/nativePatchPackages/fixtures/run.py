@@ -32,7 +32,8 @@ def main():
     stock = work / "stock.exe"
     if not stock.exists():
         shutil.copyfile(exe, stock)  # reading a copy is much faster than the Windows drive
-    manifests = [(path, json.loads(path.read_text(encoding="utf8"))) for path in sorted(load.OUTPUT.glob("*.wh3patch.json"))]
+    manifests = [(path, json.loads(path.read_text(encoding="utf8"))) for path in sorted(load.OUTPUT.glob("*.wh3patch.json"))
+                 if path.name != "mimalloc.wh3patch.json"]  # replaces the small blocks; tools/mimalloc/src/check.py
     data, applied = materialize.materialize(stock, manifests)
     if len(applied) != len(manifests):
         raise SystemExit("not every package applied")

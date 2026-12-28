@@ -17,6 +17,7 @@ const GameOptimizationsDialog = ({ onClose }: { onClose: () => void }) => {
   const localized = useLocalizations();
   const isEnabled = useAppSelector((state) => state.app.isGameOptimizationsEnabled);
   const disabled = useAppSelector((state) => state.app.disabledGameOptimizations);
+  const enabled = useAppSelector((state) => state.app.enabledGameOptimizations);
   const idPrefix = useId();
   const isNothingOff = !gameOptimizations.some(({ id }) => disabled.includes(id));
 
@@ -36,14 +37,14 @@ const GameOptimizationsDialog = ({ onClose }: { onClose: () => void }) => {
               <div className="space-y-3">
                 {gameOptimizations
                   .filter((optimization) => optimization.group === group)
-                  .map(({ id, label, description, gain, caveat }) => (
+                  .map(({ id, label, description, gain, caveat, offByDefault }) => (
                     <div className="flex items-start gap-3" key={id}>
                       <input
                         type="checkbox"
                         id={`${idPrefix}-${id}`}
                         className="mt-1"
                         aria-describedby={`${idPrefix}-${id}-description`}
-                        checked={!disabled.includes(id)}
+                        checked={offByDefault ? enabled.includes(id) : !disabled.includes(id)}
                         onChange={() => dispatch(toggleGameOptimization(id))}
                       />
                       <div>

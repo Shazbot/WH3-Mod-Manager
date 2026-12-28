@@ -50,7 +50,7 @@ def main():
             blob = {"rva": package.at["code"], "functions": len(manifest["runtime_functions"])}
             continue
         # Only the packages of export_game_optimizations.py and the light probes; the older ones were checked when made.
-        if not (name.startswith(("whmm.ai.", "whmm.save.")) or name in NEW_LOAD):
+        if not (name.startswith(("whmm.ai.", "whmm.save.", "whmm.mimalloc")) or name in NEW_LOAD):
             continue
         for write in manifest["writes"]:
             restore.append([package.resolve(write["at"]), write["expected"]])
@@ -62,7 +62,7 @@ def main():
             if "write" in fixup["at"] and "block" in fixup["target"]:
                 write = next(w for w in manifest["writes"] if w["id"] == fixup["at"]["write"])
                 site, target = package.resolve(write["at"]), package.resolve(fixup["target"])
-                if write["bytes"].startswith("e8") or site in starts:
+                if write["bytes"].startswith("e8") or site in starts or write["id"] == "fiber_end":  # the last: a leaf
                     state = ("own", 0, ())
                 elif name == "whmm.load.light-probes":  # in the epilogue: rdi pushed, 0x20 bytes, rsi at rsp+0x40
                     state = ("own", 0x28, (("rdi", 8), ("rsi", 0x28 - 0x40)))

@@ -7,6 +7,7 @@
  */
 const ASSET_HOST_FILES = ["WH3AssetHost.exe", "host-build.txt", "readme.txt", "THIRD-PARTY-NOTICES.txt"];
 const LUA_SOCKET_FILES = ["WH3LuaSocketLate.dll", "LUA-LICENSE", "LUASOCKET-LICENSE", "readme.txt"];
+const MIMALLOC_FILES = ["WHMMMimalloc.dll", "MIMALLOC-LICENSE", "readme.txt"];
 
 /** `getSchemaFileName` of whmm-platform: the only schema files the app reads. */
 const SCHEMA_FILES = ["wh3", "wh2", "3k", "att", "troy", "ph", "ph_dyn", "rom2", "sho2", "tob"].map(
@@ -29,8 +30,9 @@ function runtimeFiles(platform = process.platform, arch = process.arch) {
   } else {
     add("node_modules/onnxruntime-node/bin/napi-v6/linux/x64/libonnxruntime.so.1", "libonnxruntime.so.1");
   }
-  // The LuaSocket DLL, the native patch helper and the asset host are Windows programs on Linux too: they run under Proton.
+  // The LuaSocket and mimalloc DLLs, the native patch helper and the asset host are Windows programs on Linux too: they run under Proton.
   for (const name of LUA_SOCKET_FILES) add(`tools/luaSocket/${name}`, `resources/luaSocket/${name}`);
+  for (const name of MIMALLOC_FILES) add(`tools/mimalloc/${name}`, `resources/mimalloc/${name}`);
   add("tools/nativePatchHelper/WH3NativePatchHelper.exe", "resources/WH3NativePatchHelper.exe");
   for (const name of ASSET_HOST_FILES) add(`tools/WH3AssetHost/${name}`, `resources/WH3AssetHost/${name}`);
   const csv = "scripts/out/vanilla-pack-compression-by-extension.csv";

@@ -108,6 +108,7 @@ export function selectConfigSavePayload(appState: AppState): ConfigSavePayload {
       isSkipIntroMoviesEnabled: appState.isSkipIntroMoviesEnabled,
       isGameOptimizationsEnabled: appState.isGameOptimizationsEnabled,
       disabledGameOptimizations: appState.disabledGameOptimizations,
+      enabledGameOptimizations: appState.enabledGameOptimizations,
       isNativeLoggingEnabled: appState.isNativeLoggingEnabled,
       isLowDetailAssetsEnabled: appState.isLowDetailAssetsEnabled,
       isLowDetailModAssetsEnabled: appState.isLowDetailModAssetsEnabled,

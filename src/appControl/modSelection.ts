@@ -210,6 +210,7 @@ export const startGameOptions = (appState: AppState, overrides: AppControlLaunch
   isScriptLoggingEnabled: overrides.scriptLogging ?? appState.isScriptLoggingEnabled,
   isGameOptimizationsEnabled: overrides.optimizeGame ?? appState.isGameOptimizationsEnabled,
   disabledGameOptimizations: appState.disabledGameOptimizations,
+  enabledGameOptimizations: appState.enabledGameOptimizations,
   isNativeLoggingEnabled: overrides.nativeLogging ?? appState.isNativeLoggingEnabled,
   isLowDetailAssetsEnabled: overrides.lowDetailAssets ?? appState.isLowDetailAssetsEnabled,
   isLowDetailModAssetsEnabled: overrides.lowDetailModAssets ?? appState.isLowDetailModAssetsEnabled,

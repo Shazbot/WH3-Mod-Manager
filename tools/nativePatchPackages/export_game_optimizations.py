@@ -805,6 +805,125 @@ def small_blocks(image, assembler, broken=""):
     return package.done()
 
 
+# --- mimalloc -----------------------------------------------------------------------------------------------------
+# Loads tools/mimalloc/WHMMMimalloc.dll on the first allocation and sends the game's general allocator to it. Off unless
+# the user turns it on. It patches the same places as the small-block cache, so WHMM never adds both.
+# State block: +0 free, +8 malloc, +16 realloc (0: use the stock code), +24 0 until a thread started loading the DLL.
+# `dll_path` is empty here; WHMM writes the UTF-16 path at launch (`mimalloc_manifest` in launch_packs.rs).
+MIMALLOC_PATH_BYTES = 2080
+MIMALLOC_MALLOC = """
+ mov rax, qword ptr [rip + {malloc_slot}]
+ test rax, rax
+ je {first}
+ jmp rax
+"""
+MIMALLOC_FIRST = """
+ cmp dword ptr [rip + {started}], 0
+ jne {stock_malloc}
+ xor eax, eax
+ mov edx, 1
+ lock cmpxchg dword ptr [rip + {started}], edx
+ jne {stock_malloc}
+ jmp {attach}
+"""
+# If anything fails the pointers stay 0 and the stock allocator goes on.
+MIMALLOC_ATTACH = """
+ sub rsp, 0x28
+ mov qword ptr [rsp + 0x20], rcx
+ lea rcx, [rip + {path}]
+ call qword ptr [rip + {load_library}]
+ test rax, rax
+ je failed
+ mov rcx, rax
+ lea rdx, [rip + {name}]
+ call qword ptr [rip + {get_address}]
+ test rax, rax
+ je failed
+ lea rcx, [rip + {free_slot}]
+ lea rdx, [rip + {stock_free}]
+ lea r8, [rip + {stock_resize}]
+ call rax
+failed:
+ mov rcx, qword ptr [rsp + 0x20]
+ add rsp, 0x28
+ jmp {malloc_entry}
+"""
+MIMALLOC_FREE = """
+ mov rax, qword ptr [rip + {free_slot}]
+ test rax, rax
+ je {stock_free}
+ jmp rax
+"""
+MIMALLOC_REALLOC = """
+ mov rax, qword ptr [rip + {realloc_slot}]
+ test rax, rax
+ je {stock_resize}
+ jmp rax
+"""
+# The end of the fiber constructor, plus the saved SubSystemTib field (+0xb8) that stock leaves unset: in reused memory
+# the leftover value crashed 9.0.5 inside ntdll.
+MIMALLOC_FIBER = """
+ mov rcx, 1
+ mov qword ptr [rax], rcx
+ mov qword ptr [rax + 0xb8], 0
+ ret
+"""
+
+
+def mimalloc(image, assembler):
+    package = Builder(
+        image, assembler, "whmm.mimalloc", "mimalloc memory allocator",
+        "Replaces the game's general memory allocator with mimalloc 3.6.1, loaded from WHMM's own folder.",
+        "Experimental. If the DLL cannot be loaded the stock allocator stays. Stock ignores a second free of the same "
+        "block; mimalloc does not check for it.")
+    wrapper = package.site("alloc_wrapper", 0x4D58F0)
+    free = package.site("heap_free", 0x52EEB0)
+    resize_call = package.site("resize_call", 0x17AF64E, "start")
+    fiber = package.site("fiber_constructor", 0x7EDD030, "function")
+    malloc_call = {**wrapper, "offset": wrapper["offset"] + 0x4D591C - 0x4D58F0}
+    stock_malloc, malloc_rva = package.derived(0x4D591C, wrapper)
+    package.callee("stock_malloc", stock_malloc, malloc_rva)
+    stock_resize, resize_rva = package.derived(0x17AF64E, resize_call)
+    package.callee("stock_resize", stock_resize, resize_rva)
+    library_call, address_call = 0x6B8DCB, 0x110C53
+    load_library, library_slot = package.derived(library_call, package.site("load_library", library_call, "callsite"))
+    get_address, address_slot = package.derived(address_call, package.site("get_address", address_call, "callsite"))
+    imports = image.imports()
+    if (imports.get("LoadLibraryW"), imports.get("GetProcAddress")) != (library_slot, address_slot):
+        raise ValueError("not the LoadLibraryW/GetProcAddress import slots")
+
+    malloc_entry, first, attach, stock_free, name = (block_reference() for _ in range(5))
+    slot = {key: ({"block": "state", "offset": offset}, 0) for key, offset in
+            (("free_slot", 0), ("malloc_slot", 8), ("realloc_slot", 16), ("started", 24))}
+    malloc_entry["offset"], _ = package.assemble(
+        MIMALLOC_MALLOC, {"malloc_slot": slot["malloc_slot"], "first": (first, 0)})
+    free_entry, _ = package.assemble(MIMALLOC_FREE, {"free_slot": slot["free_slot"], "stock_free": (stock_free, 0)})
+    realloc_entry, _ = package.assemble(
+        MIMALLOC_REALLOC, {"realloc_slot": slot["realloc_slot"], "stock_resize": (stock_resize, 0)})
+    stock_free["offset"], instructions = package.assemble(
+        SMALL_STOCK_FREE, {"back": ({**free, "offset": free["offset"] + 7}, 0)})
+    package.chained(stock_free["offset"] + instructions[1].address, len(package.code), 0x52EEB0,
+                    package.parent_start(free, 0x52EEB0))
+    first["offset"], _ = package.assemble(
+        MIMALLOC_FIRST, {"started": slot["started"], "stock_malloc": (stock_malloc, 0), "attach": (attach, 0)})
+    attach["offset"], instructions = package.assemble(MIMALLOC_ATTACH, {
+        "path": ({"block": "dll_path", "offset": 0}, 0), "load_library": (load_library, 0), "name": (name, 0),
+        "get_address": (get_address, 0), "free_slot": slot["free_slot"], "stock_free": (stock_free, 0),
+        "stock_resize": (stock_resize, 0), "malloc_entry": (malloc_entry, 0)})
+    package.framed(attach["offset"], instructions, UNWIND_SUB28)
+    fiber_end, _ = package.assemble(MIMALLOC_FIBER)
+    name["offset"] = package.append(b"WhmmMimallocAttach\0", [])
+
+    package.redirect("malloc_call", malloc_call, malloc_entry)
+    package.redirect("resize_call", resize_call, block_reference(realloc_entry))
+    package.hook("free_entry", free, "4883ec584885c9", free_entry)
+    package.hook("fiber_end", {**fiber, "offset": fiber["offset"] + 0x7EDD085 - 0x7EDD030}, "48c7c101000000488908c3", fiber_end)
+    package.blocks += [
+        {"id": "state", "size": 32, "alignment": 16, "protection": "rw", "source": {"zero": True}},
+        {"id": "dll_path", "size": MIMALLOC_PATH_BYTES, "alignment": 16, "protection": "r", "source": {"zero": True}}]
+    return package.done()
+
+
 # --- load: read ahead ---------------------------------------------------------------------------------------------
 # Both replaced calls ask "is the disk an SSD?" right after a pack entry was mapped. View object: +8 first byte of the
 # entry, +0x10 its length, which is also the range PrefetchVirtualMemory takes. raw: r14 = address of the pointer to
@@ -1086,7 +1205,10 @@ FILES = (
     ("ai_sorted_lookup", sorted_lookup), ("ai_text_filter", text_filter), ("ai_text_compare", text_compare),
     ("load_read_ahead", read_ahead), ("load_file_mapping", file_mapping), ("load_unpacking", unpacking),
     ("load_memory_steps", memory_steps), ("save_affinity", save_affinity),
+    ("mimalloc", mimalloc),
 )
+# These two replace the same code; the app adds one of them.
+ALTERNATIVES = ("ai_small_blocks.wh3patch.json", "mimalloc.wh3patch.json")
 
 
 def functions_of(image):
@@ -1153,8 +1275,9 @@ def main():
     others = [(path, json.loads(path.read_text(encoding="utf8")))
               for path in sorted(load.OUTPUT.glob("*.wh3patch.json")) if path.name not in {p.name for p, _ in manifests}]
     failures = []
-    materialize.materialize(args.exe, manifests + others,
-                            lambda package, message: failures.append(f"{package}: {message}"))
+    for left_out in ALTERNATIVES:
+        together = [item for item in manifests + others if item[0].name != left_out]
+        materialize.materialize(args.exe, together, lambda package, message: failures.append(f"{package}: {message}"))
     if failures:
         raise SystemExit("Not exported; the packages do not resolve together:\n" + "\n".join(failures))
     args.output.mkdir(parents=True, exist_ok=True)

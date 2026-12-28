@@ -58,7 +58,7 @@ describe("Choose optimizations", () => {
     const source = readFileSync("native/crates/whmm-backend/src/launch_packs.rs", "utf8");
     const table = /const GAME_OPTIMIZATIONS[^=]*=\s*\[([\s\S]*?)\n\];/.exec(source)?.[1] ?? "";
     const ids = [...table.matchAll(/\(\s*"(\w+)",\s*&\[/g)].map((match) => match[1]);
-    expect(ids).toEqual(gameOptimizations.map(({ id }) => id));
+    expect(ids).toEqual(gameOptimizations.filter(({ offByDefault }) => !offByDefault).map(({ id }) => id));
   });
 
   it("has every text in every locale", () => {
@@ -103,6 +103,29 @@ describe("Choose optimizations", () => {
     fireEvent.keyDown(dialog, { key: "Escape" });
     expect(modal()).not.toBeInTheDocument();
     expect(document.getElementById("playGame")).toHaveFocus();
+  });
+
+  it("keeps mimalloc off until it is turned on itself, then saves it and sends it with the launch", () => {
+    const store = renderWith(<Sidebar />, { disabledGameOptimizations: ["readAhead"] });
+    openFromMenu();
+    const mimalloc = checkbox("gameOptMimalloc");
+    expect(mimalloc).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: localized.gameOptimizationsEnableAll }));
+    expect(mimalloc).not.toBeChecked();
+    fireEvent.click(mimalloc);
+    expect(mimalloc).toBeChecked();
+    expect(store.getState().app.disabledGameOptimizations).toEqual([]);
+    expect(startGameOptions(store.getState().app).enabledGameOptimizations).toEqual(["mimalloc"]);
+
+    const { config } = selectConfigSavePayload(store.getState().app);
+    expect(config.enabledGameOptimizations).toEqual(["mimalloc"]);
+    store.dispatch(setFromConfig(configWith({ ...config, enabledGameOptimizations: undefined })));
+    expect(store.getState().app.enabledGameOptimizations).toEqual([]);
+    store.dispatch(setFromConfig(configWith({ ...config })));
+    expect(store.getState().app.enabledGameOptimizations).toEqual(["mimalloc"]);
+
+    fireEvent.click(document.getElementById("playGame") as HTMLButtonElement);
+    expect(startGame.mock.calls[0][2].enabledGameOptimizations).toEqual(["mimalloc"]);
   });
 
   it("opens from the Options drawer, and Escape closes the dialog but not the drawer", () => {
