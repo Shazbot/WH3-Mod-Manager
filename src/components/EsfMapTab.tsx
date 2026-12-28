@@ -4424,7 +4424,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
       )}
 
       {openEditPanel && (
-        <Modal show onClose={() => setOpenEditPanel(undefined)} size="3xl" position="center">
+        <Modal dismissible show onClose={() => setOpenEditPanel(undefined)} size="3xl" position="center">
           <Modal.Header>
             {openEditPanel === "ownership"
               ? mapText("mapOwnershipEditsTitle", "Ownership edits")

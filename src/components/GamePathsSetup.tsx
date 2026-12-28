@@ -125,6 +125,7 @@ const GamePathsSetup = memo(({ isOpen, setIsOpen }: GamePathsSetupProps) => {
     <>
       {(isOpen || (isSetAppFolderPathsDone && isAnyPathEmpty) || requestFolderPathsForGame) && (
         <Modal
+          dismissible
           onClose={() => {
             dispatch(requestGameFolderPaths(undefined));
             setIsOpen(false);

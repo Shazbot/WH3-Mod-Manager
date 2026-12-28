@@ -193,6 +193,7 @@ const ModCustomization = memo(() => {
     <div>
       {isOpen && (
         <Modal
+          dismissible
           show={isOpen}
           // show={true}
           onClose={() => {

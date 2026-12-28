@@ -79,6 +79,7 @@ const ImportSteamCollection = memo(() => {
     <>
       {isOpen && (
         <Modal
+          dismissible
           show={isOpen}
           // show={true}
           onClose={() => dispatch(setIsImportSteamCollectionOpen(false))}

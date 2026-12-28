@@ -140,7 +140,13 @@ const EditCategoriesModal = memo(({ isOpen, onClose }: EditCategoriesModalProps)
   const filteredCategories = categories.filter((cat) => cat !== uncategorizedCategoryName);
 
   return (
-    <Modal show={isOpen} onClose={onClose} size="3xl">
+    <Modal
+      dismissible
+      show={isOpen}
+      onClose={onClose}
+      onEscape={editingCategory !== null ? handleCancelEdit : onClose}
+      size="3xl"
+    >
       <Modal.Header>{localized.editCategories}</Modal.Header>
       <Modal.Body>
         <div className="space-y-4">

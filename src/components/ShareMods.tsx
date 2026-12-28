@@ -111,6 +111,7 @@ const ShareMods = memo((props: ShareModsProps) => {
             </Modal.Body>
           </Modal>
           <Modal
+            dismissible
             show={isOpen}
             // show={true}
             onClose={onClose}
