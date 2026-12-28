@@ -140,7 +140,7 @@ describe("pack table tree interactions", () => {
       </Provider>,
     );
 
-    const groupLabel = screen.getByText("units_tables");
+    const groupLabel = screen.getByText("units");
     const groupNode = groupLabel.closest("[role='treeitem']");
     expect(groupNode).toHaveAttribute("aria-selected", "false");
     const wasExpanded = groupNode?.getAttribute("aria-expanded");
@@ -220,7 +220,35 @@ describe("pack table tree interactions", () => {
   it("keeps long tree labels on a single virtualized row", () => {
     renderPackTree(["script_workspace.code-workspace"], "files");
 
-    expect(screen.getByText("script_workspace.code-workspace")).toHaveClass("whitespace-nowrap");
+    // One line, ending in an ellipsis, with the whole name in the tooltip.
+    const label = screen.getByText("script_workspace.code-workspace");
+    expect(label).toHaveClass("truncate", "min-w-0");
+    expect(label).toHaveAttribute("title", "script_workspace.code-workspace");
+  });
+
+  it("leaves the _tables ending off DB table groups only", () => {
+    renderPackTree(["db\\units_tables\\data__"], "db");
+
+    const group = screen.getByText("units");
+    expect(group).toHaveAttribute("title", "units_tables");
+    expect(screen.queryByText("units_tables")).not.toBeInTheDocument();
+  });
+
+  it("keeps the _tables ending in the file tree", () => {
+    renderPackTree(["scripts\\my_tables\\list.lua"], "files");
+
+    fireEvent.click(screen.getByText("scripts"));
+
+    expect(screen.getByText("my_tables")).toBeInTheDocument();
+  });
+
+  it("keeps the indent inside the row's width, so that a long name can end in an ellipsis", () => {
+    renderPackTree(["scripts\\nested\\hello.lua"], "files");
+    fireEvent.click(screen.getByText("scripts"));
+
+    const row = screen.getByText("hello.lua").closest("[role='treeitem']")!.parentElement!;
+    expect(row.style.width).toBe("calc(100% - 40px)");
+    expect(row.style.marginLeft).toBe("40px");
   });
 
   it("Ctrl-clicking a folder toggles each descendant leaf independently", () => {
@@ -330,13 +358,13 @@ describe("pack table tree interactions", () => {
       </Provider>,
     );
 
-    const secondGroupLabel = screen.getByText("second_tables");
+    const secondGroupLabel = screen.getByText("second", { selector: '[title="second_tables"]' });
     const secondGroupNode = secondGroupLabel.closest("[role='treeitem']");
     expect(secondGroupNode).toHaveAttribute("aria-expanded", "true");
     fireEvent.click(secondGroupLabel);
     expect(secondGroupNode).toHaveAttribute("aria-expanded", "false");
 
-    fireEvent.contextMenu(screen.getByText("first"));
+    fireEvent.contextMenu(screen.getByText("first", { selector: '[title="first_tables/first"]' }));
     fireEvent.click(screen.getByRole("button", { name: "Delete file" }));
     await user.keyboard("{Enter}");
 
@@ -348,8 +376,12 @@ describe("pack table tree interactions", () => {
       }),
     );
 
-    await waitFor(() => expect(screen.queryByText("first_tables")).not.toBeInTheDocument());
-    expect(screen.getByText("second_tables").closest("[role='treeitem']")).toHaveAttribute("aria-expanded", "false");
+    await waitFor(() =>
+      expect(screen.queryByText("first", { selector: '[title="first_tables"]' })).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.getByText("second", { selector: '[title="second_tables"]' }).closest("[role='treeitem']"),
+    ).toHaveAttribute("aria-expanded", "false");
   });
 
   it("keeps an expanded file folder open after importing another file", async () => {
@@ -726,7 +758,7 @@ describe("pack table tree interactions", () => {
   it("expands a DB table group for pack actions", () => {
     renderPackTree(["db\\units_tables\\first", "db\\units_tables\\second"], "db");
 
-    fireEvent.contextMenu(screen.getByText("units_tables"));
+    fireEvent.contextMenu(screen.getByText("units"));
 
     expect(screen.getByRole("button", { name: "Delete 2 files" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Rename 2 files…" })).toBeInTheDocument();

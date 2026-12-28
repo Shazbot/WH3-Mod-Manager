@@ -1,7 +1,7 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "react-redux";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import appReducer from "../src/appSlice";
 import initialState from "../src/initialAppState";
@@ -37,6 +37,13 @@ vi.mock("../src/components/viewer/tableFeatures/useTableFeatures", async () => {
 // The grid listens for this kind of press where it is supported, as in every browser. jsdom does not declare it.
 Object.defineProperty(HTMLElement.prototype, "onpointerdown", { value: null, writable: true, configurable: true });
 
+// jsdom has no canvas. A glyph half as wide as the text is high lets column widths follow the text size.
+const textMeasure = {
+  font: "",
+  measureText: (text: string) => ({ width: text.length * (parseFloat(textMeasure.font.split(" ")[1]) / 2) }),
+};
+vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(textMeasure as never);
+
 const PACK = "K:\\mods\\my_mod.pack";
 const FILE = "db\\units_tables\\data__";
 
@@ -67,7 +74,9 @@ const resolvedRows = (file: PackedFile): string[] => {
 const saveDBTableEdits = vi.fn(async (_path: string, _file: PackedFile) => ({ success: true }));
 const lastSaved = () => resolvedRows(saveDBTableEdits.mock.calls.at(-1)![1]);
 
-const openTable = async (table = { schema, rows: [...row("a", 30), ...row("b", 9), ...row("c", 20)] }) => {
+const defaultTable = { schema, rows: [...row("a", 30), ...row("b", 9), ...row("c", 20)] };
+
+const openTable = async (table = defaultTable, firstValue = "30") => {
   window.api = { saveDBTableEdits } as unknown as NonNullable<Window["api"]>;
   const file: PackedFile = {
     name: FILE,
@@ -101,8 +110,8 @@ const openTable = async (table = { schema, rows: [...row("a", 30), ...row("b", 9
     </Provider>
   );
   const view = render(element(true));
-  await screen.findByText("30");
-  return { ...view, setActive: (isActive: boolean) => view.rerender(element(isActive)) };
+  await screen.findAllByText(firstValue);
+  return { ...view, store, setActive: (isActive: boolean) => view.rerender(element(isActive)) };
 };
 
 const cellOf = (value: string) => screen.getByText(value).closest(".ag-cell") as HTMLElement;
@@ -295,5 +304,218 @@ describe("DB table grid", () => {
     fireEvent.click(screen.getByText("Undo"));
     await waitFor(() => expect(saveDBTableEdits).toHaveBeenCalledTimes(2));
     expect(lastSaved()).toEqual(["a=30", "b=9", "c=20"]);
+  });
+
+  /** A table of text columns, `true` marking a key, with a row per entry of `values`. */
+  // A version of its own each time: the prepared-table cache goes by it, and these tables share a path.
+  let textTableVersion = 100;
+  const textTable = (columns: Array<[string, boolean?]>, values: string[][]) => ({
+    schema: { version: ++textTableVersion, fields: columns.map(([name, isKey]) => field(name, "StringU8", !!isKey)) },
+    rows: values.flatMap((cells) =>
+      cells.map((value, index) => buildDefaultCellValue(columns[index][0], "StringU8", value, !!columns[index][1])),
+    ),
+  });
+  const header = (name: string) =>
+    screen
+      .getByText((text) => text.replace("🔑 ", "") === name, { selector: ".ag-header-cell-text" })
+      .closest(".ag-header-cell") as HTMLElement;
+  /** Header names from left to right. */
+  const shownColumns = () =>
+    Array.from(document.querySelectorAll<HTMLElement>(".ag-header-cell[col-id]"))
+      .filter((cell) => cell.getAttribute("col-id") !== "__rowIndex")
+      .sort(
+        (first, second) => Number(first.getAttribute("aria-colindex")) - Number(second.getAttribute("aria-colindex")),
+      )
+      .map((cell) => cell.querySelector(".ag-header-cell-text")!.textContent!.replace("🔑 ", ""));
+  const pinnedColumns = () =>
+    Array.from(document.querySelectorAll<HTMLElement>(".ag-header .ag-grid-pinned-left-cells .ag-header-cell-text"))
+      .map((text) => text.textContent!.replace("🔑 ", ""))
+      .filter((name) => name !== "");
+  const toggle = (name: string) => screen.queryByRole("button", { name }) as HTMLButtonElement | null;
+  const chooseTextSize = (size: number) =>
+    fireEvent.change(screen.getByRole("combobox", { name: "Text size" }), { target: { value: String(size) } });
+  const rowHeight = () => document.querySelector<HTMLElement>('.ag-row[row-index="0"]')!.style.height;
+  const widthOf = (name: string) => parseFloat(header(name).style.width);
+  const captureClipboard = () => {
+    const writeText = vi.fn(async (_text: string) => {});
+    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    return writeText;
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("draws rows and columns to the chosen text size", async () => {
+    const long = "x".repeat(20);
+    const { store } = await openTable(textTable([["key", true], ["name"]], [["a", long]]), long);
+    expect(rowHeight()).toBe("30px");
+    // 20 glyphs of 7px and the cell's 24px.
+    expect(widthOf("name")).toBe(164);
+
+    chooseTextSize(18);
+    await waitFor(() => expect(rowHeight()).toBe("34px"));
+    expect(widthOf("name")).toBe(204);
+    expect(store.getState().app.viewerTableTextSize).toBe(18);
+    const grid = document.querySelector<HTMLElement>(".pack-tables-grid")!;
+    expect(grid.style.getPropertyValue("--pack-table-font-size")).toBe("18px");
+
+    chooseTextSize(12);
+    await waitFor(() => expect(rowHeight()).toBe("28px"));
+    expect(widthOf("name")).toBe(144);
+  });
+
+  it("uses shorter rows in a large table", async () => {
+    await openTable(
+      textTable(
+        [["key", true]],
+        Array.from({ length: 1000 }, (_value, index) => [`row_${index}`]),
+      ),
+      "row_0",
+    );
+    expect(rowHeight()).toBe("26px");
+  });
+
+  it("sizes columns to the 95th percentile of their rows, within limits", async () => {
+    const outlier = "y".repeat(80);
+    const huge = "z".repeat(90);
+    const rows = Array.from({ length: 20 }, (_value, index) => [
+      `k${index}`,
+      index === 0 ? outlier : "short",
+      huge,
+      index === 0 ? outlier : "",
+    ]);
+    await openTable(textTable([["key", true], ["usually_short"], ["always_long"], ["mostly_empty"]], rows), "k0");
+
+    expect(widthOf("usually short")).toBeLessThan(150);
+    expect(widthOf("always long")).toBe(260);
+    // Only as wide as its header needs: the longest word, or half the name, with the header's 40px.
+    expect(widthOf("mostly empty")).toBeLessThan(100);
+  });
+
+  it("shows the whole value in the tooltip of a cell that is cut off", async () => {
+    probe.feature = { id: "probe", getCellTooltip: () => "From the feature" };
+    await openTable(textTable([["key", true], ["name"]], [["a", "a value too long for its cell"]]), "a");
+    const cell = cellOf("a value too long for its cell");
+    Object.defineProperty(cell, "scrollWidth", { configurable: true, value: 500 });
+    Object.defineProperty(cell, "clientWidth", { configurable: true, value: 100 });
+
+    fireEvent.mouseEnter(cell);
+
+    const tooltip = await waitFor(() => document.querySelector<HTMLElement>(".ag-tooltip")!.textContent!, {
+      timeout: 4000,
+    });
+    expect(tooltip).toBe("a value too long for its cell\nFrom the feature");
+  });
+
+  // The key is the last column of the schema, so that where it is shown differs from where it is stored.
+  const movedKey = () =>
+    textTable(
+      [["cost"], ["note"], ["key", true]],
+      [
+        ["30", "n1", "a"],
+        ["9", "n2", "b"],
+      ],
+    );
+
+  it("shows the key first and pinned, and follows both toggles", async () => {
+    const { store } = await openTable(movedKey());
+    expect(shownColumns()).toEqual(["key", "cost", "note"]);
+    expect(pinnedColumns()).toEqual(["key"]);
+
+    fireEvent.click(toggle("Pin key column")!);
+    await waitFor(() => expect(pinnedColumns()).toEqual([]));
+    expect(shownColumns()).toEqual(["key", "cost", "note"]);
+
+    fireEvent.click(toggle("Pin key column")!);
+    await waitFor(() => expect(pinnedColumns()).toEqual(["key"]));
+
+    fireEvent.click(toggle("Key column first")!);
+    await waitFor(() => expect(shownColumns()).toEqual(["cost", "note", "key"]));
+    expect(pinnedColumns()).toEqual([]);
+    expect(toggle("Pin key column")!.disabled).toBe(true);
+    // The choice is kept for when the key leads again.
+    expect(store.getState().app.isViewerKeyColumnPinned).toBe(true);
+
+    fireEvent.click(toggle("Key column first")!);
+    await waitFor(() => expect(pinnedColumns()).toEqual(["key"]));
+  });
+
+  it("moves several keys to the front in schema order and pins only the first", async () => {
+    await openTable(textTable([["cost"], ["key", true], ["note"], ["variant", true]], [["30", "a", "n", "v"]]), "30");
+    expect(shownColumns()).toEqual(["key", "variant", "cost", "note"]);
+    expect(pinnedColumns()).toEqual(["key"]);
+  });
+
+  it("takes the referenced column for the key when the schema flags none", async () => {
+    dataFromBackend.referencedColums = { units_tables: ["id"] };
+    await openTable(textTable([["cost"], ["id"]], [["30", "a"]]), "30");
+    expect(shownColumns()).toEqual(["id", "cost"]);
+    expect(pinnedColumns()).toEqual(["id"]);
+  });
+
+  it("offers neither toggle for a table without a key", async () => {
+    dataFromBackend.referencedColums = {};
+    await openTable(textTable([["cost"], ["note"]], [["30", "n"]]), "30");
+    expect(shownColumns()).toEqual(["cost", "note"]);
+    expect(pinnedColumns()).toEqual([]);
+    expect(toggle("Key column first")).toBeNull();
+    expect(toggle("Pin key column")).toBeNull();
+  });
+
+  it("never hides a key column for holding only defaults", async () => {
+    const names = ["value", ...Array.from({ length: 11 }, (_value, index) => `unused_${index}`)];
+    await openTable(
+      textTable([...names.map((name): [string] => [name]), ["key", true]], [["x", ...Array(12).fill("")]]),
+      "x",
+    );
+    expect(shownColumns()).toEqual(["key", "value"]);
+  });
+
+  it("selects and copies along the order on screen", async () => {
+    const writeText = captureClipboard();
+    const targets: TableActionTarget[] = [];
+    probe.feature = {
+      id: "probe",
+      getMenuItems: (target) => {
+        targets.push(target);
+        return [{ id: "probe", label: "Probe item", group: "edit", onSelect: () => {} }];
+      },
+    };
+    await openTable(movedKey());
+
+    // From the key to the column shown beside it, which the schema keeps two places away.
+    await press(cellOf("a"));
+    fireEvent.mouseOver(cellOf("30"), { buttons: 1 });
+    await waitFor(() => expect(cellOf("30").className).toContain("pack-table-cell-selected"));
+    expect(cellOf("n1").className).not.toContain("pack-table-cell-selected");
+    fireEvent.keyDown(cellOf("a"), { key: "c", ctrlKey: true });
+    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith("a\t30"));
+
+    fireEvent.contextMenu(cellOf("30"));
+    await screen.findByText("Probe item");
+    const target = targets.at(-1)!;
+    expect(target.visibleColumns).toEqual([2, 0, 1]);
+    expect(target.getSelectedCells()).toEqual([
+      { row: 0, col: 2 },
+      { row: 0, col: 0 },
+    ]);
+
+    // A whole row is copied in the schema's order, the table's own format.
+    const rowHeader = cellOf("a").closest(".ag-row")!.querySelector('[col-id="__rowIndex"]') as HTMLElement;
+    await press(rowHeader, {}, cellOf("n1"));
+    fireEvent.keyDown(cellOf("a"), { key: "c", ctrlKey: true });
+    await waitFor(() => expect(writeText).toHaveBeenLastCalledWith("30\tn1\ta"));
+  });
+
+  it("selects a column by its header where it is shown", async () => {
+    await openTable(movedKey());
+
+    fireEvent.mouseDown(header("key"), { ctrlKey: true });
+
+    await waitFor(() => expect(cellOf("a").className).toContain("pack-table-cell-selected"));
+    expect(cellOf("b").className).toContain("pack-table-cell-selected");
+    expect(cellOf("30").className).not.toContain("pack-table-cell-selected");
+    expect(header("key").className).toContain("pack-table-header-selected");
   });
 });

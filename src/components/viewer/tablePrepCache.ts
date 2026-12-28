@@ -8,9 +8,8 @@ export type { TableCellValue } from "@/src/utility/dbRowCells";
 export type PreparedRowData = Record<string, TableCellValue | string> & { __rowId: string };
 
 export interface ColumnWidthHint {
-  maxLength: number;
-  nonEmptyCount: number;
-  widestValue: string;
+  /** Values to measure for the column's width. None when the column is mostly empty. */
+  samples: string[];
 }
 
 export interface PreparedTableData {
@@ -53,7 +52,9 @@ export const estimatePreparedTableBytes = (value: PreparedTableData): number => 
   for (const option of value.columnFilterOptions) bytes += 16 + option.length * 2;
   for (const key of value.keyColumnNames) bytes += 16 + key.length * 2;
   for (const hint of value.columnWidthHints) {
-    if (hint) bytes += 32 + hint.widestValue.length * 2;
+    if (!hint) continue;
+    bytes += 32;
+    for (const sample of hint.samples) bytes += 16 + sample.length * 2;
   }
 
   return bytes;

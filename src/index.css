@@ -856,6 +856,18 @@ body:not(.disable-row-hover) .row-hover-highlight:hover > div:not(.drop-ghost) {
   font-size: 1.1rem;
 }
 
+/* The DB viewer's cell text size, chosen in its bottom bar. Headers keep their own. */
+.ag-theme-material-dark.pack-tables-grid .ag-cell {
+  font-size: var(--pack-table-font-size, 14px);
+}
+
+/* A cell tooltip can be a whole value, and a feature's line under it. */
+.ag-theme-material-dark.pack-tables-grid .ag-tooltip {
+  max-width: 600px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
 .pack-tables-grid .pack-table-header .ag-header-cell-label {
   align-items: flex-start;
   position: relative;
@@ -1097,7 +1109,7 @@ body:not(.disable-row-hover) .row-hover-highlight:hover > div:not(.drop-ghost) {
 }
 
 /*
- * Headers keep the theme's wide gutter on the right, where the filter button sits, but not on the
+ * Headers keep a gutter on the right, where the filter button sits, but not on the
  * left: that one exists for the sort arrow, and most columns are not sorted.
  *
  * Stated as "narrow by default, widened when sorted" rather than the other way round. ag-grid only
@@ -1107,7 +1119,8 @@ body:not(.disable-row-hover) .row-hover-highlight:hover > div:not(.drop-ghost) {
  */
 .ag-theme-material-dark.pack-tables-grid .ag-header-cell {
   padding-left: 10px;
-  padding-right: 24px;
+  /* With the label's own offsets this leaves 40px of a header around its text: the filter button and the gutters. */
+  padding-right: 22px;
 }
 
 /*

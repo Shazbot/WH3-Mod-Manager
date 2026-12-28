@@ -281,6 +281,19 @@ pub async fn app_set_skills_view_options(
         .map_err(|e| e.message)
 }
 
+/// `setViewerTableOptions` (the options object as JSON text).
+#[tauri::command]
+#[specta::specta]
+pub async fn app_set_viewer_table_options(
+    backend: Backends<'_>,
+    json: String,
+) -> Result<(), String> {
+    backend
+        .app()
+        .set_viewer_table_options(&json)
+        .map_err(|e| e.message)
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn app_viewer_pack_files(
@@ -1217,6 +1230,12 @@ pub async fn app_viewer_ready(
     backend: State<'_, Backend>,
 ) -> Result<whmm_backend::app::ViewerSessionSnapshot, String> {
     let session = backend.app().viewer_ready();
+    // Before anything that can fail: a page without these keeps the defaults and never saves a change.
+    let _ = app.emit_to(
+        "viewer",
+        "setViewerTableOptions",
+        backend.app().viewer_table_options(),
+    );
     let game = backend.app().current_game_name();
     let schema = crate::schema_dir();
     let schema_path = std::path::Path::new(&schema)

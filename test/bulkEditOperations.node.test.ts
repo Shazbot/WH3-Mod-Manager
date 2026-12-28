@@ -169,10 +169,15 @@ describe("planPaste", () => {
     expect(added.rows.map((row) => row.map((cell) => cell.resolvedKeyValue))).toEqual([["", "0", "0", "5"]]);
   });
 
-  it("starts at the first visible selected column and keeps the schema's order while a key column is pinned", () => {
-    // Column 0 is hidden, column 2 is pinned first; the row was selected as a whole.
-    const target = { ...makeTarget([0, 1, 2, 3], [0], [2, 1, 3], [2, 1, 3]), col: 0 };
-    expect(asText(paste("20\t21\t22", target))).toEqual(["0:1=20", "0:2=21", "0:3=22"]);
+  it("pastes a part of a row in the order on screen", () => {
+    // Column 0 is hidden and column 2 is the key, shown first.
+    const target = makeTarget([0, 1, 2, 3], [0], [2, 1, 3], [2, 1, 3]);
+    expect(asText(paste("20\t21\t22", target))).toEqual(["0:2=20", "0:1=21", "0:3=22"]);
+  });
+
+  it("reads a whole row in the schema's order while a key column is shown first", () => {
+    const target = makeTarget([0, 1, 2, 3], [1], [2, 0, 1, 3], [2, 0, 1, 3]);
+    expect(asText(paste("z\t20\t21\t22", target))).toEqual(["1:0=z", "1:1=20", "1:2=21", "1:3=22"]);
   });
 
   it("puts a whole copied row back into the hidden columns too", () => {
@@ -201,12 +206,14 @@ describe("new rows", () => {
     const whole = parseClipboardTable("k\ttrue\t5");
     expect(getNewRowColumns(whole, [0, 2], schema)).toEqual([0, 1, 2]);
     const part = parseClipboardTable("k\tbad\nl\t6");
-    const plan = buildNewRows(part, getNewRowColumns(part, [2, 0], schema), schema);
+    const plan = buildNewRows(part, getNewRowColumns(part, [0, 2], schema), schema);
     expect(plan.rows.map((row) => row.map((cell) => cell.resolvedKeyValue))).toEqual([
       ["k", "0", "0"],
       ["l", "0", "6"],
     ]);
     expect(plan.rejectedColumns).toEqual([2]);
+    // With the key in column 2 shown first, the copied block starts there.
+    expect(getNewRowColumns(parseClipboardTable("5\tk"), [2, 0], schema)).toEqual([2, 0]);
   });
 });
 

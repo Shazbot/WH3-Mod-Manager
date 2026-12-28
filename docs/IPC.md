@@ -64,6 +64,15 @@ register them once, at module scope in a `renderer*.ts`.
    `readMods` when the enabled set changes.
 4. Secondary windows announce `viewerIsReady`, `skillsAreReady`, `techTreesAreReady`; queued data is sent then.
 
+### Options a secondary window edits
+
+The Skills view options (`setSkillsViewOptions`) and the DB viewer table options (`setViewerTableOptions`: key column
+first, pin key column, table text size) live in the backend state. A window sends a change to the backend, which sends
+it to the window and to the main window; the main window saves it in `config.json`. The backend sends the values to the
+main window at `app_send_api_exists` and to the window when it says it is ready (`app_viewer_ready` for the viewer, also
+after a page reload). Neither renderer sends its own values before it has received them
+(`utility/viewerTableOptions.ts`), so defaults never overwrite saved ones.
+
 ## Adding a member or command
 
 1. Add the member to `WhmmApi` (`apiContract.ts`) and an entry to `API_MEMBER_KINDS` (`apiMembers.ts`); the types and

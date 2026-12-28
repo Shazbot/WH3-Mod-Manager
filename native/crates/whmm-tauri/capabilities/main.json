@@ -46,6 +46,7 @@
     "allow-app-sync-modders-prefix",
     "allow-app-sync-tree-display-modes",
     "allow-app-set-skills-view-options",
+    "allow-app-set-viewer-table-options",
     "allow-app-get-data-folder",
     "allow-app-get-schema-db-versions",
     "allow-app-run-desktop-search",

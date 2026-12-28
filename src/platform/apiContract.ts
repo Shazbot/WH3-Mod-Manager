@@ -120,6 +120,7 @@ export interface WhmmApi {
   requestSkillsData: (mods: Mod[]) => void;
   requestOpenTechTreesWindow: () => void;
   setSkillsViewOptions: (skillsViewOptions: SkillsViewOptions) => void;
+  setViewerTableOptions: (viewerTableOptions: ViewerTableOptions) => void;
   openModInViewer: (callback: (event: RendererEvent, modPath: string) => void) => void;
   viewerPackChangedOnDisk: (callback: (event: RendererEvent, packPath: string) => void) => void;
   /** Only the Tauri shim sends this: reading a pack for the viewer failed (or, without `error`, is being read). */
@@ -133,6 +134,7 @@ export interface WhmmApi {
     ) => void,
   ) => void;
   onSkillsViewOptions: (callback: (event: RendererEvent, skillsViewOptions: SkillsViewOptions) => void) => void;
+  onViewerTableOptions: (callback: (event: RendererEvent, viewerTableOptions: ViewerTableOptions) => void) => void;
   readAppConfig: () => void;
   copyToData: (modPathsToCopy?: string[]) => void;
   copyToDataAsSymbolicLink: (modPathsToCopy?: string[]) => void;

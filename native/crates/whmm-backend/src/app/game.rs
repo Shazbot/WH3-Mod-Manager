@@ -14,7 +14,7 @@ use super::epic;
 use super::folders;
 use super::games;
 use super::shortcuts;
-use super::state::{AppState, AppStateDelta, Txn};
+use super::state::{viewer_table_options, viewer_table_text_size, AppState, AppStateDelta, Txn};
 use crate::events::WindowTarget;
 
 enum Install {
@@ -523,12 +523,18 @@ impl AppState {
                 "isShowingHiddenSkills",
                 "isShowingHiddenModifiersInsideSkills",
                 "isCheckingSkillRequirements",
+                "isViewerKeyColumnFirst",
+                "isViewerKeyColumnPinned",
+                "viewerTableTextSize",
                 "skillTreesDisplayMode",
                 "technologyTreesDisplayMode",
             ] {
                 let value = keep(tx, key, config.get(key));
                 tx.set(key, value);
             }
+            // Whatever the file holds, the window and the next save get a size in range.
+            let text_size = viewer_table_text_size(tx.get("viewerTableTextSize"));
+            tx.set("viewerTableTextSize", text_size.into());
             tx.set_bool("isUsingEnglishLocalizations", truthy(config.get("isUsingEnglishLocalizations")));
             if let Some(Json::Str(language)) = config.get("currentLanguage") {
                 if !language.is_empty() {
@@ -670,6 +676,9 @@ impl AppState {
                 "isShowingSkillDbKeys",
                 "hideRepeatedKeyPrefixes",
                 "isGroupingSkillSetsByCulture",
+                "isViewerKeyColumnFirst",
+                "isViewerKeyColumnPinned",
+                "viewerTableTextSize",
             ] {
                 if let Some(value) = config.get(key).filter(|value| !matches!(value, Json::Null)) {
                     tx.set(key, value.clone());
@@ -864,6 +873,24 @@ impl AppState {
             let payload = Json::Obj(options.clone());
             tx.send_main("setSkillsViewOptions", &payload);
             tx.send_window(WindowTarget::Skills, "setSkillsViewOptions", &payload);
+        });
+    }
+
+    /// `setViewerTableOptions`: the DB viewer table options go to the viewer window and to the main window, which
+    /// saves them. An option left out keeps its value.
+    pub(crate) fn set_viewer_table_options(&self, options: &JsonObject) {
+        self.txn(|tx| {
+            for key in ["isViewerKeyColumnFirst", "isViewerKeyColumnPinned"] {
+                if let Some(value) = options.get(key) {
+                    tx.set_bool(key, value.is_truthy());
+                }
+            }
+            if let Some(size) = options.get("viewerTableTextSize") {
+                tx.set("viewerTableTextSize", viewer_table_text_size(Some(size)).into());
+            }
+            let payload = viewer_table_options(tx);
+            tx.send_main("setViewerTableOptions", &payload);
+            tx.send_window(WindowTarget::Viewer, "setViewerTableOptions", &payload);
         });
     }
 

@@ -148,8 +148,6 @@ export interface PastePlan {
   rejectedColumns: number[];
 }
 
-const inSchemaOrder = (columns: number[]): number[] => [...columns].sort((first, second) => first - second);
-
 /**
  * Undefined when the selection is several blocks whose top left corner is not selected: the target then holds that
  * corner instead of the selected cells.
@@ -185,10 +183,12 @@ export const planPaste = (
     return plan;
   }
 
-  // Copying and selecting follow the schema's order, also while the pinned key column is drawn first.
-  const visible = inSchemaOrder(target.visibleColumns);
+  // Copying and selecting follow the order on screen, which `visibleColumns` is in: the key column may lead it.
+  const visible = target.visibleColumns;
   const rows = [...new Set(selected.map((cell) => cell.row))];
-  const selectedColumns = inSchemaOrder([...new Set(selected.map((cell) => cell.col))]);
+  const selectedColumns = [...new Set(selected.map((cell) => cell.col))].sort(
+    (first, second) => visible.indexOf(first) - visible.indexOf(second),
+  );
   const firstVisible = visible.indexOf(selectedColumns[0]);
 
   // Whole rows are copied with their hidden columns, so they go back into all of them.
@@ -253,7 +253,7 @@ export const buildNewRows = (block: string[][], columns: number[], schema: DBVer
 
 /** Where the cells of copied rows go: every column when the count matches the schema, else those on screen. */
 export const getNewRowColumns = (block: string[][], visibleColumns: number[], schema: DBVersion): number[] =>
-  blockWidth(block) === schema.fields.length ? schema.fields.map((_field, col) => col) : inSchemaOrder(visibleColumns);
+  blockWidth(block) === schema.fields.length ? schema.fields.map((_field, col) => col) : visibleColumns;
 
 // --- Editing the selection --------------------------------------------------------------------------------------
 

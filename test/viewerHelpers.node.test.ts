@@ -8,7 +8,10 @@ import {
   getPackFileInventory,
   getPreferredTreeTab,
   hasLoadedDBTable,
-  pickWidestValue,
+  getColumnDisplayOrder,
+  getInitialSidebarWidth,
+  getPlacementKeyColumns,
+  pickPercentileSamples,
 } from "../src/components/viewer/viewerHelpers";
 import type { PackedFile } from "../src/packFileTypes";
 
@@ -132,53 +135,45 @@ describe("default Save As pack name", () => {
   });
 });
 
-describe("widest column value", () => {
-  // A stand-in for a proportional font: "W" is wide, "l" is narrow, everything else is average.
-  const measure = (text: string) =>
-    [...text].reduce((width, char) => width + (char === "W" ? 20 : char === "l" ? 4 : 10), 0);
-  const MAX_GLYPH = 20;
+describe("column width samples", () => {
+  const samples = (values: string[]) => pickPercentileSamples(values, 0.95, 3);
 
-  const widestOf = (values: string[]) =>
-    values.reduce((widest, value) => pickWidestValue(widest, value, measure, MAX_GLYPH), {
-      value: "",
-      width: 0,
-    });
-
-  it("prefers a shorter value that renders wider, which sizing by length gets wrong", () => {
-    // "lllllllll" is longer by character count; "WWWW" is what actually has to fit.
-    expect(widestOf(["lllllllll", "WWWW"])).toEqual({ value: "WWWW", width: 80 });
+  it("leaves a few long values out", () => {
+    const values = [...Array.from({ length: 19 }, () => "short"), "a very long value indeed"];
+    expect(samples(values)).toEqual(["short"]);
   });
 
-  it("keeps the widest whatever order the values arrive in", () => {
-    expect(widestOf(["WWWW", "lllllllll"]).value).toBe("WWWW");
+  it("counts empty values, so that a mostly empty column has none", () => {
+    expect(samples([...Array.from({ length: 19 }, () => ""), "a very long value indeed"])).toEqual([]);
+    expect(samples(["", "", "kept"])).toEqual(["kept"]);
+    expect(samples([])).toEqual([]);
   });
 
-  it("reports the width of the value it chose", () => {
-    expect(widestOf(["abc"])).toEqual({ value: "abc", width: 30 });
+  it("returns several different values of the chosen length, up to the limit", () => {
+    expect(samples(["ab", "cd", "ab", "ef", "gh", "i"])).toEqual(["ab", "cd", "ef"]);
+  });
+});
+
+describe("key column placement", () => {
+  const fields = (...keys: Array<boolean>) => keys.map((is_key, index) => ({ name: `c${index}`, is_key }));
+
+  it("takes every column the schema flags, in schema order", () => {
+    expect(getPlacementKeyColumns(fields(false, true, false, true), ["c0"])).toEqual([1, 3]);
+    expect(getColumnDisplayOrder(4, [1, 3])).toEqual([1, 3, 0, 2]);
   });
 
-  it("skips measuring values too short to possibly win", () => {
-    const measured: string[] = [];
-    const countingMeasure = (text: string) => {
-      measured.push(text);
-      return measure(text);
-    };
-
-    // Ten glyphs at the 20px bound is 200px, under the incumbent's 400, so it cannot win.
-    const current = { value: "WWWWWWWWWWWWWWWWWWWW", width: 400 };
-    expect(pickWidestValue(current, "aaaaaaaaaa", countingMeasure, MAX_GLYPH)).toBe(current);
-    expect(measured).toEqual([]);
+  it("falls back to the referenced columns, and has none without either", () => {
+    expect(getPlacementKeyColumns(fields(false, false, false), ["c2"])).toEqual([2]);
+    expect(getPlacementKeyColumns(fields(false, false), [])).toEqual([]);
+    expect(getColumnDisplayOrder(2, [])).toEqual([0, 1]);
   });
+});
 
-  it("still measures a value the bound cannot rule out", () => {
-    const measured: string[] = [];
-    const countingMeasure = (text: string) => {
-      measured.push(text);
-      return measure(text);
-    };
-
-    pickWidestValue({ value: "aa", width: 20 }, "WW", countingMeasure, MAX_GLYPH);
-    expect(measured).toEqual(["WW"]);
+describe("initial sidebar width", () => {
+  it("is 17% of the window, between 260px and 360px", () => {
+    expect(getInitialSidebarWidth(1024)).toBe(260);
+    expect(getInitialSidebarWidth(1920)).toBe(326);
+    expect(getInitialSidebarWidth(3840)).toBe(360);
   });
 });
 

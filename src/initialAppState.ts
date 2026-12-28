@@ -1,5 +1,6 @@
 import { SortingType } from "./utility/modRowSorting";
 import { DEFAULT_WORKSHOP_OPTIMIZER_OPTIONS } from "./workshopModOptimizer/options";
+import { VIEWER_TABLE_TEXT_SIZE_DEFAULT } from "./utility/viewerTableOptions";
 
 const initialState = {
   currentPreset: {
@@ -161,6 +162,9 @@ const initialState = {
   isShowingHiddenSkills: true,
   isShowingHiddenModifiersInsideSkills: true,
   isCheckingSkillRequirements: true,
+  isViewerKeyColumnFirst: true,
+  isViewerKeyColumnPinned: true,
+  viewerTableTextSize: VIEWER_TABLE_TEXT_SIZE_DEFAULT,
   skillTreesDisplayMode: "window",
   technologyTreesDisplayMode: "window",
   currentLocalization: {},

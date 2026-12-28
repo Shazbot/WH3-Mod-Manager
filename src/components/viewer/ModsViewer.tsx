@@ -44,6 +44,7 @@ import { clearPreparedTableForPack } from "./tablePrepCache";
 import {
   getDefaultSaveAsPackName,
   getDroppedPackPaths,
+  getInitialSidebarWidth,
   getPackFileInventory,
   getPreferredTreeTab,
   hasLoadedDBTable,
@@ -365,6 +366,7 @@ const ModsViewer = memo(() => {
   const recentPackMenuRef = useRef<HTMLDivElement>(null);
   const recentPackFirstButtonRef = useRef<HTMLButtonElement>(null);
   const [isSidebarNarrow, setIsSidebarNarrow] = useState(false);
+  const [initialSidebarWidth] = useState(() => getInitialSidebarWidth(window.innerWidth));
   const [isGlobalSearchOpen, setIsGlobalSearchOpen] = useState(false);
   // Hidden rather than unmounted once it has been opened, so closing and reopening keeps the query,
   // the options and the results that are already in. Nothing is paid for until the first open.
@@ -2636,7 +2638,7 @@ const ModsViewer = memo(() => {
               {/* Clamped to the sidebar so the strip beside it starts exactly where the table view does. */}
               <div
                 className="relative flex items-center shrink-0"
-                style={{ width: "var(--viewer-sidebar-width, 17%)" }}
+                style={{ width: `var(--viewer-sidebar-width, ${initialSidebarWidth}px)` }}
               >
                 {isFeaturesForModdersEnabled && (
                   <div ref={fileMenuRef} className="relative shrink-0">
@@ -2901,7 +2903,7 @@ const ModsViewer = memo(() => {
               <Resizable
                 ref={sidebarResizableRef}
                 defaultSize={{
-                  width: "17%",
+                  width: initialSidebarWidth,
                   height: "100%",
                 }}
                 maxWidth="100%"

@@ -6,6 +6,7 @@ import "ag-grid-community/styles/ag-theme-material.css";
 import debounce from "just-debounce-it";
 import { getEnabledMods } from "./modsHelpers";
 import { selectConfigSavePayload } from "./config/configSavePayload";
+import { createViewerTableOptionsSync } from "./utility/viewerTableOptions";
 import hash from "object-hash";
 
 import store from "./store";
@@ -57,6 +58,7 @@ import {
   setSaves,
   setSkillsData,
   setSkillsViewOptions,
+  setViewerTableOptions,
   setStartArgs,
   setUnsavedPacksData,
   setWarhammer3Folder,
@@ -212,6 +214,8 @@ const syncSkillsViewOptions = (appState: AppState) => {
   window.api?.setSkillsViewOptions(nextSkillsViewOptions);
 };
 
+const viewerTableOptionsSync = createViewerTableOptionsSync((options) => window.api?.setViewerTableOptions(options));
+
 let isSubscribedToStoreChanges = false;
 const subscribeToStoreChanges = () => {
   if (isSubscribedToStoreChanges) return;
@@ -221,6 +225,7 @@ const subscribeToStoreChanges = () => {
     saveConfigDebounced(appState);
     syncTreeDisplayModes(appState);
     syncSkillsViewOptions(appState);
+    viewerTableOptionsSync.sync(appState);
   });
 };
 
@@ -381,6 +386,11 @@ window.api?.onSkillsViewOptions((event, skillsViewOptions: SkillsViewOptions) =>
   hasReceivedSkillsViewOptions = true;
   lastSentSkillsViewOptions = skillsViewOptions;
   store.dispatch(setSkillsViewOptions(skillsViewOptions));
+});
+
+window.api?.onViewerTableOptions((event, viewerTableOptions: ViewerTableOptions) => {
+  viewerTableOptionsSync.receive(viewerTableOptions);
+  store.dispatch(setViewerTableOptions(viewerTableOptions));
 });
 
 window.api?.setCurrentGame((_event, payload) => {

@@ -84,6 +84,8 @@ export const commands = {
 	appSyncTreeDisplayModes: (skills: string, technology: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_sync_tree_display_modes", { skills, technology }, options),
 	/**  `setSkillsViewOptions` (the options object as JSON text). */
 	appSetSkillsViewOptions: (json: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_set_skills_view_options", { json }, options),
+	/**  `setViewerTableOptions` (the options object as JSON text). */
+	appSetViewerTableOptions: (json: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_set_viewer_table_options", { json }, options),
 	/**  `getDataFolder`. */
 	appGetDataFolder: (options?: InvokeOptions) => __TAURI_INVOKE<string | null>("app_get_data_folder", undefined, options),
 	appViewerPackFiles: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("app_viewer_pack_files", { path }, options),

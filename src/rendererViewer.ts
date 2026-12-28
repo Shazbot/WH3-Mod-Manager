@@ -15,6 +15,7 @@ import {
   setPacksData,
   setRecentPackPaths,
   setStartArgs,
+  setViewerTableOptions,
   setDeletedPackFilePaths,
   setUnsavedPacksData,
   applySavedPackData,
@@ -23,6 +24,7 @@ import {
 } from "./appSlice";
 import { DBFieldName, DBFileName, DBVersion, PackedFile } from "./packFileTypes";
 import { dataFromBackend } from "./components/viewer/packDataStore";
+import { createViewerTableOptionsSync } from "./utility/viewerTableOptions";
 
 configureFlowbite();
 setupRendererLogging();
@@ -45,6 +47,15 @@ window.api?.setIsFeaturesForModdersEnabled((event, isFeaturesForModdersEnabled) 
 window.api?.setModdersPrefix((event, moddersPrefix) => {
   store.dispatch(setModdersPrefix(moddersPrefix));
 });
+
+const viewerTableOptionsSync = createViewerTableOptionsSync((options) => window.api?.setViewerTableOptions(options));
+
+window.api?.onViewerTableOptions((event, viewerTableOptions: ViewerTableOptions) => {
+  viewerTableOptionsSync.receive(viewerTableOptions);
+  store.dispatch(setViewerTableOptions(viewerTableOptions));
+});
+
+store.subscribe(() => viewerTableOptionsSync.sync(store.getState().app));
 
 window.api?.setCurrentGameNaive((event, game) => {
   store.dispatch(setCurrentGameNaive(game));

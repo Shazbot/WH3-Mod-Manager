@@ -11,7 +11,7 @@ const preparedTable = (value: string): PreparedTableData => ({
   data: [{ __rowId: "0", c0: value }],
   columnHeaders: ["key"],
   columns: [{ type: "text" }],
-  columnWidthHints: [{ maxLength: value.length, nonEmptyCount: 1, widestValue: value }],
+  columnWidthHints: [{ samples: [value] }],
   columnFilterOptions: ["key"],
   keyColumnNames: ["key"],
   lowerCaseColumnValues: [[value.toLowerCase()]],

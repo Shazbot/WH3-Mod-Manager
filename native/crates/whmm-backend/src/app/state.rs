@@ -276,6 +276,9 @@ fn initial_fields() -> JsonObject {
         ("isShowingHiddenSkills", true.into()),
         ("isShowingHiddenModifiersInsideSkills", true.into()),
         ("isCheckingSkillRequirements", true.into()),
+        ("isViewerKeyColumnFirst", true.into()),
+        ("isViewerKeyColumnPinned", true.into()),
+        ("viewerTableTextSize", viewer_table_text_size(None).into()),
         ("skillTreesDisplayMode", "window".into()),
         ("technologyTreesDisplayMode", "window".into()),
         ("isChangingGameProcessPriority", false.into()),
@@ -729,6 +732,8 @@ impl AppState {
             tx.send_main("setIsAdmin", &is_admin);
             tx.send_main("setCanCreateSymbolicLinks", &can_symlink);
             tx.send_main("setSkillsViewOptions", &skills);
+            let viewer_table = viewer_table_options(tx);
+            tx.send_main("setViewerTableOptions", &viewer_table);
         });
         Ok(())
     }
@@ -811,6 +816,26 @@ impl AppState {
             tx.send_main("addToast", &toast);
         });
     }
+}
+
+/// A stored or received DB viewer text size as a whole number of pixels in range; 14 when there is none.
+pub(crate) fn viewer_table_text_size(value: Option<&Json>) -> f64 {
+    value
+        .and_then(|value| match value {
+            Json::Num(size) => Some(*size),
+            _ => None,
+        })
+        .filter(|size| size.is_finite())
+        .map_or(14.0, |size| size.round().clamp(12.0, 18.0))
+}
+
+/// The DB viewer table options, as the renderer's `ViewerTableOptions`.
+pub(crate) fn viewer_table_options(tx: &Txn<'_>) -> serde_json::Value {
+    serde_json::json!({
+        "isViewerKeyColumnFirst": tx.get_bool("isViewerKeyColumnFirst"),
+        "isViewerKeyColumnPinned": tx.get_bool("isViewerKeyColumnPinned"),
+        "viewerTableTextSize": viewer_table_text_size(tx.get("viewerTableTextSize")) as u32,
+    })
 }
 
 /// The eight skills-view flags, as the renderer's `SkillsViewOptions`.
@@ -957,7 +982,8 @@ mod tests {
                 "setStartArgs",
                 "setIsAdmin",
                 "setCanCreateSymbolicLinks",
-                "setSkillsViewOptions"
+                "setSkillsViewOptions",
+                "setViewerTableOptions"
             ]
         );
         assert_eq!(events[2].2, r#"["-nogpu","x"]"#);

@@ -1116,3 +1116,39 @@ async fn a_second_launchs_game_waits_for_the_page_and_the_latest_wins() {
     assert_eq!(state.current_game(), "wh3", "the backend never switches by itself");
     std::fs::remove_dir_all(dir).unwrap();
 }
+
+#[tokio::test]
+async fn the_viewer_table_options_default_load_clamped_and_reach_both_windows() {
+    let (state, recorder, dir) = external_state("viewer-table");
+    let options = |state: &Arc<AppState>| state.txn(|tx| super::state::viewer_table_options(tx));
+    assert_eq!(
+        options(&state),
+        serde_json::json!({ "isViewerKeyColumnFirst": true, "isViewerKeyColumnPinned": true, "viewerTableTextSize": 14 })
+    );
+    assert_eq!(windows(&recorder, "setViewerTableOptions").len(), 1, "the main window gets them when it says hello");
+
+    give_folders(&state, &dir);
+    let config = serde_json::json!({ "configVersion": 3, "currentGame": "wh3", "isViewerKeyColumnPinned": false, "viewerTableTextSize": 40 });
+    std::fs::write(dir.join("config.json"), config.to_string()).unwrap();
+    let driver = Driver::new(state.clone(), recorder.clone(), |_, _| false);
+    let reading = {
+        let state = state.clone();
+        tokio::spawn(async move { state.read_app_config().await })
+    };
+    driver.until("the read", |_| reading.is_finished()).await;
+    assert_eq!(
+        options(&state),
+        serde_json::json!({ "isViewerKeyColumnFirst": true, "isViewerKeyColumnPinned": false, "viewerTableTextSize": 18 })
+    );
+
+    let before = windows(&recorder, "setViewerTableOptions").len();
+    let change = Json::parse(r#"{ "isViewerKeyColumnFirst": false, "viewerTableTextSize": 3 }"#).unwrap();
+    state.set_viewer_table_options(change.as_obj().unwrap());
+    let sent: Vec<serde_json::Value> = windows(&recorder, "setViewerTableOptions")[before..]
+        .iter()
+        .map(|payload| serde_json::from_str(payload).unwrap())
+        .collect();
+    let expected = serde_json::json!({ "isViewerKeyColumnFirst": false, "isViewerKeyColumnPinned": false, "viewerTableTextSize": 12 });
+    assert_eq!(sent, [expected.clone(), expected], "to the main window and the viewer");
+    std::fs::remove_dir_all(dir).unwrap();
+}

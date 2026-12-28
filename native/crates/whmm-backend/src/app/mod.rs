@@ -105,6 +105,7 @@ pub use workshop_upload::WorkshopPublish;
 pub use state::{AppStateDelta, PlatformFacts};
 
 pub(crate) use state::AppState;
+use state::viewer_table_options;
 
 /// Process-wide viewer state shared by the shell adapters.
 #[derive(
@@ -469,6 +470,21 @@ impl AppApi<'_> {
             }
             _ => Err(invalid("the skills view options must be an object")),
         }
+    }
+
+    pub fn set_viewer_table_options(&self, options_json: &str) -> Result<(), CommandError> {
+        match Json::parse(options_json) {
+            Ok(Json::Obj(options)) => {
+                self.state().set_viewer_table_options(&options);
+                Ok(())
+            }
+            _ => Err(invalid("the viewer table options must be an object")),
+        }
+    }
+
+    /// The saved DB viewer table options, for a viewer page that has just registered its listeners.
+    pub fn viewer_table_options(&self) -> serde_json::Value {
+        self.state().txn(|tx| viewer_table_options(tx))
     }
 
     pub fn add_recent_pack_path(&self, pack_path: &str, known_vanilla_names: &[String]) -> bool {

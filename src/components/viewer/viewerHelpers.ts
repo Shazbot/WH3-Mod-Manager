@@ -6,31 +6,54 @@ import {
   getPackNameFromPath,
 } from "../../utility/packFileHelpers";
 
-export interface WidestValue {
-  value: string;
-  width: number;
-}
+/**
+ * The values to measure for a column sized to a percentile of its rows.
+ *
+ * The percentile is taken by length, so that no cell is measured while the rows are read and the result does not depend
+ * on the font. It is the nearest rank over every value, empty ones included: a mostly empty column gets no samples.
+ * A few different values of the chosen length are returned, as they differ in width.
+ */
+export const pickPercentileSamples = (values: readonly string[], percentile: number, maxSamples: number): string[] => {
+  if (values.length === 0) return [];
+
+  const countByLength: number[] = [];
+  const samplesByLength: Array<Set<string>> = [];
+  for (const value of values) {
+    const length = value.length;
+    countByLength[length] = (countByLength[length] ?? 0) + 1;
+    if (length === 0) continue;
+    const samples = (samplesByLength[length] ??= new Set<string>());
+    if (samples.size < maxSamples) samples.add(value);
+  }
+
+  const rank = Math.max(1, Math.ceil(values.length * Math.min(1, Math.max(0, percentile))));
+  let seen = 0;
+  for (let length = 0; length < countByLength.length; length++) {
+    seen += countByLength[length] ?? 0;
+    if (seen >= rank) return [...(samplesByLength[length] ?? [])];
+  }
+  return [];
+};
 
 /**
- * Keeps the value a column has to be wide enough to display, comparing by rendered width.
- *
- * The longest value by character count is not the widest one in a proportional font, and for a key
- * column that difference is what puts an ellipsis on the value you most need to read in full.
- *
- * `maxGlyphWidthPx` is an upper bound on a single glyph's advance in the measured font. A candidate
- * whose length times that bound cannot reach the incumbent is skipped without measuring, which keeps
- * this affordable when it runs once per cell.
+ * The columns that identify a row, in schema order: the ones the schema flags as keys, and where it flags none, the
+ * ones other tables reference.
  */
-export const pickWidestValue = (
-  current: WidestValue,
-  candidate: string,
-  measure: (text: string) => number,
-  maxGlyphWidthPx: number,
-): WidestValue => {
-  if (candidate.length * maxGlyphWidthPx < current.width) return current;
+export const getPlacementKeyColumns = (
+  fields: ReadonlyArray<{ name: string; is_key?: boolean }>,
+  referencedColumnNames: readonly string[],
+): number[] => {
+  const indexesWhere = (isKey: (field: { name: string; is_key?: boolean }) => boolean) =>
+    fields.flatMap((field, index) => (isKey(field) ? [index] : []));
+  const flagged = indexesWhere((field) => !!field.is_key);
+  return flagged.length > 0 ? flagged : indexesWhere((field) => referencedColumnNames.includes(field.name));
+};
 
-  const width = measure(candidate);
-  return width > current.width ? { value: candidate, width } : current;
+/** Schema column indexes in the order they are shown: the leading ones first, then the rest as the schema has them. */
+export const getColumnDisplayOrder = (columnCount: number, leadingColumns: readonly number[]): number[] => {
+  const leading = new Set(leadingColumns);
+  const rest = Array.from({ length: columnCount }, (_value, index) => index).filter((index) => !leading.has(index));
+  return [...leadingColumns, ...rest];
 };
 
 /**
@@ -256,3 +279,16 @@ export const chunkTableIntoRows = (schemaFields: SchemaField[], currentSchema: D
 export function getDroppedPackPaths(paths: string[]): string[] {
   return paths.filter((p) => p && p.toLowerCase().endsWith(".pack"));
 }
+
+const SIDEBAR_INITIAL_WIDTH_SHARE = 0.17;
+const SIDEBAR_INITIAL_MIN_WIDTH_PX = 260;
+const SIDEBAR_INITIAL_MAX_WIDTH_PX = 360;
+
+/** The width the viewer's sidebar starts at. The user can drag it beyond these limits. */
+export const getInitialSidebarWidth = (windowWidth: number): number =>
+  Math.round(
+    Math.min(
+      SIDEBAR_INITIAL_MAX_WIDTH_PX,
+      Math.max(SIDEBAR_INITIAL_MIN_WIDTH_PX, windowWidth * SIDEBAR_INITIAL_WIDTH_SHARE),
+    ),
+  );

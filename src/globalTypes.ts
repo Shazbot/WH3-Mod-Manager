@@ -422,6 +422,11 @@ declare global {
     isShowingHiddenSkills: boolean;
     isShowingHiddenModifiersInsideSkills: boolean;
     isCheckingSkillRequirements: boolean;
+    //DB viewer tables
+    isViewerKeyColumnFirst: boolean;
+    isViewerKeyColumnPinned: boolean;
+    /** Table cell text in whole pixels. */
+    viewerTableTextSize: number;
     skillTreesDisplayMode: TreeDisplayMode;
     technologyTreesDisplayMode: TreeDisplayMode;
     skillNodesToLevel: Record<string, number>;
@@ -456,6 +461,11 @@ declare global {
     | "isShowingHiddenSkills"
     | "isShowingHiddenModifiersInsideSkills"
     | "isCheckingSkillRequirements"
+  >;
+
+  type ViewerTableOptions = Pick<
+    AppState,
+    "isViewerKeyColumnFirst" | "isViewerKeyColumnPinned" | "viewerTableTextSize"
   >;
 
   /** The options block shared by the config file and the renderer payload. */
@@ -521,6 +531,9 @@ declare global {
     | "isShowingHiddenSkills"
     | "isShowingHiddenModifiersInsideSkills"
     | "isCheckingSkillRequirements"
+    | "isViewerKeyColumnFirst"
+    | "isViewerKeyColumnPinned"
+    | "viewerTableTextSize"
     | "skillTreesDisplayMode"
     | "technologyTreesDisplayMode"
     | "hiddenMainWindowTabs"

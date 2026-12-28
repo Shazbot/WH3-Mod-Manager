@@ -507,10 +507,10 @@ const HeadlessVirtualTree = React.memo(
                 event.stopPropagation();
                 onOpenInNewTab(node);
               }}
-              className="relative select-none whitespace-nowrap"
+              className="relative select-none min-w-0 truncate"
               title={getNodeFullPath(node, nodeById as Map<INode["id"], INode>).replaceAll("\\", "/")}
             >
-              {node.name}
+              {treeTab === "db" && isBranch ? getDBGroupLabel(node.name) : node.name}
             </span>
           </div>
         </div>
@@ -549,6 +549,12 @@ const HeadlessVirtualTree = React.memo(
     );
   },
 );
+
+/**
+ * A DB table group as the tree shows it: every one ends in `_tables`, so the ending says nothing. Display only, as
+ * paths, the filter and menus go by the node's name.
+ */
+const getDBGroupLabel = (groupName: string): string => groupName.replace(/_tables$/, "") || groupName;
 
 const ArrowIconForHeadlessTree = ({ isOpen }: { isOpen: boolean }) => {
   const classes = cx(
@@ -2133,26 +2139,23 @@ const PackTablesTreeView = React.memo(
           }}
           getNodeClassName={(node, item, isBranch) => {
             const isContextTarget = isContextMenuTarget(node, treeTab, isBranch, nodeById);
-            const parentNode = node.parent == null ? undefined : nodeById.get(node.parent);
-            const siblingIndex = parentNode?.children.indexOf(node.id) ?? 0;
-            const isStriped = siblingIndex >= 0 && siblingIndex % 2 === 1;
             return (
-              "flex items-center h-full hover:overflow-visible cursor-pointer rounded " +
-              (isBranch ? "font-medium text-gray-200 " : "text-gray-300 ") +
+              "flex items-center h-full min-w-0 text-sm cursor-pointer rounded " +
+              "focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-gray-200 " +
+              (isBranch ? "font-medium " : "") +
               (isContextTarget
-                ? "bg-blue-700/60 "
+                ? "bg-blue-700/60 text-white ring-1 ring-inset ring-blue-300"
                 : item.isSelected()
-                  ? "bg-gray-700/60 "
-                  : isStriped
-                    ? "bg-gray-800/40 "
-                    : "") +
-              "hover:underline"
+                  ? "bg-blue-600/40 text-white"
+                  : (isBranch ? "text-gray-200" : "text-gray-300") + " hover:bg-gray-700/50")
             );
           }}
-          getNodeStyle={(node, item) => ({
-            marginLeft: PACK_TREE_INDENT_PX * item.getItemMeta().level,
-            opacity: 1,
-          })}
+          getNodeStyle={(node, item) => {
+            // The list gives each row the full width, so the indent has to come out of it for a long name to end
+            // in an ellipsis rather than past the edge.
+            const indent = PACK_TREE_INDENT_PX * item.getItemMeta().level;
+            return { marginLeft: indent, width: `calc(100% - ${indent}px)`, opacity: 1 };
+          }}
           onScroll={(scrollTop) => {
             treeScrollTopsRef.current[treeTab] = scrollTop;
           }}

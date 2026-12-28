@@ -486,10 +486,21 @@ describe("tauri config and game members", () => {
     const appSelectContentFolder = vi.fn(async () => null);
     const { api, channels } = make({ appSelectContentFolder });
     api.onSkillsViewOptions(vi.fn());
-    expect(channels).toEqual(["setSkillsViewOptions"]);
+    api.onViewerTableOptions(vi.fn());
+    expect(channels).toEqual(["setSkillsViewOptions", "setViewerTableOptions"]);
     api.selectContentFolder(undefined);
     api.selectContentFolder("wh2");
     expect(appSelectContentFolder.mock.calls).toEqual([[null], ["wh2"]]);
+  });
+
+  it("sends the DB viewer table options as JSON", async () => {
+    const appSetViewerTableOptions = vi.fn(async () => null);
+    const { api } = make({ appSetViewerTableOptions });
+    const options = { isViewerKeyColumnFirst: true, isViewerKeyColumnPinned: false, viewerTableTextSize: 16 };
+
+    api.setViewerTableOptions(options);
+
+    await vi.waitFor(() => expect(appSetViewerTableOptions).toHaveBeenCalledWith(JSON.stringify(options)));
   });
 
   it("calls the saves commands and listens on the saves channels", async () => {

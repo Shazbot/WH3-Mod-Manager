@@ -155,17 +155,19 @@ Keep pane captions, counts, category headings, and empty states aligned to the s
 
 ### Pack-table viewer
 
-Pack-table inspection uses AG Grid and must remain a data-dense editable grid, not a card or tile layout. The implementation has two row-height modes:
+Pack-table inspection uses AG Grid and must remain a data-dense editable grid, not a card or tile layout. Cell text is `14px` by default; a "Text size" picker in the bottom action row sets it from `12px` to `18px` in whole pixels, remembered between sessions. It changes cells only. Row height follows the text size:
 
-| Table mode  |                         Row height | Use             |
-| ----------- | ---------------------------------: | --------------- |
-| Normal      | `36px` (`28px` content plus `8px`) | Ordinary tables |
-| Dense/large | `31px` (`23px` content plus `8px`) | Large tables    |
+| Table mode  |    Row height | At `14px` | Use             |
+| ----------- | ------------: | --------: | --------------- |
+| Normal      | text + `16px` |    `30px` | Ordinary tables |
+| Dense/large | text + `12px` |    `26px` | Large tables    |
 
 Additional verified geometry:
 
-- Cell text is `1.1rem` (`17.6px`); AG Grid headers are approximately `14px` at medium weight and may wrap to a maximum of two lines with `1.15` line height.
-- Horizontal cell padding is `10px`. Numeric columns have a `56px` minimum; checkbox columns `36px`; row-index columns at least `50px` plus approximately `20px` internal padding; ordinary text content has a `110px` minimum.
+- AG Grid headers are `14px` at medium weight and may wrap to a maximum of two lines with `1.15` line height. A header takes about `40px` around its label, filter button included; the filter button stays visible.
+- A column is sized to the 95th percentile of all its rows, empty ones included, capped at `260px` of content, and never narrower than its header. A cell whose value is cut off shows the whole value in its tooltip. Dragging a column wider still works.
+- Horizontal cell padding is `10px`. Numeric columns have a `44px` minimum; checkbox columns `32px`; row-index columns at least `50px` plus approximately `20px` internal padding; ordinary text content has a `64px` minimum.
+- "Key column first" (on by default) puts the key columns beside the row numbers, in schema order; off, the table uses schema order. "Pin key column" (on by default) keeps the first of them in view while scrolling right, and is disabled while "Key column first" is off. Both are hidden for a table without a key. The key is the schema's key flag, or else the columns other tables reference. Selection, copy and paste follow the order on screen; whole rows are copied in schema order.
 - The pinned key column may expand to a `280px` maximum-content width on hover. Pinned/selection affordances must remain visible while horizontal scrolling.
 - Header and cell separators use a solid `rgba(148,163,184,.32)` line. Odd rows use `rgba(148,163,184,.07)`; hover uses `rgba(96,165,250,.12)`.
 - Selected cells use `rgba(59,130,246,.22)` with an inset border around `rgba(96,165,250,.7)`. Selected headers and row indexes use the existing darker blue overlays.
@@ -180,7 +182,8 @@ The bottom action row uses compact buttons around `px-3 py-2` and `text-sm`. The
 
 The viewer toolbar is a single compact row: vertically centered, `py-1`, right padding around `8px`, dark `gray-800` surface, and a bottom border in `gray-600`.
 
-- The resizable file/tree sidebar defaults to about `17%`; the icon-only sidebar threshold is `300px`.
+- The resizable file/tree sidebar starts at `17%` of the window, kept between `260px` and `360px`, and can then be dragged to any width; the icon-only sidebar threshold is `300px`.
+- Tree rows are `28px` with `14px` text on one line; a long name ends in an ellipsis and its full path is the tooltip. The DB tab leaves the `_tables` ending off table groups (display only). Rows have no stripes or underline: hover is a plain highlight, the selected row a blue fill, a context-menu target a stronger blue with a ring, and keyboard focus a light outline.
 - File actions use small `text-sm` controls. File uses purple (`purple-600`), Save uses green (`green-600`), and Save As uses blue (`blue-600`). These colors communicate action families and should not become decorative fills across the application.
 - Toolbar icon buttons use compact horizontal padding, a small shadow, and a rounded utility shape. A global-search button has a `Ctrl+Shift+F` title and must remain discoverable through a tooltip or accessible label.
 - Pack tabs and file tabs are small rounded bordered tabs. Active pack tabs use `gray-700` with a `gray-500` border and white text; inactive tabs use `gray-800`, muted text, and a `gray-700` border with a subdued hover. Labels cap around `220px` and truncate. Dirty tabs show a leading dot; close icons are muted until hovered.
@@ -283,7 +286,7 @@ Recommended roles:
 - Roboto as a compatible fallback for dense data surfaces and environments where Inter is unavailable.
 - Libre Baskerville only for an intentional explanatory/editorial emphasis, never for dense mod rows or table cells.
 
-Typography should establish hierarchy through size, weight, and muted color rather than large headings. Existing key roles are `text-xs` for compact hints, `text-sm` for controls and metadata, `1rem`–`1.25rem` for row titles by density, and `1.1rem` for pack-table cells. Keep line heights tight enough for scanning but high enough to avoid clipped wrapped headers or translated strings.
+Typography should establish hierarchy through size, weight, and muted color rather than large headings. Existing key roles are `text-xs` for compact hints, `text-sm` for controls and metadata, `1rem`–`1.25rem` for row titles by density, and `14px` (adjustable `12px`–`18px`) for pack-table cells. Keep line heights tight enough for scanning but high enough to avoid clipped wrapped headers or translated strings.
 
 Do not assume that a font loaded in CSS is already applied globally. Verify the target component’s actual `font-family` before documenting or changing a typography value.
 

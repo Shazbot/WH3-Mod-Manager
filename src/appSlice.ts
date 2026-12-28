@@ -37,6 +37,7 @@ import { isHideableMainWindowTab } from "./utility/frontend/mainWindowTabs";
 import { DEFAULT_DB_TABLE_ROOT } from "./utility/packFileHelpers";
 import { uncategorizedCategoryName } from "./utility/categoryNames";
 import { sanitizeRecentPackPaths } from "./utility/recentPackPaths";
+import { clampViewerTableTextSize } from "./utility/viewerTableOptions";
 
 const packFilePathKey = (path: string) => path.replaceAll("/", "\\").toLowerCase();
 
@@ -1325,6 +1326,11 @@ const appSlice = createSlice({
         fromConfigAppState.isShowingHiddenModifiersInsideSkills ?? state.isShowingHiddenModifiersInsideSkills;
       state.isCheckingSkillRequirements =
         fromConfigAppState.isCheckingSkillRequirements ?? state.isCheckingSkillRequirements;
+      state.isViewerKeyColumnFirst = fromConfigAppState.isViewerKeyColumnFirst ?? state.isViewerKeyColumnFirst;
+      state.isViewerKeyColumnPinned = fromConfigAppState.isViewerKeyColumnPinned ?? state.isViewerKeyColumnPinned;
+      state.viewerTableTextSize = clampViewerTableTextSize(
+        fromConfigAppState.viewerTableTextSize ?? state.viewerTableTextSize,
+      );
       state.skillTreesDisplayMode = fromConfigAppState.skillTreesDisplayMode ?? state.skillTreesDisplayMode;
       state.technologyTreesDisplayMode =
         fromConfigAppState.technologyTreesDisplayMode ?? state.technologyTreesDisplayMode;
@@ -2192,6 +2198,14 @@ const appSlice = createSlice({
       state.isShowingHiddenModifiersInsideSkills = action.payload.isShowingHiddenModifiersInsideSkills;
       state.isCheckingSkillRequirements = action.payload.isCheckingSkillRequirements;
     },
+    setViewerTableOptions: (state: AppState, action: PayloadAction<Partial<ViewerTableOptions>>) => {
+      const { isViewerKeyColumnFirst, isViewerKeyColumnPinned, viewerTableTextSize } = action.payload;
+      if (isViewerKeyColumnFirst !== undefined) state.isViewerKeyColumnFirst = isViewerKeyColumnFirst;
+      if (isViewerKeyColumnPinned !== undefined) state.isViewerKeyColumnPinned = isViewerKeyColumnPinned;
+      if (viewerTableTextSize !== undefined) {
+        state.viewerTableTextSize = clampViewerTableTextSize(viewerTableTextSize);
+      }
+    },
     setSkillTreesDisplayMode: (state: AppState, action: PayloadAction<TreeDisplayMode>) => {
       state.skillTreesDisplayMode = action.payload;
       if (action.payload !== "tab") {
@@ -2424,6 +2438,7 @@ export const {
   setIsShowingHiddenModifiersInsideSkills,
   setIsCheckingSkillRequirements,
   setSkillsViewOptions,
+  setViewerTableOptions,
   setSkillTreesDisplayMode,
   setTechnologyTreesDisplayMode,
   toggleMainWindowTabHidden,

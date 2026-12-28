@@ -24,7 +24,7 @@ import { AllCommunityModule, ModuleRegistry } from "ag-grid-community";
 import { DEFAULT_DB_TABLE_ROOT, getDBPackedFilePath, getPackNameFromPath } from "../../utility/packFileHelpers";
 import { buildDefaultCellValue, buildDefaultRowSchemaFields, parseEditedCellValue } from "../../utility/dbRowCells";
 import { AmendedSchemaField, DBVersion, Field, PackedFile, SCHEMA_FIELD_TYPE } from "../../packFileTypes";
-import { setDeepCloneTarget } from "@/src/appSlice";
+import { setDeepCloneTarget, setViewerTableOptions } from "@/src/appSlice";
 import { dataFromBackend } from "./packDataStore";
 import debounce from "just-debounce-it";
 import {
@@ -39,11 +39,13 @@ import {
 import type { ShowViewerDialog } from "./viewerDialogs";
 import {
   buildKeyPrefixDisplay,
+  getColumnDisplayOrder,
   getPercentileWidth,
-  pickWidestValue,
+  getPlacementKeyColumns,
+  pickPercentileSamples,
   type KeyPrefixDisplay,
-  type WidestValue,
 } from "./viewerHelpers";
+import { VIEWER_TABLE_TEXT_SIZE_MAX, VIEWER_TABLE_TEXT_SIZE_MIN } from "../../utility/viewerTableOptions";
 import { makeSelectCurrentPackData, makeSelectCurrentPackUnsavedFiles } from "./viewerSelectors";
 import { vanillaPackNames } from "@/src/supportedGames";
 import { isDBCloneTableIgnored } from "@/src/utility/dbCloneTableRouting";
@@ -65,14 +67,19 @@ import { useTableFeatures } from "./tableFeatures/useTableFeatures";
 
 const BIG_TABLE_ROW_THRESHOLD = 20000;
 const BIG_TABLE_CELL_THRESHOLD = 2000000;
-// Line box plus the space around it, at the 17.6px cells render at.
-const BIG_TABLE_ROW_HEIGHT = 23 + 8;
-const NORMAL_TABLE_ROW_HEIGHT = 28 + 8;
-/** Floor for a numeric column; above this they are sized to their widest value like text ones. */
-const NUMERIC_COLUMN_MIN_WIDTH_PX = 56;
-const BIG_TABLE_CHECKBOX_COL_WIDTH = 36;
+// What a row adds to the text size, so that row heights follow it. Less in large tables.
+const BIG_TABLE_ROW_SPACING_PX = 12;
+const NORMAL_TABLE_ROW_SPACING_PX = 16;
+/** Floor for a numeric column; above this they are sized to their values like text ones. */
+const NUMERIC_COLUMN_MIN_WIDTH_PX = 44;
+const CHECKBOX_COL_WIDTH_PX = 32;
+/** The most a column takes for its values, however long they are. Dragging it wider still works. */
+const COLUMN_MAX_CONTENT_WIDTH_PX = 260;
+/** Columns are sized to this share of their rows, so that a few long values do not set the width for all. */
+const COLUMN_WIDTH_PERCENTILE = 0.95;
+const COLUMN_WIDTH_MAX_SAMPLES = 8;
 const FIXED_SIZING_ROW_THRESHOLD = 1000;
-const TABLE_PREP_CACHE_VERSION = 5;
+const TABLE_PREP_CACHE_VERSION = 6;
 const ROW_INDEX_COLUMN_MIN_WIDTH = 50;
 const ROW_INDEX_COLUMN_PADDING_PX = 20;
 const SELECTION_AUTO_SCROLL_EDGE_PX = 32;
@@ -97,13 +104,11 @@ const HIDDEN_COLUMN_TOOLTIP_LIMIT = 30;
 const MIDDLE_AUTO_SCROLL_DRAG_THRESHOLD_PX = 8;
 const SELECTION_AUTO_SCROLL_MAX_STEP_PX = 24;
 const CONTEXT_MENU_VIEWPORT_PADDING_PX = 8;
-// Cells render at `.ag-cell { font-size: 1.1rem }` from index.css, which is 17.6px. Measuring them
-// at anything smaller makes every column narrower than its contents, which shows up as ellipsised
-// values in whichever column holds the longest text - usually a key column.
-const GRID_CELL_FONT = '400 17.6px "Inter", "Roboto", Arial, sans-serif';
-const ROW_INDEX_GRID_CELL_FONT = GRID_CELL_FONT;
-/** Upper bound on one glyph's advance at GRID_CELL_FONT, generous enough to cover full-width ones. */
-const GRID_CELL_MAX_GLYPH_WIDTH_PX = 24;
+/**
+ * The font cells render in at the chosen text size. index.css draws them at the same size, through
+ * `--pack-table-font-size`: measuring smaller than that leaves every column narrower than its contents.
+ */
+const getGridCellFont = (textSize: number): string => `400 ${textSize}px "Inter", "Roboto", Arial, sans-serif`;
 const TEXT_COLUMN_WIDTH_CHAR_PX = 9;
 /**
  * Space a cell needs around its value: twice the `--ag-cell-horizontal-padding` set on the grid in
@@ -119,10 +124,10 @@ const CELL_CONTENT_PADDING_PX = 24;
  * margin and a padding on the label inside it, and whatever the theme adds around those, and every
  * attempt to add that up from the stylesheets got a different answer than the browser did.
  */
-const HEADER_CHROME_FALLBACK_PX = 64;
+const HEADER_CHROME_FALLBACK_PX = 40;
 /** Ignore a measurement outside this range: the grid was not laid out yet, or the DOM moved on. */
 const HEADER_CHROME_PLAUSIBLE_RANGE_PX = { min: 4, max: 200 };
-const TEXT_COLUMN_WIDTH_MIN_PX = 110;
+const TEXT_COLUMN_WIDTH_MIN_PX = 64;
 /**
  * How much width the pinned key column may take for its values.
  *
@@ -131,8 +136,6 @@ const TEXT_COLUMN_WIDTH_MIN_PX = 110;
  * all the rest. Past this the value ellipsises, and hovering the cell shows the whole of it.
  */
 const PINNED_KEY_COLUMN_MAX_CONTENT_WIDTH_PX = 280;
-/** Keep the common case visible while allowing unusually long keys to use hover expansion. */
-const PINNED_KEY_COLUMN_TARGET_PERCENTILE = 0.95;
 const GRID_HEADER_FONT = '500 14px "Inter", "Roboto", Arial, sans-serif';
 const KEY_HEADER_ICON_WIDTH_PX = 22;
 const COLUMN_HEADER_DISPLAY_NAMES: Record<string, string> = {
@@ -144,6 +147,11 @@ const COLUMN_HEADER_DISPLAY_NAMES: Record<string, string> = {
   "num men": "viewerColumnMen",
   "num ships": "viewerColumnShips",
 };
+
+const TEXT_SIZE_OPTIONS = Array.from(
+  { length: VIEWER_TABLE_TEXT_SIZE_MAX - VIEWER_TABLE_TEXT_SIZE_MIN + 1 },
+  (_value, index) => VIEWER_TABLE_TEXT_SIZE_MIN + index,
+);
 
 const AG_GRID_MODULES_KEY = "__whmmAgGridModulesRegistered";
 const globalAny = globalThis as unknown as Record<string, unknown>;
@@ -225,7 +233,16 @@ const measureTextWidth = (text: string, font: string): number => {
   return Math.ceil(textMeasureContext.measureText(text).width);
 };
 
-const measureGridCellText = (text: string): number => measureTextWidth(text, GRID_CELL_FONT);
+/** A cell's text width. Numeric cells use tabular figures, which the canvas does not: every digit is a zero there. */
+const measureCellText = (text: string, font: string, isNumeric: boolean): number =>
+  measureTextWidth(isNumeric ? text.replace(/\d/g, "0") : text, font);
+
+/** The widest of a column's sample values, with the room a cell needs around it. Zero without any. */
+const getSampleContentWidth = (samples: readonly string[], font: string, isNumeric: boolean): number => {
+  if (samples.length === 0) return 0;
+  const textWidth = samples.reduce((widest, sample) => Math.max(widest, measureCellText(sample, font, isNumeric)), 0);
+  return Math.ceil(textWidth + CELL_CONTENT_PADDING_PX);
+};
 
 /**
  * Measured once per session, then reused: the header chrome is the same for every grid.
@@ -340,7 +357,7 @@ const findAllDefaultColumnIndexes = (
 
   for (let colIndex = 0; colIndex < currentSchema.fields.length; colIndex++) {
     const field = currentSchema.fields[colIndex];
-    if (!field || keyColumnSet.has(field.name)) continue;
+    if (!field || field.is_key || keyColumnSet.has(field.name)) continue;
 
     const fieldKey = getColumnFieldKey(colIndex);
     const defaultValue = columnDefaultValues[colIndex];
@@ -443,6 +460,22 @@ const buildTableCacheKey = (
   ].join("|");
 };
 
+/** Independent of the font, so that another text size only measures the samples again. */
+const getColumnWidthHint = (
+  rows: RowData[],
+  columnType: "numeric" | "checkbox" | "text",
+  colIndex: number,
+): ColumnWidthHint | undefined => {
+  // Checkboxes are a fixed size.
+  if (columnType === "checkbox") return undefined;
+
+  const fieldKey = getColumnFieldKey(colIndex);
+  const values = rows.map((row) =>
+    columnType === "numeric" ? formatFloatDisplayValue(row[fieldKey]) : String(row[fieldKey] ?? ""),
+  );
+  return { samples: pickPercentileSamples(values, COLUMN_WIDTH_PERCENTILE, COLUMN_WIDTH_MAX_SAMPLES) };
+};
+
 const prepareTableData = (
   packFile: PackedFile,
   currentSchema: DBVersion,
@@ -473,13 +506,6 @@ const prepareTableData = (
   const chunkedTable: AmendedSchemaField[][] = Array.from({ length: rowCount }, () => []);
   const data: RowData[] = Array.from({ length: rowCount }, (_value, rowIndex) => ({ __rowId: String(rowIndex) }));
   const lowerCaseColumnValues: string[][] = Array.from({ length: columnCount }, () => new Array(rowCount));
-  const textNonEmptyCounts = new Array(columnCount).fill(0);
-  const textMaxLengths = new Array(columnCount).fill(0);
-  const textWidestValues = new Array<string>(columnCount).fill("");
-  const textWidestWidths = new Array<number>(columnCount).fill(0);
-  const isKeyTextColumn = currentSchema.fields.map(
-    (field, colIndex) => columns[colIndex]?.type === "text" && keyColumnNamesUnderscore.includes(field.name),
-  );
 
   for (let rowIndex = 0; rowIndex < rowCount; rowIndex++) {
     for (let colIndex = 0; colIndex < columnCount; colIndex++) {
@@ -491,45 +517,10 @@ const prepareTableData = (
       const cellValue = resolveCellValue(cell);
       data[rowIndex][getColumnFieldKey(colIndex)] = cellValue;
       lowerCaseColumnValues[colIndex][rowIndex] = String(cell.resolvedKeyValue).toLowerCase();
-
-      // Checkboxes are a fixed size; everything else is sized from its values.
-      if (columns[colIndex]?.type === "checkbox") continue;
-      const value = String(cellValue ?? "");
-      if (value.length === 0) continue;
-
-      textNonEmptyCounts[colIndex]++;
-      if (isKeyTextColumn[colIndex]) {
-        // A key column has to fit exactly, so it is sized off its widest value rather than its
-        // longest one.
-        const widest = pickWidestValue(
-          { value: textWidestValues[colIndex], width: textWidestWidths[colIndex] },
-          value,
-          measureGridCellText,
-          GRID_CELL_MAX_GLYPH_WIDTH_PX,
-        );
-        textWidestValues[colIndex] = widest.value;
-        textWidestWidths[colIndex] = widest.width;
-        textMaxLengths[colIndex] = Math.max(textMaxLengths[colIndex], value.length);
-      } else if (value.length > textMaxLengths[colIndex]) {
-        // Every other column goes by the longest value, which costs one measurement per column
-        // rather than one per cell.
-        textMaxLengths[colIndex] = value.length;
-        textWidestValues[colIndex] = value;
-      }
     }
   }
 
-  const columnWidthHints: Array<ColumnWidthHint | undefined> = columns.map((column, colIndex) => {
-    if (column.type === "checkbox") return undefined;
-
-    const nonEmptyCount = textNonEmptyCounts[colIndex];
-    const maxLength = textMaxLengths[colIndex];
-    if (nonEmptyCount === 0 || maxLength === 0) {
-      return { maxLength: 0, nonEmptyCount: 0, widestValue: "" };
-    }
-
-    return { maxLength, nonEmptyCount, widestValue: textWidestValues[colIndex] ?? "" };
-  });
+  const columnWidthHints = columns.map((column, colIndex) => getColumnWidthHint(data, column.type, colIndex));
 
   return {
     chunkedTable,
@@ -544,39 +535,6 @@ const prepareTableData = (
 };
 
 const getResolvedCellLowerCase = (value: string): string => value.toLowerCase();
-
-const getUpdatedTextColumnWidthHint = (
-  preparedTableData: PreparedTableData,
-  columnIndex: number,
-): ColumnWidthHint | undefined => {
-  if (preparedTableData.columns[columnIndex]?.type === "checkbox") return undefined;
-
-  // Both lists hold the space-separated display name, so this is the same test prepareTableData makes.
-  const isKeyTextColumn =
-    preparedTableData.columns[columnIndex]?.type === "text" &&
-    preparedTableData.keyColumnNames.includes(preparedTableData.columnHeaders[columnIndex] ?? "");
-
-  let nonEmptyCount = 0;
-  let widest: WidestValue = { value: "", width: 0 };
-  let maxLength = 0;
-
-  for (const row of preparedTableData.data) {
-    const rawValue = row[getColumnFieldKey(columnIndex)];
-    const value = rawValue == null ? "" : String(rawValue);
-    if (value.length === 0) continue;
-    nonEmptyCount++;
-    if (isKeyTextColumn) {
-      // By width rather than length, so an edited key column still fits exactly.
-      widest = pickWidestValue(widest, value, measureGridCellText, GRID_CELL_MAX_GLYPH_WIDTH_PX);
-      maxLength = Math.max(maxLength, value.length);
-    } else if (value.length > maxLength) {
-      maxLength = value.length;
-      widest = { value, width: 0 };
-    }
-  }
-
-  return { maxLength, nonEmptyCount, widestValue: widest.value };
-};
 
 const updatePreparedTableDataCell = (
   preparedTableData: PreparedTableData,
@@ -609,15 +567,7 @@ const updatePreparedTableDataCell = (
   nextLowerCaseColumnValues[colIndex] = nextLowerCaseColumn;
 
   const nextColumnWidthHints = [...preparedTableData.columnWidthHints];
-  nextColumnWidthHints[colIndex] = getUpdatedTextColumnWidthHint(
-    {
-      ...preparedTableData,
-      data: nextData,
-      chunkedTable: nextChunkedTable,
-      lowerCaseColumnValues: nextLowerCaseColumnValues,
-    },
-    colIndex,
-  );
+  nextColumnWidthHints[colIndex] = getColumnWidthHint(nextData, preparedTableData.columns[colIndex].type, colIndex);
 
   return {
     ...preparedTableData,
@@ -650,8 +600,8 @@ const appendPreparedTableDataRow = (
     chunkedTable: nextChunkedTable,
     lowerCaseColumnValues: nextLowerCaseColumnValues,
   };
-  const nextColumnWidthHints = preparedTableData.columnWidthHints.map((_hint, colIndex) =>
-    getUpdatedTextColumnWidthHint(nextPreparedTableData, colIndex),
+  const nextColumnWidthHints = preparedTableData.columns.map((column, colIndex) =>
+    getColumnWidthHint(nextData, column.type, colIndex),
   );
 
   return {
@@ -678,8 +628,8 @@ const removePreparedTableDataRows = (preparedTableData: PreparedTableData, rowIn
 
   return {
     ...nextPreparedTableData,
-    columnWidthHints: preparedTableData.columnWidthHints.map((_hint, colIndex) =>
-      getUpdatedTextColumnWidthHint(nextPreparedTableData, colIndex),
+    columnWidthHints: preparedTableData.columns.map((column, colIndex) =>
+      getColumnWidthHint(nextData, column.type, colIndex),
     ),
   };
 };
@@ -788,6 +738,7 @@ const getNoteWidths = (
   rows: RowData[],
   columns: Array<{ type?: string }>,
   getNote: NonNullable<TableFeature["getCellNote"]>,
+  font: string,
 ): ReadonlyMap<number, number> => {
   const widths = new Map<number, number>();
   const sample = rows.slice(0, NOTE_WIDTH_SAMPLE_ROWS);
@@ -795,7 +746,7 @@ const getNoteWidths = (
     if (column.type !== "text") return;
     const noteWidths = sample.flatMap((row) => {
       const note = getNote(Number(row.__rowId), colIndex);
-      return note ? [measureTextWidth(note, GRID_CELL_FONT)] : [];
+      return note ? [measureTextWidth(note, font)] : [];
     });
     if (noteWidths.length === 0) return;
     const width = getPercentileWidth(noteWidths, NOTE_WIDTH_TARGET_PERCENTILE, 0, NOTE_MAX_WIDTH_PX);
@@ -834,6 +785,19 @@ const NotedCellRenderer = (props: CustomCellRendererProps & { getNote?: GetCellN
   );
 };
 
+/** A cell's whole value when the grid draws only part of it, for its tooltip. */
+const getCutOffValue = (
+  gridRoot: HTMLElement | null,
+  rowIndex: number | null | undefined,
+  colId: string,
+  value: string,
+): string | undefined => {
+  const cell = gridRoot?.querySelector<HTMLElement>(`.ag-row[row-index="${rowIndex}"] .ag-cell[col-id="${colId}"]`);
+  if (!cell) return undefined;
+  const text = cell.querySelector<HTMLElement>(".ag-cell-value") ?? cell;
+  return [cell, text].some((element) => element.scrollWidth > element.clientWidth) ? value : undefined;
+};
+
 const AgGridWrapper = memo(
   ({
     rowData,
@@ -865,7 +829,10 @@ const AgGridWrapper = memo(
     tableSelectionKey,
     hiddenColumnIndexes,
     columnToReveal,
-    pinFirstKeyColumn,
+    keyColumnIndexes,
+    isKeyColumnFirst,
+    isKeyColumnPinned,
+    textSize,
     features,
     getSourceRowNote,
   }: {
@@ -899,13 +866,32 @@ const AgGridWrapper = memo(
     hiddenColumnIndexes: ReadonlySet<number>;
     /** Scrolled to when this is a new object. */
     columnToReveal: { col: number } | undefined;
-    pinFirstKeyColumn: boolean;
+    /** The columns that identify a row, in schema order. */
+    keyColumnIndexes: number[];
+    isKeyColumnFirst: boolean;
+    isKeyColumnPinned: boolean;
+    textSize: number;
     features: TableFeature[];
     /** `getCellNote` of the feature that has it. By itself, so that notes can key the column widths. */
     getSourceRowNote: TableFeature["getCellNote"];
   }) => {
     const localized: Record<string, string> = useContext(localizationContext);
     const keyColumnSet = useMemo(() => new Set(keyColumnNamesUnderscore), [keyColumnNamesUnderscore]);
+    const cellFont = getGridCellFont(textSize);
+    // Columns are identified by their schema index. A selection range is a range of places on screen, so that it
+    // covers what lies between its corners: `displayOrder` goes from a place to a column, `displayPosition` back.
+    const displayOrder = useMemo(
+      () => getColumnDisplayOrder(currentSchema.fields.length, isKeyColumnFirst ? keyColumnIndexes : []),
+      [currentSchema.fields.length, isKeyColumnFirst, keyColumnIndexes],
+    );
+    const displayPosition = useMemo(() => {
+      const positions: number[] = [];
+      displayOrder.forEach((colIndex, position) => (positions[colIndex] = position));
+      return positions;
+    }, [displayOrder]);
+    const displayOrderKey = displayOrder.join(",");
+    // A pinned column is always the first on screen, so there is none unless the key is.
+    const pinnedKeyColumnIndex = isKeyColumnFirst && isKeyColumnPinned ? (keyColumnIndexes[0] ?? -1) : -1;
     const gridRef = useRef<AgGridReact<RowData>>(null);
     const gridRootRef = useRef<HTMLDivElement | null>(null);
     const [selectionRanges, setSelectionRanges] = useState<SelectionRange[]>([]);
@@ -952,13 +938,14 @@ const AgGridWrapper = memo(
           .filter((colIndex) => Number.isInteger(colIndex) && colIndex >= 0);
         const visibleColumnSet = new Set(visibleColumns);
         const ranges = selectionRangesRef.current;
+        const position = col === -1 ? -1 : displayPosition[col];
         const isInSelection =
           isWholeSelection ||
           ranges.some(
             (range) =>
               displayedRow >= range.startRow &&
               displayedRow <= range.endRow &&
-              (col === -1 || (col >= range.startCol && col <= range.endCol)),
+              (col === -1 || (position >= range.startCol && position <= range.endCol)),
           );
 
         return {
@@ -977,7 +964,8 @@ const AgGridWrapper = memo(
             for (const range of ranges) {
               for (let rowIndex = range.startRow; rowIndex <= range.endRow; rowIndex++) {
                 const selectedColumns = columnsByRow.get(rowIndex) ?? new Set<number>();
-                for (let colIndex = range.startCol; colIndex <= range.endCol; colIndex++) {
+                for (let place = range.startCol; place <= range.endCol; place++) {
+                  const colIndex = displayOrder[place];
                   if (visibleColumnSet.has(colIndex)) selectedColumns.add(colIndex);
                 }
                 columnsByRow.set(rowIndex, selectedColumns);
@@ -998,7 +986,7 @@ const AgGridWrapper = memo(
           value: col === -1 ? undefined : data?.[getColumnFieldKey(col)],
         };
       },
-      [toSourceRows],
+      [displayOrder, displayPosition, toSourceRows],
     );
 
     /** The target of a key press or paste: the top left of the selection, or the focused cell. */
@@ -1008,13 +996,13 @@ const AgGridWrapper = memo(
         const startRow = Math.min(...ranges.map((range) => range.startRow));
         const startCol = Math.min(...ranges.map((range) => range.startCol));
         // That corner is not itself selected when separate ranges make up the selection.
-        return buildActionTarget(startRow, startCol, true);
+        return buildActionTarget(startRow, displayOrder[startCol], true);
       }
       const focused = gridRef.current?.api?.getFocusedCell();
       if (!focused) return undefined;
       const colId = focused.column.getColId();
       return buildActionTarget(focused.rowIndex, colId === "__rowIndex" ? -1 : Number(colId));
-    }, [buildActionTarget]);
+    }, [buildActionTarget, displayOrder]);
     const dragSelectionRef = useRef<DragSelectionState | null>(null);
     const dragPointerRef = useRef<{ clientX: number; clientY: number } | null>(null);
     const autoScrollFrameRef = useRef<number | null>(null);
@@ -1196,11 +1184,11 @@ const AgGridWrapper = memo(
     // Only the row height still varies with table size; column widths come from the contents either
     // way now.
     const isDenseTable = isBigTable || rowCount >= FIXED_SIZING_ROW_THRESHOLD;
-    const rowHeight = isDenseTable ? BIG_TABLE_ROW_HEIGHT : NORMAL_TABLE_ROW_HEIGHT;
+    const rowHeight = textSize + (isDenseTable ? BIG_TABLE_ROW_SPACING_PX : NORMAL_TABLE_ROW_SPACING_PX);
     const rowIndexColumnWidth = useMemo(() => {
-      const maxRowNumberWidth = measureTextWidth(String(Math.max(rowCount, 1)), ROW_INDEX_GRID_CELL_FONT);
+      const maxRowNumberWidth = measureTextWidth(String(Math.max(rowCount, 1)), cellFont);
       return Math.max(ROW_INDEX_COLUMN_MIN_WIDTH, Math.ceil(maxRowNumberWidth + ROW_INDEX_COLUMN_PADDING_PX));
-    }, [rowCount]);
+    }, [cellFont, rowCount]);
 
     const columnDefaultValues = useMemo(() => getColumnDefaultValues(currentSchema), [currentSchema]);
 
@@ -1215,12 +1203,12 @@ const AgGridWrapper = memo(
      * nothing to show a key in full.
      */
     const pinnedKeyPrefix = useMemo<KeyPrefixDisplay | undefined>(() => {
-      if (!pinFirstKeyColumn || firstKeyColumnIndex < 0) return undefined;
-      if (columns[firstKeyColumnIndex]?.type !== "text") return undefined;
+      if (pinnedKeyColumnIndex < 0) return undefined;
+      if (columns[pinnedKeyColumnIndex]?.type !== "text") return undefined;
 
-      const fieldKey = getColumnFieldKey(firstKeyColumnIndex);
+      const fieldKey = getColumnFieldKey(pinnedKeyColumnIndex);
       return buildKeyPrefixDisplay(rowData.map((row) => String(row[fieldKey] ?? "")));
-    }, [columns, firstKeyColumnIndex, pinFirstKeyColumn, rowData]);
+    }, [columns, pinnedKeyColumnIndex, rowData]);
 
     /**
      * Measure what the column now draws rather than the width hint, which knows only the full values
@@ -1228,55 +1216,41 @@ const AgGridWrapper = memo(
      * rather than the widest row so one unusually long key does not make every other row pay for it.
      */
     const pinnedKeyContentWidth = useMemo(() => {
-      if (!pinnedKeyPrefix || firstKeyColumnIndex < 0) return undefined;
+      if (!pinnedKeyPrefix || pinnedKeyColumnIndex < 0) return undefined;
 
-      const fieldKey = getColumnFieldKey(firstKeyColumnIndex);
-      const displayedWidths: number[] = [];
-      for (const row of rowData) {
+      const fieldKey = getColumnFieldKey(pinnedKeyColumnIndex);
+      const displayedValues = rowData.flatMap((row) => {
         const full = String(row[fieldKey] ?? "");
         const shown = pinnedKeyPrefix.shortened.get(full) ?? full;
-        if (shown.length === 0) continue;
-        displayedWidths.push(Math.ceil(measureTextWidth(shown, GRID_CELL_FONT) + CELL_CONTENT_PADDING_PX));
-      }
+        return shown.length === 0 ? [] : [shown];
+      });
+      const samples = pickPercentileSamples(displayedValues, COLUMN_WIDTH_PERCENTILE, COLUMN_WIDTH_MAX_SAMPLES);
 
-      return getPercentileWidth(
-        displayedWidths,
-        PINNED_KEY_COLUMN_TARGET_PERCENTILE,
-        TEXT_COLUMN_WIDTH_MIN_PX,
-        PINNED_KEY_COLUMN_MAX_CONTENT_WIDTH_PX,
-      );
-    }, [firstKeyColumnIndex, pinnedKeyPrefix, rowData]);
+      const contentWidth = getSampleContentWidth(samples, cellFont, false);
+      return Math.min(PINNED_KEY_COLUMN_MAX_CONTENT_WIDTH_PX, Math.max(TEXT_COLUMN_WIDTH_MIN_PX, contentWidth));
+    }, [cellFont, pinnedKeyColumnIndex, pinnedKeyPrefix, rowData]);
 
     /**
-     * What the column's values need. The header is not considered here - getHeaderMinWidth covers
-     * it, and it knows the header wraps onto two lines, so folding the unwrapped header width in
+     * The room a column takes for its values. The header is not considered here - getHeaderMinWidth
+     * covers it, and it knows the header wraps onto two lines, so folding the unwrapped header width in
      * here as well would size every column for a header that is never drawn on one line.
      */
-    const getContentWidth = useCallback(
-      (columnIndex: number) => {
-        const widestValue = columnWidthHints[columnIndex]?.widestValue ?? "";
-        if (widestValue.length === 0) return 0;
-        return Math.ceil(measureTextWidth(widestValue, GRID_CELL_FONT) + CELL_CONTENT_PADDING_PX);
-      },
-      [columnWidthHints],
-    );
-
     const getColumnWidth = useCallback(
       (columnIndex: number) => {
         const columnType = columns[columnIndex]?.type;
         // A checkbox is the same size whatever the value, so its content width is a constant.
-        if (columnType === "checkbox") return BIG_TABLE_CHECKBOX_COL_WIDTH;
-        if (columnType === "numeric") {
-          return Math.max(NUMERIC_COLUMN_MIN_WIDTH_PX, getContentWidth(columnIndex));
-        }
-        return Math.max(TEXT_COLUMN_WIDTH_MIN_PX, getContentWidth(columnIndex));
+        if (columnType === "checkbox") return CHECKBOX_COL_WIDTH_PX;
+        const isNumeric = columnType === "numeric";
+        const contentWidth = getSampleContentWidth(columnWidthHints[columnIndex]?.samples ?? [], cellFont, isNumeric);
+        const minWidth = isNumeric ? NUMERIC_COLUMN_MIN_WIDTH_PX : TEXT_COLUMN_WIDTH_MIN_PX;
+        return Math.min(COLUMN_MAX_CONTENT_WIDTH_PX, Math.max(minWidth, contentWidth));
       },
-      [columns, getContentWidth],
+      [cellFont, columns, columnWidthHints],
     );
 
     const noteWidths = useMemo(
-      () => (getSourceRowNote ? getNoteWidths(rowData, columns, getSourceRowNote) : NO_NOTE_WIDTHS),
-      [columns, getSourceRowNote, rowData],
+      () => (getSourceRowNote ? getNoteWidths(rowData, columns, getSourceRowNote, cellFont) : NO_NOTE_WIDTHS),
+      [cellFont, columns, getSourceRowNote, rowData],
     );
 
     const defaultColDef = useMemo<ColDef<RowData>>(
@@ -1291,26 +1265,42 @@ const AgGridWrapper = memo(
           const rowIndex = getSourceRowIndex(params.data);
           const colIndex = Number(params.colDef && "colId" in params.colDef ? params.colDef.colId : undefined);
           if (rowIndex === undefined || !Number.isInteger(colIndex)) return undefined;
-          const lines = featuresRef.current
-            .map((feature) => feature.getCellTooltip?.(rowIndex, colIndex))
-            .filter(Boolean);
+          // The pinned key shows the rest of itself on hover, and a checkbox has no text to cut off.
+          const isPinnedKey = colIndex === pinnedKeyColumnIndex && columns[colIndex]?.type === "text";
+          const cutOffValue =
+            isPinnedKey || columns[colIndex]?.type === "checkbox"
+              ? undefined
+              : getCutOffValue(
+                  gridRootRef.current,
+                  params.node?.rowIndex,
+                  String(colIndex),
+                  params.valueFormatted ?? String(params.value ?? ""),
+                );
+          const lines = [
+            cutOffValue,
+            ...featuresRef.current.map((feature) => feature.getCellTooltip?.(rowIndex, colIndex)),
+          ].filter(Boolean);
           return lines.length > 0 ? lines.join("\n") : undefined;
         },
         // autoHeaderHeight: true,
         // wrapHeaderText: true,
       }),
-      [canEditTable],
+      [canEditTable, columns, pinnedKeyColumnIndex],
     );
 
-    const isCellSelected = useCallback((rowIndex: number, colIndex: number) => {
-      return selectionRangesRef.current.some(
-        (range) =>
-          rowIndex >= range.startRow &&
-          rowIndex <= range.endRow &&
-          colIndex >= range.startCol &&
-          colIndex <= range.endCol,
-      );
-    }, []);
+    const isCellSelected = useCallback(
+      (rowIndex: number, colIndex: number) => {
+        const position = displayPosition[colIndex];
+        return selectionRangesRef.current.some(
+          (range) =>
+            rowIndex >= range.startRow &&
+            rowIndex <= range.endRow &&
+            position >= range.startCol &&
+            position <= range.endCol,
+        );
+      },
+      [displayPosition],
+    );
 
     const isRowSelected = useCallback(
       (rowIndex: number) => {
@@ -1334,15 +1324,15 @@ const AgGridWrapper = memo(
       const selectedColumns = new Set<number>();
       for (const range of selectionRanges) {
         if (range.startRow !== 0 || range.endRow !== rowCount - 1) continue;
-        for (let colIndex = range.startCol; colIndex <= range.endCol; colIndex++) {
-          selectedColumns.add(colIndex);
+        for (let place = range.startCol; place <= range.endCol; place++) {
+          selectedColumns.add(displayOrder[place]);
         }
       }
 
       return Array.from(selectedColumns)
         .sort((a, b) => a - b)
         .join(",");
-    }, [rowCount, selectionRanges]);
+    }, [displayOrder, rowCount, selectionRanges]);
 
     const columnDefs = useMemo<Array<ColDef<RowData>>>(() => {
       const rowIndexDef: ColDef<RowData> = {
@@ -1367,7 +1357,8 @@ const AgGridWrapper = memo(
         },
       };
 
-      const fieldDefs = currentSchema.fields.map((field, colIndex): ColDef<RowData> => {
+      const fieldDefs = displayOrder.map((colIndex): ColDef<RowData> => {
+        const field = currentSchema.fields[colIndex];
         const colType = columns[colIndex]?.type;
         const isFloatColumn = field?.field_type === "F32" || field?.field_type === "F64";
         const isKey = !!field && keyColumnSet.has(field.name);
@@ -1375,7 +1366,8 @@ const AgGridWrapper = memo(
         const displayHeaderName = getDisplayColumnHeader(fullHeaderName, localized);
         const headerName = (isKey ? "🔑 " : "") + displayHeaderName;
 
-        const isPinnedKeyColumn = pinFirstKeyColumn && colType === "text" && colIndex === firstKeyColumnIndex;
+        const isPinned = colIndex === pinnedKeyColumnIndex;
+        const isPinnedKeyColumn = isPinned && colType === "text";
         // The cap covers the values only. A header squeezed below what it needs would ellipsise with
         // nothing to reveal the rest of it, and headers are read once rather than scanned.
         const contentWidth = isPinnedKeyColumn
@@ -1396,7 +1388,7 @@ const AgGridWrapper = memo(
           // ag-grid only re-applies `pinned` when it is not undefined (updateSomeColumnState),
           // so leaving it off the def keeps whatever pinning the column already had - which made
           // the toggle a one-way trip.
-          pinned: pinFirstKeyColumn && colIndex === firstKeyColumnIndex ? "left" : null,
+          pinned: isPinned ? "left" : null,
           autoHeaderHeight: true,
           wrapHeaderText: true,
           headerClass: colType === "numeric" ? "pack-table-header pack-table-header-right" : "pack-table-header",
@@ -1473,9 +1465,9 @@ const AgGridWrapper = memo(
       isCellSelected,
       isRowSelected,
       columnDefaultValues,
-      firstKeyColumnIndex,
+      displayOrder,
       hiddenColumnIndexes,
-      pinFirstKeyColumn,
+      pinnedKeyColumnIndex,
       pinnedKeyContentWidth,
       pinnedKeyPrefix,
       localized,
@@ -1596,8 +1588,9 @@ const AgGridWrapper = memo(
         window.cancelAnimationFrame(autoScrollFrameRef.current);
         autoScrollFrameRef.current = null;
       }
+      // Ranges are places on screen, so another column order would leave them on other columns.
       setSelectionRanges([]);
-    }, [tableSelectionKey]);
+    }, [tableSelectionKey, displayOrderKey]);
 
     /** Selects and scrolls to a row or cell of the data. False when the grid does not hold it (yet). */
     const revealSelection = useCallback(
@@ -1611,19 +1604,15 @@ const AgGridWrapper = memo(
         if (node.rowIndex == null) return false;
 
         const lastColumnIndex = Math.max(0, currentSchema.fields.length - 1);
+        const position = selection.colIndex === undefined ? undefined : displayPosition[selection.colIndex];
         setSelectionRanges([
-          normalizeSelectionRange(
-            node.rowIndex,
-            selection.colIndex ?? 0,
-            node.rowIndex,
-            selection.colIndex ?? lastColumnIndex,
-          ),
+          normalizeSelectionRange(node.rowIndex, position ?? 0, node.rowIndex, position ?? lastColumnIndex),
         ]);
         api.ensureIndexVisible(node.rowIndex, "middle");
         if (selection.colIndex !== undefined) api.ensureColumnVisible(String(selection.colIndex));
         return true;
       },
-      [currentSchema.fields.length],
+      [currentSchema.fields.length, displayPosition],
     );
 
     useEffect(() => {
@@ -1688,12 +1677,12 @@ const AgGridWrapper = memo(
         if (!Number.isFinite(rowIndex) || rowIndex < 0) return;
 
         const rawColId = cellElement.getAttribute("col-id") ?? "";
-        const colIndex = rawColId === "__rowIndex" ? 0 : Number(rawColId);
-        if (!Number.isFinite(colIndex) || colIndex < 0) return;
+        const position = rawColId === "__rowIndex" ? 0 : displayPosition[Number(rawColId)];
+        if (position === undefined) return;
 
-        updateDragSelection(rowIndex, colIndex);
+        updateDragSelection(rowIndex, position);
       },
-      [updateDragSelection],
+      [displayPosition, updateDragSelection],
     );
 
     const stopAutoScroll = useCallback(() => {
@@ -1845,18 +1834,18 @@ const AgGridWrapper = memo(
 
         const colId = event.column?.getColId() ?? "";
         const isRowHeader = colId === "__rowIndex";
-        const colIndex = isRowHeader ? 0 : Number(colId);
-        if (!isRowHeader && (!Number.isFinite(colIndex) || colIndex < 0)) return;
+        const position = isRowHeader ? 0 : displayPosition[Number(colId)];
+        if (position === undefined) return;
 
         const baseRanges = hasAdditiveSelectionModifier(mouseEvent) ? selectionRangesRef.current : [];
         const nextRange = isRowHeader
           ? normalizeSelectionRange(rowIndex, 0, rowIndex, currentSchema.fields.length - 1)
-          : normalizeSelectionRange(rowIndex, colIndex, rowIndex, colIndex);
+          : normalizeSelectionRange(rowIndex, position, rowIndex, position);
 
         dragSelectionRef.current = {
           mode: isRowHeader ? "row" : "cells",
           anchorRow: rowIndex,
-          anchorCol: isRowHeader ? 0 : colIndex,
+          anchorCol: position,
           baseRanges,
         };
         dragPointerRef.current = { clientX: mouseEvent.clientX, clientY: mouseEvent.clientY };
@@ -1867,7 +1856,7 @@ const AgGridWrapper = memo(
           mouseEvent.preventDefault();
         }
       },
-      [currentSchema.fields, startAutoScroll],
+      [currentSchema.fields, displayPosition, startAutoScroll],
     );
 
     const onCellMouseOver = useCallback(
@@ -1888,12 +1877,12 @@ const AgGridWrapper = memo(
         if (typeof rowIndex !== "number" || rowIndex < 0) return;
 
         const colId = event.column?.getColId() ?? "";
-        const hoveredColIndex = colId === "__rowIndex" ? dragSelection.anchorCol : Number(colId);
-        if (!Number.isFinite(hoveredColIndex) || hoveredColIndex < 0) return;
+        const hoveredPosition = colId === "__rowIndex" ? dragSelection.anchorCol : displayPosition[Number(colId)];
+        if (hoveredPosition === undefined) return;
 
-        updateDragSelection(rowIndex, hoveredColIndex);
+        updateDragSelection(rowIndex, hoveredPosition);
       },
-      [stopAutoScroll, updateDragSelection],
+      [displayPosition, stopAutoScroll, updateDragSelection],
     );
 
     const onKeyDownCapture = useCallback(
@@ -1956,17 +1945,22 @@ const AgGridWrapper = memo(
               const endRow = Math.max(...groupedRanges.map((range) => range.endRow));
               const selectedColumns = new Set<number>();
               for (const range of groupedRanges) {
-                for (let colIndex = range.startCol; colIndex <= range.endCol; colIndex++) {
-                  selectedColumns.add(colIndex);
+                for (let place = range.startCol; place <= range.endCol; place++) {
+                  selectedColumns.add(place);
                 }
               }
 
-              // Whole rows are copied complete. In a part of a row a hidden column would be a value nobody saw, and
-              // would shift the ones after it when the block is pasted over the visible columns again.
-              const isWholeRow = selectedColumns.size === currentSchema.fields.length;
-              const orderedColumns = Array.from(selectedColumns)
-                .filter((colIndex) => isWholeRow || api.getColumn(String(colIndex))?.isVisible())
-                .sort((first, second) => first - second);
+              // Whole rows are copied complete and in the schema's order, whatever the screen shows: that is the
+              // table's own format, which pasting a full width block reads back. A part of a row is copied as it is
+              // seen: in the order on screen, and without hidden columns, whose values nobody saw and which would
+              // shift the ones after them when the block is pasted over the visible columns again.
+              const orderedColumns =
+                selectedColumns.size === currentSchema.fields.length
+                  ? currentSchema.fields.map((_field, colIndex) => colIndex)
+                  : Array.from(selectedColumns)
+                      .sort((first, second) => first - second)
+                      .map((place) => displayOrder[place])
+                      .filter((colIndex) => api.getColumn(String(colIndex))?.isVisible());
               if (orderedColumns.length === 0) return "";
 
               const lines: string[] = [];
@@ -2012,7 +2006,7 @@ const AgGridWrapper = memo(
         await copyTextToClipboard(value == null ? "" : String(value));
         ev.preventDefault();
       },
-      [currentSchema.fields.length, getKeyboardTarget, onDeleteRows, rowData.length, toSourceRows],
+      [currentSchema.fields, displayOrder, getKeyboardTarget, onDeleteRows, rowData.length, toSourceRows],
     );
 
     const onPaste = (ev: React.ClipboardEvent) => {
@@ -2139,7 +2133,7 @@ const AgGridWrapper = memo(
       <div
         ref={gridRootRef}
         className="ag-theme-material-dark pack-tables-grid"
-        style={{ height: "100%", width: "100%" }}
+        style={{ height: "100%", width: "100%", "--pack-table-font-size": `${textSize}px` } as React.CSSProperties}
         onKeyDownCapture={onKeyDownCapture}
         onPaste={onPaste}
         onMouseDownCapture={(ev) => {
@@ -2159,13 +2153,13 @@ const AgGridWrapper = memo(
           const rawColId = headerCell.getAttribute("col-id") ?? "";
           if (rawColId === "__rowIndex") return;
 
-          const colIndex = Number(rawColId);
-          if (!Number.isFinite(colIndex) || colIndex < 0) return;
+          const position = displayPosition[Number(rawColId)];
+          if (position === undefined) return;
 
           setSelectionRanges((currentRanges) =>
             appendSelectionRange(
               filterFullColumnSelections(currentRanges, rowCount),
-              normalizeSelectionRange(0, colIndex, rowCount - 1, colIndex),
+              normalizeSelectionRange(0, position, rowCount - 1, position),
             ),
           );
           ev.preventDefault();
@@ -2249,7 +2243,9 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
   const startArgs = useAppSelector((state) => state.app.startArgs);
 
   const [keyFilter, setKeyFilter] = useState<string>("");
-  const [pinFirstKeyColumn, setPinFirstKeyColumn] = useState(false);
+  const isKeyColumnFirst = useAppSelector((state) => state.app.isViewerKeyColumnFirst);
+  const isKeyColumnPinned = useAppSelector((state) => state.app.isViewerKeyColumnPinned);
+  const textSize = useAppSelector((state) => state.app.viewerTableTextSize);
   const [hideDefaultColumns, setHideDefaultColumns] = useState(true);
   const [tableFilterInput, setTableFilterInput] = useState<string>("");
   const [tableFilter, setTableFilter] = useState<string>("");
@@ -2325,6 +2321,10 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
   }, [currentDBTableSelection]);
 
   const currentSchema = selectedPackFile?.tableSchema;
+  const keyColumnIndexes = useMemo(
+    () => (currentSchema ? getPlacementKeyColumns(currentSchema.fields, keyColumnNamesUnderscore) : []),
+    [currentSchema, keyColumnNamesUnderscore],
+  );
   const packName = getPackNameFromPath(packPath) ?? packPath;
   const canEditTable =
     isFeaturesForModdersEnabled && !vanillaPackNames.includes(packName) && !selectedPackFile?.readOnly;
@@ -3088,7 +3088,10 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
           tableSelectionKey={`${currentDBTableSelection.packPath}|${currentDBTableSelection.dbFolder ?? DEFAULT_DB_TABLE_ROOT}|${currentDBTableSelection.dbName}|${currentDBTableSelection.dbSubname}`}
           hiddenColumnIndexes={hiddenColumnIndexes}
           columnToReveal={columnToReveal}
-          pinFirstKeyColumn={pinFirstKeyColumn}
+          keyColumnIndexes={keyColumnIndexes}
+          isKeyColumnFirst={isKeyColumnFirst}
+          isKeyColumnPinned={isKeyColumnPinned}
+          textSize={textSize}
           features={features}
           getSourceRowNote={features.find((feature) => feature.getCellNote)?.getCellNote}
         />
@@ -3153,17 +3156,32 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
           onChange={(e) => onFilterInputChange(e.target.value)}
           className="bg-gray-50 w-48 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block px-2 py-1 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500 focus:outline-hidden"
         />
-        <button
-          type="button"
-          onClick={() => setPinFirstKeyColumn((isPinned) => !isPinned)}
-          aria-pressed={pinFirstKeyColumn}
-          title={
-            localized.viewerPinKeyColumnTitle || "Keep the first key column beside the row numbers when scrolling right"
-          }
-          className={toggleButtonClass(pinFirstKeyColumn)}
-        >
-          {localized.viewerPinKeyColumn || "Pin key column"}
-        </button>
+        {keyColumnIndexes.length > 0 && (
+          <>
+            <button
+              type="button"
+              onClick={() => dispatch(setViewerTableOptions({ isViewerKeyColumnFirst: !isKeyColumnFirst }))}
+              aria-pressed={isKeyColumnFirst}
+              title={localized.viewerKeyColumnFirstTitle || "Show the key column beside the row numbers"}
+              className={toggleButtonClass(isKeyColumnFirst)}
+            >
+              {localized.viewerKeyColumnFirst || "Key column first"}
+            </button>
+            <button
+              type="button"
+              onClick={() => dispatch(setViewerTableOptions({ isViewerKeyColumnPinned: !isKeyColumnPinned }))}
+              disabled={!isKeyColumnFirst}
+              aria-pressed={isKeyColumnFirst && isKeyColumnPinned}
+              title={
+                localized.viewerPinKeyColumnTitle ||
+                "Keep the first key column beside the row numbers when scrolling right"
+              }
+              className={`${toggleButtonClass(isKeyColumnFirst && isKeyColumnPinned)} disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-gray-700`}
+            >
+              {localized.viewerPinKeyColumn || "Pin key column"}
+            </button>
+          </>
+        )}
         {canHideDefaultColumns && (
           <button
             type="button"
@@ -3181,6 +3199,20 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
           </button>
         )}
         {features.map((feature) => feature.toolbar && <Fragment key={feature.id}>{feature.toolbar}</Fragment>)}
+        <label className="flex items-center gap-1 text-sm text-gray-200">
+          {localized.viewerTextSize || "Text size"}
+          <select
+            value={textSize}
+            onChange={(e) => dispatch(setViewerTableOptions({ viewerTableTextSize: Number(e.target.value) }))}
+            className="px-2 py-1 text-sm border border-gray-300 rounded dark:border-gray-600 dark:bg-gray-700 dark:text-white"
+          >
+            {TEXT_SIZE_OPTIONS.map((size) => (
+              <option key={size} value={size}>
+                {size}px
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
     </div>
   );

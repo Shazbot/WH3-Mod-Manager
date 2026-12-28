@@ -110,6 +110,7 @@ export const WINDOW_CHANNEL_MEMBERS = {
   setIsWH3Running: "setIsWH3Running",
   setStartArgs: "setStartArgs",
   onSkillsViewOptions: "setSkillsViewOptions",
+  onViewerTableOptions: "setViewerTableOptions",
   fromAppConfig: "fromAppConfig",
   failedReadingConfig: "failedReadingConfig",
   modsPopulated: "modsPopulated",
@@ -302,6 +303,7 @@ export interface TauriAppCommands extends Pick<
   appSyncModdersPrefix(prefix: string): Promise<unknown>;
   appSyncTreeDisplayModes(skills: string, technology: string): Promise<unknown>;
   appSetSkillsViewOptions(json: string): Promise<unknown>;
+  appSetViewerTableOptions(json: string): Promise<unknown>;
   appGetDataFolder(): Promise<string | null>;
   appViewerPackFiles(path: string): Promise<string[]>;
   appViewerBulkRename(
@@ -1459,6 +1461,9 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     ),
     setSkillsViewOptions: send("setSkillsViewOptions", (commands, options: SkillsViewOptions) =>
       commands.appSetSkillsViewOptions(JSON.stringify(options)),
+    ),
+    setViewerTableOptions: send("setViewerTableOptions", (commands, options: ViewerTableOptions) =>
+      commands.appSetViewerTableOptions(JSON.stringify(options)),
     ),
     openFolderInExplorer: send("openFolderInExplorer", (commands, path: string) => commands.appOpenPath(path, true)),
     openDirectoryInExplorer: send("openDirectoryInExplorer", (commands, path: string) =>

@@ -676,6 +676,23 @@ describe("multiple pack viewer tabs", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save As" })).not.toBeInTheDocument());
   });
 
+  it("starts the sidebar at 260px in a narrow window and keeps it resizable", () => {
+    window.api = { getDataFolder: vi.fn().mockResolvedValue("C:\\data") } as unknown as NonNullable<Window["api"]>;
+    const store = configureStore({ reducer: { app: appReducer } });
+
+    render(
+      <Provider store={store}>
+        <LocalizationContext.Provider value={{}}>
+          <ModsViewer />
+        </LocalizationContext.Provider>
+      </Provider>,
+    );
+
+    // 17% of jsdom's 1024px window is under the smallest width the sidebar starts at.
+    const sidebar = screen.getByTestId("mods-viewer-root").querySelector<HTMLElement>('[style*="max-width: 100%"]')!;
+    expect(sidebar.style.width).toBe("260px");
+  });
+
   it("groups new pack and new flow under the File menu", async () => {
     const user = userEvent.setup();
     window.api = { setViewerActivePack: vi.fn() } as unknown as NonNullable<Window["api"]>;
