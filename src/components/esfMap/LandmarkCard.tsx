@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { autoUpdate, flip, FloatingPortal, hide, offset, shift, size, useFloating } from "@floating-ui/react";
+import { autoUpdate, flip, FloatingPortal, offset, shift, size, useFloating } from "@floating-ui/react";
 import { FaTimes } from "react-icons/fa";
 import type { BuildingsTile, LandmarkAudience, LandmarkLevel, LandmarkVersion } from "../../buildingsData/types";
 import { useLocalizations } from "../../localizationContext";
@@ -197,10 +197,11 @@ type LandmarkListProps = {
   groups: LandmarkGroup[];
   selected: LandmarkGroup;
   onSelect: (group: LandmarkGroup) => void;
+  className?: string;
 };
 
 /** The region's landmarks by name. A click switches at once, the mouse after resting on one. */
-const LandmarkList = ({ groups, selected, onSelect }: LandmarkListProps) => {
+const LandmarkList = ({ groups, selected, onSelect, className = "" }: LandmarkListProps) => {
   const localized: Record<string, string> = useLocalizations();
   const audienceNames = useAudienceNames();
   const [search, setSearch] = useState("");
@@ -220,7 +221,7 @@ const LandmarkList = ({ groups, selected, onSelect }: LandmarkListProps) => {
 
   return (
     <div
-      className="flex w-60 shrink-0 flex-col rounded border border-gray-700 bg-gray-900"
+      className={`flex w-60 shrink-0 flex-col rounded border border-gray-700 bg-gray-900 ${className}`}
       // A searched list keeps its height, so the card does not move while typing.
       style={{ maxHeight: MAX_HEIGHT_STYLE, height: hasSearch ? MAX_HEIGHT_STYLE : undefined }}
     >
@@ -286,16 +287,139 @@ const LandmarkList = ({ groups, selected, onSelect }: LandmarkListProps) => {
   );
 };
 
-export type LandmarkCardProps = {
-  /** The icon the card opens beside. */
-  anchor: HTMLElement;
+type LandmarkData = {
   tiles: BuildingsTile[];
   levels: Record<string, LandmarkLevel>;
   selection: LandmarkSelection;
   onSelect: (selection: LandmarkSelection) => void;
-  /** Whether the card stays open until closed. */
-  isPinned: boolean;
-  onClose: () => void;
+};
+
+/** The region's landmarks and the one the selection shows; undefined when there are none. */
+const chooseLandmark = ({ tiles, levels, selection }: Omit<LandmarkData, "onSelect">) => {
+  const groups = groupLandmarks(tiles, levels);
+  if (groups.length === 0) return undefined;
+  const isChosen = (option: LandmarkOption) => option.key === selection.optionKey;
+  const group = groups.find(({ options }) => options.some(isChosen)) ?? groups[0];
+  const option = group.options.find(isChosen) ?? group.options[0];
+  const current = option.levels.find(({ tile }) => tile.levelKey === selection.levelKey) ?? topLevel(option);
+  return { groups, group, option, current };
+};
+
+type LandmarkChoice = NonNullable<ReturnType<typeof chooseLandmark>>;
+
+type ChoiceListProps = {
+  choice: LandmarkChoice;
+  onSelect: (selection: LandmarkSelection) => void;
+  className?: string;
+};
+
+const ChoiceList = ({ choice: { groups, group, option }, onSelect, className }: ChoiceListProps) => (
+  <LandmarkList
+    className={className}
+    groups={groups}
+    selected={group}
+    onSelect={(next) => {
+      if (next === group) return;
+      // The version chosen before, where the other building has it too.
+      const kept = next.options.find((entry) => entry.versionKey === option.versionKey) ?? next.options[0];
+      onSelect({ optionKey: kept.key });
+    }}
+  />
+);
+
+type CardCellsProps = {
+  choice: LandmarkChoice;
+  onSelect: (selection: LandmarkSelection) => void;
+  /** Present on the docked card, which fills the height its place leaves it. */
+  onClose?: () => void;
+  /** Present on the hover card. */
+  lock?: { isLocked: boolean; run: number };
+};
+
+/** All cards share one cell, which is as tall as the tallest, so nothing moves on a switch. */
+const CardCells = ({ choice: { groups, option, current }, onSelect, onClose, lock }: CardCellsProps) => {
+  const isDocked = !!onClose;
+  return (
+    <div
+      className={`grid ${isDocked ? "min-h-0 grid-rows-[minmax(0,1fr)]" : "items-start"}`}
+      style={{ width: CARD_WIDTH }}
+    >
+      {groups.flatMap((entryGroup) =>
+        entryGroup.options.flatMap((entryOption) =>
+          entryOption.levels.map((entry) => {
+            const isShown = entryOption === option && entry === current;
+            const surfaceClass = isShown && lock?.isLocked ? "pointer-events-auto" : "";
+            return (
+              <div
+                key={`${entryOption.key}:${entry.tile.levelKey}`}
+                aria-hidden={!isShown}
+                // A docked card in a very short window scrolls as a whole once the tooltip is at its smallest.
+                className={`col-start-1 row-start-1 flex min-w-0 flex-col ${isDocked ? "thin-scrollbar min-h-0 overflow-y-auto" : surfaceClass}`}
+                style={{
+                  maxHeight: isDocked ? undefined : MAX_HEIGHT_STYLE,
+                  visibility: isShown ? undefined : "hidden",
+                }}
+              >
+                <CardHeader
+                  group={entryGroup}
+                  option={entryOption}
+                  current={entry}
+                  onSelect={onSelect}
+                  onClose={onClose}
+                />
+                <div className={`relative flex flex-col ${isDocked ? "min-h-32" : "min-h-0"}`}>
+                  <BuildingTooltip tile={entry.tile} />
+                  {isShown && lock && (
+                    <div className="pointer-events-none absolute" style={tooltipLockBarInset}>
+                      <TooltipLockBar isLocked={lock.isLocked} run={lock.run} tooltipWidth={CARD_WIDTH} />
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          }),
+        ),
+      )}
+    </div>
+  );
+};
+
+/** The pinned region's building card, filling its place in the sidebar. */
+export const DockedLandmarkCard = ({ onClose, ...data }: LandmarkData & { onClose: () => void }) => {
+  const localized: Record<string, string> = useLocalizations();
+  const choice = chooseLandmark(data);
+  if (!choice) return null;
+  return (
+    <div
+      className="flex min-h-0 flex-col items-center border-b border-gray-800 p-2"
+      role="group"
+      aria-label={localized.mapLandmarks || "Landmarks"}
+    >
+      <CardCells choice={choice} onSelect={data.onSelect} onClose={onClose} />
+    </div>
+  );
+};
+
+/** The pinned region's list, when it has more than one building. Its place gives the height it stays within. */
+export const DockedLandmarkList = (data: LandmarkData) => {
+  const localized: Record<string, string> = useLocalizations();
+  const choice = chooseLandmark(data);
+  if (!choice || choice.groups.length < 2) return null;
+  return (
+    <div
+      className="flex h-full flex-col items-end"
+      style={{ [MAX_HEIGHT_VARIABLE]: `min(${MAX_HEIGHT}px, 100%)` } as React.CSSProperties}
+      role="group"
+      aria-label={localized.mapLandmarks || "Landmarks"}
+    >
+      <ChoiceList choice={choice} onSelect={data.onSelect} className="pointer-events-auto shadow-lg" />
+    </div>
+  );
+};
+
+export type LandmarkCardProps = LandmarkData & {
+  /** The icon the card opens beside. */
+  anchor: HTMLElement;
   isLocked: boolean;
   /** Bumped each time the stick delay starts. */
   lockRun: number;
@@ -304,8 +428,8 @@ export type LandmarkCardProps = {
 };
 
 /**
- * The building card of a landmark, beside a list of the region's landmarks when it has more than one. Until it has stuck
- * the mouse passes through it, and always through the empty space under the list and the card.
+ * The hover card of a landmark: the building card, beside a list of the region's landmarks when it has more than one.
+ * Until it has stuck the mouse passes through it, and always through the empty space under the list and the card.
  */
 const LandmarkCard = ({
   anchor,
@@ -313,15 +437,13 @@ const LandmarkCard = ({
   levels,
   selection,
   onSelect,
-  isPinned,
-  onClose,
   isLocked,
   lockRun,
   onPointerEnter,
   onPointerLeave,
 }: LandmarkCardProps) => {
   const boundary = anchor.closest(`[${MAP_SCROLLER_ATTRIBUTE}]`) ?? undefined;
-  const { refs, floatingStyles, middlewareData } = useFloating({
+  const { refs, floatingStyles } = useFloating({
     strategy: "fixed",
     placement: "right-start",
     elements: { reference: anchor },
@@ -336,28 +458,19 @@ const LandmarkCard = ({
       // Only from side to side: `shift` alone keeps it in the map's height, as near the icon as it fits.
       flip({ boundary, padding: 8, crossAxis: false, flipAlignment: false }),
       shift({ boundary, padding: 8, crossAxis: true }),
-      hide(),
     ],
-    // A pinned card follows its icon through the map's zoom, which moves it by a transform nothing else reports.
-    whileElementsMounted: (reference, floating, update) =>
-      autoUpdate(reference, floating, update, { animationFrame: isPinned }),
+    whileElementsMounted: autoUpdate,
   });
   // Destructured once: React Compiler treats later reads of `refs` in render as ref reads.
   const { setFloating } = refs;
-  const groups = groupLandmarks(tiles, levels);
-  if (groups.length === 0) return null;
-  const isChosen = (option: LandmarkOption) => option.key === selection.optionKey;
-  const group = groups.find(({ options }) => options.some(isChosen)) ?? groups[0];
-  const option = group.options.find(isChosen) ?? group.options[0];
-  const current = option.levels.find(({ tile }) => tile.levelKey === selection.levelKey) ?? topLevel(option);
-  const isScrolledAway = isPinned && !!middlewareData.hide?.referenceHidden;
-  const surfaceClass = isLocked ? "pointer-events-auto" : "";
+  const choice = chooseLandmark({ tiles, levels, selection });
+  if (!choice) return null;
 
   return (
     <FloatingPortal>
       <div
         ref={setFloating}
-        style={{ ...floatingStyles, zIndex: 60, visibility: isScrolledAway ? "hidden" : undefined }}
+        style={{ ...floatingStyles, zIndex: 60 }}
         className="pointer-events-none flex items-start gap-1"
         role="tooltip"
         data-locked={isLocked}
@@ -366,55 +479,12 @@ const LandmarkCard = ({
         onFocus={onPointerEnter}
         onBlur={onPointerLeave}
       >
-        {groups.length > 1 && (
-          <div className={surfaceClass}>
-            <LandmarkList
-              groups={groups}
-              selected={group}
-              onSelect={(next) => {
-                if (next === group) return;
-                // The version chosen before, where the other building has it too.
-                const kept = next.options.find((entry) => entry.versionKey === option.versionKey) ?? next.options[0];
-                onSelect({ optionKey: kept.key });
-              }}
-            />
+        {choice.groups.length > 1 && (
+          <div className={isLocked ? "pointer-events-auto" : ""}>
+            <ChoiceList choice={choice} onSelect={onSelect} />
           </div>
         )}
-        {/* All cards share one cell, which is as tall as the tallest, so nothing moves on a switch. */}
-        <div className="grid items-start" style={{ width: CARD_WIDTH }}>
-          {groups.flatMap((entryGroup) =>
-            entryGroup.options.flatMap((entryOption) =>
-              entryOption.levels.map((entry) => {
-                const isShown = entryOption === option && entry === current;
-                return (
-                  <div
-                    key={`${entryOption.key}:${entry.tile.levelKey}`}
-                    aria-hidden={!isShown}
-                    className={`col-start-1 row-start-1 flex min-w-0 flex-col ${isShown ? surfaceClass : ""}`}
-                    // Visibility is inherited when shown, so it hides with a card whose icon is scrolled away.
-                    style={{ maxHeight: MAX_HEIGHT_STYLE, visibility: isShown ? undefined : "hidden" }}
-                  >
-                    <CardHeader
-                      group={entryGroup}
-                      option={entryOption}
-                      current={entry}
-                      onSelect={onSelect}
-                      onClose={isPinned ? onClose : undefined}
-                    />
-                    <div className="relative flex min-h-0 flex-col">
-                      <BuildingTooltip tile={entry.tile} />
-                      {isShown && (
-                        <div className="pointer-events-none absolute" style={tooltipLockBarInset}>
-                          <TooltipLockBar isLocked={isLocked} run={lockRun} tooltipWidth={CARD_WIDTH} />
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              }),
-            ),
-          )}
-        </div>
+        <CardCells choice={choice} onSelect={onSelect} lock={{ isLocked, run: lockRun }} />
       </div>
     </FloatingPortal>
   );

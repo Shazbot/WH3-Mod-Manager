@@ -683,8 +683,11 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
     mapView === "terrain" || mapView === "landmarks" ? "regions" : mapView;
   const isLandmarksOpen = isActive && mapView === "landmarks";
   const landmarks = useLandmarks(isLandmarksOpen, signatureToRequest, enabledModsRef, map?.campaignKey);
-  /** The region whose landmark card stays open: the last one clicked in the landmarks view. */
+  /** The region whose landmark card stays docked: the last one clicked in the landmarks view. */
   const [pinnedLandmark, setPinnedLandmark] = useState<string>();
+  // Where the layer puts that card (in the sidebar) and its list of buildings (over the map).
+  const [landmarkCardSlot, setLandmarkCardSlot] = useState<HTMLDivElement | null>(null);
+  const [landmarkListSlot, setLandmarkListSlot] = useState<HTMLDivElement | null>(null);
   const landmarksByRegion = useMemo(
     () => new Map((landmarks.regions ?? []).map((entry) => [entry.region.toLowerCase(), entry])),
     [landmarks.regions],
@@ -3190,6 +3193,8 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
                       scrollerRef={canvasWrapRef}
                       pinnedRegion={pinnedLandmark}
                       onUnpin={() => setPinnedLandmark(undefined)}
+                      cardSlot={landmarkCardSlot}
+                      listSlot={landmarkListSlot}
                       onSelect={(region) => selectMapMarker(markersByRegion.get(region))}
                     />
                   )}
@@ -3233,6 +3238,10 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
                   </div>
                 </div>
               </div>
+              {/* Outside the scroller, so the list stays put while the map moves; clear of its scrollbars. */}
+              {isLandmarksOpen && (
+                <div ref={setLandmarkListSlot} className="pointer-events-none absolute bottom-6 right-6 top-3 z-30" />
+              )}
               {isEditingOwnership && (
                 <div className="pointer-events-none absolute inset-0 z-20">
                   <div
@@ -3817,6 +3826,9 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
                 )}
               </div>
             )}
+            {isLandmarksOpen && (
+              <div ref={setLandmarkCardSlot} className="flex max-h-[50%] min-h-0 flex-col empty:hidden" />
+            )}
             <div className="border-b border-gray-800 p-2">
               <input
                 value={filter}
@@ -3833,7 +3845,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
                 className="w-full rounded border border-gray-700 bg-gray-950 px-2 py-1.5 text-sm text-gray-200 outline-hidden focus:border-blue-500"
               />
             </div>
-            <div className="min-h-0 flex-1 overflow-auto p-2">
+            <div className={`flex-1 overflow-auto p-2 ${isLandmarksOpen ? "min-h-24" : "min-h-0"}`}>
               {extendedState && showCharacters && (
                 <div className="mb-3 border-b border-gray-800 pb-2">
                   <div className="mb-1 px-1 text-xs font-medium uppercase tracking-wide text-gray-500">

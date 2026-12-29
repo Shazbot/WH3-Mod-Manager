@@ -78,20 +78,28 @@ const Harness = ({
   onSelect: (region: string) => void;
 }) => {
   const [pinnedRegion, setPinnedRegion] = useState<string>();
+  const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null);
+  const [listSlot, setListSlot] = useState<HTMLDivElement | null>(null);
   return (
-    <LandmarksLayer
-      markers={markers}
-      iconUrl="icon.png"
-      width={100}
-      height={100}
-      scrollerRef={scrollerRef}
-      onSelect={(region) => {
-        onSelect(region);
-        setPinnedRegion(region);
-      }}
-      pinnedRegion={pinnedRegion}
-      onUnpin={() => setPinnedRegion(undefined)}
-    />
+    <>
+      <LandmarksLayer
+        markers={markers}
+        iconUrl="icon.png"
+        width={100}
+        height={100}
+        scrollerRef={scrollerRef}
+        onSelect={(region) => {
+          onSelect(region);
+          setPinnedRegion(region);
+        }}
+        pinnedRegion={pinnedRegion}
+        onUnpin={() => setPinnedRegion(undefined)}
+        cardSlot={cardSlot}
+        listSlot={listSlot}
+      />
+      <div ref={setCardSlot} data-testid="card-slot" />
+      <div ref={setListSlot} data-testid="list-slot" />
+    </>
   );
 };
 
@@ -107,11 +115,13 @@ const renderLayer = () => {
 };
 
 const icon = (region: string) => screen.getByRole("button", { name: region });
-// Without layout every icon counts as scrolled away, which hides a pinned card.
+// Without layout the card's icon counts as out of view, so it is looked for as hidden too.
 const card = () => screen.queryByRole("tooltip", { hidden: true });
+const cardSlot = () => screen.getByTestId("card-slot");
+const listSlot = () => screen.getByTestId("list-slot");
 /** The levels of the open card that are not hidden behind the shown one. */
-const shownLevels = () =>
-  [...card()!.querySelectorAll('[aria-hidden="false"]')].map((cell) => cell.querySelector(".text-base")?.textContent);
+const shownLevels = (within: HTMLElement = card()!) =>
+  [...within.querySelectorAll('[aria-hidden="false"]')].map((cell) => cell.querySelector(".text-base")?.textContent);
 const shownText = () => card()!.querySelector<HTMLElement>('[aria-hidden="false"]')!;
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 /** Hovers region_a's icon until its card is up and stuck. */
@@ -261,8 +271,6 @@ describe("LandmarksLayer", () => {
         )}
         selection={{}}
         onSelect={vi.fn()}
-        isPinned={false}
-        onClose={vi.fn()}
         isLocked
         lockRun={0}
         onPointerEnter={vi.fn()}
@@ -278,33 +286,69 @@ describe("LandmarksLayer", () => {
     expect(rows()).toEqual(["b5 hall"]);
   });
 
-  it("keeps a clicked region's card open until it is closed", () => {
+  it("docks a clicked region's card and list, which stay while the map moves", () => {
     const { scroller } = renderLayer();
+    openLockedCard();
     fireEvent.click(icon("region_a"));
     fireEvent.mouseLeave(icon("region_a"));
+    expect(card()).toBeNull();
     fireEvent.wheel(scroller);
     fireEvent.scroll(scroller);
     fireEvent.pointerDown(scroller);
     wait(5000);
-    expect(shownLevels()).toEqual(["port level 2"]);
-    fireEvent.click(screen.getByRole("button", { name: "Close", hidden: true }));
-    expect(card()).toBeNull();
-    fireEvent.click(icon("region_a"));
-    expect(card()).not.toBeNull();
-    fireEvent.keyDown(window, { key: "Escape" });
+    expect(shownLevels(cardSlot())).toEqual(["port level 2"]);
+    expect(cardSlot().querySelector('[role="group"][aria-label="Landmarks"]')).not.toBeNull();
+    expect(listSlot()).toContainElement(screen.getByRole("button", { name: "tower level 3" }));
+    expect(cardSlot()).not.toContainElement(screen.getByRole("button", { name: "tower level 3" }));
+    // its own icon opens nothing
+    fireEvent.mouseEnter(icon("region_a"));
+    wait(1000);
     expect(card()).toBeNull();
   });
 
-  it("shows a hovered card over the pinned one and then goes back to it", () => {
+  it("switches the docked card from the docked list and closes both with X", () => {
     renderLayer();
     fireEvent.click(icon("region_a"));
-    fireEvent.click(screen.getByRole("button", { name: "tower level 3", hidden: true }));
+    fireEvent.click(screen.getByRole("button", { name: "tower level 3" }));
+    expect(shownLevels(cardSlot())).toEqual(["tower level 3"]);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(cardSlot()).toBeEmptyDOMElement();
+    expect(listSlot()).toBeEmptyDOMElement();
+  });
+
+  it("keeps the docked card while another region is hovered", () => {
+    renderLayer();
+    fireEvent.click(icon("region_a"));
+    fireEvent.click(screen.getByRole("button", { name: "tower level 3" }));
     fireEvent.mouseEnter(icon("region_b"));
     wait(250);
     expect(shownLevels()).toEqual(["mine level 1"]);
+    expect(shownLevels(cardSlot())).toEqual(["tower level 3"]);
+    expect(listSlot()).not.toBeEmptyDOMElement();
     fireEvent.mouseLeave(icon("region_b"));
     wait(150);
-    expect(shownLevels()).toEqual(["tower level 3"]);
+    expect(card()).toBeNull();
+    expect(shownLevels(cardSlot())).toEqual(["tower level 3"]);
+  });
+
+  it("closes the hovered card on the first Escape and the docked one on the next", () => {
+    renderLayer();
+    fireEvent.click(icon("region_a"));
+    fireEvent.mouseEnter(icon("region_b"));
+    wait(250);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(card()).toBeNull();
+    expect(shownLevels(cardSlot())).toEqual(["port level 2"]);
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(cardSlot()).toBeEmptyDOMElement();
+    expect(listSlot()).toBeEmptyDOMElement();
+  });
+
+  it("docks no list for a region with one building", () => {
+    renderLayer();
+    fireEvent.click(icon("region_b"));
+    expect(shownLevels(cardSlot())).toEqual(["mine level 1"]);
+    expect(listSlot()).toBeEmptyDOMElement();
   });
 
   it("keeps one card open and has no building row for a single level", () => {

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { FaMapMarkerAlt } from "react-icons/fa";
 import type { BuildingsTile, LandmarkLevel } from "../../buildingsData/types";
 import {
@@ -7,7 +8,7 @@ import {
   tooltipLockedHideDelayMs,
   tooltipStickDelayMs,
 } from "../TooltipLockBar";
-import LandmarkCard, { type LandmarkSelection } from "./LandmarkCard";
+import LandmarkCard, { DockedLandmarkCard, DockedLandmarkList, type LandmarkSelection } from "./LandmarkCard";
 
 /** A landmark's icon size on screen, whatever the zoom. */
 const ICON_SIZE = 28;
@@ -37,16 +38,19 @@ export type LandmarksLayerProps = {
   /** The scrolling box around the map. */
   scrollerRef: React.RefObject<HTMLDivElement | null>;
   onSelect: (region: string) => void;
-  /** The region whose card stays open, until it is closed or another region is chosen. */
+  /** The region whose card stays docked, until it is closed or another region is chosen. */
   pinnedRegion: string | undefined;
   onUnpin: () => void;
+  /** Where the pinned region's building card and list of buildings go. */
+  cardSlot: HTMLElement | null;
+  listSlot: HTMLElement | null;
 };
 
 /**
  * The landmark icons over the map and the card of the one the mouse rests on: it opens after the appear delay, sticks
  * after the stick delay so the mouse can move into it, and hides after a delay once the mouse leaves. Scrolling, zooming
  * and dragging the map close it. Remount (by `key`) to close it when what is marked changes. The pinned region's card
- * has none of these timers, follows its icon as the map moves, and gives way to a hovered one while that is up.
+ * and list are docked outside the map: they have none of these timers and stay while another card is hovered.
  */
 const LandmarksLayer = ({
   markers,
@@ -57,9 +61,10 @@ const LandmarksLayer = ({
   onSelect,
   pinnedRegion,
   onUnpin,
+  cardSlot,
+  listSlot,
 }: LandmarksLayerProps) => {
-  const [pinnedAnchor, setPinnedAnchor] = useState<HTMLElement | null>(null);
-  /** What was chosen in each region's card, kept while another card is up. */
+  /** What was chosen in each region's card, kept while another region's is shown. */
   const [selectionByRegion, setSelectionByRegion] = useState<Record<string, LandmarkSelection>>({});
   const [card, setCard] = useState<OpenCard>();
   const [isLocked, setIsLocked] = useState(false);
@@ -133,10 +138,11 @@ const LandmarksLayer = ({
     const onPointerDown = (event: PointerEvent) => {
       if (!(event.target as Element).closest("[data-landmark-icon]")) close();
     };
+    // Escape closes a hovered card first, then the docked one.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
       close();
-      onUnpin();
+      if (!card) onUnpin();
     };
     scroller.addEventListener("wheel", close, { passive: true });
     scroller.addEventListener("scroll", close, { passive: true });
@@ -148,7 +154,7 @@ const LandmarksLayer = ({
       scroller.removeEventListener("pointerdown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [close, onUnpin, scrollerRef]);
+  }, [card, close, onUnpin, scrollerRef]);
   // The zoom buttons move the icons without a wheel or scroll event.
   useEffect(() => close, [close, height, width]);
 
@@ -185,17 +191,21 @@ const LandmarksLayer = ({
     dragRef.current = undefined;
   };
 
-  const shown: OpenCard | undefined =
-    card ?? (pinnedRegion && pinnedAnchor ? { region: pinnedRegion, anchor: pinnedAnchor } : undefined);
-  const shownMarker = shown && markers.find((marker) => marker.region === shown.region);
-  const isPinned = !card;
+  const hoveredMarker = card && markers.find((marker) => marker.region === card.region);
+  const pinnedMarker = markers.find((marker) => marker.region === pinnedRegion);
+  const cardDataOf = ({ region, tiles, levels }: LandmarkMarker) => ({
+    tiles,
+    levels,
+    selection: selectionByRegion[region] ?? {},
+    onSelect: (selection: LandmarkSelection) =>
+      setSelectionByRegion((previous) => ({ ...previous, [region]: selection })),
+  });
 
   return (
     <div className="pointer-events-none absolute left-0 top-0 z-20" style={{ width, height }}>
       {markers.map((marker) => (
         <button
           key={marker.region}
-          ref={marker.region === pinnedRegion ? setPinnedAnchor : undefined}
           type="button"
           data-landmark-icon=""
           aria-label={marker.region}
@@ -209,7 +219,7 @@ const LandmarksLayer = ({
           onPointerCancel={endDrag}
           onClick={() => {
             if (!suppressClickRef.current) {
-              // The pinned card takes over from the hovered one.
+              // The docked card takes over from the hovered one.
               close();
               onSelect(marker.region);
             }
@@ -232,22 +242,26 @@ const LandmarksLayer = ({
           )}
         </button>
       ))}
-      {shown && shownMarker && (
+      {card && hoveredMarker && (
         <LandmarkCard
-          key={shown.region}
-          anchor={shown.anchor}
-          tiles={shownMarker.tiles}
-          levels={shownMarker.levels}
-          selection={selectionByRegion[shown.region] ?? {}}
-          onSelect={(selection) => setSelectionByRegion((previous) => ({ ...previous, [shown.region]: selection }))}
-          isPinned={isPinned}
-          onClose={onUnpin}
-          isLocked={isLocked || isPinned}
+          key={card.region}
+          anchor={card.anchor}
+          {...cardDataOf(hoveredMarker)}
+          isLocked={isLocked}
           lockRun={lockRun}
           onPointerEnter={enterCard}
           onPointerLeave={leaveCard}
         />
       )}
+      {pinnedMarker &&
+        cardSlot &&
+        createPortal(
+          <DockedLandmarkCard key={pinnedMarker.region} {...cardDataOf(pinnedMarker)} onClose={onUnpin} />,
+          cardSlot,
+        )}
+      {pinnedMarker &&
+        listSlot &&
+        createPortal(<DockedLandmarkList key={pinnedMarker.region} {...cardDataOf(pinnedMarker)} />, listSlot)}
     </div>
   );
 };
