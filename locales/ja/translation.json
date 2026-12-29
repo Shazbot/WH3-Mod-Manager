@@ -1341,8 +1341,6 @@
   "mapReadingEsfData": "ESF データを読み取り中…",
   "mapReset": "リセット",
   "mapFactionSummary": "{{count}} 派閥・集落の旗",
-  "mapCompressedStartpos": "デコードされた圧縮開始位置",
-  "mapStartposLoaded": "開始位置がロードされました",
   "mapUnowned": "未所有",
   "mapFilterFactions": "派閥をフィルタリング…",
   "mapFilterRegions": "地域をフィルタリング…",

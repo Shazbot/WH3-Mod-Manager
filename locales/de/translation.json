@@ -1341,8 +1341,6 @@
   "mapReadingEsfData": "ESF-Daten lesen…",
   "mapReset": "Zurücksetzen",
   "mapFactionSummary": "{{count}} Fraktionen · Flaggen an Siedlungen",
-  "mapCompressedStartpos": "Komprimierte Startpos dekodiert",
-  "mapStartposLoaded": "Startpos geladen",
   "mapUnowned": "Unbesessen",
   "mapFilterFactions": "Fraktionen filtern…",
   "mapFilterRegions": "Regionen filtern…",

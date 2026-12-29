@@ -1341,8 +1341,6 @@
   "mapReadingEsfData": "Odczytywanie danych EFS…",
   "mapReset": "Nastawić",
   "mapFactionSummary": "{{count}} frakcje · flagi w osadach",
-  "mapCompressedStartpos": "Zdekodowane skompresowane pozycje początkowe",
-  "mapStartposLoaded": "Pozycja startowa załadowana",
   "mapUnowned": "Bezpański",
   "mapFilterFactions": "Filtruj frakcje…",
   "mapFilterRegions": "Filtruj regiony…",

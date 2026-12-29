@@ -1341,8 +1341,6 @@
   "mapReadingEsfData": "ESF 데이터를 읽는 중…",
   "mapReset": "다시 놓기",
   "mapFactionSummary": "{{count}} 파벌 · 정착지의 깃발",
-  "mapCompressedStartpos": "압축된 startpos 디코딩됨",
-  "mapStartposLoaded": "시작 위치 로드됨",
   "mapUnowned": "소유되지 않은",
   "mapFilterFactions": "세력 필터링…",
   "mapFilterRegions": "지역 필터링…",

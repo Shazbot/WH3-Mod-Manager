@@ -488,6 +488,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
   const mods = useAppSelector((state) => state.app.currentPreset.mods);
   const mapCampaignName = useAppSelector((state) => state.app.mapCampaignName);
   const mapSelectedRegion = useAppSelector((state) => state.app.mapSelectedRegion);
+  const isFeaturesForModdersEnabled = useAppSelector((state) => state.app.isFeaturesForModdersEnabled);
   const pendingMapSaveImport = useAppSelector((state) => state.app.pendingMapSaveImport);
   const saves = useAppSelector((state) => state.app.saves);
   const enabledMods = useMemo(() => mods.filter((mod) => mod.isEnabled), [mods]);
@@ -3098,9 +3099,11 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
                   ))}
                 </div>
               )}
-              <span className="ml-auto truncate" title={map.mapDataPath}>
-                {map.mapDataPath}
-              </span>
+              {isFeaturesForModdersEnabled && (
+                <span className="ml-auto truncate" title={map.mapDataPath}>
+                  {map.mapDataPath}
+                </span>
+              )}
             </div>
             <div className="relative min-h-0 flex-1 overflow-hidden" style={{ position: "relative" }}>
               <div ref={canvasWrapRef} data-map-scroller="" className="h-full overflow-auto p-3">
@@ -3290,30 +3293,38 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
           </div>
 
           <div className="flex min-h-0 flex-col overflow-hidden rounded border border-gray-700 bg-gray-900">
-            <div className="border-b border-gray-800 px-3 py-2 text-sm text-gray-300">
-              {listView === "factions"
-                ? isEditingOwnership
-                  ? brushFaction
-                    ? mapMessage("mapPaintingAs", "Painting as {{faction}}", {
-                        faction: factionsByKey.get(brushFactionKey ?? "")?.label ?? brushFaction,
+            {isLandmarksOpen && (
+              <div ref={setLandmarkCardSlot} className="flex max-h-[50%] min-h-0 flex-col empty:hidden" />
+            )}
+            {(listView !== "regions" || isFeaturesForModdersEnabled) && (
+              <div className="border-b border-gray-800 px-3 py-2 text-sm text-gray-300">
+                {listView === "factions"
+                  ? isEditingOwnership
+                    ? brushFaction
+                      ? mapMessage("mapPaintingAs", "Painting as {{faction}}", {
+                          faction: factionsByKey.get(brushFactionKey ?? "")?.label ?? brushFaction,
+                        })
+                      : mapText("mapPickFactionToPaint", "Pick a faction to paint with")
+                    : mapMessage("mapFactionSummary", "{{count}} factions · flags at settlements", {
+                        count: landholdingFactionCount,
                       })
-                    : mapText("mapPickFactionToPaint", "Pick a faction to paint with")
-                  : mapMessage("mapFactionSummary", "{{count}} factions · flags at settlements", {
-                      count: landholdingFactionCount,
-                    })
-                : listView === "provinces"
-                  ? mapMessage("mapProvinceSummary", "{{count}} provinces", { count: map.provinces.length })
-                  : listView === "climate"
-                    ? mapMessage("mapClimateSummary", "{{count}} climates · colours at settlements", {
-                        count: map.climates.length,
-                      })
-                    : map.startposWasCompressed
-                      ? mapText("mapCompressedStartpos", "Compressed startpos decoded")
-                      : mapText("mapStartposLoaded", "Startpos loaded")}
-              <div className="mt-1 truncate text-[0.75rem] text-gray-400" title={map.startposPath}>
-                {map.startposPath}
+                  : listView === "provinces"
+                    ? mapMessage("mapProvinceSummary", "{{count}} provinces", { count: map.provinces.length })
+                    : listView === "climate"
+                      ? mapMessage("mapClimateSummary", "{{count}} climates · colours at settlements", {
+                          count: map.climates.length,
+                        })
+                      : undefined}
+                {isFeaturesForModdersEnabled && (
+                  <div
+                    className={`truncate text-[0.75rem] text-gray-400 ${listView === "regions" ? "" : "mt-1"}`}
+                    title={map.startposPath}
+                  >
+                    {map.startposPath}
+                  </div>
+                )}
               </div>
-            </div>
+            )}
             {selectedMarker && (
               <div className="border-b border-gray-800 px-3 py-2 text-sm">
                 <div className="font-medium text-gray-100">{selectedMarker.key}</div>
@@ -3825,9 +3836,6 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
                   </select>
                 )}
               </div>
-            )}
-            {isLandmarksOpen && (
-              <div ref={setLandmarkCardSlot} className="flex max-h-[50%] min-h-0 flex-col empty:hidden" />
             )}
             <div className="border-b border-gray-800 p-2">
               <input
