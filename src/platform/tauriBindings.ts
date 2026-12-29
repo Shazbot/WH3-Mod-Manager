@@ -268,6 +268,8 @@ export const commands = {
 	appGetBuildingsCatalog: (args: AppBuildingsCatalogArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_buildings_catalog", { args }, options),
 	/**  `getBuildingsRegionView`. */
 	appGetBuildingsRegionView: (args: AppBuildingsRegionArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_buildings_region_view", { args }, options),
+	/**  `getBuildingsLandmarks`. */
+	appGetBuildingsLandmarks: (args: AppBuildingsLandmarksArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_buildings_landmarks", { args }, options),
 	/**  `getBuildingsCaiRows`. */
 	appGetBuildingsCaiRows: (args: AppBuildingsCaiArgs_Deserialize, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_buildings_cai_rows", { args }, options),
 	/**  `getAncillariesCatalog`. */
@@ -431,6 +433,18 @@ export type AppBuildingsCatalogArgs_Serialize = {
 	pendingRows?: { [key in string]: BuildingsPendingRow_Serialize[] } | null,
 };
 
+export type AppBuildingsLandmarksArgs = AppBuildingsLandmarksArgs_Serialize | AppBuildingsLandmarksArgs_Deserialize;
+
+export type AppBuildingsLandmarksArgs_Deserialize = {
+	mods: ModArg_Deserialize[],
+	query: BuildingsLandmarksQuery_Deserialize,
+};
+
+export type AppBuildingsLandmarksArgs_Serialize = {
+	mods: ModArg_Serialize[],
+	query: BuildingsLandmarksQuery_Serialize,
+};
+
 export type AppBuildingsRegionArgs = AppBuildingsRegionArgs_Serialize | AppBuildingsRegionArgs_Deserialize;
 
 export type AppBuildingsRegionArgs_Deserialize = {
@@ -565,6 +579,27 @@ export type BackgroundStatus_Serialize = {
 	currentMod?: string,
 	stage?: string,
 	fraction?: number | null,
+};
+
+/**  The filters of the map's Landmarks view. An absent or empty culture, subculture or faction means all. */
+export type BuildingsLandmarksQuery = BuildingsLandmarksQuery_Serialize | BuildingsLandmarksQuery_Deserialize;
+
+/**  The filters of the map's Landmarks view. An absent or empty culture, subculture or faction means all. */
+export type BuildingsLandmarksQuery_Deserialize = {
+	campaign: string,
+	culture?: string | null,
+	subculture?: string | null,
+	faction?: string | null,
+	includeSettlementsAndPorts: boolean,
+};
+
+/**  The filters of the map's Landmarks view. An absent or empty culture, subculture or faction means all. */
+export type BuildingsLandmarksQuery_Serialize = {
+	campaign: string,
+	culture?: string,
+	subculture?: string,
+	faction?: string,
+	includeSettlementsAndPorts: boolean,
 };
 
 /**  One pending row (`BuildingsNewRow` without its table and group). */

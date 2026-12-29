@@ -1366,6 +1366,7 @@ describe("Tauri Buildings, Ancillaries and campaign map members", () => {
     const commands = {
       appGetBuildingsCatalog: command(),
       appGetBuildingsRegionView: command(),
+      appGetBuildingsLandmarks: command(),
       appGetBuildingsCaiRows: command(),
       appGetAncillariesCatalog: command(),
       appGetAncillariesDetail: command(),
@@ -1394,6 +1395,8 @@ describe("Tauri Buildings, Ancillaries and campaign map members", () => {
     const query = { campaign: "wh3_main_combi", region: "my_region" };
     await expect(api.getBuildingsCatalog(mods, buildingsEdits)).resolves.toEqual(JSON.parse(reply));
     await expect(api.getBuildingsRegionView(mods, query)).resolves.toEqual(JSON.parse(reply));
+    const landmarksQuery = { campaign: "wh3_main_combi", includeSettlementsAndPorts: true };
+    await expect(api.getBuildingsLandmarks(mods, landmarksQuery)).resolves.toEqual(JSON.parse(reply));
     await expect(api.getBuildingsCaiRows(mods, "chain", buildingsEdits)).resolves.toEqual(JSON.parse(reply));
     await expect(api.getAncillariesCatalog(mods)).resolves.toEqual(JSON.parse(reply));
     await expect(api.getAncillariesDetail(mods, "item", ancillaryEdits)).resolves.toEqual(JSON.parse(reply));
@@ -1403,6 +1406,7 @@ describe("Tauri Buildings, Ancillaries and campaign map members", () => {
       pendingRows: { building_levels: [expectedRow] },
     });
     expect(commands.appGetBuildingsRegionView).toHaveBeenCalledWith({ mods: expectedMods, query, pendingRows: null });
+    expect(commands.appGetBuildingsLandmarks).toHaveBeenCalledWith({ mods: expectedMods, query: landmarksQuery });
     expect(commands.appGetBuildingsCaiRows).toHaveBeenCalledWith({
       mods: expectedMods,
       chainKey: "chain",

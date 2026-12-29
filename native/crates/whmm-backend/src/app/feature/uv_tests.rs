@@ -18,7 +18,7 @@ use super::visuals::VisualsCommands;
 use crate::ancillaries::{AncillariesBuildArgs, AncillariesBuildResult, AncillariesCatalogArgs, AncillariesDetailArgs};
 use crate::app::state::AppState;
 use crate::asset_editor_ipc::AssetEditorOpenArgs;
-use crate::buildings::{BuildingsBuildArgs, BuildingsBuildResult, BuildingsCaiRowsArgs, BuildingsCatalogArgs, BuildingsRegionViewArgs};
+use crate::buildings::{BuildingsBuildArgs, BuildingsBuildResult, BuildingsCaiRowsArgs, BuildingsCatalogArgs, BuildingsLandmarksArgs, BuildingsRegionViewArgs};
 use crate::esf_map::{EsfMapArgs, EsfMapResult};
 use crate::schema_cache::TableSchemasArgs;
 use crate::unit_viewer::{UnitViewerBuildArgs, UnitViewerBuildResult, UnitViewerCatalogArgs, UnitViewerDetailsArgs, UnitViewerModVariantsArgs, UnitViewerSignatureArgs};
@@ -365,6 +365,11 @@ impl BuildingsCommands for FakeEnv {
         let mut args = json!({ "signature": a.signature, "iconGeneration": a.icon_generation, "query": a.query });
         self.note_pending("buildings_region_view", &mut args, &a.pending_rows);
         self.text("buildings_region_view", args)
+    }
+
+    fn buildings_landmarks(&self, a: BuildingsLandmarksArgs) -> Fut<'_, Result<String, CommandError>> {
+        let args = json!({ "signature": a.signature, "iconGeneration": a.icon_generation, "query": a.query });
+        self.text("buildings_landmarks", args)
     }
 
     fn buildings_cai_rows(&self, a: BuildingsCaiRowsArgs) -> Fut<'_, Result<String, CommandError>> {

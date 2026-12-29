@@ -1574,8 +1574,6 @@
   "mapClimateSummary": "{{count}} climates · colours at settlements",
   "mapAllClimates": "All climates",
   "mapAllClimateSummary": "{{count}} climates",
-  "mapCompressedStartpos": "Compressed startpos decoded",
-  "mapStartposLoaded": "Startpos loaded",
   "mapUnowned": "Unowned",
   "mapFilterFactions": "Filter factions…",
   "mapFilterRegions": "Filter regions…",

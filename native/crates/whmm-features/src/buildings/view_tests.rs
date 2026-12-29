@@ -731,3 +731,248 @@ fn perf_probe() {
     let _ = resolve_cultures_without_chains(&data, &q);
     println!("cultures without chains: {:?}", t.elapsed());
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Landmarks
+
+/// Campaign `main`: r1 (slots t1 and port), r2 (t2). Campaign `other`: two regions that share `generic`.
+/// `own` and `port` are only in r1, `culture_b` only in r2, `everywhere` in r1 and r2, `generic` once in `main` but twice
+/// in `other`, `gone` is removed again by its template.
+fn landmark_world() -> Vec<Vec<Chunk>> {
+    let chains = ["own", "port", "culture_b", "everywhere", "generic", "gone"];
+    let chain_rows: Vec<Vec<(&str, &str)>> = chains.iter().map(|c| vec![("key", *c)]).collect();
+    let chain_rows: Vec<RowSpec> = chain_rows.iter().map(Vec::as_slice).collect();
+    let mut tables = world(&[
+        (
+            "building_levels_tables",
+            &[
+                &[("level_name", "own2"), ("chain", "own"), ("level", "2")],
+                &[("level_name", "own1"), ("chain", "own"), ("level", "1")],
+                &[("level_name", "port1"), ("chain", "port"), ("level", "1")],
+                &[("level_name", "b1"), ("chain", "culture_b"), ("level", "1")],
+                &[("level_name", "e1"), ("chain", "everywhere"), ("level", "1")],
+                &[("level_name", "g1"), ("chain", "generic"), ("level", "1")],
+                &[("level_name", "x1"), ("chain", "gone"), ("level", "1")],
+            ],
+        ),
+        (
+            "building_culture_variants_tables",
+            &[
+                &[("building", "own1"), ("culture", "emp")],
+                &[("building", "own2"), ("culture", "emp")],
+                &[("building", "port1"), ("culture", "")],
+                &[("building", "b1"), ("culture", "chs")],
+                &[("building", "e1"), ("culture", "")],
+                &[("building", "g1"), ("culture", "")],
+                &[("building", "x1"), ("culture", "")],
+            ],
+        ),
+        ("building_sets_tables", &[&[("key", "s"), ("sort_order", "1")], &[("key", "s_more"), ("sort_order", "2")]]),
+        (
+            "building_set_to_building_junctions_tables",
+            &[
+                &[("building_chain", "own"), ("building_set", "s")],
+                &[("building_chain", "own"), ("building_set", "s_more")],
+                &[("building_chain", "port"), ("building_set", "s")],
+                &[("building_chain", "culture_b"), ("building_set", "s")],
+                &[("building_chain", "everywhere"), ("building_set", "s")],
+                &[("building_chain", "generic"), ("building_set", "s")],
+                &[("building_chain", "gone"), ("building_set", "s")],
+            ],
+        ),
+        (
+            "slot_template_permitted_building_chains_tables",
+            &[
+                &[("slot_template", "t1"), ("chain", "own")],
+                &[("slot_template", "t1"), ("chain", "everywhere")],
+                &[("slot_template", "t1"), ("chain", "generic")],
+                &[("slot_template", "t1"), ("chain", "gone")],
+                &[("slot_template", "t1"), ("chain", "gone"), ("remove", "true")],
+                &[("slot_template", "port"), ("chain", "port")],
+                &[("slot_template", "t2"), ("chain", "everywhere")],
+                &[("slot_template", "t2"), ("chain", "culture_b")],
+                &[("slot_template", "g"), ("chain", "generic")],
+            ],
+        ),
+        (
+            "start_pos_region_slot_templates_tables",
+            &[
+                &[("campaign", "main"), ("region", "r1"), ("slot_template", "t1"), ("slot_type", "secondary")],
+                &[("campaign", "main"), ("region", "r1"), ("slot_template", "port"), ("slot_type", "port")],
+                &[("campaign", "main"), ("region", "r2"), ("slot_template", "t2"), ("slot_type", "secondary")],
+                &[("campaign", "other"), ("region", "a"), ("slot_template", "g"), ("slot_type", "secondary")],
+                &[("campaign", "other"), ("region", "b"), ("slot_template", "g"), ("slot_type", "secondary")],
+            ],
+        ),
+        ("cultures_tables", &[&[("key", "emp")], &[("key", "chs")]]),
+        ("cultures_subcultures_tables", &[&[("subculture", "sub_emp"), ("culture", "emp")], &[("subculture", "sub_chs"), ("culture", "chs")]]),
+        ("factions_tables", &[&[("key", "f_emp"), ("subculture", "sub_emp")], &[("key", "f_chs"), ("subculture", "sub_chs")]]),
+    ]);
+    let chain_tables = world(&[("building_chains_tables", &chain_rows)]);
+    let at = table_index("building_chains_tables").unwrap();
+    tables[at] = chain_tables[at].clone();
+    tables
+}
+
+fn landmarks(query: BuildingsLandmarksQuery) -> Vec<(String, Vec<String>)> {
+    let data = build(&landmark_world(), &HashMap::new());
+    let index = LandmarkIndex::build(&data);
+    resolve_landmarks(&data, &index, &query)
+        .into_iter()
+        .map(|r| (r.region, r.tiles.into_iter().map(|t| t.level_key).collect()))
+        .collect()
+}
+
+fn landmarks_query(campaign: &str) -> BuildingsLandmarksQuery {
+    BuildingsLandmarksQuery { campaign: campaign.into(), include_settlements_and_ports: true, ..Default::default() }
+}
+
+fn expected(rows: &[(&str, &[&str])]) -> Vec<(String, Vec<String>)> {
+    rows.iter().map(|(region, keys)| (region.to_string(), keys.iter().map(|k| k.to_string()).collect())).collect()
+}
+
+#[test]
+fn landmarks_are_the_chains_of_one_region_and_of_no_shared_campaign() {
+    // `everywhere` is in two regions, `generic` in two of another campaign, `gone` is removed. `own` is bound to two
+    // sets: its levels appear once, ascending.
+    assert_eq!(landmarks(landmarks_query("main")), expected(&[("r1", &["own1", "own2", "port1"]), ("r2", &["b1"])]));
+    assert_eq!(landmarks(landmarks_query("other")), expected(&[]));
+    assert_eq!(landmarks(landmarks_query("missing")), expected(&[]));
+}
+
+#[test]
+fn landmarks_follow_the_culture_subculture_and_faction_filters() {
+    let empire = expected(&[("r1", &["own1", "own2", "port1"])]);
+    let chaos = expected(&[("r1", &["port1"]), ("r2", &["b1"])]);
+    for (culture, subculture, faction, want) in [
+        (Some("emp"), None, None, &empire),
+        (None, Some("sub_emp"), None, &empire),
+        (None, None, Some("f_emp"), &empire),
+        (Some("chs"), None, None, &chaos),
+        (None, Some("sub_chs"), None, &chaos),
+        (None, None, Some("f_chs"), &chaos),
+    ] {
+        let query = BuildingsLandmarksQuery {
+            culture: culture.map(str::to_string),
+            subculture: subculture.map(str::to_string),
+            faction: faction.map(str::to_string),
+            ..landmarks_query("main")
+        };
+        assert_eq!(&landmarks(query.clone()), want, "{query:?}");
+    }
+}
+
+#[test]
+fn landmarks_can_leave_out_settlement_and_port_chains() {
+    let query = BuildingsLandmarksQuery { include_settlements_and_ports: false, ..landmarks_query("main") };
+    assert_eq!(landmarks(query), expected(&[("r1", &["own1", "own2"]), ("r2", &["b1"])]));
+}
+
+#[test]
+fn landmark_versions_name_who_gets_them() {
+    let mut tables = landmark_world();
+    let extra = world(&[
+        (
+            "factions_tables",
+            &[
+                &[("key", "f_emp"), ("subculture", "sub_emp")],
+                &[("key", "f_emp2"), ("subculture", "sub_emp")],
+                &[("key", "f_emp3"), ("subculture", "sub_emp")],
+                &[("key", "f_chs"), ("subculture", "sub_chs")],
+            ],
+        ),
+        (
+            "building_culture_variants_tables",
+            &[
+                &[("building", "own1"), ("culture", "emp")],
+                &[("building", "own2"), ("culture", "emp")],
+                &[("building", "own2"), ("culture", ""), ("faction", "f_emp2")],
+                &[("building", "port1"), ("culture", "")],
+                &[("building", "port1"), ("culture", ""), ("subculture", "sub_without_factions")],
+                &[("building", "b1"), ("culture", ""), ("subculture", "sub_without_factions")],
+            ],
+        ),
+    ]);
+    for table in ["factions_tables", "building_culture_variants_tables"] {
+        let at = table_index(table).unwrap();
+        tables[at] = extra[at].clone();
+    }
+    let data = build(&tables, &HashMap::new());
+    let regions = resolve_landmarks(&data, &LandmarkIndex::build(&data), &landmarks_query("main"));
+    let versions = |regions: &[BuildingsLandmarkRegion], level: &str| {
+        let level = regions.iter().find_map(|r| r.levels.get(level)).unwrap().clone();
+        let who = |a: &LandmarkAudience| if a.is_everyone { "everyone".to_string() } else { a.entries.iter().map(|e| format!("{:?} {}", e.kind, e.key)).collect::<Vec<_>>().join(", ") };
+        (level.versions.iter().map(|v| who(&v.audience)).collect::<Vec<_>>(), level.has_other_versions)
+    };
+    let want = |names: &[&str], others: bool| (names.iter().map(|n| n.to_string()).collect::<Vec<_>>(), others);
+    // the open filter picks the variant of the subculture without factions, so the one everybody gets is shown
+    assert_eq!(versions(&regions, "port1"), want(&["everyone"], false));
+    let port = regions[0].tiles.iter().find(|t| t.level_key == "port1").unwrap();
+    assert_eq!(port.variant.as_ref().unwrap().subculture, "");
+    assert_eq!(versions(&regions, "own1"), want(&["Culture emp"], false));
+    // the version most factions get comes first, and is the tile's
+    assert_eq!(versions(&regions, "own2"), want(&["Faction f_emp, Faction f_emp3", "Faction f_emp2"], false));
+    let own = regions[0].tiles.iter().find(|t| t.level_key == "own2").unwrap();
+    assert_eq!(own.variant.as_ref().unwrap().culture, "emp");
+    // nobody can build it
+    assert_eq!(versions(&regions, "b1"), want(&[""], false));
+
+    // only versions the filter's factions get, and whether there are others
+    let query = BuildingsLandmarksQuery { faction: Some("f_emp2".into()), ..landmarks_query("main") };
+    let regions = resolve_landmarks(&data, &LandmarkIndex::build(&data), &query);
+    assert_eq!(versions(&regions, "own2"), want(&["Faction f_emp2"], true));
+}
+
+/// Whether `own1` is specific to what is picked, with these availability rows and culture variants for it. `f_emp` and
+/// `f_emp2` share `sub_emp`.
+fn own_is_specific(availabilities: &[RowSpec], variants: &[RowSpec], subculture: Option<&str>, faction: Option<&str>) -> bool {
+    let mut tables = landmark_world();
+    let variants: Vec<RowSpec> = variants.to_vec();
+    let extra = world(&[
+        ("factions_tables", &[&[("key", "f_emp"), ("subculture", "sub_emp")], &[("key", "f_emp2"), ("subculture", "sub_emp")]]),
+        ("building_culture_variants_tables", &variants),
+        ("building_chain_availability_sets_tables", &[&[("building_chain", "own"), ("id", "1")]]),
+        ("building_chain_availabilities_tables", availabilities),
+    ]);
+    for table in ["factions_tables", "building_culture_variants_tables", "building_chain_availability_sets_tables", "building_chain_availabilities_tables"] {
+        let at = table_index(table).unwrap();
+        tables[at] = extra[at].clone();
+    }
+    let data = build(&tables, &HashMap::new());
+    let query = BuildingsLandmarksQuery {
+        culture: (subculture.is_none() && faction.is_none()).then(|| "emp".to_string()),
+        subculture: subculture.map(str::to_string),
+        faction: faction.map(str::to_string),
+        ..landmarks_query("main")
+    };
+    let regions = resolve_landmarks(&data, &LandmarkIndex::build(&data), &query);
+    regions.iter().find_map(|r| r.levels.get("own1")).expect("own1 is listed").is_specific
+}
+
+#[test]
+fn landmarks_are_specific_to_the_narrowest_of_availability_and_variant() {
+    const PLAIN: &[RowSpec] = &[&[("building", "own1"), ("culture", "emp")]];
+    const FACTION_ROW: &[(&str, &str)] = &[("id", "1"), ("set_id", "1"), ("culture", "emp"), ("sub_culture", "sub_emp"), ("faction", "f_emp")];
+    const SUBCULTURE_ROW: &[(&str, &str)] = &[("id", "2"), ("set_id", "1"), ("culture", "emp"), ("sub_culture", "sub_emp")];
+    const CULTURE_ROW: &[(&str, &str)] = &[("id", "3"), ("set_id", "1"), ("culture", "emp")];
+    let faction = |rows: &[RowSpec], variants: &[RowSpec]| own_is_specific(rows, variants, None, Some("f_emp"));
+    let subculture = |rows: &[RowSpec], variants: &[RowSpec]| own_is_specific(rows, variants, Some("sub_emp"), None);
+
+    // a faction's own availability row
+    assert!(faction(&[FACTION_ROW], PLAIN));
+    assert!(!subculture(&[FACTION_ROW], PLAIN));
+    // the faction is only repeated beside its whole subculture
+    assert!(!faction(&[FACTION_ROW, SUBCULTURE_ROW], PLAIN));
+    assert!(subculture(&[FACTION_ROW, SUBCULTURE_ROW], PLAIN));
+    // the whole culture is not specific to the subculture
+    assert!(!subculture(&[CULTURE_ROW], PLAIN));
+    // only one faction has a variant
+    const FACTION_VARIANT: &[RowSpec] = &[&[("building", "own1"), ("culture", "emp"), ("faction", "f_emp")]];
+    assert!(faction(&[CULTURE_ROW], FACTION_VARIANT));
+    assert!(!subculture(&[CULTURE_ROW], FACTION_VARIANT));
+    // a faction's own version of a building its culture gets too
+    const RESKIN: &[RowSpec] = &[&[("building", "own1"), ("culture", "emp")], &[("building", "own1"), ("culture", "emp"), ("faction", "f_emp")]];
+    assert!(!faction(&[CULTURE_ROW], RESKIN));
+    // nothing, or only a culture, picked
+    assert!(!own_is_specific(&[FACTION_ROW], PLAIN, None, None));
+}

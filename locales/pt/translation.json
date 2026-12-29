@@ -1344,8 +1344,6 @@
   "mapReadingEsfData": "Lendo dados do FSE…",
   "mapReset": "Reiniciar",
   "mapFactionSummary": "{{count}} facções · bandeiras em assentamentos",
-  "mapCompressedStartpos": "Startpos compactado decodificado",
-  "mapStartposLoaded": "Pontos iniciais carregados",
   "mapUnowned": "Sem dono",
   "mapFilterFactions": "Filtrar facções…",
   "mapFilterRegions": "Filtrar regiões…",

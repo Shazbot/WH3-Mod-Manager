@@ -350,6 +350,53 @@ export interface BuildingsRegionViewResponse {
   rowIssues?: import("./validate").BuildingsRowIssue[];
 }
 
+/** The filters of the map's Landmarks view. An absent culture, subculture or faction means all. */
+export interface BuildingsLandmarksQuery {
+  campaign: string;
+  culture?: string;
+  subculture?: string;
+  faction?: string;
+  includeSettlementsAndPorts: boolean;
+}
+
+/** Who gets a version of a landmark level, whatever the filters. */
+export interface LandmarkAudience {
+  isEveryone: boolean;
+  /** Whole cultures and subcultures where all their factions get it, else factions. Empty when nobody does. */
+  entries: Array<BuildingsOption & { kind: "culture" | "subculture" | "faction" }>;
+}
+
+/** What one culture variant makes of a landmark level. */
+export type LandmarkVersion = Pick<
+  BuildingsTile,
+  "title" | "shortDescription" | "longDescription" | "iconPath" | "iconUrl" | "variant"
+> & { audience: LandmarkAudience };
+
+export interface LandmarkLevel {
+  /** The versions the filter's factions get, the one most of them get first. Never empty. */
+  versions: LandmarkVersion[];
+  /** Whether factions outside the filter get yet another version. */
+  hasOtherVersions: boolean;
+  /** Whether the level needs exactly the filter's faction, or with no faction its subculture. False with neither. */
+  isSpecific: boolean;
+}
+
+/** A region with the levels of the buildings only it offers: chains in board order, each chain's levels ascending. */
+export interface BuildingsLandmarkRegion {
+  region: string;
+  tiles: BuildingsTile[];
+  /** By level key. */
+  levels: Record<string, LandmarkLevel>;
+}
+
+export interface BuildingsLandmarksResponse {
+  success: boolean;
+  error?: string;
+  /** The strategic location marker, when a pack holds it. */
+  iconUrl?: string;
+  regions?: BuildingsLandmarkRegion[];
+}
+
 /** A chain's CAI rows, fetched only when the user asks to clone them. */
 export interface BuildingsCaiRowsResponse {
   success: boolean;

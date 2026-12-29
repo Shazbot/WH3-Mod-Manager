@@ -1346,8 +1346,6 @@
   "mapReadingEsfData": "读取 ESF 数据...",
   "mapReset": "重置",
   "mapFactionSummary": "{{count}} 派系 · 定居点的旗帜",
-  "mapCompressedStartpos": "压缩的 startpos 解码",
-  "mapStartposLoaded": "起始位置已加载",
   "mapUnowned": "无主",
   "mapFilterFactions": "过滤派别...",
   "mapFilterRegions": "过滤区域...",

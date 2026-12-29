@@ -12,6 +12,9 @@ import { formatDistance } from "date-fns";
 import { unitAssetUrl } from "../assetUrls";
 import { useLocalizations } from "../localizationContext";
 import { useDeferredWhileInactive } from "./useDeferredWhileInactive";
+import LandmarksFilters from "./esfMap/LandmarksFilters";
+import LandmarksLayer, { FIXED_SIZE_PREVIEW_SCALE_X, FIXED_SIZE_PREVIEW_SCALE_Y } from "./esfMap/LandmarksLayer";
+import { useLandmarks } from "./esfMap/useLandmarks";
 import {
   applyOwnershipEdits,
   formatRegionOwnershipJson,
@@ -61,6 +64,8 @@ type EsfMapTabProps = {
 };
 
 const MAP_AREA_OPACITY = 0.36;
+/** The landmarks view shades regions lightly, so its icons stand out. */
+const MAP_LANDMARKS_AREA_OPACITY = 0.2;
 /** Under the settlement type filter, regions that already have the type stand out from sites that could take it. */
 const MAP_CURRENT_SETTLEMENT_TYPE_OPACITY = 0.78;
 const MAP_CURRENT_SETTLEMENT_TYPE_OUTLINE = "rgba(255, 255, 255, 0.85)";
@@ -100,6 +105,8 @@ const applyMapZoomPreview = (content: HTMLElement, width: number, height: number
   const scaleX = to.width / from.width;
   const scaleY = to.height / from.height;
   content.style.transform = `scale(${scaleX}, ${scaleY})`;
+  content.style.setProperty(FIXED_SIZE_PREVIEW_SCALE_X, String(1 / scaleX));
+  content.style.setProperty(FIXED_SIZE_PREVIEW_SCALE_Y, String(1 / scaleY));
   // The transform would grow character markers past their size cap; undo the difference on each marker.
   content.style.setProperty(
     CHARACTER_PREVIEW_SCALE_X,
@@ -115,6 +122,8 @@ const clearMapZoomPreview = (content: HTMLElement) => {
   content.style.transform = "";
   content.style.removeProperty(CHARACTER_PREVIEW_SCALE_X);
   content.style.removeProperty(CHARACTER_PREVIEW_SCALE_Y);
+  content.style.removeProperty(FIXED_SIZE_PREVIEW_SCALE_X);
+  content.style.removeProperty(FIXED_SIZE_PREVIEW_SCALE_Y);
 };
 
 type MapZoomAnchor = { mapX: number; mapY: number; clientX: number; clientY: number };
@@ -133,7 +142,7 @@ const keepMapPointUnderClient = (
   canvasWrap.scrollTop += rect.top + (anchor.mapY * rect.height) / mapHeight - anchor.clientY;
 };
 
-type MapView = "regions" | "provinces" | "factions" | "climate" | "terrain";
+type MapView = "regions" | "provinces" | "factions" | "climate" | "terrain" | "landmarks";
 
 type CharacterMapEntry = {
   faction: string;
@@ -479,6 +488,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
   const mods = useAppSelector((state) => state.app.currentPreset.mods);
   const mapCampaignName = useAppSelector((state) => state.app.mapCampaignName);
   const mapSelectedRegion = useAppSelector((state) => state.app.mapSelectedRegion);
+  const isFeaturesForModdersEnabled = useAppSelector((state) => state.app.isFeaturesForModdersEnabled);
   const pendingMapSaveImport = useAppSelector((state) => state.app.pendingMapSaveImport);
   const saves = useAppSelector((state) => state.app.saves);
   const enabledMods = useMemo(() => mods.filter((mod) => mod.isEnabled), [mods]);
@@ -669,8 +679,20 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
   // Terrain is its own view, an opt-in overlay elsewhere, and always shown while a character is dragged.
   const terrainOverlayActive =
     isActive && !!map?.characterPathfinding && (mapView === "terrain" || showTerrain || !!characterDragPreview?.moved);
-  // The terrain view lists regions in the sidebar.
-  const listView: Exclude<MapView, "terrain"> = mapView === "terrain" ? "regions" : mapView;
+  // The terrain and landmarks views list regions in the sidebar.
+  const listView: Exclude<MapView, "terrain" | "landmarks"> =
+    mapView === "terrain" || mapView === "landmarks" ? "regions" : mapView;
+  const isLandmarksOpen = isActive && mapView === "landmarks";
+  const landmarks = useLandmarks(isLandmarksOpen, signatureToRequest, enabledModsRef, map?.campaignKey);
+  /** The region whose landmark card stays docked: the last one clicked in the landmarks view. */
+  const [pinnedLandmark, setPinnedLandmark] = useState<string>();
+  // Where the layer puts that card (in the sidebar) and its list of buildings (over the map).
+  const [landmarkCardSlot, setLandmarkCardSlot] = useState<HTMLDivElement | null>(null);
+  const [landmarkListSlot, setLandmarkListSlot] = useState<HTMLDivElement | null>(null);
+  const landmarksByRegion = useMemo(
+    () => new Map((landmarks.regions ?? []).map((entry) => [entry.region.toLowerCase(), entry])),
+    [landmarks.regions],
+  );
   const mapDisplayWidthPx = map ? mapDisplaySize(map.width, map.height, zoom).width : 0;
   const mapDisplayHeightPx = map ? mapDisplaySize(map.width, map.height, zoom).height : 0;
   const mapDisplayWidth = map ? `${mapDisplayWidthPx}px` : undefined;
@@ -731,6 +753,27 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
         : [],
     [factionsByKey, map, mapScaleX, mapScaleY, mapView, regionGeometricCenters],
   );
+  const landmarkMarkers =
+    isLandmarksOpen && map
+      ? map.markers.flatMap((marker) => {
+          const landmark = landmarksByRegion.get(marker.key.toLowerCase());
+          if (!landmark) return [];
+          const center = regionGeometricCenters.get(marker.key.trim().toLowerCase());
+          const x = center?.x ?? marker.gx;
+          const y = center
+            ? displayYFromVertex(map.height, center.y, map.displayFlipY)
+            : displayYFromCell(map.height, marker.gy, map.displayFlipY);
+          return [
+            {
+              region: marker.key,
+              x: x * mapScaleX,
+              y: y * mapScaleY,
+              tiles: landmark.tiles,
+              levels: landmark.levels,
+            },
+          ];
+        })
+      : [];
   // Each character gets its card candidates in preference order. A unit's card path is derived from
   // DB rows and may name a file no pack ships (wh_main_teb_cha_general_0 → wh_main_emp_general.png),
   // so every candidate is prewarmed and the first one that actually resolves is drawn.
@@ -844,14 +887,18 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
 
   const filteredMarkers = useMemo(() => {
     if (!map) return [];
+    const listed =
+      mapView === "landmarks"
+        ? map.markers.filter((marker) => landmarksByRegion.has(marker.key.toLowerCase()))
+        : map.markers;
     const query = filter.trim().toLowerCase();
-    if (!query) return map.markers;
-    return map.markers.filter((marker) =>
+    if (!query) return listed;
+    return listed.filter((marker) =>
       [marker.key, marker.ownerFaction, marker.subculture, marker.settlementKey]
         .filter((value): value is string => !!value)
         .some((value) => value.toLowerCase().includes(query)),
     );
-  }, [filter, map]);
+  }, [filter, landmarksByRegion, map, mapView]);
 
   const selectedMarker = useMemo(
     () => (selectedCharacterKey ? undefined : map?.markers.find((marker) => marker.id === selectedMarkerId)),
@@ -1813,12 +1860,17 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
         !activeSettlementType ||
         (!!regionKey && !!settlementTypesByRegion.get(regionKey.toLowerCase())?.has(activeSettlementType));
       /** Fills a region shaded by the active view, emphasising one whose settlement already has the filtered type. */
-      const fillArea = (areaPath: Path2D, colour: readonly number[], regionKey: string | undefined) => {
+      const fillArea = (
+        areaPath: Path2D,
+        colour: readonly number[],
+        regionKey: string | undefined,
+        baseOpacity = MAP_AREA_OPACITY,
+      ) => {
         const hasActiveType =
           !!activeSettlementType &&
           !!regionKey &&
           currentSettlementTypeByRegion.get(regionKey.toLowerCase()) === activeSettlementType;
-        const opacity = hasActiveType ? MAP_CURRENT_SETTLEMENT_TYPE_OPACITY : MAP_AREA_OPACITY;
+        const opacity = hasActiveType ? MAP_CURRENT_SETTLEMENT_TYPE_OPACITY : baseOpacity;
         context.fillStyle = `rgba(${colour[0]}, ${colour[1]}, ${colour[2]}, ${opacity})`;
         context.fill(areaPath, "evenodd");
         if (!hasActiveType) return;
@@ -1834,6 +1886,16 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
           const areaPath = areaPaths.get(areaGeometryKey(area));
           if (!areaPath) continue;
           fillArea(areaPath, area.colour, area.regionKey);
+        }
+      }
+
+      if (mapView === "landmarks") {
+        // The settlement type filter belongs to other views, so it does not narrow or emphasise here.
+        for (const area of map.areas) {
+          if (!area.regionKey) continue;
+          const areaPath = areaPaths.get(areaGeometryKey(area));
+          if (!areaPath) continue;
+          fillArea(areaPath, area.colour, undefined, MAP_LANDMARKS_AREA_OPACITY);
         }
       }
 
@@ -1970,9 +2032,9 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
         context.stroke(areaPath);
       }
     } else if (
-      (mapView === "regions" || mapView === "climate" || mapView === "terrain") &&
+      (mapView === "regions" || mapView === "climate" || mapView === "terrain" || mapView === "landmarks") &&
       selectedMarker &&
-      regionMatchesSettlementType(selectedMarker.key)
+      (mapView === "landmarks" || regionMatchesSettlementType(selectedMarker.key))
     ) {
       for (const area of map.areas) {
         if (area.regionKey !== selectedMarker.key) continue;
@@ -2172,6 +2234,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
     setSelectedCharacterKey(undefined);
     setCharacterDragPreview(undefined);
     setSelectedMarkerId(marker?.id);
+    setPinnedLandmark(mapView === "landmarks" ? marker?.key : undefined);
     if (marker?.ownerFaction) setSelectedFactionKey(factionKey(marker.ownerFaction));
     if (marker && map) {
       dispatch(selectMapRegion({ campaign: map.campaignKey, region: marker.key }));
@@ -2185,6 +2248,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
     // Character and region selection are mutually exclusive. Clearing both the local marker and
     // the app-level handoff is important: the latter is what drives the Buildings tab.
     setSelectedMarkerId(undefined);
+    setPinnedLandmark(undefined);
     setSelectedFactionKey(faction.toLowerCase());
     setClimateSelectionKey(undefined);
     setSelectedCharacterKey({ faction, id: character.id });
@@ -2694,7 +2758,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
           role="tablist"
           aria-label={mapText("mapView", "Map view")}
         >
-          {(["regions", "provinces", "factions", "climate", "terrain"] as const).map((view) => (
+          {(["regions", "provinces", "factions", "climate", "terrain", "landmarks"] as const).map((view) => (
             <button
               key={view}
               type="button"
@@ -2714,7 +2778,9 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
                     ? mapText("mapFactions", "Factions")
                     : view === "climate"
                       ? mapText("mapClimate", "Climate")
-                      : mapText("mapTerrain", "Terrain")}
+                      : view === "terrain"
+                        ? mapText("mapTerrain", "Terrain")
+                        : mapText("mapLandmarks", "Landmarks")}
             </button>
           ))}
         </div>
@@ -2973,6 +3039,20 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
 
       {error && <div className="px-4 py-2 text-sm text-red-400">{error}</div>}
 
+      {map && mapView === "landmarks" && (
+        <LandmarksFilters
+          catalog={landmarks.catalog}
+          filters={landmarks.filters}
+          isLoading={landmarks.isLoading}
+          error={landmarks.response?.error ?? landmarks.catalogError}
+          isEmpty={!!landmarks.response?.success && !landmarks.regions?.length}
+          onChange={landmarks.setFilters}
+          onlySpecific={landmarks.onlySpecific}
+          specificCount={landmarks.specificCount}
+          onOnlySpecificChange={landmarks.setOnlySpecific}
+        />
+      )}
+
       {map && (
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_22rem] gap-3 p-3">
           <div className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded border border-gray-700 bg-gray-950">
@@ -3019,12 +3099,14 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
                   ))}
                 </div>
               )}
-              <span className="ml-auto truncate" title={map.mapDataPath}>
-                {map.mapDataPath}
-              </span>
+              {isFeaturesForModdersEnabled && (
+                <span className="ml-auto truncate" title={map.mapDataPath}>
+                  {map.mapDataPath}
+                </span>
+              )}
             </div>
             <div className="relative min-h-0 flex-1 overflow-hidden" style={{ position: "relative" }}>
-              <div ref={canvasWrapRef} className="h-full overflow-auto p-3">
+              <div ref={canvasWrapRef} data-map-scroller="" className="h-full overflow-auto p-3">
                 <div
                   ref={mapContentRef}
                   className="relative inline-block align-top"
@@ -3104,6 +3186,21 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
                       />
                     ))}
                   </div>
+                  {isLandmarksOpen && (
+                    <LandmarksLayer
+                      key={landmarks.viewKey}
+                      markers={landmarkMarkers}
+                      iconUrl={landmarks.response?.iconUrl}
+                      width={mapDisplayWidthPx}
+                      height={mapDisplayHeightPx}
+                      scrollerRef={canvasWrapRef}
+                      pinnedRegion={pinnedLandmark}
+                      onUnpin={() => setPinnedLandmark(undefined)}
+                      cardSlot={landmarkCardSlot}
+                      listSlot={landmarkListSlot}
+                      onSelect={(region) => selectMapMarker(markersByRegion.get(region))}
+                    />
+                  )}
                   <div
                     aria-hidden="true"
                     className="pointer-events-none absolute left-0 top-0 z-10"
@@ -3144,6 +3241,10 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
                   </div>
                 </div>
               </div>
+              {/* Outside the scroller, so the list stays put while the map moves; clear of its scrollbars. */}
+              {isLandmarksOpen && (
+                <div ref={setLandmarkListSlot} className="pointer-events-none absolute bottom-6 right-6 top-3 z-30" />
+              )}
               {isEditingOwnership && (
                 <div className="pointer-events-none absolute inset-0 z-20">
                   <div
@@ -3192,30 +3293,38 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
           </div>
 
           <div className="flex min-h-0 flex-col overflow-hidden rounded border border-gray-700 bg-gray-900">
-            <div className="border-b border-gray-800 px-3 py-2 text-sm text-gray-300">
-              {listView === "factions"
-                ? isEditingOwnership
-                  ? brushFaction
-                    ? mapMessage("mapPaintingAs", "Painting as {{faction}}", {
-                        faction: factionsByKey.get(brushFactionKey ?? "")?.label ?? brushFaction,
+            {isLandmarksOpen && (
+              <div ref={setLandmarkCardSlot} className="flex max-h-[50%] min-h-0 flex-col empty:hidden" />
+            )}
+            {(listView !== "regions" || isFeaturesForModdersEnabled) && (
+              <div className="border-b border-gray-800 px-3 py-2 text-sm text-gray-300">
+                {listView === "factions"
+                  ? isEditingOwnership
+                    ? brushFaction
+                      ? mapMessage("mapPaintingAs", "Painting as {{faction}}", {
+                          faction: factionsByKey.get(brushFactionKey ?? "")?.label ?? brushFaction,
+                        })
+                      : mapText("mapPickFactionToPaint", "Pick a faction to paint with")
+                    : mapMessage("mapFactionSummary", "{{count}} factions · flags at settlements", {
+                        count: landholdingFactionCount,
                       })
-                    : mapText("mapPickFactionToPaint", "Pick a faction to paint with")
-                  : mapMessage("mapFactionSummary", "{{count}} factions · flags at settlements", {
-                      count: landholdingFactionCount,
-                    })
-                : listView === "provinces"
-                  ? mapMessage("mapProvinceSummary", "{{count}} provinces", { count: map.provinces.length })
-                  : listView === "climate"
-                    ? mapMessage("mapClimateSummary", "{{count}} climates · colours at settlements", {
-                        count: map.climates.length,
-                      })
-                    : map.startposWasCompressed
-                      ? mapText("mapCompressedStartpos", "Compressed startpos decoded")
-                      : mapText("mapStartposLoaded", "Startpos loaded")}
-              <div className="mt-1 truncate text-[0.75rem] text-gray-400" title={map.startposPath}>
-                {map.startposPath}
+                  : listView === "provinces"
+                    ? mapMessage("mapProvinceSummary", "{{count}} provinces", { count: map.provinces.length })
+                    : listView === "climate"
+                      ? mapMessage("mapClimateSummary", "{{count}} climates · colours at settlements", {
+                          count: map.climates.length,
+                        })
+                      : undefined}
+                {isFeaturesForModdersEnabled && (
+                  <div
+                    className={`truncate text-[0.75rem] text-gray-400 ${listView === "regions" ? "" : "mt-1"}`}
+                    title={map.startposPath}
+                  >
+                    {map.startposPath}
+                  </div>
+                )}
               </div>
-            </div>
+            )}
             {selectedMarker && (
               <div className="border-b border-gray-800 px-3 py-2 text-sm">
                 <div className="font-medium text-gray-100">{selectedMarker.key}</div>
@@ -3744,7 +3853,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
                 className="w-full rounded border border-gray-700 bg-gray-950 px-2 py-1.5 text-sm text-gray-200 outline-hidden focus:border-blue-500"
               />
             </div>
-            <div className="min-h-0 flex-1 overflow-auto p-2">
+            <div className={`flex-1 overflow-auto p-2 ${isLandmarksOpen ? "min-h-24" : "min-h-0"}`}>
               {extendedState && showCharacters && (
                 <div className="mb-3 border-b border-gray-800 pb-2">
                   <div className="mb-1 px-1 text-xs font-medium uppercase tracking-wide text-gray-500">
@@ -4071,13 +4180,15 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
                     ? filteredClimates.length
                     : filteredFactions.length) === 0 && (
                 <div className="px-2 py-3 text-sm text-gray-400">
-                  {listView === "factions"
-                    ? mapText("mapNoMatchingFactions", "No matching factions.")
-                    : listView === "provinces"
-                      ? mapText("mapNoMatchingProvinces", "No matching provinces.")
-                      : listView === "climate"
-                        ? mapText("mapNoMatchingClimates", "No matching climates.")
-                        : mapText("mapNoMatchingRegions", "No matching regions.")}
+                  {mapView === "landmarks" && landmarks.isLoading
+                    ? mapText("mapLandmarksLoading", "Loading landmarks…")
+                    : listView === "factions"
+                      ? mapText("mapNoMatchingFactions", "No matching factions.")
+                      : listView === "provinces"
+                        ? mapText("mapNoMatchingProvinces", "No matching provinces.")
+                        : listView === "climate"
+                          ? mapText("mapNoMatchingClimates", "No matching climates.")
+                          : mapText("mapNoMatchingRegions", "No matching regions.")}
                 </div>
               )}
               {mapView === "factions" && isEditingOwnership && (

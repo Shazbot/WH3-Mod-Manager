@@ -18,6 +18,8 @@ import type { AppControlRequest, AppControlResponse } from "../appControl/protoc
 import type {
   BuildingsCaiRowsResponse,
   BuildingsCatalogResponse,
+  BuildingsLandmarksQuery,
+  BuildingsLandmarksResponse,
   BuildingsRegionQuery,
   BuildingsRegionViewResponse,
 } from "../buildingsData/types";
@@ -402,6 +404,7 @@ export interface WhmmApi {
     query: BuildingsRegionQuery,
     pendingEdits?: BuildingsEditState,
   ) => Promise<BuildingsRegionViewResponse>;
+  getBuildingsLandmarks: (enabledMods: Mod[], query: BuildingsLandmarksQuery) => Promise<BuildingsLandmarksResponse>;
   getBuildingsCaiRows: (
     enabledMods: Mod[],
     chainKey: string,

@@ -1344,8 +1344,6 @@
   "mapReadingEsfData": "Чтение данных ESF…",
   "mapReset": "Перезагрузить",
   "mapFactionSummary": "{{count}} фракций · флаги на поселениях",
-  "mapCompressedStartpos": "Сжатый startpos декодирован",
-  "mapStartposLoaded": "Startpos загружен",
   "mapUnowned": "Невладеющий",
   "mapFilterFactions": "Фильтровать фракции…",
   "mapFilterRegions": "Фильтровать регионы…",

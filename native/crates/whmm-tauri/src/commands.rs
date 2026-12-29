@@ -2080,6 +2080,21 @@ pub async fn app_get_buildings_region_view(
     ))
 }
 
+/// `getBuildingsLandmarks`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_buildings_landmarks(
+    backend: Backends<'_>,
+    args: whmm_backend::app::feature::AppBuildingsLandmarksArgs,
+) -> MemberAnswer {
+    Ok(member_answer(
+        backend
+            .app()
+            .buildings_landmarks_text(args.mods, args.query)
+            .await,
+    ))
+}
+
 /// `getBuildingsCaiRows`.
 #[tauri::command]
 #[specta::specta]

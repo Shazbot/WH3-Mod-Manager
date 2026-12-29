@@ -144,6 +144,7 @@
     "allow-app-cancel-compression-analysis",
     "allow-app-get-buildings-catalog",
     "allow-app-get-buildings-region-view",
+    "allow-app-get-buildings-landmarks",
     "allow-app-get-buildings-cai-rows",
     "allow-app-get-ancillaries-catalog",
     "allow-app-get-ancillaries-detail",

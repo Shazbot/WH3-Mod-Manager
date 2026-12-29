@@ -1344,8 +1344,6 @@
   "mapReadingEsfData": "ESF verileri okunuyor…",
   "mapReset": "Sıfırla",
   "mapFactionSummary": "{{count}} grup · yerleşim yerlerindeki bayraklar",
-  "mapCompressedStartpos": "Sıkıştırılmış başlangıç ​​konumlarının kodu çözüldü",
-  "mapStartposLoaded": "Başlangıç ​​noktaları yüklendi",
   "mapUnowned": "Sahipsiz",
   "mapFilterFactions": "Grupları filtrele…",
   "mapFilterRegions": "Bölgeleri filtrele…",

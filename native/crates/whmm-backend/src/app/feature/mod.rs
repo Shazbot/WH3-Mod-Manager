@@ -62,7 +62,7 @@ use capture::RequestGeneration;
 pub use capture::{Feature, FeatureCapture, FeatureCaptureArgs, IndexRequest, ModArg};
 pub use args::{
     AppAncillariesCatalogArgs, AppAncillariesDetailArgs, AppBuildingsCaiArgs,
-    AppBuildingsCatalogArgs, AppBuildingsRegionArgs,
+    AppBuildingsCatalogArgs, AppBuildingsLandmarksArgs, AppBuildingsRegionArgs,
     AppSkillsCreateTreeArgs, AppSkillsForSubtypeArgs, AppSubtypeArgs, AppTechArgs, AppTechTreeArgs,
 };
 use confirm::Confirmed;
@@ -523,6 +523,20 @@ impl AppApi<'_> {
             env: &env,
         }
         .region_view(mods, query, pending)
+        .await
+    }
+
+    pub async fn buildings_landmarks_text(
+        &self,
+        mods: Vec<ModArg>,
+        query: whmm_features::buildings::derive::BuildingsLandmarksQuery,
+    ) -> String {
+        let env = self.uv_env();
+        buildings::Buildings {
+            state: self.state(),
+            env: &env,
+        }
+        .landmarks(mods, query)
         .await
     }
 

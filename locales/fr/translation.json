@@ -1344,8 +1344,6 @@
   "mapReadingEsfData": "Lecture des données du FSE…",
   "mapReset": "Réinitialiser",
   "mapFactionSummary": "{{count}} factions · drapeaux dans les colonies",
-  "mapCompressedStartpos": "Startpos compressé décodé",
-  "mapStartposLoaded": "Pos de démarrage chargé",
   "mapUnowned": "Sans propriétaire",
   "mapFilterFactions": "Filtrer les factions…",
   "mapFilterRegions": "Filtrer les régions…",

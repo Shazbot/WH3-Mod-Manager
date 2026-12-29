@@ -11,16 +11,19 @@ use whmm_core::pack::PackGame;
 use whmm_core::vanilla_pack_index::{files_under_prefix, units_to_string, FirstPackPathByName, PackIndexIdentity};
 use whmm_features::buildings::assemble::{build_data, row_record, tables_of};
 use whmm_features::buildings::cache::{self as core_cache, Core};
-use whmm_features::buildings::derive::{resolve_cultures_without_chains, resolve_region_buildings, BuildingsRegionQuery, BuildingsRegionView};
+use whmm_features::buildings::derive::{
+    resolve_cultures_without_chains, resolve_landmarks, resolve_region_buildings, BuildingsLandmarkRegion, BuildingsLandmarksQuery,
+    BuildingsRegionQuery, BuildingsRegionView, LandmarkIndex,
+};
 use whmm_features::buildings::extract::{merge, table_index, Source, BUILDINGS_TABLE_SPECS};
 use whmm_features::buildings::icons::{
     wanted_icons, DiplomacyIcon, IconFacts, IconIndex, BUILDING_FRAME_PACK_NAME, BUILDING_FRAME_PATH, BUILDING_ICON_PREFIXES,
-    DIPLOMACY_ICON_PATHS,
+    DIPLOMACY_ICON_PATHS, STRATEGIC_ICON_PATH,
 };
 use whmm_features::buildings::model_cache::{self, IconBytes, PackedBlob, Sources};
 use whmm_features::buildings::pending::{apply_pending, validate_rows, BuildingsPendingRows, BuildingsRowIssue};
 use whmm_features::buildings::types::BuiltBuildingsData;
-use whmm_features::buildings::view::{build_catalog, cai_rows, decorate_view, BuildingsCaiRows, BuildingsCatalog, DecorateCtx, IconUrls};
+use whmm_features::buildings::view::{build_catalog, building_icon_url, cai_rows, decorate_tile, decorate_view, BuildingsCaiRows, BuildingsCatalog, DecorateCtx, IconUrls};
 use whmm_features::buildings::JsRecord;
 use whmm_features::cache::{schema_hash, PackIdentity};
 use whmm_features::esf_map::loader::{load_startpos_region_slot_templates, SlotArgs};
@@ -140,6 +143,8 @@ pub(crate) struct BuildingsModel {
     /// The last pending rows overlay: the rows as JSON text and the data they give (catalog and region view are asked
     /// per edit with the same rows). Held while it is built, so a second caller with the same rows waits and hits.
     overlay: Mutex<Option<(String, Arc<BuiltBuildingsData>)>>,
+    /// The landmark chains of the base data, found on first use.
+    landmarks: OnceLock<LandmarkIndex>,
 }
 
 /// The bytes of the icons of `plan` that `previous` already holds: the same normalised path, read out of the same pack
@@ -554,6 +559,7 @@ async fn buildings_build_inner(ctx: CommandContext, args: BuildingsBuildArgs) ->
                     degraded_for: None,
                     db_pack_path: args.db_pack_path.clone(),
                     overlay: Mutex::new(None),
+                    landmarks: OnceLock::new(),
                 };
                 ctx.check_cancelled()?;
                 *ctx.backend().shared.buildings.model.lock().expect("buildings lock") = Some(Arc::new(model));
@@ -776,6 +782,7 @@ async fn buildings_build_inner(ctx: CommandContext, args: BuildingsBuildArgs) ->
                 degraded_for: degraded,
                 db_pack_path: args.db_pack_path.clone(),
                 overlay: Mutex::new(None),
+                landmarks: OnceLock::new(),
             });
             ctx.check_cancelled()?;
             *ctx.backend().shared.buildings.model.lock().expect("buildings lock") = Some(model.clone());
@@ -837,7 +844,7 @@ pub(crate) fn slot_template_resources(model: &BuildingsModel) -> Vec<BuildingsSl
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// buildings_catalog, buildings_region_view, buildings_cai_rows
+// buildings_catalog, buildings_region_view, buildings_landmarks, buildings_cai_rows
 
 /// The data the pending rows give (`applyPendingBuildingsRows`), or `None` when the base data applies. The model is never
 /// changed; the last overlay is kept by the rows it was built for.
@@ -947,6 +954,55 @@ pub async fn buildings_region_view(ctx: CommandContext, args: BuildingsRegionVie
 
 #[derive(Debug, Clone, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
+pub struct BuildingsLandmarksArgs {
+    pub signature: String,
+    pub icon_generation: u32,
+    pub query: BuildingsLandmarksQuery,
+}
+
+#[derive(Debug, Clone, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BuildingsLandmarksResult {
+    /// The strategic location icon, when a pack holds it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub icon_url: Option<String>,
+    pub regions: Vec<BuildingsLandmarkRegion>,
+}
+
+/// `getBuildingsLandmarks`: the regions of a campaign with buildings only they offer. Pending rows are not applied.
+pub async fn buildings_landmarks(ctx: CommandContext, args: BuildingsLandmarksArgs) -> Result<BuildingsLandmarksResult, CommandError> {
+    if args.query.campaign.is_empty() {
+        return Err(CommandError::invalid_args("The campaign is missing".to_string()));
+    }
+    let model = model_for(&ctx, &args.signature)?;
+    let backend = ctx.backend().clone();
+    backend
+        .spawn_cpu(move || {
+            ctx.check_cancelled()?;
+            let data = base_data(&model)?;
+            let index = model.landmarks.get_or_init(|| LandmarkIndex::build(data));
+            let mut regions = resolve_landmarks(data, index, &args.query);
+            let decorate = DecorateCtx {
+                icons: IconUrls { loaded: &model.loaded, generation: args.icon_generation },
+                icon_path_by_base_name: &model.facts.icon_path_by_base_name,
+                clone_paths: data.clone_source_pack_paths.as_ref(),
+                db_pack_path: &model.db_pack_path,
+            };
+            for region in &mut regions {
+                for tile in &mut region.tiles {
+                    decorate_tile(tile, &decorate);
+                }
+                for version in region.levels.values_mut().flat_map(|level| level.versions.iter_mut()) {
+                    version.icon_url = building_icon_url(version.icon_path.as_deref(), &decorate);
+                }
+            }
+            Ok(BuildingsLandmarksResult { icon_url: decorate.icons.url(Some(STRATEGIC_ICON_PATH)), regions })
+        })
+        .await?
+}
+
+#[derive(Debug, Clone, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
 pub struct BuildingsCaiRowsArgs {
     pub signature: String,
     pub chain_key: String,
@@ -974,7 +1030,14 @@ pub async fn buildings_cai_rows(ctx: CommandContext, args: BuildingsCaiRowsArgs)
 
 #[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
-    collect_commands![buildings_build, buildings_slot_template_resources, buildings_catalog, buildings_region_view, buildings_cai_rows]
+    collect_commands![
+        buildings_build,
+        buildings_slot_template_resources,
+        buildings_catalog,
+        buildings_region_view,
+        buildings_landmarks,
+        buildings_cai_rows
+    ]
 }
 
 #[cfg(test)]
@@ -1052,6 +1115,8 @@ mod tests {
         ("building_effects_junction_tables", &[("building", "StringU8"), ("effect", "StringU8"), ("effect_scope", "StringU8"), ("value", "I32")]),
         ("factions_tables", &[("key", "StringU8"), ("flags_path", "StringU8")]),
         ("slot_templates_tables", &[("key", "StringU8"), ("resource", "StringU8")]),
+        ("slot_template_permitted_building_chains_tables", &[("slot_template", "StringU8"), ("chain", "StringU8")]),
+        ("building_set_to_building_junctions_tables", &[("building_chain", "StringU8"), ("building_set", "StringU8")]),
     ];
 
     fn schema_file(dir: &std::path::Path) -> String {
@@ -1440,6 +1505,43 @@ mod tests {
             "building_set_to_building_junctions_tables": [{"id": "p2", "values": {"building_chain": "chain_a", "building_set": "set_x"}}],
             "cai_construction_system_building_values_tables": [{"id": "p3", "values": {"building_chain": "chain_a", "value": "4"}}],
         })
+    }
+
+    #[tokio::test]
+    async fn landmarks_answer_the_regions_with_decorated_tiles_and_the_marker() {
+        let mut w = world("landmarks");
+        let marker = build_pack(&[
+            Entry { name: "db\\slot_template_permitted_building_chains_tables\\mod__", payload: table("SS", &[&["tmpl", "chain_a"]]) },
+            Entry { name: "db\\building_set_to_building_junctions_tables\\mod__", payload: table("SS", &[&["chain_a", "set_x"]]) },
+            Entry { name: "ui\\campaign ui\\effect_bundles\\strategic_location.png", payload: vec![8] },
+        ]);
+        let path = write(&w.dir, "mod_landmarks.pack", &marker);
+        w.args.mods.push(BuildingsModArg { path, load_order: None, last_changed_local: Some(3.0) });
+        let b = backend();
+        let query = serde_json::json!({"campaign": "main", "includeSettlementsAndPorts": true});
+        let ask = |signature: &str, query: Value| serde_json::json!({"signature": signature, "iconGeneration": 3, "query": query});
+        assert_eq!(call(&b, "buildings_landmarks", ask("x", query.clone())).await.unwrap_err().code, BUILDINGS_MODEL_MISSING);
+        let built = call(&b, "buildings_build", build_args_json(&w.args)).await.unwrap();
+        let sig = built["signature"].as_str().unwrap().to_string();
+        assert_eq!(call(&b, "buildings_landmarks", ask("other", query.clone())).await.unwrap_err().code, BUILDINGS_MODEL_STALE);
+
+        let answer = call(&b, "buildings_landmarks", ask(&sig, query)).await.unwrap();
+        assert_eq!(answer["iconUrl"], "whmm://icon/3/ui%5Ccampaign%20ui%5Ceffect_bundles%5Cstrategic_location.png");
+        assert_eq!(answer["regions"].as_array().unwrap().len(), 1);
+        assert_eq!(answer["regions"][0]["region"], "r1");
+        let tile = &answer["regions"][0]["tiles"][0];
+        assert_eq!(tile["levelKey"], "lvl_1");
+        assert_eq!(tile["iconUrl"], "whmm://icon/3/ui%5Cbuildings%5Cicons%5Cic.png");
+        assert_eq!(tile["effects"][0]["iconUrl"], "whmm://icon/3/ui%5Ccampaign%20ui%5Ceffect_bundles%5Ce.png");
+        assert_eq!(answer["regions"][0]["levels"]["lvl_1"]["versions"][0]["iconUrl"], tile["iconUrl"]);
+        assert!(tile.get("levelRowValues").is_none() && tile.get("recruitableRows").is_none());
+
+        // the only slot is not a secondary one, so its chain is a settlement's or a port's
+        let without = serde_json::json!({"campaign": "main", "includeSettlementsAndPorts": false});
+        assert_eq!(call(&b, "buildings_landmarks", ask(&sig, without)).await.unwrap()["regions"], serde_json::json!([]));
+        let empty = serde_json::json!({"campaign": "", "includeSettlementsAndPorts": true});
+        assert_eq!(call(&b, "buildings_landmarks", ask(&sig, empty)).await.unwrap_err().code, "INVALID_ARGS");
+        let _ = std::fs::remove_dir_all(&w.dir);
     }
 
     #[tokio::test]

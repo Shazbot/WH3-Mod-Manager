@@ -190,6 +190,7 @@ export const API_MEMBER_KINDS: Record<keyof WhmmApi, ApiMemberKind> = {
   getBuildingsCatalog: "invoke",
   onBuildingsDataRebuild: "subscribe",
   getBuildingsRegionView: "invoke",
+  getBuildingsLandmarks: "invoke",
   getBuildingsCaiRows: "invoke",
   getAncillariesCatalog: "invoke",
   getAncillariesDetail: "invoke",
