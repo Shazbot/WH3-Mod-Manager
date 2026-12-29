@@ -15,6 +15,8 @@ export interface GameOptimization {
   description: TextKey;
   gain: TextKey;
   caveat?: TextKey;
+  /** Details of the caveat, shown when hovering over it. */
+  caveatTooltip?: TextKey;
   offByDefault?: true;
   /** The optimization that changes the same code of the game: while it is on, this one is left out of the launch. */
   replacedBy?: { id: string; note: TextKey };
@@ -146,6 +148,7 @@ export const gameOptimizations: readonly GameOptimization[] = [
     description: "gameOptLightProbesDescription",
     gain: "gameOptLightProbesGain",
     caveat: "gameOptLightProbesCaveat",
+    caveatTooltip: "gameOptLightProbesCaveatTooltip",
   },
   {
     id: "diplomacyAll",

@@ -62,11 +62,12 @@ describe("Choose optimizations", () => {
   });
 
   it("has every text in every locale", () => {
-    const keys = gameOptimizations.flatMap(({ label, description, gain, caveat, replacedBy }) => [
+    const keys = gameOptimizations.flatMap(({ label, description, gain, caveat, caveatTooltip, replacedBy }) => [
       label,
       description,
       gain,
       ...(caveat ? [caveat] : []),
+      ...(caveatTooltip ? [caveatTooltip] : []),
       ...(replacedBy ? [replacedBy.note] : []),
     ]);
     for (const locale of ["de", "en", "es", "fr", "ja", "ko", "pl", "pt", "ru", "tr", "zh"]) {

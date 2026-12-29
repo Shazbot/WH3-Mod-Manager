@@ -5,6 +5,7 @@ import { Modal } from "../flowbite";
 import { gameOptimizationGroups, gameOptimizations } from "../gameOptimizations";
 import { useAppDispatch, useAppSelector } from "../hooks";
 import { useLocalizations } from "../localizationContext";
+import PortalTooltip from "./SidebarTooltip";
 
 interface GameOptimizationsModalProps {
   isOpen: boolean;
@@ -37,7 +38,7 @@ const GameOptimizationsDialog = ({ onClose }: { onClose: () => void }) => {
               <div className="space-y-3">
                 {gameOptimizations
                   .filter((optimization) => optimization.group === group)
-                  .map(({ id, label, description, gain, caveat, offByDefault, replacedBy }) => {
+                  .map(({ id, label, description, gain, caveat, caveatTooltip, offByDefault, replacedBy }) => {
                     const isReplaced = !!replacedBy && enabled.includes(replacedBy.id);
                     const dimmed = isReplaced ? "opacity-50" : "";
                     return (
@@ -60,7 +61,17 @@ const GameOptimizationsDialog = ({ onClose }: { onClose: () => void }) => {
                             <div className={dimmed}>
                               <p>{localized[description]}</p>
                               <p className="text-gray-400">{localized[gain]}</p>
-                              {caveat && <p className="text-yellow-300">{localized[caveat]}</p>}
+                              {caveat && !caveatTooltip && <p className="text-yellow-300">{localized[caveat]}</p>}
+                              {caveat && caveatTooltip && (
+                                <PortalTooltip content={<p className="max-w-xs">{localized[caveatTooltip]}</p>}>
+                                  <span
+                                    tabIndex={0}
+                                    className="cursor-help text-yellow-300 underline decoration-dotted underline-offset-2 focus:outline-hidden focus-visible:ring-1 focus-visible:ring-blue-400"
+                                  >
+                                    {localized[caveat]}
+                                  </span>
+                                </PortalTooltip>
+                              )}
                             </div>
                           </div>
                         </div>
