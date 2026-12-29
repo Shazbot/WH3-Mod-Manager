@@ -1,6 +1,6 @@
 import React, { memo } from "react";
 import { useLocalizations } from "../../localizationContext";
-import type { BuildingsCatalog } from "../../buildingsData/types";
+import type { BuildingsCatalog, LandmarkCounts } from "../../buildingsData/types";
 import CultureFilters from "../buildings/CultureFilters";
 import type { LandmarkFilters } from "./useLandmarks";
 
@@ -15,12 +15,16 @@ export type LandmarksFiltersProps = {
   /** How many landmarks "only specific" shows, unknown while loading or without a faction or subculture. */
   specificCount: number | undefined;
   onOnlySpecificChange: (onlySpecific: boolean) => void;
+  /** How many landmarks the other filters leave, whatever "only specific" is; unknown while loading. */
+  totalCount: number | undefined;
+  /** The landmarks of each culture, subculture and faction; unknown while loading. */
+  counts: LandmarkCounts | undefined;
 };
 
 /** The filter bar of the map's Landmarks view, with what it is doing or why nothing is marked. */
 const LandmarksFilters = memo((props: LandmarksFiltersProps) => {
   const { catalog, filters, isLoading, error, isEmpty, onChange } = props;
-  const { onlySpecific, specificCount, onOnlySpecificChange } = props;
+  const { onlySpecific, specificCount, onOnlySpecificChange, totalCount, counts } = props;
   const localized: Record<string, string> = useLocalizations();
   const canBeSpecific = !!(filters.faction || filters.subculture);
   const specificLabel =
@@ -38,9 +42,13 @@ const LandmarksFilters = memo((props: LandmarksFiltersProps) => {
           culture={filters.culture}
           subculture={filters.subculture}
           faction={filters.faction}
+          landmarkCounts={counts}
           onChange={(patch) => onChange({ ...filters, ...patch })}
         />
       )}
+      <span className="mb-2 text-sm tabular-nums text-gray-300">
+        {(localized.mapLandmarksCount || "Landmarks: {{count}}").replace("{{count}}", `${totalCount ?? "–"}`)}
+      </span>
       <label className="mb-2 flex items-center gap-2 text-sm text-gray-300">
         <input
           type="checkbox"

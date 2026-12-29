@@ -3,6 +3,10 @@ import type { BuildingsCatalog, BuildingsLandmarksQuery, BuildingsLandmarksRespo
 
 export type LandmarkFilters = Omit<BuildingsLandmarksQuery, "campaign">;
 
+/** A building chain counts once, whatever its levels. */
+const countLandmarks = (regions: NonNullable<BuildingsLandmarksResponse["regions"]>) =>
+  regions.reduce((count, entry) => count + new Set(entry.tiles.map((tile) => tile.chainKey)).size, 0);
+
 /**
  * The data of the map's Landmarks view. Nothing is asked for until the view is first open; the catalog (the filter
  * options) is fetched again when the enabled mods change, the regions also when the campaign or a filter does. An answer
@@ -72,10 +76,11 @@ export const useLandmarks = (
       return tiles.length > 0 ? [{ ...entry, tiles }] : [];
     });
   }, [canBeSpecific, response]);
-  // A building chain counts once, whatever its levels.
-  const specificCount = useMemo(
-    () => specificRegions?.reduce((count, entry) => count + new Set(entry.tiles.map((tile) => tile.chainKey)).size, 0),
-    [specificRegions],
+  const specificCount = useMemo(() => specificRegions && countLandmarks(specificRegions), [specificRegions]);
+  /** Leaves "only specific" out, whose own label says how many it shows. */
+  const totalCount = useMemo(
+    () => (response?.success ? countLandmarks(response.regions ?? []) : undefined),
+    [response],
   );
 
   return {
@@ -84,6 +89,7 @@ export const useLandmarks = (
     onlySpecific,
     setOnlySpecific,
     specificCount,
+    totalCount,
     regions: isOnlySpecific ? specificRegions : response?.regions,
     catalog: catalog?.catalog,
     catalogError: catalog?.signature === modsSignature ? catalog.error : undefined,

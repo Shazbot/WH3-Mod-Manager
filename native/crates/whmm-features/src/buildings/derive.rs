@@ -7,7 +7,7 @@ use super::extract::variant_loc_key;
 use super::types::*;
 use super::{JsRecord, Num};
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 use whmm_core::collation;
 use whmm_core::js::cmp_utf16;
@@ -1355,7 +1355,7 @@ row_view! {
 }
 
 /// How narrow a requirement for a building is, the broadest first.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 enum Breadth {
     Everyone,
     Culture,
@@ -1376,6 +1376,33 @@ impl Breadth {
             Breadth::Everyone
         }
     }
+}
+
+fn availability_rows<'a>(data: &'a BuiltBuildingsData, chain: &str) -> impl Iterator<Item = &'a AvailabilityRow> {
+    data.availability_sets_by_chain.get(chain).into_iter().flatten().filter_map(|id| data.availabilities_by_set_id.get(id)).flatten()
+}
+
+/// The variants that show the level, not those that disable it.
+fn showing_variants<'a>(data: &'a BuiltBuildingsData, level: &str) -> impl Iterator<Item = &'a BuildingVariantRow> {
+    data.variants_by_level.get(level).into_iter().flatten().filter(|variant| !variant.disables)
+}
+
+/// How narrow the requirement is that lets the filter have a level. Both the chain's availability and the level's
+/// variants have to let the filter in, so the narrower of the two is the requirement. Each is as broad as its broadest
+/// row that does: vanilla repeats some factions beside a row for their whole subculture, and those buildings are not the
+/// faction's own.
+fn requirement_of(data: &BuiltBuildingsData, lookups: &Lookups<'_>, chain: &str, level: &str, filter: &BuildingsRegionQuery) -> Breadth {
+    let available = availability_rows(data, chain)
+        .filter(|row| availability_matches(row, filter, lookups))
+        .map(|row| Breadth::of(&row.culture, &row.sub_culture, &row.faction))
+        .min()
+        .unwrap_or(Breadth::Everyone);
+    let shown = showing_variants(data, level)
+        .filter(|variant| variant_matches(variant, filter, lookups))
+        .map(|variant| Breadth::of(&variant.culture, &variant.subculture, &variant.faction))
+        .min()
+        .unwrap_or(Breadth::Everyone);
+    available.max(shown)
 }
 
 /// Finds who gets a landmark level, by asking the panel's own rules for each faction.
@@ -1478,10 +1505,7 @@ impl<'a> AudienceResolver<'a> {
         LandmarkLevel { versions, has_other_versions, is_specific }
     }
 
-    /// Whether the level needs exactly the filter's faction, or with no faction its subculture. Both the chain's
-    /// availability and the level's variants have to let the filter in, so the narrower of the two is the requirement.
-    /// Each is as broad as its broadest row that does: vanilla repeats some factions beside a row for their whole
-    /// subculture, and those buildings are not the faction's own.
+    /// Whether the level needs exactly the filter's faction, or with no faction its subculture.
     fn is_specific(&self, tile: &BuildingsTile, filter: &BuildingsRegionQuery) -> bool {
         let picked = if filter.faction().is_some() {
             Breadth::Faction
@@ -1490,29 +1514,7 @@ impl<'a> AudienceResolver<'a> {
         } else {
             return false;
         };
-        let available = self
-            .data
-            .availability_sets_by_chain
-            .get(&tile.chain_key)
-            .into_iter()
-            .flatten()
-            .filter_map(|id| self.data.availabilities_by_set_id.get(id))
-            .flatten()
-            .filter(|row| availability_matches(row, filter, self.lookups))
-            .map(|row| Breadth::of(&row.culture, &row.sub_culture, &row.faction))
-            .min()
-            .unwrap_or(Breadth::Everyone);
-        let shown = self
-            .data
-            .variants_by_level
-            .get(&tile.level_key)
-            .into_iter()
-            .flatten()
-            .filter(|variant| !variant.disables && variant_matches(variant, filter, self.lookups))
-            .map(|variant| Breadth::of(&variant.culture, &variant.subculture, &variant.faction))
-            .min()
-            .unwrap_or(Breadth::Everyone);
-        available.max(shown) == picked
+        requirement_of(self.data, self.lookups, &tile.chain_key, &tile.level_key, filter) == picked
     }
 
     fn audience(&self, members: &HashSet<usize>) -> LandmarkAudience {
@@ -1633,27 +1635,133 @@ fn show_variant(data: &BuiltBuildingsData, tile: &mut BuildingsTile, variant: &B
     tile.variant = Some(variant.clone());
 }
 
-/// The landmark levels of every region of the campaign that the filters leave anything in, by the rules of the Buildings
-/// panel with every `include*` option off.
-pub fn resolve_landmarks(data: &BuiltBuildingsData, index: &LandmarkIndex, query: &BuildingsLandmarksQuery) -> Vec<BuildingsLandmarkRegion> {
-    let lookups = Lookups::new(data);
-    // A faction or subculture picked on its own still belongs to one culture; without it the culture rules would not
-    // apply and every other culture's generic building would match.
-    let faction = truthy(&query.faction);
-    let subculture = truthy(&query.subculture).or_else(|| {
+/// The query for a culture, subculture or faction of a campaign, without a region. A faction or subculture picked on its
+/// own still belongs to one culture; without it the culture rules would not apply and every other culture's generic
+/// building would match.
+fn landmark_filter(
+    data: &BuiltBuildingsData,
+    lookups: &Lookups<'_>,
+    campaign: &str,
+    culture: Option<&str>,
+    subculture: Option<&str>,
+    faction: Option<&str>,
+) -> BuildingsRegionQuery {
+    let subculture = subculture.or_else(|| {
         let faction = faction?;
         data.factions.iter().find(|f| f.key == faction).map(|f| f.subculture.as_str()).filter(|s| !s.is_empty())
     });
-    let culture = truthy(&query.culture)
+    let culture = culture
         .or_else(|| subculture.and_then(|s| lookups.culture_of_subculture(s)))
         .or_else(|| faction.and_then(|f| lookups.culture_of_faction(f)));
-    let mut region_query = BuildingsRegionQuery {
-        campaign: query.campaign.clone(),
+    BuildingsRegionQuery {
+        campaign: campaign.to_string(),
         culture: culture.map(str::to_string),
         subculture: subculture.map(str::to_string),
         faction: faction.map(str::to_string),
         ..Default::default()
+    }
+}
+
+/// The landmarks of one culture, subculture or faction.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LandmarkCount {
+    /// Those that need exactly it.
+    pub own: u32,
+    /// Those the map shows with it picked.
+    pub total: u32,
+}
+
+/// The landmarks of each culture, subculture and faction, by key.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LandmarkCounts {
+    pub cultures: BTreeMap<String, LandmarkCount>,
+    pub subcultures: BTreeMap<String, LandmarkCount>,
+    pub factions: BTreeMap<String, LandmarkCount>,
+}
+
+/// Counts the campaign's landmark chains for each culture, subculture and faction picked alone: the chains
+/// [`resolve_landmarks`] answers, and of those the ones that need exactly it (for a subculture or faction, the specific
+/// ones).
+pub fn count_landmarks(data: &BuiltBuildingsData, index: &LandmarkIndex, campaign: &str, include_settlements_and_ports: bool) -> LandmarkCounts {
+    struct Chain<'a> {
+        key: &'a str,
+        has_availability: bool,
+        levels: Vec<&'a str>,
+        /// What its rows name by their narrowest column; nothing else can be a requirement.
+        named: HashSet<(Breadth, &'a str)>,
+    }
+    // The rules of `resolve_region_chain_context` and `resolve_impl` that do not depend on who asks.
+    let mut chains: Vec<Chain<'_>> = Vec::new();
+    for (_, region_chains) in index.campaigns.get(campaign).map_or(&[][..], Vec::as_slice) {
+        for chain in region_chains.candidate_chains.iter() {
+            let has_availability = data.availability_sets_by_chain.get(chain).is_some_and(|ids| !ids.is_empty());
+            if !has_availability && !region_chains.direct_chains.contains(chain) {
+                continue;
+            }
+            let is_settlement_or_port =
+                region_chains.slot_types_by_chain.get(chain).is_some_and(|t| !t.is_empty() && !t.contains("secondary") && !t.contains("foreign"));
+            if is_settlement_or_port && !include_settlements_and_ports {
+                continue;
+            }
+            let is_listed = |level_key: &str| {
+                data.levels_by_key.get(level_key).is_some_and(|l| l.visible_in_ui && !(is_settlement_or_port && l.level.0 == 0.0))
+                    && resolve_sets_for_level(data, level_key, chain).iter().any(|set| data.sets.get(set).is_none_or(|s| s.show_in_ui))
+            };
+            let levels: Vec<&str> =
+                data.level_keys_by_chain.get(chain).into_iter().flatten().map(String::as_str).filter(|level| is_listed(level)).collect();
+            let named = availability_rows(data, chain)
+                .map(|row| (row.culture.as_str(), row.sub_culture.as_str(), row.faction.as_str()))
+                .chain(
+                    levels
+                        .iter()
+                        .flat_map(|level| showing_variants(data, level))
+                        .map(|v| (v.culture.as_str(), v.subculture.as_str(), v.faction.as_str())),
+                )
+                .map(|(culture, subculture, faction)| match Breadth::of(culture, subculture, faction) {
+                    Breadth::Everyone => (Breadth::Everyone, ""),
+                    Breadth::Culture => (Breadth::Culture, culture),
+                    Breadth::Subculture => (Breadth::Subculture, subculture),
+                    Breadth::Faction => (Breadth::Faction, faction),
+                })
+                .collect();
+            chains.push(Chain { key: chain, has_availability, levels, named });
+        }
+    }
+
+    let lookups = Lookups::new(data);
+    let count = |breadth: Breadth, key: &str| {
+        let only = |wanted: Breadth| (breadth == wanted).then_some(key);
+        let filter = landmark_filter(data, &lookups, campaign, only(Breadth::Culture), only(Breadth::Subculture), only(Breadth::Faction));
+        let mut count = LandmarkCount::default();
+        for chain in &chains {
+            if (chain.has_availability && !availability_rows(data, chain.key).any(|row| availability_matches(row, &filter, &lookups)))
+                || is_chain_for_another_culture(data, chain.key, filter.culture())
+            {
+                continue;
+            }
+            let mut shown = chain.levels.iter().filter(|level| pick_culture_variant(data, level, &filter, &lookups).variant.is_some()).peekable();
+            count.total += u32::from(shown.peek().is_some());
+            let is_own = chain.named.contains(&(breadth, key))
+                && shown.any(|level| requirement_of(data, &lookups, chain.key, level, &filter) == breadth);
+            count.own += u32::from(is_own);
+        }
+        (key.to_string(), count)
     };
+    LandmarkCounts {
+        cultures: data.cultures.iter().map(|c| count(Breadth::Culture, &c.key)).collect(),
+        subcultures: data.subcultures.iter().map(|s| count(Breadth::Subculture, &s.key)).collect(),
+        factions: data.factions.iter().map(|f| count(Breadth::Faction, &f.key)).collect(),
+    }
+}
+
+/// The landmark levels of every region of the campaign that the filters leave anything in, by the rules of the Buildings
+/// panel with every `include*` option off.
+pub fn resolve_landmarks(data: &BuiltBuildingsData, index: &LandmarkIndex, query: &BuildingsLandmarksQuery) -> Vec<BuildingsLandmarkRegion> {
+    let lookups = Lookups::new(data);
+    let mut region_query =
+        landmark_filter(data, &lookups, &query.campaign, truthy(&query.culture), truthy(&query.subculture), truthy(&query.faction));
 
     let audience_resolver = AudienceResolver::new(data, &lookups, &query.campaign);
     let mut out = Vec::new();

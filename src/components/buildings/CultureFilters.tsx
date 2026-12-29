@@ -2,13 +2,23 @@ import React, { useMemo } from "react";
 import VirtualizedSelect from "../VirtualizedSelect";
 import { useLocalizations } from "../../localizationContext";
 import selectStyle from "../../styles/selectStyle";
-import type { BuildingsFactionOption, BuildingsOption } from "../../buildingsData/types";
+import type { BuildingsFactionOption, BuildingsOption, LandmarkCount, LandmarkCounts } from "../../buildingsData/types";
 
 /**
  * `label` stays the `Name — key` pair so the built-in filter still matches either half; `name` is
  * what the menu draws on its own line, and `value` doubles as the key line under it.
  */
-export type SelectOption = { value: string; label: string; name?: string; tone?: "quest" | "rebel" | "empty" };
+export type SelectOption = {
+  value: string;
+  label: string;
+  name?: string;
+  tone?: "quest" | "rebel" | "empty";
+  landmarks?: LandmarkCount;
+};
+
+/** Adds the landmark numbers at the end of each row. */
+const withLandmarks = (options: SelectOption[], counts: Record<string, LandmarkCount> | undefined): SelectOption[] =>
+  counts ? options.map((option) => ({ ...option, landmarks: counts[option.value] })) : options;
 
 const optionLabel = (option: BuildingsOption) =>
   option.localizedName === option.key ? option.key : `${option.localizedName} — ${option.key}`;
@@ -142,46 +152,60 @@ export const FilterSelect = ({
   onSelect: (value: string) => void;
   disabled?: boolean;
   width?: React.CSSProperties;
-}) => (
-  <label className={`${labelClass}${disabled ? " cursor-not-allowed opacity-60" : ""}`} style={width}>
-    {label}
-    <VirtualizedSelect
-      // The visible label is the wrapping `<label>`'s own text, which a screen reader reads together
-      // with everything react-select renders inside it. Naming the control directly keeps it short.
-      aria-label={label}
-      windowThreshold={WINDOW_THRESHOLD}
-      styles={filterSelectStyle}
-      options={options}
-      value={findOption(options, value)}
-      isDisabled={disabled}
-      onChange={(option) => onSelect((option as SelectOption | null)?.value ?? "")}
-      formatOptionLabel={(option, meta) => {
-        const entry = option as SelectOption;
-        const toneClass =
-          entry.tone === "quest" || entry.tone === "empty"
-            ? "text-yellow-300"
-            : entry.tone === "rebel"
-              ? "text-red-400"
-              : "text-slate-100";
-        // The closed control has one line to work with, and an option whose key is its own name
-        // would only repeat itself on a second line.
-        if (meta.context === "value" || !entry.name || entry.name === entry.value) {
+}) => {
+  const localized: Record<string, string> = useLocalizations();
+  const landmarksTitle = (own: number, total: number) =>
+    (localized.mapLandmarksRowCounts || "{{own}} only for this, {{total}} in total")
+      .replace("{{own}}", `${own}`)
+      .replace("{{total}}", `${total}`);
+  return (
+    <label className={`${labelClass}${disabled ? " cursor-not-allowed opacity-60" : ""}`} style={width}>
+      {label}
+      <VirtualizedSelect
+        // The visible label is the wrapping `<label>`'s own text, which a screen reader reads together
+        // with everything react-select renders inside it. Naming the control directly keeps it short.
+        aria-label={label}
+        windowThreshold={WINDOW_THRESHOLD}
+        styles={filterSelectStyle}
+        options={options}
+        value={findOption(options, value)}
+        isDisabled={disabled}
+        onChange={(option) => onSelect((option as SelectOption | null)?.value ?? "")}
+        formatOptionLabel={(option, meta) => {
+          const entry = option as SelectOption;
+          const toneClass =
+            entry.tone === "quest" || entry.tone === "empty"
+              ? "text-yellow-300"
+              : entry.tone === "rebel"
+                ? "text-red-400"
+                : "text-slate-100";
+          // The closed control has one line to work with, and an option whose key is its own name
+          // would only repeat itself on a second line.
+          if (meta.context === "value") return <span className={toneClass}>{entry.label}</span>;
+          const text =
+            !entry.name || entry.name === entry.value ? (
+              <span className={`w-full min-w-0 truncate ${toneClass}`}>{entry.label}</span>
+            ) : (
+              <span className="flex w-full min-w-0 flex-col leading-tight">
+                <span className={`truncate ${toneClass}`}>{entry.name}</span>
+                <span className="truncate text-[0.8125rem] text-gray-300">{entry.value}</span>
+              </span>
+            );
+          if (!entry.landmarks) return text;
+          const { own, total } = entry.landmarks;
           return (
-            <span className={`${meta.context === "menu" ? "w-full min-w-0 truncate " : ""}${toneClass}`}>
-              {entry.label}
+            <span className="flex w-full min-w-0 items-center gap-2">
+              {text}
+              <span className="shrink-0 tabular-nums text-gray-400" title={landmarksTitle(own, total)}>
+                <span className={own > 0 ? "font-medium text-slate-100" : ""}>{own}</span> / {total}
+              </span>
             </span>
           );
-        }
-        return (
-          <span className="flex w-full min-w-0 flex-col leading-tight">
-            <span className={`truncate ${toneClass}`}>{entry.name}</span>
-            <span className="truncate text-[0.8125rem] text-gray-300">{entry.value}</span>
-          </span>
-        );
-      }}
-    />
-  </label>
-);
+        }}
+      />
+    </label>
+  );
+};
 
 export type CultureFiltersPatch = { culture?: string; subculture?: string; faction?: string };
 
@@ -196,6 +220,8 @@ export type CultureFiltersProps = {
   allowed?: { cultures: string[]; subcultures: string[]; factions: string[] };
   /** Cultures to sort last and mark as drawing nothing. */
   culturesWithoutChains?: string[];
+  /** Landmark numbers to show at the end of the rows. */
+  landmarkCounts?: LandmarkCounts;
   /**
    * What the choice changes. Picking a culture clears the subculture and faction, picking a subculture clears the
    * faction.
@@ -213,6 +239,7 @@ const CultureFilters = ({
   faction,
   allowed,
   culturesWithoutChains,
+  landmarkCounts,
   onChange,
 }: CultureFiltersProps) => {
   const localized = useLocalizations();
@@ -224,38 +251,47 @@ const CultureFilters = ({
   const cultureOptions = useMemo(
     () => [
       noneOption,
-      ...buildCultureOptions(
-        cultures.filter((entry) => !allowed || allowed.cultures.includes(entry.key)),
-        emptyCultures,
+      ...withLandmarks(
+        buildCultureOptions(
+          cultures.filter((entry) => !allowed || allowed.cultures.includes(entry.key)),
+          emptyCultures,
+        ),
+        landmarkCounts?.cultures,
       ),
     ],
-    [allowed, cultures, emptyCultures, noneOption],
+    [allowed, landmarkCounts, cultures, emptyCultures, noneOption],
   );
   const subcultureOptions = useMemo(
     () => [
       noneOption,
-      ...toOptions(
-        subcultures.filter(
-          (entry) => (!culture || entry.culture === culture) && (!allowed || allowed.subcultures.includes(entry.key)),
+      ...withLandmarks(
+        toOptions(
+          subcultures.filter(
+            (entry) => (!culture || entry.culture === culture) && (!allowed || allowed.subcultures.includes(entry.key)),
+          ),
+          true,
         ),
-        true,
+        landmarkCounts?.subcultures,
       ),
     ],
-    [allowed, culture, noneOption, subcultures],
+    [allowed, landmarkCounts, culture, noneOption, subcultures],
   );
   const factionOptions = useMemo(
     () => [
       noneOption,
-      ...buildFactionOptions(
-        factions.filter(
-          (entry) =>
-            (!subculture || entry.subculture === subculture) &&
-            (!culture || entry.culture === culture) &&
-            (!allowed || allowed.factions.includes(entry.key)),
+      ...withLandmarks(
+        buildFactionOptions(
+          factions.filter(
+            (entry) =>
+              (!subculture || entry.subculture === subculture) &&
+              (!culture || entry.culture === culture) &&
+              (!allowed || allowed.factions.includes(entry.key)),
+          ),
         ),
+        landmarkCounts?.factions,
       ),
     ],
-    [allowed, culture, factions, noneOption, subculture],
+    [allowed, landmarkCounts, culture, factions, noneOption, subculture],
   );
 
   return (

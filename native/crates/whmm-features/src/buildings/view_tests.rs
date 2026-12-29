@@ -1,5 +1,6 @@
 //! Unit tests of the Buildings views (S3d-2 part 2): one test per rule of `derive.ts`, the pending rows, the
 //! validation, the catalog, the icon URLs and the clone sources.
+use rayon::prelude::*;
 use super::assemble::{build_data, tables_of};
 use super::derive::*;
 use super::extract::{table_index, BUILDINGS_TABLES};
@@ -923,9 +924,9 @@ fn landmark_versions_name_who_gets_them() {
     assert_eq!(versions(&regions, "own2"), want(&["Faction f_emp2"], true));
 }
 
-/// Whether `own1` is specific to what is picked, with these availability rows and culture variants for it. `f_emp` and
-/// `f_emp2` share `sub_emp`.
-fn own_is_specific(availabilities: &[RowSpec], variants: &[RowSpec], subculture: Option<&str>, faction: Option<&str>) -> bool {
+/// The landmark world with these availability rows for `own` and only these culture variants. `f_emp` and `f_emp2` share
+/// `sub_emp`.
+fn own_data(availabilities: &[RowSpec], variants: &[RowSpec]) -> BuiltBuildingsData {
     let mut tables = landmark_world();
     let variants: Vec<RowSpec> = variants.to_vec();
     let extra = world(&[
@@ -938,7 +939,12 @@ fn own_is_specific(availabilities: &[RowSpec], variants: &[RowSpec], subculture:
         let at = table_index(table).unwrap();
         tables[at] = extra[at].clone();
     }
-    let data = build(&tables, &HashMap::new());
+    build(&tables, &HashMap::new())
+}
+
+/// Whether `own1` is specific to what is picked.
+fn own_is_specific(availabilities: &[RowSpec], variants: &[RowSpec], subculture: Option<&str>, faction: Option<&str>) -> bool {
+    let data = own_data(availabilities, variants);
     let query = BuildingsLandmarksQuery {
         culture: (subculture.is_none() && faction.is_none()).then(|| "emp".to_string()),
         subculture: subculture.map(str::to_string),
@@ -975,4 +981,77 @@ fn landmarks_are_specific_to_the_narrowest_of_availability_and_variant() {
     assert!(!faction(&[CULTURE_ROW], RESKIN));
     // nothing, or only a culture, picked
     assert!(!own_is_specific(&[FACTION_ROW], PLAIN, None, None));
+}
+
+#[test]
+fn landmarks_are_counted_for_exactly_what_they_need() {
+    const PLAIN: &[RowSpec] = &[&[("building", "own1"), ("culture", "emp")], &[("building", "own2"), ("culture", "emp")]];
+    const FACTION_ROW: &[(&str, &str)] = &[("id", "1"), ("set_id", "1"), ("culture", "emp"), ("sub_culture", "sub_emp"), ("faction", "f_emp")];
+    const SUBCULTURE_ROW: &[(&str, &str)] = &[("id", "2"), ("set_id", "1"), ("culture", "emp"), ("sub_culture", "sub_emp")];
+    const CULTURE_ROW: &[(&str, &str)] = &[("id", "3"), ("set_id", "1"), ("culture", "emp")];
+    // named by a row, but the variants keep every faction but `emp`'s out
+    const OTHER_ROW: &[(&str, &str)] = &[("id", "4"), ("set_id", "1"), ("culture", "chs")];
+    // each with its own landmarks, then all it gets
+    let count = |data: &BuiltBuildingsData, include_settlements_and_ports: bool| {
+        assert_counts_follow_the_filters(data, "main", include_settlements_and_ports);
+        let counts = count_landmarks(data, &LandmarkIndex::build(data), "main", include_settlements_and_ports);
+        let of = |by_key: &std::collections::BTreeMap<String, LandmarkCount>, key: &str| (by_key[key].own, by_key[key].total);
+        [of(&counts.cultures, "emp"), of(&counts.subcultures, "sub_emp"), of(&counts.factions, "f_emp"), of(&counts.factions, "f_emp2")]
+    };
+    // both levels need it, and the chain counts once
+    assert_eq!(count(&own_data(&[FACTION_ROW], PLAIN), true), [(0, 1), (0, 1), (1, 1), (0, 0)]);
+    assert_eq!(count(&own_data(&[FACTION_ROW, SUBCULTURE_ROW], PLAIN), true), [(0, 1), (1, 1), (0, 1), (0, 1)]);
+    assert_eq!(count(&own_data(&[FACTION_ROW, SUBCULTURE_ROW, CULTURE_ROW, OTHER_ROW], PLAIN), true), [(1, 1), (0, 1), (0, 1), (0, 1)]);
+    // the port is the culture's too
+    const WITH_PORT: &[RowSpec] = &[&[("building", "own1"), ("culture", "emp")], &[("building", "port1"), ("culture", "emp")]];
+    let data = own_data(&[CULTURE_ROW], WITH_PORT);
+    assert_eq!(count(&data, true), [(2, 2), (0, 2), (0, 2), (0, 2)]);
+    assert_eq!(count(&data, false), [(1, 1), (0, 1), (0, 1), (0, 1)]);
+    // the map's default world, where a chain needs no availability
+    assert_counts_follow_the_filters(&build(&landmark_world(), &HashMap::new()), "main", true);
+}
+
+/// Every count is what the map would show, and call specific, with that value picked.
+fn assert_counts_follow_the_filters(data: &BuiltBuildingsData, campaign: &str, include_settlements_and_ports: bool) {
+    let index = LandmarkIndex::build(data);
+    let counts = count_landmarks(data, &index, campaign, include_settlements_and_ports);
+    let shown = |culture: Option<&String>, subculture: Option<&String>, faction: Option<&String>| {
+        let query = BuildingsLandmarksQuery {
+            culture: culture.cloned(),
+            subculture: subculture.cloned(),
+            faction: faction.cloned(),
+            include_settlements_and_ports,
+            ..landmarks_query(campaign)
+        };
+        let regions = resolve_landmarks(data, &index, &query);
+        let chains = |only_specific: bool| {
+            let tiles = regions.iter().flat_map(|r| r.tiles.iter().map(move |t| (r, t)));
+            tiles.filter(|(r, t)| !only_specific || r.levels.get(&t.level_key).unwrap().is_specific).map(|(_, t)| &t.chain_key).collect::<HashSet<_>>().len()
+                as u32
+        };
+        LandmarkCount { own: chains(true), total: chains(false) }
+    };
+    // nothing is called specific to a culture
+    counts.cultures.par_iter().for_each(|(key, count)| assert_eq!(count.total, shown(Some(key), None, None).total, "culture {key}"));
+    counts.subcultures.par_iter().for_each(|(key, count)| assert_eq!(*count, shown(None, Some(key), None), "subculture {key}"));
+    counts.factions.par_iter().for_each(|(key, count)| assert_eq!(*count, shown(None, None, Some(key)), "faction {key}"));
+}
+
+/// The counts on real data, against the map's own answers: like `perf_probe`, with `landmark_counts_probe`.
+#[test]
+#[ignore]
+fn landmark_counts_probe() {
+    let Ok(path) = std::env::var("WHMM_BLD_DATA") else { return };
+    let data: BuiltBuildingsData = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let index = LandmarkIndex::build(&data);
+    let t = std::time::Instant::now();
+    let regions = resolve_landmarks(&data, &index, &landmarks_query("wh3_main_combi"));
+    println!("open filter: {} regions, {:?}", regions.len(), t.elapsed());
+    let t = std::time::Instant::now();
+    let counts = count_landmarks(&data, &index, "wh3_main_combi", true);
+    println!("counts for {} factions: {:?}", counts.factions.len(), t.elapsed());
+    println!("{:?}", counts.cultures);
+    let t = std::time::Instant::now();
+    assert_counts_follow_the_filters(&data, "wh3_main_combi", true);
+    println!("all equal, {:?}", t.elapsed());
 }

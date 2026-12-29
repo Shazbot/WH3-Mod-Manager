@@ -12,6 +12,7 @@ import type {
   BuildingsCatalog,
   BuildingsTile,
   LandmarkAudience,
+  LandmarkCounts,
   LandmarkLevel,
   LandmarkVersion,
 } from "../src/buildingsData/types";
@@ -413,7 +414,7 @@ const catalog = {
 describe("LandmarksFilters", () => {
   const renderFilters = (
     filters: { culture?: string; subculture?: string; faction?: string },
-    specific: { onlySpecific?: boolean; specificCount?: number } = {},
+    specific: { onlySpecific?: boolean; specificCount?: number; totalCount?: number; counts?: LandmarkCounts } = {},
   ) => {
     const onChange = vi.fn();
     const onOnlySpecificChange = vi.fn();
@@ -429,6 +430,8 @@ describe("LandmarksFilters", () => {
           onlySpecific={specific.onlySpecific ?? false}
           specificCount={specific.specificCount}
           onOnlySpecificChange={onOnlySpecificChange}
+          totalCount={specific.totalCount}
+          counts={specific.counts}
         />
       </localizationContext.Provider>,
     );
@@ -442,6 +445,21 @@ describe("LandmarksFilters", () => {
     openMenu("Faction");
     expect(screen.getByText("Reikland")).toBeInTheDocument();
     expect(screen.queryByText("Skulls")).toBeNull();
+  });
+
+  it("shows in each row how many landmarks need exactly that, and how many it gets", () => {
+    renderFilters(
+      {},
+      {
+        counts: { cultures: { emp: { own: 7, total: 66 }, kho: { own: 0, total: 41 } }, subcultures: {}, factions: {} },
+      },
+    );
+    openMenu("Culture");
+    expect(screen.getAllByRole("option").map((row) => row.textContent)).toEqual([
+      "(none)",
+      "Empireemp7 / 66",
+      "Khornekho0 / 41",
+    ]);
   });
 
   it("clears the subculture and faction when the culture changes", () => {
@@ -473,6 +491,14 @@ describe("LandmarksFilters", () => {
     expect(checkbox).toBeChecked();
     fireEvent.click(checkbox);
     expect(on.onOnlySpecificChange).toHaveBeenCalledWith(false);
+  });
+
+  it("shows how many landmarks there are, once known", () => {
+    renderFilters({ faction: "emp_f" }, { onlySpecific: true, specificCount: 3, totalCount: 12 });
+    expect(screen.getByText("Landmarks: 12")).toBeInTheDocument();
+    cleanup();
+    renderFilters({});
+    expect(screen.getByText("Landmarks: –")).toBeInTheDocument();
   });
 
   it("names the subculture when no faction is picked", () => {
@@ -509,6 +535,7 @@ describe("useLandmarks", () => {
     const { result } = renderHook(() => useLandmarks(true, "mods", mods, "main"));
     await waitFor(() => expect(result.current.regions).toHaveLength(2));
     expect(result.current.specificCount).toBeUndefined();
+    expect(result.current.totalCount).toBe(3);
 
     act(() => result.current.setFilters({ includeSettlementsAndPorts: true, faction: "emp_f" }));
     await waitFor(() => expect(result.current.specificCount).toBe(1));
@@ -517,6 +544,7 @@ describe("useLandmarks", () => {
     const { viewKey } = result.current;
 
     act(() => result.current.setOnlySpecific(true));
+    expect(result.current.totalCount).toBe(3);
     expect(result.current.regions!.map((entry) => [entry.region, entry.tiles.map((t) => t.levelKey)])).toEqual([
       ["region_a", ["own_1", "own_2"]],
     ]);

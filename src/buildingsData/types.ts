@@ -389,12 +389,19 @@ export interface BuildingsLandmarkRegion {
   levels: Record<string, LandmarkLevel>;
 }
 
+/** The landmarks of one culture, subculture or faction: those that need exactly it, and all it gets when picked. */
+export type LandmarkCount = { own: number; total: number };
+
+/** Every culture, subculture and faction's landmarks in the campaign by key, whatever of them is picked. */
+export type LandmarkCounts = Record<"cultures" | "subcultures" | "factions", Record<string, LandmarkCount>>;
+
 export interface BuildingsLandmarksResponse {
   success: boolean;
   error?: string;
   /** The strategic location marker, when a pack holds it. */
   iconUrl?: string;
   regions?: BuildingsLandmarkRegion[];
+  counts?: LandmarkCounts;
 }
 
 /** A chain's CAI rows, fetched only when the user asks to clone them. */

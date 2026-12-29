@@ -12,8 +12,8 @@ use whmm_core::vanilla_pack_index::{files_under_prefix, units_to_string, FirstPa
 use whmm_features::buildings::assemble::{build_data, row_record, tables_of};
 use whmm_features::buildings::cache::{self as core_cache, Core};
 use whmm_features::buildings::derive::{
-    resolve_cultures_without_chains, resolve_landmarks, resolve_region_buildings, BuildingsLandmarkRegion, BuildingsLandmarksQuery,
-    BuildingsRegionQuery, BuildingsRegionView, LandmarkIndex,
+    count_landmarks, resolve_cultures_without_chains, resolve_landmarks, resolve_region_buildings, BuildingsLandmarkRegion, BuildingsLandmarksQuery,
+    BuildingsRegionQuery, BuildingsRegionView, LandmarkCounts, LandmarkIndex,
 };
 use whmm_features::buildings::extract::{merge, table_index, Source, BUILDINGS_TABLE_SPECS};
 use whmm_features::buildings::icons::{
@@ -145,6 +145,8 @@ pub(crate) struct BuildingsModel {
     overlay: Mutex<Option<(String, Arc<BuiltBuildingsData>)>>,
     /// The landmark chains of the base data, found on first use.
     landmarks: OnceLock<LandmarkIndex>,
+    /// The counts of the last campaign asked for, with whether settlements and ports are in them.
+    landmark_counts: Mutex<Option<((String, bool), LandmarkCounts)>>,
 }
 
 /// The bytes of the icons of `plan` that `previous` already holds: the same normalised path, read out of the same pack
@@ -560,6 +562,7 @@ async fn buildings_build_inner(ctx: CommandContext, args: BuildingsBuildArgs) ->
                     db_pack_path: args.db_pack_path.clone(),
                     overlay: Mutex::new(None),
                     landmarks: OnceLock::new(),
+                    landmark_counts: Mutex::new(None),
                 };
                 ctx.check_cancelled()?;
                 *ctx.backend().shared.buildings.model.lock().expect("buildings lock") = Some(Arc::new(model));
@@ -783,6 +786,7 @@ async fn buildings_build_inner(ctx: CommandContext, args: BuildingsBuildArgs) ->
                 db_pack_path: args.db_pack_path.clone(),
                 overlay: Mutex::new(None),
                 landmarks: OnceLock::new(),
+                landmark_counts: Mutex::new(None),
             });
             ctx.check_cancelled()?;
             *ctx.backend().shared.buildings.model.lock().expect("buildings lock") = Some(model.clone());
@@ -967,6 +971,7 @@ pub struct BuildingsLandmarksResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub icon_url: Option<String>,
     pub regions: Vec<BuildingsLandmarkRegion>,
+    pub counts: LandmarkCounts,
 }
 
 /// `getBuildingsLandmarks`: the regions of a campaign with buildings only they offer. Pending rows are not applied.
@@ -996,7 +1001,23 @@ pub async fn buildings_landmarks(ctx: CommandContext, args: BuildingsLandmarksAr
                     version.icon_url = building_icon_url(version.icon_path.as_deref(), &decorate);
                 }
             }
-            Ok(BuildingsLandmarksResult { icon_url: decorate.icons.url(Some(STRATEGIC_ICON_PATH)), regions })
+            let counts = {
+                let key = (args.query.campaign.clone(), args.query.include_settlements_and_ports);
+                let mut held = model.landmark_counts.lock().expect("landmark counts lock");
+                match &*held {
+                    Some((held_key, counts)) if *held_key == key => counts.clone(),
+                    _ => {
+                        let counts = count_landmarks(data, index, &key.0, key.1);
+                        *held = Some((key, counts.clone()));
+                        counts
+                    }
+                }
+            };
+            Ok(BuildingsLandmarksResult {
+                icon_url: decorate.icons.url(Some(STRATEGIC_ICON_PATH)),
+                regions,
+                counts,
+            })
         })
         .await?
 }

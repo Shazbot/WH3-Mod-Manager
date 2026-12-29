@@ -3050,6 +3050,8 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
           onlySpecific={landmarks.onlySpecific}
           specificCount={landmarks.specificCount}
           onOnlySpecificChange={landmarks.setOnlySpecific}
+          totalCount={landmarks.totalCount}
+          counts={landmarks.response?.counts}
         />
       )}
 
