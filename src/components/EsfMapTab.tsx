@@ -3296,7 +3296,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
 
           <div className="flex min-h-0 flex-col overflow-hidden rounded border border-gray-700 bg-gray-900">
             {isLandmarksOpen && (
-              <div ref={setLandmarkCardSlot} className="flex max-h-[50%] min-h-0 flex-col empty:hidden" />
+              <div ref={setLandmarkCardSlot} className="flex max-h-[62.5%] min-h-0 flex-col empty:hidden" />
             )}
             {(listView !== "regions" || isFeaturesForModdersEnabled) && (
               <div className="border-b border-gray-800 px-3 py-2 text-sm text-gray-300">
