@@ -16,6 +16,8 @@ export interface GameOptimization {
   gain: TextKey;
   caveat?: TextKey;
   offByDefault?: true;
+  /** The optimization that changes the same code of the game: while it is on, this one is left out of the launch. */
+  replacedBy?: { id: string; note: TextKey };
 }
 
 export const gameOptimizations: readonly GameOptimization[] = [
@@ -32,6 +34,7 @@ export const gameOptimizations: readonly GameOptimization[] = [
     label: "gameOptSmallBlocks",
     description: "gameOptSmallBlocksDescription",
     gain: "gameOptSmallBlocksGain",
+    replacedBy: { id: "mimalloc", note: "gameOptReplacedByMimalloc" },
   },
   {
     id: "poolFree",
@@ -60,6 +63,20 @@ export const gameOptimizations: readonly GameOptimization[] = [
     label: "gameOptTextCompare",
     description: "gameOptTextCompareDescription",
     gain: "gameOptTextCompareGain",
+  },
+  {
+    id: "tradePrices",
+    group: "aiTurns",
+    label: "gameOptTradePrices",
+    description: "gameOptTradePricesDescription",
+    gain: "gameOptTradePricesGain",
+  },
+  {
+    id: "listErase",
+    group: "aiTurns",
+    label: "gameOptListErase",
+    description: "gameOptListEraseDescription",
+    gain: "gameOptListEraseGain",
   },
   {
     id: "followerChecks",
@@ -129,6 +146,14 @@ export const gameOptimizations: readonly GameOptimization[] = [
     description: "gameOptLightProbesDescription",
     gain: "gameOptLightProbesGain",
     caveat: "gameOptLightProbesCaveat",
+  },
+  {
+    id: "diplomacyAll",
+    group: "loading",
+    label: "gameOptDiplomacyAll",
+    description: "gameOptDiplomacyAllDescription",
+    gain: "gameOptDiplomacyAllGain",
+    caveat: "gameOptScriptSwitchOff",
   },
   {
     id: "saveAffinity",

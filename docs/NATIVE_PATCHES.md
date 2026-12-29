@@ -185,24 +185,27 @@ optimization starts on; unknown ids are ignored. With every one off, the option 
 ids, their order and their files are `GAME_OPTIMIZATIONS` in `launch_packs.rs`; `src/gameOptimizations.ts` has the same
 ids with the dialog's groups and texts.
 
-| Group    | Id                  | Packages (`whmm.` omitted) or script                                                               |
-| -------- | ------------------- | -------------------------------------------------------------------------------------------------- |
-| AI turns | `fpCheck`           | `ai.fp-check`                                                                                      |
-| AI turns | `smallBlocks`       | `ai.small-blocks`                                                                                  |
-| AI turns | `poolFree`          | `ai.pool-free`                                                                                     |
-| AI turns | `sortedLookup`      | `ai.sorted-lookup`                                                                                 |
-| AI turns | `textFilter`        | `ai.text-filter`                                                                                   |
-| AI turns | `textCompare`       | `ai.text-compare`                                                                                  |
-| AI turns | `followerChecks`    | `script/campaign/mod/ai_followers_fast.lua`                                                        |
-| AI turns | `initiativeChecks`  | `script/campaign/mod/ai_initiatives_fast.lua`                                                      |
-| AI turns | `diplomacyContacts` | `script/campaign/mod/ai_contact_fast.lua`                                                          |
-| Loading  | `readAhead`         | `load.read-ahead`                                                                                  |
-| Loading  | `fileMapping`       | `load.file-mapping`                                                                                |
-| Loading  | `listSearches`      | `load.character-posts`, `load.find-by-name`, `load.building-synergies`, `load.influence-maps`      |
-| Loading  | `unpacking`         | `load.unpacking` (carries a zstd decoder; its licence is in the app's third-party notices)         |
-| Loading  | `memorySteps`       | `load.memory-steps`                                                                                |
-| Loading  | `lightProbes`       | `load.light-probes`                                                                                |
-| Saving   | `saveAffinity`      | `save.affinity`                                                                                    |
+| Group    | Id                  | Packages (`whmm.` omitted) or script                                                          |
+| -------- | ------------------- | --------------------------------------------------------------------------------------------- |
+| AI turns | `fpCheck`           | `ai.fp-check`                                                                                 |
+| AI turns | `smallBlocks`       | `ai.small-blocks`                                                                             |
+| AI turns | `poolFree`          | `ai.pool-free`                                                                                |
+| AI turns | `sortedLookup`      | `ai.sorted-lookup`                                                                            |
+| AI turns | `textFilter`        | `ai.text-filter`                                                                              |
+| AI turns | `textCompare`       | `ai.text-compare`                                                                             |
+| AI turns | `tradePrices`       | `ai.trade-prices`                                                                             |
+| AI turns | `listErase`         | `ai.list-erase`                                                                               |
+| AI turns | `followerChecks`    | `script/campaign/mod/ai_followers_fast.lua`                                                   |
+| AI turns | `initiativeChecks`  | `script/campaign/mod/ai_initiatives_fast.lua`                                                 |
+| AI turns | `diplomacyContacts` | `script/campaign/mod/ai_contact_fast.lua`                                                     |
+| Loading  | `readAhead`         | `load.read-files`                                                                             |
+| Loading  | `fileMapping`       | `load.file-mapping`                                                                           |
+| Loading  | `listSearches`      | `load.character-posts`, `load.find-by-name`, `load.building-synergies`, `load.influence-maps` |
+| Loading  | `unpacking`         | `load.unpacking` (carries a zstd decoder; its licence is in the app's third-party notices)    |
+| Loading  | `memorySteps`       | `load.memory-steps`                                                                           |
+| Loading  | `lightProbes`       | `load.light-probes`                                                                           |
+| Loading  | `diplomacyAll`      | `script/campaign/mod/load_diplomacy_fast.lua`                                                 |
+| Saving   | `saveAffinity`      | `save.affinity`                                                                               |
 
 `mimalloc` ("Experimental" in the dialog) is the exception: it is off unless the user turns it on, is saved in
 `enabledGameOptimizations`, and "Enable all" leaves it alone. Its package `whmm.mimalloc` sends the game's `operator new`,
@@ -210,14 +213,23 @@ free and resize to mimalloc 3.6.1 in [`tools/mimalloc/WHMMMimalloc.dll`](../tool
 patch with a DLL. At launch WHMM copies the DLL to `<userData>/mimalloc/<hash16>/` and writes that path into the
 manifest's `dll_path` block (`mimalloc_manifest` in `launch_packs.rs`); the patch loads it on the game's first
 allocation. If the load fails, the stock allocator stays; if WHMM cannot copy the DLL, it warns and launches without
-the patch. It replaces the same code as `smallBlocks`, so that one is left out while mimalloc is on. It also clears a
-field of new fibers that stock leaves unset, which crashed 9.0.5 with reused memory. Tested offline only
+the patch. It replaces the same code as `smallBlocks`, so that one is left out while mimalloc is on (the dialog shows
+its checkbox unticked and disabled, and keeps the saved choice). It also clears a field of new fibers that stock leaves
+unset, which crashed 9.0.5 with reused memory. Tested offline only
 (`tools/mimalloc/src/check.py`), not in the game yet.
 
-The three Lua parts are ordinary campaign scripts in the option pack, not native patches. Each changes vanilla
+`load.read-files` reads each pack entry of 40 KB to 64 MB with ordinary `ReadFile` calls just before the game maps it,
+so the pages are in Windows' file cache when the game uses them (SSD only; every failure is stock behaviour). It keeps
+the id `readAhead` of the `PrefetchVirtualMemory` hint it replaced. It redirects the two calls of the game's view
+function, which `load.file-mapping` changes inside; the two work together.
+
+The four Lua parts are ordinary campaign scripts in the option pack, not native patches. Each changes vanilla
 behaviour only when the code involved matches the version it was written for, and otherwise leaves it alone and says so
 in the script log. `ai_initiatives_fast.lua` works around a game bug: Ogre and Chaos character upgrades add hundreds of
-copies of one listener, which all run before every battle, and it keeps one. Do not use `string.find` with its 4th argument in
+copies of one listener, which all run before every battle, and it keeps one. `load_diplomacy_fast.lua` replaces
+`campaign_manager:force_diplomacy` while it loads, not at the first tick like the other three, because most `"all"`
+calls come during the first tick. The order of mod scripts is up to the engine (by file name, it seems): a later mod that wraps the function wraps the
+fast one; after an earlier mod changed it, it is left alone. Do not use `string.find` with its 4th argument in
 these scripts: it breaks the game's Lua, and `pcall` does not catch it.
 
 Native logging is the package `wh3.native-logging` 2.0.0.

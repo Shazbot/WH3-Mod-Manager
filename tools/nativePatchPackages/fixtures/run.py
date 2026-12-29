@@ -4,13 +4,14 @@ functions natively. Needs Linux (WSL), gcc, libzstd.so.1 and the Python with key
 is started, and the game folder is only read.
 
     python3 -B run.py <Warhammer3.exe 9.0.6> <work directory> [fixture name...]
+
+The fixture of load.read-files is a Windows program with its own runner, read_files.py.
 """
 from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
 import shutil
-import struct
 import subprocess
 import sys
 import time
@@ -57,10 +58,10 @@ def main():
         subprocess.run([sys.executable, "-B", str(HERE / "corpus.py"), str(corpus), *packs], check=True)
 
     for source in sorted(HERE.glob("*.c")):
+        if source.stem.endswith("_windows"):  # a Windows program, run by read_files.py
+            continue
         subprocess.run(["gcc", "-O2", "-w", "-pthread", str(source), "-o", str(work / source.stem)], check=True)
 
-    header = stock.open("rb").read(4096)
-    image_size = struct.unpack_from("<I", header, struct.unpack_from("<I", header, 60)[0] + 24 + 56)[0]
     pair = ["stock.exe", "all.exe"]
     jobs = [("fp_check", ["fp_check", *pair]), ("sorted_lookup", ["sorted_lookup", *pair, "exhaustive"]),
             ("text_filter", ["text_filter", *pair]), ("text_compare", ["text_compare", *pair]),
@@ -68,7 +69,7 @@ def main():
             ("pool_free bench", ["pool_free", *pair, "2", "6000000", "bench"]),
             ("pool_free seed 3", ["pool_free", *pair, "3", "6000000"]),
             ("save_affinity", ["save_affinity", *pair]), ("light_probes", ["light_probes", *pair]),
-            ("read_ahead", ["read_ahead", *pair, hex(image_size)]),
+            ("trade_and_erase", ["trade_and_erase", *pair]),
             ("unpacking", ["unpacking", *pair, "corpus.bin", "114488c"])]
     for mode, size in (("mix", 300000), ("churn", 200), ("imbalance", 500000), ("dfree", 100), ("cap", 100),
                        ("detach", 50), ("tlsfail", 100000), ("tlshigh", 100000), ("bench", 2000000)):

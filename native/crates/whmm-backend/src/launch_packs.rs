@@ -60,17 +60,20 @@ type StaticEntry = (&'static str, &'static [u8]);
 
 /// "Optimize game": id (as saved in `disabledGameOptimizations`) and its files. The ids match `src/gameOptimizations.ts`
 /// (`test/gameOptimizations.dom.test.tsx` checks it).
-const GAME_OPTIMIZATIONS: [(&str, &[StaticEntry]); 16] = [
+const GAME_OPTIMIZATIONS: [(&str, &[StaticEntry]); 19] = [
     ("fpCheck", &[manifest!("ai_fp_check")]),
     ("smallBlocks", &[manifest!("ai_small_blocks")]),
     ("poolFree", &[manifest!("ai_pool_free")]),
     ("sortedLookup", &[manifest!("ai_sorted_lookup")]),
     ("textFilter", &[manifest!("ai_text_filter")]),
     ("textCompare", &[manifest!("ai_text_compare")]),
+    ("tradePrices", &[manifest!("ai_trade_prices")]),
+    ("listErase", &[manifest!("ai_list_erase")]),
     ("followerChecks", &[campaign_script!("ai_followers_fast")]),
     ("initiativeChecks", &[campaign_script!("ai_initiatives_fast")]),
     ("diplomacyContacts", &[campaign_script!("ai_contact_fast")]),
-    ("readAhead", &[manifest!("load_read_ahead")]),
+    // The id is from the read-ahead this replaced, so that whoever switched it off keeps it off.
+    ("readAhead", &[manifest!("load_read_files")]),
     ("fileMapping", &[manifest!("load_file_mapping")]),
     (
         "listSearches",
@@ -84,6 +87,7 @@ const GAME_OPTIMIZATIONS: [(&str, &[StaticEntry]); 16] = [
     ("unpacking", &[manifest!("load_unpacking")]),
     ("memorySteps", &[manifest!("load_memory_steps")]),
     ("lightProbes", &[manifest!("load_light_probes")]),
+    ("diplomacyAll", &[campaign_script!("load_diplomacy_fast")]),
     ("saveAffinity", &[manifest!("save_affinity")]),
 ];
 
@@ -849,17 +853,19 @@ mod tests {
     }
 
     /// The package ids of every optimization's manifests, in catalogue order. The Lua ones have none.
-    const OPTIMIZATION_PACKAGES: [(&str, &[&str]); 16] = [
+    const OPTIMIZATION_PACKAGES: [(&str, &[&str]); 19] = [
         ("fpCheck", &["whmm.ai.fp-check"]),
         ("smallBlocks", &["whmm.ai.small-blocks"]),
         ("poolFree", &["whmm.ai.pool-free"]),
         ("sortedLookup", &["whmm.ai.sorted-lookup"]),
         ("textFilter", &["whmm.ai.text-filter"]),
         ("textCompare", &["whmm.ai.text-compare"]),
+        ("tradePrices", &["whmm.ai.trade-prices"]),
+        ("listErase", &["whmm.ai.list-erase"]),
         ("followerChecks", &[]),
         ("initiativeChecks", &[]),
         ("diplomacyContacts", &[]),
-        ("readAhead", &["whmm.load.read-ahead"]),
+        ("readAhead", &["whmm.load.read-files"]),
         ("fileMapping", &["whmm.load.file-mapping"]),
         (
             "listSearches",
@@ -868,11 +874,13 @@ mod tests {
         ("unpacking", &["whmm.load.unpacking"]),
         ("memorySteps", &["whmm.load.memory-steps"]),
         ("lightProbes", &["whmm.load.light-probes"]),
+        ("diplomacyAll", &[]),
         ("saveAffinity", &["whmm.save.affinity"]),
     ];
     const FOLLOWERS_SCRIPT: &str = "script\\campaign\\mod\\ai_followers_fast.lua";
     const CONTACT_SCRIPT: &str = "script\\campaign\\mod\\ai_contact_fast.lua";
     const INITIATIVES_SCRIPT: &str = "script\\campaign\\mod\\ai_initiatives_fast.lua";
+    const DIPLOMACY_SCRIPT: &str = "script\\campaign\\mod\\load_diplomacy_fast.lua";
 
     fn optimize(disabled: &[&str]) -> WriteOptionPackArgs {
         let mut options = args("wh3");
@@ -906,7 +914,7 @@ mod tests {
             assert!(write(&target, "wh3", options.clone()).unwrap().written);
             assert_eq!(planned(&target), expected_packages(&[], logging), "{logging}");
             let order = names(&options, "wh3");
-            assert!([FOLLOWERS_SCRIPT, INITIATIVES_SCRIPT, CONTACT_SCRIPT].iter().all(|script| order.contains(script)));
+            assert!([FOLLOWERS_SCRIPT, INITIATIVES_SCRIPT, CONTACT_SCRIPT, DIPLOMACY_SCRIPT].iter().all(|script| order.contains(script)));
             // Native logging turns script logging on for this pack, once.
             assert_eq!(order.iter().filter(|name| **name == SCRIPT_LOGGING_ENTRY).count(), usize::from(logging));
             options.flags.script_logging = true;
@@ -929,7 +937,10 @@ mod tests {
         assert_eq!(planned(&target), expected_packages(&off, false));
         let order = names(&options, "wh3");
         assert!(!order.contains(&FOLLOWERS_SCRIPT), "{order:?}");
-        assert!(order.contains(&INITIATIVES_SCRIPT) && order.contains(&CONTACT_SCRIPT), "{order:?}");
+        assert!(order.contains(&INITIATIVES_SCRIPT) && order.contains(&CONTACT_SCRIPT) && order.contains(&DIPLOMACY_SCRIPT), "{order:?}");
+        let without_diplomacy = names(&optimize(&["diplomacyAll"]), "wh3");
+        assert!(!without_diplomacy.contains(&DIPLOMACY_SCRIPT), "{without_diplomacy:?}");
+        assert!(without_diplomacy.contains(&CONTACT_SCRIPT), "{without_diplomacy:?}");
         fs::remove_dir_all(dir).unwrap();
     }
 

@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import export_logging
 import materialize
 
-NEW_LOAD = ("whmm.load.read-ahead", "whmm.load.light-probes")
+NEW_LOAD = ("whmm.load.read-files", "whmm.load.light-probes")
 REGISTERS = "rax rcx rdx rbx rsp rbp rsi rdi r8 r9 r10 r11 r12 r13 r14 r15".split()
 
 

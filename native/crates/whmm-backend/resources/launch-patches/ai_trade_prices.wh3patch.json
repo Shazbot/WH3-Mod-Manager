@@ -1,0 +1,425 @@
+{
+  "format": "wh3-native-patch",
+  "format_version": 2,
+  "on_failure": "warn",
+  "package": {
+    "id": "whmm.ai.trade-prices",
+    "version": "1.0.0",
+    "name": "Faster trade price update",
+    "description": "Adds up every faction's resources in one pass over the factions instead of one per resource."
+  },
+  "requires_loader": {
+    "min_version": "2.1.0",
+    "capabilities": [
+      "blocks.v1",
+      "fixups.v1",
+      "win64-unwind.v1",
+      "startup-activation.v1",
+      "signatures.v2"
+    ]
+  },
+  "target": {
+    "id": "game",
+    "filename": "Warhammer3.exe",
+    "machine": "amd64"
+  },
+  "lifecycle": {
+    "apply": "startup",
+    "before": "game_initialization",
+    "change": "restart",
+    "lifetime": "process"
+  },
+  "allocation_policy": {
+    "type": "module_window",
+    "module": "game",
+    "min_rva": "after_image",
+    "max_rva_exclusive": "0x80000000"
+  },
+  "requires": [],
+  "conflicts": [],
+  "claims": [],
+  "blocks": [
+    {
+      "id": "code",
+      "size": 413,
+      "alignment": 64,
+      "protection": "rx",
+      "source": {
+        "base64": "U1ZXVUiB7CgEAACJy0yLVehIjXwkIESJ4THA86tJi7WoAAAAQYuFpAAAAEiNPMZIOf50aEiLDoC5wBAAAAB1U4tRCP/KZkEPbgySD1vJ8w9ZDQAAAADzD1gNAAAAAEyLmZAbAAAx0kGLBJOD+P8PhLgAAAAPV8DzSA8qwA8o2fMPWdjzSA8swwFElCD/wkQ54nXUSIPGCEg5/nWYidgPV9LzSA8q0DH2SYu+8AAAAEiNHHaLRLQg8w8QTN8ERAH4Dy4NAAAAAHUZicEPV8kPr0zfCPNIDyrJ8w9eyvMPEUzfBA8owvMPWcEPV8nzSA8qyPMPXsHoAAAAALkBAAAAOcgPR8iLRN8M/8aNDIG4zczMzPfhweoCiVTfCEQ55nWISIHEKAQAAF1fXlvDTIuBQA8AAIuBPA8AAE2NDMAxwE05yHQYSYsoSIttAEiLrVgBAAADRJUASYPACOvjQYkEk+kP////zMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMQYH8AAEAAHcK6AAAAADpAAAAAInID1fS6QAAAAA=",
+        "sha256": "bed06a311db36ee9a41f1eb771468f28a0df497a585fff151b680b3d52952e2e"
+      }
+    },
+    {
+      "id": "unwind",
+      "size": 56,
+      "alignment": 4,
+      "protection": "r",
+      "source": {
+        "base64": "AQsGAAsBhQAEUANwAmABMAEbCgAbNBQAG5IU8BLgENAOwAxwC2AKUCEAAAAAAAAAAAAAAAAAAAA=",
+        "sha256": "49715cee0aa1cdafba1b9844933b9c09ddc086d6dd933adf844a81c60de96820"
+      }
+    }
+  ],
+  "signatures": [
+    {
+      "id": "trade_prices",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 18 88 54 24 10 55 56 57 41 54 41 55 41 56 41 57 48 8B EC 48 83 EC 50 48 8B 81 E0 00 00 00 4C 8D 45 40 44 8B A1 EC 00 00 00 4C 8B F1 83 65 40 00 48 8D 4D E0 48 8B 80 90 00 00 00 4C 8B A8 A0 6C 00 00 48 8B 80 B8 5B 00 00 8B 50 38 FF CA E8 ?? ?? ?? ?? 41 8B 85 A4 00 00 00 33 F6 4D 8B BD A8 00 00 00 49 8D 04 C7 48 89 45 40 EB ?? 49 8B 1F 80 BB C0 10 00 00 00 75 ?? 48 8D BB A0 01 00 00 33 D2 48 8B CF E8 ?? ?? ?? ?? 83 64 24 20 00 48 8D 4F 08 41 B9 50 01 00 00 45 33 C0 B2 06 E8 ?? ?? ?? ?? 8B 53 08 48 8B 4D E8 FF CA 89 04 91 48 8B CB E8 ?? ?? ?? ?? 8B C0 48 03 F0 48 8B 45 40 49 83 C7 08 4C 3B F8 75 ?? 49 8B 86 E0 00 00 00 0F 57 C0 48 8B 90 90 00 00 00 48 85 F6 78 ?? F3 48 0F 2A C6 EB ?? 48 8B C6 83 E6 01 48 D1 E8 48 0B C6 F3 48 0F 2A C0 F3 0F 58 C0 F3 0F 59 82 78 5C 00 00 E8 ?? ?? ?? ?? F3 4C 0F 2C BA E8 5B 00 00 B9 01 00 00 00 3B C1 0F 47 C8 33 F6 45 85 E4 0F 84 ?? ?? ?? ?? 8B C1 0F 57 D2 F3 48 0F 2A D0 49 8B BE F0 00 00 00 48 8D 45 E0 4C 8D 45 F0 48 89 45 F8 49 8D 8D A0 00 00 00 89 75 F0 48 8D 1C 76 E8 ?? ?? ?? ?? F3 0F 10 4C DF 04 41 03 C7 0F 2E 0D ?? ?? ?? ?? 75 ?? 8B C8 0F 57 C9 0F AF 4C DF 08 F3 48 0F 2A C9 F3 0F 5E CA F3 0F 11 4C DF 04 0F 28 C2 F3 0F 59 C1 0F 57 C9 F3 48 0F 2A C8 F3 0F 5E C1 E8 ?? ?? ?? ?? B9 01 00 00 00 3B C1 0F 47 C8 8B 44 DF 0C FF C6 8D 0C 81 B8 CD CC CC CC F7 E1 C1 EA 02 89 54 DF 08 41 3B F4 0F 85 ?? ?? ?? ?? 48 8D 55 E0 49 8B CE E8 ?? ?? ?? ?? 80 7D 48 00 74 ?? 45 33 C0 45 85 E4 74 ?? 49 8B 96 F0 00 00 00 4B 8D 0C 40 44 8B 4C CA 08 8B 04 CA 44 3B C8 76 ?? FF C0 EB ?? 73 ?? FF C8 89 04 CA 41 FF C0 44 89 4C CA 0C 45 3B C4 75 ?? 49 8B 9E 08 01 00 00 4D 8D BE 00 01 00 00 49 3B DF 74 ?? 48 8B 7B 20 8B 43 1C 48 8D 34 C7 EB ?? 48 8B 0F E8 ?? ?? ?? ?? 48 83 C7 08 48 3B FE 75 ?? 48 8B 5B 08 EB ?? 49 8B 86 E0 00 00 00 48 8D 55 48 48 8B 88 90 00 00 00 48 81 C1 70 53 00 00 48 8B 01 FF 50 10 41 8B 85 A4 00 00 00 49 8B 9D A8 00 00 00 48 8D 3C C3 EB ?? 48 8B 0B 80 B9 C0 10 00 00 00 75 ?? 8B 51 08 48 81 C1 C0 03 00 00 48 8B 45 E8 FF CA 44 8B 04 90 BA 02 00 00 00 E8 ?? ?? ?? ?? 48 83 C3 08 48 3B DF 75 ?? 48 8B 4D E8 48 85 C9 74 ?? E8 ?? ?? ?? ?? 48 8B 9C 24 A0 00 00 00 48 83 C4 50 41 5F 41 5E 41 5D 41 5C 5F 5E 5D C3"
+    },
+    {
+      "id": "sum_by_resource_body",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 48 89 6C 24 10 48 89 74 24 18 57 48 83 EC 30 48 8B 59 08 33 FF 8B 41 04 41 0F 10 00 48 8D 34 C3 F3 0F 7F 44 24 20 48 3B DE 74 ?? 48 8B 6C 24 28 48 8B 0B 80 B9 C0 10 00 00 00 74 ?? 33 C0 EB ?? 8B 51 08 48 8B 45 08 FF CA 44 8B 04 90 8B 54 24 20 E8 ?? ?? ?? ?? 03 F8 48 83 C3 08 48 3B DE 75 ?? 48 8B 5C 24 40 8B C7 48 8B 6C 24 48 48 8B 74 24 50 48 83 C4 30 5F C3"
+    },
+    {
+      "id": "faction_resource_body",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 89 5C 24 08 4C 8B 99 90 1B 00 00 41 8B D8 44 8B D2 47 8B 0C 93 41 83 F9 FF 75 ?? 48 8B 81 40 0F 00 00 45 33 C9 8B 89 3C 0F 00 00 4C 8D 04 C8 49 3B C0 74 ?? 48 8B 08 48 8B 11 48 8B 8A 58 01 00 00 46 03 0C 91 48 83 C0 08 EB ?? 47 89 0C 93 66 0F 6E CB 0F 57 C0 48 8B 5C 24 08 0F 5B C9 41 8B C1 F3 48 0F 2A C0 F3 0F 59 0D ?? ?? ?? ?? F3 0F 58 0D ?? ?? ?? ?? F3 0F 59 C8 F3 48 0F 2C C1 C3"
+    }
+  ],
+  "symbols": {
+    "sum_by_resource": {
+      "relative": {
+        "from": {
+          "signature": "trade_prices",
+          "offset": 298
+        },
+        "kind": "rel32",
+        "operand_offset": 44,
+        "instruction_end_offset": 48
+      }
+    },
+    "faction_resource": {
+      "relative": {
+        "from": {
+          "relative": {
+            "from": {
+              "signature": "trade_prices",
+              "offset": 298
+            },
+            "kind": "rel32",
+            "operand_offset": 44,
+            "instruction_end_offset": 48
+          }
+        },
+        "kind": "rel32",
+        "operand_offset": 87,
+        "instruction_end_offset": 91
+      }
+    },
+    "float_to_count": {
+      "relative": {
+        "from": {
+          "signature": "trade_prices",
+          "offset": 298
+        },
+        "kind": "rel32",
+        "operand_offset": 111,
+        "instruction_end_offset": 115
+      }
+    }
+  },
+  "guards": [
+    {
+      "id": "sum_by_resource",
+      "at": {
+        "symbol": "sum_by_resource"
+      },
+      "expected": "48895c240848896c24104889742418574883ec30488b590833ff8b4104410f1000488d34c3f30f7f442420483bde7436488b6c2428488b0b80b9c010000000740433c0eb168b5108488b4508ffca448b04908b542420"
+    },
+    {
+      "id": "faction_resource",
+      "at": {
+        "symbol": "faction_resource"
+      },
+      "expected": "48895c24084c8b99901b0000418bd8448bd2478b0c934183f9ff7534488b81400f00004533c98b893c0f00004c8d04c8493bc07417488b08488b11488b8a5801000046030c914883c008ebe447890c93660f6ecb0f57c0488b5c24080f5bc9418bc1f3480f2ac0"
+    },
+    {
+      "id": "float_to_count",
+      "at": {
+        "symbol": "float_to_count"
+      },
+      "expected": "0f2f05"
+    }
+  ],
+  "writes": [
+    {
+      "id": "trade_prices",
+      "at": {
+        "signature": "trade_prices",
+        "offset": 298
+      },
+      "expected": "8bc10f57d2",
+      "bytes": "e900000000"
+    }
+  ],
+  "fixups": [
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 82
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "relative": {
+              "from": {
+                "relative": {
+                  "from": {
+                    "signature": "trade_prices",
+                    "offset": 298
+                  },
+                  "kind": "rel32",
+                  "operand_offset": 44,
+                  "instruction_end_offset": 48
+                }
+              },
+              "kind": "rel32",
+              "operand_offset": 87,
+              "instruction_end_offset": 91
+            }
+          },
+          "kind": "rel32",
+          "operand_offset": 107,
+          "instruction_end_offset": 111
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 86
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 90
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "relative": {
+              "from": {
+                "relative": {
+                  "from": {
+                    "signature": "trade_prices",
+                    "offset": 298
+                  },
+                  "kind": "rel32",
+                  "operand_offset": 44,
+                  "instruction_end_offset": 48
+                }
+              },
+              "kind": "rel32",
+              "operand_offset": 87,
+              "instruction_end_offset": 91
+            }
+          },
+          "kind": "rel32",
+          "operand_offset": 115,
+          "instruction_end_offset": 119
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 94
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 195
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "trade_prices",
+            "offset": 298
+          },
+          "kind": "rel32",
+          "operand_offset": 60,
+          "instruction_end_offset": 64
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 199
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 246
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "trade_prices",
+            "offset": 298
+          },
+          "kind": "rel32",
+          "operand_offset": 111,
+          "instruction_end_offset": 115
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 250
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 394
+      },
+      "target": {
+        "block": "code",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 398
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 399
+      },
+      "target": {
+        "signature": "trade_prices",
+        "offset": 455
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 403
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 409
+      },
+      "target": {
+        "signature": "trade_prices",
+        "offset": 303
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 413
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 44
+      },
+      "target": {
+        "signature": "trade_prices",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 48
+      },
+      "target": {
+        "signature": "trade_prices",
+        "offset": 724
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 52
+      },
+      "target": {
+        "block": "unwind",
+        "offset": 16
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "trade_prices",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 384
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "trade_prices",
+        "offset": 5
+      }
+    }
+  ],
+  "runtime_functions": [
+    {
+      "begin": {
+        "block": "code",
+        "offset": 0
+      },
+      "end": {
+        "block": "code",
+        "offset": 357
+      },
+      "unwind": {
+        "block": "unwind",
+        "offset": 0
+      }
+    },
+    {
+      "begin": {
+        "block": "code",
+        "offset": 384
+      },
+      "end": {
+        "block": "code",
+        "offset": 413
+      },
+      "unwind": {
+        "block": "unwind",
+        "offset": 40
+      }
+    }
+  ],
+  "parameters": [],
+  "assets": []
+}

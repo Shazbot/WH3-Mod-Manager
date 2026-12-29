@@ -62,11 +62,12 @@ describe("Choose optimizations", () => {
   });
 
   it("has every text in every locale", () => {
-    const keys = gameOptimizations.flatMap(({ label, description, gain, caveat }) => [
+    const keys = gameOptimizations.flatMap(({ label, description, gain, caveat, replacedBy }) => [
       label,
       description,
       gain,
       ...(caveat ? [caveat] : []),
+      ...(replacedBy ? [replacedBy.note] : []),
     ]);
     for (const locale of ["de", "en", "es", "fr", "ja", "ko", "pl", "pt", "ru", "tr", "zh"]) {
       const texts = JSON.parse(readFileSync(`locales/${locale}/translation.json`, "utf8")) as Record<string, string>;
@@ -126,6 +127,27 @@ describe("Choose optimizations", () => {
 
     fireEvent.click(document.getElementById("playGame") as HTMLButtonElement);
     expect(startGame.mock.calls[0][2].enabledGameOptimizations).toEqual(["mimalloc"]);
+  });
+
+  it("shows what mimalloc replaces as off and unavailable, keeping the saved choice", () => {
+    const store = renderWith(<Sidebar />);
+    openFromMenu();
+    const smallBlocks = checkbox("gameOptSmallBlocks");
+    const note = new RegExp(localized.gameOptReplacedByMimalloc);
+    expect(smallBlocks).toBeEnabled();
+    expect(smallBlocks).toBeChecked();
+    expect(smallBlocks).not.toHaveAccessibleDescription(note);
+
+    fireEvent.click(checkbox("gameOptMimalloc"));
+    expect(smallBlocks).toBeDisabled();
+    expect(smallBlocks).not.toBeChecked();
+    expect(smallBlocks).toHaveAccessibleDescription(note);
+    expect(store.getState().app.disabledGameOptimizations).toEqual([]);
+
+    fireEvent.click(checkbox("gameOptMimalloc"));
+    expect(smallBlocks).toBeEnabled();
+    expect(smallBlocks).toBeChecked();
+    expect(smallBlocks).not.toHaveAccessibleDescription(note);
   });
 
   it("opens from the Options window, and Escape closes the dialog but not the window", () => {

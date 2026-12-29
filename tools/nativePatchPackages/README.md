@@ -38,8 +38,9 @@ whole-executable hash requirement.
 
 ## Optimize game
 
-`export_game_optimizations.py [exe]` exports twelve "Optimize game" packages (`ai_*`, `mimalloc`, `load_read_ahead`,
-`load_file_mapping`, `load_unpacking`, `load_memory_steps`, `save_affinity`) into the same `launch-patches/` directory;
+`export_game_optimizations.py [exe]` exports fourteen "Optimize game" packages (`ai_fp_check`, `ai_small_blocks`,
+`ai_pool_free`, `ai_sorted_lookup`, `ai_text_filter`, `ai_text_compare`, `ai_trade_prices`, `ai_list_erase`,
+`load_read_files`, `load_file_mapping`, `load_unpacking`, `load_memory_steps`, `save_affinity`, `mimalloc`) into the same `launch-patches/` directory;
 the app adds them to the option pack for "Optimize game" (see `docs/NATIVE_PATCHES.md`). It accepts only the audited 9.0.6 EXE (checked here, not in the manifests), finds code by
 signatures made from it, derives every other address from matched instructions, and fails unless all manifests of the
 directory resolve together. `zstd/` holds the decoder of the unpacking package (see its README).
@@ -51,6 +52,8 @@ directory resolve together. `zstd/` holds the decoder of the unpacking package (
 
 ```sh
 python3 -B tools/nativePatchPackages/fixtures/run.py <Warhammer3.exe> <work directory>
+python3 -B tools/nativePatchPackages/fixtures/read_files.py <Warhammer3.exe> <work directory>
+python3 -B tools/nativePatchPackages/fixtures/diplomacy_fast.py
 python3 -B tools/nativePatchPackages/fixtures/unwind_check.py <copy of Warhammer3.exe> <work directory> \
     native/crates/whmm-backend/resources/launch-patches/*.wh3patch.json
 ```
@@ -59,6 +62,12 @@ python3 -B tools/nativePatchPackages/fixtures/unwind_check.py <copy of Warhammer
 patched code of each fix natively, runs deliberately broken builds of the small-block cache that must fail, and prints
 the timings. Run it on a new, empty work directory. `unwind_check.py` needs Windows Python: it has Windows' own unwinder
 unwind from every instruction of the new code of the optimization and light probe packages.
+
+`read_files.py` builds `read_files_windows.c` with Visual Studio's C++ tools and runs it on Windows: the real view
+functions of the stock EXE and of the image with all packages read the game's own packs, so `load.file-mapping` and
+`load.read-files` are tested together, also with failing reads, a hard disk, a missing Windows function and threads that
+look the functions up at once. `diplomacy_fast.py` tests `launch-patches/load_diplomacy_fast.lua` with the game's own
+`force_diplomacy` from the extracted scripts (`wh3dump`) in liblua5.3.
 
 Defaults point to this workspace's supplied WH3 project/game files. See `--help`
 for alternate source, original, dependency and output paths.

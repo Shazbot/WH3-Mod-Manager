@@ -1,0 +1,184 @@
+{
+  "format": "wh3-native-patch",
+  "format_version": 2,
+  "on_failure": "warn",
+  "package": {
+    "id": "whmm.ai.list-erase",
+    "version": "1.0.0",
+    "name": "Faster hash list erase",
+    "description": "Scans the buckets of an erased entry eight at a time."
+  },
+  "requires_loader": {
+    "min_version": "2.1.0",
+    "capabilities": [
+      "blocks.v1",
+      "fixups.v1",
+      "win64-unwind.v1",
+      "startup-activation.v1",
+      "signatures.v2"
+    ]
+  },
+  "target": {
+    "id": "game",
+    "filename": "Warhammer3.exe",
+    "machine": "amd64"
+  },
+  "lifecycle": {
+    "apply": "startup",
+    "before": "game_initialization",
+    "change": "restart",
+    "lifetime": "process"
+  },
+  "allocation_policy": {
+    "type": "module_window",
+    "module": "game",
+    "min_rva": "after_image",
+    "max_rva_exclusive": "0x80000000"
+  },
+  "requires": [],
+  "conflicts": [],
+  "claims": [],
+  "blocks": [
+    {
+      "id": "code",
+      "size": 85,
+      "alignment": 64,
+      "protection": "rx",
+      "source": {
+        "base64": "SY1CQEg5w3I2SDl7+HUwSDl78HUqSDl76HUkSDl74HUeSDl72HUYSDl70HUSSDl7yHUMSDl7wHUGSIPrQOvBTDnTdAxIOXv4dQZIg8P46+/pAAAAAA==",
+        "sha256": "3063ddb179d14e9c488d0d387f7460d80e4416b7e2f3dc9fe2a1ef1ff394d06b"
+      }
+    },
+    {
+      "id": "unwind",
+      "size": 40,
+      "alignment": 4,
+      "protection": "r",
+      "source": {
+        "base64": "ARkKABl0CQAZZAgAGVQHABk0BgAZMhXgIQAAAAAAAAAAAAAAAAAAAA==",
+        "sha256": "bdce04db4d9caffceceec1f43862e484ecf398e17d898d4a04f8175bbc34e545"
+      }
+    }
+  ],
+  "signatures": [
+    {
+      "id": "list_erase",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 8B C4 48 89 58 08 48 89 68 10 48 89 70 18 48 89 78 20 41 56 48 83 EC 20 4C 8B F2 49 8B F8 49 8D 50 10 48 8B F1 E8 ?? ?? ?? ?? 44 8B 49 1C 4C 8B 51 20 45 8B C1 8D 68 01 44 2B C5 49 6B C8 F8 49 03 CA 4A 8D 1C C9 49 3B DA 74 ?? 48 39 7B F8 75 ?? 48 83 C3 F8 EB ?? 48 8B 47 08 48 3B 7E 10 75 ?? 48 89 46 10 EB ?? 48 8B 0F 48 89 41 08 48 8B 4F 08 BA 20 00 00 00 48 8B 07 48 89 01 48 8B CF 48 8B 47 08 49 89 06 E8 ?? ?? ?? ?? FF 0E 48 8B 46 20 48 8D 14 E8 33 C0 48 8B CA 48 2B CB 48 83 C1 07 48 C1 E9 03 48 3B DA 48 0F 47 C8 48 85 C9 74 ?? 49 8B 06 48 8B FB F3 48 AB 48 8B 5C 24 30 49 8B C6 48 8B 6C 24 38 48 8B 74 24 40 48 8B 7C 24 48 48 83 C4 20 41 5E C3"
+    }
+  ],
+  "symbols": {},
+  "guards": [],
+  "writes": [
+    {
+      "id": "list_erase",
+      "at": {
+        "signature": "list_erase",
+        "offset": 71
+      },
+      "expected": "493bda740c",
+      "bytes": "e900000000"
+    }
+  ],
+  "fixups": [
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 81
+      },
+      "target": {
+        "signature": "list_erase",
+        "offset": 88
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 85
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 28
+      },
+      "target": {
+        "signature": "list_erase",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 32
+      },
+      "target": {
+        "signature": "list_erase",
+        "offset": 218
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rva32",
+      "at": {
+        "block": "unwind",
+        "offset": 36
+      },
+      "target": {
+        "block": "unwind",
+        "offset": 0
+      },
+      "addend": 0,
+      "base": {
+        "module": "game",
+        "rva": "0x0"
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "list_erase",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "list_erase",
+        "offset": 5
+      }
+    }
+  ],
+  "runtime_functions": [
+    {
+      "begin": {
+        "block": "code",
+        "offset": 0
+      },
+      "end": {
+        "block": "code",
+        "offset": 85
+      },
+      "unwind": {
+        "block": "unwind",
+        "offset": 24
+      }
+    }
+  ],
+  "parameters": [],
+  "assets": []
+}

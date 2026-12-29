@@ -1,0 +1,862 @@
+{
+  "format": "wh3-native-patch",
+  "format_version": 2,
+  "on_failure": "warn",
+  "package": {
+    "id": "whmm.load.read-files",
+    "version": "1.0.0",
+    "name": "Read pack entries with ordinary reads",
+    "description": "On an SSD, reads a pack entry into Windows' file cache before the game uses its mapping."
+  },
+  "requires_loader": {
+    "min_version": "2.1.0",
+    "capabilities": [
+      "blocks.v1",
+      "fixups.v1",
+      "win64-unwind.v1",
+      "startup-activation.v1",
+      "signatures.v2"
+    ]
+  },
+  "target": {
+    "id": "game",
+    "filename": "Warhammer3.exe",
+    "machine": "amd64"
+  },
+  "lifecycle": {
+    "apply": "startup",
+    "before": "game_initialization",
+    "change": "restart",
+    "lifetime": "process"
+  },
+  "allocation_policy": {
+    "type": "module_window",
+    "module": "game",
+    "min_rva": "after_image",
+    "max_rva_exclusive": "0x80000000"
+  },
+  "requires": [],
+  "conflicts": [],
+  "claims": [],
+  "blocks": [
+    {
+      "id": "code",
+      "size": 1300,
+      "alignment": 64,
+      "protection": "rx",
+      "source": {
+        "base64": "SYsGSP/ISD3//wAAcgXpAAAAAOkAAAAAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzEmNgQBg//9IPQBg/wN3CvZBBAEPhAAAAADpAAAAAMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMxTVldVQVRBVUiD7HhIiUwkQEiJVCRITIlEJFBMiUwkWEiJy+gAAAAAhMAPhKABAACDPQAAAAABdA3oAAAAAIXAD4SKAQAASItrCEiNRQFIg/gBD4Z4AQAATI0tAAAAAEGJ7EHB7AK/CAAAAEGB5P8BAABEiebB5gVMAe5IiwZIOeh0R0iFwHUM8EgPsS50EUg56HQ2Qf/E/8910OkwAQAASItDEEiJRghIiem6AAAAgEG4BwAAAEG5AQAAAEHB4R7/FQAAAABIiUYQSItDEEg7RggPhfgAAABIi24QSI1FAUiD+AEPhuYAAABJjbUAQAAARTHkuAEAAACHBoXAdBJIg8ZAQf/EQYP8CHXo6b8AAABIg34IAHUgMcm6AQAAAEUxwEUxyf8VAAAAAEiJRghIhcAPhJIAAABJweQUT42kLABQAABIi1wkUEiJ30gDfCRYSIHjAPD//0mJ+Ekp2HZquAAAEABJOcBMD0fATYnFMcBIiUYQSIlGGEiJXiBIi0YISIlGKEiJ6UyJ4kUxyUiNRhBIiUQkIP8VAAAAAIXAdQ3/FQAAAAA95QMAAHUcSItOCIPK//8VAAAAAIXAdRGDfhAAdQVMAevrjscGAAAAAEiLTCRASItUJEhMi0QkUEyLTCRYSIPEeEFdQVxdX15b6QAAAADMzMzMzMzMzMzMzEiD7FiDPQAAAAACD4QAAQAASI0NAAAAAP8VAAAAAEiFwA+E6gAAAEiJRCQgSItMJCBIjRUAAAAA/xUAAAAASIXAD4TKAAAASIlEJChIi0wkIEiNFQAAAAD/FQAAAABIhcAPhKoAAABIiUQkMEiLTCQgSI0VAAAAAP8VAAAAAEiFwA+EigAAAEiJRCQ4SItMJCBIjRUAAAAA/xUAAAAASIXAdG5IiUQkQEiLTCQgSI0VAAAAAP8VAAAAAEiFwHRSSIlEJEhIi0QkKEiJBQAAAABIi0QkMEiJBQAAAABIi0QkOEiJBQAAAABIi0QkQEiJBQAAAABIi0QkSEiJBQAAAADHBQAAAAABAAAAuAEAAADrETHAugIAAADwD7EVAAAAADHASIPEWMPMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMa2VybmVsMzIAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzFJlT3BlbkZpbGUAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMxDcmVhdGVFdmVudFcAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMUmVhZEZpbGUAzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzEdldExhc3RFcnJvcgDMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMxXYWl0Rm9yU2luZ2xlT2JqZWN0AA==",
+        "sha256": "3e39ada0148e3e68dbe1673fb836dc2c31f2276bf0cfa19317120d66455f550b"
+      }
+    },
+    {
+      "id": "unwind",
+      "size": 28,
+      "alignment": 4,
+      "protection": "r",
+      "source": {
+        "base64": "AQwHAAziCNAGwARQA3ACYAEwAAABBAEABKIAAA==",
+        "sha256": "12a61bf89f5b1e362a46066f8d97b48e811a89df2d8f1a07188af98d6c53fc3d"
+      }
+    },
+    {
+      "id": "state",
+      "size": 48,
+      "alignment": 16,
+      "protection": "rw",
+      "source": {
+        "zero": true
+      }
+    },
+    {
+      "id": "data",
+      "size": 8409088,
+      "alignment": 4096,
+      "protection": "rw",
+      "source": {
+        "zero": true
+      }
+    }
+  ],
+  "signatures": [
+    {
+      "id": "read_raw",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "E8 ?? ?? ?? ?? 48 8D 44 24 30 4C 8D 77 28 4C 3B F0"
+    },
+    {
+      "id": "read_packed",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "E8 ?? ?? ?? ?? 48 8B 5C 24 50 48 85 DB 0F 84 ?? ?? ?? ??"
+    },
+    {
+      "id": "map_view_body",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 8B C4 48 89 58 08 48 89 68 18 48 89 70 20 48 89 50 10 57 48 83 EC 20 49 8B F9 49 8B F0 48 8B DA 48 8B E9 B9 18 00 00 00 E8 ?? ?? ?? ?? 48 8B C8 48 89 44 24 38 33 C0 48 85 C9 74 ?? 4C 8B CF 4C 8B C6 48 8B 55 10 E8 ?? ?? ?? ?? 90 48 89 03 48 8B C3 48 8B 5C 24 30 48 8B 6C 24 40 48 8B 74 24 48 48 83 C4 20 5F C3"
+    },
+    {
+      "id": "ssd_call",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "E8 ?? ?? ?? ?? 84 C0 0F 84 ?? ?? ?? ?? 8B 47 50"
+    },
+    {
+      "id": "ssd_check_body",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "48 83 EC 28 65 48 8B 04 25 58 00 00 00 BA 18 00 00 00 48 8B 08 8B 04 0A 39 05 ?? ?? ?? ?? 7F ?? 80 3D ?? ?? ?? ?? 00 0F 94 C0 48 83 C4 28 C3 48 8D 0D ?? ?? ?? ?? E8 ?? ?? ?? ?? 83 3D ?? ?? ?? ?? FF 75 ?? E8 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? 88 05 ?? ?? ?? ?? E8 ?? ?? ?? ?? EB ??"
+    },
+    {
+      "id": "module_lookup",
+      "module": "game",
+      "scope": "executable",
+      "pattern": "40 53 48 83 EC 20 80 3D ?? ?? ?? ?? 00 74 ?? 48 8D 05 ?? ?? ?? ?? 48 83 C4 20 5B C3 48 8D 0D ?? ?? ?? ?? FF 15 ?? ?? ?? ?? 48 85 C0 74 ?? 48 8D 15 ?? ?? ?? ?? 48 8B C8 FF 15 ?? ?? ?? ?? 83 64 24 30 00 48 8B D8 48 85 C0 74 ?? FF 15 ?? ?? ?? ?? 48 8B C8 48 8D 54 24 30 FF D3 85 C0 74 ?? 83 7C 24 30 00 0F 85 ?? ?? ?? ?? 48 8D 0D ?? ?? ?? ?? FF 15 ?? ?? ?? ?? C6 05 ?? ?? ?? ?? 01 EB ?? 83 64 24 30 00 EB ??"
+    }
+  ],
+  "symbols": {
+    "map_view": {
+      "relative": {
+        "from": {
+          "signature": "read_raw",
+          "offset": 0
+        },
+        "kind": "rel32",
+        "operand_offset": 1,
+        "instruction_end_offset": 5
+      }
+    },
+    "ssd_check": {
+      "relative": {
+        "from": {
+          "signature": "ssd_call",
+          "offset": 0
+        },
+        "kind": "rel32",
+        "operand_offset": 1,
+        "instruction_end_offset": 5
+      }
+    }
+  },
+  "guards": [
+    {
+      "id": "map_view",
+      "at": {
+        "symbol": "map_view"
+      },
+      "expected": "488bc448895808488968184889702048895010574883ec20498bf9498bf0488bda488be9b918000000"
+    },
+    {
+      "id": "ssd_check",
+      "at": {
+        "symbol": "ssd_check"
+      },
+      "expected": "4883ec2865488b042558000000ba18000000488b088b040a"
+    }
+  ],
+  "writes": [
+    {
+      "id": "read_raw",
+      "at": {
+        "signature": "read_raw",
+        "offset": 0
+      },
+      "expected": "e865000000",
+      "bytes": "e800000000"
+    },
+    {
+      "id": "read_packed",
+      "at": {
+        "signature": "read_packed",
+        "offset": 0
+      },
+      "expected": "e8c8f22fff",
+      "bytes": "e800000000"
+    }
+  ],
+  "fixups": [
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 15
+      },
+      "target": {
+        "block": "code",
+        "offset": 64
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 19
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 20
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "read_raw",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 1,
+          "instruction_end_offset": 5
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 24
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 85
+      },
+      "target": {
+        "block": "code",
+        "offset": 128
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 89
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 90
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "read_raw",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 1,
+          "instruction_end_offset": 5
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 94
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 164
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "ssd_call",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 1,
+          "instruction_end_offset": 5
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 168
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 178
+      },
+      "target": {
+        "block": "state",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 183
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 186
+      },
+      "target": {
+        "block": "code",
+        "offset": 640
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 190
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 219
+      },
+      "target": {
+        "block": "data",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 223
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 322
+      },
+      "target": {
+        "block": "state",
+        "offset": 8
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 326
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 423
+      },
+      "target": {
+        "block": "state",
+        "offset": 16
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 427
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 537
+      },
+      "target": {
+        "block": "state",
+        "offset": 24
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 541
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 547
+      },
+      "target": {
+        "block": "state",
+        "offset": 32
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 551
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 567
+      },
+      "target": {
+        "block": "state",
+        "offset": 40
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 571
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 625
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "read_raw",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 1,
+          "instruction_end_offset": 5
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 629
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 646
+      },
+      "target": {
+        "block": "state",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 651
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 660
+      },
+      "target": {
+        "block": "code",
+        "offset": 960
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 664
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 666
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "module_lookup",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 37,
+          "instruction_end_offset": 41
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 670
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 692
+      },
+      "target": {
+        "block": "code",
+        "offset": 1024
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 696
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 698
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "module_lookup",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 58,
+          "instruction_end_offset": 62
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 702
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 724
+      },
+      "target": {
+        "block": "code",
+        "offset": 1088
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 728
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 730
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "module_lookup",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 58,
+          "instruction_end_offset": 62
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 734
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 756
+      },
+      "target": {
+        "block": "code",
+        "offset": 1152
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 760
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 762
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "module_lookup",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 58,
+          "instruction_end_offset": 62
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 766
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 788
+      },
+      "target": {
+        "block": "code",
+        "offset": 1216
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 792
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 794
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "module_lookup",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 58,
+          "instruction_end_offset": 62
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 798
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 816
+      },
+      "target": {
+        "block": "code",
+        "offset": 1280
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 820
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 822
+      },
+      "target": {
+        "relative": {
+          "from": {
+            "signature": "module_lookup",
+            "offset": 0
+          },
+          "kind": "rel32",
+          "operand_offset": 58,
+          "instruction_end_offset": 62
+        }
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 826
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 844
+      },
+      "target": {
+        "block": "state",
+        "offset": 8
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 848
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 856
+      },
+      "target": {
+        "block": "state",
+        "offset": 16
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 860
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 868
+      },
+      "target": {
+        "block": "state",
+        "offset": 24
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 872
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 880
+      },
+      "target": {
+        "block": "state",
+        "offset": 32
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 884
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 892
+      },
+      "target": {
+        "block": "state",
+        "offset": 40
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 896
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 898
+      },
+      "target": {
+        "block": "state",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 906
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "block": "code",
+        "offset": 924
+      },
+      "target": {
+        "block": "state",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "block": "code",
+        "offset": 928
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "read_raw",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 64
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "read_raw",
+        "offset": 5
+      }
+    },
+    {
+      "kind": "rel32",
+      "at": {
+        "write": "read_packed",
+        "offset": 1
+      },
+      "target": {
+        "block": "code",
+        "offset": 0
+      },
+      "addend": 0,
+      "relative_to": {
+        "write": "read_packed",
+        "offset": 5
+      }
+    }
+  ],
+  "runtime_functions": [
+    {
+      "begin": {
+        "block": "code",
+        "offset": 128
+      },
+      "end": {
+        "block": "code",
+        "offset": 624
+      },
+      "unwind": {
+        "block": "unwind",
+        "offset": 0
+      }
+    },
+    {
+      "begin": {
+        "block": "code",
+        "offset": 640
+      },
+      "end": {
+        "block": "code",
+        "offset": 935
+      },
+      "unwind": {
+        "block": "unwind",
+        "offset": 20
+      }
+    }
+  ],
+  "parameters": [],
+  "assets": [],
+  "validation": {
+    "limitations": "Keeps one more file handle per pack and 8 MB of buffers until the game ends."
+  }
+}

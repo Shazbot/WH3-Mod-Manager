@@ -520,6 +520,225 @@ def pool_free(image, assembler):
     return package.done()
 
 
+# --- AI: trade prices ---------------------------------------------------------------------------------------------
+# The trade price update (at every faction's round start) walks all factions once per resource and adds up an integer
+# per faction and resource. The new code walks the factions once and fills all sums.
+# Why this is safe: the sums are 32-bit integers added mod 2^32, so their order does not matter. The only thing the
+# per-faction function writes is its own cache slot (when it holds -1), which gets the same value whenever it is first
+# asked for, because the loop writes only the price records. The float steps that turn a sum into a price are the stock
+# instructions in the stock order (the AI uses the prices; do not simplify them). With more than 256 resources the
+# stock loop runs.
+# In the stock frame: r14 = trade system, r13 = world, r12d = resources (> 0), ecx = scale, r15d = amount added to
+# every sum, [rbp-0x18] = percent per faction. All are only read.
+TRADE = """
+ cmp r12d, 256
+ ja stock
+ call {sums}
+ jmp {done}
+stock:
+ mov eax, ecx
+ xorps xmm2, xmm2
+ jmp {loop}
+"""
+# rsp+0x20: 256 sums. rsi, rdi and rbx are redefined by the stock code after `done`; the pushes keep them anyway.
+SUMS = """
+ push rbx
+ push rsi
+ push rdi
+ push rbp
+ sub rsp, 0x428
+ mov ebx, ecx
+ mov r10, qword ptr [rbp - 0x18]
+ lea rdi, [rsp + 0x20]
+ mov ecx, r12d
+ xor eax, eax
+ rep stosd dword ptr [rdi], eax
+ mov rsi, qword ptr [r13 + 0xa8]
+ mov eax, dword ptr [r13 + 0xa4]
+ lea rdi, [rsi + rax*8]
+ cmp rsi, rdi
+ je prices
+faction:
+ mov rcx, qword ptr [rsi]
+ cmp byte ptr [rcx + 0x10c0], 0
+ jne next
+ mov edx, dword ptr [rcx + 8]
+ dec edx
+ movd xmm1, dword ptr [r10 + rdx*4]
+ cvtdq2ps xmm1, xmm1
+ mulss xmm1, dword ptr [rip + {per_percent}]
+ addss xmm1, dword ptr [rip + {base}]
+ mov r11, qword ptr [rcx + 0x1b90]
+ xor edx, edx
+resource:
+ mov eax, dword ptr [r11 + rdx*4]
+ cmp eax, -1
+ je fill
+have:
+ xorps xmm0, xmm0
+ cvtsi2ss xmm0, rax
+ movaps xmm3, xmm1
+ mulss xmm3, xmm0
+ cvttss2si rax, xmm3
+ add dword ptr [rsp + rdx*4 + 0x20], eax
+ inc edx
+ cmp edx, r12d
+ jne resource
+next:
+ add rsi, 8
+ cmp rsi, rdi
+ jne faction
+prices:
+ mov eax, ebx
+ xorps xmm2, xmm2
+ cvtsi2ss xmm2, rax
+ xor esi, esi
+price:
+ mov rdi, qword ptr [r14 + 0xf0]
+ lea rbx, [rsi + rsi*2]
+ mov eax, dword ptr [rsp + rsi*4 + 0x20]
+ movss xmm1, dword ptr [rdi + rbx*8 + 4]
+ add eax, r15d
+ ucomiss xmm1, dword ptr [rip + {unpriced}]
+ jne known
+ mov ecx, eax
+ xorps xmm1, xmm1
+ imul ecx, dword ptr [rdi + rbx*8 + 8]
+ cvtsi2ss xmm1, rcx
+ divss xmm1, xmm2
+ movss dword ptr [rdi + rbx*8 + 4], xmm1
+known:
+ movaps xmm0, xmm2
+ mulss xmm0, xmm1
+ xorps xmm1, xmm1
+ cvtsi2ss xmm1, rax
+ divss xmm0, xmm1
+ call {to_count}
+ mov ecx, 1
+ cmp eax, ecx
+ cmova ecx, eax
+ mov eax, dword ptr [rdi + rbx*8 + 0xc]
+ inc esi
+ lea ecx, [rcx + rax*4]
+ mov eax, 0xcccccccd
+ mul ecx
+ shr edx, 2
+ mov dword ptr [rdi + rbx*8 + 8], edx
+ cmp esi, r12d
+ jne price
+ add rsp, 0x428
+ pop rbp
+ pop rdi
+ pop rsi
+ pop rbx
+ ret
+fill:
+ mov r8, qword ptr [rcx + 0xf40]
+ mov eax, dword ptr [rcx + 0xf3c]
+ lea r9, [r8 + rax*8]
+ xor eax, eax
+more:
+ cmp r8, r9
+ je filled
+ mov rbp, qword ptr [r8]
+ mov rbp, qword ptr [rbp]
+ mov rbp, qword ptr [rbp + 0x158]
+ add eax, dword ptr [rbp + rdx*4]
+ add r8, 8
+ jmp more
+filled:
+ mov dword ptr [r11 + rdx*4], eax
+ jmp have
+"""
+UNWIND_SUMS = "010b06000b0185000450037002600130"  # push rbx, rsi, rdi, rbp; sub rsp, 0x428
+
+
+def trade_prices(image, assembler):
+    package = Builder(image, assembler, "whmm.ai.trade-prices", "Faster trade price update",
+                      "Adds up every faction's resources in one pass over the factions instead of one per resource.")
+    function, hook_at = 0x23EFD24, 0x23EFE4E
+    site = package.site("trade_prices", hook_at, "function")
+
+    def here(rva):
+        return {**site, "offset": site["offset"] + rva - hook_at}
+
+    # The constants and the helpers whose work SUMS does inline, all reached from matched instructions.
+    by_resource, by_resource_rva = package.derived(0x23EFE79, site)
+    package.callee("sum_by_resource", by_resource, by_resource_rva)
+    per_faction, per_faction_rva = package.derived(0x2385C1A, by_resource)
+    package.callee("faction_resource", per_faction, per_faction_rva)
+    per_percent, _ = package.derived(0x26E06CF, per_faction)
+    base, _ = package.derived(0x26E06D7, per_faction)
+    unpriced, _ = package.derived(0x23EFE87, site)
+    to_count, _ = package.derived(0x23EFEBC, site)
+    package.guard("float_to_count", to_count, "0f2f05")  # comiss: a leaf, called as the stock loop calls it
+
+    sums_start, instructions = package.assemble(SUMS, {
+        "per_percent": (per_percent, 0), "base": (base, 0), "unpriced": (unpriced, 0), "to_count": (to_count, 0)})
+    package.describe(sums_start, len(package.code), package.add_unwind(bytes.fromhex(UNWIND_SUMS)))
+    start, _ = package.assemble(TRADE, {"sums": (block_reference(sums_start), 0), "done": (here(0x23EFEEB), 0),
+                                        "loop": (here(0x23EFE53), 0)})
+    package.chained(start, len(package.code), function, package.parent_start(site, function))
+    package.hook("trade_prices", here(hook_at), "8bc10f57d2", start)
+    return package.done()
+
+
+# --- AI: list erase -----------------------------------------------------------------------------------------------
+# Erasing from a hash list scans its buckets backwards while the previous bucket holds the node. The new code compares
+# eight at a time and ends at the same bucket.
+# Why this is safe: it reads only buckets the stock loop would read (never below the first one), and like the stock code
+# changes only rbx, rax and the flags. No XMM or other register, because callers may rely on what this function leaves
+# alone.
+SCAN = """
+wide:
+ lea rax, [r10 + 64]
+ cmp rbx, rax
+ jb one
+ cmp qword ptr [rbx - 8], rdi
+ jne one
+ cmp qword ptr [rbx - 16], rdi
+ jne one
+ cmp qword ptr [rbx - 24], rdi
+ jne one
+ cmp qword ptr [rbx - 32], rdi
+ jne one
+ cmp qword ptr [rbx - 40], rdi
+ jne one
+ cmp qword ptr [rbx - 48], rdi
+ jne one
+ cmp qword ptr [rbx - 56], rdi
+ jne one
+ cmp qword ptr [rbx - 64], rdi
+ jne one
+ sub rbx, 64
+ jmp wide
+one:
+ cmp rbx, r10
+ je out
+ cmp qword ptr [rbx - 8], rdi
+ jne out
+ add rbx, -8
+ jmp one
+out:
+ jmp {exit}
+"""
+
+
+def list_erase(image, assembler):
+    package = Builder(image, assembler, "whmm.ai.list-erase", "Faster hash list erase",
+                      "Scans the buckets of an erased entry eight at a time.")
+    function, hook_at = 0x2AD0D28, 0x2AD0D6F
+    site = package.site("list_erase", hook_at, "function")
+
+    def here(rva):
+        return {**site, "offset": site["offset"] + rva - hook_at}
+
+    start, _ = package.assemble(SCAN, {"exit": (here(0x2AD0D80), 0)})
+    package.chained(start, len(package.code), function, package.parent_start(site, function))
+    package.hook("list_erase", here(hook_at), "493bda740c", start)
+    return package.done()
+
+
 # --- AI: per-thread small blocks ----------------------------------------------------------------------------------
 CAP = 1024
 KEY = 0x9D3C5A71E4B6F283
@@ -924,84 +1143,253 @@ def mimalloc(image, assembler):
     return package.done()
 
 
-# --- load: read ahead ---------------------------------------------------------------------------------------------
-# Both replaced calls ask "is the disk an SSD?" right after a pack entry was mapped. View object: +8 first byte of the
-# entry, +0x10 its length, which is also the range PrefetchVirtualMemory takes. raw: r14 = address of the pointer to
-# the object. packed: rbx = object, r14 = request {length (0 = all), offset}; small partial reads are left alone.
-READ_RAW = """
- mov rax, qword ptr [r14]
- mov qword ptr [rsp + 8], rax
- jmp {both}
-"""
+# --- load: read files ---------------------------------------------------------------------------------------------
+# A pack entry is used through a file mapping; what is not in RAM comes in as many small blocking page faults. Before
+# the view of an entry of 40 KB to 64 MB is made (both calls of the view function), the new code reads exactly the
+# entry's bytes with ordinary ReadFile calls, 1 MB at a time, into a scratch buffer and throws them away. Windows keeps
+# them in its file cache, which the mapping shares, so the stock code then finds them in RAM.
+# Why this is safe: both paths end by jumping to the stock view function with its original four arguments and stack, so
+# the game maps the same range, sees the same data and runs in the same order. Every failure just means no read. Only
+# packs (the reader borrows the pack's handle; bit 0 of its flags is clear), only on an SSD (the game's own check), not
+# when less than 64 KB of a compressed entry is wanted, at most 8 reads at a time. The game's pack handle is
+# unbuffered, so one buffered handle per pack is made with ReOpenFile and kept until the game ends; it shares read,
+# write and delete, so it blocks nothing.
+# Arguments of the view function: rcx = reader {+4 flags, +8 file, +0x10 mapping}, rdx = place for the result,
+# r8 = offset in the pack, r9 = bytes. At the packed site r14 = request {bytes (0 = all), offset}.
+# The Windows functions are looked up once through the game's GetModuleHandleA/GetProcAddress. Threads can get there
+# together: each stores the same pointers and only then the ready flag (x86 keeps the order of stores), so a thread
+# that sees 1 sees all of them. 2 means one is missing; it is never written over 1, and no pointer is stored then.
+READ_TABLE, READ_SLOTS, READ_CHUNK = 512, 8, 0x100000
+# data block: READ_TABLE x {pack handle, its mapping, our handle, -}; READ_SLOTS x 64 {lock, event, OVERLAPPED at +16};
+# then, page aligned, one buffer of READ_CHUNK bytes per slot.
+READ_SLOT_AT = READ_TABLE * 32
+READ_BUFFERS_AT = (READ_SLOT_AT + READ_SLOTS * 64 + 4095) & ~4095
+READ_DATA_SIZE = READ_BUFFERS_AT + READ_SLOTS * READ_CHUNK
+READ_FUNCTIONS = ("ReOpenFile", "CreateEventW", "ReadFile", "GetLastError", "WaitForSingleObject")
+# Leaf stubs: rax and flags only. A partial read of 1 to 0xffff bytes goes straight to the stock code.
 READ_PACKED = """
- mov qword ptr [rsp + 8], rbx
  mov rax, qword ptr [r14]
  dec rax
  cmp rax, 0xffff
- jae {both}
- jmp {ssd}
+ jb plain
+ jmp {raw}
+plain:
+ jmp {map}
 """
-READ_BOTH = """
- sub rsp, 0x28
+READ_RAW = """
+ lea rax, [r9 - 0xa000]
+ cmp rax, 0x3ff6000
+ ja plain
+ test byte ptr [rcx + 4], 1
+ je {read}
+plain:
+ jmp {map}
+"""
+# FILE_FLAG_OVERLAPPED is built with a shift: the literal 0x40000000 is the assembler's placeholder for external targets.
+# TABLE_MASK, SLOT_AT, SLOT_COUNT, BUFFERS_AT, CHUNK_SIZE and CHUNK_SHIFT are replaced by the numbers above.
+READ_FILE = """
+ push rbx
+ push rsi
+ push rdi
+ push rbp
+ push r12
+ push r13
+ sub rsp, 0x78
+ mov qword ptr [rsp + 0x40], rcx
+ mov qword ptr [rsp + 0x48], rdx
+ mov qword ptr [rsp + 0x50], r8
+ mov qword ptr [rsp + 0x58], r9
+ mov rbx, rcx
  call {ssd}
  test al, al
- je done
- mov r10, qword ptr [rip + {function}]
- test r10, r10
- jne have
+ je out
+ cmp dword ptr [rip + {ready}], 1
+ je resolved
  call {resolve}
- mov r10, rax
-have:
- cmp r10, 1
- je yes
- mov r8, qword ptr [rsp + 0x30]
- add r8, 8
- mov rax, qword ptr [r8 + 8]
- sub rax, 0xa000
- cmp rax, 0x3ff6000
- ja yes
+ test eax, eax
+ je out
+resolved:
+ mov rbp, qword ptr [rbx + 8]
+ lea rax, [rbp + 1]
+ cmp rax, 1
+ jbe out
+ lea r13, [rip + {data}]
+ mov r12d, ebp
+ shr r12d, 2
+ mov edi, 8
+probe:
+ and r12d, TABLE_MASK
+ mov esi, r12d
+ shl esi, 5
+ add rsi, r13
+ mov rax, qword ptr [rsi]
+ cmp rax, rbp
+ je known
+ test rax, rax
+ jne next
+ lock cmpxchg qword ptr [rsi], rbp
+ je claimed
+ cmp rax, rbp
+ je known
+next:
+ inc r12d
+ dec edi
+ jne probe
+ jmp out
+claimed:
+ mov rax, qword ptr [rbx + 0x10]
+ mov qword ptr [rsi + 8], rax
+ mov rcx, rbp
+ mov edx, 0x80000000
+ mov r8d, 7
+ mov r9d, 1
+ shl r9d, 30
+ call qword ptr [rip + {ReOpenFile}]
+ mov qword ptr [rsi + 0x10], rax
+known:
+ mov rax, qword ptr [rbx + 0x10]
+ cmp rax, qword ptr [rsi + 8]
+ jne out
+ mov rbp, qword ptr [rsi + 0x10]
+ lea rax, [rbp + 1]
+ cmp rax, 1
+ jbe out
+ lea rsi, [r13 + SLOT_AT]
+ xor r12d, r12d
+slot:
+ mov eax, 1
+ xchg dword ptr [rsi], eax
+ test eax, eax
+ je got
+ add rsi, 64
+ inc r12d
+ cmp r12d, SLOT_COUNT
+ jne slot
+ jmp out
+got:
+ cmp qword ptr [rsi + 8], 0
+ jne ready
+ xor ecx, ecx
  mov edx, 1
- or rcx, -1
+ xor r8d, r8d
  xor r9d, r9d
- call r10
-yes:
- mov al, 1
-done:
- add rsp, 0x28
- ret
+ call qword ptr [rip + {CreateEventW}]
+ mov qword ptr [rsi + 8], rax
+ test rax, rax
+ je free
+ready:
+ shl r12, CHUNK_SHIFT
+ lea r12, [r12 + r13 + BUFFERS_AT]
+ mov rbx, qword ptr [rsp + 0x50]
+ mov rdi, rbx
+ add rdi, qword ptr [rsp + 0x58]
+ and rbx, -4096
+chunk:
+ mov r8, rdi
+ sub r8, rbx
+ jbe free
+ mov eax, CHUNK_SIZE
+ cmp r8, rax
+ cmova r8, rax
+ mov r13, r8
+ xor eax, eax
+ mov qword ptr [rsi + 16], rax
+ mov qword ptr [rsi + 24], rax
+ mov qword ptr [rsi + 32], rbx
+ mov rax, qword ptr [rsi + 8]
+ mov qword ptr [rsi + 40], rax
+ mov rcx, rbp
+ mov rdx, r12
+ xor r9d, r9d
+ lea rax, [rsi + 16]
+ mov qword ptr [rsp + 0x20], rax
+ call qword ptr [rip + {ReadFile}]
+ test eax, eax
+ jne wait
+ call qword ptr [rip + {GetLastError}]
+ cmp eax, 997
+ jne free
+wait:
+ mov rcx, qword ptr [rsi + 8]
+ or edx, -1
+ call qword ptr [rip + {WaitForSingleObject}]
+ test eax, eax
+ jne out
+ cmp dword ptr [rsi + 16], 0
+ jne free
+ add rbx, r13
+ jmp chunk
+free:
+ mov dword ptr [rsi], 0
+out:
+ mov rcx, qword ptr [rsp + 0x40]
+ mov rdx, qword ptr [rsp + 0x48]
+ mov r8, qword ptr [rsp + 0x50]
+ mov r9, qword ptr [rsp + 0x58]
+ add rsp, 0x78
+ pop r13
+ pop r12
+ pop rbp
+ pop rdi
+ pop rsi
+ pop rbx
+ jmp {map}
 """
-# Returns the function, or 1 if this Windows does not have it; the value is cached. Racing threads store the same.
-READ_RESOLVE = """
- sub rsp, 0x28
+UNWIND_READ_FILE = "010c07000ce208d006c004500370026001300000"  # push rbx, rsi, rdi, rbp, r12, r13; sub rsp, 0x78
+UNWIND_SUB58 = "0104010004a20000"  # sub rsp, 0x58
+
+
+def read_resolver():
+    """Returns eax = 1 with all pointers stored, or 0. [rsp+0x20] module, [rsp+0x28..0x48] the pointers."""
+    text = """
+ sub rsp, 0x58
+ cmp dword ptr [rip + {ready}], 2
+ je missing
  lea rcx, [rip + {module}]
  call qword ptr [rip + {get_module}]
  test rax, rax
  je missing
- mov rcx, rax
- lea rdx, [rip + {name}]
- call qword ptr [rip + {get_address}]
+ mov qword ptr [rsp + 0x20], rax
+"""
+    for index, name in enumerate(READ_FUNCTIONS):
+        text += f""" mov rcx, qword ptr [rsp + 0x20]
+ lea rdx, [rip + {{name_{name}}}]
+ call qword ptr [rip + {{get_address}}]
  test rax, rax
- jne store
-missing:
+ je missing
+ mov qword ptr [rsp + {0x28 + 8 * index:#x}], rax
+"""
+    for index, name in enumerate(READ_FUNCTIONS):
+        text += f""" mov rax, qword ptr [rsp + {0x28 + 8 * index:#x}]
+ mov qword ptr [rip + {{{name}}}], rax
+"""
+    return text + """ mov dword ptr [rip + {ready}], 1
  mov eax, 1
-store:
- mov qword ptr [rip + {function}], rax
- add rsp, 0x28
+ jmp done
+missing:
+ xor eax, eax
+ mov edx, 2
+ lock cmpxchg dword ptr [rip + {ready}], edx
+ xor eax, eax
+done:
+ add rsp, 0x58
  ret
 """
 
 
-def read_ahead(image, assembler):
-    package = Builder(image, assembler, "whmm.load.read-ahead", "Read pack entries ahead",
-                      "On an SSD, asks Windows to read a mapped pack entry at once instead of page by page.")
-    raw_call, packed_call = 0x65814A, 0x1358ECD
+def read_files(image, assembler):
+    package = Builder(image, assembler, "whmm.load.read-files", "Read pack entries with ordinary reads",
+                      "On an SSD, reads a pack entry into Windows' file cache before the game uses its mapping.",
+                      "Keeps one more file handle per pack and 8 MB of buffers until the game ends.")
+    raw_call, packed_call, ssd_call = 0x658112, 0x1358EAF, 0x65814A
     raw = package.site("read_raw", raw_call, "callsite")
     packed = package.site("read_packed", packed_call, "callsite")
-    ssd, ssd_rva = package.derived(raw_call, raw)
-    if package.derived(packed_call, packed)[1] != ssd_rva:
-        raise ValueError("the two sites ask different functions")
+    view, view_rva = package.derived(raw_call, raw)
+    if package.derived(packed_call, packed)[1] != view_rva:
+        raise ValueError("the two sites call different functions")
+    package.callee("map_view", view, view_rva)
+    ssd, ssd_rva = package.derived(ssd_call, package.site("ssd_call", ssd_call, "callsite"))
     package.callee("ssd_check", ssd, ssd_rva)
-    package.site("view", 0x6581E4)  # the view object layout the stubs read
     resolver = package.site("module_lookup", 0x6582F0)
     get_module, module_slot = package.derived(0x658313, resolver)
     get_address, address_slot = package.derived(0x658328, resolver)
@@ -1009,24 +1397,39 @@ def read_ahead(image, assembler):
     if (imports.get("GetModuleHandleA"), imports.get("GetProcAddress")) != (module_slot, address_slot):
         raise ValueError("not the GetModuleHandleA/GetProcAddress import slots")
 
-    both, resolve, module, name = (block_reference() for _ in range(4))
-    function = {"block": "state", "offset": 0}
-    raw_stub, _ = package.assemble(READ_RAW, {"both": (both, 0)})
-    packed_stub, _ = package.assemble(READ_PACKED, {"both": (both, 0), "ssd": (ssd, 0)})
-    both["offset"], instructions = package.assemble(
-        READ_BOTH, {"ssd": (ssd, 0), "function": (function, 0), "resolve": (resolve, 0)})
-    package.framed(both["offset"], instructions, UNWIND_SUB28)
-    resolve["offset"], instructions = package.assemble(READ_RESOLVE, {
-        "module": (module, 0), "name": (name, 0), "get_module": (get_module, 0),
-        "get_address": (get_address, 0), "function": (function, 0)})
-    package.framed(resolve["offset"], instructions, UNWIND_SUB28)
-    module["offset"] = len(package.code)
-    package.code.extend(b"kernel32\0")
-    name["offset"] = len(package.code)
-    package.code.extend(b"PrefetchVirtualMemory\0")
-    package.redirect("hint_raw", raw, block_reference(raw_stub))
-    package.redirect("hint_packed", packed, block_reference(packed_stub))
-    package.blocks.append({"id": "state", "size": 8, "alignment": 8, "protection": "rw", "source": {"zero": True}})
+    raw_stub, read, resolve, module = (block_reference() for _ in range(4))
+    names = {name: block_reference() for name in READ_FUNCTIONS}
+    state = {"ready": ({"block": "state", "offset": 0}, 0),
+             **{name: ({"block": "state", "offset": 8 + 8 * index}, 0) for index, name in enumerate(READ_FUNCTIONS)}}
+    packed_stub, _ = package.assemble(READ_PACKED, {"raw": (raw_stub, 0), "map": (view, 0)})
+    raw_stub["offset"], _ = package.assemble(READ_RAW, {"read": (read, 0), "map": (view, 0)})
+
+    text = READ_FILE
+    for token, value in (("TABLE_MASK", READ_TABLE - 1), ("SLOT_AT", READ_SLOT_AT), ("SLOT_COUNT", READ_SLOTS),
+                         ("BUFFERS_AT", READ_BUFFERS_AT), ("CHUNK_SIZE", READ_CHUNK),
+                         ("CHUNK_SHIFT", READ_CHUNK.bit_length() - 1)):
+        text = text.replace(token, str(value))
+    known = {"ssd": (ssd, 0), "resolve": (resolve, 0), "map": (view, 0), "data": ({"block": "data", "offset": 0}, 0),
+             "module": (module, 0), "get_module": (get_module, 0), "get_address": (get_address, 0),
+             **{"name_" + name: (reference, 0) for name, reference in names.items()}, **state}
+
+    def used(source):
+        return {name: value for name, value in known.items() if "{" + name + "}" in source}
+
+    read["offset"], instructions = package.assemble(text, used(text))
+    package.framed(read["offset"], instructions, UNWIND_READ_FILE)
+    resolve["offset"], instructions = package.assemble(read_resolver(), used(read_resolver()))
+    package.framed(resolve["offset"], instructions, UNWIND_SUB58)
+    module["offset"] = package.append(b"kernel32\0", [])
+    for name, reference in names.items():
+        reference["offset"] = package.append(name.encode() + b"\0", [])
+
+    package.redirect("read_raw", raw, block_reference(raw_stub["offset"]))
+    package.redirect("read_packed", packed, block_reference(packed_stub))
+    package.blocks += [
+        {"id": "state", "size": 8 + 8 * len(READ_FUNCTIONS), "alignment": 16, "protection": "rw",
+         "source": {"zero": True}},
+        {"id": "data", "size": READ_DATA_SIZE, "alignment": 4096, "protection": "rw", "source": {"zero": True}}]
     return package.done()
 
 
@@ -1203,7 +1606,8 @@ def save_affinity(image, assembler):
 FILES = (
     ("ai_fp_check", fp_check), ("ai_small_blocks", small_blocks), ("ai_pool_free", pool_free),
     ("ai_sorted_lookup", sorted_lookup), ("ai_text_filter", text_filter), ("ai_text_compare", text_compare),
-    ("load_read_ahead", read_ahead), ("load_file_mapping", file_mapping), ("load_unpacking", unpacking),
+    ("ai_trade_prices", trade_prices), ("ai_list_erase", list_erase),
+    ("load_read_files", read_files), ("load_file_mapping", file_mapping), ("load_unpacking", unpacking),
     ("load_memory_steps", memory_steps), ("save_affinity", save_affinity),
     ("mimalloc", mimalloc),
 )

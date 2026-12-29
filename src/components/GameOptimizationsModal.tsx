@@ -37,28 +37,36 @@ const GameOptimizationsDialog = ({ onClose }: { onClose: () => void }) => {
               <div className="space-y-3">
                 {gameOptimizations
                   .filter((optimization) => optimization.group === group)
-                  .map(({ id, label, description, gain, caveat, offByDefault }) => (
-                    <div className="flex items-start gap-3" key={id}>
-                      <input
-                        type="checkbox"
-                        id={`${idPrefix}-${id}`}
-                        className="mt-1"
-                        aria-describedby={`${idPrefix}-${id}-description`}
-                        checked={offByDefault ? enabled.includes(id) : !disabled.includes(id)}
-                        onChange={() => dispatch(toggleGameOptimization(id))}
-                      />
-                      <div>
-                        <label className="font-medium text-white" htmlFor={`${idPrefix}-${id}`}>
-                          {localized[label]}
-                        </label>
-                        <div id={`${idPrefix}-${id}-description`}>
-                          <p>{localized[description]}</p>
-                          <p className="text-gray-400">{localized[gain]}</p>
-                          {caveat && <p className="text-yellow-300">{localized[caveat]}</p>}
+                  .map(({ id, label, description, gain, caveat, offByDefault, replacedBy }) => {
+                    const isReplaced = !!replacedBy && enabled.includes(replacedBy.id);
+                    const dimmed = isReplaced ? "opacity-50" : "";
+                    return (
+                      <div className="flex items-start gap-3" key={id}>
+                        <input
+                          type="checkbox"
+                          id={`${idPrefix}-${id}`}
+                          className="mt-1 disabled:cursor-not-allowed disabled:opacity-50"
+                          aria-describedby={`${idPrefix}-${id}-description`}
+                          checked={!isReplaced && (offByDefault ? enabled.includes(id) : !disabled.includes(id))}
+                          disabled={isReplaced}
+                          onChange={() => dispatch(toggleGameOptimization(id))}
+                        />
+                        <div>
+                          <label className={`font-medium text-white ${dimmed}`} htmlFor={`${idPrefix}-${id}`}>
+                            {localized[label]}
+                          </label>
+                          <div id={`${idPrefix}-${id}-description`}>
+                            {isReplaced && <p className="text-yellow-300">{localized[replacedBy.note]}</p>}
+                            <div className={dimmed}>
+                              <p>{localized[description]}</p>
+                              <p className="text-gray-400">{localized[gain]}</p>
+                              {caveat && <p className="text-yellow-300">{localized[caveat]}</p>}
+                            </div>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
               </div>
             </fieldset>
           ))}
