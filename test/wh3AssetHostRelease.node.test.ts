@@ -5,12 +5,13 @@ import path from "node:path";
 import { createRequire } from "node:module";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { describeBuild, fetchHost, localState } = createRequire(import.meta.url)(
+const { describeBuild, fetchHost, localState, updateNotices } = createRequire(import.meta.url)(
   "../scripts/wh3-asset-host-release.cjs",
 ) as {
   describeBuild: (text: string) => { tag: string; asset: string; url: string };
   localState: (folder: string) => string;
   fetchHost: (options: { folder: string; force?: boolean; download: typeof fetch }) => Promise<string>;
+  updateNotices: (options: { folder: string; checkout: string }) => void;
 };
 
 const published = "published build";
@@ -59,5 +60,69 @@ describe("WH3AssetHost release download", () => {
     await expect(fetchHost({ folder, download: serve("tampered") })).rejects.toThrow("SHA-256");
     await expect(fetchHost({ folder, download: serve("", 404) })).rejects.toThrow("HTTP 404");
     expect(await fs.readdir(folder)).toEqual(["host-build.txt"]);
+  });
+
+  describe("notices", () => {
+    const notices = [
+      "Checked for host version: old",
+      "Checked for host sha256: old",
+      "",
+      "Ported Code",
+      "  licence: MIT",
+      "",
+      ".NET Runtime 10.0.1",
+      "  licence: MIT",
+      "  note: Includes the package Some.Events 10.0.2. More text.",
+      "",
+      "DirectXTex mar2024",
+      "  licence: MIT",
+      "",
+      "meshoptimizer 1.3",
+      "  licence: MIT",
+      "",
+      "One, One.Core 2.0.0",
+      "  licence: MIT",
+      "",
+      "==================== [1] ====================",
+      "",
+    ].join("\n");
+    const file = () => path.join(folder, "THIRD-PARTY-NOTICES.txt");
+
+    const build = async (packages: string[]) => {
+      const write = async (name: string, text: string) => {
+        await fs.mkdir(path.dirname(path.join(folder, name)), { recursive: true });
+        await fs.writeFile(path.join(folder, name), text);
+      };
+      const libraries = Object.fromEntries([
+        ["WH3AssetHost/1.0.0", { type: "project" }],
+        ["runtimepack.Microsoft.NETCore.App.Runtime.win-x64/10.0.1", { type: "runtimepack" }],
+        ...packages.map((name) => [name, { type: "package" }]),
+      ]);
+      await write(
+        "Tools/WH3AssetHost/bin/Release/net10.0-windows/win-x64/WH3AssetHost.deps.json",
+        JSON.stringify({ libraries }),
+      );
+      await write("Native/DirectXTexShim/directxtex.pin", "# comment\ntag=mar2024\n");
+      await write("GameWorld/MeshOptimizer/Native/x64/meshoptimizer.h", "/**\n * meshoptimizer - version 1.3\n */");
+      await fs.writeFile(file(), notices);
+    };
+
+    it("records the build when the components match", async () => {
+      await build(["Some.Events/10.0.2", "One/2.0.0", "One.Core/2.0.0"]);
+      updateNotices({ folder, checkout: folder });
+      expect(await fs.readFile(file(), "utf8")).toBe(
+        notices
+          .replace("version: old", "version: 1.0.0+0123456789ab output=1")
+          .replace("sha256: old", `sha256: ${hash}`),
+      );
+    });
+
+    it("changes nothing when a component differs", async () => {
+      await build(["Some.Events/10.0.2", "One/2.0.0", "One.Core/2.1.0"]);
+      expect(() => updateNotices({ folder, checkout: folder })).toThrow(
+        /not listed: One\.Core 2\.1\.0\n.*not in the exe: One\.Core 2\.0\.0/,
+      );
+      expect(await fs.readFile(file(), "utf8")).toBe(notices);
+    });
   });
 });

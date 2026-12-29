@@ -38,7 +38,7 @@ The model preview and Unit Painter find the exe with `resolve_executable` (`app/
   3. `tools/WH3AssetHost/WH3AssetHost.exe`
   4. a sibling `../assedFork/Tools/WH3AssetHost/bin/{Debug,Release}/net10.0-windows[/win-x64[/publish]]/WH3AssetHost.exe`
 
-To update the bundled host, run `scripts/update-wh3-asset-host.ps1 [-AssetEditorPath <checkout>]`. It runs `dotnet publish` (Release, win-x64, single file), copies the exe, and rewrites `host-build.txt`. It warns if the AssetEditor checkout has uncommitted changes, because the recorded commit would then not match the exe.
+To update the bundled host, run `scripts/update-wh3-asset-host.ps1 [-AssetEditorPath <checkout>]`. It runs `dotnet publish` (Release, win-x64, single file), copies the exe, and rewrites `host-build.txt`. It then records the host version and SHA-256 in `THIRD-PARTY-NOTICES.txt`, but only if the packages, .NET runtime, DirectXTex and meshoptimizer versions listed there match the build. Otherwise it prints the differences and leaves the file for a manual licence check. Ported code (RPFM) isn't checked. It warns if the AssetEditor checkout has uncommitted changes, because the recorded commit would then not match the exe.
 
 The exe is not tracked (`.gitignore`). `host-build.txt` is, and it names the build by commit and SHA-256. The exe itself is a release asset of the fork `Shazbot/TheAssetEditor`: pre-release `wh3-asset-host-<commit, 12 characters>`, file `WH3AssetHost-<sha256, 12 characters>.exe` (`scripts/wh3-asset-host-release.cjs`).
 

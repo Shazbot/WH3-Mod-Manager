@@ -6,6 +6,7 @@
  *
  *   node scripts/wh3-asset-host-release.cjs fetch [--force]   downloads the build if the exe is missing
  *   node scripts/wh3-asset-host-release.cjs publish           uploads the local exe (needs a logged-in `gh`)
+ *   node scripts/wh3-asset-host-release.cjs notices <checkout>  records the build in THIRD-PARTY-NOTICES.txt
  *
  * The asset name carries the hash, so another build of the same commit never replaces one an older WHMM commit needs.
  */
@@ -72,6 +73,82 @@ async function fetchHost({ folder = HOST_FOLDER, force = false, download = fetch
   return "downloaded";
 }
 
+/** Everything third-party in the host the checkout last built, as "name version". */
+function builtComponents(checkout) {
+  const read = (...parts) => fs.readFileSync(path.join(checkout, ...parts), "utf8").replace(/^\uFEFF/, "");
+  const native = (name, pattern, text) => {
+    const version = pattern.exec(text)?.[1];
+    if (!version) throw new Error(`no ${name} version found in ${checkout}`);
+    return `${name} ${version}`;
+  };
+  const manifest = "Tools/WH3AssetHost/bin/Release/net10.0-windows/win-x64/WH3AssetHost.deps.json";
+  const components = [
+    native("DirectXTex", /^tag=(\S+)/m, read("Native/DirectXTexShim/directxtex.pin")),
+    native(
+      "meshoptimizer",
+      /meshoptimizer - version (\S+)/,
+      read("GameWorld/MeshOptimizer/Native/x64/meshoptimizer.h"),
+    ),
+  ];
+  for (const [id, { type }] of Object.entries(JSON.parse(read(manifest)).libraries)) {
+    const [name, version] = id.split("/");
+    if (type === "package") components.push(`${name} ${version}`);
+    if (type === "runtimepack") {
+      const runtime = name.startsWith("runtimepack.Microsoft.NETCore.App.Runtime.");
+      components.push(`${runtime ? ".NET Runtime" : name} ${version}`);
+    }
+  }
+  return components;
+}
+
+/** The versioned components that the notices list, as "name version". Those without a version are ported code. */
+function listedComponents(notices) {
+  const list = notices.split(/^={5,} \[1\]/m)[0];
+  const lines = [
+    ...list.matchAll(/^(.+) (\S+)\n {2}licence: /gm),
+    ...list.matchAll(/Includes the package (\S+) (\d\S*\d)/g),
+  ];
+  return lines
+    .filter(([, , version]) => /\d/.test(version))
+    .flatMap(([, names, version]) => names.split(", ").map((name) => `${name} ${version}`));
+}
+
+/**
+ * Records the build of `host-build.txt` as checked, but only if the notices list exactly what is in it. A new
+ * package or version can bring another licence text, which a person has to look at.
+ */
+function updateNotices({ folder = HOST_FOLDER, checkout }) {
+  const file = path.join(folder, "THIRD-PARTY-NOTICES.txt");
+  const build = readBuild(folder);
+  const text = fs.readFileSync(file, "utf8");
+  const listed = listedComponents(text.replaceAll("\r\n", "\n"));
+  const built = builtComponents(checkout);
+  const differences = [
+    ...built.filter((name) => !listed.includes(name)).map((name) => `  in the exe, not listed: ${name}`),
+    ...listed.filter((name) => !built.includes(name)).map((name) => `  listed, not in the exe: ${name}`),
+  ];
+  if (differences.length > 0) {
+    throw new Error(
+      [
+        "THIRD-PARTY-NOTICES.txt was not updated, because its components differ from the new exe:",
+        ...differences,
+        "Correct the entries and their licence texts, then run:",
+        `  node scripts/wh3-asset-host-release.cjs notices "${checkout}"`,
+      ].join("\n"),
+    );
+  }
+  let updated = text;
+  for (const [name, value] of [
+    ["version", build.version],
+    ["sha256", build.hash],
+  ]) {
+    const line = new RegExp(`^(Checked for host ${name}: )[^\\r\\n]*`, "m");
+    if (!line.test(updated)) throw new Error(`THIRD-PARTY-NOTICES.txt has no "Checked for host ${name}" line`);
+    updated = updated.replace(line, (_, label) => label + value);
+  }
+  if (updated !== text) fs.writeFileSync(file, updated);
+}
+
 function gh(args, { quiet = false } = {}) {
   const result = spawnSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", quiet ? "pipe" : "inherit"] });
   if (result.error) throw new Error(`gh could not be started: ${result.error.message}`);
@@ -124,12 +201,15 @@ async function main([command, ...options]) {
     console.log(`WH3AssetHost.exe: ${await fetchHost({ force: options.length > 0 })}`);
   } else if (command === "publish" && options.length === 0) {
     publishHost();
+  } else if (command === "notices" && options.length === 1) {
+    updateNotices({ checkout: options[0] });
+    console.log("THIRD-PARTY-NOTICES.txt matches the components of the exe and names its build.");
   } else {
-    throw new Error("usage: wh3-asset-host-release.cjs fetch [--force] | publish");
+    throw new Error("usage: wh3-asset-host-release.cjs fetch [--force] | publish | notices <checkout>");
   }
 }
 
-module.exports = { describeBuild, localState, fetchHost };
+module.exports = { describeBuild, localState, fetchHost, updateNotices };
 
 if (require.main === module) {
   main(process.argv.slice(2)).catch((error) => {

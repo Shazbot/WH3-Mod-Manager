@@ -6,7 +6,9 @@
   The mod optimizer (Workshop mod staging) runs inside WH3AssetHost.exe, so the bundled exe must
   come from a known commit. This script builds a Release win-x64 single-file publish, copies the
   exe, and writes tools/WH3AssetHost/host-build.txt (commit, version, size, sha256) next to it.
-  The exe is not tracked: commit host-build.txt, and upload the exe with `yarn publish:asset-host`.
+  It also records the build in THIRD-PARTY-NOTICES.txt, unless the components listed there differ
+  from the new exe: those need a licence check by hand.
+  The exe is not tracked: commit the two text files, and upload the exe with `yarn publish:asset-host`.
 
 .PARAMETER AssetEditorPath
   The AssetEditor checkout that holds Tools/WH3AssetHost. Default: a sibling "assedfork-host" or "assedFork" folder.
@@ -53,6 +55,7 @@ $version = (& $exe.FullName --version) -join " "
   "built: $((Get-Date).ToUniversalTime().ToString('s'))Z"
 ) | Set-Content (Join-Path $target "host-build.txt") -Encoding utf8
 
-Write-Warning "Check tools/WH3AssetHost/THIRD-PARTY-NOTICES.txt against the packages of the new exe, then set its host version and sha256. A test compares them."
+node (Join-Path $PSScriptRoot "wh3-asset-host-release.cjs") notices $AssetEditorPath
+if ($LASTEXITCODE -ne 0) { Write-Warning "The exe and host-build.txt are updated, but THIRD-PARTY-NOTICES.txt is not (see above). A test fails until it is." }
 Write-Warning "Push the AssetEditor commit, then run yarn publish:asset-host (needs gh) before you push host-build.txt. CI downloads the exe from there."
 Write-Host "Updated tools/WH3AssetHost/WH3AssetHost.exe ($version, $hash)."
