@@ -686,8 +686,8 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
   /** The region whose landmark card stays open: the last one clicked in the landmarks view. */
   const [pinnedLandmark, setPinnedLandmark] = useState<string>();
   const landmarksByRegion = useMemo(
-    () => new Map((landmarks.response?.regions ?? []).map((entry) => [entry.region.toLowerCase(), entry])),
-    [landmarks.response],
+    () => new Map((landmarks.regions ?? []).map((entry) => [entry.region.toLowerCase(), entry])),
+    [landmarks.regions],
   );
   const mapDisplayWidthPx = map ? mapDisplaySize(map.width, map.height, zoom).width : 0;
   const mapDisplayHeightPx = map ? mapDisplaySize(map.width, map.height, zoom).height : 0;
@@ -3041,8 +3041,11 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
           filters={landmarks.filters}
           isLoading={landmarks.isLoading}
           error={landmarks.response?.error ?? landmarks.catalogError}
-          isEmpty={!!landmarks.response?.success && !landmarks.response.regions?.length}
+          isEmpty={!!landmarks.response?.success && !landmarks.regions?.length}
           onChange={landmarks.setFilters}
+          onlySpecific={landmarks.onlySpecific}
+          specificCount={landmarks.specificCount}
+          onOnlySpecificChange={landmarks.setOnlySpecific}
         />
       )}
 
@@ -3179,7 +3182,7 @@ const EsfMapTab = memo(({ isActive = true }: EsfMapTabProps) => {
                   </div>
                   {isLandmarksOpen && (
                     <LandmarksLayer
-                      key={landmarks.requestKey}
+                      key={landmarks.viewKey}
                       markers={landmarkMarkers}
                       iconUrl={landmarks.response?.iconUrl}
                       width={mapDisplayWidthPx}

@@ -438,6 +438,40 @@ fn availability_matches(row: &AvailabilityRow, query: &BuildingsRegionQuery, loo
     true
 }
 
+/// Whether the culture, subculture and faction a variant names let the query in.
+fn variant_matches(variant: &BuildingVariantRow, query: &BuildingsRegionQuery, lookups: &Lookups<'_>) -> bool {
+    if !variant.culture.is_empty() {
+        if let Some(culture) = query.culture() {
+            if variant.culture != culture {
+                return false;
+            }
+        }
+    }
+    if !variant.subculture.is_empty() {
+        if let Some(subculture) = query.subculture() {
+            if variant.subculture != subculture {
+                return false;
+            }
+        } else if let Some(culture) = query.culture() {
+            if lookups.culture_of_subculture(&variant.subculture) != Some(culture) {
+                return false;
+            }
+        }
+    }
+    if !variant.faction.is_empty() {
+        if let Some(faction) = query.faction() {
+            if variant.faction != faction {
+                return false;
+            }
+        } else if let Some(culture) = query.culture() {
+            if lookups.culture_of_faction(&variant.faction) != Some(culture) {
+                return false;
+            }
+        }
+    }
+    true
+}
+
 struct PickedVariant<'a> {
     variant: Option<&'a BuildingVariantRow>,
     disabled_by: Option<&'a BuildingVariantRow>,
@@ -452,39 +486,8 @@ fn pick_culture_variant<'a>(
     query: &BuildingsRegionQuery,
     lookups: &Lookups<'_>,
 ) -> PickedVariant<'a> {
-    let mut candidates: Vec<&BuildingVariantRow> = Vec::new();
-    for variant in data.variants_by_level.get(level_key).map_or(&[][..], Vec::as_slice) {
-        if !variant.culture.is_empty() {
-            if let Some(culture) = query.culture() {
-                if variant.culture != culture {
-                    continue;
-                }
-            }
-        }
-        if !variant.subculture.is_empty() {
-            if let Some(subculture) = query.subculture() {
-                if variant.subculture != subculture {
-                    continue;
-                }
-            } else if let Some(culture) = query.culture() {
-                if lookups.culture_of_subculture(&variant.subculture) != Some(culture) {
-                    continue;
-                }
-            }
-        }
-        if !variant.faction.is_empty() {
-            if let Some(faction) = query.faction() {
-                if variant.faction != faction {
-                    continue;
-                }
-            } else if let Some(culture) = query.culture() {
-                if lookups.culture_of_faction(&variant.faction) != Some(culture) {
-                    continue;
-                }
-            }
-        }
-        candidates.push(variant);
-    }
+    let candidates: Vec<&BuildingVariantRow> =
+        data.variants_by_level.get(level_key).map_or(&[][..], Vec::as_slice).iter().filter(|v| variant_matches(v, query, lookups)).collect();
 
     // Every column this row pins was pinned to the same value by the query.
     let applies_exactly = |variant: &BuildingVariantRow| {
@@ -1336,6 +1339,8 @@ row_view! {
         pub versions: Vec<LandmarkVersion>,
         /// Whether factions outside the filter get yet another version.
         pub has_other_versions: bool,
+        /// Whether the level needs exactly the filter's faction, or with no faction its subculture. False with neither.
+        pub is_specific: bool,
     }
 }
 
@@ -1346,6 +1351,30 @@ row_view! {
         pub tiles: Vec<BuildingsTile>,
         /// By level key.
         pub levels: JsRecord<LandmarkLevel>,
+    }
+}
+
+/// How narrow a requirement for a building is, the broadest first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Breadth {
+    Everyone,
+    Culture,
+    Subculture,
+    Faction,
+}
+
+impl Breadth {
+    /// The breadth of a row, by the narrowest column it names.
+    fn of(culture: &str, subculture: &str, faction: &str) -> Self {
+        if !faction.is_empty() {
+            Breadth::Faction
+        } else if !subculture.is_empty() {
+            Breadth::Subculture
+        } else if !culture.is_empty() {
+            Breadth::Culture
+        } else {
+            Breadth::Everyone
+        }
     }
 }
 
@@ -1445,7 +1474,45 @@ impl<'a> AudienceResolver<'a> {
                 versions.push(version_of(tile, LandmarkAudience { is_everyone: false, entries: entries.into_iter().collect() }));
             }
         }
-        LandmarkLevel { versions, has_other_versions }
+        let is_specific = self.is_specific(tile, filter);
+        LandmarkLevel { versions, has_other_versions, is_specific }
+    }
+
+    /// Whether the level needs exactly the filter's faction, or with no faction its subculture. Both the chain's
+    /// availability and the level's variants have to let the filter in, so the narrower of the two is the requirement.
+    /// Each is as broad as its broadest row that does: vanilla repeats some factions beside a row for their whole
+    /// subculture, and those buildings are not the faction's own.
+    fn is_specific(&self, tile: &BuildingsTile, filter: &BuildingsRegionQuery) -> bool {
+        let picked = if filter.faction().is_some() {
+            Breadth::Faction
+        } else if filter.subculture().is_some() {
+            Breadth::Subculture
+        } else {
+            return false;
+        };
+        let available = self
+            .data
+            .availability_sets_by_chain
+            .get(&tile.chain_key)
+            .into_iter()
+            .flatten()
+            .filter_map(|id| self.data.availabilities_by_set_id.get(id))
+            .flatten()
+            .filter(|row| availability_matches(row, filter, self.lookups))
+            .map(|row| Breadth::of(&row.culture, &row.sub_culture, &row.faction))
+            .min()
+            .unwrap_or(Breadth::Everyone);
+        let shown = self
+            .data
+            .variants_by_level
+            .get(&tile.level_key)
+            .into_iter()
+            .flatten()
+            .filter(|variant| !variant.disables && variant_matches(variant, filter, self.lookups))
+            .map(|variant| Breadth::of(&variant.culture, &variant.subculture, &variant.faction))
+            .min()
+            .unwrap_or(Breadth::Everyone);
+        available.max(shown) == picked
     }
 
     fn audience(&self, members: &HashSet<usize>) -> LandmarkAudience {

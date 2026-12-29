@@ -377,6 +377,8 @@ export interface LandmarkLevel {
   versions: LandmarkVersion[];
   /** Whether factions outside the filter get yet another version. */
   hasOtherVersions: boolean;
+  /** Whether the level needs exactly the filter's faction, or with no faction its subculture. False with neither. */
+  isSpecific: boolean;
 }
 
 /** A region with the levels of the buildings only it offers: chains in board order, each chain's levels ascending. */

@@ -11,11 +11,22 @@ export type LandmarksFiltersProps = {
   error: string | undefined;
   isEmpty: boolean;
   onChange: (filters: LandmarkFilters) => void;
+  onlySpecific: boolean;
+  /** How many landmarks "only specific" shows, unknown while loading or without a faction or subculture. */
+  specificCount: number | undefined;
+  onOnlySpecificChange: (onlySpecific: boolean) => void;
 };
 
 /** The filter bar of the map's Landmarks view, with what it is doing or why nothing is marked. */
-const LandmarksFilters = memo(({ catalog, filters, isLoading, error, isEmpty, onChange }: LandmarksFiltersProps) => {
+const LandmarksFilters = memo((props: LandmarksFiltersProps) => {
+  const { catalog, filters, isLoading, error, isEmpty, onChange } = props;
+  const { onlySpecific, specificCount, onOnlySpecificChange } = props;
   const localized: Record<string, string> = useLocalizations();
+  const canBeSpecific = !!(filters.faction || filters.subculture);
+  const specificLabel =
+    !filters.faction && filters.subculture
+      ? localized.mapLandmarksOnlySubculture || "Only specific to this subculture"
+      : localized.mapLandmarksOnlyFaction || "Only specific to this faction";
   return (
     // Above the map, which draws its layers with a z-index of their own.
     <div className="relative z-30 flex flex-wrap items-end gap-3 border-b border-gray-700 px-4 py-2">
@@ -37,6 +48,18 @@ const LandmarksFilters = memo(({ catalog, filters, isLoading, error, isEmpty, on
           onChange={(event) => onChange({ ...filters, includeSettlementsAndPorts: event.target.checked })}
         />
         {localized.mapLandmarksSettlementsAndPorts || "Settlements and ports"}
+      </label>
+      <label
+        className={`mb-2 flex items-center gap-2 text-sm text-gray-300${canBeSpecific ? "" : " cursor-not-allowed opacity-50"}`}
+      >
+        <input
+          type="checkbox"
+          className="disabled:cursor-not-allowed"
+          checked={onlySpecific}
+          disabled={!canBeSpecific}
+          onChange={(event) => onOnlySpecificChange(event.target.checked)}
+        />
+        {specificCount === undefined ? specificLabel : `${specificLabel} (${specificCount})`}
       </label>
       {error ? (
         <span className="mb-2 text-sm text-red-400" role="alert">

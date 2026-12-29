@@ -922,3 +922,57 @@ fn landmark_versions_name_who_gets_them() {
     let regions = resolve_landmarks(&data, &LandmarkIndex::build(&data), &query);
     assert_eq!(versions(&regions, "own2"), want(&["Faction f_emp2"], true));
 }
+
+/// Whether `own1` is specific to what is picked, with these availability rows and culture variants for it. `f_emp` and
+/// `f_emp2` share `sub_emp`.
+fn own_is_specific(availabilities: &[RowSpec], variants: &[RowSpec], subculture: Option<&str>, faction: Option<&str>) -> bool {
+    let mut tables = landmark_world();
+    let variants: Vec<RowSpec> = variants.to_vec();
+    let extra = world(&[
+        ("factions_tables", &[&[("key", "f_emp"), ("subculture", "sub_emp")], &[("key", "f_emp2"), ("subculture", "sub_emp")]]),
+        ("building_culture_variants_tables", &variants),
+        ("building_chain_availability_sets_tables", &[&[("building_chain", "own"), ("id", "1")]]),
+        ("building_chain_availabilities_tables", availabilities),
+    ]);
+    for table in ["factions_tables", "building_culture_variants_tables", "building_chain_availability_sets_tables", "building_chain_availabilities_tables"] {
+        let at = table_index(table).unwrap();
+        tables[at] = extra[at].clone();
+    }
+    let data = build(&tables, &HashMap::new());
+    let query = BuildingsLandmarksQuery {
+        culture: (subculture.is_none() && faction.is_none()).then(|| "emp".to_string()),
+        subculture: subculture.map(str::to_string),
+        faction: faction.map(str::to_string),
+        ..landmarks_query("main")
+    };
+    let regions = resolve_landmarks(&data, &LandmarkIndex::build(&data), &query);
+    regions.iter().find_map(|r| r.levels.get("own1")).expect("own1 is listed").is_specific
+}
+
+#[test]
+fn landmarks_are_specific_to_the_narrowest_of_availability_and_variant() {
+    const PLAIN: &[RowSpec] = &[&[("building", "own1"), ("culture", "emp")]];
+    const FACTION_ROW: &[(&str, &str)] = &[("id", "1"), ("set_id", "1"), ("culture", "emp"), ("sub_culture", "sub_emp"), ("faction", "f_emp")];
+    const SUBCULTURE_ROW: &[(&str, &str)] = &[("id", "2"), ("set_id", "1"), ("culture", "emp"), ("sub_culture", "sub_emp")];
+    const CULTURE_ROW: &[(&str, &str)] = &[("id", "3"), ("set_id", "1"), ("culture", "emp")];
+    let faction = |rows: &[RowSpec], variants: &[RowSpec]| own_is_specific(rows, variants, None, Some("f_emp"));
+    let subculture = |rows: &[RowSpec], variants: &[RowSpec]| own_is_specific(rows, variants, Some("sub_emp"), None);
+
+    // a faction's own availability row
+    assert!(faction(&[FACTION_ROW], PLAIN));
+    assert!(!subculture(&[FACTION_ROW], PLAIN));
+    // the faction is only repeated beside its whole subculture
+    assert!(!faction(&[FACTION_ROW, SUBCULTURE_ROW], PLAIN));
+    assert!(subculture(&[FACTION_ROW, SUBCULTURE_ROW], PLAIN));
+    // the whole culture is not specific to the subculture
+    assert!(!subculture(&[CULTURE_ROW], PLAIN));
+    // only one faction has a variant
+    const FACTION_VARIANT: &[RowSpec] = &[&[("building", "own1"), ("culture", "emp"), ("faction", "f_emp")]];
+    assert!(faction(&[CULTURE_ROW], FACTION_VARIANT));
+    assert!(!subculture(&[CULTURE_ROW], FACTION_VARIANT));
+    // a faction's own version of a building its culture gets too
+    const RESKIN: &[RowSpec] = &[&[("building", "own1"), ("culture", "emp")], &[("building", "own1"), ("culture", "emp"), ("faction", "f_emp")]];
+    assert!(!faction(&[CULTURE_ROW], RESKIN));
+    // nothing, or only a culture, picked
+    assert!(!own_is_specific(&[FACTION_ROW], PLAIN, None, None));
+}

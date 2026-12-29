@@ -1,10 +1,11 @@
 import React, { createRef, useState } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import LandmarkCard from "../src/components/esfMap/LandmarkCard";
 import LandmarksFilters from "../src/components/esfMap/LandmarksFilters";
 import LandmarksLayer from "../src/components/esfMap/LandmarksLayer";
+import { useLandmarks } from "../src/components/esfMap/useLandmarks";
 import localizationContext from "../src/localizationContext";
 import enTranslation from "../locales/en/translation.json";
 import type {
@@ -37,8 +38,8 @@ const version = (title: string, culture: string, entries: LandmarkAudience["entr
   ({ title, variant: { culture, subculture: "", faction: "" }, audience: { isEveryone, entries } }) as LandmarkVersion;
 const faction = (name: string) => ({ kind: "faction" as const, key: name, localizedName: `Faction ${name}` });
 const levels: Record<string, LandmarkLevel> = {
-  port_1: { versions: [version("port level 1", "emp", [])], hasOtherVersions: false },
-  port_2: { versions: [version("port level 2", "emp", [], true)], hasOtherVersions: false },
+  port_1: { versions: [version("port level 1", "emp", [])], hasOtherVersions: false, isSpecific: false },
+  port_2: { versions: [version("port level 2", "emp", [], true)], hasOtherVersions: false, isSpecific: false },
   tower_3: {
     versions: [
       version("tower level 3", "emp", [
@@ -48,12 +49,14 @@ const levels: Record<string, LandmarkLevel> = {
       version("araby tower level 3", "arb", [faction("Araby")]),
     ],
     hasOtherVersions: true,
+    isSpecific: false,
   },
   gate_1: {
     versions: [version("gate", "emp", [faction("A")]), version("gate", "arb", [faction("Araby")])],
     hasOtherVersions: false,
+    isSpecific: false,
   },
-  old_gate_1: { versions: [version("gate", "chs", [faction("C")])], hasOtherVersions: false },
+  old_gate_1: { versions: [version("gate", "chs", [faction("C")])], hasOtherVersions: false, isSpecific: false },
 };
 const markers = [
   {
@@ -249,7 +252,11 @@ describe("LandmarksLayer", () => {
         levels={Object.fromEntries(
           names.map((name) => [
             `${name}_1`,
-            { versions: [version(`${name} hall`, "", [faction(`of ${name}`)])], hasOtherVersions: false },
+            {
+              versions: [version(`${name} hall`, "", [faction(`of ${name}`)])],
+              hasOtherVersions: false,
+              isSpecific: false,
+            },
           ]),
         )}
         selection={{}}
@@ -360,8 +367,12 @@ const catalog = {
 } as unknown as BuildingsCatalog;
 
 describe("LandmarksFilters", () => {
-  const renderFilters = (filters: { culture?: string; subculture?: string; faction?: string }) => {
+  const renderFilters = (
+    filters: { culture?: string; subculture?: string; faction?: string },
+    specific: { onlySpecific?: boolean; specificCount?: number } = {},
+  ) => {
     const onChange = vi.fn();
+    const onOnlySpecificChange = vi.fn();
     render(
       <localizationContext.Provider value={enTranslation}>
         <LandmarksFilters
@@ -371,10 +382,13 @@ describe("LandmarksFilters", () => {
           error={undefined}
           isEmpty={false}
           onChange={onChange}
+          onlySpecific={specific.onlySpecific ?? false}
+          specificCount={specific.specificCount}
+          onOnlySpecificChange={onOnlySpecificChange}
         />
       </localizationContext.Provider>,
     );
-    return onChange;
+    return Object.assign(onChange, { onOnlySpecificChange });
   };
   const openMenu = (label: string) =>
     fireEvent.keyDown(screen.getByLabelText(label, { selector: "input" }), { key: "ArrowDown", code: "ArrowDown" });
@@ -402,5 +416,68 @@ describe("LandmarksFilters", () => {
     const onChange = renderFilters({});
     fireEvent.click(screen.getByRole("checkbox", { name: "Settlements and ports" }));
     expect(onChange).toHaveBeenCalledWith({ includeSettlementsAndPorts: false });
+  });
+
+  it("counts what is specific to the faction, whether it is on or off", () => {
+    const off = renderFilters({ faction: "emp_f" }, { specificCount: 3 });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Only specific to this faction (3)" }));
+    expect(off.onOnlySpecificChange).toHaveBeenCalledWith(true);
+    expect(off).not.toHaveBeenCalled();
+    cleanup();
+    const on = renderFilters({ faction: "emp_f" }, { onlySpecific: true, specificCount: 0 });
+    const checkbox = screen.getByRole("checkbox", { name: "Only specific to this faction (0)" });
+    expect(checkbox).toBeChecked();
+    fireEvent.click(checkbox);
+    expect(on.onOnlySpecificChange).toHaveBeenCalledWith(false);
+  });
+
+  it("names the subculture when no faction is picked", () => {
+    renderFilters({ subculture: "emp_sub" }, { specificCount: 2 });
+    expect(screen.getByRole("checkbox", { name: "Only specific to this subculture (2)" })).toBeEnabled();
+  });
+
+  it("is disabled without a faction or subculture, keeping its state", () => {
+    renderFilters({ culture: "emp" }, { onlySpecific: true });
+    const checkbox = screen.getByRole("checkbox", { name: "Only specific to this faction" });
+    expect(checkbox).toBeDisabled();
+    expect(checkbox).toBeChecked();
+  });
+});
+
+describe("useLandmarks", () => {
+  it("filters the answer to what is specific without asking again", async () => {
+    const getBuildingsLandmarks = vi.fn().mockResolvedValue({
+      success: true,
+      regions: [
+        {
+          region: "region_a",
+          tiles: [tile("own", 1), tile("own", 2), tile("shared", 1)],
+          levels: { own_1: { isSpecific: true }, own_2: { isSpecific: true }, shared_1: { isSpecific: false } },
+        },
+        { region: "region_b", tiles: [tile("other", 1)], levels: { other_1: { isSpecific: false } } },
+      ],
+    });
+    window.api = {
+      getBuildingsCatalog: vi.fn().mockResolvedValue({ success: true, catalog }),
+      getBuildingsLandmarks,
+    } as unknown as typeof window.api;
+    const mods = { current: [] };
+    const { result } = renderHook(() => useLandmarks(true, "mods", mods, "main"));
+    await waitFor(() => expect(result.current.regions).toHaveLength(2));
+    expect(result.current.specificCount).toBeUndefined();
+
+    act(() => result.current.setFilters({ includeSettlementsAndPorts: true, faction: "emp_f" }));
+    await waitFor(() => expect(result.current.specificCount).toBe(1));
+    expect(result.current.regions).toHaveLength(2);
+    const requests = getBuildingsLandmarks.mock.calls.length;
+    const { viewKey } = result.current;
+
+    act(() => result.current.setOnlySpecific(true));
+    expect(result.current.regions!.map((entry) => [entry.region, entry.tiles.map((t) => t.levelKey)])).toEqual([
+      ["region_a", ["own_1", "own_2"]],
+    ]);
+    expect(result.current.specificCount).toBe(1);
+    expect(result.current.viewKey).not.toBe(viewKey);
+    expect(getBuildingsLandmarks).toHaveBeenCalledTimes(requests);
   });
 });
