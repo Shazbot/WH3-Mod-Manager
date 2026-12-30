@@ -77,6 +77,8 @@ struct Meta {
     last_used_ms: u64,
     #[serde(default)]
     mods: Option<mods::Part>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    mods_inputs: Option<mods::ModsInputs>,
     #[serde(default)]
     filtered: Option<mods::Part>,
 }
@@ -263,6 +265,7 @@ fn build(
             pack_size: stats.pack_bytes,
             last_used_ms: request.now,
             mods: None,
+            mods_inputs: None,
             filtered: None,
         };
         write_meta(dir, &meta).map_err(failed)?;

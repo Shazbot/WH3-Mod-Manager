@@ -56,6 +56,12 @@ pub(super) struct Part {
     size: u64,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub(super) enum ModsInputs {
+    Pack(String),
+    Empty(String),
+}
+
 #[derive(Serialize, Deserialize)]
 struct Protected {
     /// The key over the identities of the packs.
@@ -160,6 +166,17 @@ fn identity(path: &Path, generated: bool) -> io::Result<String> {
     Ok(format!("{}|{size}|{changed}", path.to_string_lossy()))
 }
 
+fn mod_identities(mods: &[ListedMod], canceled: &(dyn Fn() -> bool + Sync)) -> Result<Vec<String>, BuildError> {
+    mods.iter()
+        .map(|m| {
+            if canceled() {
+                return Err(BuildError::Canceled);
+            }
+            identity(&m.path, m.generated).map_err(|e| BuildError::Failed(e.to_string()))
+        })
+        .collect()
+}
+
 /// What the protected files depend on besides the listed mods.
 fn protection_base(work: &Work<'_>) -> io::Result<String> {
     let mut text = format!("{GENERATOR_VERSION}|{PROTECTION_VERSION}|{}\n", env!("CARGO_PKG_VERSION"));
@@ -205,16 +222,13 @@ fn write_cache_file(dir: &Path, name: &str, value: &impl Serialize) -> io::Resul
 fn protected(
     work: &Work<'_>,
     mods: &[ListedMod],
+    ids: &[String],
     may_build: bool,
     canceled: &(dyn Fn() -> bool + Sync),
 ) -> Result<Option<HashSet<String>>, BuildError> {
     let sharp: Vec<&Path> = mods.iter().filter(|m| m.sharp).map(|m| m.path.as_path()).collect();
-    if sharp.is_empty() {
-        return Ok(Some(HashSet::new()));
-    }
     let failed = |error: io::Error| BuildError::Failed(error.to_string());
     let base = protection_base(work).map_err(failed)?;
-    let ids = mods.iter().map(|m| identity(&m.path, m.generated)).collect::<io::Result<Vec<_>>>().map_err(failed)?;
     let identities = protection_key(&base, mods, ids.iter().map(String::as_str));
     let stored: Option<Protected> = read_cache_file(work.dir, PROTECTED_NAME);
     let (old_key, old_paths, mut fingerprints) = match stored {
@@ -262,11 +276,11 @@ fn protected(
 
 /// Whether the recorded `part` is still the pack of `key`.
 fn is_current(dir: &Path, name: &str, part: Option<&Part>, key: &str) -> bool {
-    part.is_some_and(|part| {
-        part.key == key
-            && (part.size == 0
-                || fs::symlink_metadata(dir.join(name)).is_ok_and(|pack| pack.is_file() && pack.len() == part.size))
-    })
+    part.is_some_and(|part| part.key == key && part_is_complete(dir, name, part))
+}
+
+fn part_is_complete(dir: &Path, name: &str, part: &Part) -> bool {
+    part.size == 0 || fs::symlink_metadata(dir.join(name)).is_ok_and(|pack| pack.is_file() && pack.len() == part.size)
 }
 
 fn room(work: &Work<'_>, needed: u64) -> Result<(), BuildError> {
@@ -364,6 +378,7 @@ fn rebuild_mods(
     plan: &ModPlan,
     identities: &HashMap<&Path, String>,
     key: String,
+    inputs_key: String,
     canceled: &(dyn Fn() -> bool + Sync),
     progress: &(dyn Fn(Progress) + Sync),
 ) -> Result<Stats, BuildError> {
@@ -373,7 +388,7 @@ fn rebuild_mods(
     if !is_real_dir(dir) {
         return Err(BuildError::Failed(format!("{} is a link, not a folder", dir.display())));
     }
-    let Some(mut meta) = read_meta(dir) else {
+    let Some(mut meta) = read_meta(dir).filter(|meta| &meta.key == work.key) else {
         return Err(BuildError::Failed("The low-detail assets changed while they were used".to_owned()));
     };
     let (temp, target, spool) = (dir.join(MODS_PACK_TEMP), dir.join(MODS_PACK_NAME), dir.join(SPOOL_TEMP));
@@ -396,6 +411,9 @@ fn rebuild_mods(
     let built =
         low_detail::build_mods(plan, identities, previous, &temp, &spool, threads, canceled, progress);
     let result = built.and_then(|(stats, record)| {
+        if canceled() {
+            return Err(BuildError::Canceled);
+        }
         let size = stats.pack_bytes;
         let old = meta.mods.take();
         // nothing is recorded while the pack is swapped
@@ -418,6 +436,7 @@ fn rebuild_mods(
             log::warn!("Could not keep the record of the mods' low-detail assets: {error}");
         }
         meta.mods = Some(Part { key: record.key, size });
+        meta.mods_inputs = Some(ModsInputs::Pack(inputs_key));
         write_meta(dir, &meta).map_err(failed)?;
         Ok(stats)
     });
@@ -427,45 +446,89 @@ fn rebuild_mods(
     result
 }
 
+fn mods_inputs_key(
+    game_key: &Key,
+    mods: &[ListedMod],
+    ids: &[String],
+    protected: &HashSet<String>,
+) -> Result<String, BuildError> {
+    let ordered: Vec<_> = mods.iter().zip(ids).map(|(m, id)| (id, m.sharp)).collect();
+    let mut protected: Vec<_> = protected.iter().collect();
+    protected.sort_unstable();
+    let bytes = serde_json::to_vec(&(game_key, ordered, protected)).map_err(|e| BuildError::Failed(e.to_string()))?;
+    Ok(sha256_hex(&bytes))
+}
+
+/// Keep the fast key with the part it describes, even when the slow key did not change.
+fn refresh_mods_inputs(work: &Work<'_>, inputs: ModsInputs, part_key: Option<&str>) {
+    let _lock = lock();
+    if !is_real_dir(work.dir) {
+        return;
+    }
+    let Some(mut meta) = read_meta(work.dir).filter(|meta| &meta.key == work.key) else { return };
+    if part_key.is_some_and(|key| !is_current(work.dir, MODS_PACK_NAME, meta.mods.as_ref(), key)) {
+        return;
+    }
+    meta.mods_inputs = Some(inputs);
+    if let Err(error) = write_meta(work.dir, &meta) {
+        log::warn!("Could not keep the inputs of the mods' low-detail assets: {error}");
+    }
+}
+
 /// The mods' pack to list, if any mod has something to shrink. `Ok(None)`: nothing to build is allowed.
 fn mods_pack(
     work: &Work<'_>,
     mods: &[ListedMod],
+    ids: Vec<String>,
     protected: &HashSet<String>,
     may_build: bool,
     canceled: &(dyn Fn() -> bool + Sync),
     progress: &(dyn Fn(Progress) + Sync),
 ) -> Result<Option<Option<&'static str>>, BuildError> {
+    if canceled() {
+        return Err(BuildError::Canceled);
+    }
+    let inputs_key = mods_inputs_key(work.key, mods, &ids, protected)?;
+    let meta = read_meta(work.dir).filter(|meta| &meta.key == work.key);
+    if let Some(meta) = meta {
+        match meta.mods_inputs {
+            Some(ModsInputs::Empty(key)) if key == inputs_key => return Ok(Some(None)),
+            Some(ModsInputs::Pack(key)) if key == inputs_key => {
+                if let Some(part) = meta.mods.filter(|part| part_is_complete(work.dir, MODS_PACK_NAME, part)) {
+                    return Ok(Some((part.size > 0).then_some(MODS_PACK_NAME)));
+                }
+            }
+            _ => {}
+        }
+    }
     let packs: Vec<(PathBuf, bool)> = mods.iter().map(|m| (m.path.clone(), !m.sharp)).collect();
-    if !work.input.shrink_mods || !packs.iter().any(|(_, shrink)| *shrink) {
-        return Ok(Some(None));
-    }
     let plan = low_detail::plan_mods(work.sources, &packs, protected)?;
+    if canceled() {
+        return Err(BuildError::Canceled);
+    }
     if plan.is_empty() {
+        refresh_mods_inputs(work, ModsInputs::Empty(inputs_key), None);
         return Ok(Some(None));
     }
-    let generated: HashMap<&Path, bool> = mods.iter().map(|m| (m.path.as_path(), m.generated)).collect();
-    let mut identities = HashMap::<&Path, String>::new();
+    let identities: HashMap<&Path, String> = mods.iter().map(|m| m.path.as_path()).zip(ids).collect();
     let mut text = format!("{GENERATOR_VERSION}\n");
     for (name, group, pack) in plan.entries() {
-        if !identities.contains_key(pack) {
-            let generated = generated.get(pack).copied().unwrap_or(true);
-            let identity = identity(pack, generated).map_err(|e| BuildError::Failed(e.to_string()))?;
-            identities.insert(pack, identity);
-        }
         text.push_str(&format!("{name}|{}|{}\n", group.name(), identities[pack]));
     }
     let key = sha256_hex(text.as_bytes());
-    let part = read_meta(work.dir).and_then(|meta| meta.mods);
-    let size = match part.as_ref().filter(|part| is_current(work.dir, MODS_PACK_NAME, Some(part), &key)) {
-        Some(part) => part.size,
+    let part = read_meta(work.dir).filter(|meta| &meta.key == work.key).and_then(|meta| meta.mods);
+    let size = match part.filter(|part| is_current(work.dir, MODS_PACK_NAME, Some(part), &key)) {
+        Some(part) => {
+            refresh_mods_inputs(work, ModsInputs::Pack(inputs_key), Some(&key));
+            part.size
+        }
         None => {
             if !may_build {
                 return Ok(None);
             }
             // the copies and, while they are written, the pack are never larger than what they are made from
             room(work, plan.source_bytes.saturating_mul(2).min(FREE_SPACE_NEEDED))?;
-            let stats = rebuild_mods(work, &plan, &identities, key, canceled, progress)?;
+            let stats = rebuild_mods(work, &plan, &identities, key, inputs_key, canceled, progress)?;
             log::info!("Built the low-detail assets of the mods: {stats:?}");
             stats.pack_bytes
         }
@@ -483,7 +546,31 @@ pub(super) fn run(
 ) -> Result<Step, BuildError> {
     let mut listing = Listing::default();
     let mods = listed(work.input);
-    let protected = match protected(work, &mods, may_build, canceled) {
+    let has_sharp = mods.iter().any(|m| m.sharp);
+    let shrink = work.input.shrink_mods && mods.iter().any(|m| !m.sharp);
+    if !has_sharp && !shrink {
+        listing.base = Some(PACK_NAME);
+        return Ok(Step::Done(listing));
+    }
+    let ids = match mod_identities(&mods, canceled) {
+        Ok(ids) => ids,
+        Err(BuildError::Failed(message)) => {
+            if has_sharp {
+                listing.warnings.push(format!("{BUILD_FAILED}: {message}"));
+            } else {
+                listing.base = Some(PACK_NAME);
+                listing.warnings.push(mods_failed(&message));
+            }
+            return Ok(Step::Done(listing));
+        }
+        Err(BuildError::Canceled) => return Err(BuildError::Canceled),
+    };
+    let protected = if has_sharp {
+        protected(work, &mods, &ids, may_build, canceled)
+    } else {
+        Ok(Some(HashSet::new()))
+    };
+    let protected = match protected {
         Ok(Some(protected)) => protected,
         Ok(None) => return Ok(Step::NeedsBuild),
         Err(BuildError::Failed(message)) => {
@@ -502,15 +589,20 @@ pub(super) fn run(
             .push(format!("Couldn't leave out what the mods kept at full detail use; launching without the game's low-detail assets: {message}")),
         Err(BuildError::Canceled) => return Err(BuildError::Canceled),
     }
-    match mods_pack(work, &mods, &protected, may_build, canceled, progress) {
+    if !shrink {
+        return Ok(Step::Done(listing));
+    }
+    match mods_pack(work, &mods, ids, &protected, may_build, canceled, progress) {
         Ok(Some(pack)) => listing.mods = pack,
         Ok(None) => return Ok(Step::NeedsBuild),
-        Err(BuildError::Failed(message)) => listing
-            .warnings
-            .push(format!("Couldn't build the low-detail assets of the mods; launching without them: {message}")),
+        Err(BuildError::Failed(message)) => listing.warnings.push(mods_failed(&message)),
         Err(BuildError::Canceled) => return Err(BuildError::Canceled),
     }
     Ok(Step::Done(listing))
+}
+
+fn mods_failed(message: &str) -> String {
+    format!("Couldn't build the low-detail assets of the mods; launching without them: {message}")
 }
 
 #[cfg(test)]

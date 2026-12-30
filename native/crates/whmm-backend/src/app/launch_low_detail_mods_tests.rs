@@ -5,7 +5,7 @@ use whmm_core::db::{encode_db_table, CellValue, DbHeader, FieldType};
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES};
 use whmm_core::pack_write::{write_raw_pack, PackWriteEntry, PackWriteMetadata};
 
-use super::super::{pass, sources, CACHE_DIR};
+use super::super::{pass, sources, CACHE_DIR, META_NAME};
 use super::*;
 
 type Files = Vec<(String, Vec<u8>)>;
@@ -272,6 +272,97 @@ fn what_is_cached_is_used_until_a_pack_changes() {
     let before = identity(&path, true).unwrap();
     fs::write(&path, fs::read(&path).unwrap()).unwrap();
     assert_eq!(identity(&path, true).unwrap(), before);
+    fs::remove_dir_all(&fixture.root).unwrap();
+}
+
+#[test]
+fn matching_mod_inputs_skip_planning_and_legacy_metadata_can_be_refreshed() {
+    let mut fixture = Fixture::new("fast-key");
+    fixture.input.listed.iter_mut().for_each(|m| m.sharp = false);
+    fixture.input.listed[1].generated = true;
+    assert_eq!(fixture.run().mods, Some(MODS_PACK_NAME));
+    let mut metadata: serde_json::Value = serde_json::from_slice(&fixture.read(META_NAME)).unwrap();
+    assert!(metadata.as_object_mut().unwrap().remove("modsInputs").is_some());
+    write_cache_file(&fixture.dir, META_NAME, &metadata).unwrap();
+    assert!(read_meta(&fixture.dir).unwrap().mods_inputs.is_none());
+
+    // The slow key still matches and the existing pack and record are reused.
+    let record = fixture.read(MODS_RECORD_NAME);
+    let part = read_meta(&fixture.dir).unwrap().mods;
+    assert!(matches!(fixture.run_with(false, 0), Step::Done(Listing { mods: Some(MODS_PACK_NAME), .. })));
+    assert_eq!(fixture.read(MODS_RECORD_NAME), record);
+    assert_eq!(read_meta(&fixture.dir).unwrap().mods, part);
+
+    // Use a source that would fail if planning ran.
+    let (_, key) = sources(&fixture.data).unwrap();
+    let unavailable = [(Group::Models, fixture.root.join("unavailable.pack"))];
+    let work = Work {
+        dir: &fixture.dir,
+        user_data: &fixture.root,
+        data_folder: &fixture.data,
+        sources: &unavailable,
+        key: &key,
+        input: &fixture.input,
+        free_space: &|_| Ok(0),
+    };
+    let lookup = |mods: &[ListedMod], protected: &HashSet<String>| {
+        let ids = mods.iter().map(|m| identity(&m.path, m.generated).unwrap()).collect();
+        mods_pack(&work, mods, ids, protected, false, &|| false, &|_| {})
+    };
+    let mods = &fixture.input.listed;
+    let empty = HashSet::new();
+    assert_eq!(lookup(mods, &empty).unwrap(), Some(Some(MODS_PACK_NAME)));
+    let generated = &mods[1].path;
+    fs::write(generated, fs::read(generated).unwrap()).unwrap();
+    assert_eq!(lookup(mods, &empty).unwrap(), Some(Some(MODS_PACK_NAME)));
+
+    let mut changed = mods.clone();
+    changed.reverse();
+    assert!(matches!(lookup(&changed, &empty), Err(BuildError::Failed(_))));
+    changed = mods.clone();
+    changed[0].sharp = true;
+    assert!(matches!(lookup(&changed, &empty), Err(BuildError::Failed(_))));
+    assert!(matches!(lookup(mods, &HashSet::from(["tex\\free.dds".to_owned()])), Err(BuildError::Failed(_))));
+
+    let bytes = fs::read(generated).unwrap();
+    let mut changed = bytes.clone();
+    *changed.last_mut().unwrap() ^= 1;
+    fs::write(generated, changed).unwrap();
+    assert!(matches!(lookup(mods, &empty), Err(BuildError::Failed(_))));
+    fs::write(generated, bytes).unwrap();
+    fs::remove_file(fixture.dir.join(MODS_PACK_NAME)).unwrap();
+    assert!(matches!(lookup(mods, &empty), Err(BuildError::Failed(_))));
+    fs::remove_dir_all(&fixture.root).unwrap();
+}
+
+#[test]
+fn an_empty_plan_is_cached_and_preserves_the_previous_pack_and_record() {
+    let mut fixture = Fixture::new("fast-empty");
+    fixture.input.listed.iter_mut().for_each(|m| m.sharp = false);
+    assert_eq!(fixture.run().mods, Some(MODS_PACK_NAME));
+    let (pack_bytes, record) = (fixture.read(MODS_PACK_NAME), fixture.read(MODS_RECORD_NAME));
+    let (_, key) = sources(&fixture.data).unwrap();
+    let unavailable = [(Group::Models, fixture.root.join("unavailable.pack"))];
+    let work = Work {
+        dir: &fixture.dir,
+        user_data: &fixture.root,
+        data_folder: &fixture.data,
+        sources: &unavailable,
+        key: &key,
+        input: &fixture.input,
+        free_space: &|_| Ok(0),
+    };
+    let script = fixture.mod_path("script.pack");
+    pack(&script, &vec![("script\\only.lua".to_owned(), b"return true".to_vec())]);
+    let mods = [ListedMod { path: script.clone(), generated: false, sharp: false }];
+    let lookup = |work: &Work<'_>| {
+        let ids = vec![identity(&script, false).unwrap()];
+        mods_pack(work, &mods, ids, &HashSet::new(), false, &|| false, &|_| {})
+    };
+    assert_eq!(lookup(&Work { sources: &[], ..work }).unwrap(), Some(None));
+    assert_eq!(lookup(&work).unwrap(), Some(None));
+    assert_eq!(fixture.read(MODS_PACK_NAME), pack_bytes);
+    assert_eq!(fixture.read(MODS_RECORD_NAME), record);
     fs::remove_dir_all(&fixture.root).unwrap();
 }
 
