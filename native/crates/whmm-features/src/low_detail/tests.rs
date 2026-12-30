@@ -213,7 +213,7 @@ fn the_build_writes_one_pack_and_leaves_nothing_on_cancel_or_failure() {
     );
     let sources = [(Group::Sky, textures.clone()), (Group::Units, units)];
     let (out, spool) = (dir.join("out.tmp"), dir.join("spool.tmp"));
-    let run = |canceled: &(dyn Fn() -> bool + Sync)| build(&sources, &out, &spool, 2, canceled, &|_| {});
+    let run = |canceled: &(dyn Fn() -> bool + Sync)| build(PackGame::Wh3, &sources, &out, &spool, 2, canceled, &|_| {});
     assert_eq!(run(&|| true), Err(BuildError::Canceled));
     // canceled part of the way
     let calls = AtomicUsize::new(0);
@@ -262,21 +262,58 @@ fn source_packs_by_name() {
     }
 }
 
+#[test]
+fn troy_mixed_packs_reduce_safe_textures_and_models() {
+    let dir = temp_dir("troy-mixed");
+    let source = dir.join("terrain2.pack");
+    let definition = dir.join("models.pack");
+    pack(&source, &[
+        ("terrain\\land.dds", dds(2048, 2048)),
+        ("models\\ship.rigid_model_v2", rmv2(35)),
+        ("models\\cloth\\sail.rigid_model_v2", rmv2(35)),
+        ("ui/icons/large.dds", dds(512, 512)),
+        ("terrain\\town\\road_mesh.wsmodel.rigid_model_v2", rmv2(35)),
+    ]);
+    pack(&definition, &[("models\\cloth\\sail.cloth", vec![0])]);
+    let sources = [
+        (Group::troy_pack("terrain2.pack").unwrap(), source.clone()),
+        (Group::troy_pack("models.pack").unwrap(), definition),
+    ];
+    let output = dir.join("result.pack");
+    let stats = build(PackGame::Troy, &sources, &output, &dir.join("spool"), 2, &|| false, &|_| {}).unwrap();
+    assert_eq!(stats.written, [(Group::Battle, 1), (Group::Units, 1)].into());
+    let reader = PackReader::open(&output.to_string_lossy(), PackGame::Troy, DEFAULT_MAX_INDEX_BYTES).unwrap();
+    assert_eq!(reader.index().entries.len(), 2);
+    let mod_sources = [(source, true)];
+    let plan = plan_mods(PackGame::Troy, &[], &mod_sources, &Default::default()).unwrap();
+    let mut paths: Vec<_> = plan.entries().map(|(name, _, _)| name).collect();
+    paths.sort_unstable();
+    assert_eq!(paths, ["models\\cloth\\sail.rigid_model_v2", "models\\ship.rigid_model_v2"]);
+    fs::remove_dir_all(dir).unwrap();
+}
+
 /// Builds from a real data folder: `WHMM_LOW_DETAIL_DATA` (read only) into `WHMM_LOW_DETAIL_OUT` (a scratch folder).
 #[test]
 #[ignore = "needs the game"]
 fn build_from_game_data() {
+    let game = std::env::var("WHMM_LOW_DETAIL_GAME").ok()
+        .and_then(|id| PackGame::from_id(&id))
+        .unwrap_or(PackGame::Wh3);
     let data = PathBuf::from(std::env::var("WHMM_LOW_DETAIL_DATA").unwrap());
     let out = PathBuf::from(std::env::var("WHMM_LOW_DETAIL_OUT").unwrap());
     let manifest = fs::read_to_string(data.join("manifest.txt")).unwrap();
-    let sources: Vec<(Group, PathBuf)> = manifest
+    let group_of = if game == PackGame::Troy { Group::troy_pack } else { Group::of_pack };
+    let mut sources: Vec<(Group, PathBuf)> = manifest
         .lines()
         .filter_map(|line| line.split_whitespace().next())
-        .filter_map(|name| Group::of_pack(name).map(|group| (group, data.join(name))))
+        .filter_map(|name| group_of(name).map(|group| (group, data.join(name))))
         .collect();
+    if game == PackGame::Troy {
+        sources.reverse();
+    }
     let started = std::time::Instant::now();
     let stats = build(
-        &sources,
+        game, &sources,
         &out.join("zzzz_whmm_low_detail.pack"),
         &out.join("spool.tmp"),
         4,
@@ -285,6 +322,10 @@ fn build_from_game_data() {
     )
     .unwrap();
     println!("{} source packs, {:?}, {stats:#?}", sources.len(), started.elapsed());
+    if game == PackGame::Troy {
+        assert!(stats.written.contains_key(&Group::Units));
+        assert!(stats.written.contains_key(&Group::Models));
+    }
 }
 
 #[test]
@@ -311,7 +352,7 @@ fn a_mod_pack_holds_the_winning_copies_by_the_games_rules() {
     ]);
     let sources = [(Group::Terrain, game)];
     let protected = std::iter::once("new\\sharp.dds".to_owned()).collect();
-    let plan = plan_mods(&sources, &[(first.clone(), true), (second.clone(), true)], &protected).unwrap();
+    let plan = plan_mods(PackGame::Wh3, &sources, &[(first.clone(), true), (second.clone(), true)], &protected).unwrap();
     let found: Vec<(&str, Group, &Path)> = plan.entries().collect();
     assert_eq!(found, [
         ("terrain\\a.dds", Group::Terrain, first.as_path()),
@@ -321,7 +362,7 @@ fn a_mod_pack_holds_the_winning_copies_by_the_games_rules() {
         ("other\\two.dds", Group::Models, second.as_path()),
     ]);
     // a pack that is not to be shrunk still wins its paths
-    let kept = plan_mods(&sources, &[(first.clone(), false), (second.clone(), true)], &protected).unwrap();
+    let kept = plan_mods(PackGame::Wh3, &sources, &[(first.clone(), false), (second.clone(), true)], &protected).unwrap();
     let names: Vec<&str> = kept.entries().map(|(name, ..)| name).collect();
     assert_eq!(names, ["new\\m.rigid_model_v2", "other\\two.dds"]);
 
@@ -332,10 +373,10 @@ fn a_mod_pack_holds_the_winning_copies_by_the_games_rules() {
 
     let copy = dir.join("copy.pack");
     let without = std::iter::once("new\\one.dds".to_owned()).collect();
-    let (removed, others) = entries_in(&output, &without).unwrap();
+    let (removed, others) = entries_in(PackGame::Wh3, &output, &without).unwrap();
     assert_eq!((removed.len(), others > 0), (1, true));
-    copy_without(&output, &copy, &without, &|| false).unwrap();
-    assert_eq!(entries_in(&copy, &without).unwrap(), (Vec::new(), others));
+    copy_without(PackGame::Wh3, &output, &copy, &without, &|| false).unwrap();
+    assert_eq!(entries_in(PackGame::Wh3, &copy, &without).unwrap(), (Vec::new(), others));
     fs::remove_dir_all(dir).unwrap();
 }
 
@@ -349,7 +390,7 @@ fn build_of(
 ) -> Result<(Stats, Record), BuildError> {
     let mods: Vec<(PathBuf, bool)> = packs.iter().map(|(path, _)| (path.to_path_buf(), true)).collect();
     let protected = protected.iter().map(|path| (*path).to_owned()).collect();
-    let plan = plan_mods(&[], &mods, &protected).unwrap();
+    let plan = plan_mods(PackGame::Wh3, &[], &mods, &protected).unwrap();
     let identities: HashMap<&Path, String> = packs.iter().map(|(path, id)| (*path, (*id).to_owned())).collect();
     let (done, total) = (AtomicU64::new(0), AtomicU64::new(0));
     let progress = |progress: Progress| {
@@ -451,7 +492,7 @@ fn a_previous_build_that_gave_nothing_is_reused_and_a_cancel_leaves_it() {
 
     let old = dir.join("old.pack");
     let bytes = fs::read(&old).unwrap();
-    let plan = plan_mods(&[], &[(first.clone(), true)], &Default::default()).unwrap();
+    let plan = plan_mods(PackGame::Wh3, &[], &[(first.clone(), true)], &Default::default()).unwrap();
     let canceled = build_mods(
         &plan,
         &HashMap::new(),

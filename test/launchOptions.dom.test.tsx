@@ -51,6 +51,26 @@ const renderWith = (ui: React.ReactNode, state: Partial<AppState> = {}) => {
 };
 
 describe("game optimization, native logging and low-detail asset options", () => {
+  it("offers Troy's five launch options and keeps the two auto-start modes exclusive", () => {
+    renderWith(<OptionsMenu />, { currentGame: "troy" });
+    fireEvent.click(screen.getByRole("button", { name: new RegExp(localized.options, "i") }));
+    fireEvent.click(screen.getByRole("tab", { name: localized.optionsCategoryLaunch }));
+    const option = (name: string) => screen.getByRole("checkbox", { name });
+    expect(option(en.lowDetailAssets)).toHaveAccessibleDescription(en.lowDetailAssetsTooltipTroy);
+    expect(option(en.enableScriptLogging)).toHaveAccessibleDescription(en.enableScriptLoggingTroy);
+    expect(option(en.skipIntroMovies)).toBeEnabled();
+    expect(screen.queryByRole("checkbox", { name: en.nativeLogging })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: en.optimizeGame })).not.toBeInTheDocument();
+    const battle = option(en.autoStartCustomBattles);
+    const campaign = option(en.autoStartNewCampaign);
+    expect(campaign).toHaveAccessibleDescription(`${en.autoStartNewCampaign1} ${en.autoStartNewCampaign2Troy}`);
+    fireEvent.click(battle);
+    expect(battle).toBeChecked();
+    fireEvent.click(campaign);
+    expect(campaign).toBeChecked();
+    expect(battle).not.toBeChecked();
+  });
+
   it("are toggled from the Play button menu, described for keyboard users, and sent with the launch", () => {
     const store = renderWith(<Sidebar />);
     const play = document.getElementById("playGame") as HTMLButtonElement;

@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use whmm_platform::file_identity::{self, RawStat};
-use whmm_core::pack::DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES;
+use whmm_core::pack::{PackGame, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES};
 
 use crate::app_client::AppHost;
 use crate::cache::MemoryCache;
@@ -60,6 +60,7 @@ pub struct Context {
     /// The cache service of the Node tools: pack reads are pinned to the identity of the file at its first read.
     pub use_cache: bool,
     pub max_payload_bytes: u64,
+    pub pack_game: PackGame,
     /// The process environment, as discovery reads it (tests replace it).
     pub environment: HashMap<String, String>,
     /// How the running app is reached. Only the program sets it ([`AppHost::current`]): without it the app
@@ -85,6 +86,7 @@ impl Context {
             progress: None,
             use_cache: false,
             max_payload_bytes: DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES,
+            pack_game: PackGame::Wh3,
             environment: std::env::vars_os()
                 .map(|(k, v)| {
                     (

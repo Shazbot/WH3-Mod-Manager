@@ -12,7 +12,7 @@ use whmm_core::pack_write::{write_raw_pack, PackWriteEntry, WriteData};
 use super::{metadata, write_jobs, BuildError, Group, Job, Outcome, Progress, Reuse, Stats, REASONS};
 
 /// A pack path as it is compared: lower case, backslashes.
-fn key(name: &str) -> String {
+pub(super) fn key(name: &str) -> String {
     name.replace('/', "\\").to_lowercase()
 }
 
@@ -20,13 +20,14 @@ fn folder(key: &str) -> &str {
     key.rsplit_once('\\').map_or("", |(folder, _)| folder)
 }
 
-fn open(path: &Path) -> Result<PackReader, BuildError> {
-    PackReader::open(&path.to_string_lossy(), PackGame::Wh3, DEFAULT_MAX_INDEX_BYTES)
+fn open(game: PackGame, path: &Path) -> Result<PackReader, BuildError> {
+    PackReader::open(&path.to_string_lossy(), game, DEFAULT_MAX_INDEX_BYTES)
         .map_err(|e| BuildError::Failed(format!("Could not read {}: {}", path.display(), e.0)))
 }
 
 /// What the mod pack is made of.
 pub struct ModPlan {
+    game: PackGame,
     packs: Vec<PathBuf>,
     jobs: Vec<Job>,
     /// The path key of every job.
@@ -51,6 +52,7 @@ impl ModPlan {
 /// or texture is treated as a unit model or as a texture of the models group, but new terrain and UI files are left
 /// alone.
 pub fn plan_mods(
+    game: PackGame,
     vanilla: &[(Group, PathBuf)],
     mods: &[(PathBuf, bool)],
     protected: &HashSet<String>,
@@ -58,16 +60,16 @@ pub fn plan_mods(
     let mut rules = HashMap::<String, Group>::new();
     let mut cloth = HashSet::<String>::new();
     for (group, path) in vanilla {
-        for entry in &open(path)?.index().entries {
+        for entry in &open(game, path)?.index().entries {
             let name = key(&entry.name);
             if name.ends_with(".cloth") {
                 cloth.insert(folder(&name).to_owned());
-            } else if name.ends_with(group.extension()) {
-                rules.entry(name).or_insert(*group);
+            } else if let Some(group) = group.rule(&name) {
+                rules.entry(name).or_insert(group);
             }
         }
     }
-    let readers = mods.iter().map(|(path, _)| open(path)).collect::<Result<Vec<_>, _>>()?;
+    let readers = mods.iter().map(|(path, _)| open(game, path)).collect::<Result<Vec<_>, _>>()?;
     for reader in &readers {
         for entry in &reader.index().entries {
             let name = key(&entry.name);
@@ -77,6 +79,7 @@ pub fn plan_mods(
         }
     }
     let mut plan = ModPlan {
+        game,
         packs: mods.iter().map(|(path, _)| path.clone()).collect(),
         jobs: Vec::new(),
         names: Vec::new(),
@@ -92,6 +95,9 @@ pub fn plan_mods(
             }
             // the first pack holding a path is the one the game loads it from
             if !seen.insert(name.clone()) || !shrink || protected.contains(&name) {
+                continue;
+            }
+            if game == PackGame::Troy && super::troy_keeps_full_detail(&name) {
                 continue;
             }
             let group = match rules.get(&name) {
@@ -160,10 +166,10 @@ pub(super) struct Previous<'a> {
 
 impl<'a> Previous<'a> {
     /// `None` unless the pack at `pack` (`None`: nothing came out of the build) opens and holds every copy of `record`.
-    fn new(record: &'a Record, pack: Option<&Path>) -> Option<Self> {
+    fn new(game: PackGame, record: &'a Record, pack: Option<&Path>) -> Option<Self> {
         let mut copies = HashMap::new();
         if let Some(pack) = pack {
-            for entry in &open(pack).ok()?.index().entries {
+            for entry in &open(game, pack).ok()?.index().entries {
                 if entry.is_compressed {
                     return None;
                 }
@@ -213,13 +219,14 @@ pub fn build_mods(
     canceled: &(dyn Fn() -> bool + Sync),
     progress: &(dyn Fn(Progress) + Sync),
 ) -> Result<(Stats, Record), BuildError> {
-    let readers = plan.packs.iter().map(|path| open(path)).collect::<Result<Vec<_>, _>>()?;
+    let readers = plan.packs.iter().map(|path| open(plan.game, path)).collect::<Result<Vec<_>, _>>()?;
     let reuse = Reuse {
         names: &plan.names,
         sources: plan.packs.iter().map(|path| identities.get(path.as_path()).cloned().unwrap_or_default()).collect(),
-        previous: previous.and_then(|(record, pack)| Previous::new(record, pack)),
+        previous: previous.and_then(|(record, pack)| Previous::new(plan.game, record, pack)),
     };
     let result = write_jobs(
+        plan.game,
         &readers,
         &plan.jobs,
         Stats::default(),
@@ -237,8 +244,8 @@ pub fn build_mods(
 }
 
 /// The path keys of `pack` that are among `paths`, sorted, and how many other entries it has.
-pub fn entries_in(pack: &Path, paths: &HashSet<String>) -> Result<(Vec<String>, usize), BuildError> {
-    let reader = open(pack)?;
+pub fn entries_in(game: PackGame, pack: &Path, paths: &HashSet<String>) -> Result<(Vec<String>, usize), BuildError> {
+    let reader = open(game, pack)?;
     let entries = &reader.index().entries;
     let mut found: Vec<String> = entries.iter().map(|e| key(&e.name)).filter(|name| paths.contains(name)).collect();
     found.sort_unstable();
@@ -248,12 +255,13 @@ pub fn entries_in(pack: &Path, paths: &HashSet<String>) -> Result<(Vec<String>, 
 
 /// Copies `pack` (a pack this module built, so nothing in it is compressed) to `output` without `paths`; its size.
 pub fn copy_without(
+    game: PackGame,
     pack: &Path,
     output: &Path,
     paths: &HashSet<String>,
     canceled: &(dyn Fn() -> bool + Sync),
 ) -> Result<u64, BuildError> {
-    let reader = open(pack)?;
+    let reader = open(game, pack)?;
     let source = pack.to_string_lossy().into_owned();
     let entries: Vec<PackWriteEntry> = reader
         .index()
@@ -274,6 +282,6 @@ pub fn copy_without(
         let _ = fs::remove_file(output);
         BuildError::Failed(message)
     };
-    write_raw_pack(&output.to_string_lossy(), &entries, &metadata()).map_err(|e| failed(e.0))?;
+    write_raw_pack(&output.to_string_lossy(), &entries, &metadata(game)).map_err(|e| failed(e.0))?;
     fs::metadata(output).map(|m| m.len()).map_err(|e| failed(e.to_string()))
 }

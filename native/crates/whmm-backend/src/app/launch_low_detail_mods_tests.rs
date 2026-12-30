@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use whmm_automation::tables::bundled_schema;
-use whmm_core::db::{encode_db_table, CellValue, DbHeader, FieldType};
+use whmm_core::db::{encode_db_table, CellValue, DbHeader, FieldType, Schema};
 use whmm_core::pack::{PackGame, PackReader, DEFAULT_MAX_INDEX_BYTES};
 use whmm_core::pack_write::{write_raw_pack, PackWriteEntry, PackWriteMetadata};
 
@@ -39,8 +39,12 @@ fn pack(path: &Path, files: &Files) {
 
 /// A DB table file of the newest schema version: every column empty but those given.
 fn table(table: &str, file: &str, rows: &[&[(&str, &str)]]) -> (String, Vec<u8>) {
+    table_for(bundled_schema(), table, file, rows)
+}
+
+fn table_for(schema: &Schema, table: &str, file: &str, rows: &[&[(&str, &str)]]) -> (String, Vec<u8>) {
     let folder = format!("{table}_tables");
-    let version = &bundled_schema().versions(&folder).unwrap()[0];
+    let version = &schema.versions(&folder).unwrap()[0];
     let rows: Vec<Vec<CellValue>> = rows
         .iter()
         .map(|row| {
@@ -178,9 +182,10 @@ impl Fixture {
     }
 
     fn run_with(&self, may_build: bool, free: u64) -> Step {
-        let (packs, key) = sources(&self.data).unwrap();
+        let (packs, key) = sources(PackGame::Wh3, &self.data).unwrap();
         let user_data = self.root.join("userdata");
         let work = Work {
+            game: PackGame::Wh3,
             dir: &self.dir,
             user_data: &user_data,
             data_folder: &self.data,
@@ -240,6 +245,71 @@ fn what_data_mods_use_stays_sharp() {
 }
 
 #[test]
+fn troy_protects_sharp_mod_dependencies_and_keeps_a_separate_cache() {
+    let root = temp_dir("troy-sharp");
+    let data = root.join("data");
+    fs::create_dir_all(&data).unwrap();
+    // The real manifest can name packs for DLC that is absent.
+    fs::write(data.join("manifest.txt"), "data.pack 0 1\nmissing_dlc.pack 0 0\n").unwrap();
+    let schema = Schema::from_zst_bytes(include_bytes!("../../../../../schema/schema_troy.json.zst")).unwrap();
+    let mut vanilla: Files = ["shared", "vanilla"].map(texture).into();
+    vanilla.push(table_for(&schema, "land_units", "data__", &[&[("key", "hero")]]));
+    vanilla.push(table_for(&schema, "unit_variants", "data__", &[&[("unit", "hero"), ("variant", "hero")]]));
+    vanilla.push(table_for(&schema, "variants", "data__", &[&[("variant_name", "hero"), ("variant_filename", "hero")]]));
+    vanilla.push(vmd("hero"));
+    vanilla.extend(wsmodel("hero", &["shared"]));
+    pack(&data.join("data.pack"), &vanilla);
+    let excluded = root.join("excluded.pack");
+    let workshop = root.join("workshop.pack");
+    let mut sharp = wsmodel("prop", &["mod_shared"]);
+    sharp.push(table_for(&schema, "main_units", "hero", &[&[("unit", "hero"), ("land_unit", "hero")]]));
+    pack(&excluded, &sharp);
+    pack(&workshop, &["mod_shared", "mod_free"].map(texture).into());
+
+    let user_data = root.join("userdata");
+    let game = PackGame::Troy;
+    let dir = super::super::cache_dir(&user_data, game);
+    let wh3 = super::super::cache_dir(&user_data, PackGame::Wh3);
+    fs::create_dir_all(&wh3).unwrap();
+    fs::write(wh3.join(PACK_NAME), b"WH3").unwrap();
+    let (packs, key) = sources(game, &data).unwrap();
+    let input = ModsInput {
+        shrink_mods: true,
+        listed: vec![
+            ListedMod { path: excluded, sharp: true, generated: false },
+            ListedMod { path: workshop, sharp: false, generated: false },
+        ],
+        ..Default::default()
+    };
+    let work = Work {
+        game,
+        dir: &dir,
+        user_data: &user_data,
+        data_folder: &data,
+        sources: &packs,
+        key: &key,
+        input: &input,
+        free_space: &|_| Ok(u64::MAX),
+    };
+    let want = Listing { mods: Some(MODS_PACK_NAME), base: Some(FILTERED_PACK_NAME), warnings: Vec::new() };
+    for may_build in [true, false] {
+        let Step::Done(listing) = pass(&work, may_build, &|| false, &|_| {}).unwrap().step else {
+            panic!("Troy low-detail build was not ready");
+        };
+        assert_eq!(listing, want);
+    }
+    for (pack, texture) in [(FILTERED_PACK_NAME, "vanilla"), (MODS_PACK_NAME, "mod_free")] {
+        let reader = PackReader::open(&dir.join(pack).to_string_lossy(), game, DEFAULT_MAX_INDEX_BYTES).unwrap();
+        let names: Vec<_> = reader.index().entries.iter().map(|entry| entry.name.as_str()).collect();
+        assert_eq!(names, [format!("tex\\{texture}.dds")]);
+    }
+    super::super::clean(&dir, Some(&key), u64::MAX, true).unwrap();
+    assert!(!dir.exists());
+    assert_eq!(fs::read(wh3.join(PACK_NAME)).unwrap(), b"WH3");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn the_sub_options() {
     let mut fixture = Fixture::new("options");
     fixture.input.listed[0].sharp = false;
@@ -294,9 +364,10 @@ fn matching_mod_inputs_skip_planning_and_legacy_metadata_can_be_refreshed() {
     assert_eq!(read_meta(&fixture.dir).unwrap().mods, part);
 
     // Use a source that would fail if planning ran.
-    let (_, key) = sources(&fixture.data).unwrap();
+    let (_, key) = sources(PackGame::Wh3, &fixture.data).unwrap();
     let unavailable = [(Group::Models, fixture.root.join("unavailable.pack"))];
     let work = Work {
+        game: PackGame::Wh3,
         dir: &fixture.dir,
         user_data: &fixture.root,
         data_folder: &fixture.data,
@@ -341,9 +412,10 @@ fn an_empty_plan_is_cached_and_preserves_the_previous_pack_and_record() {
     fixture.input.listed.iter_mut().for_each(|m| m.sharp = false);
     assert_eq!(fixture.run().mods, Some(MODS_PACK_NAME));
     let (pack_bytes, record) = (fixture.read(MODS_PACK_NAME), fixture.read(MODS_RECORD_NAME));
-    let (_, key) = sources(&fixture.data).unwrap();
+    let (_, key) = sources(PackGame::Wh3, &fixture.data).unwrap();
     let unavailable = [(Group::Models, fixture.root.join("unavailable.pack"))];
     let work = Work {
+        game: PackGame::Wh3,
         dir: &fixture.dir,
         user_data: &fixture.root,
         data_folder: &fixture.data,
@@ -566,9 +638,10 @@ fn a_damaged_record_or_pack_gives_a_full_build_and_a_cancel_keeps_the_previous_o
     };
     let before = kept();
     edit();
-    let (packs, key) = sources(&fixture.data).unwrap();
+    let (packs, key) = sources(PackGame::Wh3, &fixture.data).unwrap();
     let user_data = fixture.root.join("userdata");
     let work = Work {
+        game: PackGame::Wh3,
         dir: &fixture.dir,
         user_data: &user_data,
         data_folder: &fixture.data,
@@ -667,8 +740,9 @@ fn time_launches_with_real_mods() {
     let user_data = run.join("userdata");
     let dir = user_data.join(CACHE_DIR);
     let input = ModsInput { listed, shrink_mods: true, ..Default::default() };
-    let (packs, key) = sources(&data).unwrap();
+    let (packs, key) = sources(PackGame::Wh3, &data).unwrap();
     let work = Work {
+        game: PackGame::Wh3,
         dir: &dir,
         user_data: &user_data,
         data_folder: &data,

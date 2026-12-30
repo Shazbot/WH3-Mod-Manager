@@ -7,6 +7,7 @@ use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use whmm_core::pack::PackGame;
 use whmm_core::sha256::sha256_hex;
 use whmm_features::low_detail::{self, BuildError, Group, ModPlan, Progress, Record, Stats, GENERATOR_VERSION};
 
@@ -101,6 +102,7 @@ pub(super) enum Step {
 }
 
 pub(super) struct Work<'a> {
+    pub game: PackGame,
     pub dir: &'a Path,
     pub user_data: &'a Path,
     pub data_folder: &'a Path,
@@ -112,10 +114,10 @@ pub(super) struct Work<'a> {
 
 /// The packs of the list that exist, each once, with the flow packs, which are sharp when a sharp mod's flow made
 /// or replaced any of them.
-fn listed(input: &ModsInput) -> Vec<ListedMod> {
+fn listed(game: PackGame, input: &ModsInput) -> Vec<ListedMod> {
     let sharp_flows = input.sharp_sources.iter().any(|source| {
         input.replaced_pack_paths.contains(source)
-            || (!input.flow_packs.is_empty() && whmm_flows::launch::pack_has_flows(source, whmm_core::pack::PackGame::Wh3))
+            || (!input.flow_packs.is_empty() && whmm_flows::launch::pack_has_flows(source, game))
     });
     let flows = input.flow_packs.iter().map(|path| ListedMod {
         path: PathBuf::from(path),
@@ -237,7 +239,7 @@ fn protected(
         None => Default::default(),
     };
     fingerprints.retain(|identity, _| ids.contains(identity));
-    let (key, paths) = if !protect::needs_scan(&sharp)? {
+    let (key, paths) = if !protect::needs_scan(work.game, &sharp)? {
         (String::new(), Vec::new())
     } else {
         if !may_build {
@@ -250,7 +252,7 @@ fn protected(
             .map(|(identity, m)| (identity.as_str(), m.path.as_path()))
             .collect();
         let packs: Vec<&Path> = missing.iter().map(|(_, path)| *path).collect();
-        let made = protect::fingerprints(work.user_data, &packs, canceled)?;
+        let made = protect::fingerprints(work.game, work.user_data, &packs, canceled)?;
         for ((identity, _), fingerprint) in missing.iter().zip(made) {
             // without one the identity stands for the pack, and it is tried again next time
             if let Some(fingerprint) = fingerprint {
@@ -262,7 +264,7 @@ fn protected(
             old_paths
         } else {
             let list: Vec<(PathBuf, bool)> = mods.iter().map(|m| (m.path.clone(), m.sharp)).collect();
-            protect::protected_paths(work.user_data, work.data_folder, &list, canceled)?
+            protect::protected_paths(work.game, work.user_data, work.data_folder, &list, canceled)?
         };
         (key, paths)
     };
@@ -349,7 +351,7 @@ fn base_pack(
         return Ok(Some(Some(PACK_NAME)));
     }
     let base = work.dir.join(PACK_NAME);
-    let (removed, others) = low_detail::entries_in(&base, protected)?;
+    let (removed, others) = low_detail::entries_in(work.game, &base, protected)?;
     if removed.is_empty() {
         return Ok(Some(Some(PACK_NAME)));
     }
@@ -365,7 +367,7 @@ fn base_pack(
         }
         room(work, fs::metadata(&base).map_or(FREE_SPACE_NEEDED, |m| m.len()))?;
         replace(work, FILTERED_PACK_NAME, PACK_TEMP, key, |meta| &mut meta.filtered, |temp| {
-            low_detail::copy_without(&base, temp, protected, canceled)
+            low_detail::copy_without(work.game, &base, temp, protected, canceled)
         })?;
     }
     Ok(Some(Some(FILTERED_PACK_NAME)))
@@ -502,7 +504,7 @@ fn mods_pack(
         }
     }
     let packs: Vec<(PathBuf, bool)> = mods.iter().map(|m| (m.path.clone(), !m.sharp)).collect();
-    let plan = low_detail::plan_mods(work.sources, &packs, protected)?;
+    let plan = low_detail::plan_mods(work.game, work.sources, &packs, protected)?;
     if canceled() {
         return Err(BuildError::Canceled);
     }
@@ -545,7 +547,7 @@ pub(super) fn run(
     progress: &(dyn Fn(Progress) + Sync),
 ) -> Result<Step, BuildError> {
     let mut listing = Listing::default();
-    let mods = listed(work.input);
+    let mods = listed(work.game, work.input);
     let has_sharp = mods.iter().any(|m| m.sharp);
     let shrink = work.input.shrink_mods && mods.iter().any(|m| !m.sharp);
     if !has_sharp && !shrink {

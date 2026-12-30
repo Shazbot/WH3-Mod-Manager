@@ -29,13 +29,13 @@ export interface AppControlLaunchOptions {
   optimizeGame?: boolean;
   /** Native script logging; also turns script logging on (WH3 only). */
   nativeLogging?: boolean;
-  /** Low-detail test assets (WH3 only). */
+  /** Low-detail test assets (WH3 and Troy). */
   lowDetailAssets?: boolean;
-  /** With low-detail assets: shrink the enabled mods' textures and models too (WH3 only). */
+  /** With low-detail assets: shrink the enabled mods' textures and models too (WH3 and Troy). */
   lowDetailModAssets?: boolean;
-  /** With low-detail assets: keep what mods in the data folder hold or use at full detail (WH3 only). */
+  /** With low-detail assets: keep what mods in the data folder hold or use at full detail (WH3 and Troy). */
   lowDetailSkipDataMods?: boolean;
-  /** With low-detail assets: the mods to keep at full detail, in place of the app's list (WH3 only). */
+  /** With low-detail assets: the mods to keep at full detail, in place of the app's list (WH3 and Troy). */
   lowDetailExcludedMods?: string[];
   /** Load the bundled LuaSocket DLL for this launch (WH3 only). */
   luaSocket?: boolean;

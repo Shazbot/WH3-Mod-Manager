@@ -36,6 +36,7 @@ pub enum Group {
     Sky,
     Units,
     CampaignModels,
+    TroyMixed,
 }
 
 pub const GROUPS: [Group; 6] =
@@ -50,10 +51,11 @@ impl Group {
             Group::Sky => "sky",
             Group::Units => "units",
             Group::CampaignModels => "campaign_models",
+            Group::TroyMixed => "troy_mixed",
         }
     }
 
-    /// The group a game pack is a source of, by its file name. No pack is a source of two groups.
+    /// The asset group a WH3 pack supplies, by its file name.
     pub fn of_pack(name: &str) -> Option<Group> {
         let name = name.to_ascii_lowercase();
         let stem = name.strip_suffix(".pack")?;
@@ -75,6 +77,29 @@ impl Group {
         })
     }
 
+    pub fn troy_pack(name: &str) -> Option<Group> {
+        match name.to_ascii_lowercase().as_str() {
+            "data.pack" | "models.pack" | "terrain.pack" | "terrain2.pack" | "variants.pack" => Some(Group::TroyMixed),
+            _ => None,
+        }
+    }
+
+    fn rule(self, name: &str) -> Option<Group> {
+        if self != Group::TroyMixed {
+            return name.ends_with(self.extension()).then_some(self);
+        }
+        if troy_keeps_full_detail(name) {
+            return None;
+        }
+        if name.ends_with(".rigid_model_v2") {
+            return Some(Group::Units);
+        }
+        if name.ends_with(".dds") {
+            return Some(if name.starts_with("terrain\\") { Group::Battle } else { Group::Models });
+        }
+        None
+    }
+
     fn extension(self) -> &'static str {
         match self {
             Group::Units | Group::CampaignModels => ".rigid_model_v2",
@@ -90,6 +115,11 @@ impl Group {
             _ => None,
         }
     }
+}
+
+fn troy_keeps_full_detail(name: &str) -> bool {
+    name.starts_with("ui\\")
+        || (name.starts_with("terrain\\") && name.ends_with("\\road_mesh.wsmodel.rigid_model_v2"))
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -158,40 +188,53 @@ fn transform(group: Group, name: &str, data: &[u8]) -> Result<Vec<u8>, &'static 
     }
 }
 
+fn cloth_folders(reader: &PackReader, key: fn(&str) -> String) -> impl Iterator<Item = String> + '_ {
+    reader.index().entries.iter().filter_map(move |entry| {
+        let name = key(&entry.name);
+        name.ends_with(".cloth").then(|| model_folder(&name).to_owned())
+    })
+}
+
+fn model_folder(name: &str) -> &str {
+    name.rsplit_once('\\').map(|(folder, _)| folder).unwrap_or_default()
+}
+
 /// The entries of the source packs to look at, and the reasons of those left out here.
-fn plan(readers: &[(Group, PackReader)], stats: &mut Stats) -> Vec<Job> {
+fn plan(game: PackGame, readers: &[(Group, PackReader)], stats: &mut Stats) -> Vec<Job> {
     let mut seen = HashSet::new();
     let mut jobs = Vec::new();
+    let key = if game == PackGame::Troy { mods::key } else { str::to_lowercase };
+    // Troy's mixed packs can hold a model and its cloth data in different packs.
+    let shared_cloth = (game == PackGame::Troy)
+        .then(|| readers.iter().flat_map(|(_, reader)| cloth_folders(reader, key)).collect::<HashSet<_>>());
     for (pack, (group, reader)) in readers.iter().enumerate() {
         let entries = &reader.index().entries;
-        let folder = |name: &str| name.rsplit_once('\\').map(|(folder, _)| folder.to_owned()).unwrap_or_default();
-        // a model beside cloth simulation data keeps its vertices
-        let cloth: HashSet<String> = entries
-            .iter()
-            .map(|e| e.name.to_lowercase())
-            .filter(|name| name.ends_with(".cloth"))
-            .map(|name| folder(&name))
-            .collect();
-        for (entry, e) in entries.iter().enumerate() {
-            let name = e.name.to_lowercase();
-            if !name.ends_with(group.extension()) {
-                continue;
+        let local_cloth;
+        let cloth = match &shared_cloth {
+            Some(shared) => shared,
+            None => {
+                local_cloth = cloth_folders(reader, key).collect();
+                &local_cloth
             }
+        };
+        for (entry, e) in entries.iter().enumerate() {
+            let name = key(&e.name);
+            let Some(group) = group.rule(&name) else { continue };
             if !seen.insert(name.clone()) {
                 *stats.skipped.entry("duplicate path").or_default() += 1;
-            } else if group.extension() == ".rigid_model_v2" && cloth.contains(&folder(&name)) {
+            } else if group.extension() == ".rigid_model_v2" && cloth.contains(model_folder(&name)) {
                 *stats.skipped.entry("cloth folder").or_default() += 1;
             } else {
-                jobs.push(Job { pack, entry, group: *group });
+                jobs.push(Job { pack, entry, group });
             }
         }
     }
     jobs
 }
 
-fn metadata() -> PackWriteMetadata {
+fn metadata(game: PackGame) -> PackWriteMetadata {
     PackWriteMetadata {
-        game: PackGame::Wh3,
+        game,
         byte_mask: 3,
         ref_file_count: 0,
         header_buffer: 0x7fff_ffffi32.to_le_bytes(),
@@ -220,7 +263,9 @@ struct Spool {
 
 /// Builds the pack at `output` from `sources` (game packs, read only), with `spool` as scratch file beside it. On any
 /// error neither file is left. At most `threads` entries are in memory at once.
+#[allow(clippy::too_many_arguments)]
 pub fn build(
+    game: PackGame,
     sources: &[(Group, PathBuf)],
     output: &Path,
     spool: &Path,
@@ -228,14 +273,16 @@ pub fn build(
     canceled: &(dyn Fn() -> bool + Sync),
     progress: &(dyn Fn(Progress) + Sync),
 ) -> Result<Stats, BuildError> {
-    let result = build_inner(sources, output, spool, threads, canceled, progress);
+    let result = build_inner(game, sources, output, spool, threads, canceled, progress);
     if result.is_err() {
         let _ = fs::remove_file(output);
     }
     result
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build_inner(
+    game: PackGame,
     sources: &[(Group, PathBuf)],
     output: &Path,
     spool: &Path,
@@ -248,14 +295,14 @@ fn build_inner(
     let mut readers = Vec::with_capacity(sources.len());
     for (group, path) in sources {
         check()?;
-        let reader = PackReader::open(&path.to_string_lossy(), PackGame::Wh3, DEFAULT_MAX_INDEX_BYTES)
+        let reader = PackReader::open(&path.to_string_lossy(), game, DEFAULT_MAX_INDEX_BYTES)
             .map_err(|e| failed(format!("Could not read {}: {}", path.display(), e.0)))?;
         readers.push((*group, reader));
     }
     let mut stats = Stats::default();
-    let jobs = plan(&readers, &mut stats);
+    let jobs = plan(game, &readers, &mut stats);
     let readers: Vec<PackReader> = readers.into_iter().map(|(_, reader)| reader).collect();
-    let (stats, _) = write_jobs(&readers, &jobs, stats, None, output, spool, threads, canceled, progress)?;
+    let (stats, _) = write_jobs(game, &readers, &jobs, stats, None, output, spool, threads, canceled, progress)?;
     if stats.pack_bytes == 0 {
         return Err(failed("The game packs have nothing to make low-detail copies of".to_owned()));
     }
@@ -290,6 +337,7 @@ struct Totals {
 /// Writes the small copies of `jobs` into a pack at `output`; none of them giving one leaves no pack (`pack_bytes` 0).
 #[allow(clippy::too_many_arguments)]
 fn write_jobs(
+    game: PackGame,
     readers: &[PackReader],
     jobs: &[Job],
     mut stats: Stats,
@@ -441,7 +489,7 @@ fn write_jobs(
     if bytes > MAX_OUTPUT {
         return Err(failed("The low-detail files are unexpectedly large".to_owned()));
     }
-    write_raw_pack(&output.to_string_lossy(), &entries, &metadata()).map_err(|e| failed(e.0))?;
+    write_raw_pack(&output.to_string_lossy(), &entries, &metadata(game)).map_err(|e| failed(e.0))?;
     check()?;
     stats.written = totals.written;
     stats.pack_bytes = fs::metadata(output).map_err(io)?.len();

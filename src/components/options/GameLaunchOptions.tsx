@@ -64,6 +64,7 @@ const MakeUnitsGeneralsOption = memo(() => {
 
 const ScriptLoggingOption = memo(() => {
   const text = useOptionText();
+  const isTroy = useAppSelector((state) => state.app.currentGame === "troy");
   const dispatch = useAppDispatch();
   const isScriptLoggingEnabled = useAppSelector((state) => state.app.isScriptLoggingEnabled);
 
@@ -71,7 +72,9 @@ const ScriptLoggingOption = memo(() => {
     <CheckboxRow
       id="toggle-script-logging"
       label={text(TEXT.scriptLogging)}
-      help={`${text(TEXT.scriptLogging1)} ${text(TEXT.scriptLogging2)}`}
+      help={
+        isTroy ? text({ key: "enableScriptLoggingTroy" }) : `${text(TEXT.scriptLogging1)} ${text(TEXT.scriptLogging2)}`
+      }
       checked={!!isScriptLoggingEnabled}
       onChange={() => dispatch(toggleIsScriptLoggingEnabled())}
     />
@@ -95,6 +98,7 @@ const SkipIntroMoviesOption = memo(() => {
 
 const DescribedLaunchOption = memo(({ optionId }: { optionId: string }) => {
   const text = useOptionText();
+  const isTroy = useAppSelector((state) => state.app.currentGame === "troy");
   const dispatch = useAppDispatch();
   const isGameOptimizationsEnabled = useAppSelector((state) => state.app.isGameOptimizationsEnabled);
   const isNativeLoggingEnabled = useAppSelector((state) => state.app.isNativeLoggingEnabled);
@@ -125,7 +129,7 @@ const DescribedLaunchOption = memo(({ optionId }: { optionId: string }) => {
       labelId={`toggle-${option}-label`}
       help={
         <>
-          <p>{text({ key: description })}</p>
+          <p>{text({ key: isTroy && option === "LowDetailAssets" ? "lowDetailAssetsTooltipTroy" : description })}</p>
           {disabled && <p className="text-amber-300">{text(TEXT.subOptionRequires)}</p>}
         </>
       }
@@ -171,6 +175,7 @@ const AutoStartCustomBattleOption = memo(() => {
 
 const AutoStartNewCampaignOption = memo(() => {
   const text = useOptionText();
+  const isTroy = useAppSelector((state) => state.app.currentGame === "troy");
   const dispatch = useAppDispatch();
   const isAutoStartNewCampaignEnabled = useAppSelector((state) => state.app.isAutoStartNewCampaignEnabled);
 
@@ -178,7 +183,7 @@ const AutoStartNewCampaignOption = memo(() => {
     <CheckboxRow
       id="toggleIsAutoStartNewCampaignEnabled"
       label={text(TEXT.newCampaign)}
-      help={`${text(TEXT.newCampaign1)} ${text(TEXT.newCampaign2)}`}
+      help={`${text(TEXT.newCampaign1)} ${text(isTroy ? { key: "autoStartNewCampaign2Troy" } : TEXT.newCampaign2)}`}
       checked={!!isAutoStartNewCampaignEnabled}
       onChange={() => dispatch(toggleIsAutoStartNewCampaignEnabled())}
     />

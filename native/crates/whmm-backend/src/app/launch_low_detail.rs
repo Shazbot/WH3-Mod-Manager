@@ -1,6 +1,6 @@
 //! The "low-detail assets" launch option: a pack of small copies of the game's own textures and models
-//! (`whmm_features::low_detail`), built on this PC into `<userData>/lowDetailAssets` and loaded below every mod. A child
-//! module of `launch.rs`. See docs/CACHES.md.
+//! (`whmm_features::low_detail`), built in a separate cache for each supported game and loaded below every mod.
+//! A child module of `launch.rs`. See docs/CACHES.md.
 //!
 //! The pack is never a mod: it is one `add_working_directory` and one `mod` line at the very end of the mod list, so
 //! every other pack wins over it (WHMM writes the list from the highest priority down). Its name also sorts after the
@@ -18,6 +18,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use whmm_core::pack::PackGame;
 use whmm_features::low_detail::{self, BuildError, Group, Progress, GENERATOR_VERSION, GROUPS};
 
 #[path = "launch_low_detail_mods.rs"]
@@ -51,7 +52,7 @@ const FREE_SPACE_NEEDED: u64 = 2 << 30;
 const MAX_BUILD_THREADS: usize = 16;
 const BUILD_FAILED: &str = "Couldn't build the low-detail assets; launching without them";
 
-/// One cache folder: a build and a cleanup never run at once.
+/// Cache builds and cleanup never run at once.
 static LOCK: Mutex<()> = Mutex::new(());
 
 fn lock() -> MutexGuard<'static, ()> {
@@ -84,14 +85,15 @@ struct Meta {
 }
 
 /// The source packs of the game in `data_folder` (the vanilla packs `manifest.txt` names) and the cache key they give.
-pub(super) fn sources(data_folder: &Path) -> Result<(Vec<(Group, PathBuf)>, Key), String> {
+pub(super) fn sources(game: PackGame, data_folder: &Path) -> Result<(Vec<(Group, PathBuf)>, Key), String> {
     let manifest = data_folder.join("manifest.txt");
     let text = fs::read(&manifest).map_err(|error| format!("Could not read {}: {error}", manifest.display()))?;
+    let group_of = if game == PackGame::Troy { Group::troy_pack } else { Group::of_pack };
     let (mut sources, mut packs) = (Vec::new(), Vec::new());
     for line in String::from_utf8_lossy(&text).lines() {
         let Some(name) = line.split_whitespace().next() else { continue };
         // a manifest name is a plain file name
-        let (Some(group), false) = (Group::of_pack(name), name.contains(['/', '\\'])) else { continue };
+        let (Some(group), false) = (group_of(name), name.contains(['/', '\\'])) else { continue };
         let path = data_folder.join(name);
         // a pack the manifest names but this install lacks is no source
         let Ok(metadata) = fs::metadata(&path) else { continue };
@@ -106,9 +108,16 @@ pub(super) fn sources(data_folder: &Path) -> Result<(Vec<(Group, PathBuf)>, Key)
     if sources.is_empty() {
         return Err(format!("No game packs to make low-detail copies of in {}", data_folder.display()));
     }
+    let groups = if game == PackGame::Troy {
+        // In the mixed packs, duplicate assets follow manifest priority (last listed wins).
+        sources.reverse();
+        vec![Group::TroyMixed.name().to_owned()]
+    } else {
+        GROUPS.iter().map(|group| group.name().to_owned()).collect()
+    };
     let key = Key {
         generator: GENERATOR_VERSION,
-        groups: GROUPS.iter().map(|group| group.name().to_owned()).collect(),
+        groups,
         data_folder: data_folder.to_string_lossy().into_owned(),
         packs,
     };
@@ -225,6 +234,7 @@ fn build_threads(available: usize) -> usize {
 }
 
 struct BuildRequest<'a> {
+    game: PackGame,
     dir: &'a Path,
     sources: &'a [(Group, PathBuf)],
     key: Key,
@@ -257,7 +267,7 @@ fn build(
         }
         let (pack, spool, target) = (dir.join(PACK_TEMP), dir.join(SPOOL_TEMP), dir.join(PACK_NAME));
         let threads = build_threads(std::thread::available_parallelism().map_or(1, usize::from));
-        let stats = low_detail::build(request.sources, &pack, &spool, threads, canceled, progress)?;
+        let stats = low_detail::build(request.game, request.sources, &pack, &spool, threads, canceled, progress)?;
         log::info!("Built the low-detail assets: {stats:?}");
         fs::rename(&pack, &target).map_err(failed)?;
         let meta = Meta {
@@ -279,8 +289,8 @@ fn build(
     result
 }
 
-fn cache_dir(user_data: &Path) -> PathBuf {
-    user_data.join(CACHE_DIR)
+fn cache_dir(user_data: &Path, game: PackGame) -> PathBuf {
+    user_data.join(if game == PackGame::Troy { "lowDetailAssetsTroy" } else { CACHE_DIR })
 }
 
 /// `<userData>`, empty before the shell said where it is.
@@ -336,6 +346,7 @@ fn pass(
             return Ok(Pass { step: Step::NeedsBuild, base_missing });
         }
         let request = BuildRequest {
+            game: work.game,
             dir: work.dir,
             sources: work.sources,
             key: work.key.clone(),
@@ -357,17 +368,20 @@ pub(super) async fn prepare(
     mods: Option<ModsInput>,
 ) -> Result<Lines, ()> {
     let user_data = user_data_dir(launch.state);
-    if captured.game != "wh3" || user_data.as_os_str().is_empty() {
+    let Some(game @ (PackGame::Wh3 | PackGame::Troy)) = PackGame::from_id(&captured.game) else {
+        return Ok(Lines::default());
+    };
+    if user_data.as_os_str().is_empty() {
         return Ok(Lines::default());
     }
-    let dir = cache_dir(&user_data);
+    let dir = cache_dir(&user_data, game);
     let data_folder = PathBuf::from(&captured.data_folder);
     let Some(input) = mods else {
         // an update of the game is noticed at a launch without the option too
         if let Err(error) = launch
             .backend
             .spawn_cpu(move || {
-                let current = sources(&data_folder).ok().map(|(_, key)| key);
+                let current = sources(game, &data_folder).ok().map(|(_, key)| key);
                 clean(&dir, current.as_ref(), now_ms(), false)
             })
             .await
@@ -383,8 +397,9 @@ pub(super) async fn prepare(
             let owned = owned.clone();
             move || {
                 let (user_data, dir, data_folder, input) = &*owned;
-                let (packs, key) = sources(data_folder).map_err(BuildError::Failed)?;
+                let (packs, key) = sources(game, data_folder).map_err(BuildError::Failed)?;
                 let work = mods::Work {
+                    game,
                     dir,
                     user_data,
                     data_folder,
@@ -430,6 +445,7 @@ pub(super) async fn prepare(
         .spawn_cpu(move || {
             let (user_data, dir, data_folder, input) = &*owned;
             let work = mods::Work {
+                game,
                 dir,
                 user_data,
                 data_folder,
@@ -485,30 +501,34 @@ impl AppApi<'_> {
     pub fn remove_unused_low_detail_assets(&self) {
         let state = self.state();
         let user_data = user_data_dir(state);
-        let dir = cache_dir(&user_data);
-        if user_data.as_os_str().is_empty() || !is_real_dir(&dir) {
+        if user_data.as_os_str().is_empty() {
             return;
         }
-        let Some(process) = games::process_name("wh3") else { return };
         let platform = if cfg!(windows) { "win32" } else { "linux" };
-        match launch_io::find_game_processes(process, platform) {
-            Ok(pids) if pids.is_empty() => {}
-            // running, or unknown: next time
-            _ => return,
-        }
-        let data_folder = state.read(|inner| {
-            inner
-                .fields
-                .get("gamesToGameFolderPaths")
-                .and_then(|all| all.get("wh3"))
-                .and_then(|paths| paths.get("dataFolder"))
-                .and_then(whmm_core::json::Json::as_str)
-                .filter(|folder| !folder.is_empty())
-                .map(PathBuf::from)
-        });
-        let current = data_folder.and_then(|folder| sources(&folder).ok()).map(|(_, key)| key);
-        if let Err(error) = clean(&dir, current.as_ref(), now_ms(), true) {
-            log::warn!("Could not delete the low-detail assets: {error}");
+        for game in [PackGame::Wh3, PackGame::Troy] {
+            let dir = cache_dir(&user_data, game);
+            if !is_real_dir(&dir) {
+                continue;
+            }
+            let Some(process) = games::process_name(game.id()) else { continue };
+            match launch_io::find_game_processes(process, platform) {
+                Ok(pids) if pids.is_empty() => {}
+                _ => continue,
+            }
+            let data_folder = state.read(|inner| {
+                inner
+                    .fields
+                    .get("gamesToGameFolderPaths")
+                    .and_then(|all| all.get(game.id()))
+                    .and_then(|paths| paths.get("dataFolder"))
+                    .and_then(whmm_core::json::Json::as_str)
+                    .filter(|folder| !folder.is_empty())
+                    .map(PathBuf::from)
+            });
+            let current = data_folder.and_then(|folder| sources(game, &folder).ok()).map(|(_, key)| key);
+            if let Err(error) = clean(&dir, current.as_ref(), now_ms(), true) {
+                log::warn!("Could not delete the low-detail assets for {}: {error}", game.id());
+            }
         }
     }
 }

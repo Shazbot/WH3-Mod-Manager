@@ -20,6 +20,8 @@ use std::sync::Arc;
 
 use rayon::prelude::*;
 
+use whmm_core::pack::PackGame;
+
 use crate::context::Context;
 use crate::discovery::{
     discover_game_folders, parse_manifest_pack_names, validate_manifest_pack_name,
@@ -242,7 +244,8 @@ pub fn prepare(context: &Context, inputs: &Inputs) -> Result<Environment> {
         vanilla.extend(
             one_language(names)
                 .iter()
-                .map(|name| resolve_child(&data, name)),
+                .map(|name| resolve_child(&data, name))
+                .filter(|path| context.pack_game != PackGame::Troy || std::path::Path::new(path).is_file()),
         );
         manifest_source = Some(resolve_child(&data, "manifest.txt"));
     }

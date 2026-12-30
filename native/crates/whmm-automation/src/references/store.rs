@@ -22,7 +22,7 @@ use crate::error::{AutomationError, Code, Result};
 use crate::object;
 use crate::pack_access::ClosedPack;
 pub use crate::tables::TableData;
-use crate::tables::{cached_table, decode_table};
+use crate::tables::{cached_table, decode_table_for_game};
 use crate::value::Value;
 
 pub struct ModelPart {
@@ -373,7 +373,7 @@ impl<'a> Store<'a> {
 
     /// The same without keeping it, for a caller that has its own use for the rows.
     pub fn read_table(&self, candidate: Candidate) -> Result<TableData> {
-        decode_table(self.entry_name(candidate), &self.table_payload(candidate)?)
+        decode_table_for_game(self.context.pack_game, self.entry_name(candidate), &self.table_payload(candidate)?)
     }
 
     fn table_payload(&self, candidate: Candidate) -> Result<Vec<u8>> {

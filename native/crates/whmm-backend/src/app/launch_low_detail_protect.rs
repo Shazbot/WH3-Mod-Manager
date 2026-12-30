@@ -69,9 +69,9 @@ fn is_unit_table(key: &str) -> bool {
 }
 
 /// Whether any of the data mods holds a visual file or a row of [`TABLES`]; without either nothing is protected.
-pub(super) fn needs_scan(data_packs: &[&Path]) -> Result<bool, BuildError> {
+pub(super) fn needs_scan(game: PackGame, data_packs: &[&Path]) -> Result<bool, BuildError> {
     for path in data_packs {
-        let reader = PackReader::open(&path.to_string_lossy(), PackGame::Wh3, DEFAULT_MAX_INDEX_BYTES)
+        let reader = PackReader::open(&path.to_string_lossy(), game, DEFAULT_MAX_INDEX_BYTES)
             .map_err(|e| BuildError::Failed(format!("Could not read {}: {}", path.display(), e.0)))?;
         let relevant = reader.index().entries.iter().any(|entry| {
             let name = pack_file_path_key(&entry.name);
@@ -287,8 +287,9 @@ fn references_of_entry(store: &Store, source: Candidate) -> Result<Option<Vec<St
 }
 
 /// A context for reading packs, sharing the reference files of the headless tools.
-fn context(user_data: &Path) -> Context {
+fn context(game: PackGame, user_data: &Path) -> Context {
     let mut context = Context::new(FilesystemPolicy::new(None, None, CancelToken::default()));
+    context.pack_game = game;
     // the reference files on disk are used only along with a memory cache
     context.set_cache(Arc::new(MemoryCache::new(MEMORY_MIB, false)));
     context.disk = DiskReferences::new(Some(&user_data.to_string_lossy()), None);
@@ -382,11 +383,12 @@ fn fingerprint(
 
 /// The [`fingerprint`] of every pack, in the current thread pool.
 pub(super) fn fingerprints(
+    game: PackGame,
     user_data: &Path,
     packs: &[&Path],
     canceled: &(dyn Fn() -> bool + Sync),
 ) -> Result<Vec<Option<String>>, BuildError> {
-    let context = context(user_data);
+    let context = context(game, user_data);
     packs.par_iter().map(|path| fingerprint(&context, path, canceled)).collect()
 }
 
@@ -399,6 +401,7 @@ thread_local! {
 /// The path keys (sorted) that must not be shrunk. `mods` are the packs of the mod list, highest priority first, each
 /// with whether it is a data mod.
 pub(super) fn protected_paths(
+    game: PackGame,
     user_data: &Path,
     data_folder: &Path,
     mods: &[(PathBuf, bool)],
@@ -406,7 +409,7 @@ pub(super) fn protected_paths(
 ) -> Result<Vec<String>, BuildError> {
     #[cfg(test)]
     SCANS.set(SCANS.get() + 1);
-    let context = context(user_data);
+    let context = context(game, user_data);
     let game_data = data_folder.to_string_lossy().into_owned();
     let paths: Vec<(String, bool)> =
         mods.iter().rev().map(|(path, data)| (path.to_string_lossy().into_owned(), *data)).collect();

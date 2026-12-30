@@ -1267,7 +1267,11 @@ const Sidebar = memo(() => {
                       "requires" in entry && !describedLaunchOptionValues[entry.requires]
                         ? localized.lowDetailSubOptionRequires
                         : undefined,
-                      localized[entry.description],
+                      localized[
+                        currentGame === "troy" && entry.option === "LowDetailAssets"
+                          ? "lowDetailAssetsTooltipTroy"
+                          : entry.description
+                      ],
                       "level" in entry ? entry.level : 0,
                     )}
                     {entry.option === "GameOptimizations" && (

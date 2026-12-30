@@ -416,6 +416,45 @@ fn the_units_as_generals_entry_reproduces_the_option_pack_golden() {
     assert_eq!(sha256_hex(&out), sha256_hex(&golden));
 }
 
+#[test]
+fn troy_launch_packs_use_its_frontend_loader_and_startup_movies() {
+    let dir = temp_dir("troy-options");
+    for campaign in [false, true] {
+        let path = dir.join(if campaign { "campaign.pack" } else { "battle.pack" });
+        let args = launch_packs::WriteOptionPackArgs {
+            path_units: vec![],
+            game: "troy".into(),
+            flags: launch_packs::OptionPackFlags {
+                skip_intro_movies: true,
+                script_logging: true,
+                auto_start_custom_battle: !campaign,
+                auto_start_new_campaign: campaign,
+                ..Default::default()
+            },
+            auto_start_scripts: Some(prep::auto_start_scripts("troy")),
+            mixer_startpos_path: None,
+            mimalloc_dll: None,
+            lua_socket_loader: None,
+            units_as_generals_base64: None,
+        };
+        launch_packs::write_pack(&path, PackGame::Troy, &args).unwrap();
+        let reader = PackReader::open(&path.to_string_lossy(), PackGame::Troy, DEFAULT_MAX_INDEX_BYTES).unwrap();
+        let entries = &reader.index().entries;
+        let has = |name: &str| entries.iter().any(|entry| entry.name == name);
+        assert_eq!(entries.len(), if campaign { 6 } else { 5 });
+        for i in 1..=3 {
+            assert!(has(&format!(r"movies\startup_movie_0{i}.ca_vp8")));
+        }
+        assert!(has(r"script\enable_console_logging"));
+        assert_eq!(has(r"script\campaign\mod\pj_auto_new_campaign_continue.lua"), campaign);
+        let name = if campaign { "pj_auto_new_campaign" } else { "pj_auto_custom_battles" };
+        let index = entries.iter().position(|e| e.name == format!(r"script\mod_frontend\{name}.lua")).unwrap();
+        let lua = reader.read_payload(index, DEFAULT_MAX_LOGICAL_PAYLOAD_BYTES).unwrap();
+        assert!(lua.starts_with(format!("local campaign = {campaign}\n").as_bytes()));
+    }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
 /// The option pack container around one entry, as the launch writes it.
 fn dir_pack_bytes(entries: Vec<(&str, Vec<u8>)>) -> Vec<u8> {
     let dir = temp_dir("optpack");
@@ -1539,7 +1578,7 @@ fn option_packs_with_a_mixer_startpos_are_the_golden_ones() {
             path_units: Vec::new(),
             game: "wh3".into(),
             flags: launch_packs::OptionPackFlags { skip_intro_movies, script_logging, auto_start_custom_battle: false, auto_start_new_campaign, ..Default::default() },
-            auto_start_scripts: auto_start_new_campaign.then(crate::app::launch::prep::auto_start_scripts),
+            auto_start_scripts: auto_start_new_campaign.then(|| crate::app::launch::prep::auto_start_scripts("wh3")),
             mixer_startpos_path: startpos,
             mimalloc_dll: None,
             lua_socket_loader: None,
@@ -1609,7 +1648,7 @@ fn every_option_pack_manifest_case_is_written_byte_for_byte() {
                     auto_start_new_campaign: on("isAutoStartNewCampaignEnabled"),
                     ..Default::default()
                 },
-                auto_start_scripts: auto.then(prep::auto_start_scripts),
+                auto_start_scripts: auto.then(|| prep::auto_start_scripts(case["game"].as_str().unwrap())),
                 mixer_startpos_path: startpos,
                 mimalloc_dll: None,
                 lua_socket_loader: case["luaSocketLoader"].as_str().map(str::to_owned),

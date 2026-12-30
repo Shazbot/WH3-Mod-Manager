@@ -130,7 +130,8 @@ pub const SUPPORTED_GAME_OPTIONS: &[(&str, &str)] = &[
 /// `gameToSupportedGameOptions`: the supported-option names of a game (`src/supportedGames.ts`).
 pub fn supported_game_options(id: &str) -> &'static [&'static str] {
     match id {
-        "wh2" | "attila" | "troy" | "pharaoh" | "dynasties" | "thrones" => &["ScriptLogging"],
+        "wh2" | "attila" | "pharaoh" | "dynasties" | "thrones" => &["ScriptLogging"],
+        "troy" => &["SkipIntroMovies", "ScriptLogging", "AutoStartCustomBattle", "AutoStartNewCampaign", "LowDetailAssets"],
         "wh3" => &[
             "MakeUnitsGenerals",
             "SkipIntroMovies",

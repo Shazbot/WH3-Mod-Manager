@@ -11,6 +11,8 @@ use whmm_core::db::{
     ParsedTable, Schema,
 };
 
+use whmm_core::pack::PackGame;
+
 use crate::cache::{Key, Kind};
 use crate::context::{Context, CACHE_CONTENT};
 use crate::error::{AutomationError, Code, Result};
@@ -169,6 +171,10 @@ pub struct LoadedTable {
 }
 
 pub fn load_packed_table(path: &str, buffer: &[u8]) -> Result<LoadedTable> {
+    load_packed_table_for_game(PackGame::Wh3, path, buffer)
+}
+
+fn load_packed_table_for_game(game: PackGame, path: &str, buffer: &[u8]) -> Result<LoadedTable> {
     let packed = normalize_internal_pack_path(path)?;
     if packed.to_lowercase().ends_with(".loc") {
         let parsed = parse_loc_table(buffer).map_err(|e| {
@@ -191,11 +197,21 @@ pub fn load_packed_table(path: &str, buffer: &[u8]) -> Result<LoadedTable> {
         })?
         .name;
     let unsupported = |message: String| AutomationError::new(Code::Unsupported, message);
-    let schema = bundled_schema();
+    let schema = match game {
+        PackGame::Troy => {
+            static TROY: OnceLock<Schema> = OnceLock::new();
+            TROY.get_or_init(|| {
+                Schema::from_zst_bytes(include_bytes!("../../../../schema/schema_troy.json.zst")).unwrap_or_default()
+            })
+        }
+        _ => bundled_schema(),
+    };
     if schema.table_names().is_empty() {
-        return Err(unsupported(
-            "Bundled WH3 DB schema is unavailable".to_string(),
-        ));
+        return Err(unsupported(if game == PackGame::Troy {
+            "Bundled Troy DB schema is unavailable".to_string()
+        } else {
+            "Bundled WH3 DB schema is unavailable".to_string()
+        }));
     }
     if schema.versions(table).is_none_or(<[DbVersion]>::is_empty) {
         return Err(unsupported(format!(
@@ -218,7 +234,7 @@ pub fn load_packed_table(path: &str, buffer: &[u8]) -> Result<LoadedTable> {
             }
             AutomationError::with(Code::Unsupported, message, details)
         })?;
-    let parsed = parse_db_table_ctx(buffer, version, Some("wh3")).map_err(|e| {
+    let parsed = parse_db_table_ctx(buffer, version, Some(game.id())).map_err(|e| {
         AutomationError::new(Code::Validation, format!("Invalid DB table {packed}: {e}"))
     })?;
     Ok(LoadedTable {
@@ -343,11 +359,15 @@ impl TableData {
 
 /// Decodes a table file, with what the schema says of its version.
 pub fn decode_table(name: &str, payload: &[u8]) -> Result<TableData> {
-    let loaded = load_packed_table(name, payload)?;
+    decode_table_for_game(PackGame::Wh3, name, payload)
+}
+
+pub(crate) fn decode_table_for_game(game: PackGame, name: &str, payload: &[u8]) -> Result<TableData> {
+    let loaded = load_packed_table_for_game(game, name, payload)?;
     let rows = table_rows(&loaded)?;
-    let extra = match loaded.is_loc {
-        true => VersionExtra::default(),
-        false => version_extra(&loaded.table, loaded.version.version),
+    let extra = match (loaded.is_loc, game) {
+        (false, PackGame::Wh3) => version_extra(&loaded.table, loaded.version.version),
+        _ => VersionExtra::default(),
     };
     Ok(TableData {
         is_loc: loaded.is_loc,
@@ -385,7 +405,7 @@ pub fn cached_table(
             return Ok(table);
         }
     }
-    let table = Arc::new(decode_table(name, &payload()?)?);
+    let table = Arc::new(decode_table_for_game(context.pack_game, name, &payload()?)?);
     if let Some((cache, key)) = cache.zip(key) {
         cache.count_source_fallback();
         cache.insert(key, table.clone(), table.bytes());

@@ -127,7 +127,7 @@ export const gameToSupportedGameOptions: Record<SupportedGames, SupportedGameOpt
   ],
   threeKingdoms: ["SkipIntroMovies", "ScriptLogging"],
   attila: ["ScriptLogging"],
-  troy: ["ScriptLogging"],
+  troy: ["SkipIntroMovies", "ScriptLogging", "AutoStartCustomBattle", "AutoStartNewCampaign", "LowDetailAssets"],
   pharaoh: ["ScriptLogging"],
   dynasties: ["ScriptLogging"],
   rome2: [],

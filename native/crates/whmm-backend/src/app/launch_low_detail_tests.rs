@@ -54,8 +54,8 @@ fn write_sky(data: &Path, side: u32) {
 }
 
 fn build_in(dir: &Path, data: &Path, now: u64, free: u64) -> Result<PathBuf, BuildError> {
-    let (packs, key) = sources(data).unwrap();
-    let request = BuildRequest { dir, sources: &packs, key, now, free_space: &|_| Ok(free) };
+    let (packs, key) = sources(PackGame::Wh3, data).unwrap();
+    let request = BuildRequest { game: PackGame::Wh3, dir, sources: &packs, key, now, free_space: &|_| Ok(free) };
     build(request, &|| false, &|_| {})
 }
 
@@ -71,7 +71,7 @@ fn names(dir: &Path) -> Vec<String> {
 fn the_cache_is_built_used_and_rebuilt_when_the_game_changes() {
     let root = temp_dir("key");
     let (data, dir) = (data_folder(&root), root.join(CACHE_DIR));
-    let (packs, key) = sources(&data).unwrap();
+    let (packs, key) = sources(PackGame::Wh3, &data).unwrap();
     // the manifest's data.pack is no source and variants.pack is not there
     assert_eq!(packs.len(), 1);
     assert_eq!(use_cached(&dir, &key, T0), None);
@@ -98,7 +98,7 @@ fn the_cache_is_built_used_and_rebuilt_when_the_game_changes() {
     // a game update changes a source pack
     build_in(&dir, &data, T0, u64::MAX).unwrap();
     write_sky(&data, 512);
-    let changed = sources(&data).unwrap().1;
+    let changed = sources(PackGame::Wh3, &data).unwrap().1;
     assert_ne!(changed, key);
     assert_eq!(use_cached(&dir, &changed, T0), None);
     clean(&dir, Some(&changed), T0, false).unwrap();
@@ -110,7 +110,7 @@ fn the_cache_is_built_used_and_rebuilt_when_the_game_changes() {
 fn an_unused_cache_expires_after_seven_days_at_start_only() {
     let root = temp_dir("expiry");
     let (data, dir) = (data_folder(&root), root.join(CACHE_DIR));
-    let (_, key) = sources(&data).unwrap();
+    let (_, key) = sources(PackGame::Wh3, &data).unwrap();
     build_in(&dir, &data, T0, u64::MAX).unwrap();
     // exactly seven days, a clock that went back, and a launch check keep it
     for (now, expire) in [(T0 + 7 * DAY, true), (T0 - 30 * DAY, true), (T0 + 30 * DAY, false)] {
@@ -180,7 +180,7 @@ fn leftover_temporaries_go_and_a_failed_or_canceled_build_leaves_nothing() {
     build_in(&dir, &data, T0, u64::MAX).unwrap();
     fs::write(dir.join("cache.json.1.2.tmp"), "x").unwrap();
     fs::write(dir.join(SPOOL_TEMP), "x").unwrap();
-    let (packs, key) = sources(&data).unwrap();
+    let (packs, key) = sources(PackGame::Wh3, &data).unwrap();
     clean(&dir, Some(&key), T0, false).unwrap();
     assert_eq!(names(&dir), ["cache.json", PACK_NAME]);
 
@@ -191,7 +191,7 @@ fn leftover_temporaries_go_and_a_failed_or_canceled_build_leaves_nothing() {
     assert!(message.contains("2 GB of free space") && message.contains("100 MB are free"), "{message}");
     assert!(!dir.exists());
 
-    let request = BuildRequest { dir: &dir, sources: &packs, key, now: T0, free_space: &|_| Ok(u64::MAX) };
+    let request = BuildRequest { game: PackGame::Wh3, dir: &dir, sources: &packs, key, now: T0, free_space: &|_| Ok(u64::MAX) };
     assert_eq!(build(request, &|| true, &|_| {}), Err(BuildError::Canceled));
     assert!(!dir.exists());
     fs::remove_dir_all(root).unwrap();

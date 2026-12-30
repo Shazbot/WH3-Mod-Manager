@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use whmm_platform::file_identity::{self, RawStat};
 use whmm_core::pack::{
-    read_pack_index_from, PackEntry, PackError, PackGame, PackIndex, PackReader,
+    read_pack_index_from, PackEntry, PackError, PackIndex, PackReader,
     DEFAULT_MAX_INDEX_BYTES,
 };
 
@@ -86,7 +86,7 @@ fn open(context: &Context, requested: &str, cached: bool, pin: bool) -> Result<P
                     size,
                     &canonical,
                     canonical.clone(),
-                    PackGame::Wh3,
+                    context.pack_game,
                     DEFAULT_MAX_INDEX_BYTES,
                 )
                 .map_err(|e| invalid(e.0))?,

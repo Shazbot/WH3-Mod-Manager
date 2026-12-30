@@ -108,7 +108,7 @@ Flags:
   --skip-intros, --script-logging, --auto-start-battle, --auto-start-campaign  Turn on a launch option for this launch
   --optimize-game      Turn on game optimizations for this launch (wh3 only)
   --native-logging     Turn on native script logging for this launch; also turns on script logging (wh3 only)
-  --low-detail-assets  Turn on low-detail test assets for this launch (wh3 only)
+  --low-detail-assets  Turn on low-detail test assets for this launch (wh3 and troy)
   --no-low-detail-mods With low-detail assets, leave the enabled mods' assets as they are for this launch
   --low-detail-data-mods With low-detail assets, also shrink what mods in data hold and use for this launch
   --low-detail-exclude <mod> With low-detail assets, keep this mod and what its units use at full detail (repeatable; replaces the app's list for this launch)

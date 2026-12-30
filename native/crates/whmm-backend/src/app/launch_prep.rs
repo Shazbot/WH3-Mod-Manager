@@ -547,8 +547,15 @@ fn vanilla_pack_mods(game: &str, data_folder: &str) -> Vec<LaunchMod> {
         .collect()
 }
 
-/// The auto-start Lua texts of `src/helperPackData.ts`.
-pub(super) fn auto_start_scripts() -> AutoStartScripts {
+pub(super) fn auto_start_scripts(game: &str) -> AutoStartScripts {
+    if game == "troy" {
+        let frontend = include_str!("launch_prep/troy_auto_start.lua");
+        return AutoStartScripts {
+            custom_battle: format!("local campaign = false\n{frontend}"),
+            new_campaign: format!("local campaign = true\n{frontend}"),
+            new_campaign_continue: include_str!("launch_prep/pj_auto_new_campaign_continue.lua").to_owned(),
+        };
+    }
     AutoStartScripts {
         custom_battle: include_str!("launch_prep/pj_auto_custom_battles.lua").to_owned(),
         new_campaign: include_str!("launch_prep/pj_auto_new_campaign.lua").to_owned(),
@@ -871,7 +878,7 @@ async fn option_pack(
             disabled_game_optimizations: options.disabled_game_optimizations.clone(),
             native_logging: options.native_logging,
         },
-        auto_start_scripts: auto_start.then(auto_start_scripts),
+        auto_start_scripts: auto_start.then(|| auto_start_scripts(&captured.game)),
         mixer_startpos_path: mixer_path,
         mimalloc_dll,
         lua_socket_loader: lua_loader,

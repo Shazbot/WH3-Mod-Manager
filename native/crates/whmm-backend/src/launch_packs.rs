@@ -134,7 +134,7 @@ const NATIVE_LOGGING_ENTRIES: [(&str, &[u8]); 2] = [
     ("script\\_lib\\mod\\wh3_ext_native_logging.lua", include_bytes!("../resources/launch-patches/wh3_ext_native_logging.lua")),
 ];
 
-/// `gameToIntroMovies` (`src/supportedGames.ts`); every other game has none.
+/// Startup videos replaced by the skip-intro option.
 fn intro_movies(game: PackGame) -> &'static [&'static str] {
     match game {
         PackGame::Wh3 => &[
@@ -144,6 +144,11 @@ fn intro_movies(game: PackGame) -> &'static [&'static str] {
             "movies\\startup_movie_02.ca_vp8",
             "movies\\startup_movie_03.ca_vp8",
             "movies\\startup_movie_04.ca_vp8",
+        ],
+        PackGame::Troy => &[
+            "movies\\startup_movie_01.ca_vp8",
+            "movies\\startup_movie_02.ca_vp8",
+            "movies\\startup_movie_03.ca_vp8",
         ],
         PackGame::ThreeKingdoms => &["movies\\startup_movie_01.ca_vp8", "movies\\startup_movie_02.ca_vp8"],
         _ => &[],
@@ -252,10 +257,15 @@ fn build_entries(
             .auto_start_scripts
             .as_ref()
             .ok_or_else(|| invalid("autoStartScripts is required when an auto-start option is on"))?;
-        if args.flags.auto_start_custom_battle {
-            entries.push((AUTO_CUSTOM_BATTLE_ENTRY, scripts.custom_battle.as_bytes().to_vec()));
+        let (battle, campaign) = if game == PackGame::Troy {
+            ("script\\mod_frontend\\pj_auto_custom_battles.lua", "script\\mod_frontend\\pj_auto_new_campaign.lua")
         } else {
-            entries.push((AUTO_NEW_CAMPAIGN_ENTRY, scripts.new_campaign.as_bytes().to_vec()));
+            (AUTO_CUSTOM_BATTLE_ENTRY, AUTO_NEW_CAMPAIGN_ENTRY)
+        };
+        if args.flags.auto_start_custom_battle {
+            entries.push((battle, scripts.custom_battle.as_bytes().to_vec()));
+        } else {
+            entries.push((campaign, scripts.new_campaign.as_bytes().to_vec()));
             entries.push((AUTO_NEW_CAMPAIGN_CONTINUE_ENTRY, scripts.new_campaign_continue.as_bytes().to_vec()));
         }
     }
@@ -1087,7 +1097,7 @@ mod tests {
 
     #[test]
     fn intro_movie_games() {
-        for game in ["wh3", "threeKingdoms"] {
+        for game in ["wh3", "threeKingdoms", "troy"] {
             let mut one = args(game);
             one.flags.skip_intro_movies = true;
             let entries = build_entries(PackGame::from_id(game).unwrap(), &one).unwrap().0;
