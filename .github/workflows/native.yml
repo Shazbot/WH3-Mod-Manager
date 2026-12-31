@@ -107,6 +107,9 @@ jobs:
 
       - run: yarn typecheck:full
 
+      # Not tracked; the package and asset host suites need it.
+      - run: yarn fetch:asset-host
+
       - name: Build and verify Steam sidecar (Windows x64)
         if: runner.os == 'Windows'
         run: yarn build:steam-worker

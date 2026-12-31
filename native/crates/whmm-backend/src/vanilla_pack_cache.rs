@@ -1401,6 +1401,8 @@ mod ensure_tests {
         assert!(open_index(&path, Some(&old)).unwrap().is_err());
 
         std::fs::remove_file(&path).unwrap();
+        // The same bytes written within one tick of the file system clock would look like the unchanged file.
+        std::thread::sleep(std::time::Duration::from_millis(50));
         let rewritten = ensure(41);
         assert_eq!(rewritten.path.as_deref(), Some(path.as_str()));
         assert!(rewritten.confirmation > patched.confirmation);

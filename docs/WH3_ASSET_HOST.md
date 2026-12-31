@@ -42,7 +42,7 @@ To update the bundled host, run `scripts/update-wh3-asset-host.ps1 [-AssetEditor
 
 The exe is not tracked (`.gitignore`). `host-build.txt` is, and it names the build by commit and SHA-256. The exe itself is a release asset of the fork `Shazbot/TheAssetEditor`: pre-release `wh3-asset-host-<commit, 12 characters>`, file `WH3AssetHost-<sha256, 12 characters>.exe` (`scripts/wh3-asset-host-release.cjs`).
 
-- `yarn fetch:asset-host` downloads the build if the exe is missing and checks its hash. It never replaces a different local exe without `--force`. `yarn package:tauri` runs it on both systems, so CI needs no other step. `yarn start` doesn't: in a new clone, run it once.
+- `yarn fetch:asset-host` downloads the build if the exe is missing and checks its hash. It never replaces a different local exe without `--force`. `yarn package:tauri` runs it on both systems; the test jobs of CI run it as a step of their own. `yarn start` doesn't: in a new clone, run it once.
 - `yarn publish:asset-host` uploads the local exe. It needs a logged-in `gh`, and the fork commit must be on GitHub. Publish before you push the new `host-build.txt`, or the CI package jobs fail.
 
 `yarn verify:asset-host` (`scripts/verify-wh3-asset-host.cjs`) checks only that the exe (and `WH3NativePatchHelper.exe`) exists and is not empty. It does not compare against `host-build.txt`.

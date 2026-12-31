@@ -272,8 +272,8 @@ async function main() {
   if (process.platform === "linux" && process.arch === "x64") return require("./package-tauri-linux.cjs").main();
   if (process.platform !== "win32" || process.arch !== "x64") fail("only Windows x64 and Linux x64 can be packaged");
   const version = appVersion();
-  preflight();
   runScript("wh3-asset-host-release.cjs", "fetch");
+  preflight();
   const bootstrapper = await webview2Bootstrapper();
 
   runScript("typecheck-full.cjs");
