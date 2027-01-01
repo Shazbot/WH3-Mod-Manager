@@ -238,11 +238,10 @@ const Sidebar = memo(() => {
     event.preventDefault();
     if (gameStartOptions.length === 0) return;
     const bounds = event.currentTarget.getBoundingClientRect();
-    const left = event.clientX || bounds.left;
-    const top = event.clientY || bounds.bottom;
+    // The menu (w-72, 288px) sits left of the button, so the button stays visible at any menu height.
     setGameStartMenuPosition({
-      left: Math.max(8, Math.min(left, window.innerWidth - 296)),
-      top: Math.max(8, top),
+      left: Math.max(8, bounds.left - 296),
+      top: Math.max(8, bounds.top),
     });
   };
 
@@ -288,7 +287,7 @@ const Sidebar = memo(() => {
     return (
       <div key={key} className="make-tooltip-w-full">
         {/* Portalled above the menu's layer; shows on hover and on keyboard focus. */}
-        <SidebarTooltip placement="right" content={<p className="max-w-xs">{description}</p>}>
+        <SidebarTooltip placement="left" content={<p className="max-w-xs">{description}</p>}>
           {button}
         </SidebarTooltip>
         <span id={descriptionId} hidden>
