@@ -1,6 +1,6 @@
 import React from "react";
 import { configureStore } from "@reduxjs/toolkit";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Provider } from "react-redux";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -539,6 +539,113 @@ describe("multiple pack viewer tabs", () => {
     await user.click(screen.getByRole("button", { name: "Discard and Close" }));
     await waitFor(() => expect(store.getState().app.packsData[packPath]).toBeUndefined());
     expect(viewerClosedPack).toHaveBeenCalledWith(packPath);
+  });
+
+  const openDirtyPacks = async (packPaths: string[]) => {
+    let attemptClose: (() => void) | undefined;
+    const api = {
+      viewerClosedPack: vi.fn(),
+      setViewerActivePack: vi.fn(),
+      getDataFolder: vi.fn(async () => "K:\\data"),
+      closeWindow: vi.fn(),
+      guardWindowClose: vi.fn((onCloseAttempt: () => void) => {
+        attemptClose = onCloseAttempt;
+        return () => (attemptClose = undefined);
+      }),
+      savePackWithUnsavedFiles: vi.fn(async (_path: string): Promise<{ success: boolean; error?: string }> => ({
+        success: true,
+      })),
+      savePackAsWithUnsavedFiles: vi.fn(async (_path: string) => ({ success: true, savedPath: "" })),
+    };
+    window.api = api as unknown as NonNullable<Window["api"]>;
+    const store = configureStore({
+      reducer: { app: appReducer },
+      preloadedState: {
+        app: {
+          ...initialState,
+          packsData: Object.fromEntries(packPaths.map((path) => [path, pack(path, path.split(/[\\/]/).pop()!)])),
+          unsavedPacksData: Object.fromEntries(
+            packPaths.map((path) => [path, [file(`whmmflows\\${path.length}.json`)]]),
+          ),
+        },
+      },
+    });
+    render(
+      <Provider store={store}>
+        <LocalizationContext.Provider value={{ filter: "Filter" }}>
+          <ModsViewer />
+        </LocalizationContext.Provider>
+      </Provider>,
+    );
+    for (const packPath of packPaths) store.dispatch(requestOpenPackTab(packPath));
+    await waitFor(() =>
+      expect(screen.getAllByRole("button", { name: /^Close .*pack$/ })).toHaveLength(packPaths.length),
+    );
+    return { api, store, closeWindow: () => act(() => attemptClose?.()), isGuarded: () => !!attemptClose };
+  };
+
+  it("saves a dirty pack before its tab closes, and keeps the tab when that fails or is cancelled", async () => {
+    const user = userEvent.setup();
+    const packPath = "A:\\mods\\dirty.pack";
+    const { api, store } = await openDirtyPacks([packPath]);
+    const isOpen = () => store.getState().app.packsData[packPath] != undefined;
+
+    await user.click(screen.getByRole("button", { name: "Close dirty.pack" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByText("Save and Close")).toBeNull();
+    expect(isOpen()).toBe(true);
+
+    api.savePackWithUnsavedFiles.mockResolvedValueOnce({ success: false, error: "disk full" });
+    await user.click(screen.getByRole("button", { name: "Close dirty.pack" }));
+    await user.click(screen.getByRole("button", { name: "Save and Close" }));
+    expect(await screen.findByText(/disk full/)).toBeInTheDocument();
+    expect(isOpen()).toBe(true);
+    expect(api.viewerClosedPack).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: /^OK$/i }));
+
+    await user.click(screen.getByRole("button", { name: "Close dirty.pack" }));
+    await user.click(screen.getByRole("button", { name: "Save and Close" }));
+    await waitFor(() => expect(isOpen()).toBe(false));
+    expect(api.savePackWithUnsavedFiles).toHaveBeenLastCalledWith(packPath);
+    expect(api.closeWindow).not.toHaveBeenCalled();
+  });
+
+  it("asks before the window closes over unsaved changes, and saves every pack", async () => {
+    const user = userEvent.setup();
+    const paths = ["A:\\mods\\first.pack", "A:\\mods\\second.pack", "memory://new.pack"];
+    const { api, closeWindow } = await openDirtyPacks(paths);
+
+    closeWindow();
+    await user.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(api.closeWindow).not.toHaveBeenCalled();
+
+    closeWindow();
+    await user.click(await screen.findByRole("button", { name: "Save and Close" }));
+    await waitFor(() => expect(screen.getByDisplayValue("K:\\data")).toBeInTheDocument());
+    expect(api.savePackWithUnsavedFiles.mock.calls).toEqual([[paths[0]], [paths[1]]]);
+    expect(api.closeWindow).not.toHaveBeenCalled();
+
+    // The pack without a file still has to get a name and a folder.
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.closeWindow).toHaveBeenCalledOnce());
+    expect(api.savePackAsWithUnsavedFiles.mock.calls[0][0]).toBe(paths[2]);
+    expect(api.viewerClosedPack.mock.calls).toEqual(paths.map((path) => [path]));
+  });
+
+  it("discards on request when the window closes, and guards it only while there are changes", async () => {
+    const user = userEvent.setup();
+    const packPath = "A:\\mods\\dirty.pack";
+    const { api, store, closeWindow, isGuarded } = await openDirtyPacks([packPath]);
+    expect(isGuarded()).toBe(true);
+
+    closeWindow();
+    await user.click(await screen.findByRole("button", { name: "Discard and Close" }));
+    expect(api.viewerClosedPack).toHaveBeenCalledWith(packPath);
+    expect(api.closeWindow).toHaveBeenCalledOnce();
+    expect(api.savePackWithUnsavedFiles).not.toHaveBeenCalled();
+
+    act(() => void store.dispatch(setUnsavedPacksData({ packPath, unsavedFileData: [] })));
+    expect(isGuarded()).toBe(false);
   });
 
   it("handles consecutive open requests as separate pack tabs", async () => {

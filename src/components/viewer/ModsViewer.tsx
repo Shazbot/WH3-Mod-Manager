@@ -127,6 +127,12 @@ type ViewerTab = {
 
 type ViewerTabCandidate = Omit<ViewerTab, "id">;
 
+/** A close that waits for the answer about unsaved changes. */
+type CloseRequest = { kind: "tab"; packPath: string } | { kind: "window" };
+
+/** What is left of "Save and Close" while the Save As dialog is open for a pack that has no file yet. */
+type CloseAfterSaveAs = { request: CloseRequest; packPaths: string[]; remainingMemoryPaths: string[] };
+
 type PackTab = { packPath: string; openTabs: ViewerTab[]; activeTabId: string | null };
 type TableHistoryEntry = { tabId: string; tab: ViewerTab };
 type TableHistoryState = { entries: TableHistoryEntry[]; index: number };
@@ -283,7 +289,9 @@ const ModsViewer = memo(() => {
   const [isOpenPackDialogOpen, setIsOpenPackDialogOpen] = useState(false);
   const [isRecentPacksOpen, setIsRecentPacksOpen] = useState(false);
   const [visibleRecentPackCount, setVisibleRecentPackCount] = useState(MAX_RECENT_PACKS);
-  const [packCloseConfirmPath, setPackCloseConfirmPath] = useState<string | null>(null);
+  const [closeRequest, setCloseRequest] = useState<CloseRequest | null>(null);
+  const [isSavingBeforeClose, setIsSavingBeforeClose] = useState(false);
+  const closeAfterSaveAsRef = useRef<CloseAfterSaveAs | null>(null);
   const [packDiskConflictPath, setPackDiskConflictPath] = useState<string | null>(null);
   const [isReloadingPackPath, setIsReloadingPackPath] = useState<string | null>(null);
   const [copyOverwriteRequest, setCopyOverwriteRequest] = useState<CopyOverwriteRequest | null>(null);
@@ -1760,13 +1768,16 @@ const ModsViewer = memo(() => {
     [hasStagedChangesForPack, reloadPackFromDisk],
   );
 
+  /** Resolves to whether the pack's own file now holds the changes, with nothing left for the user to read. */
   const savePackNow = useCallback(
-    async (packPath: string) => {
+    async (packPath: string): Promise<boolean> => {
+      let isSaved = false;
       await runGuarded(
         async () => {
           const result = await window.api?.savePackWithUnsavedFiles(packPath);
           if (result?.success) {
             console.log("Pack saved successfully:", result.savedPath);
+            isSaved = result.replacedOriginal !== false && !result.warning;
             if (result.replacedOriginal !== false) {
               // The main process invalidates its pack cache and sends the staged files as the new base
               // data. Drop renderer-side parsed/prepared copies too, otherwise reference navigation or a
@@ -1810,6 +1821,7 @@ const ModsViewer = memo(() => {
           },
         },
       );
+      return isSaved;
     },
     [dispatch, localized, showDialog, showToast],
   );
@@ -1841,13 +1853,20 @@ const ModsViewer = memo(() => {
     if (dataFolder) setSaveAsDirectory((currentDirectory) => currentDirectory ?? dataFolder);
   }, []);
 
+  const closeSaveAsModal = () => {
+    closeAfterSaveAsRef.current = null;
+    setIsSaveAsModalOpen(false);
+  };
+
+  /** Resolves to whether the copy was written, with nothing left for the user to read. */
   const handleSaveAsConfirm = useCallback(
-    async (overwriteExisting = false) => {
+    async (overwriteExisting = false): Promise<boolean> => {
+      let isSaved = false;
       if (!saveAsPackName.trim() || !saveAsDirectory) {
         showDialog(localized.viewerMissingInformation || "Please enter a pack name and select a directory", {
           title: localized.viewerMissingInformationTitle || "Missing Information",
         });
-        return;
+        return false;
       }
 
       setIsSaveAsProcessing(true);
@@ -1865,6 +1884,7 @@ const ModsViewer = memo(() => {
             setOverwriteConfirmPath(result.savedPath ?? "");
           } else if (result?.success) {
             console.log("Pack saved as successfully:", result.savedPath);
+            isSaved = !result.warning;
             setIsSaveAsModalOpen(false);
             setOverwriteConfirmPath(null);
             setSaveAsPackName("");
@@ -1908,6 +1928,7 @@ const ModsViewer = memo(() => {
           },
         },
       );
+      return isSaved;
     },
     [localized, saveAsDirectory, saveAsPackName, saveAsPackPath, showDialog, showToast],
   );
@@ -2137,13 +2158,74 @@ const ModsViewer = memo(() => {
   const requestClosePackTab = useCallback(
     (packPath: string) => {
       if (unsavedPacksDataByPath[packPath]?.length || deletedPackFilePathsByPath[packPath]?.length) {
-        setPackCloseConfirmPath(packPath);
+        setCloseRequest({ kind: "tab", packPath });
         return;
       }
       closePackTab(packPath);
     },
     [closePackTab, deletedPackFilePathsByPath, unsavedPacksDataByPath],
   );
+
+  const dirtyPackPaths = packTabs.map((packTab) => packTab.packPath).filter(hasStagedChangesForPack);
+  const hasDirtyPacks = dirtyPackPaths.length > 0;
+  const packPathsToClose =
+    closeRequest?.kind === "tab" ? [closeRequest.packPath] : closeRequest?.kind === "window" ? dirtyPackPaths : [];
+
+  // Only while there is something to lose, so that any other viewer closes without the page's help.
+  useEffect(() => {
+    if (!hasDirtyPacks) return;
+    return window.api?.guardWindowClose?.(() => setCloseRequest({ kind: "window" }));
+  }, [hasDirtyPacks]);
+
+  const cancelClose = () => {
+    if (!isSavingBeforeClose) setCloseRequest(null);
+  };
+
+  const finishClose = (request: CloseRequest, packPaths: string[]) => {
+    setCloseRequest(null);
+    if (request.kind === "tab") {
+      closePackTab(request.packPath);
+      return;
+    }
+    // The staged changes live in the backend and would be back when the pack is opened again.
+    for (const packPath of packPaths) window.api?.viewerClosedPack?.(packPath);
+    window.api?.closeWindow?.();
+  };
+
+  /** A pack without a file needs a name and a folder: asks for the next one, or closes when none is left. */
+  const saveMemoryPacksAndClose = ({ request, packPaths, remainingMemoryPaths }: CloseAfterSaveAs) => {
+    const [nextPath, ...rest] = remainingMemoryPaths;
+    if (!nextPath) {
+      finishClose(request, packPaths);
+      return;
+    }
+    closeAfterSaveAsRef.current = { request, packPaths, remainingMemoryPaths: rest };
+    void handleSavePackAs(nextPath);
+  };
+
+  const saveAndClose = async (request: CloseRequest, packPaths: string[]) => {
+    setIsSavingBeforeClose(true);
+    let isEverythingSaved = true;
+    for (const packPath of packPaths) {
+      if (!canSavePack(packPath)) continue;
+      isEverythingSaved = await savePackNow(packPath);
+      if (!isEverythingSaved) break;
+    }
+    setIsSavingBeforeClose(false);
+    setCloseRequest(null);
+    // A failed save has put up its own message, and what it is about stays open.
+    if (!isEverythingSaved) return;
+    const remainingMemoryPaths = packPaths.filter((packPath) => packPath.startsWith("memory://"));
+    saveMemoryPacksAndClose({ request, packPaths, remainingMemoryPaths });
+  };
+
+  const confirmSaveAs = async (overwriteExisting = false) => {
+    const isSaved = await handleSaveAsConfirm(overwriteExisting);
+    const closeAfterSaveAs = closeAfterSaveAsRef.current;
+    if (!isSaved || !closeAfterSaveAs) return;
+    closeAfterSaveAsRef.current = null;
+    saveMemoryPacksAndClose(closeAfterSaveAs);
+  };
 
   useLayoutEffect(() => {
     const sidebarElement = sidebarResizableRef.current?.resizable;
@@ -2266,7 +2348,7 @@ const ModsViewer = memo(() => {
       {tabMenu && <TabContextMenu {...tabMenu} onClose={closeTabMenu} />}
 
       {/* Save As Modal */}
-      <Modal onClose={() => setIsSaveAsModalOpen(false)} show={isSaveAsModalOpen} size="md" position="center">
+      <Modal onClose={closeSaveAsModal} show={isSaveAsModalOpen} size="md" position="center">
         <Modal.Header>{localized.viewerSavePackAs || "Save Pack As"}</Modal.Header>
         <Modal.Body>
           <div className="space-y-4">
@@ -2313,7 +2395,7 @@ const ModsViewer = memo(() => {
         </Modal.Body>
         <Modal.Footer>
           <button
-            onClick={() => setIsSaveAsModalOpen(false)}
+            onClick={closeSaveAsModal}
             disabled={isSaveAsProcessing}
             className="px-4 py-2 bg-gray-600 hover:bg-gray-500 text-white font-medium rounded-lg transition-colors duration-200 disabled:opacity-50"
           >
@@ -2321,7 +2403,7 @@ const ModsViewer = memo(() => {
           </button>
           <button
             // Not passed directly: the click event would arrive as the overwrite argument.
-            onClick={() => void handleSaveAsConfirm()}
+            onClick={() => void confirmSaveAs()}
             disabled={isSaveAsProcessing || !saveAsPackName.trim() || !saveAsDirectory}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           >
@@ -2478,7 +2560,7 @@ const ModsViewer = memo(() => {
             {localized.cancel || "Cancel"}
           </button>
           <button
-            onClick={() => void handleSaveAsConfirm(true)}
+            onClick={() => void confirmSaveAs(true)}
             disabled={isSaveAsProcessing}
             className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
           >
@@ -2586,47 +2668,75 @@ const ModsViewer = memo(() => {
         </Modal.Footer>
       </Modal>
 
-      {/* Discard confirmation for a dirty pack tab */}
-      <Modal
-        dismissible
-        onClose={() => setPackCloseConfirmPath(null)}
-        show={!!packCloseConfirmPath}
-        size="md"
-        position="center"
-      >
-        <Modal.Header>{localized.viewerClosePack || "Close Pack"}</Modal.Header>
+      {/* Save, discard or cancel when a dirty pack tab or the window is closed */}
+      <Modal dismissible onClose={cancelClose} show={!!closeRequest} size="md" position="center">
+        <Modal.Header>
+          {closeRequest?.kind === "window"
+            ? localized.viewerCloseWindow || "Close Window"
+            : localized.viewerClosePack || "Close Pack"}
+        </Modal.Header>
         <Modal.Body>
           <div className="text-sm text-gray-200">
-            {localized.viewerUnsavedChanges || "This pack has unsaved changes. Closing it will discard:"}
-            <ul className="mt-2 max-h-48 overflow-auto list-disc list-inside text-gray-400 break-all">
-              {(packCloseConfirmPath ? (unsavedPacksDataByPath[packCloseConfirmPath] ?? []) : []).map((file) => (
-                <li key={`unsaved-${file.name}`}>
-                  {localized.viewerUnsavedPrefix || "Unsaved:"} <span>{file.name}</span>
-                </li>
+            {localized.viewerSaveBeforeClosing || "There are unsaved changes. Save them before closing?"}
+            <div className="mt-2 max-h-64 overflow-auto">
+              {packPathsToClose.map((packPath) => (
+                <div key={packPath} className="mt-2">
+                  <div className="font-medium break-all" title={packPath}>
+                    {packsDataByPath[packPath]?.packName ?? getPackNameFromPath(packPath) ?? packPath}
+                  </div>
+                  {staleViewerPackPaths[packPath] && (
+                    <div className="text-amber-200">
+                      {localized.viewerCloseStaleWarning ||
+                        "This pack changed on disk while it was open. Saving replaces the disk changes to the files below."}
+                    </div>
+                  )}
+                  <ul className="list-disc list-inside text-gray-400 break-all">
+                    {(unsavedPacksDataByPath[packPath] ?? []).map((file) => (
+                      <li key={`unsaved-${file.name}`}>
+                        {localized.viewerUnsavedPrefix || "Unsaved:"} <span>{file.name}</span>
+                      </li>
+                    ))}
+                    {(deletedPackFilePathsByPath[packPath] ?? []).map((path) => (
+                      <li key={`deleted-${path}`}>
+                        {localized.viewerDeletedPrefix || "Deleted:"} <span>{path}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-              {(packCloseConfirmPath ? (deletedPackFilePathsByPath[packCloseConfirmPath] ?? []) : []).map((path) => (
-                <li key={`deleted-${path}`}>
-                  {localized.viewerDeletedPrefix || "Deleted:"} <span>{path}</span>
-                </li>
-              ))}
-            </ul>
+            </div>
           </div>
         </Modal.Body>
         <Modal.Footer>
           <button
-            onClick={() => setPackCloseConfirmPath(null)}
-            className="px-4 py-2 bg-gray-600 hover:bg-gray-500 text-white font-medium rounded-lg transition-colors duration-200"
+            type="button"
+            onClick={cancelClose}
+            disabled={isSavingBeforeClose}
+            className="px-4 py-2 bg-gray-600 hover:bg-gray-500 text-white font-medium rounded-lg transition-colors duration-200 disabled:opacity-50"
           >
             {localized.cancel || "Cancel"}
           </button>
           <button
+            type="button"
             onClick={() => {
-              if (packCloseConfirmPath) closePackTab(packCloseConfirmPath);
-              setPackCloseConfirmPath(null);
+              if (closeRequest) finishClose(closeRequest, packPathsToClose);
             }}
-            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors duration-200"
+            disabled={isSavingBeforeClose}
+            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-colors duration-200 disabled:opacity-50"
           >
             {localized.viewerDiscardAndClose || "Discard and Close"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (closeRequest) void saveAndClose(closeRequest, packPathsToClose);
+            }}
+            disabled={isSavingBeforeClose}
+            className="px-4 py-2 bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg transition-colors duration-200 disabled:opacity-50"
+          >
+            {isSavingBeforeClose
+              ? localized.viewerSaving || "Saving..."
+              : localized.viewerSaveAndClose || "Save and Close"}
           </button>
         </Modal.Footer>
       </Modal>

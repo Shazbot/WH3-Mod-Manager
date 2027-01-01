@@ -60,6 +60,8 @@ export const API_MEMBER_KINDS: Record<keyof WhmmApi, ApiMemberKind> = {
   requestOpenModInViewer: "send",
   getPathForFile: "custom",
   viewerClosedPack: "send",
+  guardWindowClose: "subscribe",
+  closeWindow: "send",
   reloadPackForViewer: "invoke",
   setViewerActivePack: "send",
   requestOpenSkillsWindow: "send",

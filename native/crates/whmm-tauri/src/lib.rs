@@ -530,6 +530,10 @@ pub fn run() {
                 for label in [commands::VIEWER_WINDOW, commands::SKILLS_WINDOW, commands::TECH_TREES_WINDOW] {
                     if let Some(other) = window.app_handle().get_webview_window(label) {
                         let _ = other.close();
+                        // A viewer with staged edits holds `close` back to ask about them.
+                        if label == commands::VIEWER_WINDOW {
+                            let _ = other.destroy();
+                        }
                     }
                 }
             }

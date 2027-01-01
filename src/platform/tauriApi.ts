@@ -75,6 +75,10 @@ export interface TauriApiDeps {
   listenersReady?: () => Promise<void>;
   /** Registers a one-shot cancellation hook when the requesting webview closes. */
   onWindowCloseRequested?: (callback: () => void) => () => void;
+  /** Keeps the window open when it is asked to close, and calls back instead. */
+  guardWindowClose?: (onCloseAttempt: () => void) => () => void;
+  /** Closes the window without asking the guard. */
+  closeWindow?: () => void;
   /** The ported shell commands. */
   commands?: TauriAppCommands;
   /** Reports a failure of a fire-and-forget call. */
@@ -2279,6 +2283,8 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
       (commands, sourcePath: string, edits: Parameters<WhmmApi["exportCampaignSave"]>[1]) =>
         parseMember(() => commands.appExportCampaignSave(sourcePath, campaignEditsToJson(edits as CampaignSaveEdits))),
     ),
+    guardWindowClose: (onCloseAttempt: () => void) => deps.guardWindowClose?.(onCloseAttempt) ?? (() => {}),
+    closeWindow: () => deps.closeWindow?.(),
     onBackendEvent: (callback: (name: string, payloadJson: string) => void) => {
       const off = deps.subscribeBackendEvents(callback);
       // Electron's remover returns the ipcRenderer (`removeListener`); nobody uses it.

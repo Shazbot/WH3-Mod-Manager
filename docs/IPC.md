@@ -160,5 +160,8 @@ Unit Viewer: `getUnitViewerDetails(sessionId, unitKey)` answers one unit of the 
   always indexes into the file, never positions in the sorted or filtered grid.
 - **Viewer files changed on disk** send `viewerPackChangedOnDisk`, except for the app's own writes. A failed read sends
   `viewerPackLoadFailed` so the viewer shows the error.
+- **Closing the viewer with staged edits** asks first: while a pack tab has any, the page holds `guardWindowClose`, and
+  `closeWindow` closes without asking. Every close listener in the shim checks the guard, as Tauri destroys the window after
+  any listener that does not prevent it. Closing the main window destroys the viewer without asking.
 - **Flows** run only on the Rust engine; an unsupported node type is refused (`UNSUPPORTED_NODE_TYPES`).
 - **Workshop downloads.** After a subscribe or forced download, Rust asks Steam again until the content folder has a pack.

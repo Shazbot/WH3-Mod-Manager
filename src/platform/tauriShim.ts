@@ -334,26 +334,51 @@ window.addEventListener("unhandledrejection", (e) => {
 
 if (window.location.pathname.includes("/viewer/")) void reportViewerWindow();
 
+// While a guard is set, a request to close the window goes to it. Every close listener has to check it: Tauri destroys
+// the window after each one that does not prevent the close.
+let closeGuard: (() => void) | undefined;
+
+const listenForClose = (callback?: () => void) => {
+  let off: (() => void) | undefined;
+  let disposed = false;
+  void getCurrentWindow()
+    .onCloseRequested((event) => {
+      if (closeGuard) {
+        event.preventDefault();
+        closeGuard();
+      } else callback?.();
+    })
+    .then((unlisten) => {
+      if (disposed) unlisten();
+      else off = unlisten;
+    })
+    .catch((error) => errors.push(`close listener: ${String(error)}`));
+  return () => {
+    disposed = true;
+    off?.();
+  };
+};
+
 window.api = createTauriApi(
   {
     subscribeBackendEvents,
     onUnavailable,
     listenChannel,
     listenersReady,
-    onWindowCloseRequested: (callback) => {
-      let off: (() => void) | undefined;
-      let disposed = false;
-      void getCurrentWindow()
-        .onCloseRequested(() => callback())
-        .then((unlisten) => {
-          if (disposed) unlisten();
-          else off = unlisten;
-        })
-        .catch((error) => errors.push(`close listener: ${String(error)}`));
+    onWindowCloseRequested: listenForClose,
+    guardWindowClose: (onCloseAttempt) => {
+      closeGuard = onCloseAttempt;
+      const off = listenForClose();
       return () => {
-        disposed = true;
-        off?.();
+        if (closeGuard === onCloseAttempt) closeGuard = undefined;
+        off();
       };
+    },
+    closeWindow: () => {
+      closeGuard = undefined;
+      void getCurrentWindow()
+        .close()
+        .catch((error) => logRendererError(String(error)));
     },
     commands: {
       ...commands,

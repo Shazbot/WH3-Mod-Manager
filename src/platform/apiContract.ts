@@ -116,6 +116,10 @@ export interface WhmmApi {
   requestOpenModInViewer: (modPath: string) => void;
   getPathForFile: (file: File) => string;
   viewerClosedPack: (packPath: string) => void;
+  /** Keeps this window open when it is asked to close, and calls back instead. One guard per window. */
+  guardWindowClose: (onCloseAttempt: () => void) => () => void;
+  /** Closes this window without asking the guard. */
+  closeWindow: () => void;
   reloadPackForViewer: (packPath: string) => Promise<ReloadPackForViewerResult>;
   setViewerActivePack: (packPath: string) => void;
   requestOpenSkillsWindow: (mods: Mod[]) => void;
