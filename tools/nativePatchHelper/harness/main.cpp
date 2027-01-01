@@ -51,6 +51,14 @@ using LookupFunctionEntry = PRUNTIME_FUNCTION(NTAPI*)(DWORD64, PDWORD64, PUNWIND
 using VirtualUnwind = PEXCEPTION_ROUTINE(NTAPI*)(ULONG, DWORD64, DWORD64, PRUNTIME_FUNCTION, PCONTEXT, PVOID*, PDWORD64, PKNONVOLATILE_CONTEXT_POINTERS);
 extern "C" __declspec(dllimport) int __cdecl NativePatchCompanionCheck();
 
+// The heap checks (tail, free, parameters) Windows turns on for a process created by a debugger; 0 when they are off.
+unsigned debugHeapFlags() {
+  using GetGlobalFlags = ULONG(NTAPI*)();
+  HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+  auto getGlobalFlags = ntdll ? reinterpret_cast<GetGlobalFlags>(GetProcAddress(ntdll, "RtlGetNtGlobalFlags")) : nullptr;
+  return getGlobalFlags ? getGlobalFlags() & 0x70 : 0xffffffffu;
+}
+
 bool validateDynamicUnwind(DWORD64 parentAddress, DWORD64 stubAddress, DWORD64 readOnlyAddress, DWORD64 writableAddress) {
   HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
   if (!ntdll) return false;
@@ -93,6 +101,7 @@ extern "C" __declspec(dllexport) int __cdecl PatchHarnessCheck() {
 
 int wmain(int argc, wchar_t**) {
   appendRecord("exe_main", PatchHarnessSlots[0]);
+  appendRecord("debug_heap", debugHeapFlags());
   if (argc != 2 || PatchHarnessSlots[0] != 0x42) return 10;
   const int companionValue = NativePatchCompanionCheck();
   if (companionValue != 0x42) return 12;

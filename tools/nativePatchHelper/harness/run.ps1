@@ -309,7 +309,7 @@ try {
   if ($helperProcess.ExitCode -ne 0) { throw "Native helper exited with code $($helperProcess.ExitCode)." }
 
   $log = if (Test-Path -LiteralPath $logPath) { Get-Content -LiteralPath $logPath } else { @() }
-  $requiredRecords = @("exe_tls:66", "exe_main:66", "companion_tls:66", "companion_dllmain:66", "companion_loaded:66", "injected_code:42", "dynamic_unwind:1")
+  $requiredRecords = @("exe_tls:66", "exe_main:66", "debug_heap:0", "companion_tls:66", "companion_dllmain:66", "companion_loaded:66", "injected_code:42", "dynamic_unwind:1")
   foreach ($record in $requiredRecords) {
     if ($log -notcontains $record) { throw "Harness log is missing '$record'. Log: $($log -join ', ')" }
   }
@@ -322,7 +322,7 @@ try {
   foreach ($caseName in @("wrong-expected", "missing-signature", "ambiguous-signature", "bad-fixup", "two-failing-packages", "cancel-before-release")) {
     Invoke-NegativeCase $caseName $plan $helperPath $harnessDirectory $runRoot
   }
-  Write-Output "Native startup harness passed: early TLS/DllMain gates, chained unwind, final page protections, and six fail-closed launch cases."
+  Write-Output "Native startup harness passed: early TLS/DllMain gates, no debug heap, chained unwind, final page protections, and six fail-closed launch cases."
 } catch {
   if ($helperProcess -and -not $helperProcess.HasExited) {
     if (-not (Test-Path -LiteralPath $decisionPath)) {

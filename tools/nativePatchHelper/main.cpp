@@ -1847,6 +1847,8 @@ int runHelper(const Arguments& args) {
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION processInfo{};
     DebugSetProcessKillOnExit(TRUE);
+    // Windows gives a process created by a debugger checked heaps, many times slower, and it keeps them after the detach.
+    if (!SetEnvironmentVariableW(L"_NO_DEBUG_HEAP", L"1")) fail("could not turn off the debug heap for the game");
     const auto startupStarted = std::chrono::steady_clock::now();
     if (!CreateProcessW(targetPath.c_str(), commandLine.data(), nullptr, nullptr, FALSE,
           DEBUG_ONLY_THIS_PROCESS | CREATE_UNICODE_ENVIRONMENT, nullptr, plan.workingDirectory.c_str(), &startup, &processInfo)) {

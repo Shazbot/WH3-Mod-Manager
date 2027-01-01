@@ -336,6 +336,10 @@ and waits for WHMM's release acknowledgement. Startup failure or cancellation
 aborts the newly created process. It does not attach patches to an already running
 game.
 
+The helper creates the game as its debuggee, for which Windows would turn on the debug heap (tail, free and parameter
+checks on every Windows heap) until the game exits, even after the detach. It sets `_NO_DEBUG_HEAP=1` in the game's
+environment to prevent that; the startup harness checks it.
+
 The helper searches every signature of every package in one pass over the game's sections (`signature_scan.h`: SSE2 and
 up to four threads), so the scan time barely grows with the number of packages. A match never crosses an unreadable gap or
 a section boundary.
