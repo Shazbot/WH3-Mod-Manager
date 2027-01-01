@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <meta name="description" content="Downloads the latest Windows version of WH3 Mod Manager." />
+    <meta name="description" content="Downloads the latest version of WH3 Mod Manager for Windows or Linux." />
     <title>Download WH3 Mod Manager</title>
     <style>
       body {
@@ -35,8 +35,9 @@
       a {
         color: #93c5fd;
       }
-      #download {
+      .button {
         display: inline-block;
+        margin: 0 8px 8px 0;
         padding: 10px 20px;
         border-radius: 8px;
         background: #1d4ed8;
@@ -45,7 +46,7 @@
         font-weight: 500;
         text-decoration: none;
       }
-      #download:hover {
+      .button:hover {
         background: #1e40af;
       }
       a:focus-visible {
@@ -56,20 +57,27 @@
   </head>
   <body>
     <main>
-      <h1>WH3 Mod Manager for Windows</h1>
+      <h1>WH3 Mod Manager</h1>
       <p id="status" role="status">Get the latest version from GitHub.</p>
-      <!-- Without JavaScript, or when the lookup fails, this stays a link to the release page. -->
+      <!-- Without JavaScript, or when the lookup fails, these stay links to the release page. -->
       <p>
-        <a id="download" href="https://github.com/Shazbot/WH3-Mod-Manager/releases/latest">Open the download page</a>
+        <a class="button" id="win32" href="https://github.com/Shazbot/WH3-Mod-Manager/releases/latest">Windows</a>
+        <a class="button" id="linux" href="https://github.com/Shazbot/WH3-Mod-Manager/releases/latest"
+          >Linux (experimental)</a
+        >
       </p>
-      <p>
-        <a href="https://github.com/Shazbot/WH3-Mod-Manager/releases/latest">Release notes and the Linux version</a>
-      </p>
+      <p><a href="https://github.com/Shazbot/WH3-Mod-Manager/releases/latest">Release notes</a></p>
     </main>
     <script>
       (async () => {
         const status = document.getElementById("status");
-        const download = document.getElementById("download");
+        // Android also calls itself Linux. Any other system gets both buttons and no automatic download.
+        const agent = navigator.userAgent;
+        const system = /Windows NT/.test(agent)
+          ? "win32"
+          : /Linux/.test(agent) && !/Android/.test(agent)
+            ? "linux"
+            : undefined;
         status.textContent = "Finding the latest version…";
         try {
           const response = await fetch("https://api.github.com/repos/Shazbot/WH3-Mod-Manager/releases/latest", {
@@ -78,16 +86,26 @@
           });
           if (!response.ok) throw new Error(`GitHub answered ${response.status}`);
           const release = await response.json();
-          const zip = release.assets.find(({ name }) => /^wh3mm-win32-x64.*\.zip$/i.test(name));
-          if (!zip) throw new Error("The latest release has no Windows zip");
-          download.href = zip.browser_download_url;
-          download.textContent = `Download ${release.tag_name}`;
-          status.textContent = "Your download should start by itself. If it doesn't, use the button.";
-          location.assign(zip.browser_download_url);
+          const urls = {};
+          for (const name of ["win32", "linux"]) {
+            const zip = release.assets.find(
+              (asset) => asset.name.startsWith(`wh3mm-${name}-x64`) && asset.name.endsWith(".zip"),
+            );
+            if (!zip) throw new Error(`The latest release has no ${name} zip`);
+            urls[name] = zip.browser_download_url;
+          }
+          for (const name of ["win32", "linux"]) document.getElementById(name).href = urls[name];
+          if (system) {
+            const label = system === "win32" ? "Windows" : "Linux";
+            status.textContent = `The download of ${release.tag_name} for ${label} should start by itself. If it doesn't, use the button.`;
+            location.assign(urls[system]);
+          } else {
+            status.textContent = `The latest version is ${release.tag_name}. Choose your system.`;
+          }
         } catch (error) {
           console.error(error);
           status.textContent =
-            "The latest version could not be looked up. Under Assets on the download page, pick the file with win32 in its name.";
+            "The latest version could not be looked up. The buttons open the release page: under Assets, pick the file with win32 (Windows) or linux in its name.";
         }
       })();
     </script>

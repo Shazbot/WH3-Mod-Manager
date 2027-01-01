@@ -180,7 +180,7 @@ If something goes wrong: after a random CI failure, re-run the failed jobs; a re
 Always:
 
 - Every release carries **both** zips, `wh3mm-win32-x64-<version>.zip` and `wh3mm-linux-x64-<version>.zip`: the updater treats a release without a zip for its system as no update, and the one of 2.33.0 takes the only zip of a release whatever its system. So never publish by hand with one zip and add the other later.
-- `https://shazbot.github.io/WH3-Mod-Manager/download/` always downloads the Windows zip of the latest release. The page (`site/download/index.html`, published by `.github/workflows/pages.yml`) finds it by the name `wh3mm-win32-x64*.zip`, so keep that prefix.
+- `https://shazbot.github.io/WH3-Mod-Manager/download/` downloads the zip of the latest release for the visitor's system (Windows or Linux; any other system gets both buttons). The page (`site/download/index.html`, published by `.github/workflows/pages.yml`) finds the zips by the names `wh3mm-win32-x64*.zip` and `wh3mm-linux-x64*.zip`, so keep those prefixes.
 - Release again when WebKitGTK or GTK get security updates: the Linux zip carries its own copies.
 
 ## Licences
