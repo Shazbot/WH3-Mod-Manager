@@ -158,6 +158,23 @@ describe("pack table tree interactions", () => {
     expect(tableLabel.closest("[role='treeitem']")).toHaveAttribute("aria-selected", "true");
   });
 
+  it("opens a file from anywhere on its row, not only from its name", async () => {
+    const onOpenDBTable = vi.fn();
+    renderPackTree(["db\\units_tables\\first"], "db", { onOpenDBTable });
+    if (!screen.queryByText("first")) fireEvent.click(screen.getByText("units"));
+    const row = screen.getByText("first").closest("[role='treeitem']")!;
+
+    fireEvent.click(row);
+
+    expect(row).toHaveAttribute("aria-selected", "true");
+    await waitFor(() => expect(onOpenDBTable).toHaveBeenCalledTimes(1));
+
+    fireEvent.doubleClick(row);
+
+    expect(onOpenDBTable).toHaveBeenCalledTimes(2);
+    expect(onOpenDBTable).toHaveBeenLastCalledWith(expect.anything(), { forceNewTab: true });
+  });
+
   it("marks the node that opened the context menu", () => {
     renderPackTree(["scripts\\hello.lua"], "files");
 

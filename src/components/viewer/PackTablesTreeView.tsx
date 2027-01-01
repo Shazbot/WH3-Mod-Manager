@@ -290,7 +290,7 @@ const getNodeFullPath = (element: INode, nodeById: Map<INode["id"], INode>): str
 
 type HeadlessPackTreeItem = { node: INode };
 type HeadlessPackTreeNodeClick = {
-  event: React.MouseEvent<HTMLSpanElement>;
+  event: React.MouseEvent<HTMLElement>;
   item: ItemInstance<HeadlessPackTreeItem>;
   isBranch: boolean;
   isExpanded: boolean;
@@ -429,7 +429,21 @@ const HeadlessVirtualTree = React.memo(
             onClick={(event) => {
               event.stopPropagation();
               item.setFocused();
-              if (isBranch) onBranchClick(node, item, !item.isExpanded());
+              if (isBranch && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+                onBranchClick(node, item, !item.isExpanded());
+              } else {
+                onNodeClick(node, {
+                  event,
+                  item,
+                  isBranch,
+                  isExpanded: item.isExpanded(),
+                  setSelectedIds: (ids) => tree.setSelectedItems(ids.map(String)),
+                });
+              }
+            }}
+            onDoubleClick={(event) => {
+              event.stopPropagation();
+              onOpenInNewTab(node);
             }}
             onContextMenu={(event) => {
               event.stopPropagation();
@@ -444,7 +458,7 @@ const HeadlessVirtualTree = React.memo(
                 onBranchClick(node, item, !item.isExpanded());
               } else {
                 onNodeClick(node, {
-                  event: event as unknown as React.MouseEvent<HTMLSpanElement>,
+                  event: event as unknown as React.MouseEvent<HTMLElement>,
                   item,
                   isBranch,
                   isExpanded: item.isExpanded(),
@@ -465,25 +479,6 @@ const HeadlessVirtualTree = React.memo(
               </span>
             )}
             <span
-              onClick={(event) => {
-                event.stopPropagation();
-                if (isBranch && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
-                  item.setFocused();
-                  onBranchClick(node, item, !item.isExpanded());
-                } else {
-                  onNodeClick(node, {
-                    event,
-                    item,
-                    isBranch,
-                    isExpanded: item.isExpanded(),
-                    setSelectedIds: (ids) => tree.setSelectedItems(ids.map(String)),
-                  });
-                }
-              }}
-              onDoubleClick={(event) => {
-                event.stopPropagation();
-                onOpenInNewTab(node);
-              }}
               className="relative select-none min-w-0 truncate"
               title={getNodeFullPath(node, nodeById as Map<INode["id"], INode>).replaceAll("\\", "/")}
             >
