@@ -230,7 +230,7 @@ fn with_defaults(mut config: JsonObject) -> JsonObject {
             _ => default,
         }
     };
-    let unit_viewer_mode = string_in(get("unitViewerMode"), &["compare", "mods"]).unwrap_or_else(|| "visualize".into());
+    let unit_viewer_mode = string_in(get("unitViewerMode"), &["compare", "mods", "visualizeMods"]).unwrap_or_else(|| "visualize".into());
     let mod_list_width = string_in(get("modListWidth"), &["default", "wide", "full"]).unwrap_or_else(|| "default".into());
     let orientation = string_in(get("visualsSplitOrientation"), &["columns", "rows"]);
     let mut set = |key: &str, value: Json| {

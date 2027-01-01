@@ -167,6 +167,8 @@ export interface TauriAppCommands extends Pick<
   | "appGetUnitViewerCatalog"
   | "appGetUnitViewerDetails"
   | "appGetUnitViewerModVariants"
+  | "appGetUnitViewerLookChanges"
+  | "appGetUnitViewerLookSides"
   | "appGetUnitViewerAnimationBinClips"
   | "appGetUnitViewerSkeletonAnim"
   | "appGetUnitViewerVariantMeshCatalog"
@@ -1894,6 +1896,14 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
     ),
     getUnitViewerModVariants: invoke("getUnitViewerModVariants", (commands, sessionId: string, unitKey: string) =>
       parseMember(() => commands.appGetUnitViewerModVariants(sessionId, unitKey)),
+    ),
+    getUnitViewerLookChanges: invoke("getUnitViewerLookChanges", (commands, sessionId: string) =>
+      parseMember(() => commands.appGetUnitViewerLookChanges(sessionId)),
+    ),
+    getUnitViewerLookSides: invoke(
+      "getUnitViewerLookSides",
+      (commands, sessionId: string, unitKey: string, modPaths: string[]) =>
+        parseMember(() => commands.appGetUnitViewerLookSides(sessionId, unitKey, modPaths)),
     ),
     getUnitViewerDetails: invoke("getUnitViewerDetails", (commands, sessionId: string, unitKey: string) =>
       parseMember(() => commands.appGetUnitViewerDetails(sessionId, unitKey)),

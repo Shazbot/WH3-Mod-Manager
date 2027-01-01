@@ -22,3 +22,23 @@ export const matchesUnitFilters = (unit: UnitViewerCatalogUnit, modFilter: strin
   const isModified = anyMod ? !unit.addedBy && !!unit.modifiedBy?.length : !!unit.modifiedBy?.includes(modFilter);
   return change === "new" ? isNew : change === "modified" ? isModified : isNew || isModified;
 };
+
+/** Which units "Visualize by mod" lists. */
+export const UNIT_LOOK_FILTERS = ["changed", "all"] as const;
+export type UnitLookFilter = (typeof UNIT_LOOK_FILTERS)[number];
+
+/**
+ * `changes` holds per unit the mods that change its look; absent until they are known, and every existing unit is
+ * listed meanwhile. Units a mod adds have no vanilla model and are never listed.
+ */
+export const matchesLookFilters = (
+  unit: UnitViewerCatalogUnit,
+  modFilter: string,
+  filter: UnitLookFilter,
+  changes: Record<string, string[]> | undefined,
+) => {
+  if (unit.addedBy) return false;
+  if (!changes) return true;
+  if (modFilter !== ALL_UNIT_MODS) return !!changes[unit.key]?.includes(modFilter);
+  return filter === "all" || !!changes[unit.key];
+};

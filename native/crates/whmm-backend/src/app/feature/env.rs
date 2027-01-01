@@ -17,6 +17,10 @@ pub(crate) trait AppEnv: Send + Sync {
 
     /// Opens the Unit Viewer helper session of a catalog (the oldest of more than two is evicted).
     fn open_uv_session(&self, open: UnitViewerHelperSessionOpenArgs, mods: Vec<ModArg>) -> Result<(), CommandError>;
+    /// Opens a side session of the session `parent` over other packs; `false`: the parent expired.
+    fn open_uv_child_session(&self, _parent: &str, _child: &str, _asset_pack_paths: Vec<String>, _mods: Vec<ModArg>) -> bool {
+        false
+    }
     /// The mods of an open Unit Viewer session; `None`: it expired.
     fn uv_session_mods(&self, session_id: &str) -> Option<Vec<ModArg>>;
 }
@@ -40,6 +44,10 @@ impl AppEnv for RealEnv {
 
     fn open_uv_session(&self, open: UnitViewerHelperSessionOpenArgs, mods: Vec<ModArg>) -> Result<(), CommandError> {
         open_helper_session(&self.backend.shared.uv_helper_sessions, open, mods)
+    }
+
+    fn open_uv_child_session(&self, parent: &str, child: &str, asset_pack_paths: Vec<String>, mods: Vec<ModArg>) -> bool {
+        self.backend.shared.uv_helper_sessions.open_child(parent, child, asset_pack_paths, mods)
     }
 
     fn uv_session_mods(&self, session_id: &str) -> Option<Vec<ModArg>> {

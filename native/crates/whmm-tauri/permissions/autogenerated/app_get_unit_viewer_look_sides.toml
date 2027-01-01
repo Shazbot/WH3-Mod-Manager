@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-get-unit-viewer-look-sides"
+description = "Enables the app_get_unit_viewer_look_sides command without any pre-configured scope."
+commands.allow = ["app_get_unit_viewer_look_sides"]
+
+[[permission]]
+identifier = "deny-app-get-unit-viewer-look-sides"
+description = "Denies the app_get_unit_viewer_look_sides command without any pre-configured scope."
+commands.deny = ["app_get_unit_viewer_look_sides"]

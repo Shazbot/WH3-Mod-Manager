@@ -135,6 +135,8 @@ const WEBVIEW_COMMANDS: &[&str] = &[
     "app_get_unit_viewer_catalog",
     "app_get_unit_viewer_details",
     "app_get_unit_viewer_mod_variants",
+    "app_get_unit_viewer_look_changes",
+    "app_get_unit_viewer_look_sides",
     "app_get_unit_viewer_animation_bin_clips",
     "app_get_unit_viewer_skeleton_anim",
     "app_get_unit_viewer_variant_mesh_catalog",

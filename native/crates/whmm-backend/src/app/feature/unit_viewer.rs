@@ -23,7 +23,7 @@ use crate::error::CommandError;
 use crate::registry::json_text;
 use crate::unit_viewer::{
     self as model, UnitViewerBuildArgs, UnitViewerBuildResult, UnitViewerCatalogArgs, UnitViewerDetailsArgs, UnitViewerModArg,
-    UnitViewerModVariantsArgs, UnitViewerSignatureArgs,
+    UnitViewerLookChangesArgs, UnitViewerLookSidesArgs, UnitViewerModVariantsArgs, UnitViewerSignatureArgs,
 };
 use crate::visuals_session::{
     self as session, UnitViewerAssetsResolveArgs, UnitViewerAssetsResolveResult, UnitViewerBinClipsArgs,
@@ -99,6 +99,14 @@ pub(crate) struct ModVariants {
     pub icon_paths: Vec<String>,
 }
 
+/// The looks of one unit per side of "Visualize by mod": the answer's `vanilla`, `final` and `mods`.
+pub(crate) struct LookSides {
+    pub vanilla: Value,
+    pub last: Value,
+    /// The pack path and the look (absent: no such unit with this mod alone).
+    pub mods: Vec<(String, Option<Value>)>,
+}
+
 /// The backend commands the Unit Viewer members use. A `String` answer is the JSON the renderer parses, serialised here once.
 pub(crate) trait UnitViewerCommands: AppEnv {
     fn unit_viewer_build(&self, args: UnitViewerBuildArgs) -> Fut<'_, Result<UnitViewerBuildResult, CommandError>>;
@@ -106,6 +114,8 @@ pub(crate) trait UnitViewerCommands: AppEnv {
     fn unit_viewer_catalog(&self, args: UnitViewerCatalogArgs) -> Fut<'_, Result<String, CommandError>>;
     fn unit_viewer_details(&self, args: UnitViewerDetailsArgs) -> Fut<'_, Result<Option<UnitDetails>, CommandError>>;
     fn unit_viewer_mod_variants(&self, args: UnitViewerModVariantsArgs) -> Fut<'_, Result<Option<ModVariants>, CommandError>>;
+    fn unit_viewer_look_changes(&self, args: UnitViewerLookChangesArgs) -> Fut<'_, Result<String, CommandError>>;
+    fn unit_viewer_look_sides(&self, args: UnitViewerLookSidesArgs) -> Fut<'_, Result<Option<LookSides>, CommandError>>;
     fn unit_viewer_assets_resolve(
         &self,
         args: UnitViewerAssetsResolveArgs,
@@ -139,6 +149,26 @@ impl UnitViewerCommands for RealEnv {
         Box::pin(self.backend.run(None, |ctx| async move {
             let Some(variants) = model::unit_viewer_mod_variants(ctx, args).await? else { return Ok(None) };
             Ok(Some(ModVariants { json: json_text(&variants)?, icon_paths: variants.icon_paths }))
+        }))
+    }
+
+    fn unit_viewer_look_changes(&self, args: UnitViewerLookChangesArgs) -> Fut<'_, Result<String, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move { json_text(&model::unit_viewer_look_changes(ctx, args).await?) }))
+    }
+
+    fn unit_viewer_look_sides(&self, args: UnitViewerLookSidesArgs) -> Fut<'_, Result<Option<LookSides>, CommandError>> {
+        Box::pin(self.backend.run(None, |ctx| async move {
+            let Some(sides) = model::unit_viewer_look_sides(ctx, args).await? else { return Ok(None) };
+            let json = |value: &_| serde_json::to_value(value).map_err(|e| CommandError::internal(e.to_string()));
+            Ok(Some(LookSides {
+                vanilla: json(&sides.vanilla)?,
+                last: json(&sides.last)?,
+                mods: sides
+                    .mods
+                    .into_iter()
+                    .map(|side| Ok((side.path, side.look.as_ref().map(json).transpose()?)))
+                    .collect::<Result<_, CommandError>>()?,
+            }))
         }))
     }
 
@@ -441,6 +471,116 @@ impl UnitViewer<'_> {
         let icons = self.icon_urls(session_id, &resolved);
         let text = with_fields(r#"{"success":true"#, &variants.json);
         Ok(format!(r#"{},"icons":{icons}}}"#, &text[..text.len() - 1]))
+    }
+
+    /// `getUnitViewerLookChanges`: per existing unit the mods that change its look.
+    pub(crate) async fn look_changes(&self, session_id: &str) -> String {
+        match self.look_changes_inner(session_id).await {
+            Ok(text) => text,
+            Err(error) => {
+                log::warn!("Unit Viewer look scan failed: {error}");
+                failure_text(&message_of(&error, "Failed to find changed units"))
+            }
+        }
+    }
+
+    async fn look_changes_inner(&self, session_id: &str) -> Result<String, CommandError> {
+        let Some(mods) = self.env.uv_session_mods(session_id) else { return Ok(failure_text(EXPIRED)) };
+        let (_, _, _, wh3_folder) = self.state.unit_viewer_helper_inputs();
+        let (mods_ref, wh3) = (&mods, wh3_folder.as_str());
+        let changes = self
+            .run_call(&mods, |handle| async move {
+                let capture = self.capture(mods_ref)?;
+                let mut args = UnitViewerLookChangesArgs {
+                    signature: handle.signature,
+                    game: capture.game.clone(),
+                    game_data: wh3.to_owned(),
+                    user_data: capture.request.user_data_path.clone(),
+                    mod_paths: capture.sorted_mods.iter().rev().map(|m| m.path.clone()).collect(),
+                    build: None,
+                };
+                match self.env.unit_viewer_look_changes(args.clone()).await {
+                    Err(error) if error.code == VARIANTS_MISSING => {
+                        args.build = Some(self.full_build_args(mods_ref).await?);
+                        self.env.unit_viewer_look_changes(args).await
+                    }
+                    other => other,
+                }
+            })
+            .await?;
+        Ok(format!(r#"{{"success":true,"units":{changes}}}"#))
+    }
+
+    /// The build arguments with which the tables of the mods can be loaded.
+    async fn full_build_args(&self, mods: &[ModArg]) -> Result<UnitViewerBuildArgs, CommandError> {
+        let capture = self.capture(mods)?;
+        let full = self.state.prepare_feature(self.env.ops(), &capture, false).await?;
+        Ok(build_args(full.inputs, &capture.sorted_mods, false))
+    }
+
+    /// `getUnitViewerLookSides`: the unit from vanilla, from all mods and from each of `mod_paths` alone, each with a
+    /// side session over its own packs.
+    pub(crate) async fn look_sides(&self, session_id: &str, unit_key: &str, mod_paths: Vec<String>) -> String {
+        match self.look_sides_inner(session_id, unit_key, mod_paths).await {
+            Ok(text) => text,
+            Err(error) => failure_text(&message_of(&error, "Failed to load unit")),
+        }
+    }
+
+    async fn look_sides_inner(
+        &self,
+        session_id: &str,
+        unit_key: &str,
+        mod_paths: Vec<String>,
+    ) -> Result<String, CommandError> {
+        let Some(mods) = self.env.uv_session_mods(session_id) else { return Ok(failure_text(EXPIRED)) };
+        let (mods_ref, paths) = (&mods, &mod_paths);
+        let sides = self
+            .run_call(&mods, |handle| async move {
+                let mut args = UnitViewerLookSidesArgs {
+                    signature: handle.signature,
+                    unit_key: unit_key.to_owned(),
+                    mod_paths: paths.clone(),
+                    build: None,
+                };
+                match self.env.unit_viewer_look_sides(args.clone()).await {
+                    Err(error) if error.code == VARIANTS_MISSING => {
+                        args.build = Some(self.full_build_args(mods_ref).await?);
+                        self.env.unit_viewer_look_sides(args).await
+                    }
+                    other => other,
+                }
+            })
+            .await?;
+        let Some(sides) = sides else { return Ok(failure_text(&format!("Unit {unit_key} was not found"))) };
+
+        let (_, _, pack_names, wh3_folder) = self.state.unit_viewer_helper_inputs();
+        let sorted = self.capture(&mods)?.sorted_mods;
+        // one session per pack set, whatever unit is shown
+        let side = |name: &str, side_mods: Vec<ModArg>, look: Option<Value>| {
+            let child = format!("{session_id}-look-{}", &sha256_hex(name.as_bytes())[..16]);
+            let packs = asset_pack_paths(&wh3_folder, &pack_names, &side_mods);
+            if !self.env.open_uv_child_session(session_id, &child, packs, side_mods) {
+                return None;
+            }
+            let mut answer = look.unwrap_or_else(|| json!({}));
+            answer["sessionId"] = Value::String(child);
+            Some(answer)
+        };
+        let Some(vanilla) = side("vanilla", Vec::new(), Some(sides.vanilla)) else { return Ok(failure_text(EXPIRED)) };
+        let Some(last) = side("final", sorted.clone(), Some(sides.last)) else { return Ok(failure_text(EXPIRED)) };
+        let mut alone = Vec::with_capacity(sides.mods.len());
+        for (path, look) in sides.mods {
+            let missing = look.is_none();
+            let own: Vec<ModArg> = sorted.iter().filter(|m| m.path == path).cloned().collect();
+            let Some(mut answer) = side(&path, own, look) else { return Ok(failure_text(EXPIRED)) };
+            answer["path"] = Value::String(path);
+            if missing {
+                answer["missing"] = Value::Bool(true);
+            }
+            alone.push(answer);
+        }
+        Ok(json!({ "success": true, "vanilla": vanilla, "final": last, "mods": alone }).to_string())
     }
 
     /// `resolveUnitViewerAssetsNative`: the spellings that resolve, and whether the session has expired.

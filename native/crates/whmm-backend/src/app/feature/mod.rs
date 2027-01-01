@@ -388,6 +388,28 @@ impl AppApi<'_> {
         .await
     }
 
+    /// `getUnitViewerLookChanges`.
+    pub async fn unit_viewer_look_changes_text(&self, session_id: &str) -> String {
+        let env = self.uv_env();
+        unit_viewer::UnitViewer {
+            state: self.state(),
+            env: &env,
+        }
+        .look_changes(session_id)
+        .await
+    }
+
+    /// `getUnitViewerLookSides`.
+    pub async fn unit_viewer_look_sides_text(&self, session_id: &str, unit_key: &str, mod_paths: Vec<String>) -> String {
+        let env = self.uv_env();
+        unit_viewer::UnitViewer {
+            state: self.state(),
+            env: &env,
+        }
+        .look_sides(session_id, unit_key, mod_paths)
+        .await
+    }
+
     /// `getUnitViewerVariantMeshCatalog`.
     pub async fn unit_viewer_vmd_catalog_text(&self, session_id: &str, asset_path: &str) -> String {
         let env = self.uv_env();

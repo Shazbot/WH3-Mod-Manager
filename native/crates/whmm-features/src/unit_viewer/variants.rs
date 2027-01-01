@@ -2,7 +2,7 @@
 //! applied so far. Building the whole model per combination is too slow, so the tables are first cut down to the rows the
 //! unit can reach: the closure of [`LINKS`] over EVERY version of every row, plus the small global tables whole. Table,
 //! chunk and row order and the origins are kept, so [`build`] on the slice gives the unit the full build gives.
-use super::assemble::{build, Built, Constants, GetLoc, UnitModel};
+use super::assemble::{build, Built, Constants, GetLoc, UnitModel, VisualPart};
 use super::extract::{table_index, Chunk, RawUnits, Row, UNIT_VIEWER_TABLES};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
@@ -438,6 +438,56 @@ pub struct UnitVariants {
     pub icon_paths: Vec<String>,
 }
 
+/// The models a unit is drawn with.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase", rename = "UnitViewerLook")]
+pub struct Look {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub variant_mesh_path: Option<String>,
+    pub visual_parts: Vec<VisualPart>,
+}
+
+impl Look {
+    fn of(built: &mut Built, unit_key: &str) -> Option<Look> {
+        let unit = built.units.get_mut(*built.unit_index.get(unit_key)?)?;
+        Some(Look {
+            variant_mesh_path: unit.variant_mesh_path.clone(),
+            visual_parts: std::mem::take(&mut unit.visual_parts),
+        })
+    }
+
+    /// Every variant mesh the parts are drawn with.
+    pub fn roots(&self) -> impl Iterator<Item = &str> {
+        self.visual_parts.iter().flat_map(|part| {
+            std::iter::once(part.variant_mesh_path.as_str())
+                .chain(part.engine_riders.iter().flatten().map(|rider| rider.variant_mesh_path.as_str()))
+        })
+    }
+
+    /// Whether the models differ. Unit sizes (counts) and animations don't change how a unit looks.
+    pub fn differs(&self, other: &Look) -> bool {
+        let key = |look: &Look| {
+            let parts: Vec<VisualPart> = look
+                .visual_parts
+                .iter()
+                .map(|part| {
+                    let mut part = part.clone();
+                    part.count = None;
+                    part.animation_table = None;
+                    part.tech_anim_paths = None;
+                    for rider in part.engine_riders.iter_mut().flatten() {
+                        rider.animation_table = None;
+                    }
+                    part
+                })
+                .collect();
+            serde_json::to_string(&parts).unwrap_or_default()
+        };
+        key(self) != key(other)
+    }
+}
+
 /// The tables of vanilla and the enabled mods, ready to be cut down per unit.
 pub struct VariantSource {
     raw: RawUnits,
@@ -461,6 +511,46 @@ impl VariantSource {
     /// The rows of the tables the unit can reach.
     pub fn slice(&self, unit_key: &str) -> RawUnits {
         cut(&self.raw, &walk(&self.raw, &self.indexes, unit_key, false, &mut |_, _| {}))
+    }
+
+    /// The looks of every unit, from vanilla and from all mods. Only keys in both are of existing units.
+    pub fn looks(&self) -> (HashMap<String, Look>, HashMap<String, Look>) {
+        let all = |raw: &RawUnits| {
+            let mut built = build(raw, &|_| None, &HashMap::new());
+            let keys: Vec<String> = built.unit_index.keys().cloned().collect();
+            keys.into_iter().filter_map(|key| Look::of(&mut built, &key).map(|look| (key, look))).collect()
+        };
+        let vanilla = all(&filtered(&self.raw, &|_| false));
+        (vanilla, all(&self.raw))
+    }
+
+    /// The mods with rows the unit can reach, in application order.
+    pub fn row_mods(&self, unit_key: &str) -> Vec<&str> {
+        let slice = self.slice(unit_key);
+        let owners: HashSet<&str> = slice.tables.iter().flatten().filter_map(|c| c.origin.as_deref()).collect();
+        self.mods.iter().map(|(path, _)| path.as_str()).filter(|path| owners.contains(path)).collect()
+    }
+
+    /// The unit's look with each of [`row_mods`](Self::row_mods) alone.
+    pub fn looks_alone(&self, unit_key: &str) -> Vec<(&str, Option<Look>)> {
+        let slice = self.slice(unit_key);
+        let owners: HashSet<&str> = slice.tables.iter().flatten().filter_map(|c| c.origin.as_deref()).collect();
+        self.mods
+            .iter()
+            .map(|(path, _)| path.as_str())
+            .filter(|path| owners.contains(path))
+            .map(|path| {
+                let mut built = build(&filtered(&slice, &|other| other == path), &|_| None, &HashMap::new());
+                (path, Look::of(&mut built, unit_key))
+            })
+            .collect()
+    }
+
+    /// The unit's look with the rows of vanilla and `mods` only; `None` when they give no such unit.
+    pub fn look_with(&self, unit_key: &str, mods: &[&str]) -> Option<Look> {
+        let slice = self.slice(unit_key);
+        let mut built = build(&filtered(&slice, &|path| mods.contains(&path)), &|_| None, &HashMap::new());
+        Look::of(&mut built, unit_key)
     }
 
     /// `None` when the enabled packs give no such unit. `vanilla` answers the vanilla texts.

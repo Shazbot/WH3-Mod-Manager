@@ -28,13 +28,18 @@ import AbilityTooltipCard from "./skillsViewer/AbilityTooltipCard";
 import { calculateUnitViewerStats } from "../unitViewer/calculator";
 import {
   ALL_UNIT_MODS,
+  matchesLookFilters,
   matchesUnitFilters,
   modTouchesUnit,
   UNIT_CHANGE_FILTERS,
+  UNIT_LOOK_FILTERS,
   VANILLA_UNIT_MODS,
   type UnitChangeFilter,
+  type UnitLookFilter,
 } from "../unitViewer/changeFilter";
 import { getPartAnimationProfile, getUnitViewerAnimationProfile } from "../unitViewer/animationProfile";
+import { getPreviewCompanions, getPreviewViews } from "../unitViewer/previewParts";
+import LookComparison from "./LookComparison";
 import {
   getAddingMod,
   getChangingMods,
@@ -66,27 +71,6 @@ type BrowserRow =
   | { kind: "group"; group: UnitViewerCatalogGroup }
   | { kind: "section"; sectionRowKey: string; name: string; unitCount: number }
   | { kind: "unit"; groupKey: string; unit: UnitViewerCatalogUnit };
-
-type PreviewView = { id: string; label: string; parts: UnitViewerVisualPart[] };
-
-/** Combined view first, then each single part, then pairs when there are three or more parts. */
-const getPreviewViews = (parts: readonly UnitViewerVisualPart[]): PreviewView[] => {
-  if (parts.length < 2) return [];
-  const view = (selected: UnitViewerVisualPart[]): PreviewView => ({
-    id: selected.map((part) => part.role).join("+"),
-    label: selected.map((part, index) => (index ? part.label.toLowerCase() : part.label)).join(" + "),
-    parts: selected,
-  });
-  const views = [view([...parts])];
-  if (parts.length > 2) views[0].label = "All";
-  views.push(...parts.map((part) => view([part])));
-  if (parts.length > 2) {
-    for (let first = 0; first < parts.length; first++) {
-      for (let second = first + 1; second < parts.length; second++) views.push(view([parts[first], parts[second]]));
-    }
-  }
-  return views;
-};
 
 /** Collapse key for a subculture's caste section, kept distinct from the subculture's own key. */
 const sectionRowKeyOf = (groupKey: string, sectionKey: string) => `${groupKey}\0${sectionKey}`;
@@ -928,6 +912,7 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
   const unitViewerShowModdedStats = useAppSelector((state) => state.app.unitViewerShowModdedStats);
   const isVisualizeMode = unitViewerMode === "visualize";
   const isModsMode = unitViewerMode === "mods";
+  const isLookMode = unitViewerMode === "visualizeMods";
   const isSingleSelection = unitViewerMode !== "compare";
   const mods = useAppSelector((state) => state.app.currentPreset.mods);
   const enabledMods = useMemo(() => mods.filter((mod) => mod.isEnabled), [mods]);
@@ -951,6 +936,14 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
   const [filter, setFilter] = useState("");
   const [unitModFilter, setUnitModFilter] = useState(ALL_UNIT_MODS);
   const [unitChangeFilter, setUnitChangeFilter] = useState<UnitChangeFilter>("modifiedAndNew");
+  const [unitLookFilter, setUnitLookFilter] = useState<UnitLookFilter>("changed");
+  /** The units whose looks the mods change, found once per session when the tab is first opened. */
+  const [lookScan, setLookScan] = useState<{
+    sessionId: string;
+    units?: Record<string, string[]>;
+    error?: string;
+  }>();
+  const lookScanRequestedRef = useRef<string>(undefined);
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [details, setDetails] = useState<Record<string, UnitViewerUnitModel>>({});
   const [icons, setIcons] = useState<Record<string, Record<string, string>>>({});
@@ -1008,6 +1001,7 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
     setStatIcons({});
     setLoadingKeys(new Set());
     setModVariants(undefined);
+    setLookScan(undefined);
     setError(undefined);
     setSessionRefreshToken((token) => token + 1);
     return true;
@@ -1027,8 +1021,16 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
     (mode: UnitViewerMode) => {
       dispatch(setUnitViewerMode(mode));
       if (mode !== "compare") setSelectedKeys((keys) => keys.slice(0, 1));
+      // Units a mod adds have no vanilla model to show.
+      if (mode === "visualizeMods") {
+        const added = new Set(
+          groups.flatMap((group) => group.units.filter((unit) => unit.addedBy).map((unit) => unit.key)),
+        );
+        setSelectedKeys((keys) => keys.filter((key) => !added.has(key)));
+        setUnitModFilter((value) => (value === VANILLA_UNIT_MODS ? ALL_UNIT_MODS : value));
+      }
     },
-    [dispatch],
+    [dispatch, groups],
   );
 
   useEffect(() => {
@@ -1144,18 +1146,41 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
     };
   }, [modVariantsKey, recoverMissingSession, sessionId]);
 
+  useEffect(() => {
+    if (!sessionId || !isLookMode || !isActive || lookScanRequestedRef.current === sessionId) return;
+    const requested = sessionId;
+    lookScanRequestedRef.current = requested;
+    const fail = (message: string) => {
+      if (sessionIdRef.current !== requested) return;
+      if (isMissingUnitViewerSessionError(message) && recoverMissingSession(requested)) return;
+      setLookScan({ sessionId: requested, error: message });
+    };
+    setLookScan({ sessionId: requested });
+    window.api
+      ?.getUnitViewerLookChanges(requested)
+      .then((response) => {
+        if (!response?.success || !response.units) return fail(response?.error || "Failed to find changed units");
+        if (sessionIdRef.current === requested) setLookScan({ sessionId: requested, units: response.units });
+      })
+      .catch((reason) => fail(reason instanceof Error ? reason.message : "Failed to find changed units"));
+  }, [isActive, isLookMode, recoverMissingSession, sessionId]);
+  const shownLookScan = lookScan && lookScan.sessionId === sessionId ? lookScan : undefined;
+  const lookChanges = shownLookScan?.units;
+
   const unitModOptions = useMemo(
     () =>
       enabledMods
         .filter((mod) =>
-          groups.some((group) =>
-            group.units.some(
-              (unit) => unit.originPackPath === mod.path || (isModsMode && modTouchesUnit(unit, mod.path)),
-            ),
-          ),
+          isLookMode
+            ? Object.values(lookChanges ?? {}).some((paths) => paths.includes(mod.path))
+            : groups.some((group) =>
+                group.units.some(
+                  (unit) => unit.originPackPath === mod.path || (isModsMode && modTouchesUnit(unit, mod.path)),
+                ),
+              ),
         )
         .map((mod) => ({ value: mod.path, label: getModLabel(mod) })),
-    [enabledMods, groups, isModsMode],
+    [enabledMods, groups, isLookMode, isModsMode, lookChanges],
   );
 
   useEffect(() => {
@@ -1170,6 +1195,13 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
 
   const activeChangeFilter = isModsMode ? unitChangeFilter : undefined;
   const groupsForModFilter = useMemo(() => {
+    if (isLookMode)
+      return groups
+        .map((group) => ({
+          ...group,
+          units: group.units.filter((unit) => matchesLookFilters(unit, unitModFilter, unitLookFilter, lookChanges)),
+        }))
+        .filter((group) => group.units.length > 0);
     if (unitModFilter === ALL_UNIT_MODS && (!activeChangeFilter || activeChangeFilter === "all")) return groups;
     return groups
       .map((group) => ({
@@ -1177,9 +1209,20 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
         units: group.units.filter((unit) => matchesUnitFilters(unit, unitModFilter, activeChangeFilter)),
       }))
       .filter((group) => group.units.length > 0);
-  }, [activeChangeFilter, groups, unitModFilter]);
+  }, [activeChangeFilter, groups, isLookMode, lookChanges, unitLookFilter, unitModFilter]);
   // By mod mode filters by default, so say why the list is empty.
-  const noUnitsForFilters = isModsMode && groups.length > 0 && groupsForModFilter.length === 0;
+  const noUnitsForFilters = (isModsMode || isLookMode) && groups.length > 0 && groupsForModFilter.length === 0;
+  const lookScanNote = !isLookMode
+    ? undefined
+    : shownLookScan?.error
+      ? localized.unitViewerLookScanFailed || "Could not find the changed units, so all units are listed."
+      : lookChanges
+        ? undefined
+        : localized.unitViewerFindingLooks || "Finding units whose looks changed. All units are listed meanwhile.";
+  const previewMods = useMemo(
+    () => enabledMods.map(({ name, path, loadOrder }) => ({ name, path, loadOrder })),
+    [enabledMods],
+  );
   const noUnitsForFiltersText = localized.unitViewerNoUnitsForFilters || "No units match these filters.";
 
   const filterLower = filter.trim().toLowerCase();
@@ -1452,55 +1495,10 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
   const previewViews = useMemo(() => getPreviewViews(previewUnit?.visualParts ?? []), [previewUnit?.visualParts]);
   const previewView = previewViews.find((view) => view.id === previewViewId) ?? previewViews[0];
   const previewPrimaryPart = previewView?.parts[0] ?? previewUnit?.visualParts?.[0];
-  const previewCompanions = useMemo(() => {
-    const parts = previewView?.parts.slice(1) ?? [];
-    if (parts.length === 0 || !previewUnit) return undefined;
-    const engine = previewView?.parts.find((part) => part.role === "engine");
-    // The part whose attachment points seat the crew: the engine, or a ridden monster mount.
-    const seatHost = engine ?? previewView?.parts.find((part) => part.role === "mount" && part.engineRiders);
-    const riders = seatHost?.engineRiders ?? [];
-    const primaryPath = previewPrimaryPart?.variantMeshPath;
-    // Additional crew models for seats whose personality uses a different appearance than the primary crew.
-    const extraCrew =
-      !seatHost || previewPrimaryPart?.role !== "crew"
-        ? []
-        : Array.from(
-            new Map(
-              riders
-                .filter(
-                  (rider) =>
-                    rider.variantMeshPath !== primaryPath ||
-                    rider.animationTable !== previewPrimaryPart?.animationTable,
-                )
-                .map((rider) => [`${rider.variantMeshPath}|${rider.animationTable ?? ""}`, rider] as const),
-            ).values(),
-          ).map((rider) => ({
-            assetPath: rider.variantMeshPath,
-            animationTable: rider.animationTable,
-            role: "crew",
-            animationProfile: getPartAnimationProfile({ role: "crew" }, previewUnit),
-          }));
-    return [
-      ...extraCrew,
-      ...parts.map((part) => ({
-        assetPath: part.variantMeshPath,
-        role: part.role,
-        animationProfile: getPartAnimationProfile(part, previewUnit),
-        count: part.count,
-        riderAttachmentPoint: part.riderAttachmentPoint,
-        draughtAttachmentPoint: part.draughtAttachmentPoint,
-        // Use the unit's configured bin: shared model catalogs can select a different mount's pose.
-        animationTable: part.animationTable,
-        seatHost: part === seatHost,
-        techAnimPaths: part.techAnimPaths,
-        engineRiders: part.engineRiders?.map((rider) => ({
-          attachmentPoint: rider.attachmentPoint,
-          assetPath: rider.variantMeshPath,
-          animationTable: rider.animationTable,
-        })),
-      })),
-    ];
-  }, [previewView, previewPrimaryPart, previewUnit]);
+  const previewCompanions = useMemo(
+    () => (previewUnit ? getPreviewCompanions(previewView, previewPrimaryPart, previewUnit) : undefined),
+    [previewView, previewPrimaryPart, previewUnit],
+  );
 
   if (currentGame !== "wh3")
     return (
@@ -1508,7 +1506,8 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
         {localized.unitViewerOnlyWarhammer3 || "Unit Viewer is available only for Warhammer 3."}
       </div>
     );
-  const visibleUnitCardKeys = isModsMode || (isVisualizeMode && !unitViewerShowUnitCard) ? [] : selectedKeys;
+  const visibleUnitCardKeys =
+    isModsMode || isLookMode || (isVisualizeMode && !unitViewerShowUnitCard) ? [] : selectedKeys;
 
   // Base surfaces use neutral-800: the app body colour (index.css) they showed through before
   // Tailwind 3.3 made the gray-950 shade resolve.
@@ -1549,7 +1548,7 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
               className="min-w-0 flex-1 rounded border border-gray-700 bg-gray-900 px-2 py-1.5 text-white"
             >
               <option value={ALL_UNIT_MODS}>{localized.unitViewerAll || "All"}</option>
-              <option value={VANILLA_UNIT_MODS}>{localized.unitViewerVanilla || "Vanilla"}</option>
+              {!isLookMode && <option value={VANILLA_UNIT_MODS}>{localized.unitViewerVanilla || "Vanilla"}</option>}
               {unitModOptions.map((mod) => (
                 <option key={mod.value} value={mod.value}>
                   {mod.label}
@@ -1566,6 +1565,7 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
               className="w-full bg-transparent py-2 text-sm outline-hidden"
             />
           </label>
+          {lookScanNote && <div className="mt-2 text-xs text-gray-400">{lookScanNote}</div>}
         </div>
         <div className="min-h-0 flex-1">
           {loading ? (
@@ -1599,7 +1599,7 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
             role="tablist"
             aria-label={localized.unitViewerMode || "Unit viewer mode"}
           >
-            {(["visualize", "compare", "mods"] as const).map((mode) => (
+            {(["visualize", "compare", "mods", "visualizeMods"] as const).map((mode) => (
               <button
                 key={mode}
                 type="button"
@@ -1616,7 +1616,9 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
                   ? localized.unitViewerVisualize || "Visualize"
                   : mode === "compare"
                     ? localized.unitViewerCompare || "Compare"
-                    : localized.unitViewerByMod || "By mod"}
+                    : mode === "mods"
+                      ? localized.unitViewerByMod || "By mod"
+                      : localized.unitViewerVisualizeByMod || "Visualize by mod"}
               </button>
             ))}
           </div>
@@ -1637,52 +1639,75 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
               </select>
             </label>
           )}
-          <label className="text-xs text-gray-400">
-            {localized.unitViewerUnitSize || "Unit Size"}{" "}
-            <select
-              value={context.unitSize}
-              onChange={(event) =>
-                setContext((current) => ({ ...current, unitSize: event.target.value as UnitViewerUnitSize }))
-              }
-              className="ml-1 rounded border border-gray-600 bg-gray-800 px-2 py-1 text-white"
-            >
-              {(["small", "medium", "large", "ultra"] as UnitViewerUnitSize[]).map((size) => (
-                <option key={size} value={size}>
-                  {size[0].toUpperCase() + size.slice(1)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-xs text-gray-400">
-            {localized.unitViewerRank || "Rank"}{" "}
-            <select
-              value={context.rank}
-              onChange={(event) => setContext((current) => ({ ...current, rank: Number(event.target.value) }))}
-              className="ml-1 rounded border border-gray-600 bg-gray-800 px-2 py-1 text-white"
-            >
-              {Array.from({ length: 10 }, (_, rank) => (
-                <option key={rank} value={rank}>
-                  {rank}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-xs text-gray-400">
-            {localized.unitViewerVigour || "Vigour"}{" "}
-            <select
-              value={context.fatigue}
-              onChange={(event) =>
-                setContext((current) => ({ ...current, fatigue: event.target.value as UnitViewerFatigue }))
-              }
-              className="ml-1 rounded border border-gray-600 bg-gray-800 px-2 py-1 text-white"
-            >
-              {Object.entries(fatigueLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          {isLookMode && (
+            <label className="text-xs text-gray-400">
+              {localized.unitViewerChangeFilter || "Units"}{" "}
+              <select
+                value={unitLookFilter}
+                onChange={(event) => setUnitLookFilter(event.target.value as UnitLookFilter)}
+                disabled={unitModFilter !== ALL_UNIT_MODS || !lookChanges}
+                className="ml-1 rounded border border-gray-600 bg-gray-800 px-2 py-1 text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {UNIT_LOOK_FILTERS.map((value) => (
+                  <option key={value} value={value}>
+                    {value === "changed"
+                      ? localized.unitViewerChangedLooks || "Changed looks"
+                      : localized.unitViewerAll || "All"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {!isLookMode && (
+            <>
+              <label className="text-xs text-gray-400">
+                {localized.unitViewerUnitSize || "Unit Size"}{" "}
+                <select
+                  value={context.unitSize}
+                  onChange={(event) =>
+                    setContext((current) => ({ ...current, unitSize: event.target.value as UnitViewerUnitSize }))
+                  }
+                  className="ml-1 rounded border border-gray-600 bg-gray-800 px-2 py-1 text-white"
+                >
+                  {(["small", "medium", "large", "ultra"] as UnitViewerUnitSize[]).map((size) => (
+                    <option key={size} value={size}>
+                      {size[0].toUpperCase() + size.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs text-gray-400">
+                {localized.unitViewerRank || "Rank"}{" "}
+                <select
+                  value={context.rank}
+                  onChange={(event) => setContext((current) => ({ ...current, rank: Number(event.target.value) }))}
+                  className="ml-1 rounded border border-gray-600 bg-gray-800 px-2 py-1 text-white"
+                >
+                  {Array.from({ length: 10 }, (_, rank) => (
+                    <option key={rank} value={rank}>
+                      {rank}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs text-gray-400">
+                {localized.unitViewerVigour || "Vigour"}{" "}
+                <select
+                  value={context.fatigue}
+                  onChange={(event) =>
+                    setContext((current) => ({ ...current, fatigue: event.target.value as UnitViewerFatigue }))
+                  }
+                  className="ml-1 rounded border border-gray-600 bg-gray-800 px-2 py-1 text-white"
+                >
+                  {Object.entries(fatigueLabels).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
           {isVisualizeMode && (
             <>
               <label className="flex items-center gap-1 text-xs text-gray-400">
@@ -1705,6 +1730,10 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
                   {localized.unitViewerShowModdedStats || "Modded stats"}
                 </label>
               )}
+            </>
+          )}
+          {(isVisualizeMode || isLookMode) && (
+            <>
               <label className="flex items-center gap-1 text-xs text-gray-400">
                 <input
                   type="checkbox"
@@ -1762,14 +1791,34 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
             <div className="flex h-full items-center justify-center text-gray-500">
               {isVisualizeMode
                 ? localized.unitViewerSelectUnitToVisualize || "Select a unit from the roster to visualize it."
-                : isModsMode
-                  ? localized.unitViewerSelectUnitForMods ||
-                    "Select a unit from the roster to see what each mod changes."
-                  : localized.unitViewerSelectUnits || "Select units from the roster to compare them."}
+                : isLookMode
+                  ? localized.unitViewerSelectUnitForLooks ||
+                    "Select a unit from the roster to see it from vanilla and from the mods."
+                  : isModsMode
+                    ? localized.unitViewerSelectUnitForMods ||
+                      "Select a unit from the roster to see what each mod changes."
+                    : localized.unitViewerSelectUnits || "Select units from the roster to compare them."}
             </div>
           ) : (
             <div className="flex items-start gap-3">
               {isModsMode && renderModCards()}
+              {isLookMode && sessionId && selectedKeys.length === 1 && (
+                <LookComparison
+                  sessionId={sessionId}
+                  unitKey={selectedKeys[0]}
+                  unit={previewUnit}
+                  changingMods={lookChanges?.[selectedKeys[0]]}
+                  scanDone={!!lookChanges}
+                  enabledMods={previewMods}
+                  getModName={getModName}
+                  isActive={isActive}
+                  showWireframe={unitViewerShowWireframe}
+                  unsyncedAnimations={unitViewerUnsyncedAnimations}
+                  onError={(failedSession, message) =>
+                    isMissingUnitViewerSessionError(message) && recoverMissingSession(failedSession)
+                  }
+                />
+              )}
               {visibleUnitCardKeys.map((key, index) => {
                 const unit = details[key];
                 const stats = calculated[key];
@@ -1862,7 +1911,7 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
                 onChange={(event) => setRosterGroupKey(event.target.value)}
                 className="ml-1 max-w-72 rounded border border-gray-600 bg-gray-800 px-2 py-1 text-white"
               >
-                {(isModsMode ? groupsForModFilter : groups).map((group) => (
+                {(isModsMode || isLookMode ? groupsForModFilter : groups).map((group) => (
                   <option key={group.key} value={group.key}>
                     {group.name}
                   </option>

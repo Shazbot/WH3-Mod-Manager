@@ -112,6 +112,11 @@ describe("unit viewer mode", () => {
     expect(appReducer(restored, setUnitViewerMode("compare")).unitViewerMode).toBe("compare");
     const byMod = appReducer(initialState, setFromConfig(configWith({ ...initialState, unitViewerMode: "mods" })));
     expect(byMod.unitViewerMode).toBe("mods");
+    const looks = appReducer(
+      initialState,
+      setFromConfig(configWith({ ...initialState, unitViewerMode: "visualizeMods" })),
+    );
+    expect(looks.unitViewerMode).toBe("visualizeMods");
   });
 
   it("restores and updates the wireframe option", () => {

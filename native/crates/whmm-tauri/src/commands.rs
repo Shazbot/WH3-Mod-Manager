@@ -1834,6 +1834,38 @@ pub async fn app_get_unit_viewer_mod_variants(
     ))
 }
 
+/// `getUnitViewerLookChanges`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_unit_viewer_look_changes(
+    backend: Backends<'_>,
+    session_id: String,
+) -> MemberAnswer {
+    Ok(member_answer(
+        backend
+            .app()
+            .unit_viewer_look_changes_text(&session_id)
+            .await,
+    ))
+}
+
+/// `getUnitViewerLookSides`.
+#[tauri::command]
+#[specta::specta]
+pub async fn app_get_unit_viewer_look_sides(
+    backend: Backends<'_>,
+    session_id: String,
+    unit_key: String,
+    mod_paths: Vec<String>,
+) -> MemberAnswer {
+    Ok(member_answer(
+        backend
+            .app()
+            .unit_viewer_look_sides_text(&session_id, &unit_key, mod_paths)
+            .await,
+    ))
+}
+
 /// `getUnitViewerDetails`.
 #[tauri::command]
 #[specta::specta]

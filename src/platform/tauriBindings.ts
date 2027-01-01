@@ -233,6 +233,10 @@ export const commands = {
 	appGetUnitViewerDetails: (sessionId: string, unitKey: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_unit_viewer_details", { sessionId, unitKey }, options),
 	/**  `getUnitViewerModVariants`. */
 	appGetUnitViewerModVariants: (sessionId: string, unitKey: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_unit_viewer_mod_variants", { sessionId, unitKey }, options),
+	/**  `getUnitViewerLookChanges`. */
+	appGetUnitViewerLookChanges: (sessionId: string, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_unit_viewer_look_changes", { sessionId }, options),
+	/**  `getUnitViewerLookSides`. */
+	appGetUnitViewerLookSides: (sessionId: string, unitKey: string, modPaths: string[], options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_unit_viewer_look_sides", { sessionId, unitKey, modPaths }, options),
 	/**  `getUnitViewerAnimationBinClips` (`profile` defaults to `ground`). */
 	appGetUnitViewerAnimationBinClips: (sessionId: string, tableName: string, profile: string | null, options?: InvokeOptions) => __TAURI_INVOKE<unknown>("app_get_unit_viewer_animation_bin_clips", { sessionId, tableName, profile }, options),
 	/**  `getUnitViewerSkeletonAnim`. */

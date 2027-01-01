@@ -13,7 +13,7 @@ use super::ancillaries::Ancillaries;
 use super::env::AppEnv;
 use super::ancillaries::AncillariesCommands;
 use super::buildings::{BuildingsCommands, TableSchemaCommands};
-use super::unit_viewer::{ModVariants, UnitDetails, UnitViewerCommands};
+use super::unit_viewer::{LookSides, ModVariants, UnitDetails, UnitViewerCommands};
 use super::visuals::VisualsCommands;
 use crate::ancillaries::{AncillariesBuildArgs, AncillariesBuildResult, AncillariesCatalogArgs, AncillariesDetailArgs};
 use crate::app::state::AppState;
@@ -21,7 +21,7 @@ use crate::asset_editor_ipc::AssetEditorOpenArgs;
 use crate::buildings::{BuildingsBuildArgs, BuildingsBuildResult, BuildingsCaiRowsArgs, BuildingsCatalogArgs, BuildingsLandmarksArgs, BuildingsRegionViewArgs};
 use crate::esf_map::{EsfMapArgs, EsfMapResult};
 use crate::schema_cache::TableSchemasArgs;
-use crate::unit_viewer::{UnitViewerBuildArgs, UnitViewerBuildResult, UnitViewerCatalogArgs, UnitViewerDetailsArgs, UnitViewerModVariantsArgs, UnitViewerSignatureArgs};
+use crate::unit_viewer::{UnitViewerBuildArgs, UnitViewerBuildResult, UnitViewerCatalogArgs, UnitViewerDetailsArgs, UnitViewerLookChangesArgs, UnitViewerLookSidesArgs, UnitViewerModVariantsArgs, UnitViewerSignatureArgs};
 use crate::visuals::VisualsUnitsArgs;
 use crate::visuals_session::commands::{
     VisualsReadVmdArgs, VisualsReadVmdResult, VisualsResolvedFile, VisualsSearchArgs, VisualsSessionDiagnosticsArgs,
@@ -163,6 +163,10 @@ impl AppEnv for FakeEnv {
         open_helper_session(&self.sessions, open, mods)
     }
 
+    fn open_uv_child_session(&self, parent: &str, child: &str, asset_pack_paths: Vec<String>, mods: Vec<ModArg>) -> bool {
+        self.sessions.open_child(parent, child, asset_pack_paths, mods)
+    }
+
     fn uv_session_mods(&self, session_id: &str) -> Option<Vec<ModArg>> {
         self.sessions.get(session_id).map(|session| session.enabled_mods.clone())
     }
@@ -210,6 +214,14 @@ impl UnitViewerCommands for FakeEnv {
             }
             parsed::<Option<Answer>>(&text).map(|a| ModVariants { json: a.json.get().to_owned(), icon_paths: a.icon_paths })
         })
+    }
+
+    fn unit_viewer_look_changes(&self, a: UnitViewerLookChangesArgs) -> Fut<'_, Result<String, CommandError>> {
+        self.text("unit_viewer_look_changes", json!({ "signature": a.signature }))
+    }
+
+    fn unit_viewer_look_sides(&self, a: UnitViewerLookSidesArgs) -> Fut<'_, Result<Option<LookSides>, CommandError>> {
+        self.answer("unit_viewer_look_sides", json!({ "signature": a.signature, "unitKey": a.unit_key }), |_| None)
     }
 
     fn unit_viewer_assets_resolve(&self, a: UnitViewerAssetsResolveArgs) -> Fut<'_, Result<UnitViewerAssetsResolveResult, CommandError>> {

@@ -791,4 +791,143 @@ describe("Unit Viewer UI", () => {
     expect(await screen.findByText("No enabled mod changes this unit.")).toBeInTheDocument();
     expect(window.api!.getUnitViewerCatalog).toHaveBeenCalledTimes(2);
   });
+  describe("Visualize by mod", () => {
+    const first = createEnabledMod();
+    const second = { ...first, humanName: "Second", name: "second.pack", path: "/game/data/second.pack" };
+    const part = (name: string) => ({ role: "crew", label: "Crew", variantMeshPath: `${name}.variantmeshdefinition` });
+    const side = (name: string) => ({ sessionId: `session-${name}`, visualParts: [part(name)] });
+
+    const setUp = (changes: Record<string, string[]>) => {
+      const groups = built.groups.map((group) => ({
+        ...group,
+        units: [
+          ...group.units,
+          { ...group.units.find((unit) => unit.key === "unit_a")!, key: "unit_c", name: "Gamma", addedBy: first.path },
+        ],
+      }));
+      window.api!.getUnitViewerCatalog = vi.fn().mockResolvedValue({
+        success: true,
+        sessionId: "session",
+        groups,
+        unitGroups: built.unitGroups,
+        constants: built.constants,
+        statIcons: {},
+      });
+      window.api!.getUnitViewerLookChanges = vi.fn().mockResolvedValue({ success: true, units: changes });
+      window.api!.getUnitViewerLookSides = vi.fn().mockResolvedValue({
+        success: true,
+        vanilla: side("vanilla"),
+        final: side("final"),
+        mods:
+          (changes.unit_a?.length ?? 0) > 1
+            ? changes.unit_a.map((path) => ({ path, ...side(path === first.path ? "first" : "second") }))
+            : [],
+      });
+    };
+    const open = async () => {
+      previewModel.mockClear();
+      renderViewer([first, second]);
+      await screen.findByText("Culture");
+      fireEvent.click(screen.getByRole("tab", { name: "Visualize by mod" }));
+      await waitFor(() => expect(window.api!.getUnitViewerLookChanges).toHaveBeenCalledWith("session"));
+      // the list is empty while no unit's look changed
+      const culture = screen.queryByText("Culture");
+      if (culture) fireEvent.click(culture);
+    };
+    /** The props the preview of a side was last rendered with. */
+    const preview = (syncSide: string) =>
+      previewModel.mock.calls
+        .map((call) => (call as unknown as [Record<string, unknown>])[0])
+        .filter((props) => props.syncSide === syncSide)
+        .at(-1)!;
+
+    it("lists existing units with changed looks, or all of them, or one mod's", async () => {
+      setUp({ unit_a: [second.path] });
+      await open();
+
+      expect(screen.getByRole("button", { name: "Alpha" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Beta" })).not.toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText("Units"), { target: { value: "all" } });
+      expect(screen.getByRole("button", { name: "Beta" })).toBeInTheDocument();
+      // a unit a mod adds has no vanilla model
+      expect(screen.queryByRole("button", { name: "Gamma" })).not.toBeInTheDocument();
+      const modFilter = screen.getByLabelText("Filter by mod");
+      expect(within(modFilter).queryByRole("option", { name: "Example" })).not.toBeInTheDocument();
+      expect(within(modFilter).queryByRole("option", { name: "Vanilla" })).not.toBeInTheDocument();
+      fireEvent.change(modFilter, { target: { value: second.path } });
+      expect(screen.getByRole("button", { name: "Alpha" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Beta" })).not.toBeInTheDocument();
+    });
+
+    it("gives each side its own packs and session, and loads the right one after the left", async () => {
+      setUp({ unit_a: [second.path] });
+      await open();
+      fireEvent.click(screen.getByRole("button", { name: "Alpha" }));
+
+      await waitFor(() => expect(preview("modded")).toBeTruthy());
+      expect(preview("vanilla")).toMatchObject({
+        assetPath: "vanilla.variantmeshdefinition",
+        variantMeshSessionId: "session-vanilla",
+        mods: [],
+        isActive: true,
+      });
+      expect(preview("modded")).toMatchObject({
+        assetPath: "final.variantmeshdefinition",
+        variantMeshSessionId: "session-final",
+        isActive: false,
+      });
+      expect((preview("modded").mods as Mod[]).map((mod) => mod.path)).toEqual([first.path, second.path]);
+      expect(preview("vanilla").enablePainting).toBeUndefined();
+      expect(window.api!.getUnitViewerLookSides).toHaveBeenCalledWith("session", "unit_a", []);
+      // called when the left side is shown or has failed
+      act(() => (preview("vanilla").onSettled as () => void)());
+      expect(preview("modded").isActive).toBe(true);
+      // only one mod changes it
+      expect(screen.queryByLabelText("Right side")).not.toBeInTheDocument();
+    });
+
+    it("offers each mod alone when more than one changes the look", async () => {
+      setUp({ unit_a: [first.path, second.path] });
+      await open();
+      fireEvent.click(screen.getByRole("button", { name: "Alpha" }));
+
+      const choice = await screen.findByLabelText("Right side");
+      expect(choice).toHaveValue("final");
+      expect(window.api!.getUnitViewerLookSides).toHaveBeenLastCalledWith("session", "unit_a", [
+        first.path,
+        second.path,
+      ]);
+      fireEvent.change(choice, { target: { value: first.path } });
+      expect(preview("modded")).toMatchObject({ variantMeshSessionId: "session-first" });
+      expect((preview("modded").mods as Mod[]).map((mod) => mod.path)).toEqual([first.path]);
+    });
+
+    it("keeps one side when the other has no model, and says when nothing differs", async () => {
+      setUp({});
+      window.api!.getUnitViewerLookSides = vi.fn().mockResolvedValue({
+        success: true,
+        vanilla: side("vanilla"),
+        final: { sessionId: "session-final", visualParts: [] },
+        mods: [],
+      });
+      await open();
+      fireEvent.change(await screen.findByLabelText("Units"), { target: { value: "all" } });
+      fireEvent.click(await screen.findByText("Culture"));
+      fireEvent.click(screen.getByRole("button", { name: "Alpha" }));
+
+      expect(await screen.findByText("This unit has no model.")).toBeInTheDocument();
+      expect(preview("vanilla")).toBeTruthy();
+      expect(screen.getByText("The enabled mods don't change how this unit looks.")).toBeInTheDocument();
+    });
+
+    it("lists every existing unit with a note when the scan fails", async () => {
+      setUp({});
+      window.api!.getUnitViewerLookChanges = vi.fn().mockResolvedValue({ success: false, error: "no" });
+      await open();
+
+      expect(await screen.findByText(/Could not find the changed units/)).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Beta" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Gamma" })).not.toBeInTheDocument();
+    });
+  });
 });

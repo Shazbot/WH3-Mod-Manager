@@ -104,6 +104,9 @@ struct Asset {
 
 pub(crate) struct UvHelperSession {
     id: String,
+    /// The catalog session a side session of "Visualize by mod" belongs to. Side sessions don't count towards
+    /// [`MAX_SESSIONS`] and go with their parent.
+    parent: Option<String>,
     game: PackGame,
     /// Today's order (see the module comment).
     asset_pack_paths: Vec<String>,
@@ -182,16 +185,47 @@ pub(crate) struct UvHelperSessions {
 }
 
 impl UvHelperSessions {
-    /// A new session goes last (a reopened id is a new session); a third one drops the oldest.
+    /// A new session goes last (a reopened id is a new session); a third catalog session drops the oldest, and its
+    /// side sessions with it.
     fn insert(&self, session: UvHelperSession) -> Arc<UvHelperSession> {
         let session = Arc::new(session);
         let mut sessions = lock(&self.sessions);
-        sessions.retain(|existing| existing.id != session.id);
+        sessions.retain(|existing| existing.id != session.id && existing.parent.as_ref() != Some(&session.id));
         sessions.push(session.clone());
-        while sessions.len() > MAX_SESSIONS {
-            sessions.remove(0);
+        while sessions.iter().filter(|s| s.parent.is_none()).count() > MAX_SESSIONS {
+            let Some(oldest) = sessions.iter().position(|s| s.parent.is_none()) else { break };
+            let removed = sessions.remove(oldest);
+            sessions.retain(|s| s.parent.as_ref() != Some(&removed.id));
         }
         session
+    }
+
+    /// Opens a side session of `parent_id` over other packs, unless it is open already. `false`: the parent expired.
+    pub(crate) fn open_child(
+        &self,
+        parent_id: &str,
+        child_id: &str,
+        asset_pack_paths: Vec<String>,
+        enabled_mods: Vec<crate::app::feature::ModArg>,
+    ) -> bool {
+        let mut sessions = lock(&self.sessions);
+        let Some(parent) = sessions.iter().find(|s| s.id == parent_id).cloned() else { return false };
+        if !sessions.iter().any(|s| s.id == child_id) {
+            sessions.push(Arc::new(UvHelperSession {
+                id: child_id.to_owned(),
+                parent: Some(parent_id.to_owned()),
+                game: parent.game,
+                asset_pack_paths,
+                vanilla_pack_names: parent.vanilla_pack_names.clone(),
+                vanilla_index: parent.vanilla_index.clone(),
+                indexes: Mutex::default(),
+                catalogs: Mutex::default(),
+                reported: Mutex::default(),
+                assets: Default::default(),
+                enabled_mods,
+            }));
+        }
+        true
     }
 
     /// A lookup is not a use: it does not change the order.
@@ -279,6 +313,7 @@ pub(crate) fn open_helper_session(
     );
     sessions.insert(UvHelperSession {
         id: args.session_id,
+        parent: None,
         game,
         asset_pack_paths: args.asset_pack_paths,
         vanilla_pack_names: args.vanilla_pack_names.iter().map(|name| lower(name)).collect(),
@@ -927,6 +962,28 @@ mod tests {
             assert_eq!(skel("v\\w\\other\\wanted.anim").await["error"], "Animation not found");
             assert_eq!(skel("v\\w\\tech\\wanted.txt").await["error"], "Not an animation path");
         }
+    }
+
+    #[tokio::test]
+    async fn side_sessions_do_not_evict_their_parent_and_go_with_it() {
+        let sessions = UvHelperSessions::default();
+        let open = |id: &str| {
+            let args = serde_json::from_value(json!({
+                "sessionId": id, "game": "wh3", "assetPackPaths": [], "vanillaPackNames": [], "dataFolder": ""
+            }))
+            .unwrap();
+            open_helper_session(&sessions, args, Vec::new()).unwrap();
+        };
+        open("a");
+        open("b");
+        assert!(sessions.open_child("a", "a-vanilla", vec!["v.pack".into()], Vec::new()));
+        assert!(sessions.open_child("a", "a-final", vec!["m.pack".into()], Vec::new()));
+        assert!(sessions.open_child("a", "a-final", Vec::new(), Vec::new()));
+        assert_eq!(sessions.ids(), ["a", "b", "a-vanilla", "a-final"]);
+        assert_eq!(sessions.get("a-final").unwrap().asset_pack_paths, ["m.pack"]);
+        open("c");
+        assert_eq!(sessions.ids(), ["b", "c"]);
+        assert!(!sessions.open_child("a", "a-vanilla", Vec::new(), Vec::new()));
     }
 
     #[tokio::test]

@@ -75,6 +75,7 @@ mod vanilla_cache;
 mod vanilla_loc_store;
 mod vanilla_pack_cache;
 mod vanilla_pack_files_store;
+mod visual_graph;
 mod visuals;
 pub(crate) mod visuals_session;
 mod watch;

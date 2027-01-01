@@ -449,7 +449,7 @@ declare global {
 
   type ModListWidth = "default" | "wide" | "full";
 
-  type UnitViewerMode = "visualize" | "compare" | "mods";
+  type UnitViewerMode = "visualize" | "compare" | "mods" | "visualizeMods";
 
   type WorkshopModStagingMode = import("./utility/workshopStagingTypes").WorkshopModStagingMode;
   type WorkshopOptimizerOptions = import("./workshopModOptimizer/options").WorkshopOptimizerOptions;

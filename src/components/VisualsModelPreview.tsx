@@ -18,6 +18,7 @@ import {
   exportVisualsModelBatch,
   getVisualsModelAnimationCatalog,
   releaseVisualsModelPreview,
+  type VisualsModelPreviewMod,
   reportVisualsModelPreviewTiming,
   type UnitPainterFactionColourSet,
   type UnitPainterFactionMaskBinding,
@@ -55,6 +56,7 @@ import {
   type UnitPainterSurfaceHighlight,
   type UnitPainterTextureHover,
 } from "../visuals/unitPainter";
+import type { PreviewSync, PreviewSyncPlayback, PreviewSyncSide } from "../visuals/previewSync";
 
 type PainterStrokeRuntimeProfile = {
   startedAt: number;
@@ -303,6 +305,13 @@ type VisualsModelPreviewProps = {
   onVariantStateChange?: (state: VisualsVariantState) => void;
   /** Applies these selections when `id` changes, through the same path as the Appearance dropdowns. */
   variantSelectionRequest?: { id: number; selections: readonly VariantMeshSelection[] };
+  /** The packs the model is read from, instead of the enabled mods; empty for vanilla alone. */
+  mods?: readonly VisualsModelPreviewMod[];
+  /** Shares camera, framing and playback with the preview of the other `syncSide`. */
+  sync?: PreviewSync;
+  syncSide?: PreviewSyncSide;
+  /** Called when a load ends, whether the model is shown or it failed. */
+  onSettled?: () => void;
 };
 
 export type VisualsVariantState = {
@@ -898,8 +907,7 @@ const isDdsPreviewEnabled = () => {
   }
 };
 
-const frameObject = (context: ThreePreviewContext, object: THREE.Object3D) => {
-  const box = new THREE.Box3().setFromObject(object);
+const frameBox = (context: ThreePreviewContext, box: THREE.Box3) => {
   if (box.isEmpty()) return;
 
   const center = box.getCenter(new THREE.Vector3());
@@ -923,6 +931,9 @@ const frameObject = (context: ThreePreviewContext, object: THREE.Object3D) => {
   context.grid.scale.setScalar(Math.max(maxDimension * 2, 1) / gridBaseSize);
   context.grid.position.set(center.x, box.min.y, center.z);
 };
+
+const frameObject = (context: ThreePreviewContext, object: THREE.Object3D) =>
+  frameBox(context, new THREE.Box3().setFromObject(object));
 
 const captureCameraView = (context: ThreePreviewContext): CameraView => ({
   position: context.camera.position.clone(),
@@ -1186,15 +1197,30 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
     hiddenComponentBindings,
     onVariantStateChange,
     variantSelectionRequest,
+    mods: modsOverride,
+    sync,
+    syncSide,
+    onSettled,
   } = props;
   const localized = useLocalizations();
   const currentPresetMods = useAppSelector((state) => state.app.currentPreset.mods);
   const isFeaturesForModdersEnabled = useAppSelector((state) => state.app.isFeaturesForModdersEnabled);
   const enabledMods = useMemo(
     () =>
-      currentPresetMods.filter((mod) => mod.isEnabled).map(({ name, path, loadOrder }) => ({ name, path, loadOrder })),
-    [currentPresetMods],
+      modsOverride
+        ? [...modsOverride]
+        : currentPresetMods
+            .filter((mod) => mod.isEnabled)
+            .map(({ name, path, loadOrder }) => ({ name, path, loadOrder })),
+    [currentPresetMods, modsOverride],
   );
+  const syncRef = useRef(sync);
+  syncRef.current = sync;
+  const syncSideRef = useRef(syncSide);
+  syncSideRef.current = syncSide;
+  const onSettledRef = useRef(onSettled);
+  onSettledRef.current = onSettled;
+  const loadedBoxRef = useRef<THREE.Box3 | undefined>(undefined);
   const mountRef = useRef<HTMLDivElement>(null);
   const contextRef = useRef<ThreePreviewContext | null>(null);
   const previewResourceSessionRef = useRef<PreviewResourceSession | null>(null);
@@ -2580,6 +2606,7 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
     });
     if (status === "ready" && context && !involvesAll) {
       pendingCameraViewRef.current = { assetPath, view: captureCameraView(context) };
+      if (sync && syncSide) sync.publishCamera(syncSide, captureCameraView(context));
     } else if (involvesAll) {
       pendingCameraViewRef.current = null;
     }
@@ -2622,6 +2649,42 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
     if (!context || !assetPath) return;
     pendingCameraViewRef.current = { assetPath, view: captureCameraView(context) };
   }, [assetPath, isActive, status]);
+
+  useEffect(() => {
+    const context = contextRef.current;
+    if (!sync || !syncSide || !context) return;
+    const publish = () => sync.publishCamera(syncSide, captureCameraView(context));
+    context.controls.addEventListener("change", publish);
+    const leave = sync.join(syncSide, {
+      box: () => loadedBoxRef.current,
+      frame: (box) => frameBox(context, box),
+      applyCamera: (view) => restoreCameraView(context, view),
+      applyPlayback: ({ isPlaying, speed, animation, time }) => {
+        if (isPlaying !== undefined) setIsPlaying(isPlaying);
+        if (speed !== undefined) setAnimationSpeed(speed);
+        if (animation) {
+          const options = animationOptionsRef.current;
+          const samePath = options.filter((option) => option.path === animation.path);
+          const match = animation.path
+            ? (samePath.find((option) => option.reference?.fragmentPath === animation.fragmentPath) ?? samePath[0])
+            : options.find((option) => !option.reference);
+          if (match) setSelectedAnimationPath(match.key);
+        }
+        if (time !== undefined) {
+          for (const action of context.actions) action.time = time;
+          setCurrentTime(time);
+        }
+      },
+    });
+    return () => {
+      context.controls.removeEventListener("change", publish);
+      leave();
+    };
+  }, [sync, syncSide]);
+
+  const publishPlayback = (change: PreviewSyncPlayback) => {
+    if (sync && syncSide) sync.publishPlayback(syncSide, change);
+  };
 
   useEffect(() => {
     if (!isActive || !animationCatalogReady || !variantCatalogReady || catalogLoadingRef.current) return;
@@ -2695,6 +2758,10 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
       setPaintSelectMode(undefined);
       paintRootRef.current = null;
       disposeObject(ownedGroup, resourcePool);
+      if (loadedBoxRef.current) {
+        loadedBoxRef.current = undefined;
+        if (syncSideRef.current) syncRef.current?.unloaded(syncSideRef.current);
+      }
       ownedModels.length = 0;
       ownedMixers.length = 0;
       ownedActions.length = 0;
@@ -2723,6 +2790,7 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
         setError(
           `This comparison would render ${comparisonModelCount} models. Reduce the number of All selections or choices (maximum ${MAX_COMPARISON_MODELS}).`,
         );
+        onSettledRef.current?.();
         return;
       }
 
@@ -3031,11 +3099,17 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
           setCurrentTime(0);
         }
 
-        frameObject(context, ownedGroup);
-        const pendingCameraView = pendingCameraViewRef.current;
-        if (pendingCameraView?.assetPath === assetPath) {
-          restoreCameraView(context, pendingCameraView.view);
+        if (syncRef.current && syncSideRef.current) {
+          loadedBoxRef.current = new THREE.Box3().setFromObject(ownedGroup);
+          syncRef.current.loaded(syncSideRef.current, loadedBoxRef.current);
           pendingCameraViewRef.current = null;
+        } else {
+          frameObject(context, ownedGroup);
+          const pendingCameraView = pendingCameraViewRef.current;
+          if (pendingCameraView?.assetPath === assetPath) {
+            restoreCameraView(context, pendingCameraView.view);
+            pendingCameraViewRef.current = null;
+          }
         }
         const sceneSetupMs = performance.now() - sceneSetupStartedAt;
         const sceneReadyAt = performance.now();
@@ -3062,8 +3136,11 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
         }
 
         setStatus("ready");
+        onSettledRef.current?.();
         setPreviewLoadTick((tick) => tick + 1);
-        // Fetch the rest of the catalog in the background, starting after the current selection.
+        // Fetch the rest of the catalog in the background, starting after the current selection. Not in a
+        // comparison: its two sides take turns on one asset host.
+        if (syncRef.current) return;
         const optionKeys = animationOptionsRef.current.filter((option) => option.reference).map((option) => option.key);
         const selectedIndex = optionKeys.indexOf(selectedAnimationPathRef.current);
         animationClipCache.prefetch([
@@ -3075,6 +3152,7 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
         if (!isCancelled) {
           setStatus("error");
           setError(previewError instanceof Error ? previewError.message : "Failed to render the model comparison.");
+          onSettledRef.current?.();
         }
       }
     };
@@ -3566,6 +3644,7 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
     const nextTime = Math.max(0, Math.min(value, clipDuration));
     for (const action of actions) action.time = nextTime;
     setCurrentTime(nextTime);
+    publishPlayback({ time: nextTime });
   };
 
   const openPaintedMod = () => {
@@ -5491,7 +5570,10 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
         <button
           type="button"
           disabled={!clipDuration}
-          onClick={() => setIsPlaying((playing) => !playing)}
+          onClick={() => {
+            setIsPlaying(!isPlaying);
+            publishPlayback({ isPlaying: !isPlaying, time: contextRef.current?.actions[0]?.time });
+          }}
           aria-label={isPlaying ? "Pause animation" : "Play animation"}
           title={isPlaying ? "Pause animation" : "Play animation"}
           className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-gray-600 bg-gray-800 text-gray-200 hover:border-blue-400 disabled:cursor-not-allowed disabled:opacity-40"
@@ -5504,6 +5586,7 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
           onClick={() => {
             seekAnimation(0);
             setIsPlaying(true);
+            publishPlayback({ isPlaying: true });
           }}
           aria-label="Restart animation"
           title="Restart animation"
@@ -5518,6 +5601,15 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
               setCurrentTime(0);
               setIsPlaying(true);
               setSelectedAnimationPath(event.target.value);
+              const reference = animationOptions.find((option) => option.key === event.target.value)?.reference;
+              publishPlayback({
+                isPlaying: true,
+                animation: {
+                  path: reference?.path ?? "",
+                  fragmentPath: reference?.fragmentPath ?? undefined,
+                  metadataPath: reference?.metadataPath ?? undefined,
+                },
+              });
             }}
             aria-label="Animation"
             title={selectedAnimation?.path || ""}
@@ -5534,7 +5626,10 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
         )}
         <select
           value={animationSpeed}
-          onChange={(event) => setAnimationSpeed(Number(event.target.value))}
+          onChange={(event) => {
+            setAnimationSpeed(Number(event.target.value));
+            publishPlayback({ speed: Number(event.target.value) });
+          }}
           aria-label="Animation speed"
           title="Animation speed"
           disabled={!clipDuration}

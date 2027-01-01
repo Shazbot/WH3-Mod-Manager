@@ -38,6 +38,13 @@ use crate::registry::Command;
 use crate::vanilla_cache::{db_reader, loc_reader};
 use crate::vanilla_pack_cache::{degraded_for, degraded_model_hits, resolve_index, VanillaPackIndexArg};
 
+#[path = "unit_viewer_look.rs"]
+mod look;
+pub use look::{
+    unit_viewer_look_changes, unit_viewer_look_sides, UnitViewerLookChangesArgs,
+    UnitViewerLookSidesArgs,
+};
+
 /// No model was built yet.
 pub const UNIT_VIEWER_MODEL_MISSING: &str = "UNIT_VIEWER_MODEL_MISSING";
 /// The model in memory was built for another signature than the one asked for.
@@ -52,6 +59,8 @@ pub(crate) struct UnitViewerState {
     variants: Mutex<VariantSlot>,
     /// Held while the tables load, so that concurrent calls load them once.
     variants_loading: tokio::sync::Mutex<()>,
+    /// Held while the look changes are scanned, so that concurrent calls scan once.
+    looks_scanning: tokio::sync::Mutex<()>,
 }
 
 #[derive(Default)]
@@ -60,6 +69,8 @@ struct VariantSlot {
     generation: u64,
     /// The model signature it was loaded for, and the source.
     loaded: Option<(String, Arc<VariantSource>)>,
+    /// The signature the look changes were scanned for, and the result; dropped with the tables.
+    looks: Option<(String, Arc<look::LookChanges>)>,
 }
 
 impl UnitViewerState {
@@ -73,6 +84,7 @@ impl UnitViewerState {
         let mut slot = self.variants.lock().expect("variants lock");
         slot.generation += 1;
         slot.loaded = None;
+        slot.looks = None;
     }
 
     /// Makes `model` the current one; the tables of another signature go, and so does a load still running.
@@ -763,7 +775,15 @@ pub async fn unit_viewer_parts(ctx: CommandContext, args: UnitViewerSignatureArg
 
 #[cfg(any(test, feature = "test-harness"))]
 pub fn commands() -> Vec<Command> {
-    collect_commands![unit_viewer_build, unit_viewer_catalog, unit_viewer_details, unit_viewer_mod_variants, unit_viewer_parts]
+    collect_commands![
+        unit_viewer_build,
+        unit_viewer_catalog,
+        unit_viewer_details,
+        unit_viewer_look_changes,
+        unit_viewer_look_sides,
+        unit_viewer_mod_variants,
+        unit_viewer_parts
+    ]
 }
 
 #[cfg(test)]

@@ -134,6 +134,8 @@ Campaign map Landmarks view: `getBuildingsLandmarks(enabledMods, {campaign, cult
 
 Unit Viewer: `getUnitViewerDetails(sessionId, unitKey)` answers one unit of the built model; `getUnitViewerModVariants(sessionId, unitKey)` answers `{vanilla, mods: [{path, alone, step}], icons}` (the unit from vanilla, from vanilla plus each mod, and from the mods applied so far, in application order). The second loads the unit tables on first use ([CACHES.md](CACHES.md)).
 
+"Visualize by mod": `getUnitViewerLookChanges(sessionId)` answers `{units: {unitKey: [modPath]}}`, the existing units whose look the mods change and the mods responsible. `getUnitViewerLookSides(sessionId, unitKey, modPaths)` answers `{vanilla, final, mods}`: each side's `variantMeshPath`, `visualParts` and `sessionId`, an asset session over that side's packs (`mods` are `modPaths` alone; `missing` when the unit does not exist with that mod alone). Side sessions belong to the catalog session: they don't count towards its cap of two and are dropped with it.
+
 ## Behaviour worth knowing
 
 - **Game store.** `appFolderPaths.store` is `"steam"` or `"epic"` (missing means Steam). An Epic game has an empty

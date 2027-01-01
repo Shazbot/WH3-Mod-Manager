@@ -390,6 +390,31 @@ export interface UnitViewerModVariant {
   step: UnitViewerVariant;
 }
 
+/** One side of "Visualize by mod": the models and the asset session over that side's packs. */
+export interface UnitViewerLookSide {
+  sessionId: string;
+  variantMeshPath?: string;
+  visualParts?: UnitViewerVisualPart[];
+  /** This mod alone gives no such unit. */
+  missing?: boolean;
+}
+
+export interface UnitViewerLookSidesResponse {
+  success: boolean;
+  vanilla?: UnitViewerLookSide;
+  /** All enabled mods. */
+  final?: UnitViewerLookSide;
+  mods?: (UnitViewerLookSide & { path: string })[];
+  error?: string;
+}
+
+export interface UnitViewerLookChangesResponse {
+  success: boolean;
+  /** Per existing unit whose look the mods change, the pack paths of the responsible mods. */
+  units?: Record<string, string[]>;
+  error?: string;
+}
+
 export interface UnitViewerModVariantsResponse {
   success: boolean;
   vanilla?: UnitViewerVariant;

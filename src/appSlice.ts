@@ -1349,7 +1349,9 @@ const appSlice = createSlice({
       state.visualsSplitRatio = fromConfigAppState.visualsSplitRatio ?? state.visualsSplitRatio;
       state.visualsTreeSplitRatio = fromConfigAppState.visualsTreeSplitRatio ?? state.visualsTreeSplitRatio;
       state.unitViewerMode =
-        fromConfigAppState.unitViewerMode === "compare" || fromConfigAppState.unitViewerMode === "mods"
+        fromConfigAppState.unitViewerMode === "compare" ||
+        fromConfigAppState.unitViewerMode === "mods" ||
+        fromConfigAppState.unitViewerMode === "visualizeMods"
           ? fromConfigAppState.unitViewerMode
           : "visualize";
       state.unitViewerShowWireframe = fromConfigAppState.unitViewerShowWireframe ?? true;
