@@ -703,6 +703,77 @@ describe("multiple pack viewer tabs", () => {
     });
   });
 
+  it("offers copy path and only the save actions that apply in a tab's context menu", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    const savePackWithUnsavedFiles = vi.fn(async () => ({ success: true, savedPath: "" }));
+    const savePackAsWithUnsavedFiles = vi.fn(async () => ({ success: true, savedPath: "" }));
+    window.api = {
+      getPackData: vi.fn(),
+      setViewerActivePack: vi.fn(),
+      getDataFolder: vi.fn(async () => "K:\\data"),
+      savePackWithUnsavedFiles,
+      savePackAsWithUnsavedFiles,
+    } as unknown as NonNullable<Window["api"]>;
+    const dirtyPath = "A:\\mods\\dirty.pack";
+    const cleanPath = "A:\\mods\\clean.pack";
+    const memoryPath = "memory://new.pack";
+    const store = configureStore({
+      reducer: { app: appReducer },
+      preloadedState: {
+        app: {
+          ...initialState,
+          packsData: {
+            [dirtyPath]: pack(dirtyPath, "Dirty"),
+            [cleanPath]: pack(cleanPath, "Clean"),
+            [memoryPath]: pack(memoryPath, "Memory"),
+          },
+        },
+      },
+    });
+    render(
+      <Provider store={store}>
+        <LocalizationContext.Provider value={{ filter: "Filter" }}>
+          <ModsViewer />
+        </LocalizationContext.Provider>
+      </Provider>,
+    );
+    for (const packPath of [dirtyPath, memoryPath, cleanPath]) store.dispatch(requestOpenPackTab(packPath));
+    store.dispatch(setUnsavedPacksData({ packPath: dirtyPath, unsavedFileData: [file("db\\units_tables\\data__")] }));
+    const packTab = (name: RegExp) => screen.findByRole("button", { name });
+    const openMenu = async (name: RegExp) => {
+      fireEvent.contextMenu(await packTab(name));
+      return screen.queryAllByRole("menuitem").map((item) => item.textContent);
+    };
+
+    // The clean pack is the active one: the menu is about the tab that was clicked.
+    expect(await openMenu(/^(• )?Dirty$/)).toEqual(["Copy path", "Save Pack", "Save As"]);
+    await user.click(screen.getByRole("menuitem", { name: "Save Pack" }));
+    expect(savePackWithUnsavedFiles).toHaveBeenCalledWith(dirtyPath);
+    expect(screen.queryByRole("menu")).toBeNull();
+
+    await openMenu(/^(• )?Dirty$/);
+    await user.click(screen.getByRole("menuitem", { name: "Save As" }));
+    await waitFor(() => expect(screen.getByDisplayValue("K:\\data")).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(savePackAsWithUnsavedFiles).toHaveBeenCalled());
+    expect((savePackAsWithUnsavedFiles.mock.calls as unknown[][])[0][0]).toBe(dirtyPath);
+
+    expect(await openMenu(/^Memory$/)).toEqual([]);
+    expect(await openMenu(/^Clean$/)).toEqual(["Copy path", "Save As"]);
+    await user.click(screen.getByRole("menuitem", { name: "Copy path" }));
+    expect(writeText).toHaveBeenLastCalledWith(cleanPath);
+
+    await user.click(screen.getByTestId(`open-table-${cleanPath}`));
+    expect(await openMenu(/^units_tables\/data__/)).toEqual(["Copy path"]);
+    await user.click(screen.getByRole("menuitem", { name: "Copy path" }));
+    expect(writeText).toHaveBeenLastCalledWith("db\\units_tables\\data__");
+
+    await openMenu(/^Clean$/);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
   it("offers no save actions until a pack tab is open", async () => {
     const user = userEvent.setup();
     const packPath = "A:\\mods\\savegate.pack";

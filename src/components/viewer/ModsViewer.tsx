@@ -53,6 +53,8 @@ import GlobalSearchPanel from "./GlobalSearchPanel";
 import type { TableRowTarget } from "./tableFeatures/types";
 import LoadOrderRulesView from "./LoadOrderRulesView";
 import OpenPackDialog from "./OpenPackDialog";
+import TabContextMenu, { type TabContextMenuItem } from "./TabContextMenu";
+import { copyTextToClipboard } from "@/src/utility/frontend/copyTextToClipboard";
 import { isLoadOrderRulesPackedFilePath } from "@/src/utility/loadOrderRulesFile";
 import { getVisibleRecentPackCount, MAX_RECENT_PACKS, sanitizeRecentPackPaths } from "@/src/utility/recentPackPaths";
 import { useKeepMountedOnceActive } from "../useKeepMountedOnceActive";
@@ -268,6 +270,7 @@ const ModsViewer = memo(() => {
 
   const [isOpen, setIsOpen] = React.useState(true);
   const [isSaveAsModalOpen, setIsSaveAsModalOpen] = React.useState(false);
+  const [saveAsPackPath, setSaveAsPackPath] = React.useState("");
   const [saveAsPackName, setSaveAsPackName] = React.useState("");
   const [saveAsDirectory, setSaveAsDirectory] = React.useState<string | undefined>(undefined);
   const [isSaveAsProcessing, setIsSaveAsProcessing] = React.useState(false);
@@ -1455,21 +1458,15 @@ const ModsViewer = memo(() => {
     [handleCloseTab, packTabs],
   );
 
-  // With no pack tab open, activeViewerPackPath is only the Redux fallback (the game's db pack), which
-  // nobody asked to open - saving it is not on offer.
-  const hasActivePackTab = activePackPath != undefined;
-  const hasUnsavedFiles =
-    hasActivePackTab &&
-    (unsavedFiles.length > 0 || (deletedPackFilePathsByPath[activeViewerPackPath]?.length ?? 0) > 0);
-  const isActivePackStale = !!staleViewerPackPaths[activeViewerPackPath];
   const hasStagedChangesForPack = useCallback(
     (packPath: string) =>
       (unsavedPacksDataByPath[packPath]?.length ?? 0) > 0 || (deletedPackFilePathsByPath[packPath]?.length ?? 0) > 0,
     [deletedPackFilePathsByPath, unsavedPacksDataByPath],
   );
+  const canSavePack = (packPath: string) => hasStagedChangesForPack(packPath) && !packPath.startsWith("memory://");
   // Save As works on any pack that exists on disk, changed or not - it saves a copy. A memory pack
   // has no file to copy, so it needs something unsaved in it before there is anything to write.
-  const canSavePackAs = hasActivePackTab && (!activeViewerPackPath.startsWith("memory://") || hasUnsavedFiles);
+  const canSavePackAs = (packPath: string) => !packPath.startsWith("memory://") || hasStagedChangesForPack(packPath);
 
   useEffect(() => {
     if (!activePackPath) return;
@@ -1817,18 +1814,22 @@ const ModsViewer = memo(() => {
     [dispatch, localized, showDialog, showToast],
   );
 
-  const handleSavePack = useCallback(() => {
-    if (!hasUnsavedFiles) return;
-    if (isActivePackStale) {
-      setPackDiskConflictPath(activeViewerPackPath);
-      return;
-    }
-    void savePackNow(activeViewerPackPath);
-  }, [activeViewerPackPath, hasUnsavedFiles, isActivePackStale, savePackNow]);
+  const handleSavePack = useCallback(
+    (packPath: string) => {
+      if (!hasStagedChangesForPack(packPath)) return;
+      if (staleViewerPackPaths[packPath]) {
+        setPackDiskConflictPath(packPath);
+        return;
+      }
+      void savePackNow(packPath);
+    },
+    [hasStagedChangesForPack, savePackNow, staleViewerPackPaths],
+  );
 
-  const handleSavePackAs = useCallback(async () => {
+  const handleSavePackAs = useCallback(async (packPath: string) => {
     // Deliberately not gated on unsaved changes: Save As on an untouched pack saves a copy of it.
-    setSaveAsPackName(getDefaultSaveAsPackName(activeViewerPackPath));
+    setSaveAsPackPath(packPath);
+    setSaveAsPackName(getDefaultSaveAsPackName(packPath));
     setSaveAsDirectory(undefined);
     setOverwriteConfirmPath(null);
     setIsSaveAsModalOpen(true);
@@ -1838,7 +1839,7 @@ const ModsViewer = memo(() => {
     const dataFolder = await window.api?.getDataFolder();
     // Only fills a still-empty field: Browse may already have won the race.
     if (dataFolder) setSaveAsDirectory((currentDirectory) => currentDirectory ?? dataFolder);
-  }, [activeViewerPackPath]);
+  }, []);
 
   const handleSaveAsConfirm = useCallback(
     async (overwriteExisting = false) => {
@@ -1854,7 +1855,7 @@ const ModsViewer = memo(() => {
       await runGuarded(
         async () => {
           const result = await window.api?.savePackAsWithUnsavedFiles(
-            activeViewerPackPath,
+            saveAsPackPath,
             saveAsPackName.trim(),
             saveAsDirectory,
             overwriteExisting,
@@ -1908,7 +1909,7 @@ const ModsViewer = memo(() => {
         },
       );
     },
-    [activeViewerPackPath, localized, saveAsDirectory, saveAsPackName, showDialog, showToast],
+    [localized, saveAsDirectory, saveAsPackName, saveAsPackPath, showDialog, showToast],
   );
 
   const handleSelectSaveAsDirectory = useCallback(async () => {
@@ -2108,6 +2109,31 @@ const ModsViewer = memo(() => {
     [activatePackTab, dispatch, packTabs, removeTableHistoryEntries],
   );
 
+  const [tabMenu, setTabMenu] = useState<{ x: number; y: number; items: TabContextMenuItem[] }>();
+  const closeTabMenu = useCallback(() => setTabMenu(undefined), []);
+  const openTabMenu = (event: React.MouseEvent, items: TabContextMenuItem[]) => {
+    event.preventDefault();
+    setTabMenu(items.length > 0 ? { x: event.clientX, y: event.clientY, items } : undefined);
+  };
+  const getCopyPathItem = (path: string): TabContextMenuItem => ({
+    label: localized.viewerCopyPath || "Copy path",
+    onSelect: () => void copyTextToClipboard(path),
+  });
+  const getPackTabMenuItems = (packPath: string): TabContextMenuItem[] => [
+    // A memory pack has no file yet, so no path either.
+    ...(packPath.startsWith("memory://") ? [] : [getCopyPathItem(packPath)]),
+    ...(canSavePack(packPath)
+      ? [{ label: localized.viewerSavePack || "Save Pack", onSelect: () => handleSavePack(packPath) }]
+      : []),
+    ...(canSavePackAs(packPath)
+      ? [{ label: localized.viewerSaveAs || "Save As", onSelect: () => void handleSavePackAs(packPath) }]
+      : []),
+  ];
+  const getFileTabMenuItems = (tab: ViewerTab): TabContextMenuItem[] => {
+    const packedFilePath = getTabPackedFilePath(tab) ?? tab.filePath;
+    return packedFilePath ? [getCopyPathItem(packedFilePath)] : [];
+  };
+
   const requestClosePackTab = useCallback(
     (packPath: string) => {
       if (unsavedPacksDataByPath[packPath]?.length || deletedPackFilePathsByPath[packPath]?.length) {
@@ -2236,6 +2262,8 @@ const ModsViewer = memo(() => {
         onClose={() => setIsOpenPackDialogOpen(false)}
         onOpenPack={handleOpenPack}
       />
+
+      {tabMenu && <TabContextMenu {...tabMenu} onClose={closeTabMenu} />}
 
       {/* Save As Modal */}
       <Modal onClose={() => setIsSaveAsModalOpen(false)} show={isSaveAsModalOpen} size="md" position="center">
@@ -2787,6 +2815,7 @@ const ModsViewer = memo(() => {
                   return (
                     <div
                       key={packTab.packPath}
+                      onContextMenu={(event) => openTabMenu(event, getPackTabMenuItems(packTab.packPath))}
                       className={
                         "flex items-center gap-1 rounded-md border text-xs shrink-0 " +
                         (isActive
@@ -2863,11 +2892,11 @@ const ModsViewer = memo(() => {
                 </button>
               </div>
 
-              {(hasUnsavedFiles || canSavePackAs) && (
+              {activePackPath && canSavePackAs(activePackPath) && (
                 <div className="flex gap-2 shrink-0 ml-2">
-                  {hasUnsavedFiles && !activeViewerPackPath.startsWith("memory://") && (
+                  {canSavePack(activePackPath) && (
                     <button
-                      onClick={handleSavePack}
+                      onClick={() => handleSavePack(activePackPath)}
                       className="px-3 py-1 text-sm bg-green-600 hover:bg-green-700 text-white font-medium rounded-lg shadow-lg transition-colors duration-200 flex items-center gap-2"
                     >
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -2881,22 +2910,20 @@ const ModsViewer = memo(() => {
                       {localized.viewerSavePack || "Save Pack"}
                     </button>
                   )}
-                  {canSavePackAs && (
-                    <button
-                      onClick={() => void handleSavePackAs()}
-                      className="px-3 py-1 text-sm bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg shadow-lg transition-colors duration-200 flex items-center gap-2"
-                    >
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={2}
-                          d="M12 19l9 2-9-18-9 18 9-2m0 0v-8m0 8l-6-4m6 4l6-4"
-                        />
-                      </svg>
-                      {localized.viewerSaveAs || "Save As"}
-                    </button>
-                  )}
+                  <button
+                    onClick={() => void handleSavePackAs(activePackPath)}
+                    className="px-3 py-1 text-sm bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-lg shadow-lg transition-colors duration-200 flex items-center gap-2"
+                  >
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M12 19l9 2-9-18-9 18 9-2m0 0v-8m0 8l-6-4m6 4l6-4"
+                      />
+                    </svg>
+                    {localized.viewerSaveAs || "Save As"}
+                  </button>
                 </div>
               )}
             </div>
@@ -2974,6 +3001,7 @@ const ModsViewer = memo(() => {
                       return (
                         <div
                           key={tab.id}
+                          onContextMenu={(event) => openTabMenu(event, getFileTabMenuItems(tab))}
                           className={
                             "flex items-center gap-1 rounded-md border text-xs " +
                             (isActive
