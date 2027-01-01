@@ -889,6 +889,8 @@ const ModsViewer = memo(() => {
     }
 
     pendingReferenceNavigationRef.current = undefined;
+    // The effect for the default table runs in this same pass, when the pack still has no tab.
+    suppressDefaultTableOpenForPackPathsRef.current.add(target.packPath);
     setReferenceNavigation({
       requestId: pending.requestId,
       target,

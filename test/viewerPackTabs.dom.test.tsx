@@ -15,6 +15,7 @@ import appReducer, {
 import initialState from "../src/initialAppState";
 import LocalizationContext from "../src/localizationContext";
 import ModsViewer from "../src/components/viewer/ModsViewer";
+import type { GoToReferenceRequest } from "../src/components/viewer/PackTablesTableView";
 import type { PackedFile } from "../src/packFileTypes";
 
 vi.mock("../src/components/viewer/PackTablesTreeView", () => {
@@ -122,6 +123,7 @@ vi.mock("../src/components/viewer/PackTablesTableView", () => ({
   default: (props: {
     isActive: boolean;
     onOpenTableRow: (row: { packPath: string; filePath: string; rowIndex: number }) => void;
+    onGoToReference: (request: GoToReferenceRequest) => void;
   }) =>
     props.isActive ? (
       <div data-testid="table-view">
@@ -137,6 +139,21 @@ vi.mock("../src/components/viewer/PackTablesTableView", () => ({
           }
         >
           Open result row
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            props.onGoToReference({
+              sourcePackPath: "A:\\mods\\source.pack",
+              sourceDBFolder: "db",
+              sourceDBSubname: "data__",
+              targetTableName: "land_units_tables",
+              targetColumnName: "key",
+              value: "a",
+            })
+          }
+        >
+          Go to vanilla reference
         </button>
       </div>
     ) : null,
@@ -637,6 +654,52 @@ describe("multiple pack viewer tabs", () => {
     expect(store.getState().app.currentDBTableSelection).toMatchObject({
       packPath: resultPath,
       dbName: "units_tables",
+    });
+  });
+
+  it("opens only the referenced table in a vanilla pack that was not open", async () => {
+    const user = userEvent.setup();
+    const sourcePath = "A:\\mods\\source.pack";
+    const vanillaPath = "A:\\mods\\db.pack";
+    const requestOpenModInViewer = vi.fn();
+    window.api = {
+      getPackData: vi.fn(),
+      setViewerActivePack: vi.fn(),
+      requestOpenModInViewer,
+    } as unknown as NonNullable<Window["api"]>;
+    const store = configureStore({
+      reducer: { app: appReducer },
+      preloadedState: { app: { ...initialState, packsData: { [sourcePath]: pack(sourcePath, "Source") } } },
+    });
+    render(
+      <Provider store={store}>
+        <LocalizationContext.Provider value={{ filter: "Filter" }}>
+          <ModsViewer />
+        </LocalizationContext.Provider>
+      </Provider>,
+    );
+    store.dispatch(requestOpenPackTab(sourcePath));
+    await user.click(await screen.findByTestId(`open-table-${sourcePath}`));
+    await user.click(await screen.findByText("Go to vanilla reference"));
+    expect(requestOpenModInViewer).toHaveBeenCalledWith("db.pack");
+
+    // As the backend answers: the pack's tab first, then its content.
+    store.dispatch(requestOpenPackTab(vanillaPath));
+    await waitFor(() => expect(screen.queryByTestId("table-view")).toBeNull());
+    store.dispatch(
+      setPacksData([
+        {
+          ...pack(vanillaPath, "db.pack"),
+          tables: ["db\\main_units_tables\\data__", "db\\land_units_tables\\data__"],
+        },
+      ]),
+    );
+    await screen.findByTestId("table-view");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.queryByText(/main_units_tables\/data__/)).toBeNull();
+    expect(store.getState().app.currentDBTableSelection).toMatchObject({
+      packPath: vanillaPath,
+      dbName: "land_units_tables",
     });
   });
 
