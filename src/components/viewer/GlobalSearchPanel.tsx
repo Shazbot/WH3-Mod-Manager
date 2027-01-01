@@ -226,7 +226,8 @@ const GlobalSearchPanel = memo(
     const handleSearch = useCallback(async () => {
       if (!canSearch) return;
 
-      const searchId = `viewer-global-search-${++searchCounterRef.current}-${Date.now()}`;
+      // Progress reaches every viewer window, so the id must not match one another window makes.
+      const searchId = `viewer-global-search-${++searchCounterRef.current}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       activeSearchIdRef.current = searchId;
 
       setIsSearching(true);

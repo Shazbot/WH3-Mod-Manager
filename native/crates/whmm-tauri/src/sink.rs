@@ -73,6 +73,13 @@ impl<R: Runtime> TauriEventSink<R> {
             return;
         };
         let result = match target.label() {
+            // Every viewer window, not only the shared one.
+            Some(_) if target == WindowTarget::Viewer => self
+                .app
+                .webview_windows()
+                .keys()
+                .filter(|label| crate::commands::is_viewer_label(label))
+                .try_for_each(|label| self.app.emit_to(label.as_str(), channel, payload.clone())),
             Some(label) => self.app.emit_to(label, channel, payload),
             None => self.app.emit(channel, payload),
         };

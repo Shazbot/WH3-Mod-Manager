@@ -440,7 +440,8 @@ fn is_wayland_session(display: Option<&std::ffi::OsStr>, gdk_backend: Option<&st
         && !gdk_backend.is_some_and(|backend| backend.to_string_lossy().starts_with("x11"))
 }
 
-/// The windows whose size, position and maximized state are kept (there is one of each).
+/// The windows whose size, position and maximized state are kept (there is one of each; a viewer window opened for a
+/// single pack is not one).
 fn remembers_window_state(label: &str) -> bool {
     [MAIN_WINDOW, commands::VIEWER_WINDOW, commands::SKILLS_WINDOW, commands::TECH_TREES_WINDOW].contains(&label)
 }
@@ -519,7 +520,7 @@ pub fn run() {
                 if let Some(backend) = window.app_handle().try_state::<whmm_backend::Backend>() {
                     let backend = backend.inner().clone();
                     // The page is gone: the CLI and MCP must not treat the app as ready.
-                    backend.app().cancel_desktop_search(false);
+                    backend.app().cancel_desktop_search(None);
                     backend.app().app_control_not_ready(MAIN_PAGE_SOURCE);
                     tauri::async_runtime::spawn(
                         async move { backend.app().stop_game_logs().await },
@@ -527,11 +528,12 @@ pub fn run() {
                 }
                 // Closing the main window closes every other window, as in Electron. The viewer is not asked about staged
                 // edits there either: they live in memory only and are lost with the app.
-                for label in [commands::VIEWER_WINDOW, commands::SKILLS_WINDOW, commands::TECH_TREES_WINDOW] {
-                    if let Some(other) = window.app_handle().get_webview_window(label) {
+                for (label, other) in window.app_handle().webview_windows() {
+                    let viewer = commands::is_viewer_label(&label);
+                    if viewer || label == commands::SKILLS_WINDOW || label == commands::TECH_TREES_WINDOW {
                         let _ = other.close();
                         // A viewer with staged edits holds `close` back to ask about them.
-                        if label == commands::VIEWER_WINDOW {
+                        if viewer {
                             let _ = other.destroy();
                         }
                     }
@@ -692,9 +694,9 @@ pub fn run() {
                     ..
                 } = &event
                 {
-                    if label == commands::VIEWER_WINDOW {
+                    if commands::is_viewer_label(label) {
                         if let Some(backend) = app.try_state::<whmm_backend::Backend>() {
-                            backend.app().viewer_window_closed();
+                            backend.app().viewer_window_closed(label);
                         }
                     }
                     if label == commands::SKILLS_WINDOW {
@@ -858,7 +860,25 @@ mod tests {
         let capability = include_str!("../capabilities/main.json");
         let windows: serde_json::Value = serde_json::from_str(capability).unwrap();
         for label in windows["windows"].as_array().unwrap() {
-            assert!(remembers_window_state(label.as_str().unwrap()), "{label}");
+            // The pattern of the viewer windows opened for a single pack, which are not remembered.
+            if label != "viewer-*" {
+                assert!(remembers_window_state(label.as_str().unwrap()), "{label}");
+            }
+        }
+    }
+
+    #[test]
+    fn own_viewer_windows_are_viewers_with_the_viewer_permissions() {
+        for label in [commands::VIEWER_WINDOW, "viewer-1", "viewer-42"] {
+            assert!(commands::is_viewer_label(label), "{label}");
+        }
+        for label in [MAIN_WINDOW, commands::SKILLS_WINDOW, "viewer-", "viewer-a", "viewer1", "viewers"] {
+            assert!(!commands::is_viewer_label(label), "{label}");
+        }
+        assert!(!remembers_window_state("viewer-1"));
+        for capability in [include_str!("../capabilities/main.json"), include_str!("../capabilities/main-window-controls.json")] {
+            let capability: serde_json::Value = serde_json::from_str(capability).unwrap();
+            assert!(capability["windows"].as_array().unwrap().iter().any(|window| window == "viewer-*"));
         }
     }
 

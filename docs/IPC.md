@@ -27,6 +27,13 @@ logic is Rust (`native/crates/whmm-backend`), and `native/crates/whmm-tauri` is 
 | `skills`     | `entries/skills.ts` → `rendererSkills.ts`       | `appSkills.tsx`    | `requestOpenSkillsWindow`    |
 | `tech_trees` | `entries/techTrees.ts` → `rendererTechTrees.ts` | `appTechTrees.tsx` | `requestOpenTechTreesWindow` |
 
+There can be several viewer windows: the shared `viewer` and `viewer-<n>`, each opened for one pack.
+`requestOpenModInViewer(path, target)` picks one: `shared` (default), `new` (a window of its own; the one already opened
+for that pack is focused), or `current` (the calling viewer window, else the shared one; for jumps that finish in the
+calling page). Each viewer window has its own session (tabs, active tab, title, search). Flows, DB table tools, the main
+window's search and the file watcher see the packs of all of them; closing a tab drops the pack's staged edits only if no
+other viewer window has it open. `WindowTarget::Viewer` reaches every viewer window.
+
 Each window has its own Redux store; settings every window needs are sent to each. The pack viewer also exists as a tab
 of the main window. All windows are undecorated; `TopBar` draws the buttons and is the drag region.
 
@@ -45,7 +52,7 @@ Callbacks of ported members get `placeholderIpcEvent` as first argument (the ren
 **Progress and cancel.** Long work is one command that resolves at the end; progress arrives as channel messages or
 backend events tagged with a request id, and a separate command cancels (`app_cancel_desktop_search`,
 `app_db_clone_cancel`, `app_cancel_compression_analysis`, `app_cancel_workshop_staging`). A new run of compat check or
-search replaces the old one.
+search replaces the old one (search: per window).
 
 **Listeners.** A subscription that returns a remover may be used from an effect. The others add a listener on every call:
 register them once, at module scope in a `renderer*.ts`.
@@ -69,7 +76,7 @@ register them once, at module scope in a `renderer*.ts`.
 The Skills view options (`setSkillsViewOptions`) and the DB viewer table options (`setViewerTableOptions`: key column
 first, pin key column, show names, table text size) live in the backend state. A window sends a change to the backend, which sends
 it to the window and to the main window; the main window saves it in `config.json`. The backend sends the values to the
-main window at `app_send_api_exists` and to the window when it says it is ready (`app_viewer_ready` for the viewer, also
+main window at `app_send_api_exists` and to the window when it says it is ready (`app_viewer_ready` for a viewer window, also
 after a page reload). Neither renderer sends its own values before it has received them
 (`utility/viewerTableOptions.ts`), so defaults never overwrite saved ones.
 
@@ -162,6 +169,6 @@ Unit Viewer: `getUnitViewerDetails(sessionId, unitKey)` answers one unit of the 
   `viewerPackLoadFailed` so the viewer shows the error.
 - **Closing the viewer with staged edits** asks first: while a pack tab has any, the page holds `guardWindowClose`, and
   `closeWindow` closes without asking. Every close listener in the shim checks the guard, as Tauri destroys the window after
-  any listener that does not prevent it. Closing the main window destroys the viewer without asking.
+  any listener that does not prevent it. Closing the main window destroys every viewer window without asking.
 - **Flows** run only on the Rust engine; an unsupported node type is refused (`UNSUPPORTED_NODE_TYPES`).
 - **Workshop downloads.** After a subscribe or forced download, Rust asks Steam again until the content folder has a pack.

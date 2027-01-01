@@ -3,7 +3,7 @@
   "identifier": "main-window-controls",
   "description": "Title bar actions of the undecorated windows.",
   "platforms": ["windows", "linux"],
-  "windows": ["main", "viewer", "skills", "tech_trees"],
+  "windows": ["main", "viewer", "viewer-*", "skills", "tech_trees"],
   "permissions": [
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize",

@@ -742,7 +742,7 @@ describe("multiple pack viewer tabs", () => {
     store.dispatch(requestOpenPackTab(sourcePath));
     await user.click(await screen.findByTestId(`open-table-${sourcePath}`));
     await user.click(await screen.findByText("Open result row"));
-    expect(requestOpenModInViewer).toHaveBeenCalledWith(resultPath);
+    expect(requestOpenModInViewer).toHaveBeenCalledWith(resultPath, "current");
 
     // As the backend answers: the pack's tab first, then its content.
     store.dispatch(requestOpenPackTab(resultPath));
@@ -788,7 +788,7 @@ describe("multiple pack viewer tabs", () => {
     store.dispatch(requestOpenPackTab(sourcePath));
     await user.click(await screen.findByTestId(`open-table-${sourcePath}`));
     await user.click(await screen.findByText("Go to vanilla reference"));
-    expect(requestOpenModInViewer).toHaveBeenCalledWith("db.pack");
+    expect(requestOpenModInViewer).toHaveBeenCalledWith("db.pack", "current");
 
     // As the backend answers: the pack's tab first, then its content.
     store.dispatch(requestOpenPackTab(vanillaPath));
@@ -1145,6 +1145,48 @@ describe("multiple pack viewer tabs", () => {
     await user.click(screen.getByRole("button", { name: "Overwrite" }));
     await waitFor(() => expect(copyPackedFileToPack).toHaveBeenCalledWith(packA, "scripts\\same.lua", packB, true));
     expect(screen.queryByText("File Already Exists")).not.toBeInTheDocument();
+  });
+
+  it("opens a copy's destination pack as a tab of the same window", async () => {
+    const user = userEvent.setup();
+    const packA = "A:\\mods\\copy-source.pack";
+    const packB = "B:\\mods\\copy-target.pack";
+    const resultPath = "B:\\mods\\copy-written.pack";
+    const copyPackedFileToPack = vi
+      .fn()
+      .mockResolvedValue({ success: true, targetPackPath: resultPath, filePath: "scripts\\same.lua" });
+    const requestOpenModInViewer = vi.fn();
+    window.api = {
+      copyPackedFileToPack,
+      requestOpenModInViewer,
+      getPackData: vi.fn(),
+      setViewerActivePack: vi.fn(),
+    } as unknown as NonNullable<Window["api"]>;
+    const store = configureStore({
+      reducer: { app: appReducer },
+      preloadedState: {
+        app: {
+          ...initialState,
+          packsData: { [packA]: pack(packA, "Copy Source"), [packB]: pack(packB, "Copy Target") },
+        },
+      },
+    });
+
+    render(
+      <Provider store={store}>
+        <LocalizationContext.Provider value={{ filter: "Filter" }}>
+          <ModsViewer />
+        </LocalizationContext.Provider>
+      </Provider>,
+    );
+
+    store.dispatch(requestOpenPackTab(packA));
+    store.dispatch(requestOpenPackTab(packB));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Copy Target" })).toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Copy Source" }));
+    await user.click(screen.getByTestId(`copy-file-${packA}`));
+
+    await waitFor(() => expect(requestOpenModInViewer).toHaveBeenCalledWith(resultPath, "current"));
   });
 
   it("offers a new table name when copying into a pack that already has the table", async () => {

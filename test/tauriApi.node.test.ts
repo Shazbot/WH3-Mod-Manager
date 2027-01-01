@@ -295,9 +295,22 @@ describe("Tauri adapter cases kept from the Electron handler suites", () => {
       onError,
     );
     await expect(api.executeNodeGraph({ nodes: [], connections: [] })).resolves.toEqual({ success: true });
-    expect(appRequestOpenViewer).toHaveBeenCalledWith("viewer.pack");
+    expect(appRequestOpenViewer).toHaveBeenCalledWith("viewer.pack", "shared");
     expect(appOpenPath).toHaveBeenCalledWith("windows.pack", false);
     expect(onError.mock.calls).toEqual([["viewer gone"], ["shell failed"]]);
+  });
+
+  it("opens a pack in the shared viewer window unless told otherwise", () => {
+    const appRequestOpenViewer = vi.fn(async () => null);
+    const api = adapter(fakeCommands({ appRequestOpenViewer }));
+    api.requestOpenModInViewer("a.pack");
+    api.requestOpenModInViewer("b.pack", "new");
+    api.requestOpenModInViewer("c.pack", "current");
+    expect(appRequestOpenViewer.mock.calls).toEqual([
+      ["a.pack", "shared"],
+      ["b.pack", "new"],
+      ["c.pack", "current"],
+    ]);
   });
 
   it("takes a collection id only from a Steam collection address", () => {

@@ -60,6 +60,9 @@ const openInRPFM = (mod: Mod) => {
 const openInViewer = (mod: Mod) => {
   window.api?.requestOpenModInViewer(mod.path);
 };
+const openInViewerNewWindow = (mod: Mod) => {
+  window.api?.requestOpenModInViewer(mod.path, "new");
+};
 const putPathInClipboard = (mod: Mod) => {
   console.log(mod);
   window.api?.putPathInClipboard(mod.path);
@@ -511,6 +514,21 @@ const ModDropdownOptions = memo((props: ModDropdownOptionsProps) => {
                 <span className="flex items-center gap-2">
                   <FaTable className="w-5 h-5"></FaTable>
                   {localized.openInViewer}
+                </span>
+              </a>
+            </li>
+            <li>
+              <a
+                onClick={(event) => {
+                  event.preventDefault();
+                  runForSelectedMods(openInViewerNewWindow);
+                }}
+                href="#"
+                className="block py-2 px-4 hover:bg-gray-100 dark:hover:bg-gray-600 dark:hover:text-white"
+              >
+                <span className="flex items-center gap-2">
+                  <FaTable className="w-5 h-5"></FaTable>
+                  {localized.openInViewerNewWindow}
                 </span>
               </a>
             </li>

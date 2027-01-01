@@ -154,6 +154,7 @@
   "showInExplorer": "Показать в проводнике",
   "showInRPFM": "Открыть в RPFM",
   "openInViewer": "Открыть в просмотрщике",
+  "openInViewerNewWindow": "Открыть в просмотрщике (новое окно)",
   "copyPathToClipboard": "Скопировать путь в буфер обмена",
   "updateModTooltip": "Загружает обновление в мастерскую. Должен уже существовать в мастерской.",
   "updateMod": "Обновить мод",

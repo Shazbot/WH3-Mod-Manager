@@ -209,6 +209,9 @@ async fn tauri_watcher_marks_external_pack_changes_stale_but_consumes_the_matchi
         .lock()
         .unwrap()
         .0
+        .entry("viewer".into())
+        .or_default()
+        .snapshot
         .open_pack_paths
         .push(alias.to_string_lossy().into_owned());
     f.scan().await;

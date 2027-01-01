@@ -42,7 +42,7 @@ impl AppApi<'_> {
                 enabled,
             ))
         })?;
-        let open = state.viewer.lock().unwrap_or_else(|error| error.into_inner()).0.open_pack_paths.clone();
+        let open = state.viewer_open_paths();
         let data_folder = index.data_folder.clone().filter(|folder| !folder.is_empty());
 
         // An open vanilla pack is vanilla, not another mod: `Sources` adds the vanilla packs of a table itself.

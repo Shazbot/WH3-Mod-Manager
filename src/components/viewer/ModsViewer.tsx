@@ -867,7 +867,8 @@ const ModsViewer = memo(() => {
       }
 
       pendingReferenceNavigationRef.current = { requestId, request };
-      window.api?.requestOpenModInViewer(dbPackName);
+      // "current", here and below: the jump happens in this page, so the pack has to become a tab of it.
+      window.api?.requestOpenModInViewer(dbPackName, "current");
     },
     [dbPackName, handleOpenDBTable, packsDataByPath, unsavedPacksDataByPath],
   );
@@ -944,7 +945,7 @@ const ModsViewer = memo(() => {
         return;
       }
       pendingSearchNavigationRef.current = { packPath, apply };
-      window.api?.requestOpenModInViewer(packPath);
+      window.api?.requestOpenModInViewer(packPath, "current");
     },
     [isPackLoaded],
   );
@@ -1244,7 +1245,7 @@ const ModsViewer = memo(() => {
             // This asks the main process to load the destination's file index and register its viewer
             // tab. The local tab is opened immediately below so the copied file can be selected in the
             // same interaction, even while that index is still arriving.
-            window.api?.requestOpenModInViewer(copiedPackPath);
+            window.api?.requestOpenModInViewer(copiedPackPath, "current");
           }
           openOrActivatePackTab(copiedPackPath);
 

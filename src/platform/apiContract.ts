@@ -36,6 +36,7 @@ import type { RunDbTableTool } from "../dbTableTools/types";
 import type { EsfMapResponse } from "../esfMap/types";
 import type { PackRowsForSave } from "../utility/packRowsForSave";
 import type { PackFileRenameEntry } from "../utility/packFileRenamePlan";
+import type { ViewerTarget } from "./tauriBindings";
 import type {
   CompressionAnalysisProgress,
   CompressionAnalysisRequest,
@@ -113,7 +114,8 @@ export interface WhmmApi {
   viewerIsReady: () => void;
   skillsAreReady: () => void;
   techTreesAreReady: () => void;
-  requestOpenModInViewer: (modPath: string) => void;
+  /** `target` is the shared window unless given. */
+  requestOpenModInViewer: (modPath: string, target?: ViewerTarget) => void;
   getPathForFile: (file: File) => string;
   viewerClosedPack: (packPath: string) => void;
   /** Keeps this window open when it is asked to close, and calls back instead. One guard per window. */

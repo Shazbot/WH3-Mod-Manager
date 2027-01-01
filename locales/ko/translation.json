@@ -154,6 +154,7 @@
   "showInExplorer": "탐색기에서 보기",
   "showInRPFM": "RPFM에서 열기",
   "openInViewer": "뷰어에서 열기",
+  "openInViewerNewWindow": "뷰어에서 열기 (새 창)",
   "copyPathToClipboard": "경로를 클립보드에 복사",
   "updateModTooltip": "워크샵에 업데이트를 업로드합니다. 워크샵에 이미 존재해야 합니다.",
   "updateMod": "모드 업데이트",

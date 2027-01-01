@@ -277,13 +277,8 @@ impl AppApi<'_> {
         let includes_default_versions = uses(&["generaterows", "generaterowsschema", "onnx"]);
         let includes_deep_clone = uses(&["deepclone"]);
         let native_patch_packs = if uses_onnx || uses(&["nativepatch"]) {
-            let viewer = state
-                .viewer
-                .lock()
-                .unwrap_or_else(|error| error.into_inner());
-            viewer
-                .0
-                .open_pack_paths
+            state
+                .viewer_open_paths()
                 .iter()
                 .map(|path| FlowModRefArgs {
                     name: path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned(),

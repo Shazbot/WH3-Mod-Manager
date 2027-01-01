@@ -18,7 +18,7 @@ import type { AncillariesEditState } from "../ancillariesData/edits";
 import { campaignEditsToJson } from "../esfMap/campaignEdits";
 import { createTauriAssetHostMembers, type TauriAssetHostCommands } from "./tauriAssetHost";
 import type { CampaignSaveEdits } from "../esfMap/campaignSaveTypes";
-import type { commands as generatedCommands } from "./tauriBindings";
+import type { commands as generatedCommands, ViewerTarget } from "./tauriBindings";
 import type { GameLogListResult, GameLogOpenResult, GameLogSearchResult } from "../utility/gameLogTypes";
 import type { SupportedGames } from "../supportedGames";
 import { hasParentSegment, normalizePackFilePath, normalizePackFilePathKey } from "../utility/packFilePathUtils";
@@ -1074,8 +1074,8 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
           data.enabledWorkshopModNames,
         )) as Awaited<ReturnType<WhmmApi["syncWorkshopModsToCustomFolder"]>>,
     ),
-    requestOpenModInViewer: send("requestOpenModInViewer", (commands, path: string) =>
-      commands.appRequestOpenViewer(path),
+    requestOpenModInViewer: send("requestOpenModInViewer", (commands, path: string, target: ViewerTarget = "shared") =>
+      commands.appRequestOpenViewer(path, target),
     ),
     viewerClosedPack: send("viewerClosedPack", (commands, path: string) => {
       openViewerPacks.delete(path);
@@ -1740,7 +1740,7 @@ export function createTauriApi(deps: TauriApiDeps, extra: ImplementedMembers = {
           };
           for (const open of answer.opens) {
             if (open.inViewer)
-              await commands.appRequestOpenViewer(open.path).catch((error) => deps.onError?.(String(error)));
+              await commands.appRequestOpenViewer(open.path, "shared").catch((error) => deps.onError?.(String(error)));
             if (open.inWindows)
               await commands.appOpenPath(open.path, false).catch((error) => deps.onError?.(String(error)));
           }

@@ -187,13 +187,8 @@ pub(super) async fn run_flows(
         .map(|m| m.path)
         .collect();
     let native_patch_packs: Vec<FlowModRefArgs> = {
-        let viewer = state
-            .viewer
-            .lock()
-            .unwrap_or_else(|error| error.into_inner());
-        viewer
-            .0
-            .open_pack_paths
+        state
+            .viewer_open_paths()
             .iter()
             .map(|path| FlowModRefArgs {
                 name: path.rsplit(['/', '\\']).next().unwrap_or(path).to_owned(),

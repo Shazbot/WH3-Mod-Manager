@@ -230,7 +230,7 @@ pub(crate) struct AppState {
     /// Workshop metadata waiting to be sent (`setModData` is debounced): the queue and the number of the last addition.
     pub(crate) mod_data: Mutex<(Vec<Json>, u64)>,
     /// Viewer window lifetime and tab state are process-wide so the shell can replay them after reload.
-    pub(crate) viewer: Mutex<super::ViewerSession>,
+    pub(crate) viewer: Mutex<super::ViewerSessions>,
     /// Exact identities of recent app writes, consumed by the corresponding filesystem event only.
     programmatic_pack_writes: Mutex<HashMap<String, (u64, Option<SystemTime>)>>,
 }
@@ -364,7 +364,7 @@ impl AppState {
             esf_requests: Default::default(),
             scan_done: Default::default(),
             mod_data: Mutex::new((Vec::new(), 0)),
-            viewer: Mutex::new(super::ViewerSession::default()),
+            viewer: Mutex::new(super::ViewerSessions::default()),
             programmatic_pack_writes: Mutex::new(HashMap::new()),
         }
     }
@@ -376,18 +376,23 @@ impl AppState {
         }
     }
 
+    /// The packs open in any viewer window.
+    pub(crate) fn viewer_open_paths(&self) -> Vec<String> {
+        self.viewer.lock().unwrap_or_else(|p| p.into_inner()).open_paths()
+    }
+
     /// Open viewer paths that currently resolve to the same physical pack as a watcher event.
     pub(crate) fn viewer_aliases_for_path(&self, path: &str) -> Vec<String> {
         let changed_key = super::scan::physical_pack_path_key(path);
-        self.viewer
-            .lock()
-            .unwrap_or_else(|p| p.into_inner())
-            .0
-            .open_pack_paths
-            .iter()
-            .filter(|open| super::scan::physical_pack_path_key(open) == changed_key)
-            .cloned()
-            .collect()
+        let viewers = self.viewer.lock().unwrap_or_else(|p| p.into_inner());
+        // Every spelling a window holds, as each page matches its own.
+        let mut aliases: Vec<String> = Vec::new();
+        for open in viewers.0.values().flat_map(|session| &session.snapshot.open_pack_paths) {
+            if super::scan::physical_pack_path_key(open) == changed_key && !aliases.contains(open) {
+                aliases.push(open.clone());
+            }
+        }
+        aliases
     }
 
     /// Record the exact file identity produced by a successful pack writer.

@@ -16,6 +16,22 @@ pub const VIEWER_WINDOW: &str = "viewer";
 pub const SKILLS_WINDOW: &str = "skills";
 pub const TECH_TREES_WINDOW: &str = "tech_trees";
 
+/// The shared viewer window, or one opened for a single pack (`viewer-<n>`).
+pub fn is_viewer_label(label: &str) -> bool {
+    label.strip_prefix(VIEWER_WINDOW).is_some_and(|rest| {
+        rest.is_empty()
+            || rest.strip_prefix('-').is_some_and(|number| !number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit()))
+    })
+}
+
+/// The label of the calling window when it is a viewer window.
+fn viewer_label(window: &WebviewWindow) -> Option<&str> {
+    Some(window.label()).filter(|label| is_viewer_label(label))
+}
+
+/// Opening and closing packs must not interleave: a close releases a pack that an open may be about to use.
+static OPEN_VIEWER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 /// Smoke only: what the main window hears about the other windows.
 pub const SMOKE_WINDOW_EVENT: &str = "smoke_window";
 
@@ -812,14 +828,14 @@ pub async fn app_viewer_search_vanilla_pack_files(
 #[tauri::command]
 #[specta::specta]
 pub async fn app_run_desktop_search(backend: Backends<'_>, window: WebviewWindow, request_json: String) -> MemberAnswer {
-    Ok(member_answer(backend.app().run_desktop_search(&request_json, window.label() == "viewer").await))
+    Ok(member_answer(backend.app().run_desktop_search(&request_json, viewer_label(&window)).await))
 }
 
 /// Cancel the requesting window's search.
 #[tauri::command]
 #[specta::specta]
 pub fn app_cancel_desktop_search(backend: Backends<'_>, window: WebviewWindow) {
-    backend.app().cancel_desktop_search(window.label() == "viewer");
+    backend.app().cancel_desktop_search(viewer_label(&window));
 }
 
 /// Check the requested mods and emit the main-window compatibility result.
@@ -1227,12 +1243,14 @@ pub async fn app_write_text_files(
 #[specta::specta]
 pub async fn app_viewer_ready(
     app: AppHandle,
+    window: WebviewWindow,
     backend: State<'_, Backend>,
 ) -> Result<whmm_backend::app::ViewerSessionSnapshot, String> {
-    let session = backend.app().viewer_ready();
+    let label = window.label();
+    let session = backend.app().viewer_ready(label);
     // Before anything that can fail: a page without these keeps the defaults and never saves a change.
     let _ = app.emit_to(
-        "viewer",
+        label,
         "setViewerTableOptions",
         backend.app().viewer_table_options(),
     );
@@ -1250,7 +1268,7 @@ pub async fn app_viewer_ready(
     let schema: serde_json::Value =
         serde_json::from_str(&schema_json).map_err(|error| error.to_string())?;
     let _ = app.emit_to(
-        "viewer",
+        label,
         "setDBNameToDBVersions",
         (
             schema.get("versions").cloned().unwrap_or_default(),
@@ -1262,7 +1280,7 @@ pub async fn app_viewer_ready(
         serde_json::from_str(&backend.app().changes_since(0)).map_err(|error| error.to_string())?;
     let fields = changes.get("changes").cloned().unwrap_or_default();
     // Sent from the current value: `changes` holds only fields that were written, not a game left at its default.
-    let _ = app.emit_to("viewer", "setCurrentGameNaive", &game);
+    let _ = app.emit_to(label, "setCurrentGameNaive", &game);
     for (field, channel) in [
         ("startArgs", "setStartArgs"),
         ("currentLanguage", "setCurrentLanguage"),
@@ -1274,23 +1292,23 @@ pub async fn app_viewer_ready(
         ("recentPackPaths", "setRecentPackPaths"),
     ] {
         if let Some(value) = fields.get(field) {
-            let _ = app.emit_to("viewer", channel, value);
+            let _ = app.emit_to(label, channel, value);
         }
     }
     for path in session.replay_order() {
         // Staging first: the page holds pack data back until it has the staged files.
-        emit_viewer_staging(&app, &backend, &path).await;
-        let _ = app.emit_to("viewer", "openModInViewer", &path);
+        emit_viewer_staging(&app, &backend, label, &path).await;
+        let _ = app.emit_to(label, "openModInViewer", &path);
     }
     Ok(session)
 }
 
 /// The staged edits Rust holds for a pack, for a viewer page that does not have the pack open.
-async fn emit_viewer_staging(app: &AppHandle, backend: &Backend, path: &str) {
+async fn emit_viewer_staging(app: &AppHandle, backend: &Backend, label: &str, path: &str) {
     let Ok(text) = backend.app().viewer_staging_text(path.to_owned()).await else { return };
     let Ok(staging) = serde_json::from_str::<serde_json::Value>(&text) else { return };
     let report = serde_json::json!({"path": path, "files": staging["upserts"], "deleted": staging["deleted"]});
-    let _ = app.emit_to("viewer", crate::sink::PACK_STAGING_CHANNEL, report);
+    let _ = app.emit_to(label, crate::sink::PACK_STAGING_CHANNEL, report);
 }
 
 /// The names, sizes and revisions of a pack's staged edits.
@@ -1324,128 +1342,142 @@ pub async fn app_viewer_staged_view(backend: Backends<'_>, path: String, names_j
     Ok(member_answer(result))
 }
 
+/// The native title of a viewer window: the active pack, and how many further tabs it has.
+fn viewer_title(session: &whmm_backend::app::ViewerSessionSnapshot) -> String {
+    let name = session
+        .active_pack_path
+        .as_deref()
+        .and_then(|active| std::path::Path::new(active).file_name())
+        .and_then(std::ffi::OsStr::to_str)
+        .unwrap_or("WH3 Mod Manager Mod Viewer");
+    let extra = session.open_pack_paths.len().saturating_sub(1);
+    if extra > 0 {
+        format!("{name} (+{extra} more)")
+    } else {
+        name.to_owned()
+    }
+}
+
 /// Record the selected tab and return the session used to derive the native window title.
 #[tauri::command]
 #[specta::specta]
 pub fn app_viewer_open_pack(
-    app: AppHandle,
+    window: WebviewWindow,
     backend: State<'_, Backend>,
     path: String,
 ) -> whmm_backend::app::ViewerSessionSnapshot {
-    let session = backend.app().viewer_open_pack(&path);
-    if let Some(window) = app.get_webview_window("viewer") {
-        let name = std::path::Path::new(&path)
-            .file_name()
-            .and_then(std::ffi::OsStr::to_str)
-            .unwrap_or(&path);
-        let extra = session.open_pack_paths.len().saturating_sub(1);
-        let title = if extra > 0 {
-            format!("{name} (+{extra} more)")
-        } else {
-            name.to_owned()
-        };
-        let _ = window.set_title(&title);
-    }
+    let session = backend.app().viewer_open_pack(window.label(), &path);
+    let _ = window.set_title(&viewer_title(&session));
     session
 }
 
-/// Record a user-confirmed tab close; staging discard remains handled by the pack close command.
+/// Record a user-confirmed tab close; the last viewer window to close a pack drops its staged edits.
 #[tauri::command]
 #[specta::specta]
 pub async fn app_viewer_close_pack(
-    app: AppHandle,
+    window: WebviewWindow,
     backend: Backends<'_>,
     path: String,
 ) -> Result<whmm_backend::app::ViewerSessionSnapshot, String> {
-    backend
+    let _opening = OPEN_VIEWER.lock().await;
+    let session = backend
         .app()
-        .viewer_release_pack(path.clone())
+        .viewer_close_pack(window.label(), &path)
         .await
         .map_err(|error| error.message)?;
-    let session = backend.app().viewer_close_pack(&path);
-    if let Some(window) = app.get_webview_window("viewer") {
-        let name = session
-            .active_pack_path
-            .as_deref()
-            .and_then(|active| std::path::Path::new(active).file_name())
-            .and_then(std::ffi::OsStr::to_str)
-            .unwrap_or("WH3 Mod Manager Mod Viewer");
-        let extra = session.open_pack_paths.len().saturating_sub(1);
-        let title = if extra > 0 {
-            format!("{name} (+{extra} more)")
-        } else {
-            name.to_owned()
-        };
-        let _ = window.set_title(&title);
-    }
+    let _ = window.set_title(&viewer_title(&session));
     Ok(session)
 }
 
-/// Reset all viewer state when its native window closes (reloads do not call this).
+/// Reset the calling viewer window's state when it closes (reloads do not call this).
 #[tauri::command]
 #[specta::specta]
-pub fn app_viewer_window_closed(backend: State<'_, Backend>) {
-    backend.app().viewer_window_closed();
+pub fn app_viewer_window_closed(window: WebviewWindow, backend: State<'_, Backend>) {
+    backend.app().viewer_window_closed(window.label());
 }
 
-/// Open or focus the standalone pack viewer, then update the shared active tab and native title.
+/// Which viewer window a pack is opened in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ViewerTarget {
+    /// The one shared window.
+    Shared,
+    /// A window of its own for this pack.
+    New,
+    /// The calling window if it is a viewer, otherwise the shared one.
+    Current,
+}
+
+/// Open or focus a pack viewer window, then update its active tab and native title.
 #[tauri::command]
 #[specta::specta]
 pub async fn app_request_open_viewer(
     app: AppHandle,
+    window: WebviewWindow,
     backend: State<'_, Backend>,
     user_data: State<'_, crate::user_data::UserDataDir>,
     path: String,
+    target: ViewerTarget,
 ) -> Result<(), String> {
+    // Never reused, so a late event of a closed window cannot reach a later one.
+    static NEXT_OWN_WINDOW: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(1);
     // Creating a WebView2 window must let the main thread service its callbacks.
-    static OPEN_VIEWER: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _opening = OPEN_VIEWER.lock().await;
     let path = backend.app().viewer_pack_path(&path);
     backend.app().viewer_record_recent_pack(&path);
-    let was_open = backend.app().viewer_has_pack(&path);
-    let session = backend.app().viewer_open_pack(&path);
-    let name = session
-        .active_pack_path
-        .as_deref()
-        .map(std::path::Path::new)
-        .and_then(std::path::Path::file_name)
-        .and_then(std::ffi::OsStr::to_str)
-        .unwrap_or("WH3 Mod Manager Mod Viewer");
-    let extra = session.open_pack_paths.len().saturating_sub(1);
-    let title = if extra > 0 {
-        format!("{name} (+{extra} more)")
-    } else {
-        name.to_owned()
+    let label = match target {
+        ViewerTarget::Shared => VIEWER_WINDOW.to_owned(),
+        ViewerTarget::Current => viewer_label(&window).unwrap_or(VIEWER_WINDOW).to_owned(),
+        ViewerTarget::New => backend
+            .app()
+            .viewer_window_for(&path)
+            .filter(|label| app.get_webview_window(label).is_some())
+            .unwrap_or_else(|| {
+                let number = NEXT_OWN_WINDOW.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                format!("{VIEWER_WINDOW}-{number}")
+            }),
     };
-    if let Some(window) = app.get_webview_window("viewer") {
+    let was_open = backend.app().viewer_has_pack(&label, &path);
+    let session = backend.app().viewer_open_pack(&label, &path);
+    let title = viewer_title(&session);
+    if let Some(window) = app.get_webview_window(&label) {
         window
             .set_title(&title)
             .map_err(|error| error.to_string())?;
         window.set_focus().map_err(|error| error.to_string())?;
         // A page that is not listening yet is told all of this again by `app_viewer_ready`.
         if session.ready && !was_open {
-            emit_viewer_staging(&app, &backend, &path).await;
+            emit_viewer_staging(&app, &backend, &label, &path).await;
         }
         let _ = window.emit_to(window.label(), "openModInViewer", &path);
         return Ok(());
     }
-    let window = tauri::WebviewWindowBuilder::new(
-        &app,
-        "viewer",
-        tauri::WebviewUrl::App("viewer/index.html".into()),
-    )
-    .title(&title)
-    .data_directory(crate::user_data::webview_data_dir(&user_data.0))
-    .inner_size(1280.0, 900.0)
-    .decorations(cfg!(target_os = "macos"))
-    .visible(false)
-    .background_color(crate::BACKGROUND)
-    .initialization_script(crate::asset_base_script());
-    // Not the builder of the tree windows: the viewer keeps Tauri's native file drops.
-    let window = finish_window(&app, window)?.build().map_err(|error| error.to_string())?;
+    let window = match build_viewer_window(&app, &user_data.0, &label, &title) {
+        Ok(window) => window,
+        Err(error) => {
+            backend.app().viewer_window_closed(&label);
+            return Err(error);
+        }
+    };
+    if target == ViewerTarget::New {
+        backend.app().viewer_set_opened_for(&label, &path);
+    }
     crate::show_built(&window);
     let _ = window.emit_to(window.label(), "openModInViewer", path);
     Ok(())
+}
+
+fn build_viewer_window(app: &AppHandle, user_data: &std::path::Path, label: &str, title: &str) -> Result<WebviewWindow, String> {
+    let window = tauri::WebviewWindowBuilder::new(app, label, tauri::WebviewUrl::App("viewer/index.html".into()))
+        .title(title)
+        .data_directory(crate::user_data::webview_data_dir(user_data))
+        .inner_size(1280.0, 900.0)
+        .decorations(cfg!(target_os = "macos"))
+        .visible(false)
+        .background_color(crate::BACKGROUND)
+        .initialization_script(crate::asset_base_script());
+    // Not the builder of the tree windows: the viewer keeps Tauri's native file drops.
+    finish_window(app, window)?.build().map_err(|error| error.to_string())
 }
 
 // ---- The file actions on mods (T9e): `whmm-backend` `app/mod_actions.rs`; the main window only ----

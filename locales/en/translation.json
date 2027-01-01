@@ -166,6 +166,7 @@
   "showInExplorer": "Show in explorer",
   "showInRPFM": "Open in RPFM",
   "openInViewer": "Open in Viewer",
+  "openInViewerNewWindow": "Open in Viewer (new window)",
   "compareToWorkshop": "Compare to Workshop",
   "comparingToWorkshop": "Comparing to Workshop...",
   "modMatchesWorkshop": "The mod is byte-for-byte identical to the Workshop version.",

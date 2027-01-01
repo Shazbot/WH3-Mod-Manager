@@ -154,6 +154,7 @@
   "showInExplorer": "Mostrar en explorador",
   "showInRPFM": "Abrir en RPFM",
   "openInViewer": "Abrir en Visor",
+  "openInViewerNewWindow": "Abrir en Visor (ventana nueva)",
   "copyPathToClipboard": "Copiar ruta al portapapeles",
   "updateModTooltip": "Sube actualización al workshop. Debe existir ya en el workshop.",
   "updateMod": "Actualizar Mod",

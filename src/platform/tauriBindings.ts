@@ -199,12 +199,12 @@ export const commands = {
 	appViewerReady: (options?: InvokeOptions) => __TAURI_INVOKE<ViewerSessionSnapshot_Serialize>("app_viewer_ready", undefined, options),
 	/**  Record the selected tab and return the session used to derive the native window title. */
 	appViewerOpenPack: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ViewerSessionSnapshot_Serialize>("app_viewer_open_pack", { path }, options),
-	/**  Record a user-confirmed tab close; staging discard remains handled by the pack close command. */
+	/**  Record a user-confirmed tab close; the last viewer window to close a pack drops its staged edits. */
 	appViewerClosePack: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<ViewerSessionSnapshot_Serialize>("app_viewer_close_pack", { path }, options),
-	/**  Reset all viewer state when its native window closes (reloads do not call this). */
+	/**  Reset the calling viewer window's state when it closes (reloads do not call this). */
 	appViewerWindowClosed: (options?: InvokeOptions) => __TAURI_INVOKE<void>("app_viewer_window_closed", undefined, options),
-	/**  Open or focus the standalone pack viewer, then update the shared active tab and native title. */
-	appRequestOpenViewer: (path: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_request_open_viewer", { path }, options),
+	/**  Open or focus a pack viewer window, then update its active tab and native title. */
+	appRequestOpenViewer: (path: string, target: ViewerTarget, options?: InvokeOptions) => __TAURI_INVOKE<null>("app_request_open_viewer", { path, target }, options),
 	/**  `readMods`: analyses enabled pack indexes and answers with paths the caller still needs to read fully. */
 	appReadMods: (mods: ReadModArg_Deserialize[], skipCollisionCheck: boolean, canUseCustomizableCache: boolean, options?: InvokeOptions) => __TAURI_INVOKE<string[]>("app_read_mods", { mods, skipCollisionCheck, canUseCustomizableCache }, options),
 	/**  `getCustomizableMods`: refreshes the renderer-owned customizable table map through the shared Rust app state. */
@@ -969,6 +969,15 @@ export type ViewerSessionSnapshot_Serialize = {
 	openPackPaths: string[],
 	activePackPath: string | null,
 };
+
+/**  Which viewer window a pack is opened in. */
+export type ViewerTarget = 
+/**  The one shared window. */
+"shared" | 
+/**  A window of its own for this pack. */
+"new" | 
+/**  The calling window if it is a viewer, otherwise the shared one. */
+"current";
 
 export type VisualCheckFinding = VisualCheckFinding_Serialize | VisualCheckFinding_Deserialize;
 

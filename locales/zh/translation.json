@@ -131,6 +131,7 @@
   "showInExplorer": "在文件夹中打开",
   "showInRPFM": "在RPFM打开",
   "openInViewer": "在Viewer打开",
+  "openInViewerNewWindow": "在Viewer打开（新窗口）",
   "copyPathToClipboard": "将文件路径复制到粘贴板",
   "updateModTooltip": "将更新后的模组上传至创意工坊（必须已在创意工坊发布）",
   "updateMod": "更新模组",

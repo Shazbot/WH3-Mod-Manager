@@ -151,6 +151,31 @@ describe("ModDropdownOptions", () => {
     expect(openFolderInExplorer).toHaveBeenNthCalledWith(2, workshopMod.path);
   });
 
+  it("opens every selected mod in the shared viewer or in a window of its own", () => {
+    const first = createMod({ name: "first.pack", path: "/game/data/first.pack" });
+    const second = createMod({ name: "second.pack", path: "/game/data/second.pack" });
+    const requestOpenModInViewer = vi.fn();
+    window.api = { ...window.api, requestOpenModInViewer } as NonNullable<Window["api"]>;
+    const store = configureStore({ reducer: { app: appReducer } });
+    render(
+      <Provider store={store}>
+        <localizationContext.Provider value={enTranslation}>
+          <ModDropdownOptions mods={[first, second]} selectedMods={[first, second]} />
+        </localizationContext.Provider>
+      </Provider>,
+    );
+
+    fireEvent.click(screen.getByText(enTranslation.openInViewer));
+    expect(requestOpenModInViewer.mock.calls).toEqual([[first.path], [second.path]]);
+
+    requestOpenModInViewer.mockClear();
+    fireEvent.click(screen.getByText(enTranslation.openInViewerNewWindow));
+    expect(requestOpenModInViewer.mock.calls).toEqual([
+      [first.path, "new"],
+      [second.path, "new"],
+    ]);
+  });
+
   it("compares a custom copy with its matching Workshop file byte-for-byte", async () => {
     const workshopMod = createMod({});
     const customMod = createMod({

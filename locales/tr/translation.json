@@ -154,6 +154,7 @@
   "showInExplorer": "Gezgin'de göster",
   "showInRPFM": "RPFM'de aç",
   "openInViewer": "Görüntüleyici'de aç",
+  "openInViewerNewWindow": "Görüntüleyici'de aç (yeni pencere)",
   "copyPathToClipboard": "Yolu panoya kopyala",
   "updateModTooltip": "Workshop'a güncelleme yükler. Workshop'ta zaten var olmalıdır.",
   "updateMod": "Modu Güncelle",

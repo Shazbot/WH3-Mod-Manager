@@ -323,8 +323,7 @@ impl AppState {
         // generation moves and the cache ensures in flight are cancelled.
         self.feature.close_handles();
         self.compatibility.clear();
-        self.global_search.cancel(false);
-        self.global_search.cancel(true);
+        self.global_search.cancel_all();
         #[cfg(test)]
         self.hooks.run(&self.sink, "closeHandles", json!({ "game": new_game })).await;
         // A switch to a game whose folder is not there (moved, unplugged or never looked up) looks for it first, and

@@ -154,6 +154,7 @@
   "showInExplorer": "エクスプローラーで表示",
   "showInRPFM": "RPFMで開く",
   "openInViewer": "ビューアーで開く",
+  "openInViewerNewWindow": "ビューアーで開く（新しいウィンドウ）",
   "copyPathToClipboard": "パスをクリップボードにコピー",
   "updateModTooltip": "ワークショップに更新をアップロードします。ワークショップに既に存在している必要があります。",
   "updateMod": "Modを更新",

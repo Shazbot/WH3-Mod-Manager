@@ -63,6 +63,7 @@ mod saves_tests;
 #[cfg(test)]
 mod watchers_tests;
 
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 use whmm_core::json::Json;
@@ -82,6 +83,7 @@ use crate::packs::{
 };
 use crate::registry::{args_from_json, json_text};
 use crate::rpfm_tsv::{rpfm_tsv_convert, RpfmTsvConvertArgs};
+use crate::vanilla_cache::registry_key;
 use crate::vanilla_pack_cache::{
     vanilla_pack_index_find, vanilla_pack_index_search, vanilla_pack_index_tree_children_all, PathFilter,
     VanillaPackIndexFindArgs, VanillaPackIndexSearchArgs, VanillaPackIndexTreeAllArgs,
@@ -127,8 +129,34 @@ impl ViewerSessionSnapshot {
     }
 }
 
+/// What is kept for one viewer window.
 #[derive(Debug, Default)]
-pub(crate) struct ViewerSession(ViewerSessionSnapshot);
+pub(crate) struct ViewerSession {
+    pub(crate) snapshot: ViewerSessionSnapshot,
+    /// The pack an own window was opened for; `None` for the shared window.
+    opened_for: Option<String>,
+}
+
+/// The sessions of the viewer windows, by window label.
+#[derive(Debug, Default)]
+pub(crate) struct ViewerSessions(pub(crate) BTreeMap<String, ViewerSession>);
+
+impl ViewerSessions {
+    /// The tabs of all viewer windows, each pack once (as the pack registry identifies it).
+    pub(crate) fn open_paths(&self) -> Vec<String> {
+        let mut seen = HashSet::new();
+        self.0
+            .values()
+            .flat_map(|session| &session.snapshot.open_pack_paths)
+            .filter(|path| seen.insert(registry_key(path)))
+            .cloned()
+            .collect()
+    }
+
+    fn holds(&self, session: &ViewerSession, key: &str) -> bool {
+        session.snapshot.open_pack_paths.iter().any(|open| registry_key(open) == key)
+    }
+}
 
 /// The shells' door into the app state.
 pub struct AppApi<'a> {
@@ -289,15 +317,16 @@ impl AppApi<'_> {
         json_text(&result)
     }
 
-    /// Marks the viewer renderer ready and returns the tabs to replay after its listeners have registered.
-    pub fn viewer_ready(&self) -> ViewerSessionSnapshot {
-        let mut viewer = self
-            .state()
-            .viewer
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
-        viewer.0.ready = true;
-        viewer.0.clone()
+    fn viewer_sessions(&self) -> std::sync::MutexGuard<'_, ViewerSessions> {
+        self.state().viewer.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// Marks a viewer renderer ready and returns the tabs to replay after its listeners have registered.
+    pub fn viewer_ready(&self, window: &str) -> ViewerSessionSnapshot {
+        let mut viewers = self.viewer_sessions();
+        let session = viewers.0.entry(window.to_owned()).or_default();
+        session.snapshot.ready = true;
+        session.snapshot.clone()
     }
 
     /// The pack a viewer request names: a bare name such as `db.pack` is a pack of the current game's data folder.
@@ -316,47 +345,70 @@ impl AppApi<'_> {
         self.state().add_recent_pack_path(path, &vanilla);
     }
 
-    pub fn viewer_has_pack(&self, path: &str) -> bool {
-        let viewer = self.state().viewer.lock().unwrap_or_else(|p| p.into_inner());
-        viewer.0.open_pack_paths.iter().any(|open| open == path)
+    pub fn viewer_has_pack(&self, window: &str, path: &str) -> bool {
+        let viewers = self.viewer_sessions();
+        viewers.0.get(window).is_some_and(|session| session.snapshot.open_pack_paths.iter().any(|open| open == path))
     }
 
     /// Tracks an opened/activated pack and returns the resulting session for shell title updates.
-    pub fn viewer_open_pack(&self, path: &str) -> ViewerSessionSnapshot {
-        let mut viewer = self
-            .state()
-            .viewer
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
-        if !viewer.0.open_pack_paths.iter().any(|open| open == path) {
-            viewer.0.open_pack_paths.push(path.to_owned());
+    pub fn viewer_open_pack(&self, window: &str, path: &str) -> ViewerSessionSnapshot {
+        let mut viewers = self.viewer_sessions();
+        let session = &mut viewers.0.entry(window.to_owned()).or_default().snapshot;
+        if !session.open_pack_paths.iter().any(|open| open == path) {
+            session.open_pack_paths.push(path.to_owned());
         }
-        viewer.0.active_pack_path = Some(path.to_owned());
-        viewer.0.clone()
+        session.active_pack_path = Some(path.to_owned());
+        session.clone()
     }
 
-    /// Removes a confirmed-closed tab and selects the last remaining tab when needed.
-    pub fn viewer_close_pack(&self, path: &str) -> ViewerSessionSnapshot {
-        let mut viewer = self
-            .state()
-            .viewer
-            .lock()
-            .unwrap_or_else(|p| p.into_inner());
-        viewer.0.open_pack_paths.retain(|open| open != path);
-        if viewer.0.active_pack_path.as_deref() == Some(path) {
-            viewer.0.active_pack_path = viewer.0.open_pack_paths.last().cloned();
-        }
-        viewer.0.clone()
+    /// Records the pack a window of its own was opened for.
+    pub fn viewer_set_opened_for(&self, window: &str, path: &str) {
+        let mut viewers = self.viewer_sessions();
+        viewers.0.entry(window.to_owned()).or_default().opened_for = Some(path.to_owned());
     }
 
-    /// A closed viewer starts a fresh session; a page reload must use `viewer_ready` instead.
-    pub fn viewer_window_closed(&self) {
-        self.cancel_desktop_search(true);
-        *self
-            .state()
-            .viewer
-            .lock()
-            .unwrap_or_else(|p| p.into_inner()) = ViewerSession::default();
+    /// The window of its own that was opened for `path`. A window that only has the pack as a further tab is not one.
+    pub fn viewer_window_for(&self, path: &str) -> Option<String> {
+        let key = registry_key(path);
+        let viewers = self.viewer_sessions();
+        viewers
+            .0
+            .iter()
+            .find(|(_, session)| session.opened_for.as_deref().is_some_and(|opened| registry_key(opened) == key))
+            .map(|(window, _)| window.clone())
+    }
+
+    /// Removes a confirmed-closed tab and selects the last remaining tab when needed. The pack and its staged edits are
+    /// released unless another viewer window has it open.
+    pub async fn viewer_close_pack(&self, window: &str, path: &str) -> Result<ViewerSessionSnapshot, CommandError> {
+        // One lock for the removal and the check: of two windows closing a pack at once, exactly the last releases it.
+        let (snapshot, held_elsewhere) = {
+            let mut viewers = self.viewer_sessions();
+            let snapshot = match viewers.0.get_mut(window) {
+                Some(ViewerSession { snapshot, .. }) => {
+                    snapshot.open_pack_paths.retain(|open| open != path);
+                    if snapshot.active_pack_path.as_deref() == Some(path) {
+                        snapshot.active_pack_path = snapshot.open_pack_paths.last().cloned();
+                    }
+                    snapshot.clone()
+                }
+                // The window closed first; its tabs went with it.
+                None => ViewerSessionSnapshot::default(),
+            };
+            let key = registry_key(path);
+            let held = viewers.0.iter().any(|(other, session)| other != window && viewers.holds(session, &key));
+            (snapshot, held)
+        };
+        if !held_elsewhere {
+            self.viewer_release_pack(path.to_owned()).await?;
+        }
+        Ok(snapshot)
+    }
+
+    /// A closed viewer window loses its session; a page reload must use `viewer_ready` instead.
+    pub fn viewer_window_closed(&self, window: &str) {
+        self.state().global_search.close(window);
+        self.viewer_sessions().0.remove(window);
     }
 
     /// Records the platform facts and returns the snapshot JSON (`{ version, changes }`). Once per process, first thing.
@@ -951,7 +1003,7 @@ impl AppApi<'_> {
     }
 
     /// Releases a closed pack and its staged edits.
-    pub async fn viewer_release_pack(&self, path: String) -> Result<(), CommandError> {
+    async fn viewer_release_pack(&self, path: String) -> Result<(), CommandError> {
         self.backend.run(None, |ctx| pack_close(ctx, PackPathArgs { path })).await?;
         Ok(())
     }

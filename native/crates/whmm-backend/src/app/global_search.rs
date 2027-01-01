@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -23,18 +23,45 @@ struct WindowSearch {
     active: Mutex<Option<CancelToken>>,
 }
 
+impl WindowSearch {
+    fn cancel(&self) {
+        if let Some(active) = self.active.lock().unwrap_or_else(|error| error.into_inner()).take() {
+            active.cancel();
+        }
+    }
+}
+
+/// One search scope per window: a viewer window by its label, `None` for the main window.
 #[derive(Default)]
-pub(crate) struct SearchOwner([WindowSearch; 2]);
+pub(crate) struct SearchOwner(Mutex<HashMap<Option<String>, Arc<WindowSearch>>>);
 
 impl SearchOwner {
-    pub(crate) fn cancel(&self, viewer: bool) {
-        if let Some(active) = self.0[usize::from(viewer)]
-            .active
-            .lock()
-            .unwrap_or_else(|error| error.into_inner())
-            .take()
-        {
-            active.cancel();
+    fn scopes(&self) -> std::sync::MutexGuard<'_, HashMap<Option<String>, Arc<WindowSearch>>> {
+        self.0.lock().unwrap_or_else(|error| error.into_inner())
+    }
+
+    fn scope(&self, viewer: Option<&str>) -> Arc<WindowSearch> {
+        self.scopes().entry(viewer.map(str::to_owned)).or_default().clone()
+    }
+
+    pub(crate) fn cancel(&self, viewer: Option<&str>) {
+        let scope = self.scopes().get(&viewer.map(str::to_owned)).cloned();
+        if let Some(scope) = scope {
+            scope.cancel();
+        }
+    }
+
+    pub(crate) fn cancel_all(&self) {
+        for scope in self.scopes().values() {
+            scope.cancel();
+        }
+    }
+
+    /// Cancels a closed viewer window's search and forgets the window; a search still running keeps its own scope.
+    pub(crate) fn close(&self, window: &str) {
+        let scope = self.scopes().remove(&Some(window.to_owned()));
+        if let Some(scope) = scope {
+            scope.cancel();
         }
     }
 }
@@ -209,11 +236,12 @@ impl AppApi<'_> {
         json_text(&self.backend.run(None, |ctx| pack_search(ctx, args)).await?)
     }
 
-    pub fn cancel_desktop_search(&self, viewer: bool) {
+    /// `viewer` is the label of the viewer window that asks, `None` for the main window.
+    pub fn cancel_desktop_search(&self, viewer: Option<&str>) {
         self.state().global_search.cancel(viewer);
     }
 
-    pub async fn run_desktop_search(&self, request_json: &str, viewer: bool) -> String {
+    pub async fn run_desktop_search(&self, request_json: &str, viewer: Option<&str>) -> String {
         let mut request: Value = match serde_json::from_str(request_json) {
             Ok(value) => value,
             Err(error) => return empty_response("", false, Some(error.to_string())),
@@ -228,7 +256,7 @@ impl AppApi<'_> {
             Err(error) => return empty_response(&search_id, false, Some(error.to_string())),
         };
         let state = self.state();
-        let scope = &state.global_search.0[usize::from(viewer)];
+        let scope = state.global_search.scope(viewer);
         let ctx = self.backend.standalone_context();
         let token = ctx.cancel_token();
         let generation = self.cache_generation();
@@ -288,12 +316,15 @@ impl AppApi<'_> {
                 let mods = Json::parse(&mods).map_err(|error| CommandError::internal(error.to_string()))?;
                 all = mods.as_arr().into_iter().flatten().filter_map(catalog_pack).collect();
             }
-            let open: Vec<_> = state
-                .viewer
-                .lock()
-                .unwrap_or_else(|error| error.into_inner())
-                .0
-                .open_pack_paths
+            // A viewer window searches its own tabs; the main window what any viewer window has open.
+            let open_paths = match viewer {
+                Some(window) => {
+                    let viewers = state.viewer.lock().unwrap_or_else(|error| error.into_inner());
+                    viewers.0.get(window).map(|session| session.snapshot.open_pack_paths.clone()).unwrap_or_default()
+                }
+                None => state.viewer_open_paths(),
+            };
+            let open: Vec<_> = open_paths
                 .iter()
                 .map(|path| CatalogPack {
                     path: path.clone(),
@@ -363,7 +394,7 @@ impl AppApi<'_> {
                 json!(compute_vanilla_pack_paths(data_folder, &index.pack_names));
             let args: GlobalSearchArgs = serde_json::from_value(request)
                 .map_err(|error| CommandError::invalid_args(error.to_string()))?;
-            let window = if viewer {
+            let window = if viewer.is_some() {
                 WindowTarget::Viewer
             } else {
                 WindowTarget::Main
@@ -390,13 +421,22 @@ mod tests {
     #[test]
     fn cancellation_keeps_the_other_window_active() {
         let owner = SearchOwner::default();
-        let main = CancelToken::new();
-        let viewer = CancelToken::new();
-        *owner.0[0].active.lock().unwrap() = Some(main.clone());
-        *owner.0[1].active.lock().unwrap() = Some(viewer.clone());
-        owner.cancel(true);
-        assert!(viewer.is_cancelled());
-        assert!(!main.is_cancelled());
+        let windows = [None, Some("viewer"), Some("viewer-1")];
+        let tokens = windows.map(|window| {
+            let token = CancelToken::new();
+            *owner.scope(window).active.lock().unwrap() = Some(token.clone());
+            token
+        });
+        owner.cancel(Some("viewer"));
+        assert!(tokens[1].is_cancelled());
+        assert!(!tokens[0].is_cancelled() && !tokens[2].is_cancelled());
+
+        // A closing window cancels its own search only; a running search keeps the scope it holds.
+        let running = owner.scope(Some("viewer-1"));
+        owner.close("viewer-1");
+        assert!(tokens[2].is_cancelled());
+        assert!(!tokens[0].is_cancelled());
+        assert!(!Arc::ptr_eq(&running, &owner.scope(Some("viewer-1"))));
     }
 
     #[test]
