@@ -82,7 +82,10 @@ fn a_start_that_reports_ready_is_never_repeated_and_passes_on_the_exit_code() {
     let output = package.run(&["a b", "--x"]);
     assert_eq!(output.status.code(), Some(7));
     assert_eq!(package.calls(), ["normal a b --x"]);
-    assert_eq!(package.remembered(), "3.0.0 normal\n");
+    assert_eq!(
+        package.remembered(),
+        concat!(env!("CARGO_PKG_VERSION"), " normal\n")
+    );
 }
 
 #[test]
