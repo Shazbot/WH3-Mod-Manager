@@ -960,7 +960,11 @@
        "uiGroupKey": "infantry",
        "unitCardPath": "0",
        "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
-       "originPackPath": "ROOT\\mods\\a_mod.pack"
+       "originPackPath": "ROOT\\mods\\a_mod.pack",
+       "addedBy": "ROOT\\mods\\a_mod.pack",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       },
       {
        "key": "u_cannon",
@@ -972,7 +976,10 @@
        ],
        "uiGroupKey": "infantry",
        "unitCardPath": "0",
-       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition"
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       }
      ]
     },
@@ -991,7 +998,10 @@
        ],
        "uiGroupKey": "commander",
        "unitCardPath": "0",
-       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       },
       {
        "key": "u_lord",
@@ -1003,7 +1013,10 @@
        ],
        "uiGroupKey": "commander",
        "unitCardPath": "ui\\units\\lord.png",
-       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       },
       {
        "key": "u_inf",
@@ -1016,7 +1029,12 @@
        "uiGroupKey": "infantry",
        "unitCardPath": "0",
        "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
-       "originPackPath": "ROOT\\mods\\a_mod.pack"
+       "originPackPath": "ROOT\\mods\\a_mod.pack",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack",
+        "ROOT\\mods\\b_mod.pack",
+        "ROOT\\mods\\a_mod.pack"
+       ]
       }
      ]
     },
@@ -1035,7 +1053,10 @@
        ],
        "uiGroupKey": "infantry",
        "unitCardPath": "ui\\units\\icons\\u_dummy.png",
-       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       }
      ]
     }
@@ -2026,7 +2047,11 @@
        "uiGroupKey": "infantry",
        "unitCardPath": "0",
        "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
-       "originPackPath": "ROOT\\mods\\a_mod.pack"
+       "originPackPath": "ROOT\\mods\\a_mod.pack",
+       "addedBy": "ROOT\\mods\\a_mod.pack",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       },
       {
        "key": "u_cannon",
@@ -2038,7 +2063,10 @@
        ],
        "uiGroupKey": "infantry",
        "unitCardPath": "0",
-       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition"
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       }
      ]
     },
@@ -2057,7 +2085,10 @@
        ],
        "uiGroupKey": "commander",
        "unitCardPath": "0",
-       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       },
       {
        "key": "u_lord",
@@ -2069,7 +2100,10 @@
        ],
        "uiGroupKey": "commander",
        "unitCardPath": "ui\\units\\lord.png",
-       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       },
       {
        "key": "u_inf",
@@ -2082,7 +2116,12 @@
        "uiGroupKey": "infantry",
        "unitCardPath": "0",
        "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
-       "originPackPath": "ROOT\\mods\\a_mod.pack"
+       "originPackPath": "ROOT\\mods\\a_mod.pack",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack",
+        "ROOT\\mods\\b_mod.pack",
+        "ROOT\\mods\\a_mod.pack"
+       ]
       }
      ]
     },
@@ -2101,7 +2140,10 @@
        ],
        "uiGroupKey": "infantry",
        "unitCardPath": "ui\\units\\icons\\u_dummy.png",
-       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       }
      ]
     }
@@ -3092,7 +3134,8 @@
        "uiGroupKey": "infantry",
        "unitCardPath": "0",
        "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
-       "originPackPath": "ROOT\\mods\\a_mod.pack"
+       "originPackPath": "ROOT\\mods\\a_mod.pack",
+       "addedBy": "ROOT\\mods\\a_mod.pack"
       },
       {
        "key": "u_cannon",
@@ -3148,7 +3191,10 @@
        "uiGroupKey": "infantry",
        "unitCardPath": "0",
        "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
-       "originPackPath": "ROOT\\mods\\a_mod.pack"
+       "originPackPath": "ROOT\\mods\\a_mod.pack",
+       "modifiedBy": [
+        "ROOT\\mods\\a_mod.pack"
+       ]
       }
      ]
     },
@@ -4172,7 +4218,10 @@
        "uiGroupKey": "infantry",
        "unitCardPath": "0",
        "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
-       "originPackPath": "ROOT\\mods\\b_mod.pack"
+       "originPackPath": "ROOT\\mods\\b_mod.pack",
+       "modifiedBy": [
+        "ROOT\\mods\\b_mod.pack"
+       ]
       }
      ]
     },
@@ -5083,7 +5132,10 @@
        ],
        "uiGroupKey": "infantry",
        "unitCardPath": "0",
-       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition"
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\crew_vmd.variantmeshdefinition",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       }
      ]
     },
@@ -5102,7 +5154,10 @@
        ],
        "uiGroupKey": "commander",
        "unitCardPath": "0",
-       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       },
       {
        "key": "u_lord",
@@ -5114,7 +5169,10 @@
        ],
        "uiGroupKey": "commander",
        "unitCardPath": "ui\\units\\lord.png",
-       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       },
       {
        "key": "u_inf",
@@ -5126,7 +5184,10 @@
        ],
        "uiGroupKey": "infantry",
        "unitCardPath": "0",
-       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       }
      ]
     },
@@ -5144,7 +5205,10 @@
        ],
        "uiGroupKey": "infantry",
        "unitCardPath": "ui\\units\\icons\\u_dummy.png",
-       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition"
+       "variantMeshPath": "variantmeshes\\variantmeshdefinitions\\man_vmd.variantmeshdefinition",
+       "modifiedBy": [
+        "ROOT\\mods\\c_damaged.pack"
+       ]
       }
      ]
     }

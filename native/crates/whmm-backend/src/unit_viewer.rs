@@ -25,7 +25,7 @@ use whmm_features::unit_viewer::cache as core_cache;
 use whmm_features::unit_viewer::model_cache::{self, PackedUnits, StatIcon};
 use whmm_features::unit_viewer::extract::{RawUnits, UNIT_VIEWER_TABLES};
 use whmm_features::unit_viewer::parts::{unit_parts, UnitPartsInfo};
-use whmm_features::unit_viewer::variants::{UnitVariants, VariantSource};
+use whmm_features::unit_viewer::variants::{mark_mod_changes, UnitVariants, VariantSource};
 
 use crate::visuals_session::mime_type;
 use crate::backend::CommandContext;
@@ -496,7 +496,10 @@ async fn unit_viewer_build_inner(ctx: CommandContext, args: UnitViewerBuildArgs)
                     memo.borrow_mut().insert(key.to_string(), found.clone());
                     found
                 };
-                build(&raw, &lookup, &origins)
+                let mut built = build(&raw, &lookup, &origins);
+                let mod_paths: Vec<&str> = args.mods.iter().map(|m| m.path.as_str()).collect();
+                mark_mod_changes(&mut built, &raw, &mod_paths);
+                built
             };
             drop(raw);
 

@@ -26,6 +26,14 @@ import { useLocalizations } from "../localizationContext";
 import { useDeferredWhileInactive } from "./useDeferredWhileInactive";
 import AbilityTooltipCard from "./skillsViewer/AbilityTooltipCard";
 import { calculateUnitViewerStats } from "../unitViewer/calculator";
+import {
+  ALL_UNIT_MODS,
+  matchesUnitFilters,
+  modTouchesUnit,
+  UNIT_CHANGE_FILTERS,
+  VANILLA_UNIT_MODS,
+  type UnitChangeFilter,
+} from "../unitViewer/changeFilter";
 import { getPartAnimationProfile, getUnitViewerAnimationProfile } from "../unitViewer/animationProfile";
 import {
   getAddingMod,
@@ -90,9 +98,6 @@ const DEFAULT_CONTEXT: UnitViewerContext = {
   rank: 0,
   fatigue: "threshold_fresh",
 };
-
-const ALL_UNIT_MODS = "all";
-const VANILLA_UNIT_MODS = "vanilla";
 
 const formatLocalized = (
   template: string | undefined,
@@ -945,6 +950,7 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [filter, setFilter] = useState("");
   const [unitModFilter, setUnitModFilter] = useState(ALL_UNIT_MODS);
+  const [unitChangeFilter, setUnitChangeFilter] = useState<UnitChangeFilter>("modifiedAndNew");
   const [selectedKeys, setSelectedKeys] = useState<string[]>([]);
   const [details, setDetails] = useState<Record<string, UnitViewerUnitModel>>({});
   const [icons, setIcons] = useState<Record<string, Record<string, string>>>({});
@@ -968,6 +974,12 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
   useLayoutEffect(() => {
     localizedRef.current = localized;
   });
+  const changeFilterLabels: Record<UnitChangeFilter, string> = {
+    modifiedAndNew: localized.unitViewerChangeModifiedAndNew || "Modified and new",
+    modified: localized.unitViewerChangeModified || "Only modified",
+    new: localized.unitViewerChangeNew || "Only new",
+    all: localized.unitViewerAll || "All",
+  };
   const fatigueLabels: Record<UnitViewerFatigue, string> = {
     threshold_fresh: localized.unitViewerFresh || FATIGUE_LABELS.threshold_fresh,
     threshold_active: localized.unitViewerActive || FATIGUE_LABELS.threshold_active,
@@ -1135,9 +1147,15 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
   const unitModOptions = useMemo(
     () =>
       enabledMods
-        .filter((mod) => groups.some((group) => group.units.some((unit) => unit.originPackPath === mod.path)))
+        .filter((mod) =>
+          groups.some((group) =>
+            group.units.some(
+              (unit) => unit.originPackPath === mod.path || (isModsMode && modTouchesUnit(unit, mod.path)),
+            ),
+          ),
+        )
         .map((mod) => ({ value: mod.path, label: getModLabel(mod) })),
-    [enabledMods, groups],
+    [enabledMods, groups, isModsMode],
   );
 
   useEffect(() => {
@@ -1150,17 +1168,19 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
     setUnitModFilter(ALL_UNIT_MODS);
   }, [unitModFilter, unitModOptions]);
 
+  const activeChangeFilter = isModsMode ? unitChangeFilter : undefined;
   const groupsForModFilter = useMemo(() => {
-    if (unitModFilter === ALL_UNIT_MODS) return groups;
+    if (unitModFilter === ALL_UNIT_MODS && (!activeChangeFilter || activeChangeFilter === "all")) return groups;
     return groups
       .map((group) => ({
         ...group,
-        units: group.units.filter((unit) =>
-          unitModFilter === VANILLA_UNIT_MODS ? !unit.originPackPath : unit.originPackPath === unitModFilter,
-        ),
+        units: group.units.filter((unit) => matchesUnitFilters(unit, unitModFilter, activeChangeFilter)),
       }))
       .filter((group) => group.units.length > 0);
-  }, [groups, unitModFilter]);
+  }, [activeChangeFilter, groups, unitModFilter]);
+  // By mod mode filters by default, so say why the list is empty.
+  const noUnitsForFilters = isModsMode && groups.length > 0 && groupsForModFilter.length === 0;
+  const noUnitsForFiltersText = localized.unitViewerNoUnitsForFilters || "No units match these filters.";
 
   const filterLower = filter.trim().toLowerCase();
   const browserRows = useMemo(() => {
@@ -1554,6 +1574,8 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
             </div>
           ) : error && groups.length === 0 ? (
             <div className="p-4 text-sm text-red-300">{error}</div>
+          ) : noUnitsForFilters ? (
+            <div className="p-4 text-sm text-gray-400">{noUnitsForFiltersText}</div>
           ) : (
             <AutoSizer>
               {({ height, width }) => (
@@ -1598,6 +1620,23 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
               </button>
             ))}
           </div>
+          {isModsMode && (
+            <label className="text-xs text-gray-400">
+              {localized.unitViewerChangeFilter || "Units"}{" "}
+              <select
+                value={unitChangeFilter}
+                onChange={(event) => setUnitChangeFilter(event.target.value as UnitChangeFilter)}
+                disabled={unitModFilter === VANILLA_UNIT_MODS}
+                className="ml-1 rounded border border-gray-600 bg-gray-800 px-2 py-1 text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {UNIT_CHANGE_FILTERS.map((value) => (
+                  <option key={value} value={value}>
+                    {changeFilterLabels[value]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="text-xs text-gray-400">
             {localized.unitViewerUnitSize || "Unit Size"}{" "}
             <select
@@ -1823,7 +1862,7 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
                 onChange={(event) => setRosterGroupKey(event.target.value)}
                 className="ml-1 max-w-72 rounded border border-gray-600 bg-gray-800 px-2 py-1 text-white"
               >
-                {groups.map((group) => (
+                {(isModsMode ? groupsForModFilter : groups).map((group) => (
                   <option key={group.key} value={group.key}>
                     {group.name}
                   </option>
@@ -1862,7 +1901,9 @@ const UnitViewerTab = memo(({ isActive = true }: UnitViewerTabProps) => {
               </div>
             ) : rosterSections.length === 0 ? (
               <div className="flex h-full items-center justify-center text-gray-500">
-                {localized.unitViewerNoUnitsMatch || "No units match the current search."}
+                {noUnitsForFilters
+                  ? noUnitsForFiltersText
+                  : localized.unitViewerNoUnitsMatch || "No units match the current search."}
               </div>
             ) : (
               rosterSections.map((section) => (

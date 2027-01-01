@@ -426,6 +426,14 @@ pub struct CatalogUnit {
     pub variant_mesh_path: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub origin_pack_path: Option<String>,
+    /// The mod that added the unit; absent for a vanilla unit ([`super::variants::mod_changes`]).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub added_by: Option<String>,
+    /// The other mods that change the unit, in application order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[specta(optional)]
+    pub modified_by: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
@@ -1780,6 +1788,8 @@ pub fn build(raw: &RawUnits, get: GetLoc<'_>, origins: &HashMap<String, String>)
                     unit_card_path: Some(unit.unit_card_path.clone()),
                     variant_mesh_path: unit.variant_mesh_path.clone(),
                     origin_pack_path: origins.get(&unit.key).cloned(),
+                    added_by: None,
+                    modified_by: Vec::new(),
                 })
                 .collect();
             group_units.sort_by(|a, b| {

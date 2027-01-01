@@ -2,9 +2,10 @@
 //! applied so far. Building the whole model per combination is too slow, so the tables are first cut down to the rows the
 //! unit can reach: the closure of [`LINKS`] over EVERY version of every row, plus the small global tables whole. Table,
 //! chunk and row order and the origins are kept, so [`build`] on the slice gives the unit the full build gives.
-use super::assemble::{build, Constants, GetLoc, UnitModel};
+use super::assemble::{build, Built, Constants, GetLoc, UnitModel};
 use super::extract::{table_index, Chunk, RawUnits, Row, UNIT_VIEWER_TABLES};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use whmm_core::js::lower;
 
@@ -31,14 +32,20 @@ struct Link {
     required: bool,
     /// Compared without case.
     lower: bool,
+    /// Whether a mod's change behind this link lists the unit as changed ([`mod_changes`]): [`STATS`] or
+    /// [`IGNORED`] (looks, custom battle permissions and mounts, factions, UI grouping).
+    stats: bool,
 }
 
-const fn needs(from: &'static str, column: &'static str, to: &'static str, key: &'static str) -> Link {
-    Link { from, column, to, key, required: true, lower: false }
+const STATS: bool = true;
+const IGNORED: bool = false;
+
+const fn needs(from: &'static str, column: &'static str, to: &'static str, key: &'static str, stats: bool) -> Link {
+    Link { from, column, to, key, required: true, lower: false, stats }
 }
 
-const fn has(from: &'static str, column: &'static str, to: &'static str, key: &'static str) -> Link {
-    Link { from, column, to, key, required: false, lower: false }
+const fn has(from: &'static str, column: &'static str, to: &'static str, key: &'static str, stats: bool) -> Link {
+    Link { from, column, to, key, required: false, lower: false, stats }
 }
 
 const LAND: &str = "land_units_tables";
@@ -65,52 +72,52 @@ const PERMISSIONS: &str = "units_custom_battle_permissions_tables";
 const UI_GROUPINGS: &str = "ui_unit_groupings_tables";
 
 const LINKS: &[Link] = &[
-    needs(MAIN_UNITS, "land_unit", LAND, "key"),
-    has(MAIN_UNITS, "ui_unit_group_land", UI_GROUPINGS, "key"),
-    has(UI_GROUPINGS, "parent_group", "ui_unit_group_parents_tables", "key"),
-    has(MAIN_UNITS, "unit", GROUP_UNITS, "unit"),
-    has(MAIN_UNITS, "unit", PERMISSIONS, "unit"),
-    has(MAIN_UNITS, "unit", "units_custom_battle_mounts_tables", "mounted_unit"),
-    has(PERMISSIONS, "faction", "factions_tables", "key"),
-    needs(LAND, "man_entity", ENTITIES, "key"),
-    needs(LAND, "mount", MOUNTS, "key"),
-    needs(MOUNTS, "entity", ENTITIES, "key"),
-    needs(LAND, "engine", ENGINES, "key"),
-    needs(ENGINES, "battle_entity", ENTITIES, "key"),
-    needs(LAND, "articulated_record", "land_unit_articulated_vehicles_tables", "key"),
-    needs("land_unit_articulated_vehicles_tables", "articulated_entity", ENTITIES, "key"),
-    needs(LAND, "armour", "unit_armour_types_tables", "key"),
-    needs(LAND, "shield", "unit_shield_types_tables", "key"),
-    needs(LAND, "primary_melee_weapon", "melee_weapons_tables", "key"),
-    needs(LAND, "primary_missile_weapon", MISSILE_WEAPONS, "key"),
-    needs(ENGINES, "missile_weapon", MISSILE_WEAPONS, "key"),
-    needs(MISSILE_WEAPONS, "default_projectile", PROJECTILES, "key"),
-    needs(PROJECTILES, "explosion_type", "projectiles_explosions_tables", "key"),
-    needs(LAND, "attribute_group", "unit_attributes_to_groups_junctions_tables", "attribute_group"),
-    needs(LAND, "ground_stat_effect_group", "ground_type_to_stat_effects_tables", "affected_group"),
-    has(LAND, "key", DIRECT_ABILITIES, "land_unit"),
-    has(LAND, "key", GROUP_UNITS, "unit"),
-    needs(GROUP_UNITS, "ability_group", GROUP_ABILITIES, "special_ability_groups"),
-    needs(DIRECT_ABILITIES, "ability", ABILITIES, "key"),
-    needs(DIRECT_ABILITIES, "ability", SPECIAL_ABILITIES, "key"),
-    has(DIRECT_ABILITIES, "ability", PHASE_JUNCTIONS, "special_ability"),
-    has(DIRECT_ABILITIES, "ability", UI_EFFECT_JUNCTIONS, "ability"),
-    needs(GROUP_ABILITIES, "unit_special_abilities", ABILITIES, "key"),
-    needs(GROUP_ABILITIES, "unit_special_abilities", SPECIAL_ABILITIES, "key"),
-    has(GROUP_ABILITIES, "unit_special_abilities", PHASE_JUNCTIONS, "special_ability"),
-    has(GROUP_ABILITIES, "unit_special_abilities", UI_EFFECT_JUNCTIONS, "ability"),
-    needs(PHASE_JUNCTIONS, "phase", PHASES, "id"),
-    has(PHASE_JUNCTIONS, "phase", PHASE_EFFECTS, "phase"),
-    needs(UI_EFFECT_JUNCTIONS, "effect", UI_EFFECTS, "key"),
-    has(LAND, "key", UNIT_VARIANTS, "unit"),
-    has(LAND, "key", "unit_variants_colours_tables", "unit_variant"),
-    has(UNIT_VARIANTS, "variant", VARIANTS, "variant_name"),
-    has(MOUNTS, "variant", VARIANTS, "variant_name"),
-    has(ENGINES, "variant", VARIANTS, "variant_name"),
-    Link { from: ENGINES, column: "model", to: "warscape_animated_lod_tables", key: "animated", required: false, lower: true },
-    has(LAND, "key", PERSONALITY_JUNCTIONS, "land_unit"),
-    has(PERSONALITY_JUNCTIONS, "battle_personality", PERSONALITIES, "key"),
-    has(PERSONALITIES, "variant", VARIANTS, "variant_name"),
+    needs(MAIN_UNITS, "land_unit", LAND, "key", STATS),
+    has(MAIN_UNITS, "ui_unit_group_land", UI_GROUPINGS, "key", IGNORED),
+    has(UI_GROUPINGS, "parent_group", "ui_unit_group_parents_tables", "key", IGNORED),
+    has(MAIN_UNITS, "unit", GROUP_UNITS, "unit", STATS),
+    has(MAIN_UNITS, "unit", PERMISSIONS, "unit", IGNORED),
+    has(MAIN_UNITS, "unit", "units_custom_battle_mounts_tables", "mounted_unit", IGNORED),
+    has(PERMISSIONS, "faction", "factions_tables", "key", IGNORED),
+    needs(LAND, "man_entity", ENTITIES, "key", STATS),
+    needs(LAND, "mount", MOUNTS, "key", STATS),
+    needs(MOUNTS, "entity", ENTITIES, "key", STATS),
+    needs(LAND, "engine", ENGINES, "key", STATS),
+    needs(ENGINES, "battle_entity", ENTITIES, "key", STATS),
+    needs(LAND, "articulated_record", "land_unit_articulated_vehicles_tables", "key", STATS),
+    needs("land_unit_articulated_vehicles_tables", "articulated_entity", ENTITIES, "key", STATS),
+    needs(LAND, "armour", "unit_armour_types_tables", "key", STATS),
+    needs(LAND, "shield", "unit_shield_types_tables", "key", STATS),
+    needs(LAND, "primary_melee_weapon", "melee_weapons_tables", "key", STATS),
+    needs(LAND, "primary_missile_weapon", MISSILE_WEAPONS, "key", STATS),
+    needs(ENGINES, "missile_weapon", MISSILE_WEAPONS, "key", STATS),
+    needs(MISSILE_WEAPONS, "default_projectile", PROJECTILES, "key", STATS),
+    needs(PROJECTILES, "explosion_type", "projectiles_explosions_tables", "key", STATS),
+    needs(LAND, "attribute_group", "unit_attributes_to_groups_junctions_tables", "attribute_group", STATS),
+    needs(LAND, "ground_stat_effect_group", "ground_type_to_stat_effects_tables", "affected_group", STATS),
+    has(LAND, "key", DIRECT_ABILITIES, "land_unit", STATS),
+    has(LAND, "key", GROUP_UNITS, "unit", STATS),
+    needs(GROUP_UNITS, "ability_group", GROUP_ABILITIES, "special_ability_groups", STATS),
+    needs(DIRECT_ABILITIES, "ability", ABILITIES, "key", STATS),
+    needs(DIRECT_ABILITIES, "ability", SPECIAL_ABILITIES, "key", STATS),
+    has(DIRECT_ABILITIES, "ability", PHASE_JUNCTIONS, "special_ability", STATS),
+    has(DIRECT_ABILITIES, "ability", UI_EFFECT_JUNCTIONS, "ability", STATS),
+    needs(GROUP_ABILITIES, "unit_special_abilities", ABILITIES, "key", STATS),
+    needs(GROUP_ABILITIES, "unit_special_abilities", SPECIAL_ABILITIES, "key", STATS),
+    has(GROUP_ABILITIES, "unit_special_abilities", PHASE_JUNCTIONS, "special_ability", STATS),
+    has(GROUP_ABILITIES, "unit_special_abilities", UI_EFFECT_JUNCTIONS, "ability", STATS),
+    needs(PHASE_JUNCTIONS, "phase", PHASES, "id", STATS),
+    has(PHASE_JUNCTIONS, "phase", PHASE_EFFECTS, "phase", STATS),
+    needs(UI_EFFECT_JUNCTIONS, "effect", UI_EFFECTS, "key", STATS),
+    has(LAND, "key", UNIT_VARIANTS, "unit", IGNORED),
+    has(LAND, "key", "unit_variants_colours_tables", "unit_variant", IGNORED),
+    has(UNIT_VARIANTS, "variant", VARIANTS, "variant_name", IGNORED),
+    has(MOUNTS, "variant", VARIANTS, "variant_name", IGNORED),
+    has(ENGINES, "variant", VARIANTS, "variant_name", IGNORED),
+    Link { from: ENGINES, column: "model", to: "warscape_animated_lod_tables", key: "animated", required: false, lower: true, stats: IGNORED },
+    has(LAND, "key", PERSONALITY_JUNCTIONS, "land_unit", IGNORED),
+    has(PERSONALITY_JUNCTIONS, "battle_personality", PERSONALITIES, "key", IGNORED),
+    has(PERSONALITIES, "variant", VARIANTS, "variant_name", IGNORED),
 ];
 
 /// The tables [`build`] reads by one key (a later row replaces an earlier one); the others keep every row.
@@ -250,6 +257,149 @@ fn filtered(raw: &RawUnits, keep: &dyn Fn(&str) -> bool) -> RawUnits {
             .iter()
             .map(|chunks| chunks.iter().filter(|c| c.origin.as_deref().is_none_or(keep)).cloned().collect())
             .collect(),
+    }
+}
+
+/// Who added a unit and who else changes it, by mod path.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ModChange {
+    /// The first mod with the unit, when vanilla has none.
+    pub added_by: Option<String>,
+    /// The other mods with a changed row the unit can reach, in application order.
+    pub modified_by: Vec<String>,
+}
+
+/// The columns of a chunk in name order, so that tables with their columns in another order compare equal.
+fn by_name(chunk: &Chunk) -> Vec<usize> {
+    let mut columns: Vec<usize> = (0..chunk.cols.len()).collect();
+    columns.sort_unstable_by_key(|&c| &chunk.cols[c]);
+    columns
+}
+
+/// A row's values by column name (`columns` from [`by_name`]); an absent column reads like an empty one.
+fn row_values<'a>(chunk: &'a Chunk, columns: &[usize], row: usize) -> Vec<(&'a str, &'a str)> {
+    let values = columns.iter().map(|&c| (chunk.cols[c].as_str(), chunk.data[c][row].as_str()));
+    values.filter(|(_, value)| !value.is_empty()).collect()
+}
+
+fn folded(value: &str, fold: bool) -> Cow<'_, str> {
+    if fold {
+        Cow::Owned(lower(value))
+    } else {
+        Cow::Borrowed(value)
+    }
+}
+
+/// What the mods (`mods`: their paths in application order) add and change, per unit key. A mod row that some vanilla
+/// row of its table equals changes nothing. Goes backwards from the changed rows along the [`STATS`] links to the
+/// `main_units` rows, so it reaches the units whose [`walk`] over every row version reaches those rows.
+pub fn mod_changes(raw: &RawUnits, mods: &[&str]) -> HashMap<String, ModChange> {
+    let mut changes: HashMap<String, ModChange> = HashMap::new();
+    if raw.tables.iter().flatten().all(|c| c.origin.is_none()) {
+        return changes;
+    }
+    let main = table_index(MAIN_UNITS);
+    let links: Vec<(usize, usize, &Link)> =
+        LINKS.iter().filter(|l| l.stats).map(|l| (table_index(l.from), table_index(l.to), l)).collect();
+    let mod_at: HashMap<&str, usize> = mods.iter().enumerate().map(|(at, path)| (*path, at)).collect();
+
+    // The changed rows of each mod, as (table, row).
+    let mut changed: Vec<Vec<(usize, At)>> = vec![Vec::new(); mods.len()];
+    let tables: BTreeSet<usize> = std::iter::once(main).chain(links.iter().flat_map(|l| [l.0, l.1])).collect();
+    for table in tables {
+        let chunks = &raw.tables[table];
+        if chunks.iter().all(|c| c.origin.is_none()) {
+            continue;
+        }
+        let mut vanilla: HashSet<Vec<(&str, &str)>> = HashSet::new();
+        for chunk in chunks.iter().filter(|c| c.origin.is_none()) {
+            let columns = by_name(chunk);
+            vanilla.extend((0..chunk.rows).map(|row| row_values(chunk, &columns, row)));
+        }
+        for (chunk_at, chunk) in chunks.iter().enumerate() {
+            let Some(&owner) = chunk.origin.as_deref().and_then(|path| mod_at.get(path)) else { continue };
+            let columns = by_name(chunk);
+            let rows = (0..chunk.rows).filter(|&row| !vanilla.contains(&row_values(chunk, &columns, row)));
+            changed[owner].extend(rows.map(|row| (table, (chunk_at, row))));
+        }
+    }
+
+    // Per link: the value in `column` to the rows of `from` holding it.
+    let referrers: Vec<HashMap<Cow<'_, str>, Vec<At>>> = links
+        .iter()
+        .map(|&(from, _, link)| {
+            let mut map: HashMap<Cow<'_, str>, Vec<At>> = HashMap::new();
+            for (chunk_at, chunk) in raw.tables[from].iter().enumerate() {
+                let Some(column) = chunk.cols.iter().position(|c| c == link.column) else { continue };
+                for (row, value) in chunk.data[column].iter().enumerate() {
+                    if !value.is_empty() {
+                        map.entry(folded(value, link.lower)).or_default().push((chunk_at, row));
+                    }
+                }
+            }
+            map
+        })
+        .collect();
+
+    let mut vanilla_units: HashSet<&str> = HashSet::new();
+    for chunk in &raw.tables[main] {
+        for row in 0..chunk.rows {
+            let unit = Row { chunk, row }.s("unit");
+            // Chunks are vanilla first, then the mods in application order.
+            match &chunk.origin {
+                None => {
+                    vanilla_units.insert(unit);
+                }
+                Some(path) if !unit.is_empty() && !vanilla_units.contains(unit) => {
+                    changes.entry(unit.to_string()).or_default().added_by.get_or_insert_with(|| path.clone());
+                }
+                Some(_) => {}
+            }
+        }
+    }
+
+    for (&path, mut queue) in mods.iter().zip(changed) {
+        let mut seen: HashSet<(usize, At)> = queue.iter().copied().collect();
+        let mut units: HashSet<&str> = HashSet::new();
+        while let Some((table, (chunk, row))) = queue.pop() {
+            let row = Row { chunk: &raw.tables[table][chunk], row };
+            if table == main {
+                units.insert(row.s("unit"));
+                continue;
+            }
+            for (&(from, to, link), referrers) in links.iter().zip(&referrers) {
+                let value = row.s(link.key);
+                if to != table || value.is_empty() {
+                    continue;
+                }
+                for &at in referrers.get(&folded(value, link.lower)).into_iter().flatten() {
+                    if seen.insert((from, at)) {
+                        queue.push((from, at));
+                    }
+                }
+            }
+        }
+        for unit in units.into_iter().filter(|u| !u.is_empty()) {
+            let change = changes.entry(unit.to_string()).or_default();
+            if change.added_by.as_deref() != Some(path) {
+                change.modified_by.push(path.to_string());
+            }
+        }
+    }
+    changes
+}
+
+/// Fills [`CatalogUnit::added_by`] and [`CatalogUnit::modified_by`] of a full build.
+///
+/// [`CatalogUnit::added_by`]: super::assemble::CatalogUnit::added_by
+/// [`CatalogUnit::modified_by`]: super::assemble::CatalogUnit::modified_by
+pub fn mark_mod_changes(built: &mut Built, raw: &RawUnits, mods: &[&str]) {
+    let changes = mod_changes(raw, mods);
+    for unit in built.groups.iter_mut().flat_map(|group| &mut group.units) {
+        if let Some(change) = changes.get(&unit.key) {
+            unit.added_by = change.added_by.clone();
+            unit.modified_by = change.modified_by.clone();
+        }
     }
 }
 

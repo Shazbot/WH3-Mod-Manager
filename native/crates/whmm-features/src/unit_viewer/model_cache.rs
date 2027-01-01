@@ -24,7 +24,7 @@ use std::sync::Arc;
 use whmm_core::zstd_codec;
 
 pub const CACHE_MAGIC: &str = "WHMM-UNITS-MODEL";
-pub const CACHE_VERSION: u32 = 2;
+pub const CACHE_VERSION: u32 = 3;
 const ZSTD_LEVEL: i32 = 1;
 
 /// A stat icon the plan names, with its bytes.

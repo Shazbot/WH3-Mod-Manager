@@ -2,7 +2,7 @@ use super::assemble::*;
 use super::cache;
 use super::extract::{table_index, Chunk, RawUnits};
 use super::parts::unit_parts;
-use super::variants::{UnitVariants, Variant, VariantSource};
+use super::variants::{mark_mod_changes, mod_changes, ModChange, UnitVariants, Variant, VariantSource};
 use crate::cache::PackIdentity;
 use crate::skills::cache::CoreKey;
 use std::collections::HashMap;
@@ -638,4 +638,54 @@ fn the_slice_build_equals_the_full_build() {
     add(&mut raw, "unit_abilities_additional_ui_effects_tables", &["key", "sort_order"], &[&["fx", "1"]], None);
     add(&mut raw, "unit_experience_bonuses_tables", &["stat", "growth_rate"], &[&["stat_morale", "1"]], Some(MOD_A));
     assert_slices_match(raw);
+}
+
+fn change(added_by: Option<&str>, modified_by: &[&str]) -> ModChange {
+    ModChange { added_by: added_by.map(str::to_string), modified_by: modified_by.iter().map(|m| m.to_string()).collect() }
+}
+
+fn changes_of(raw: &RawUnits) -> HashMap<String, ModChange> {
+    mod_changes(raw, &[MOD_A, MOD_B])
+}
+
+#[test]
+fn mod_changes_lists_new_units_and_who_else_changes_them() {
+    let mut raw = base();
+    assert!(changes_of(&raw).is_empty(), "no mod rows");
+    add(&mut raw, "main_units_tables", &["unit", "land_unit"], &[&["u_new", "l_new"]], Some(MOD_A));
+    add(&mut raw, "land_units_tables", &["key", "man_entity", "primary_melee_weapon"], &[&["l_new", "e_man", "w_new"]], Some(MOD_A));
+    assert_eq!(changes_of(&raw), HashMap::from([("u_new".to_string(), change(Some(MOD_A), &[]))]));
+    // a submod changes a weapon of the new unit
+    add(&mut raw, "melee_weapons_tables", &["key", "damage"], &[&["w_new", "9"]], Some(MOD_B));
+    assert_eq!(changes_of(&raw)["u_new"], change(Some(MOD_A), &[MOD_B]));
+
+    let mut built = build_with(&raw, &HashMap::new());
+    mark_mod_changes(&mut built, &raw, &[MOD_A, MOD_B]);
+    let units: Vec<_> = built.groups.iter().flat_map(|g| &g.units).collect();
+    let new = units.iter().find(|u| u.key == "u_new").unwrap();
+    assert_eq!((new.added_by.as_deref(), new.modified_by.as_slice()), (Some(MOD_A), [MOD_B.to_string()].as_slice()));
+    let old = serde_json::to_value(units.iter().find(|u| u.key == "u_inf").unwrap()).unwrap();
+    assert!(old.get("addedBy").is_none() && old.get("modifiedBy").is_none(), "omitted when empty");
+}
+
+#[test]
+fn mod_changes_follows_direct_and_shared_rows_but_not_copies_or_looks() {
+    let mut raw = armed();
+    add(&mut raw, "main_units_tables", &["unit", "land_unit", "num_men"], &[&["u_w2", "l_w", "10"]], None);
+    // a copy of a vanilla row, with its columns in another order, and changes of looks, permissions and global rows
+    add(&mut raw, "main_units_tables", &["num_men", "land_unit", "unit"], &[&["10", "l_w", "u_w"]], Some(MOD_A));
+    add(&mut raw, "variants_tables", &["variant_name", "scale"], &[&["v_man", "2"]], Some(MOD_A));
+    add(&mut raw, "unit_variants_tables", &["unit", "variant"], &[&["l_w", "v_man"]], Some(MOD_A));
+    add(&mut raw, "units_custom_battle_permissions_tables", &["unit", "faction"], &[&["u_w", "f_a"]], Some(MOD_A));
+    add(&mut raw, "unit_experience_bonuses_tables", &["stat", "growth_rate"], &[&["stat_morale", "1"]], Some(MOD_A));
+    assert!(changes_of(&raw).is_empty(), "{:?}", changes_of(&raw));
+
+    // a shared weapon changes both units that use it
+    add(&mut raw, "melee_weapons_tables", &["key", "damage"], &[&["w1", "35"]], Some(MOD_B));
+    let both = [("u_w", change(None, &[MOD_B])), ("u_w2", change(None, &[MOD_B]))].map(|(k, c)| (k.to_string(), c));
+    assert_eq!(changes_of(&raw), HashMap::from(both));
+
+    // a direct edit of one unit, by a mod applied before the weapon's
+    add(&mut raw, "main_units_tables", &["unit", "land_unit", "num_men"], &[&["u_inf", "l_inf", "50"]], Some(MOD_A));
+    assert_eq!(changes_of(&raw)["u_inf"], change(None, &[MOD_A]));
 }

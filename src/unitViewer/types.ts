@@ -292,6 +292,10 @@ export interface UnitViewerCatalogUnit {
   variantMeshPath?: string;
   /** Pack path that introduced or overrides this unit; absent means the vanilla database pack. */
   originPackPath?: string;
+  /** The mod that added this unit; absent for a vanilla unit. */
+  addedBy?: string;
+  /** The other mods that change this unit, in application order. */
+  modifiedBy?: string[];
 }
 
 export interface UnitViewerCatalogGroup {

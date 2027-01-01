@@ -186,6 +186,77 @@ describe("Unit Viewer UI", () => {
     expect(screen.getByRole("button", { name: "Beta" })).toBeInTheDocument();
   });
 
+  it("filters the By mod list by what the mods add and change", async () => {
+    const mod = createEnabledMod();
+    const weapons = { ...mod, humanName: "Weapons", name: "weapons.pack", path: "/game/data/weapons.pack" };
+    const groups = built.groups.map((group) => {
+      const alpha = group.units.find((unit) => unit.key === "unit_a")!;
+      const beta = group.units.find((unit) => unit.key === "unit_b")!;
+      return {
+        ...group,
+        units: [
+          { ...alpha, modifiedBy: [weapons.path] },
+          { ...beta, originPackPath: mod.path, addedBy: mod.path },
+          { ...alpha, key: "unit_c", name: "Gamma" },
+        ],
+      };
+    });
+    window.api!.getUnitViewerCatalog = vi.fn().mockResolvedValue({
+      success: true,
+      sessionId: "session",
+      groups,
+      unitGroups: built.unitGroups,
+      constants: built.constants,
+      statIcons: {},
+    });
+    const listed = () => ["Alpha", "Beta", "Gamma"].filter((name) => screen.queryByRole("button", { name }) !== null);
+
+    renderViewer([mod, weapons]);
+    await screen.findByText("Culture");
+    fireEvent.click(screen.getByText("Culture"));
+    const modFilter = screen.getByLabelText("Filter by mod");
+    // other modes: no change dropdown, and a mod that only changes units indirectly is not offered
+    expect(screen.queryByLabelText("Units")).not.toBeInTheDocument();
+    expect(within(modFilter).queryByRole("option", { name: "Weapons" })).not.toBeInTheDocument();
+    expect(listed()).toEqual(["Alpha", "Beta", "Gamma"]);
+
+    fireEvent.click(screen.getByRole("tab", { name: "By mod" }));
+    const change = screen.getByLabelText("Units");
+    const choose = (value: string) => fireEvent.change(change, { target: { value } });
+    const pick = (value: string) => fireEvent.change(modFilter, { target: { value } });
+    expect(change).toHaveValue("modifiedAndNew");
+    expect(listed()).toEqual(["Alpha", "Beta"]);
+    choose("modified");
+    expect(listed()).toEqual(["Alpha"]);
+    choose("new");
+    expect(listed()).toEqual(["Beta"]);
+    choose("all");
+    expect(listed()).toEqual(["Alpha", "Beta", "Gamma"]);
+
+    pick(weapons.path);
+    expect(listed()).toEqual(["Alpha"]);
+    choose("modifiedAndNew");
+    expect(listed()).toEqual(["Alpha"]);
+    choose("new");
+    expect(listed()).toEqual([]);
+    expect(screen.getByText("No units match these filters.")).toBeInTheDocument();
+    pick(mod.path);
+    expect(listed()).toEqual(["Beta"]);
+    choose("modified");
+    expect(listed()).toEqual([]);
+
+    pick("vanilla");
+    expect(change).toBeDisabled();
+    expect(listed()).toEqual(["Alpha", "Gamma"]);
+
+    // leaving By mod drops the indirect mod and the change filter
+    pick(weapons.path);
+    choose("new");
+    fireEvent.click(screen.getByRole("tab", { name: "Compare" }));
+    expect(modFilter).toHaveValue("all");
+    expect(listed()).toEqual(["Alpha", "Beta", "Gamma"]);
+  });
+
   it("selects multiple units without duplicates and exposes the shared comparison controls", async () => {
     renderViewer();
     await screen.findByText("Culture");
@@ -690,6 +761,8 @@ describe("Unit Viewer UI", () => {
     renderViewer([mod, second]);
     await screen.findByText("Culture");
     fireEvent.click(screen.getByRole("tab", { name: "By mod" }));
+    // the catalog marks no unit as changed
+    fireEvent.change(screen.getByLabelText("Units"), { target: { value: "all" } });
     await openAlpha();
 
     expect(await screen.findByRole("alert")).toHaveTextContent("missing with this mod alone");
@@ -711,6 +784,8 @@ describe("Unit Viewer UI", () => {
     renderViewer();
     await screen.findByText("Culture");
     fireEvent.click(screen.getByRole("tab", { name: "By mod" }));
+    // the catalog marks no unit as changed
+    fireEvent.change(screen.getByLabelText("Units"), { target: { value: "all" } });
     await openAlpha();
 
     expect(await screen.findByText("No enabled mod changes this unit.")).toBeInTheDocument();
