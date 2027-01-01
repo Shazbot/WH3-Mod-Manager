@@ -1,4 +1,5 @@
 import React, { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useEventCallback } from "../hooks";
 import { useLocalizations } from "../localizationContext";
 import { getPartAnimationProfile, getUnitViewerAnimationProfile } from "../unitViewer/animationProfile";
 import { mirrorAppearance } from "../unitViewer/appearanceSync";
@@ -153,8 +154,9 @@ const LookComparison = memo(
     const [modChoice, setModChoice] = useState<{ unitKey: string; path: string }>();
     const modsKey = changingMods && changingMods.length > 1 ? JSON.stringify(changingMods) : "";
     const hasUnit = !!unit;
-    const unitRef = useRef(unit);
-    unitRef.current = unit;
+    const showSides = useEventCallback((sides: UnitViewerLookSidesResponse) => {
+      if (unit) setShown({ unitKey, unit, sides, sessionId });
+    });
 
     useEffect(() => {
       if (!hasUnit || !isActive) return;
@@ -170,7 +172,7 @@ const LookComparison = memo(
         ?.getUnitViewerLookSides(sessionId, unitKey, modsKey ? JSON.parse(modsKey) : [])
         .then((sides) => {
           if (!sides?.success || !sides.vanilla || !sides.final) return fail(sides?.error || fallback);
-          if (!cancelled) setShown({ unitKey, unit: unitRef.current!, sides, sessionId });
+          if (!cancelled) showSides(sides);
         })
         .catch((reason) => fail(reason instanceof Error ? reason.message : fallback));
       return () => {
@@ -215,14 +217,12 @@ const LookComparison = memo(
     // The host holds one pack set at a time, so the left side loads first and then the right one.
     const vanillaLoad = vanillaModel ? JSON.stringify([vanillaModel.assetPath, vanillaModel.companions]) : "";
     const [settled, setSettled] = useState("");
-    const vanillaLoadRef = useRef(vanillaLoad);
-    vanillaLoadRef.current = vanillaLoad;
-    const onVanillaSettled = useRef(() => setSettled(vanillaLoadRef.current)).current;
+    const onVanillaSettled = useEventCallback(() => setSettled(vanillaLoad));
 
     const states = useRef<Partial<Record<PreviewSyncSide, VisualsVariantState>>>({});
     const [requests, setRequests] = useState<Partial<Record<PreviewSyncSide, SideRequest>>>({});
     const requestId = useRef(0);
-    const onVariantState = useRef((side: PreviewSyncSide, state: VisualsVariantState) => {
+    const onVariantState = useEventCallback((side: PreviewSyncSide, state: VisualsVariantState) => {
       const otherSide: PreviewSyncSide = side === "vanilla" ? "modded" : "vanilla";
       const previous = states.current[side];
       states.current[side] = state;
@@ -235,10 +235,11 @@ const LookComparison = memo(
         : mirrorAppearance(state, previous.selections, states.current[otherSide]);
       if (selections.length === 0) return;
       requestId.current += 1;
-      setRequests((all) => ({ ...all, [target]: { id: requestId.current, selections } }));
-    }).current;
-    const onVanillaState = useRef((state: VisualsVariantState) => onVariantState("vanilla", state)).current;
-    const onModdedState = useRef((state: VisualsVariantState) => onVariantState("modded", state)).current;
+      const id = requestId.current;
+      setRequests((all) => ({ ...all, [target]: { id, selections } }));
+    });
+    const onVanillaState = useEventCallback((state: VisualsVariantState) => onVariantState("vanilla", state));
+    const onModdedState = useEventCallback((state: VisualsVariantState) => onVariantState("modded", state));
 
     if (error && error.unitKey === unitKey) return <div className="flex-1 text-sm text-red-300">{error.message}</div>;
     if (!current)
