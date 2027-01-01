@@ -2616,5 +2616,17 @@
   "shortcutPinHint": "Görev çubuğuna sabitlemek için kısayola sağ tıklayıp Görev çubuğuna sabitle'yi seçin.",
   "shortcutFailed": "Kısayol oluşturulamadı:",
   "lookingForGames": "Oyunlar aranıyor...",
-  "gameLookupFailed": "Hangi oyunların yüklü olduğu denetlenemedi."
+  "gameLookupFailed": "Hangi oyunların yüklü olduğu denetlenemedi.",
+  "filterStatus_one": "\"{{filter}}\" ile eşleşen {{count}} moddan {{shown}} tanesi gösteriliyor",
+  "filterStatus_other": "\"{{filter}}\" ile eşleşen {{count}} moddan {{shown}} tanesi gösteriliyor",
+  "filterEnabledHidden_one": "{{count}} etkin mod gizli",
+  "filterEnabledHidden_other": "{{count}} etkin mod gizli",
+  "filterStatusClear": "Temizle",
+  "clearFilter": "Filtreyi temizle",
+  "filterPausedWhilePlacing": "Yerleştirme sırasında filtre duraklatıldı",
+  "noModsMatch": "\"{{filter}}\" ile eşleşen mod yok",
+  "filterMatchesInOtherPane_one": "{{pane}} listesinde {{count}} eşleşme",
+  "filterMatchesInOtherPane_other": "{{pane}} listesinde {{count}} eşleşme",
+  "enableOrDisableShown_one": "Gösterilen {{count}} modu etkinleştirmek veya devre dışı bırakmak için sağ tıklayın",
+  "enableOrDisableShown_other": "Gösterilen {{count}} modu etkinleştirmek veya devre dışı bırakmak için sağ tıklayın"
 }

@@ -2626,5 +2626,17 @@
   "shortcutPinHint": "To pin it to the taskbar, right-click the shortcut and choose Pin to taskbar.",
   "shortcutFailed": "Could not create the shortcut:",
   "lookingForGames": "Looking for games...",
-  "gameLookupFailed": "Could not check which games are installed."
+  "gameLookupFailed": "Could not check which games are installed.",
+  "filterStatus_one": "Showing {{shown}} of {{count}} mod matching \"{{filter}}\"",
+  "filterStatus_other": "Showing {{shown}} of {{count}} mods matching \"{{filter}}\"",
+  "filterEnabledHidden_one": "{{count}} enabled mod hidden",
+  "filterEnabledHidden_other": "{{count}} enabled mods hidden",
+  "filterStatusClear": "Clear",
+  "clearFilter": "Clear filter",
+  "filterPausedWhilePlacing": "Filter paused while placing",
+  "noModsMatch": "No mods match \"{{filter}}\"",
+  "filterMatchesInOtherPane_one": "{{count}} match in {{pane}}",
+  "filterMatchesInOtherPane_other": "{{count}} matches in {{pane}}",
+  "enableOrDisableShown_one": "Right click to enable or disable the {{count}} shown mod",
+  "enableOrDisableShown_other": "Right click to enable or disable the {{count}} shown mods"
 }

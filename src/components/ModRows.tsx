@@ -25,8 +25,17 @@ import {
   removeAllPackDataOverwrites,
   toggleIsModListCategoryViewEnabled,
   setAreModsEnabled,
+  setFilter,
 } from "../appSlice";
-import { getFilteredMods, getLoadOrderInsertionIndex, sortByNameAndLoadOrder } from "../modSortingHelpers";
+import {
+  createModFilterMatcher,
+  getFilteredMods,
+  getLoadOrderInsertionIndex,
+  sortByNameAndLoadOrder,
+} from "../modSortingHelpers";
+import { getModFilterSummary, getShownModsToggle } from "../utility/frontend/modListFilter";
+import { rendererTranslator } from "../rendererLocalization";
+import { ModListFilterEmpty, ModListFilterStrip } from "./ModListFilterStatus";
 import { buildLoadOrderEdges } from "../loadOrderRules";
 import { FloatingOverlay } from "@floating-ui/react";
 import ModDropdown from "./ModDropdown";
@@ -152,6 +161,7 @@ const ModRows = memo((props: ModRowsProps) => {
   const liveFilter = useAppSelector((state) => state.app.filter);
   // The sidebar input shows the live value; the list re-filters at low priority so typing stays smooth on big mod lists.
   const filter = useDeferredValue(liveFilter);
+  const currentLanguage = useAppSelector((state) => state.app.currentLanguage);
   const hiddenModNamesList = useAppSelector((state) => state.app.hiddenModNames);
   const alwaysEnabledModNamesList = useAppSelector((state) => state.app.alwaysEnabledModNames);
   const canDisableAlwaysEnabledMods = useAppSelector((state) => state.app.canDisableAlwaysEnabledMods);
@@ -396,20 +406,6 @@ const ModRows = memo((props: ModRowsProps) => {
     [dispatch, enabledPaneSortingType],
   );
 
-  const onEnabledRightClick = useCallback(() => {
-    // The header action applies to the whole preset, so its direction must not depend on a search
-    // filter that may only show one side of the preset. Locked always-enabled mods do not signal
-    // that disableAllMods can run, since that action deliberately leaves them enabled.
-    const hasEnabledMod = currentPresetMods.some(
-      (mod) => mod.isEnabled && (canDisableAlwaysEnabledMods || !alwaysEnabledModNames.has(mod.name)),
-    );
-    if (hasEnabledMod) {
-      dispatch(disableAllMods());
-    } else {
-      dispatch(enableAll());
-    }
-  }, [alwaysEnabledModNames, canDisableAlwaysEnabledMods, currentPresetMods, dispatch]);
-
   const onOrderRightClick = useCallback(() => {
     dispatch(resetModLoadOrderAll());
   }, [dispatch]);
@@ -548,6 +544,72 @@ const ModRows = memo((props: ModRowsProps) => {
     loadOrderModName,
     unfilteredMods,
   ]);
+
+  /** Placement mode ignores the filter, so nothing counts as filtered while it runs. */
+  const isFiltering = filter !== "" && !loadOrderModName;
+  const filterSummary = useMemo(() => {
+    if (!isFiltering) return undefined;
+
+    const views =
+      disabledModsView && enabledModsView
+        ? [disabledModsView, enabledModsView]
+        : [{ visibleMods, unfilteredVisibleMods }];
+    return getModFilterSummary(
+      views.map((view) => view.unfilteredVisibleMods),
+      views.map((view) => view.visibleMods),
+      (mod) => mod.isEnabled || (!canDisableAlwaysEnabledMods && alwaysEnabledModNames.has(mod.name)),
+    );
+  }, [
+    alwaysEnabledModNames,
+    canDisableAlwaysEnabledMods,
+    disabledModsView,
+    enabledModsView,
+    isFiltering,
+    unfilteredVisibleMods,
+    visibleMods,
+  ]);
+  const shownFilteredMods = filterSummary?.shownMods;
+
+  const highlightMatcher = useMemo(
+    () => (isFiltering ? createModFilterMatcher(filter.toLowerCase()) : undefined),
+    [filter, isFiltering],
+  );
+
+  const onEnabledRightClick = useCallback(() => {
+    const isLocked = (mod: Mod) => !canDisableAlwaysEnabledMods && alwaysEnabledModNames.has(mod.name);
+
+    // While filtering, the action applies to the shown mods only and takes its direction from them.
+    if (shownFilteredMods) {
+      const modsToSet = getShownModsToggle(shownFilteredMods, isLocked);
+      if (modsToSet.length > 0) runPreservingScroll(() => dispatch(setAreModsEnabled(modsToSet)));
+      return;
+    }
+
+    // Unfiltered it applies to the whole preset. Locked always-enabled mods do not signal that
+    // disableAllMods can run, since that action deliberately leaves them enabled.
+    const hasEnabledMod = currentPresetMods.some((mod) => mod.isEnabled && !isLocked(mod));
+    if (hasEnabledMod) {
+      dispatch(disableAllMods());
+    } else {
+      dispatch(enableAll());
+    }
+  }, [
+    alwaysEnabledModNames,
+    canDisableAlwaysEnabledMods,
+    currentPresetMods,
+    dispatch,
+    runPreservingScroll,
+    shownFilteredMods,
+  ]);
+
+  const onClearFilter = useCallback(() => {
+    dispatch(setFilter(""));
+  }, [dispatch]);
+
+  const translate = rendererTranslator(currentLanguage);
+  const enableOrDisableTitle = shownFilteredMods
+    ? translate("enableOrDisableShown", { count: shownFilteredMods.length })
+    : localized.enableOrDisableAll;
 
   const onSetLoadOrderMode = useCallback(
     (mod: Mod) => {
@@ -906,6 +968,8 @@ const ModRows = memo((props: ModRowsProps) => {
     isSubbedTimeEnabled,
     onOrderRightClick,
     onEnabledRightClick,
+    enableOrDisableTitle,
+    highlightMatcher,
     density: modListDensity,
     loadOrderModName,
     contextMenuModName: isDropdownOpen ? contextMenuMod?.name : undefined,
@@ -933,6 +997,7 @@ const ModRows = memo((props: ModRowsProps) => {
         }}
         className={`dark:text-slate-100 ` + (areThumbnailsEnabled && !isDualLayout ? "text-lg" : "")}
         id="rowsParent"
+        data-filter-strip={filter !== "" ? "" : undefined}
       >
         <MemoizedFloatingOverlay
           onClick={() => onDropdownOverlayClick()}
@@ -958,6 +1023,15 @@ const ModRows = memo((props: ModRowsProps) => {
           />
         )}
 
+        {filter !== "" && (
+          <ModListFilterStrip
+            filter={filter}
+            summary={filterSummary}
+            language={currentLanguage}
+            onClear={onClearFilter}
+          />
+        )}
+
         {(isDualLayout && (
           <div className="grid grid-cols-2 gap-3" id="dualModLists">
             <div className="flex flex-col min-w-0">
@@ -967,7 +1041,7 @@ const ModRows = memo((props: ModRowsProps) => {
                   event.preventDefault();
                   onEnabledRightClick();
                 }}
-                title={localized.enableOrDisableAll}
+                title={enableOrDisableTitle}
                 id="disabledModsPaneCaption"
               >
                 <span className="flex items-center gap-2 min-w-0">
@@ -1027,6 +1101,17 @@ const ModRows = memo((props: ModRowsProps) => {
                   isLoadOrderPlacementMode={false}
                   uniqueModIds={isGroupedByCategory}
                 />
+                {isFiltering && disabledPaneRows.length === 0 && (
+                  <ModListFilterEmpty
+                    filter={filter}
+                    language={currentLanguage}
+                    onClear={onClearFilter}
+                    otherPane={{
+                      count: enabledModsView?.visibleMods.length ?? 0,
+                      name: translate("enabledModsCapitalized"),
+                    }}
+                  />
+                )}
               </div>
             </div>
 
@@ -1064,30 +1149,46 @@ const ModRows = memo((props: ModRowsProps) => {
                   loadOrderIndexByModName={enabledModsView?.loadOrderIndexByModName ?? loadOrderIndexByModName}
                   isLoadOrderPlacementMode={!!loadOrderModName}
                 />
+                {isFiltering && enabledRowData.length === 0 && (
+                  <ModListFilterEmpty
+                    filter={filter}
+                    language={currentLanguage}
+                    onClear={onClearFilter}
+                    otherPane={{
+                      count: disabledModsView?.visibleMods.length ?? 0,
+                      name: translate("allMods"),
+                    }}
+                  />
+                )}
               </div>
             </div>
           </div>
         )) || (
-          <ModListPane
-            {...sharedPaneProps}
-            rowData={rowData}
-            sortingType={sortingType}
-            setSortingType={setSortingType}
-            hasDataMods={hasDataMods}
-            scrollElement={pageScroll}
-            listRef={singleListRef}
-            paneHandleRef={singlePaneHandleRef}
-            gridId="modsGrid"
-            layout="wide"
-            showConfigColumn
-            isInsidePane={false}
-            canReorder={canReorderLoadOrder}
-            showPositionIndex
-            gridClass={getModListGridClass("wide", { ...compactGridOptions, showConfigColumn: true })}
-            ghostClass={getModListGhostClass("wide", { ...compactGridOptions, showConfigColumn: true })}
-            loadOrderIndexByModName={loadOrderIndexByModName}
-            isLoadOrderPlacementMode={canReorderLoadOrder && !!loadOrderModName}
-          />
+          <>
+            <ModListPane
+              {...sharedPaneProps}
+              rowData={rowData}
+              sortingType={sortingType}
+              setSortingType={setSortingType}
+              hasDataMods={hasDataMods}
+              scrollElement={pageScroll}
+              listRef={singleListRef}
+              paneHandleRef={singlePaneHandleRef}
+              gridId="modsGrid"
+              layout="wide"
+              showConfigColumn
+              isInsidePane={false}
+              canReorder={canReorderLoadOrder}
+              showPositionIndex
+              gridClass={getModListGridClass("wide", { ...compactGridOptions, showConfigColumn: true })}
+              ghostClass={getModListGhostClass("wide", { ...compactGridOptions, showConfigColumn: true })}
+              loadOrderIndexByModName={loadOrderIndexByModName}
+              isLoadOrderPlacementMode={canReorderLoadOrder && !!loadOrderModName}
+            />
+            {isFiltering && rowData.length === 0 && (
+              <ModListFilterEmpty filter={filter} language={currentLanguage} onClear={onClearFilter} />
+            )}
+          </>
         )}
         {loadOrderModName && (
           <div

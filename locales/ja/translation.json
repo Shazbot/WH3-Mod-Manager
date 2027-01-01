@@ -2616,5 +2616,17 @@
   "shortcutPinHint": "タスクバーにピン留めするには、ショートカットを右クリックして「タスク バーにピン留めする」を選んでください。",
   "shortcutFailed": "ショートカットを作成できませんでした:",
   "lookingForGames": "ゲームを検索中...",
-  "gameLookupFailed": "インストール済みのゲームを確認できませんでした。"
+  "gameLookupFailed": "インストール済みのゲームを確認できませんでした。",
+  "filterStatus_one": "\"{{filter}}\" に一致するModを{{count}}個中{{shown}}個表示",
+  "filterStatus_other": "\"{{filter}}\" に一致するModを{{count}}個中{{shown}}個表示",
+  "filterEnabledHidden_one": "有効なMod {{count}}個が非表示",
+  "filterEnabledHidden_other": "有効なMod {{count}}個が非表示",
+  "filterStatusClear": "クリア",
+  "clearFilter": "フィルターをクリア",
+  "filterPausedWhilePlacing": "配置中はフィルターを一時停止",
+  "noModsMatch": "\"{{filter}}\" に一致するModはありません",
+  "filterMatchesInOtherPane_one": "「{{pane}}」に{{count}}件一致",
+  "filterMatchesInOtherPane_other": "「{{pane}}」に{{count}}件一致",
+  "enableOrDisableShown_one": "右クリックで表示中の{{count}}個のModを有効化/無効化",
+  "enableOrDisableShown_other": "右クリックで表示中の{{count}}個のModを有効化/無効化"
 }

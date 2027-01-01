@@ -16,6 +16,7 @@ import ModListHeader from "./ModListHeader";
 import { SortingType } from "../utility/modRowSorting";
 import ModListCategoryHeader from "./ModListCategoryHeader";
 import { ModListLayout, ModListRow } from "../utility/frontend/modListLayout";
+import type { ModFilterMatcher } from "../modSortingHelpers";
 
 /**
  * How tall a row is before CellMeasurer has measured it. The thumbnail drives the height when it is on;
@@ -80,6 +81,10 @@ type ModListPaneProps = {
   setSortingType: (sortingType: SortingType, isSortingBothPanes?: boolean) => void;
   onOrderRightClick: () => void;
   onEnabledRightClick: () => void;
+  /** Tooltip of the bulk toggle, which says how many mods it acts on while filtering. */
+  enableOrDisableTitle: string;
+  /** Set while the list is filtered, to mark what matched. */
+  highlightMatcher: ModFilterMatcher | undefined;
   loadOrderIndexByModName: Map<string, number>;
   loadOrderModName: string | undefined;
   /** The mod whose context menu is open, highlighted while the menu stays up. */
@@ -130,6 +135,8 @@ const ModListPane = memo(
     setSortingType,
     onOrderRightClick,
     onEnabledRightClick,
+    enableOrDisableTitle,
+    highlightMatcher,
     loadOrderIndexByModName,
     loadOrderModName,
     contextMenuModName,
@@ -146,6 +153,7 @@ const ModListPane = memo(
     // The compact layout has no room for the column and keeps the subscription time in its time column instead.
     const hasSubbedTimeColumn = isSubbedTimeEnabled && !isCompact;
     const listWrapperRef = useRef<HTMLDivElement | null>(null);
+    const windowScrollerRef = useRef<WindowScroller>(null);
 
     const cache = useMemo(
       () =>
@@ -167,6 +175,8 @@ const ModListPane = memo(
     useEffect(() => {
       cache.clearAll();
       listRef.current?.recomputeRowHeights();
+      // The filter strip comes and goes above the list, moving it inside the page scroller.
+      windowScrollerRef.current?.updatePosition();
     }, [
       areThumbnailsEnabled,
       cache,
@@ -292,6 +302,7 @@ const ModListPane = memo(
                 thumbnailSrc: row.thumbnailSrc,
                 decodedHumanName: row.decodedHumanName,
                 decodedAuthor: row.decodedAuthor,
+                highlightMatcher,
                 customFolderPath: row.customFolderPath,
                 hasDbCustomization: row.hasDbCustomization,
                 hasFlowCustomization: row.hasFlowCustomization,
@@ -331,12 +342,13 @@ const ModListPane = memo(
               setSortingType,
               onOrderRightClick,
               onEnabledRightClick,
+              enableOrDisableTitle,
             }}
           />
         </div>
 
         {scrollElement && (
-          <WindowScroller scrollElement={scrollElement}>
+          <WindowScroller ref={windowScrollerRef} scrollElement={scrollElement}>
             {({ height, isScrolling, onChildScroll, scrollTop, registerChild }) => (
               <AutoSizer disableHeight onResize={onResize}>
                 {({ width }) => (

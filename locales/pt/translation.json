@@ -2616,5 +2616,17 @@
   "shortcutPinHint": "Para fixá-lo na barra de tarefas, clique com o botão direito no atalho e escolha Fixar na barra de tarefas.",
   "shortcutFailed": "Não foi possível criar o atalho:",
   "lookingForGames": "Procurando jogos...",
-  "gameLookupFailed": "Não foi possível verificar quais jogos estão instalados."
+  "gameLookupFailed": "Não foi possível verificar quais jogos estão instalados.",
+  "filterStatus_one": "Mostrando {{shown}} de {{count}} mod correspondente a \"{{filter}}\"",
+  "filterStatus_other": "Mostrando {{shown}} de {{count}} mods correspondentes a \"{{filter}}\"",
+  "filterEnabledHidden_one": "{{count}} mod ativado oculto",
+  "filterEnabledHidden_other": "{{count}} mods ativados ocultos",
+  "filterStatusClear": "Limpar",
+  "clearFilter": "Limpar filtro",
+  "filterPausedWhilePlacing": "Filtro pausado durante o posicionamento",
+  "noModsMatch": "Nenhum mod corresponde a \"{{filter}}\"",
+  "filterMatchesInOtherPane_one": "{{count}} resultado em {{pane}}",
+  "filterMatchesInOtherPane_other": "{{count}} resultados em {{pane}}",
+  "enableOrDisableShown_one": "Clique com o botão direito para ativar ou desativar o {{count}} mod exibido",
+  "enableOrDisableShown_other": "Clique com o botão direito para ativar ou desativar os {{count}} mods exibidos"
 }

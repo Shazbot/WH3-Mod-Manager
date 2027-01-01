@@ -176,6 +176,7 @@ const Sidebar = memo(() => {
   const continueDelayTimeoutId = useRef<NodeJS.Timeout | undefined>(undefined);
   const updateNotificationTimeoutId = useRef<NodeJS.Timeout | undefined>(undefined);
   const treeMenuRef = useRef<HTMLDivElement | null>(null);
+  const filterInputRef = useRef<HTMLInputElement>(null);
   const gameStartMenuRef = useRef<HTMLDivElement | null>(null);
   const previousIsWH3RunningRef = useRef(isWH3Running);
   const isShiftDownRef = useRef(false);
@@ -595,6 +596,14 @@ const Sidebar = memo(() => {
     dispatch(setFilter(""));
   };
 
+  const onFilterKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    // An empty input lets Escape through, as does an IME that is using it to cancel a composition.
+    if (event.key !== "Escape" || event.nativeEvent.isComposing || filter === "") return;
+    event.preventDefault();
+    event.stopPropagation();
+    clearFilter();
+  };
+
   const getUpdateData = async () => {
     await runGuarded(
       async () => {
@@ -977,17 +986,32 @@ const Sidebar = memo(() => {
           <div className="relative">
             <input
               id="filterInput"
+              ref={filterInputRef}
               type="text"
               onChange={(e) => onFilterChange(e)}
+              onKeyDown={onFilterKeyDown}
               value={filter}
-              className="bg-gray-50 border border-gray-300 text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 pr-9 dark:bg-gray-700 dark:border-gray-600 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500"
+              className={
+                "bg-gray-50 border text-gray-900 text-sm rounded-lg focus:ring-blue-500 focus:border-blue-500 block w-full p-2.5 pr-9 dark:bg-gray-700 dark:placeholder-gray-400 dark:text-white dark:focus:ring-blue-500 dark:focus:border-blue-500 " +
+                (filter ? "border-blue-500 dark:border-blue-500" : "border-gray-300 dark:border-gray-600")
+              }
             ></input>
 
-            <span className="absolute right-[0.65rem] top-1/2 -translate-y-1/2 flex text-gray-400">
-              <button className="scale-150" onClick={() => clearFilter()}>
-                <FontAwesomeIcon icon={faXmark} />
-              </button>
-            </span>
+            {filter && (
+              <span className="absolute right-[0.65rem] top-1/2 -translate-y-1/2 flex text-gray-400">
+                <button
+                  type="button"
+                  className="scale-150"
+                  aria-label={localized.clearFilter || "Clear filter"}
+                  onClick={() => {
+                    clearFilter();
+                    filterInputRef.current?.focus();
+                  }}
+                >
+                  <FontAwesomeIcon icon={faXmark} />
+                </button>
+              </span>
+            )}
           </div>
         </div>
 

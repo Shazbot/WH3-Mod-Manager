@@ -25,6 +25,7 @@ type ModListHeaderProps = {
   setSortingType: (sortingType: SortingType, isSortingBothPanes?: boolean) => void;
   onOrderRightClick: () => void;
   onEnabledRightClick: () => void;
+  enableOrDisableTitle: string;
 };
 
 /**
@@ -45,6 +46,7 @@ const ModListHeader = memo(
     setSortingType,
     onOrderRightClick,
     onEnabledRightClick,
+    enableOrDisableTitle,
   }: ModListHeaderProps) => {
     const localized: Record<string, string> = useContext(localizationContext);
     const isCompact = layout === "compact";
@@ -243,7 +245,7 @@ const ModListHeader = memo(
             onEnabledRightClick();
           }}
           id="enabledHeader"
-          title={columnTitle(localized.enabled, localized.enableOrDisableAll)}
+          title={columnTitle(localized.enabled, enableOrDisableTitle)}
         >
           {modRowSorting.isEnabledSort(sortingType) && modRowSorting.getSortingArrow(sortingType)}
           <span

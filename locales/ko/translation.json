@@ -2616,5 +2616,17 @@
   "shortcutPinHint": "작업 표시줄에 고정하려면 바로 가기를 마우스 오른쪽 버튼으로 클릭하고 작업 표시줄에 고정을 선택하세요.",
   "shortcutFailed": "바로 가기를 만들 수 없습니다:",
   "lookingForGames": "게임을 찾는 중...",
-  "gameLookupFailed": "설치된 게임을 확인할 수 없습니다."
+  "gameLookupFailed": "설치된 게임을 확인할 수 없습니다.",
+  "filterStatus_one": "\"{{filter}}\"와(과) 일치하는 모드: {{count}}개 중 {{shown}}개 표시",
+  "filterStatus_other": "\"{{filter}}\"와(과) 일치하는 모드: {{count}}개 중 {{shown}}개 표시",
+  "filterEnabledHidden_one": "활성화된 모드 {{count}}개 숨김",
+  "filterEnabledHidden_other": "활성화된 모드 {{count}}개 숨김",
+  "filterStatusClear": "지우기",
+  "clearFilter": "필터 지우기",
+  "filterPausedWhilePlacing": "배치하는 동안 필터 일시 중지",
+  "noModsMatch": "\"{{filter}}\"와(과) 일치하는 모드가 없습니다",
+  "filterMatchesInOtherPane_one": "{{pane}}에 {{count}}개 일치",
+  "filterMatchesInOtherPane_other": "{{pane}}에 {{count}}개 일치",
+  "enableOrDisableShown_one": "우클릭하여 표시된 모드 {{count}}개를 활성화 또는 비활성화",
+  "enableOrDisableShown_other": "우클릭하여 표시된 모드 {{count}}개를 활성화 또는 비활성화"
 }

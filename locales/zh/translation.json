@@ -2618,5 +2618,17 @@
   "shortcutPinHint": "要固定到任务栏，请右键单击该快捷方式并选择“固定到任务栏”。",
   "shortcutFailed": "无法创建快捷方式：",
   "lookingForGames": "正在查找游戏...",
-  "gameLookupFailed": "无法检查已安装的游戏。"
+  "gameLookupFailed": "无法检查已安装的游戏。",
+  "filterStatus_one": "显示 {{count}} 个模组中与“{{filter}}”匹配的 {{shown}} 个",
+  "filterStatus_other": "显示 {{count}} 个模组中与“{{filter}}”匹配的 {{shown}} 个",
+  "filterEnabledHidden_one": "{{count}} 个已启用的模组被隐藏",
+  "filterEnabledHidden_other": "{{count}} 个已启用的模组被隐藏",
+  "filterStatusClear": "清除",
+  "clearFilter": "清除筛选",
+  "filterPausedWhilePlacing": "放置期间筛选已暂停",
+  "noModsMatch": "没有与“{{filter}}”匹配的模组",
+  "filterMatchesInOtherPane_one": "“{{pane}}”中有 {{count}} 个匹配",
+  "filterMatchesInOtherPane_other": "“{{pane}}”中有 {{count}} 个匹配",
+  "enableOrDisableShown_one": "右键单击启用或禁用显示的 {{count}} 个模组",
+  "enableOrDisableShown_other": "右键单击启用或禁用显示的 {{count}} 个模组"
 }

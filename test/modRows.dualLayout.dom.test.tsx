@@ -139,7 +139,7 @@ describe("dual mod list layout", () => {
     expect(document.getElementById("sortHeader")).toBeNull();
   });
 
-  it("chooses the bulk-toggle direction from the whole preset, not the filter", async () => {
+  it("bulk-toggles only the mods the filter shows, and takes the direction from them", async () => {
     const { testStore } = renderDualLayout([createMod("target", false), createMod("other", true)], {
       isDualModListLayoutEnabled: false,
       filter: "target",
@@ -148,7 +148,7 @@ describe("dual mod list layout", () => {
     await waitFor(() => expect(document.getElementById("enabledHeader")).toBeInTheDocument());
     fireEvent.contextMenu(document.getElementById("enabledHeader") as HTMLElement);
 
-    expect(testStore.getState().app.currentPreset.mods.every((mod) => !mod.isEnabled)).toBe(true);
+    expect(testStore.getState().app.currentPreset.mods.every((mod) => mod.isEnabled)).toBe(true);
   });
 
   it("switches bulk-toggle back to enabling after leaving only always-enabled mods on", async () => {

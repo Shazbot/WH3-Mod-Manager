@@ -609,6 +609,15 @@ body:not(.disable-row-hover) .row-hover-highlight:hover > div:not(.drop-ghost) {
   top: 0;
 }
 
+/* The filter strip sticks under the title bar and is 2.5rem with its margin, so what is below it makes room. */
+#rowsParent[data-filter-strip] .mod-row-header:not(.mod-row-header-pane) {
+  top: 1.25rem;
+}
+
+#rowsParent[data-filter-strip] .dual-mod-list-pane {
+  height: calc(100vh - 28px - 2.75rem - 1.75rem - 1rem - 2.5rem);
+}
+
 #top-bar {
   -webkit-user-select: none;
 }

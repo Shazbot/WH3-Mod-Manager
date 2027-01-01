@@ -2616,5 +2616,17 @@
   "shortcutPinHint": "Um sie an die Taskleiste anzuheften, klicke mit der rechten Maustaste auf die Verknüpfung und wähle „An Taskleiste anheften“.",
   "shortcutFailed": "Die Verknüpfung konnte nicht erstellt werden:",
   "lookingForGames": "Spiele werden gesucht...",
-  "gameLookupFailed": "Es konnte nicht geprüft werden, welche Spiele installiert sind."
+  "gameLookupFailed": "Es konnte nicht geprüft werden, welche Spiele installiert sind.",
+  "filterStatus_one": "{{shown}} von {{count}} Mod passend zu „{{filter}}“",
+  "filterStatus_other": "{{shown}} von {{count}} Mods passend zu „{{filter}}“",
+  "filterEnabledHidden_one": "{{count}} aktivierter Mod ausgeblendet",
+  "filterEnabledHidden_other": "{{count}} aktivierte Mods ausgeblendet",
+  "filterStatusClear": "Zurücksetzen",
+  "clearFilter": "Filter zurücksetzen",
+  "filterPausedWhilePlacing": "Filter während des Platzierens pausiert",
+  "noModsMatch": "Keine Mods passen zu „{{filter}}“",
+  "filterMatchesInOtherPane_one": "{{count}} Treffer unter „{{pane}}“",
+  "filterMatchesInOtherPane_other": "{{count}} Treffer unter „{{pane}}“",
+  "enableOrDisableShown_one": "Rechtsklick, um den {{count}} angezeigten Mod zu aktivieren oder zu deaktivieren",
+  "enableOrDisableShown_other": "Rechtsklick, um die {{count}} angezeigten Mods zu aktivieren oder zu deaktivieren"
 }

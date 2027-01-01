@@ -2616,5 +2616,17 @@
   "shortcutPinHint": "Para anclarlo a la barra de tareas, haz clic derecho en el acceso directo y elige Anclar a la barra de tareas.",
   "shortcutFailed": "No se pudo crear el acceso directo:",
   "lookingForGames": "Buscando juegos...",
-  "gameLookupFailed": "No se pudo comprobar qué juegos están instalados."
+  "gameLookupFailed": "No se pudo comprobar qué juegos están instalados.",
+  "filterStatus_one": "Mostrando {{shown}} de {{count}} mod que coincide con \"{{filter}}\"",
+  "filterStatus_other": "Mostrando {{shown}} de {{count}} mods que coinciden con \"{{filter}}\"",
+  "filterEnabledHidden_one": "{{count}} mod activado oculto",
+  "filterEnabledHidden_other": "{{count}} mods activados ocultos",
+  "filterStatusClear": "Borrar",
+  "clearFilter": "Borrar filtro",
+  "filterPausedWhilePlacing": "Filtro en pausa mientras se coloca",
+  "noModsMatch": "Ningún mod coincide con \"{{filter}}\"",
+  "filterMatchesInOtherPane_one": "{{count}} coincidencia en {{pane}}",
+  "filterMatchesInOtherPane_other": "{{count}} coincidencias en {{pane}}",
+  "enableOrDisableShown_one": "Clic derecho para activar o desactivar el {{count}} mod mostrado",
+  "enableOrDisableShown_other": "Clic derecho para activar o desactivar los {{count}} mods mostrados"
 }

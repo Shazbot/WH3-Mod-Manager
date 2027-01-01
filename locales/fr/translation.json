@@ -2616,5 +2616,17 @@
   "shortcutPinHint": "Pour l’épingler à la barre des tâches, faites un clic droit sur le raccourci et choisissez Épingler à la barre des tâches.",
   "shortcutFailed": "Impossible de créer le raccourci :",
   "lookingForGames": "Recherche des jeux...",
-  "gameLookupFailed": "Impossible de vérifier quels jeux sont installés."
+  "gameLookupFailed": "Impossible de vérifier quels jeux sont installés.",
+  "filterStatus_one": "{{shown}} sur {{count}} mod correspondant à « {{filter}} »",
+  "filterStatus_other": "{{shown}} sur {{count}} mods correspondant à « {{filter}} »",
+  "filterEnabledHidden_one": "{{count}} mod activé masqué",
+  "filterEnabledHidden_other": "{{count}} mods activés masqués",
+  "filterStatusClear": "Effacer",
+  "clearFilter": "Effacer le filtre",
+  "filterPausedWhilePlacing": "Filtre suspendu pendant le placement",
+  "noModsMatch": "Aucun mod ne correspond à « {{filter}} »",
+  "filterMatchesInOtherPane_one": "{{count}} résultat dans {{pane}}",
+  "filterMatchesInOtherPane_other": "{{count}} résultats dans {{pane}}",
+  "enableOrDisableShown_one": "Clic droit pour activer ou désactiver le {{count}} mod affiché",
+  "enableOrDisableShown_other": "Clic droit pour activer ou désactiver les {{count}} mods affichés"
 }

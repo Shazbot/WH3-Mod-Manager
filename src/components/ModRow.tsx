@@ -12,7 +12,8 @@ import PortalTooltip from "./SidebarTooltip";
 import { BsArrowDownUp } from "react-icons/bs";
 import { GoX } from "react-icons/go";
 import { ModListLayout } from "../utility/frontend/modListLayout";
-import { getModLastChanged } from "../modSortingHelpers";
+import { getModLastChanged, type ModFilterMatcher } from "../modSortingHelpers";
+import HighlightedText from "./HighlightedText";
 import { useMinuteClock } from "./useMinuteClock";
 
 const FontAwesomeIconMemo = memo(FontAwesomeIcon);
@@ -40,6 +41,7 @@ type ModRowProps = {
   thumbnailSrc: string;
   decodedHumanName: string;
   decodedAuthor: string;
+  highlightMatcher?: ModFilterMatcher;
   customFolderPath?: string;
   hasDbCustomization: boolean;
   hasFlowCustomization: boolean;
@@ -81,13 +83,13 @@ const formatLastChanged = (lastChanged: number, now: number) => {
   return "";
 };
 
-type PackNameProps = Pick<ModRowProps, "mod" | "customFolderPath">;
+type PackNameProps = Pick<ModRowProps, "mod" | "customFolderPath" | "highlightMatcher">;
 
 /**
  * The pack name plus the badges that qualify it. Shared because the compact layout stacks this under the
  * human name instead of giving it a column of its own.
  */
-const PackName = ({ mod, customFolderPath }: PackNameProps) => {
+const PackName = ({ mod, customFolderPath, highlightMatcher }: PackNameProps) => {
   const localization: Record<string, string> = useContext(localizationContext);
 
   return (
@@ -124,7 +126,7 @@ const PackName = ({ mod, customFolderPath }: PackNameProps) => {
           </span>
         </PortalTooltip>
       )}
-      {mod.name.replace(".pack", "")}
+      <HighlightedText text={mod.name.replace(".pack", "")} matcher={highlightMatcher} />
       <CustomModFolderIcon folderPath={customFolderPath} />
     </span>
   );
@@ -193,6 +195,7 @@ const ModRow = ({
   thumbnailSrc,
   decodedHumanName,
   decodedAuthor,
+  highlightMatcher,
   customFolderPath,
   hasDbCustomization,
   hasFlowCustomization,
@@ -391,24 +394,24 @@ const ModRow = ({
                     })}
                     title={decodedHumanName}
                   >
-                    {decodedHumanName}
+                    <HighlightedText text={decodedHumanName} matcher={highlightMatcher} />
                   </span>
                 )) || (
                   // PackName colours itself by source, and those colours were picked for a small
                   // secondary line. Promoted to the primary line the data-mod orange glares, so the line
                   // is knocked back - dimming here rather than in PackName keeps the wide layout as it is.
                   <span className="block truncate mod-row-title opacity-80" title={mod.name}>
-                    <PackName mod={mod} customFolderPath={customFolderPath} />
+                    <PackName mod={mod} customFolderPath={customFolderPath} highlightMatcher={highlightMatcher} />
                   </span>
                 )}
                 {hasAuthor && (
                   <span className="block truncate mod-row-meta opacity-75" title={decodedAuthor}>
-                    {decodedAuthor}
+                    <HighlightedText text={decodedAuthor} matcher={highlightMatcher} />
                   </span>
                 )}
                 {hasHumanName && (
                   <span className="block truncate mod-row-meta opacity-90" title={mod.name}>
-                    <PackName mod={mod} customFolderPath={customFolderPath} />
+                    <PackName mod={mod} customFolderPath={customFolderPath} highlightMatcher={highlightMatcher} />
                   </span>
                 )}
               </>,
@@ -521,12 +524,12 @@ const ModRow = ({
           </div>
           <div className="flex place-items-center w-min-[0px]" onContextMenu={(e) => onModRightClick(e, mod)}>
             <label className="max-w-full inline-block wrap-break-word cursor-pointer" htmlFor={checkboxId}>
-              <PackName mod={mod} customFolderPath={customFolderPath} />
+              <PackName mod={mod} customFolderPath={customFolderPath} highlightMatcher={highlightMatcher} />
             </label>
           </div>
           <div className="flex place-items-center" onContextMenu={(e) => onModRightClick(e, mod)}>
             <label className="cursor-pointer" htmlFor={checkboxId}>
-              {decodedHumanName}
+              <HighlightedText text={decodedHumanName} matcher={highlightMatcher} />
             </label>
           </div>
           <div
@@ -534,7 +537,9 @@ const ModRow = ({
             className={"flex place-items-center grid-area-autohide " + (isAuthorEnabled ? "" : "hidden")}
           >
             <label className="cursor-pointer" htmlFor={checkboxId}>
-              <span className="break-all">{decodedAuthor}</span>
+              <span className="break-all">
+                <HighlightedText text={decodedAuthor} matcher={isAuthorEnabled ? highlightMatcher : undefined} />
+              </span>
             </label>
           </div>
           <div className="flex place-items-center grid-area-autohide" onContextMenu={(e) => onModRightClick(e, mod)}>

@@ -247,29 +247,73 @@ export function getModsSortedBySubbedTime(mods: Mod[]) {
   });
 }
 
-export function getFilteredMods(mods: Mod[], filter: string, doAuthorFiltering: boolean) {
-  const filterBySubstring = (needle: string) =>
-    mods.filter(
-      (mod) =>
-        mod.name.replace(".pack", "").toLowerCase().includes(needle) ||
-        (mod.humanName && mod.humanName.toLowerCase().includes(needle)) ||
-        (doAuthorFiltering && mod.author.toLowerCase().includes(needle)),
-    );
+/** Half-open [start, end) offsets into a string. */
+export type TextRange = [number, number];
 
-  if (filter.startsWith("/") && filter.endsWith("/")) {
-    const regexPattern = filter.slice(1, filter.length - 1);
-    try {
-      const regexFilter = new RegExp(regexPattern, "i");
-      return mods.filter(
-        (mod) =>
-          regexFilter.test(mod.name.replace(".pack", "")) ||
-          (mod.humanName && regexFilter.test(mod.humanName)) ||
-          (doAuthorFiltering && regexFilter.test(mod.author)),
-      );
-    } catch {
-      return filterBySubstring(regexPattern.toLowerCase());
+export type ModFilterMatcher = {
+  matches: (text: string) => boolean;
+  /** Where `text` matched, for highlighting. Non-empty exactly when `matches` is, unless the match is empty. */
+  getRanges: (text: string) => TextRange[];
+};
+
+const getSubstringRanges = (text: string, needle: string): TextRange[] => {
+  if (needle === "") return [];
+
+  let lowered = text.toLowerCase();
+  // A few characters ("\u0130") lowercase to two code units, which would shift every offset after them.
+  let originalOffsets: number[] | undefined;
+  if (lowered.length !== text.length) {
+    const offsets: number[] = [];
+    lowered = "";
+    for (let index = 0; index < text.length; index += 1) {
+      const character = text[index].toLowerCase();
+      for (let unit = 0; unit < character.length; unit += 1) offsets.push(index);
+      lowered += character;
     }
+    originalOffsets = offsets;
   }
 
-  return filterBySubstring(filter);
+  const ranges: TextRange[] = [];
+  for (let from = lowered.indexOf(needle); from !== -1; from = lowered.indexOf(needle, from + needle.length)) {
+    const to = from + needle.length;
+    ranges.push(originalOffsets ? [originalOffsets[from], originalOffsets[to - 1] + 1] : [from, to]);
+  }
+  return ranges;
+};
+
+const createSubstringMatcher = (needle: string): ModFilterMatcher => ({
+  matches: (text) => text.toLowerCase().includes(needle),
+  getRanges: (text) => getSubstringRanges(text, needle),
+});
+
+/** How the mod filter matches: a substring, or a regex when written as `/.../`. `filter` is already lowercased. */
+export function createModFilterMatcher(filter: string): ModFilterMatcher {
+  if (!filter.startsWith("/") || !filter.endsWith("/")) return createSubstringMatcher(filter);
+
+  const regexPattern = filter.slice(1, filter.length - 1);
+  try {
+    const regexFilter = new RegExp(regexPattern, "i");
+    const globalRegexFilter = new RegExp(regexPattern, "gi");
+    return {
+      matches: (text) => regexFilter.test(text),
+      // matchAll steps past zero-length matches itself; they have nothing to highlight.
+      getRanges: (text) =>
+        Array.from(text.matchAll(globalRegexFilter))
+          .filter((match) => match[0].length > 0)
+          .map((match): TextRange => [match.index, match.index + match[0].length]),
+    };
+  } catch {
+    return createSubstringMatcher(regexPattern.toLowerCase());
+  }
+}
+
+export function getFilteredMods(mods: Mod[], filter: string, doAuthorFiltering: boolean) {
+  const { matches } = createModFilterMatcher(filter);
+  // Titles and authors are matched as the rows show them, entities decoded.
+  return mods.filter(
+    (mod) =>
+      matches(mod.name.replace(".pack", "")) ||
+      (mod.humanName && matches(decodeModText(mod.humanName))) ||
+      (doAuthorFiltering && matches(decodeModText(mod.author))),
+  );
 }
