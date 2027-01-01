@@ -299,7 +299,7 @@ const Sidebar = memo(() => {
 
   const playGameClicked = useCallback(
     (forcedDelayTime?: number) => {
-      console.log("playGameClicked: play game clicked");
+      console.log("playGameClicked: launch requested (play)");
 
       if (isWaitingForContinueRelaunch) return;
       if (isWH3Running) {
@@ -413,6 +413,8 @@ const Sidebar = memo(() => {
 
   const onContinueGameClicked = useCallback(
     (forcedDelayTime?: number) => {
+      console.log("onContinueGameClicked: launch requested (continue)");
+
       if (isWaitingForRelaunch) return;
 
       if (isWH3Running) {
