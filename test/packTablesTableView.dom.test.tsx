@@ -76,7 +76,7 @@ const lastSaved = () => resolvedRows(saveDBTableEdits.mock.calls.at(-1)![1]);
 
 const defaultTable = { schema, rows: [...row("a", 30), ...row("b", 9), ...row("c", 20)] };
 
-const openTable = async (table = defaultTable, firstValue = "30") => {
+const openTable = async (table = defaultTable, firstValue = "30", isModder = true) => {
   window.api = { saveDBTableEdits } as unknown as NonNullable<Window["api"]>;
   const file: PackedFile = {
     name: FILE,
@@ -92,7 +92,7 @@ const openTable = async (table = defaultTable, firstValue = "30") => {
     preloadedState: {
       app: {
         ...initialState,
-        isFeaturesForModdersEnabled: true,
+        isFeaturesForModdersEnabled: isModder,
         currentDBTableSelection: { packPath: PACK, dbName: "units_tables", dbSubname: "data__" },
         packsData: {
           [PACK]: { packName: "my_mod.pack", packPath: PACK, tables: [FILE], packedFiles: { [FILE]: file } },
@@ -539,6 +539,32 @@ describe("DB table grid", () => {
     await press(rowHeader, {}, cellOf("n1"));
     fireEvent.keyDown(cellOf("a"), { key: "c", ctrlKey: true });
     await waitFor(() => expect(writeText).toHaveBeenLastCalledWith("30\tn1\ta"));
+  });
+
+  it("says once why a table cannot be edited", async () => {
+    const { store } = await openTable(defaultTable, "30", false);
+    const messages = () => store.getState().app.toasts.map((toast) => toast.messages[0]);
+
+    fireEvent.keyDown(cellOf("a"), { key: "c", ctrlKey: true });
+    expect(messages()).toEqual([]);
+
+    fireEvent.doubleClick(cellOf("a"));
+    await waitFor(() => expect(messages()).toEqual([expect.stringContaining("Features For Modders")]));
+    fireEvent.keyDown(cellOf("30"), { key: "x" });
+    expect(messages()).toHaveLength(1);
+  });
+
+  it("says why on typing, and nothing in a table that can be edited", async () => {
+    const readOnly = await openTable(defaultTable, "30", false);
+    fireEvent.keyDown(cellOf("a"), { key: "x" });
+    await waitFor(() => expect(readOnly.store.getState().app.toasts).toHaveLength(1));
+    readOnly.unmount();
+
+    const { store } = await openTable();
+    act(() => cellOf("a").focus());
+    fireEvent.keyDown(cellOf("a"), { key: "F2" });
+    await waitFor(() => expect(document.querySelector(".ag-cell-editor input, .ag-cell input")).not.toBeNull());
+    expect(store.getState().app.toasts).toEqual([]);
   });
 
   it("selects a column by its header where it is shown", async () => {

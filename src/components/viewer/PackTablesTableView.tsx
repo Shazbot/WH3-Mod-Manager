@@ -16,6 +16,7 @@ import { AgGridReact, type CustomCellRendererProps } from "ag-grid-react";
 import type {
   CellEditingStartedEvent,
   CellContextMenuEvent,
+  CellDoubleClickedEvent,
   CellMouseDownEvent,
   CellMouseOverEvent,
   CellValueChangedEvent,
@@ -25,7 +26,7 @@ import { AllCommunityModule, ModuleRegistry } from "ag-grid-community";
 import { DEFAULT_DB_TABLE_ROOT, getDBPackedFilePath, getPackNameFromPath } from "../../utility/packFileHelpers";
 import { buildDefaultCellValue, buildDefaultRowSchemaFields, parseEditedCellValue } from "../../utility/dbRowCells";
 import { AmendedSchemaField, DBVersion, Field, PackedFile, SCHEMA_FIELD_TYPE } from "../../packFileTypes";
-import { setDeepCloneTarget, setViewerTableOptions } from "@/src/appSlice";
+import { addToast, setDeepCloneTarget, setViewerTableOptions } from "@/src/appSlice";
 import { dataFromBackend } from "./packDataStore";
 import debounce from "just-debounce-it";
 import {
@@ -800,6 +801,8 @@ const getCutOffValue = (
   return [cell, text].some((element) => element.scrollWidth > element.clientWidth) ? value : undefined;
 };
 
+const BLOCKED_EDIT_TOAST_MS = 5000;
+
 const AgGridWrapper = memo(
   ({
     rowData,
@@ -808,6 +811,7 @@ const AgGridWrapper = memo(
     columnWidthHints,
     canEditTable,
     canDeepCloneTable,
+    onBlockedEdit,
     onCellValueChangedCallback,
     onAddRow,
     onDeleteRows,
@@ -844,6 +848,8 @@ const AgGridWrapper = memo(
     columnWidthHints: Array<ColumnWidthHint | undefined>;
     canEditTable: boolean;
     canDeepCloneTable: boolean;
+    /** Somebody tried to edit a cell of a table that cannot be edited. */
+    onBlockedEdit: () => void;
     onCellValueChangedCallback: (event: CellValueChangedEvent<RowData>) => void;
     onAddRow?: () => void | Promise<void>;
     onDeleteRows?: (rowIndices: number[]) => Promise<boolean>;
@@ -1887,6 +1893,10 @@ const AgGridWrapper = memo(
       [displayPosition, stopAutoScroll, updateDragSelection],
     );
 
+    const onCellDoubleClicked = (event: CellDoubleClickedEvent<RowData>) => {
+      if (!canEditTable && event.column.getColId() !== "__rowIndex") onBlockedEdit();
+    };
+
     const onKeyDownCapture = useCallback(
       async (ev: React.KeyboardEvent) => {
         const isEditing = !!(ev.target as Element | null)?.closest(IN_CELL_EDITOR_SELECTOR);
@@ -1897,6 +1907,17 @@ const AgGridWrapper = memo(
             ev.stopPropagation();
             return;
           }
+        }
+
+        // The keys that open an editor in a cell.
+        if (
+          !canEditTable &&
+          !(ev.ctrlKey || ev.metaKey || ev.altKey) &&
+          (ev.key === "F2" || ev.key === "Enter" || (ev.key.length === 1 && ev.key !== " ")) &&
+          (ev.target as Element | null)?.closest('.ag-cell:not([col-id="__rowIndex"])')
+        ) {
+          onBlockedEdit();
+          return;
         }
 
         if (ev.key === "Delete" && onDeleteRows) {
@@ -2008,7 +2029,16 @@ const AgGridWrapper = memo(
         await copyTextToClipboard(value == null ? "" : String(value));
         ev.preventDefault();
       },
-      [currentSchema.fields, displayOrder, getKeyboardTarget, onDeleteRows, rowData.length, toSourceRows],
+      [
+        canEditTable,
+        currentSchema.fields,
+        displayOrder,
+        getKeyboardTarget,
+        onBlockedEdit,
+        onDeleteRows,
+        rowData.length,
+        toSourceRows,
+      ],
     );
 
     const onPaste = (ev: React.ClipboardEvent) => {
@@ -2193,6 +2223,7 @@ const AgGridWrapper = memo(
           animateRows={false}
           onCellMouseDown={onCellMouseDown}
           onCellMouseOver={onCellMouseOver}
+          onCellDoubleClicked={onCellDoubleClicked}
           onCellContextMenu={onCellContextMenu}
           onCellValueChanged={onCellValueChangedCallback}
           onCellEditingStarted={onCellEditingStarted}
@@ -2343,6 +2374,20 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
   const packName = getPackNameFromPath(packPath) ?? packPath;
   const canEditTable =
     isFeaturesForModdersEnabled && !vanillaPackNames.includes(packName) && !selectedPackFile?.readOnly;
+  const blockedEditToastRef = useRef({ message: "", shownAt: -Infinity });
+  const handleBlockedEdit = useEventCallback(() => {
+    const message = vanillaPackNames.includes(packName)
+      ? localized.viewerCannotEditVanilla || "Packs that come with the game can't be edited"
+      : selectedPackFile?.readOnly
+        ? localized.viewerCannotEditUnreadable || "This table can't be edited because it could not be read completely"
+        : localized.viewerCannotEditModders || 'Turn on "Features For Modders" in the options to edit tables';
+    const now = Date.now();
+    const last = blockedEditToastRef.current;
+    // Once while the toast is up, not for every key pressed.
+    if (last.message === message && now - last.shownAt < BLOCKED_EDIT_TOAST_MS) return;
+    blockedEditToastRef.current = { message, shownAt: now };
+    dispatch(addToast({ type: "info", messages: [message], startTime: now, duration: BLOCKED_EDIT_TOAST_MS }));
+  });
   const openedTableKey = packedFilePath ? `${packPath}|${packedFilePath}` : "";
 
   const tableCacheKey = useMemo(() => {
@@ -3080,6 +3125,7 @@ const PackTablesTableView = memo((props: PackTablesTableViewProps) => {
           columnWidthHints={activePreparedTableData.columnWidthHints}
           canEditTable={canEditTable}
           canDeepCloneTable={!activePackFile.readOnly && !isDBCloneTableIgnored(currentDBTableSelection.dbName)}
+          onBlockedEdit={handleBlockedEdit}
           onCellValueChangedCallback={handleCellValueChangedCallback}
           onAddRow={canEditTable ? handleAddRow : undefined}
           onDeleteRows={canEditTable ? handleDeleteRows : undefined}
