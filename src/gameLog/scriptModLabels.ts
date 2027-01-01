@@ -30,7 +30,9 @@ export const scriptModLabels = (
     const fileName = script.slice(Math.max(script.lastIndexOf("\\"), script.lastIndexOf("/")) + 1);
     labels.set(lineIndex, {
       text: `${fileName} · ${nameOf(winner)}${enabled.length === 0 ? " (not enabled now)" : ""}`,
-      title: [script, `Pack: ${winner.name}`, ...(others.length > 0 ? [`Also in: ${others.join(", ")}`] : [])].join("\n"),
+      title: [script, `Pack: ${winner.name}`, ...(others.length > 0 ? [`Also in: ${others.join(", ")}`] : [])].join(
+        "\n",
+      ),
       packPath: winner.path,
     });
   }

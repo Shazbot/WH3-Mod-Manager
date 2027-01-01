@@ -10,13 +10,7 @@
   },
   "requires_loader": {
     "min_version": "2.1.0",
-    "capabilities": [
-      "blocks.v1",
-      "fixups.v1",
-      "win64-unwind.v1",
-      "startup-activation.v1",
-      "signatures.v2"
-    ]
+    "capabilities": ["blocks.v1", "fixups.v1", "win64-unwind.v1", "startup-activation.v1", "signatures.v2"]
   },
   "target": {
     "id": "game",

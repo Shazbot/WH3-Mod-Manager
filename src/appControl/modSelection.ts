@@ -200,7 +200,9 @@ const autoStartOptions = (appState: AppState, overrides: AppControlLaunchOptions
 
 const lowDetailExcludedMods = (appState: AppState, overrides: AppControlLaunchOptions) => {
   const names = asStringList(overrides.lowDetailExcludedMods, "options.lowDetailExcludedMods");
-  return names ? resolveMods(appState.currentPreset.mods, names).map((mod) => mod.name) : appState.lowDetailExcludedMods;
+  return names
+    ? resolveMods(appState.currentPreset.mods, names).map((mod) => mod.name)
+    : appState.lowDetailExcludedMods;
 };
 
 /** Throws a `ControlError` for an override naming a mod that is not there. */
