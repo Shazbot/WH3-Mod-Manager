@@ -16,9 +16,15 @@ export type SelectOption = {
   landmarks?: LandmarkCount;
 };
 
-/** Adds the landmark numbers at the end of each row. */
+const hasOwnLandmarks = (option: SelectOption) => (option.landmarks?.own ?? 0) > 0;
+
+/** Adds the landmark numbers at the end of each row and puts the rows with landmarks of their own first. */
 const withLandmarks = (options: SelectOption[], counts: Record<string, LandmarkCount> | undefined): SelectOption[] =>
-  counts ? options.map((option) => ({ ...option, landmarks: counts[option.value] })) : options;
+  counts
+    ? options
+        .map((option) => ({ ...option, landmarks: counts[option.value] }))
+        .sort((first, second) => Number(hasOwnLandmarks(second)) - Number(hasOwnLandmarks(first)))
+    : options;
 
 const optionLabel = (option: BuildingsOption) =>
   option.localizedName === option.key ? option.key : `${option.localizedName} — ${option.key}`;
