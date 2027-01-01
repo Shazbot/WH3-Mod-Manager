@@ -5586,7 +5586,7 @@ checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 
 [[package]]
 name = "whmm-automation"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "libc",
  "rayon",
@@ -5605,7 +5605,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-backend"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "flate2",
  "libc",
@@ -5641,7 +5641,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-cli"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "libc",
  "mimalloc",
@@ -5657,7 +5657,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-compat"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "log",
  "rayon",
@@ -5669,7 +5669,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-core"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "flate2",
  "full_moon",
@@ -5685,7 +5685,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-esf"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "lzma-rust2",
  "serde",
@@ -5695,7 +5695,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-features"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "flate2",
  "log",
@@ -5709,7 +5709,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-flows"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "full_moon",
  "ort",
@@ -5723,11 +5723,11 @@ dependencies = [
 
 [[package]]
 name = "whmm-launcher"
-version = "3.1.0"
+version = "3.2.0"
 
 [[package]]
 name = "whmm-native-patches"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "flate2",
  "regress",
@@ -5739,7 +5739,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-platform"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "libc",
  "serde_json",
@@ -5750,7 +5750,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-search"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "log",
  "rayon",
@@ -5764,7 +5764,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-steam"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -5773,7 +5773,7 @@ dependencies = [
 
 [[package]]
 name = "whmm-tauri"
-version = "3.1.0"
+version = "3.2.0"
 dependencies = [
  "log",
  "mimalloc",

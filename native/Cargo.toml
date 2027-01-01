@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/whmm-core", "crates/whmm-platform", "crates/whmm-esf", "crates/whmm-compat", "crates/whmm-search", "crates/whmm-features", "crates/whmm-native-patches", "crates/whmm-flows", "crates/whmm-backend", "crates/whmm-steam", "crates/whmm-launcher", "crates/whmm-tauri", "crates/whmm-automation", "crates/whmm-cli"]
 
 [workspace.package]
-version = "3.1.0"
+version = "3.2.0"
 edition = "2021"
 rust-version = "1.92"
 license = "MIT"

@@ -1,7 +1,7 @@
 {
   "name": "wh3mm",
   "productName": "wh3mm",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "WH3 Mod Manager",
   "sideEffects": [
     "*.css",
