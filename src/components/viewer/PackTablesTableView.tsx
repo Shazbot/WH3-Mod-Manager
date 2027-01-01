@@ -14,6 +14,7 @@ import { Resizable } from "re-resizable";
 import { useAppDispatch, useAppSelector, useEventCallback } from "../../hooks";
 import { AgGridReact, type CustomCellRendererProps } from "ag-grid-react";
 import type {
+  CellEditingStartedEvent,
   CellContextMenuEvent,
   CellMouseDownEvent,
   CellMouseOverEvent,
@@ -54,7 +55,7 @@ import TableOptionsMenu, { TableOptionCheckbox } from "./TableOptionsMenu";
 import type { CopyIntoSource, ViewerPackTarget } from "./PackTablesTreeView";
 import { getFullySelectedRowIndices, getRowsForCopy, getSelectedRowIndices } from "./copyRows";
 import localizationContext from "../../localizationContext";
-import { getGridViewport, scrollGridBy } from "./gridScrolling";
+import { getGridViewport, scrollGridBy, updateCellEditorSpace } from "./gridScrolling";
 import type {
   TableActionTarget,
   TableCellEdit,
@@ -2130,6 +2131,17 @@ const AgGridWrapper = memo(
       </div>
     ) : null;
 
+    const onCellEditingStarted = (event: CellEditingStartedEvent<RowData>) => {
+      const gridRoot = gridRootRef.current;
+      const cell = gridRoot?.querySelector<HTMLElement>(
+        `.ag-row[row-index="${event.rowIndex}"] .ag-cell[col-id="${event.column.getColId()}"]`,
+      );
+      if (gridRoot && cell) updateCellEditorSpace(gridRoot, cell);
+    };
+    const onBodyScroll = () => {
+      if (gridRootRef.current) updateCellEditorSpace(gridRootRef.current);
+    };
+
     return (
       <div
         ref={gridRootRef}
@@ -2183,6 +2195,8 @@ const AgGridWrapper = memo(
           onCellMouseOver={onCellMouseOver}
           onCellContextMenu={onCellContextMenu}
           onCellValueChanged={onCellValueChangedCallback}
+          onCellEditingStarted={onCellEditingStarted}
+          onBodyScroll={onBodyScroll}
         />
 
         {middleAutoScrollAnchor && (

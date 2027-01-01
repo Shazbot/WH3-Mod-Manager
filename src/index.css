@@ -1016,6 +1016,63 @@ body:not(.disable-row-hover) .row-hover-highlight:hover > div:not(.drop-ghost) {
   --ag-header-foreground-color: #c3ccd8;
 }
 
+/*
+ * An open editor is exactly as tall as its row: the theme makes it its own row height plus 24px, over the rows below.
+ */
+.ag-theme-material-dark.pack-tables-grid .ag-row .ag-cell-inline-editing {
+  height: 100%;
+  padding: 0;
+  overflow: visible;
+}
+
+/*
+ * It starts as wide as its cell and grows with the text, over the cells beside it, so a value the column cuts off is
+ * shown whole. The wrapper spans all the room there is in the grid, and the spacer in front of the editor shrinks when
+ * the room on the right is used up, which moves the editor left. updateCellEditorSpace in gridScrolling.ts measures the
+ * room. Past the width of the grid the text scrolls in the input.
+ */
+.ag-theme-material-dark.pack-tables-grid .ag-cell-inline-editing .ag-cell-edit-wrapper:has(input[type="text"]) {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  left: calc(-1px - var(--pack-table-editor-space-left, 0px));
+  display: flex;
+  width: calc(var(--pack-table-editor-space-left, 0px) + var(--pack-table-editor-space-right, 100%));
+  height: auto;
+  min-height: 0;
+  pointer-events: none;
+}
+
+.ag-theme-material-dark.pack-tables-grid .ag-cell-edit-wrapper:has(input[type="text"])::before {
+  content: "";
+  flex: 0 1 var(--pack-table-editor-space-left, 0px);
+}
+
+.ag-theme-material-dark.pack-tables-grid .ag-cell-edit-wrapper:has(input[type="text"]) > .ag-cell-editor {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: auto;
+  min-width: var(--pack-table-editor-cell-width, 100%);
+  max-width: 100%;
+  border: 1px solid var(--ag-input-focus-border-color);
+  background-color: var(--ag-background-color);
+  pointer-events: auto;
+}
+
+.ag-theme-material-dark.pack-tables-grid
+  .ag-row
+  .ag-cell-edit-wrapper
+  .ag-cell-editor.ag-cell-editor
+  input[type="text"] {
+  field-sizing: content;
+  box-sizing: border-box;
+  min-width: 100%;
+  max-width: 100%;
+  height: 100%;
+  padding: 0 calc(var(--ag-cell-horizontal-padding) - 1px);
+  border: 0;
+}
+
 /* The tree beside the table reads as part of it, so it takes the same font. */
 .pack-tables-tree {
   font-family: "Inter", "Roboto", Arial, sans-serif;
