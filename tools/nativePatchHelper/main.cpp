@@ -3,8 +3,10 @@
 #include <windows.h>
 #include <tlhelp32.h>
 #include <bcrypt.h>
+#include "signature_scan.h"
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdint>
 #include <cmath>
 #include <cstdio>
@@ -20,6 +22,7 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -463,7 +466,12 @@ struct SessionStatus {
   std::vector<std::pair<std::string, std::string>> failedPackageMessages;
   bool terminationConfirmed = true;
   bool retryable = true;
+  // Milliseconds, each set once its stage has finished.
+  std::optional<uint64_t> startupMs, scanMs, patchMs;
 };
+uint64_t millisecondsSince(std::chrono::steady_clock::time_point start) {
+  return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count());
+}
 void writeStatus(const Arguments& args, const SessionStatus& session, const std::string& state, const std::string& message = "") {
   std::string ids = "[";
   for (const auto& id : session.failedPackageIds) {
@@ -477,11 +485,16 @@ void writeStatus(const Arguments& args, const SessionStatus& session, const std:
     messages += "\"" + escapeJson(id) + "\":\"" + escapeJson(text) + "\"";
   }
   messages += "}";
+  std::string timings;
+  for (const auto& [name, value] : {std::pair{"startupMs", session.startupMs}, std::pair{"scanMs", session.scanMs}, std::pair{"patchMs", session.patchMs}}) {
+    if (value) timings += std::string(timings.empty() ? "" : ",") + "\"" + name + "\":" + std::to_string(*value);
+  }
+  if (!timings.empty()) timings = ",\"timings\":{" + timings + "}";
   const std::string json = "{\"protocol\":1,\"runId\":\"" + escapeJson(session.runId) + "\",\"state\":\"" +
       escapeJson(state) + "\",\"message\":\"" + escapeJson(message) + "\",\"pid\":" + std::to_string(session.pid) +
       ",\"processCreationTime\":\"" + escapeJson(session.processCreationTime) + "\",\"failedPackageIds\":" + ids + ",\"failedPackageMessages\":" + messages +
       ",\"terminationConfirmed\":" + (session.terminationConfirmed ? "true" : "false") +
-      ",\"retryable\":" + (session.retryable ? "true" : "false") + "}";
+      ",\"retryable\":" + (session.retryable ? "true" : "false") + timings + "}";
   const std::wstring tempPath = args.status + L".tmp." + std::to_wstring(GetCurrentProcessId());
   HANDLE file = CreateFileW(tempPath.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
   if (file == INVALID_HANDLE_VALUE) fail("could not create atomic helper status file");
@@ -858,17 +871,16 @@ bool pageReadableForScan(DWORD protection) {
   }
 }
 
-void scanMappedSection(HANDLE process, uint64_t sectionStart, uint64_t sectionEnd,
-    const std::vector<int>& pattern, size_t& matchCount, uint64_t& matchAddress) {
+// The committed readable parts of a section as maximal contiguous runs: adjacent regions join, gaps split.
+void addReadableRuns(HANDLE process, uint64_t sectionStart, uint64_t sectionEnd,
+    const std::vector<size_t>& patterns, std::vector<signature_scan::Run>& runs) {
   SYSTEM_INFO systemInfo{};
   GetSystemInfo(&systemInfo);
-  std::vector<uint8_t> carry;
   uint64_t lastReadableEnd = 0;
   uint64_t cursor = sectionStart;
-  while (cursor < sectionEnd && matchCount < 2) {
+  while (cursor < sectionEnd) {
     MEMORY_BASIC_INFORMATION region{};
     if (VirtualQueryEx(process, reinterpret_cast<LPCVOID>(cursor), &region, sizeof(region)) != sizeof(region) || region.RegionSize == 0) {
-      carry.clear();
       lastReadableEnd = 0;
       cursor = std::min<uint64_t>(sectionEnd, alignUp(cursor + 1, systemInfo.dwPageSize));
       continue;
@@ -877,78 +889,70 @@ void scanMappedSection(HANDLE process, uint64_t sectionStart, uint64_t sectionEn
     if (regionBase > UINT64_MAX - region.RegionSize) fail("target memory region address overflow during signature scan");
     const uint64_t regionEnd = std::min<uint64_t>(sectionEnd, regionBase + region.RegionSize);
     if (regionEnd <= cursor) fail("target memory query did not advance during signature scan");
-    const bool readable = region.State == MEM_COMMIT && pageReadableForScan(region.Protect);
-    if (!readable) {
-      carry.clear();
-      lastReadableEnd = 0;
-      cursor = regionEnd;
-      continue;
-    }
-    if (lastReadableEnd != cursor) carry.clear();
-    uint64_t readCursor = cursor;
-    while (readCursor < regionEnd && matchCount < 2) {
-      const size_t amount = static_cast<size_t>(std::min<uint64_t>(1024 * 1024, regionEnd - readCursor));
-      std::vector<uint8_t> bytes(amount);
-      if (!readRemote(process, readCursor, bytes.data(), amount)) {
-        carry.clear();
-        lastReadableEnd = 0;
-        readCursor += amount;
-        continue;
-      }
-      std::vector<uint8_t> combined;
-      combined.reserve(carry.size() + bytes.size());
-      combined.insert(combined.end(), carry.begin(), carry.end());
-      combined.insert(combined.end(), bytes.begin(), bytes.end());
-      const uint64_t combinedAddress = readCursor - carry.size();
-      for (size_t at = 0; at + pattern.size() <= combined.size(); at++) {
-        bool matches = true;
-        for (size_t index = 0; index < pattern.size(); index++) {
-          if (pattern[index] >= 0 && combined[at + index] != static_cast<uint8_t>(pattern[index])) { matches = false; break; }
-        }
-        if (matches) {
-          matchCount++;
-          matchAddress = combinedAddress + at;
-          if (matchCount > 1) break;
-        }
-      }
-      const size_t keep = std::min(pattern.size() - 1, combined.size());
-      carry.assign(combined.end() - keep, combined.end());
-      readCursor += amount;
-      lastReadableEnd = readCursor;
+    if (region.State == MEM_COMMIT && pageReadableForScan(region.Protect)) {
+      if (lastReadableEnd == cursor) runs.back().size += regionEnd - cursor;
+      else runs.push_back({cursor, regionEnd - cursor, patterns});
+      lastReadableEnd = regionEnd;
     }
     cursor = regionEnd;
   }
 }
 
+// Every signature of every package is searched in one pass; each package then reports its first failure in declared order.
 void scanSignatures(HANDLE process, RemoteSession& session) {
-  for (PackageWork& package : session.packages) {
+  struct PackageSignatures {
+    std::vector<std::pair<std::string, size_t>> signatures;  // (id, pattern index)
+    std::string error;  // why parsing stopped after `signatures`
+  };
+  std::vector<signature_scan::Pattern> patterns;
+  std::vector<bool> readableScope;
+  std::vector<PackageSignatures> parsed(session.packages.size());
+  for (size_t packageIndex = 0; packageIndex < session.packages.size(); packageIndex++) {
+    const PackageWork& package = session.packages[packageIndex];
     session.failurePackageIds = {package.id};
     try {
-    const auto& signatures = arrayOf(required(*package.node, "signatures", package.id), package.id + ".signatures");
-    for (const Json& signature : signatures) {
-      const std::string id = stringOf(required(signature, "id", "signature"), "signature.id");
-      const std::string scope = signature.get("scope") ? stringOf(*signature.get("scope"), "signature.scope") : "executable";
-      if (scope != "executable" && scope != "readable") fail(package.id + ": signature scope must be executable or readable");
-      const std::vector<int> pattern = parsePattern(stringOf(required(signature, "pattern", "signature"), "signature.pattern"), package.id + ".signatures." + id);
-      size_t matchCount = 0;
-      uint64_t matchAddress = 0;
-      for (const PeSection& section : session.pe.sections) {
-        const bool executable = (section.characteristics & IMAGE_SCN_MEM_EXECUTE) != 0;
-        const bool readable = (section.characteristics & IMAGE_SCN_MEM_READ) != 0;
-        if (scope == "executable" ? !executable : !readable) continue;
-        if (section.size < pattern.size()) continue;
-        const uint64_t start = session.moduleBase + section.rva;
-        scanMappedSection(process, start, start + section.size, pattern, matchCount, matchAddress);
-        if (matchCount > 1) break;
+      const auto& signatures = arrayOf(required(*package.node, "signatures", package.id), package.id + ".signatures");
+      for (const Json& signature : signatures) {
+        const std::string id = stringOf(required(signature, "id", "signature"), "signature.id");
+        const std::string scope = signature.get("scope") ? stringOf(*signature.get("scope"), "signature.scope") : "executable";
+        if (scope != "executable" && scope != "readable") fail(package.id + ": signature scope must be executable or readable");
+        patterns.push_back(parsePattern(stringOf(required(signature, "pattern", "signature"), "signature.pattern"), package.id + ".signatures." + id));
+        readableScope.push_back(scope == "readable");
+        parsed[packageIndex].signatures.emplace_back(id, patterns.size() - 1);
       }
-      if (matchCount != 1) fail(package.id + ": signature '" + id + "' matched " + std::to_string(matchCount) + " locations; expected exactly one");
-      if (!package.signatures.emplace(id, matchAddress).second) fail(package.id + ": duplicate signature ID");
-    }
     } catch (const std::exception& error) {
-      session.mismatches.emplace_back(package.id, error.what());
+      parsed[packageIndex].error = error.what();
     }
   }
   session.failurePackageIds.clear();
+
+  std::vector<signature_scan::Run> runs;
+  for (const PeSection& section : session.pe.sections) {
+    const bool executable = (section.characteristics & IMAGE_SCN_MEM_EXECUTE) != 0;
+    const bool readable = (section.characteristics & IMAGE_SCN_MEM_READ) != 0;
+    std::vector<size_t> applicable;
+    for (size_t index = 0; index < patterns.size(); index++) {
+      if (readableScope[index] ? readable : executable) applicable.push_back(index);
+    }
+    if (applicable.empty()) continue;
+    const uint64_t start = session.moduleBase + section.rva;
+    addReadableRuns(process, start, start + section.size, applicable, runs);
+  }
+  const std::vector<signature_scan::Match> matches = signature_scan::scan(patterns, runs,
+      [process](uint64_t address, uint8_t* target, size_t size) { return readRemote(process, address, target, size); });
+
+  for (size_t packageIndex = 0; packageIndex < session.packages.size(); packageIndex++) {
+    PackageWork& package = session.packages[packageIndex];
+    std::string message;
+    for (const auto& [id, index] : parsed[packageIndex].signatures) {
+      const signature_scan::Match& match = matches[index];
+      if (match.count != 1) message = package.id + ": signature '" + id + "' matched " + std::to_string(match.count) + " locations; expected exactly one";
+      else if (!package.signatures.emplace(id, match.address).second) message = package.id + ": duplicate signature ID";
+      if (!message.empty()) break;
+    }
+    if (message.empty()) message = parsed[packageIndex].error;
+    if (!message.empty()) session.mismatches.emplace_back(package.id, message);
+  }
 }
 
 struct ResolvedAddress { uint64_t value; bool module; };
@@ -1843,6 +1847,7 @@ int runHelper(const Arguments& args) {
     startup.cb = sizeof(startup);
     PROCESS_INFORMATION processInfo{};
     DebugSetProcessKillOnExit(TRUE);
+    const auto startupStarted = std::chrono::steady_clock::now();
     if (!CreateProcessW(targetPath.c_str(), commandLine.data(), nullptr, nullptr, FALSE,
           DEBUG_ONLY_THIS_PROCESS | CREATE_UNICODE_ENVIRONMENT, nullptr, plan.workingDirectory.c_str(), &startup, &processInfo)) {
       fail("could not create the game under the native patch debugger (Windows error " + std::to_string(GetLastError()) + ")");
@@ -1857,15 +1862,20 @@ int runHelper(const Arguments& args) {
 
     const ULONGLONG activationDeadline = GetTickCount64() + plan.timeoutMs;
     waitForLoaderGate(session, plan, activationDeadline);
+    status.startupMs = millisecondsSince(startupStarted);
     // All armed bytes are restored before scanning or comparing expected game bytes.
     restoreAllBreakpoints(session);
+    const auto scanStarted = std::chrono::steady_clock::now();
     scanSignatures(session.process, session);
+    status.scanMs = millisecondsSince(scanStarted);
+    const auto patchStarted = std::chrono::steady_clock::now();
     prepareGuardAndWrites(session);
     allocateBlocks(session);
     applyFixups(session);
     writePreparedBlocks(session);
     registerRuntimeFunctions(session);
     activateWrites(session);
+    status.patchMs = millisecondsSince(patchStarted);
     writeStatus(args, status, "activated");
 
     while (GetTickCount64() < activationDeadline) {

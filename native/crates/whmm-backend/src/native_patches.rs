@@ -682,6 +682,9 @@ impl<H: whmm_native_patches::helper::LaunchHost> whmm_native_patches::helper::La
     fn before_cleanup(&self, run_directory: &std::path::Path) {
         self.inner.before_cleanup(run_directory)
     }
+    fn log_info(&self, line: &str) {
+        log::info!("{line}");
+    }
     fn cancelled(&self) -> bool {
         (self.cancelled)()
     }

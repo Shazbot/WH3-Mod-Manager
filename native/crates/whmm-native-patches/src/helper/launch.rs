@@ -243,10 +243,14 @@ pub fn launch_helper(host: &dyn LaunchHost, request: &HelperLaunch, timings: &Ti
         saw_status: false,
     };
     let outcome = run.activate().and_then(|()| run.release());
-    match outcome {
+    let result = match outcome {
         Ok(status) => Ok(LaunchResult::Started { status }),
         Err(abort) => run.recover(abort),
+    };
+    if let Some(line) = run.current.as_ref().and_then(HelperStatus::timings_line) {
+        host.log_info(&line);
     }
+    result
 }
 
 /// What `launchNativePatchPlan` takes besides the callbacks.

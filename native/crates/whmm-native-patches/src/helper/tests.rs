@@ -10,6 +10,7 @@ use whmm_core::json::Json;
 use super::files::{to_wine_path, utf16_units};
 use super::host::{HelperProcess, LaunchHost, SpawnRequest};
 use super::invocation::{resolve_launch_invocation, InvocationInput};
+use super::status::HelperStatus;
 use super::launch::{launch_helper, launch_plan, HelperLaunch, LaunchOutcome, LaunchPlanInput, LaunchResult};
 use super::{write_launch_files, Invocation, LaunchFiles, Launcher, Platform, Timings, WriteFilesInput};
 use crate::jsonparse::parse_json_without_duplicate_keys;
@@ -433,4 +434,16 @@ fn the_retry_loop_skips_a_failed_optional_package_cleans_up_each_attempt_and_sta
     let runs = app_data.join("nativePatchRuns");
     assert!(!runs.join("attempt-1").exists() && !runs.join("attempt-2").exists(), "every attempt's folder is cleaned up");
     let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_timings_line_reads_the_optional_field() {
+    let line = |json: &str| HelperStatus { raw: Json::parse(json).unwrap() }.timings_line();
+    assert_eq!(
+        line(r#"{"state":"released","timings":{"startupMs":300,"scanMs":800,"patchMs":20}}"#).as_deref(),
+        Some("Native patch timings: startup 300 ms, signature scan 800 ms, patching 20 ms.")
+    );
+    assert_eq!(line(r#"{"state":"failed","timings":{"startupMs":300,"scanMs":800}}"#).as_deref(), Some("Native patch timings: startup 300 ms, signature scan 800 ms."));
+    assert_eq!(line(r#"{"state":"activated"}"#), None);
+    assert_eq!(line(r#"{"state":"failed","timings":{"scanMs":"slow"}}"#), None);
 }

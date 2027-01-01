@@ -336,6 +336,15 @@ and waits for WHMM's release acknowledgement. Startup failure or cancellation
 aborts the newly created process. It does not attach patches to an already running
 game.
 
+The helper searches every signature of every package in one pass over the game's sections (`signature_scan.h`: SSE2 and
+up to four threads), so the scan time barely grows with the number of packages. A match never crosses an unreadable gap or
+a section boundary.
+
+From `activated` on, and in `failed` as far as the attempt got, `status.json` carries an optional
+`timings` object (`startupMs`: process creation to the loader gate, `scanMs`, `patchMs`: after the scan to activation).
+The protocol stays 1 and an older helper sends none. The app writes it to `main.log` as one
+`Native patch timings: …` line per attempt.
+
 The usual launch path is used when no native patches are discovered. Scalar and
 table parameter values are validated and materialized before activation; native
 patch parameters do not expose live in-game controls.

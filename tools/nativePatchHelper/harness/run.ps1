@@ -19,8 +19,11 @@ if (-not $cmakePath) { throw "CMake 3.24 or newer is required; install the Visua
 
 & $cmakePath -S $sourceDirectory -B $rootBuild -G "Visual Studio 17 2022" -A x64
 if ($LASTEXITCODE -ne 0) { throw "CMake configuration failed with exit code $LASTEXITCODE." }
-& $cmakePath --build $rootBuild --config Release --target WH3NativePatchHelper NativePatchStartupHarness NativePatchCompanion --parallel
+& $cmakePath --build $rootBuild --config Release --target WH3NativePatchHelper NativePatchStartupHarness NativePatchCompanion SignatureScanTest --parallel
 if ($LASTEXITCODE -ne 0) { throw "The native startup harness build failed with exit code $LASTEXITCODE." }
+
+& (Join-Path $rootBuild "harness-bin\SignatureScanTest.exe")
+if ($LASTEXITCODE -ne 0) { throw "The signature scan tests failed." }
 
 $helperPath = Join-Path $sourceDirectory "WH3NativePatchHelper.exe"
 $harnessDirectory = Join-Path $rootBuild "harness-bin"

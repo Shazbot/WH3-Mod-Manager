@@ -14,4 +14,14 @@ The startup harness in `harness/` builds an EXE and a companion DLL, then verifi
 .\harness\run.ps1
 ```
 
+`run.ps1` first runs `SignatureScanTest.exe`, which checks the signature scan (`signature_scan.h`) against a naive search
+on buffers. To time the scan against a game executable, pass it the executable and a file with one pattern per line:
+
+```powershell
+.\.build\harness-bin\SignatureScanTest.exe <Warhammer3.exe> <patterns.txt>
+```
+
+The status file stays protocol 1. From `activated` on, and in `failed` as far as the attempt got, it has an optional
+`timings` object with `startupMs`, `scanMs` and `patchMs`.
+
 The harness is synthetic and does not launch Warhammer III or touch game files.

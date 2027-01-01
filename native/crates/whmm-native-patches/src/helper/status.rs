@@ -34,6 +34,20 @@ impl HelperStatus {
         }
     }
 
+    /// The log line of the optional `timings` object; `None` when the helper sent none (an older helper). A stage the
+    /// attempt did not finish is left out.
+    pub fn timings_line(&self) -> Option<String> {
+        let timings = self.raw.get("timings")?;
+        let stages: Vec<String> = [("startupMs", "startup"), ("scanMs", "signature scan"), ("patchMs", "patching")]
+            .into_iter()
+            .filter_map(|(key, name)| match timings.get(key) {
+                Some(Json::Num(ms)) if ms.is_finite() && *ms >= 0.0 => Some(format!("{name} {ms:.0} ms")),
+                _ => None,
+            })
+            .collect();
+        (!stages.is_empty()).then(|| format!("Native patch timings: {}.", stages.join(", ")))
+    }
+
     /// `failedPackageMessages`: each failed package's own message, as (id, message).
     pub fn failed_package_messages(&self) -> Vec<(String, String)> {
         let Some(Json::Obj(messages)) = self.raw.get("failedPackageMessages") else { return Vec::new() };

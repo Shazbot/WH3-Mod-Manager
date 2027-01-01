@@ -37,6 +37,8 @@ pub trait LaunchHost {
     fn new_run_id(&self) -> String;
     /// Called with the run folder just before it is removed.
     fn before_cleanup(&self, _run_directory: &Path) {}
+    /// A line for the application's log: the helper's timings, once per attempt that reported any.
+    fn log_info(&self, _line: &str) {}
     /// The caller gave up (the application is quitting): the state machine stops waiting, cancels the helper like any
     /// other failure and does not retry. Checked between polls only; a helper that cannot confirm still reports so.
     fn cancelled(&self) -> bool {
