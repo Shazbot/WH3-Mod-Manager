@@ -18,7 +18,7 @@ Also: [IPC.md](IPC.md), [CACHES.md](CACHES.md), [FLOWS.md](FLOWS.md), [HEADLESS.
 | `whmm-flows`                  | Flow engine                                                                                                                                                 |
 | `whmm-native-patches`         | Native patch planning and helper protocol                                                                                                                   |
 | `whmm-platform`               | What the headless tools share with the app: file identity, config and game tables, Steam install roots, control pipe endpoint. `whmm-backend` re-exports it |
-| `whmm-backend`                | The app: state, commands, launch, updater, asset host, watchers. Uses `whmm-automation` for the reference walk of the low-detail assets |
+| `whmm-backend`                | The app: state, commands, launch, updater, asset host, watchers. Uses `whmm-automation` for the reference walk of the low-detail assets                     |
 | `whmm-tauri`                  | The shell (binary `wh3mm`): windows, webview commands, dialogs, asset protocol                                                                              |
 | `whmm-steam`                  | Sidecar process that owns the Steamworks calls                                                                                                              |
 | `whmm-launcher`               | `wh3mm` of the Linux package                                                                                                                                |
@@ -166,7 +166,7 @@ same version.
 
 Before the tag:
 
-1. Set the same version in `package.json` and the Cargo workspace (`native/Cargo.toml`, then `native/Cargo.lock`); CI and the package scripts refuse a difference.
+1. Run `yarn set-version <version>` (or `major`, `minor`, `patch`) and commit the result. It sets `package.json`, the Cargo workspace (`native/Cargo.toml`, `native/Cargo.lock`) and the MCP server version in the headless parity golden; CI and the package scripts refuse a difference between `package.json` and `native/Cargo.toml`.
 2. Licences: read the "licences to check" the package scripts print. Nothing else is open; what ships and why is under "Licences" below.
 
 The release:

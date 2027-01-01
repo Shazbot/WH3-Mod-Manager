@@ -23,6 +23,7 @@
     "tauri:dev": "node scripts/build-steam-worker.mjs --profile fast-dev && node scripts/stage-tauri-onnx.cjs debug && tauri dev --config native/crates/whmm-tauri/tauri.dev.conf.json",
     "tauri:build": "node scripts/build-steam-worker.mjs && node scripts/stage-tauri-onnx.cjs release && tauri build --no-bundle",
     "package:tauri": "node scripts/package-tauri.cjs",
+    "set-version": "node scripts/set-version.cjs",
     "tauri:smoke": "node scripts/tauri-smoke.cjs",
     "check:rust": "cd native && cargo check --workspace",
     "lint:rust": "cd native && cargo clippy --workspace --all-targets",
