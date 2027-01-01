@@ -1270,16 +1270,33 @@ async fn run_row(row: &Row) -> Result<(), String> {
         } else if let Some(next_game) = step["game"].as_str() {
             game = next_game.to_string();
         } else if let Some(snapshot) = step["snapshot"].as_str() {
-            let settled = results
+            let capture = || {
+                let settled = results
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .filter(|result| result.get("$pending").is_none())
+                    .count();
+                json!({
+                    "hostCalls":world.host_calls.lock().unwrap().iter().map(|call| format!("{}:{}", call["client"], call["command"].as_str().unwrap_or_default())).collect::<Vec<_>>(),
+                    "settledResults":settled,
+                })
+            };
+            // A quiet period can end while a slow machine is still working, so wait for the expected state itself. Then
+            // settle, so calls past that state still fail the row. On a timeout the comparison reports what was reached.
+            let expected = &merged_expect(row)["snapshots"][snapshot];
+            let _ = tokio::time::timeout(Duration::from_secs(10), async {
+                while !matches(expected, &capture()) {
+                    tokio::time::sleep(Duration::from_millis(1)).await;
+                }
+            })
+            .await;
+            settle(&world).await;
+            let captured = capture();
+            snapshots
                 .lock()
                 .unwrap()
-                .iter()
-                .filter(|result| result.get("$pending").is_none())
-                .count();
-            snapshots.lock().unwrap().insert(snapshot.to_string(), json!({
-                "hostCalls":world.host_calls.lock().unwrap().iter().map(|call| format!("{}:{}", call["client"], call["command"].as_str().unwrap_or_default())).collect::<Vec<_>>(),
-                "settledResults":settled,
-            }));
+                .insert(snapshot.to_string(), captured);
         } else if let Some(index) = step["disconnect"].as_u64() {
             world.hosts.lock().unwrap()[index as usize]
                 .connected
