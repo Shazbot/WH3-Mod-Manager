@@ -140,7 +140,7 @@ const TEXT_COLUMN_WIDTH_MIN_PX = 64;
  */
 const PINNED_KEY_COLUMN_MAX_CONTENT_WIDTH_PX = 280;
 const GRID_HEADER_FONT = '500 14px "Inter", "Roboto", Arial, sans-serif';
-const KEY_HEADER_ICON_WIDTH_PX = 22;
+const HEADER_ICON_WIDTH_PX = 22;
 const COLUMN_HEADER_DISPLAY_NAMES: Record<string, string> = {
   "additional building requirement": "viewerColumnBuildingRequirement",
   "campaign cap": "viewerColumnCampaignCap",
@@ -411,16 +411,15 @@ const getColumnHeaderTooltip = (
     ),
   ];
 
-  if (referencingTables.length > 0) {
-    return `${headerName}\n${localized.viewerReferencedByTables || "Referenced by tables:"}\n${referencingTables.join("\n")}`;
-  }
-
+  const lines = [headerName];
   const referencedTable = field.is_reference?.[0];
   if (referencedTable) {
-    return `${headerName}\n${localized.viewerReferencesTable || "References table:"}\n${referencedTable}`;
+    lines.push(localized.viewerReferencesTable || "References table:", referencedTable);
   }
-
-  return headerName;
+  if (referencingTables.length > 0) {
+    lines.push(localized.viewerReferencedByTables || "Referenced by tables:", ...referencingTables);
+  }
+  return lines.join("\n");
 };
 
 /**
@@ -429,8 +428,8 @@ const getColumnHeaderTooltip = (
  * A floor here would apply to every column type, which is what made a checkbox column as wide as a
  * column of text. The per-type floor belongs with the content width instead.
  */
-const getHeaderMinWidth = (headerName: string, hasKeyIcon: boolean, chromePx: number): number => {
-  const iconWidth = hasKeyIcon ? KEY_HEADER_ICON_WIDTH_PX : 0;
+const getHeaderMinWidth = (headerName: string, iconCount: number, chromePx: number): number => {
+  const iconWidth = iconCount * HEADER_ICON_WIDTH_PX;
   if (headerName.length === 0) return chromePx + iconWidth;
 
   const words = headerName.split(/\s+/).filter(Boolean);
@@ -1372,7 +1371,8 @@ const AgGridWrapper = memo(
         const isKey = !!field && keyColumnSet.has(field.name);
         const fullHeaderName = columnHeaders[colIndex] ?? "";
         const displayHeaderName = getDisplayColumnHeader(fullHeaderName, localized);
-        const headerName = (isKey ? "🔑 " : "") + displayHeaderName;
+        const isReference = !!field?.is_reference?.[0];
+        const headerName = (isKey ? "🔑 " : "") + (isReference ? "🔗 " : "") + displayHeaderName;
 
         const isPinned = colIndex === pinnedKeyColumnIndex;
         const isPinnedKeyColumn = isPinned && colType === "text";
@@ -1383,7 +1383,7 @@ const AgGridWrapper = memo(
           : getColumnWidth(colIndex);
         const width = Math.max(
           contentWidth + (noteWidths.get(colIndex) ?? 0),
-          getHeaderMinWidth(displayHeaderName, isKey, headerChromePx),
+          getHeaderMinWidth(displayHeaderName, Number(isKey) + Number(isReference), headerChromePx),
         );
         const columnDefaultValue = columnDefaultValues[colIndex];
         return {

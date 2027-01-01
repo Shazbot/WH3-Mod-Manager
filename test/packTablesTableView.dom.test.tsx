@@ -480,6 +480,23 @@ describe("DB table grid", () => {
     expect(pinnedColumns()).toEqual(["key"]);
   });
 
+  it("marks the columns that reference another table", async () => {
+    dataFromBackend.referencedColums = { units_tables: ["unit"] };
+    const reference = (name: string, isKey: boolean) => ({
+      ...field(name, "StringU8", isKey),
+      is_reference: ["other_tables", "key"],
+    });
+    const fields = [reference("unit", true), reference("caste", false), field("cost", "I32", false)];
+    const rows = [
+      buildDefaultCellValue("unit", "StringU8", "a", true),
+      buildDefaultCellValue("caste", "StringU8", "b", false),
+      buildDefaultCellValue("cost", "I32", "30", false),
+    ];
+    await openTable({ schema: { version: ++textTableVersion, fields } as unknown as DBVersion, rows });
+    const headers = [...document.querySelectorAll(".pack-table-header .ag-header-cell-text")];
+    expect(headers.map((header) => header.textContent).sort()).toEqual(["cost", "🔑 🔗 unit", "🔗 caste"].sort());
+  });
+
   it("takes the referenced column for the key when the schema flags none", async () => {
     dataFromBackend.referencedColums = { units_tables: ["id"] };
     await openTable(textTable([["cost"], ["id"]], [["30", "a"]]), "30");
