@@ -124,7 +124,11 @@ export default defineConfig({
   resolve: { alias: { "@": projectRoot.replace(/[\\/]$/, "") } },
   // Tauri's devUrl and the dev CSP name this port.
   server: { port: 3100, strictPort: true, host: "localhost", hmr: { overlay: false } },
-  optimizeDeps: { entries: PAGES.map((page) => page.entry.slice(1)) },
+  optimizeDeps: {
+    entries: PAGES.map((page) => page.entry.slice(1)),
+    // The React Compiler adds this import after Vite's scan, which would bundle the dependencies twice.
+    include: ["react/compiler-runtime"],
+  },
   build: {
     outDir,
     emptyOutDir: true,
