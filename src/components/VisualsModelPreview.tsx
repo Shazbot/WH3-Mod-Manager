@@ -32,6 +32,16 @@ import { createTimeSlicer, hashGeometry } from "../visuals/previewScheduling";
 import { filterVisualsModelPreviewWarnings } from "../visuals/modelPreviewWarnings";
 import UnitPainterTextureEditor from "./UnitPainterTextureEditor";
 import { selectDefaultAnimation, type AnimationSelectionProfile } from "../visuals/animationSelection";
+import {
+  findMatchingAnimation,
+  formatAnimationSlot,
+  getAnimationClipKey,
+  getAnimationPrefetchOrder,
+  LISTED_ANIMATION_CATEGORIES,
+  listBinAnimations,
+  type BinAnimationEntry,
+  type ListedAnimationCategory,
+} from "../visuals/animationCategories";
 import { pickStandingClip } from "../visuals/twAnimBin";
 import { addTechAttachmentNodes, attachModelToSeat, attachRiderToSaddle } from "../visuals/modelAttachments";
 import {
@@ -137,30 +147,32 @@ const findAttachmentNodes = (root: THREE.Object3D, name: string | undefined, fal
 };
 
 /**
- * Standing idle of an animation bin as an export reference, or undefined when the bin is missing or has
- * none. Uses the bin's standing slots for the requested movement family and keeps its fragment + metadata, which the
- * host needs to dock weapons (a shared clip alone gets metadata from whichever bin the host guesses).
- * The clip-name heuristic is only a fallback for unparsable bins.
+ * Standing idle of an animation bin as an export reference (undefined when the bin is missing or has
+ * none), with the bin's clips by slot. Uses the bin's standing slots for the requested movement family and keeps its
+ * fragment + metadata, which the host needs to dock weapons (a shared clip alone gets metadata from whichever bin the
+ * host guesses). The clip-name heuristic is only a fallback for unparsable bins.
  */
-const resolveBinStandingReference = async (
+const resolveBinAnimations = async (
   sessionId: string,
   table: string,
   profile: AnimationSelectionProfile,
-): Promise<VisualsModelPreviewAnimationReference | undefined> => {
+): Promise<{
+  standing?: VisualsModelPreviewAnimationReference;
+  entries?: BinAnimationEntry[];
+  fragmentPath?: string;
+}> => {
   try {
     const result = await window.api?.getUnitViewerAnimationBinClips(sessionId, table, profile);
-    if (!result?.success) return undefined;
+    if (!result?.success) return {};
+    const { entries, fragmentPath } = result;
     if (result.standingClip) {
-      return {
-        path: result.standingClip,
-        fragmentPath: result.fragmentPath,
-        metadataPath: result.standingClipMetadataPath,
-      };
+      const standing = { path: result.standingClip, fragmentPath, metadataPath: result.standingClipMetadataPath };
+      return { standing, entries, fragmentPath };
     }
     const fallback = result.clips ? pickStandingClip(result.clips) : undefined;
-    return fallback ? { path: fallback } : undefined;
+    return { standing: fallback ? { path: fallback } : undefined, entries, fragmentPath };
   } catch {
-    return undefined;
+    return {};
   }
 };
 
@@ -356,12 +368,42 @@ type PreviewAnimation = {
   path: string;
   label: string;
   reference?: VisualsModelPreviewAnimationReference;
+  /** What the clip cache fetches by: options naming the same clip share it. */
+  clipKey: string;
+  /** Set for the clips listed by category. */
+  category?: ListedAnimationCategory;
+};
+
+/** `all` is every clip that fits the skeleton; `listed` the battle table's, by category (empty without a table). */
+type PreviewAnimationLists = {
+  all: PreviewAnimation[];
+  listed: PreviewAnimation[];
+  allDefaultKey?: string;
+  listedDefaultKey?: string;
+};
+
+const ANIMATION_CATEGORY_LABELS: Record<
+  ListedAnimationCategory,
+  [key: keyof ReturnType<typeof useLocalizations>, fallback: string]
+> = {
+  idle: ["unitViewerAnimationsIdle", "Idle"],
+  movement: ["unitViewerAnimationsMovement", "Movement"],
+  melee: ["unitViewerAnimationsMelee", "Melee attacks"],
+  ranged: ["unitViewerAnimationsRanged", "Ranged attacks"],
+  spells: ["unitViewerAnimationsSpells", "Spells and abilities"],
+  defence: ["unitViewerAnimationsDefence", "Defence"],
+  duels: ["unitViewerAnimationsDuels", "Duels"],
+  hitReactions: ["unitViewerAnimationsHitReactions", "Hit reactions"],
+  deaths: ["unitViewerAnimationsDeaths", "Deaths"],
+  artillery: ["unitViewerAnimationsArtillery", "Artillery"],
+  other: ["unitViewerAnimationsOther", "Other"],
 };
 
 type UnitPainterSelectMode = "material" | "island" | "similar";
 type UnitPainterIsolationMode = "off" | "ghost" | "hide";
 
-const NONE_ANIMATION: PreviewAnimation = { key: "", path: "", label: "None" };
+const NONE_ANIMATION: PreviewAnimation = { key: "", path: "", label: "None", clipKey: "" };
+const NO_ANIMATIONS: PreviewAnimationLists = { all: [], listed: [] };
 const ALL_VARIANTS = -1;
 const MAX_COMPARISON_MODELS = 100;
 const ALT_ORBIT_DRAG_THRESHOLD_PX = 4;
@@ -560,7 +602,7 @@ const createPreviewClipCache = (
       if (!fetchContext) throw new Error("No model is loaded.");
       const requested: Array<{ key: string; reference: VisualsModelPreviewAnimationReference }> = [];
       for (const key of keys) {
-        const reference = optionsRef.current.find((option) => option.key === key)?.reference;
+        const reference = optionsRef.current.find((option) => option.clipKey === key)?.reference;
         if (reference) requested.push({ key, reference });
       }
       const clips = new Map<string, THREE.AnimationClip>();
@@ -1260,7 +1302,9 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
   const [status, setStatus] = useState<"exporting" | "loading" | "ready" | "error">("exporting");
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
-  const [animationOptions, setAnimationOptions] = useState<PreviewAnimation[]>([]);
+  const [animationLists, setAnimationLists] = useState<PreviewAnimationLists>(NO_ANIMATIONS);
+  const [showAllAnimations, setShowAllAnimations] = useState(false);
+  const showAllAnimationsRef = useRef(showAllAnimations);
   const [selectedAnimationPath, setSelectedAnimationPath] = useState("");
   const [animationCatalogReady, setAnimationCatalogReady] = useState(false);
   const [catalogDiagnostics, setCatalogDiagnostics] = useState<string[]>([]);
@@ -1328,11 +1372,14 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
   const isPlayingRef = useRef(true);
   const animationSpeedRef = useRef(1);
   const selectedAnimationPathRef = useRef("");
+  const selectedClipKeyRef = useRef("");
   const selectedAnimationReferenceRef = useRef<VisualsModelPreviewAnimationReference | undefined>(undefined);
   const primaryAnimationRef = useRef<PrimaryAnimationState | null>(null);
   const animationSwapTokenRef = useRef(0);
   const clipCacheRef = useRef<PreviewClipCache | null>(null);
   const animationOptionsRef = useRef<PreviewAnimation[]>([]);
+  /** The options of both lists, for the clip cache. */
+  const knownAnimationsRef = useRef<PreviewAnimation[]>([]);
   const clipFetchContextRef = useRef<ClipFetchContext | null>(null);
   const [previewLoadTick, setPreviewLoadTick] = useState(0);
   const [animationReloadTick, setAnimationReloadTick] = useState(0);
@@ -1344,10 +1391,19 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
     [animationProfile, assetPath, effectiveEnabledMods, primaryAnimationTable],
   );
   const variantCatalogKey = `${variantMeshSessionType}\0${variantMeshSessionId ?? ""}\0${assetPath}`;
+  const hasListedAnimations = animationLists.listed.length > 0;
+  const animationOptions = useMemo(
+    () => (showAllAnimations || animationLists.listed.length === 0 ? animationLists.all : animationLists.listed),
+    [animationLists, showAllAnimations],
+  );
   const selectedAnimation = animationOptions.find((animation) => animation.key === selectedAnimationPath);
   const selectedAnimationReference = selectedAnimation?.reference;
   selectedAnimationPathRef.current = selectedAnimationPath;
   animationOptionsRef.current = animationOptions;
+  knownAnimationsRef.current = [...animationLists.all, ...animationLists.listed];
+  showAllAnimationsRef.current = showAllAnimations;
+  const selectedClipKey = selectedAnimation?.clipKey ?? "";
+  selectedClipKeyRef.current = selectedClipKey;
   selectedAnimationReferenceRef.current = selectedAnimationReference;
   const visibleWarnings = filterVisualsModelPreviewWarnings(warnings, isFeaturesForModdersEnabled);
   const paintColorValue = Number.parseInt(paintColor.slice(1), 16);
@@ -2389,7 +2445,7 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
     loadedAnimationCatalogKeyRef.current = undefined;
     catalogLoadingRef.current = true;
     setAnimationCatalogReady(false);
-    setAnimationOptions([]);
+    setAnimationLists(NO_ANIMATIONS);
     setSelectedAnimationPath("");
     setCatalogDiagnostics([]);
     setClipDuration(0);
@@ -2406,6 +2462,7 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
             path: reference.path,
             label: getAnimationLabel(reference.path),
             reference,
+            clipKey: getAnimationClipKey(reference),
           }))
           .sort(
             (first, second) =>
@@ -2416,15 +2473,14 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
               first.key.localeCompare(second.key),
           );
         let binDefaultAnimation: (typeof animations)[number] | undefined;
+        let listed: PreviewAnimation[] = [];
+        let listedDefaultAnimation: PreviewAnimation | undefined;
         const preferredAnimationPath =
           result.animationDefaults?.[animationProfile]?.path ?? result.animationDefaults?.ground?.path;
         if (primaryAnimationTable && variantMeshSessionId) {
-          const binReference = await resolveBinStandingReference(
-            variantMeshSessionId,
-            primaryAnimationTable,
-            animationProfile,
-          );
+          const bin = await resolveBinAnimations(variantMeshSessionId, primaryAnimationTable, animationProfile);
           if (isCancelled) return;
+          const binReference = bin.standing;
           console.log("[unit viewer] part animation", {
             role: "primary",
             table: primaryAnimationTable,
@@ -2445,20 +2501,45 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
                 path: binReference.path,
                 label: getAnimationLabel(binReference.path),
                 reference: binReference,
+                clipKey: getAnimationClipKey(binReference),
               };
               animations.push(binDefaultAnimation);
             }
           }
+          listed = listBinAnimations(bin.entries ?? [], binReference).map((entry) => {
+            const reference = { path: entry.path, fragmentPath: bin.fragmentPath, metadataPath: entry.metadataPath };
+            return {
+              key: ["bin", entry.category, entry.path, entry.metadataPath ?? ""].join("\0"),
+              path: entry.path,
+              label: `${formatAnimationSlot(entry.slot)} – ${getAnimationLabel(entry.path)}`,
+              reference,
+              clipKey: getAnimationClipKey(reference),
+              category: entry.category,
+            };
+          });
+          if (listed.length > 0) {
+            listedDefaultAnimation =
+              (binReference
+                ? findMatchingAnimation(listed, binReference)
+                : selectDefaultAnimation(listed, preferredAnimationPath)) ?? listed[0];
+            listed = [NONE_ANIMATION, ...listed];
+          }
         }
-        const options = [NONE_ANIMATION, ...animations];
-        const defaultAnimation = binDefaultAnimation ?? selectDefaultAnimation(animations, preferredAnimationPath);
-        setAnimationOptions(options);
+        const allDefaultAnimation = binDefaultAnimation ?? selectDefaultAnimation(animations, preferredAnimationPath);
+        const defaultAnimation =
+          showAllAnimationsRef.current || !listedDefaultAnimation ? allDefaultAnimation : listedDefaultAnimation;
+        setAnimationLists({
+          all: [NONE_ANIMATION, ...animations],
+          listed,
+          allDefaultKey: allDefaultAnimation?.key,
+          listedDefaultKey: listedDefaultAnimation?.key,
+        });
         setSelectedAnimationPath(defaultAnimation?.key || "");
         setCatalogDiagnostics(result.diagnostics || (result.error ? [result.error] : []));
         if (result.success) loadedAnimationCatalogKeyRef.current = animationCatalogKey;
       } catch (catalogError) {
         if (!isCancelled) {
-          setAnimationOptions([NONE_ANIMATION]);
+          setAnimationLists({ all: [NONE_ANIMATION], listed: [] });
           setSelectedAnimationPath("");
           setCatalogDiagnostics([
             catalogError instanceof Error ? catalogError.message : "Unable to resolve model animations.",
@@ -2663,11 +2744,12 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
         if (isPlaying !== undefined) setIsPlaying(isPlaying);
         if (speed !== undefined) setAnimationSpeed(speed);
         if (animation) {
-          const options = animationOptionsRef.current;
-          const samePath = options.filter((option) => option.path === animation.path);
-          const match = animation.path
-            ? (samePath.find((option) => option.reference?.fragmentPath === animation.fragmentPath) ?? samePath[0])
-            : options.find((option) => !option.reference);
+          let match = findMatchingAnimation(animationOptionsRef.current, animation);
+          if (!match) {
+            // The other side can pick a clip that only this side's other list has.
+            match = findMatchingAnimation(knownAnimationsRef.current, animation);
+            if (match) setShowAllAnimations(!showAllAnimationsRef.current);
+          }
           if (match) setSelectedAnimationPath(match.key);
         }
         if (time !== undefined) {
@@ -2682,6 +2764,24 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
     };
   }, [sync, syncSide]);
 
+  const toggleAllAnimations = (showAll: boolean) => {
+    const next = showAll ? animationLists.all : animationLists.listed;
+    // Keeps the animation (and so the loaded clip) where the other list has it, else takes that list's default.
+    const defaultKey = showAll ? animationLists.allDefaultKey : animationLists.listedDefaultKey;
+    const match =
+      (selectedAnimation?.reference
+        ? findMatchingAnimation(next, selectedAnimation.reference)
+        : next.find((option) => !option.reference)) ?? next.find((option) => option.key === defaultKey);
+    setShowAllAnimations(showAll);
+    setSelectedAnimationPath(match?.key ?? "");
+  };
+
+  const renderAnimationOption = (animation: PreviewAnimation) => (
+    <option key={animation.key} value={animation.key}>
+      {animation.label}
+    </option>
+  );
+
   const publishPlayback = (change: PreviewSyncPlayback) => {
     if (sync && syncSide) sync.publishPlayback(syncSide, change);
   };
@@ -2694,7 +2794,7 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
 
     let isCancelled = false;
     // Animation changes are swapped in by a separate effect; read the latest selection here.
-    const initialAnimationPath = selectedAnimationPathRef.current;
+    const initialAnimationPath = selectedClipKeyRef.current;
     const initialAnimationReference = selectedAnimationReferenceRef.current;
     const ownedGroup = new THREE.Group();
     const ownedModels: THREE.Object3D[] = [];
@@ -2723,7 +2823,7 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
       clipCache?.cache.dispose();
       clipCache = {
         key: resourceSessionKey,
-        cache: createPreviewClipCache(clipFetchContextRef, animationOptionsRef),
+        cache: createPreviewClipCache(clipFetchContextRef, knownAnimationsRef),
       };
       clipCacheRef.current = clipCache;
     }
@@ -2848,11 +2948,12 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
             let companionReference: VisualsModelPreviewAnimationReference | undefined;
             let binReference: VisualsModelPreviewAnimationReference | undefined;
             if (companion.animationTable && variantMeshSessionId) {
-              binReference = await resolveBinStandingReference(
+              const bin = await resolveBinAnimations(
                 variantMeshSessionId,
                 companion.animationTable,
                 companion.animationProfile ?? "ground",
               );
+              binReference = bin.standing;
             }
             try {
               const companionCatalog = await getVisualsModelAnimationCatalog(companion.assetPath, effectiveEnabledMods);
@@ -3141,12 +3242,18 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
         // Fetch the rest of the catalog in the background, starting after the current selection. Not in a
         // comparison: its two sides take turns on one asset host.
         if (syncRef.current) return;
-        const optionKeys = animationOptionsRef.current.filter((option) => option.reference).map((option) => option.key);
-        const selectedIndex = optionKeys.indexOf(selectedAnimationPathRef.current);
-        animationClipCache.prefetch([
-          ...optionKeys.slice(selectedIndex + 1),
-          ...optionKeys.slice(0, Math.max(0, selectedIndex)),
-        ]);
+        const options = animationOptionsRef.current.filter((option) => option.reference);
+        const selectedKey = selectedClipKeyRef.current;
+        if (options.some((option) => option.category)) {
+          animationClipCache.prefetch(getAnimationPrefetchOrder(options).filter((key) => key !== selectedKey));
+        } else {
+          const clipKeys = options.map((option) => option.clipKey);
+          const selectedIndex = clipKeys.indexOf(selectedKey);
+          animationClipCache.prefetch([
+            ...clipKeys.slice(selectedIndex + 1),
+            ...clipKeys.slice(0, Math.max(0, selectedIndex)),
+          ]);
+        }
       } catch (previewError) {
         cleanupOwnedPreview();
         if (!isCancelled) {
@@ -3200,7 +3307,7 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
     const context = contextRef.current;
     animationSwapTokenRef.current += 1;
     if (!state || !context || !isActive) return;
-    if (state.bakedAnimationPath === selectedAnimationPath) return;
+    if (state.bakedAnimationPath === selectedClipKey) return;
     if (state.needsReload) {
       setAnimationReloadTick((tick) => tick + 1);
       return;
@@ -3235,7 +3342,7 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
       }
     };
 
-    if (!selectedAnimationPath) {
+    if (!selectedClipKey) {
       clearActions();
       for (const mixer of state.mixerByModel.values()) mixer.update(0);
       state.bakedAnimationPath = "";
@@ -3245,37 +3352,36 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
     }
     const cache = clipCacheRef.current?.cache;
     if (!cache) return;
-    const cached = cache.peek(selectedAnimationPath);
+    const cached = cache.peek(selectedClipKey);
     if (cached) {
       // Cached clips switch with no IPC or export.
       clearActions();
       applyClip(cached);
-      state.bakedAnimationPath = selectedAnimationPath;
+      state.bakedAnimationPath = selectedClipKey;
       setClipDuration(cached.duration);
       setCurrentTime(0);
       return;
     }
     void (async () => {
-      const clip = await cache.request(selectedAnimationPath);
+      const clip = await cache.request(selectedClipKey);
       if (token !== animationSwapTokenRef.current || primaryAnimationRef.current !== state) return;
       if (!clip) {
         // Only the animation the user picked is reported; background prefetch failures stay in the console.
         const label =
-          animationOptionsRef.current.find((option) => option.key === selectedAnimationPath)?.label ??
-          selectedAnimationPath;
-        const reason = cache.failureReason(selectedAnimationPath);
+          animationOptionsRef.current.find((option) => option.clipKey === selectedClipKey)?.label ?? selectedClipKey;
+        const reason = cache.failureReason(selectedClipKey);
         const message = `Animation ${label} could not be loaded${reason ? `: ${reason}` : "."}`;
         setWarnings((current) => (current.includes(message) ? current : [...current, message]));
         return;
       }
       clearActions();
       applyClip(clip);
-      state.bakedAnimationPath = selectedAnimationPath;
+      state.bakedAnimationPath = selectedClipKey;
       setClipDuration(clip.duration);
       setCurrentTime(0);
     })();
     // Only the selected animation (or a finished model load) should trigger a swap.
-  }, [selectedAnimationPath, previewLoadTick]);
+  }, [selectedClipKey, previewLoadTick]);
 
   useEffect(() => {
     const defaultFaction = unitVariantContext?.faction || "";
@@ -5615,14 +5721,37 @@ const VisualsModelPreview = memo((props: VisualsModelPreviewProps) => {
             title={selectedAnimation?.path || ""}
             className="min-w-0 max-w-[18rem] flex-1 rounded border border-gray-600 bg-gray-800 px-2 py-1 text-xs text-gray-100"
           >
-            {animationOptions.map((animation) => (
-              <option key={animation.key} value={animation.key}>
-                {animation.label}
-              </option>
-            ))}
+            {showAllAnimations || !hasListedAnimations ? (
+              animationOptions.map(renderAnimationOption)
+            ) : (
+              <>
+                {animationOptions.filter((animation) => !animation.category).map(renderAnimationOption)}
+                {LISTED_ANIMATION_CATEGORIES.map((category) => {
+                  const group = animationOptions.filter((animation) => animation.category === category);
+                  const [labelKey, fallback] = ANIMATION_CATEGORY_LABELS[category];
+                  return (
+                    group.length > 0 && (
+                      <optgroup key={category} label={localized[labelKey] || fallback}>
+                        {group.map(renderAnimationOption)}
+                      </optgroup>
+                    )
+                  );
+                })}
+              </>
+            )}
           </select>
         ) : (
           <span className="min-w-0 flex-1 truncate text-gray-500">No animations available</span>
+        )}
+        {hasListedAnimations && (
+          <label className="flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap">
+            <input
+              type="checkbox"
+              checked={showAllAnimations}
+              onChange={(event) => toggleAllAnimations(event.target.checked)}
+            />
+            {localized.unitViewerAllAnimations || "All animations"}
+          </label>
         )}
         <select
           value={animationSpeed}

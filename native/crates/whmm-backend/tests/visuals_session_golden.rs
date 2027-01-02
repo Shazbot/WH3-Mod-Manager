@@ -991,6 +991,13 @@ async fn uv_battery(b: &Backend, g: &Value, label_suffix: &str) -> usize {
     };
     let mut checked = 0;
     let mut check = |label: String, mut got: Value| {
+        // `entries` postdates the goldens (absent for a table with an unreadable layout): every clip it names is one
+        // of the table's `clips`.
+        let entries = got.as_object_mut().and_then(|answer| answer.remove("entries"));
+        for entry in entries.iter().flat_map(|entries| entries.as_array().unwrap()) {
+            let clips = got["clips"].as_array().unwrap();
+            assert!(clips.contains(&entry["path"]), "uv/{label}: {entry}");
+        }
         canon(&mut got);
         assert_eq!(got, want(&label), "uv/{label} ({label_suffix})");
         checked += 1;

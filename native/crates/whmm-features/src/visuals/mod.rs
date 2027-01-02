@@ -13,6 +13,8 @@ use whmm_core::js::lower;
 
 use crate::input::{Accessor, LocEntries, PackTables, TableSpec};
 
+pub mod anim_slots;
+pub mod animpack;
 pub mod dependencies;
 pub mod faction_mask;
 pub mod files;

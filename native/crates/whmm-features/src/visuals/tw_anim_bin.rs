@@ -1,7 +1,10 @@
 //! `src/visuals/twAnimBin.ts`: the `.anim` clip paths of an animation bin and its standing idle entry.
 use std::collections::HashSet;
 
+use serde::Serialize;
 use whmm_core::js::{js_trim, lower};
+
+use super::anim_slots::{categorize, slot_name, AnimationCategory};
 
 /// `AnimationSelectionProfile`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,6 +151,41 @@ fn parse_bin_entries(data: &[u8]) -> Option<Vec<BinEntry>> {
     Some(entries)
 }
 
+/// One clip of a table's slot. `path` and `metadata_path` are spelled like [`StandingEntry`]'s.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct BinAnimation {
+    /// The slot's name, `SLOT_<number>` for a number the list does not know.
+    pub slot: String,
+    pub category: AnimationCategory,
+    pub path: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub metadata_path: Option<String>,
+}
+
+/// Every clip of the table, by slot number (ties in file order), blank paths skipped; `None` for an unreadable table.
+pub fn list_bin_animations(data: &[u8]) -> Option<Vec<BinAnimation>> {
+    let mut entries = parse_bin_entries(data)?;
+    entries.sort_by_key(|entry| entry.slot);
+    let mut animations = Vec::new();
+    for entry in &entries {
+        let known = slot_name(entry.slot);
+        let category = known.map_or(AnimationCategory::Other, categorize);
+        let slot = known.map_or_else(|| format!("SLOT_{}", entry.slot), str::to_string);
+        for clip in entry.clips.iter().filter(|clip| !js_trim(&clip.path).is_empty()) {
+            let metadata = js_trim(&clip.metadata_path);
+            animations.push(BinAnimation {
+                slot: slot.clone(),
+                category,
+                path: clip_key(&clip.path),
+                metadata_path: (!metadata.is_empty()).then(|| metadata.to_string()),
+            });
+        }
+    }
+    Some(animations)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StandingEntry {
     pub clip: String,
@@ -269,6 +307,25 @@ mod tests {
         let ties = bin(4, &[(35, &[("first.anim", "")]), (35, &[("second.anim", "")])]);
         assert_eq!(pick(&ties, AnimationProfile::Ground), Some(("first.anim".into(), None)));
         assert_eq!(pick(&bin(4, &[]), AnimationProfile::Ground), None);
+    }
+
+    #[test]
+    fn all_clips_are_listed_by_slot() {
+        let data = bin(4, &[(2261, &[("z.anim", "")]), (1, &[("A/Stand.anim", " m "), (" ", "blank"), ("b.anim", "")])]);
+        let listed: Vec<_> = list_bin_animations(&data)
+            .unwrap()
+            .into_iter()
+            .map(|a| (a.slot, a.category, a.path, a.metadata_path))
+            .collect();
+        assert_eq!(
+            listed,
+            [
+                ("STAND".into(), AnimationCategory::Idle, "a\\stand.anim".into(), Some("m".into())),
+                ("STAND".into(), AnimationCategory::Idle, "b.anim".into(), None),
+                ("SLOT_2261".into(), AnimationCategory::Other, "z.anim".into(), None),
+            ]
+        );
+        assert_eq!(list_bin_animations(&[]), None);
     }
 
     #[test]

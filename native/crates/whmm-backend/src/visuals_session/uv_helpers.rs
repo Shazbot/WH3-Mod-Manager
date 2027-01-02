@@ -28,7 +28,9 @@ use whmm_features::visuals::dependencies::{
 use whmm_features::visuals::faction_mask::faction_mask_binding;
 use whmm_features::visuals::files::decode_packed_file_text;
 use whmm_features::visuals::normalize_pack_file_path;
-use whmm_features::visuals::tw_anim_bin::{extract_bin_anim_clip_paths, pick_bin_standing_entry, AnimationProfile};
+use whmm_features::visuals::tw_anim_bin::{
+    extract_bin_anim_clip_paths, list_bin_animations, pick_bin_standing_entry, AnimationProfile, BinAnimation,
+};
 use whmm_features::visuals::tw_anim_skeleton::{find_tech_animation_fallback, parse_tw_anim_skeleton, TwAnimBone};
 use whmm_features::visuals::variant_mesh::{build_variant_mesh_catalog, ReadResult, VariantMeshCatalog};
 
@@ -76,7 +78,7 @@ pub(super) fn asset_candidates(normalized_path: &str) -> Vec<String> {
 }
 
 /// `nodePath.basename` for either separator.
-fn base_name(path: &str) -> &str {
+pub(super) fn base_name(path: &str) -> &str {
     path.rsplit(['\\', '/']).next().unwrap_or(path)
 }
 
@@ -109,16 +111,18 @@ pub(crate) struct UvHelperSession {
     parent: Option<String>,
     game: PackGame,
     /// Today's order (see the module comment).
-    asset_pack_paths: Vec<String>,
+    pub(super) asset_pack_paths: Vec<String>,
     /// `allVanillaPackNames`, lower-cased.
-    vanilla_pack_names: HashSet<String>,
-    vanilla_index: Option<VanillaPackIndexArg>,
+    pub(super) vanilla_pack_names: HashSet<String>,
+    pub(super) vanilla_index: Option<VanillaPackIndexArg>,
     indexes: Mutex<HashMap<String, Arc<PackIndex>>>,
     catalogs: Mutex<HashMap<String, Arc<VariantMeshCatalog>>>,
     /// Packs already reported as unreadable.
     reported: Mutex<HashSet<String>>,
     /// The raw-byte asset cache and the reads in flight (S18-1, `uv_assets.rs`).
     pub(super) assets: super::uv_assets::AssetStore,
+    /// The tables found in `.animpack` bundles.
+    pub(super) animation_bundles: super::uv_anim_tables::AnimationBundles,
     /// The mods the catalog was built for (T3c): a model the backend lost is rebuilt from them. Empty for a session opened
     /// by the bare `unit_viewer_helper_session_open` command.
     pub(crate) enabled_mods: Vec<crate::app::feature::ModArg>,
@@ -222,6 +226,7 @@ impl UvHelperSessions {
                 catalogs: Mutex::default(),
                 reported: Mutex::default(),
                 assets: Default::default(),
+                animation_bundles: Default::default(),
                 enabled_mods,
             }));
         }
@@ -322,6 +327,7 @@ pub(crate) fn open_helper_session(
         catalogs: Mutex::default(),
         reported: Mutex::default(),
         assets: Default::default(),
+        animation_bundles: Default::default(),
         enabled_mods,
     });
     Ok(())
@@ -422,6 +428,10 @@ pub struct UnitViewerBinClipsResult {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[specta(optional)]
     pub fragment_path: Option<String>,
+    /// Every clip by slot; absent for a table whose layout cannot be read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[specta(optional)]
+    pub entries: Option<Vec<BinAnimation>>,
 }
 
 fn bin_failure(error: &str) -> UnitViewerBinClipsResult {
@@ -432,6 +442,7 @@ fn bin_failure(error: &str) -> UnitViewerBinClipsResult {
         standing_clip: None,
         standing_clip_metadata_path: None,
         fragment_path: None,
+        entries: None,
     }
 }
 
@@ -450,8 +461,7 @@ pub async fn unit_viewer_bin_clips(
             if !is_table_name(table_name) {
                 return bin_failure("Invalid animation table");
             }
-            let path = format!("animations\\database\\battle\\bin\\{table_name}.bin");
-            let Some(asset) = session.read_asset(&backend.shared.caches, &path) else {
+            let Some(table) = session.animation_table(&backend.shared.caches, table_name) else {
                 return bin_failure("Animation table not found");
             };
             let profile = match args.profile.as_ref() {
@@ -460,14 +470,15 @@ pub async fn unit_viewer_bin_clips(
                 Some(_) => None,
             };
             let Some(profile) = profile else { return bin_failure("Invalid animation profile") };
-            let standing = pick_bin_standing_entry(&asset.bytes, profile);
+            let standing = pick_bin_standing_entry(&table, profile);
             UnitViewerBinClipsResult {
                 success: true,
                 error: None,
-                clips: Some(extract_bin_anim_clip_paths(&asset.bytes)),
+                clips: Some(extract_bin_anim_clip_paths(&table)),
                 standing_clip: standing.as_ref().map(|entry| entry.clip.clone()),
                 standing_clip_metadata_path: standing.and_then(|entry| entry.metadata_path),
                 fragment_path: Some(format!("animations/database/battle/bin/{table_name}.bin")),
+                entries: list_bin_animations(&table),
             }
         })
         .await
@@ -846,6 +857,59 @@ mod tests {
         // the table name keeps its spelling in the path; the lookup is case-insensitive
         let answer = call_bin(json!("T"), None).await;
         assert_eq!(answer["fragmentPath"], "animations/database/battle/bin/T.bin");
+    }
+
+    #[tokio::test]
+    async fn tables_come_from_mod_bundles_then_loose_files_then_vanilla_bundles() {
+        let dir = Dir::new("uv-animpack");
+        let bundle = |files: &[(&str, &[u8])]| {
+            let mut out = (files.len() as u32).to_le_bytes().to_vec();
+            for (name, bytes) in files {
+                out.extend_from_slice(&(name.len() as u16).to_le_bytes());
+                out.extend_from_slice(name.as_bytes());
+                out.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+                out.extend_from_slice(bytes);
+            }
+            out
+        };
+        let table = |name: &str| format!("animations/database/battle/bin/{name}.bin");
+        let folder = "animations\\database\\battle\\bin\\";
+        let loose = |name: &str| format!("{folder}{name}.bin");
+        let vanilla_bundle = bundle(&[
+            (&table("only_bundled"), &bin("v\\bundled.anim")),
+            (&table("both"), &bin("v\\bundled.anim")),
+            (&table("modded"), &bin("v\\bundled.anim")),
+        ]);
+        let vanilla = write_pack(
+            &dir,
+            "data.pack",
+            &[
+                (&format!("{folder}tables.animpack"), &vanilla_bundle),
+                (&loose("both"), &bin("v\\loose.anim")),
+                (&loose("modded"), &bin("v\\loose.anim")),
+            ],
+        );
+        let high = bundle(&[(&table("Modded"), &bin("high\\mod.anim"))]);
+        let low = bundle(&[(&table("modded"), &bin("low\\mod.anim")), (&table("low"), &bin("low\\mod.anim"))]);
+        let low = write_pack(&dir, "low.pack", &[("animations\\low.animpack", &low)]);
+        let broken = write_pack(&dir, "broken.pack", &[("animations\\broken.animpack", b"\xff\xff\xff\xff")]);
+        let high = write_pack(&dir, "high.pack", &[("animations\\high.animpack", &high)]);
+        let b = backend();
+        open(&b, &[vanilla, low, broken, high], &["data.pack"], Value::Null).await;
+        for (name, clip) in [
+            ("modded", "high\\mod.anim"),
+            ("low", "low\\mod.anim"),
+            ("both", "v\\loose.anim"),
+            ("only_bundled", "v\\bundled.anim"),
+            // a second ask is answered from what was kept
+            ("only_bundled", "v\\bundled.anim"),
+        ] {
+            let answer = call(&b, "unit_viewer_bin_clips", json!({"sessionId": "uv", "tableName": name})).await;
+            assert_eq!(answer["standingClip"], clip, "{name}: {answer}");
+            assert_eq!(answer["entries"], json!([{"slot": "STAND", "category": "idle", "path": clip}]), "{name}");
+        }
+        let answer = call(&b, "unit_viewer_bin_clips", json!({"sessionId": "uv", "tableName": "none"})).await;
+        assert_eq!(answer["error"], "Animation table not found");
     }
 
     /// A game data folder with packs, a manifest and a vanilla pack index built from them.

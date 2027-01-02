@@ -2,6 +2,7 @@
  * The `window.api` type, declared apart so that neither the renderer nor its types need the shim. The Tauri shim
  * (`tauriApi.ts`) returns exactly this type and `apiMembers.ts` must list exactly its keys.
  */
+import type { BinAnimationEntry } from "../visuals/animationCategories";
 import type { VisualsUnitPartsInfo } from "../visuals/unitParts";
 import type { DBFieldName, DBFileName, DBVersion, PackCollisions, PackedFile } from "../packFileTypes";
 import type { GameFolderPaths, GameFolderPathsRequest } from "../gameFolderPaths";
@@ -660,6 +661,7 @@ export interface WhmmApi {
     standingClip?: string;
     standingClipMetadataPath?: string;
     fragmentPath?: string;
+    entries?: BinAnimationEntry[];
     error?: string;
   }>;
   getUnitViewerSkeletonAnim: (

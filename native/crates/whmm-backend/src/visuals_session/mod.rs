@@ -34,6 +34,7 @@ mod dds_preview;
 pub(crate) mod extract;
 mod file_cache;
 mod resolve;
+mod uv_anim_tables;
 mod uv_assets;
 mod uv_helpers;
 #[cfg(test)]
