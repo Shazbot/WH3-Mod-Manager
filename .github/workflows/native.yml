@@ -22,6 +22,8 @@ on:
       - "package.json"
       - "yarn.lock"
       - ".github/workflows/native.yml"
+      - "vite.config.mjs"
+      - "scripts/react-compiler-vite.mjs"
   pull_request:
     paths:
       - "native/**"
@@ -39,6 +41,8 @@ on:
       - "package.json"
       - "yarn.lock"
       - ".github/workflows/native.yml"
+      - "vite.config.mjs"
+      - "scripts/react-compiler-vite.mjs"
 
 permissions:
   contents: read
