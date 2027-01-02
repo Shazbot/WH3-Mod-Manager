@@ -1,6 +1,6 @@
 # Tailwind CSS
 
-The renderer uses Tailwind CSS 4.3 through `@tailwindcss/postcss` in `postcss.config.js`. Tailwind handles imports and vendor prefixes; there is no separate Autoprefixer plugin. Renderer webpack builds run this pipeline through `postcss-loader`.
+The renderer uses Tailwind CSS 4.3 through `@tailwindcss/postcss` in `postcss.config.js`. Tailwind handles imports and vendor prefixes; there is no separate Autoprefixer plugin. Vite runs this pipeline for the renderer build and the dev server.
 
 ## Theme and sources
 

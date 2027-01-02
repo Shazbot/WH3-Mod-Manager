@@ -138,12 +138,15 @@ const reportTreeWindow = () => {
   }
 };
 
+/** A table of the smoke pack, as the viewer tree names it (without the `_tables` suffix). */
+const SMOKE_TABLE = "main_units";
+
 /** A viewer window in a smoke run tells the main window once its tree shows DB tables. */
 const reportViewerWindow = async () => {
   if (!(await smokeInfo)?.smoke) return;
   const timer = setInterval(() => {
     const shown = document.querySelector('[data-testid="pack-tables-tree"]')?.textContent ?? "";
-    if (!shown.includes("_tables")) return;
+    if (!shown.includes(SMOKE_TABLE)) return;
     clearInterval(timer);
     commands.smokeWindowReport(JSON.stringify({ channels: [], errors: errors.slice(0, 20), shown })).catch(() => {});
   }, 100);
@@ -155,7 +158,7 @@ const verifyViewer = async (packPath: string) => {
   if (!api) throw new Error("Missing app API");
   let shown = false;
   const off = await listen<{ label: string; detail?: string }>("smoke_window", ({ payload }) => {
-    if (payload.label === "viewer" && payload.detail?.includes("_tables")) shown = true;
+    if (payload.label === "viewer" && payload.detail?.includes(SMOKE_TABLE)) shown = true;
   });
   try {
     api.requestOpenModInViewer(packPath);

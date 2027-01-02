@@ -6,7 +6,7 @@
   "build": {
     "frontendDist": "../../../dist-tauri/renderer",
     "devUrl": "http://localhost:3100",
-    "beforeDevCommand": "yarn build:renderer:tauri --serve",
+    "beforeDevCommand": "yarn serve:renderer:tauri",
     "beforeBuildCommand": "yarn build:renderer:tauri"
   },
   "app": {

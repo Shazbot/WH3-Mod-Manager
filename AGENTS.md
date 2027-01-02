@@ -83,7 +83,7 @@ Use native Windows Git for this repository, ideally from PowerShell or Windows T
 ## TypeScript checks
 
 - Run `yarn typecheck` after app changes. It is incremental, with its cache in `.cache/`. Don't delete the cache before routine checks.
-- Webpack and `yarn start` don't check types, so a successful bundle doesn't replace a typecheck.
+- Vite and `yarn start` don't check types, so a successful bundle doesn't replace a typecheck.
 - `yarn typecheck:watch` keeps running and is for live development. Use `yarn typecheck` for one-off checks.
 - `yarn typecheck:full` checks the app without the cache. CI runs the same check, so otherwise run it only if an incremental result looks wrong. It doesn't cover the tests.
 
