@@ -110,12 +110,6 @@ module.exports = {
       },
   resolve: {
     extensions: [".js", ".ts", ".jsx", ".tsx", ".css"],
-    fallback: {
-      http: require.resolve("stream-http"),
-      os: require.resolve("os-browserify/browser"),
-      https: require.resolve("https-browserify"),
-      path: require.resolve("path-browserify"),
-    },
     alias: {
       "@": path.resolve(__dirname, "./"),
     },

@@ -1,5 +1,5 @@
 /**
- * Renderer bundles (webpack target "web", resolve.fallback only for path/os/http/https).
+ * Renderer bundles (webpack target "web", no Node polyfills).
  * Cruise from the four renderer entries; boundary violations are never baselined.
  */
 const { baseOptions } = require("./.dependency-cruiser.shared.cjs");
@@ -9,7 +9,7 @@ module.exports = {
     {
       name: "renderer-no-node-core",
       comment:
-        "Node core modules are unavailable in the web target (webpack fallbacks exist only for path/os/http/https). " +
+        "Node core modules are unavailable in the web target (webpack has no fallbacks for them). " +
         "depcruise normalises node:os to os, so the node: prefix cannot be told apart; all core modules are forbidden.",
       severity: "error",
       from: {},
