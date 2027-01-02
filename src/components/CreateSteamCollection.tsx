@@ -6,6 +6,9 @@ import { setIsCreateSteamCollectionOpen } from "../appSlice";
 import localizationContext from "../localizationContext";
 import { gameToSteamId } from "../supportedGames";
 import { isWorkshopMod } from "../modSources";
+import buttonsImage from "../assets/steam_collection_buttons.png";
+import openConsoleImage from "../assets/steam_collection_open_console.png";
+import pastedScriptImage from "../assets/steam_collection_pasted_script.png";
 
 const CreateSteamCollection = memo(() => {
   const dispatch = useAppDispatch();
@@ -111,11 +114,11 @@ const CreateSteamCollection = memo(() => {
               <div className="border border-gray-600 w-[80%]"></div>
               <div className="">{localized.createSteamCollectionHelp1}</div>
               <div className="">{localized.createSteamCollectionHelp2}</div>
-              <img className="" src={require("../assets/steam_collection_open_console.png")}></img>
+              <img className="" src={openConsoleImage}></img>
               <div className="">{localized.createSteamCollectionHelp3}</div>
-              <img className="" src={require("../assets/steam_collection_pasted_script.png")}></img>
+              <img className="" src={pastedScriptImage}></img>
               <div className="">{localized.createSteamCollectionHelp4}</div>
-              <img className="" src={require("../assets/steam_collection_buttons.png")}></img>
+              <img className="" src={buttonsImage}></img>
             </div>
           </Modal.Body>
         </Modal>

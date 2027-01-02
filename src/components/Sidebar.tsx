@@ -29,6 +29,7 @@ import GameOptimizationsModal from "./GameOptimizationsModal";
 import LowDetailExclusionsModal from "./LowDetailExclusionsModal";
 import { faXmark } from "@fortawesome/free-solid-svg-icons";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { gameIcons } from "../gameIcons";
 import CompatScreen from "./CompatScreen";
 import RequiredMods from "./RequiredMods";
 import localizationContext from "../localizationContext";
@@ -1229,7 +1230,7 @@ const Sidebar = memo(() => {
                       <img
                         style={{ filter: "drop-shadow(0px 0px 7.5px black)" }}
                         className="aspect-square w-10"
-                        src={require(`../assets/game_icons/${currentGame}.png`)}
+                        src={gameIcons[currentGame]}
                       />
                     </div>
                   </SidebarTooltip>
@@ -1240,7 +1241,7 @@ const Sidebar = memo(() => {
                   <img
                     style={{ filter: "drop-shadow(0px 0px 7.5px black)" }}
                     className="aspect-square w-10"
-                    src={require(`../assets/game_icons/${currentGame}.png`)}
+                    src={gameIcons[currentGame]}
                   />
                   {((isWaitingForRelaunch || isPlayDelayPending) && (
                     <div className="dots-loader h-3 w-3 self-center mt-2 opacity-90"></div>

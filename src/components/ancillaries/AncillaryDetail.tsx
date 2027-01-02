@@ -3,6 +3,7 @@ import { autoUpdate, offset, shift, useFloating } from "@floating-ui/react";
 import { createPortal } from "react-dom";
 import VirtualizedSelect from "../VirtualizedSelect";
 import { components, createFilter, type MenuListProps } from "react-select";
+import { FixedSizeList as UntypedFixedSizeList } from "react-window";
 import { IoAdd, IoCopy, IoLockClosed, IoTrash } from "react-icons/io5";
 import selectStyle from "../../styles/selectStyle";
 import {
@@ -29,8 +30,7 @@ import type {
   AncillaryEffectRow,
   AncillaryUniquenessGrouping,
 } from "../../ancillariesData/types";
-
-const tooltipFrame = require("../../assets/skills/tooltip_frame.png");
+import tooltipFrame from "../../assets/skills/tooltip_frame.png";
 
 /** A menu that renders in a portal needs to sit above the rest of the app. */
 const portalSelectStyle = {
@@ -296,7 +296,7 @@ type FixedSizeListProps = {
 
 // react-window has no bundled TypeScript declarations. Keep the small runtime surface used here
 // typed locally instead of leaking an untyped module through the rest of the component.
-const { FixedSizeList } = require("react-window") as { FixedSizeList: React.ComponentType<FixedSizeListProps> };
+const FixedSizeList = UntypedFixedSizeList as React.ComponentType<FixedSizeListProps>;
 
 const menuListOuterProps = React.createContext<React.HTMLAttributes<HTMLDivElement>>({});
 

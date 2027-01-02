@@ -1,22 +1,37 @@
+import hover from "../../assets/skills/skills_tab_hover.png";
+import inactive from "../../assets/skills/skills_tab_inactive.png";
+import selected from "../../assets/skills/skills_tab_selected.png";
+import selectedHover from "../../assets/skills/skills_tab_selected_hover.png";
+import padlock from "../../assets/skills/padlock.png";
+import lockedRank from "../../assets/skills/skill_locked_rank.png";
+import autoUnlockRank from "../../assets/skills/skill_auto_unlock_rank.png";
+import levelHover from "../../assets/skills/skills_tab_level_over.png";
+import stickyBarFill from "../../assets/skills/sticky_bar_fill.png";
+import stickyFlameMask from "../../assets/skills/sticky_tooltip_flame_mask.png";
+import group from "../../assets/skills/parchment_divider.png";
+import spellTitle from "../../assets/skills/tooltip_title_rare.png";
+import spellCost from "../../assets/skills/spell_cost_frame.png";
+import tooltipAvailable from "../../assets/skills/icon_tooltip_available.png";
+
 // Sizes and offsets copied from the game's skill panel layout in ui3.pack. Each comment names the twui component the
 // value came from, in ui/campaign ui/character_details_panel_skills.twui.xml.
 
 /** Card art for each state, copied from ui/skins/default in ui2.pack. */
 export const skillArt = {
-  hover: require("../../assets/skills/skills_tab_hover.png") as string,
-  inactive: require("../../assets/skills/skills_tab_inactive.png") as string,
-  selected: require("../../assets/skills/skills_tab_selected.png") as string,
-  selectedHover: require("../../assets/skills/skills_tab_selected_hover.png") as string,
-  padlock: require("../../assets/skills/padlock.png") as string,
-  lockedRank: require("../../assets/skills/skill_locked_rank.png") as string,
-  autoUnlockRank: require("../../assets/skills/skill_auto_unlock_rank.png") as string,
-  levelHover: require("../../assets/skills/skills_tab_level_over.png") as string,
-  stickyBarFill: require("../../assets/skills/sticky_bar_fill.png") as string,
-  stickyFlameMask: require("../../assets/skills/sticky_tooltip_flame_mask.png") as string,
-  group: require("../../assets/skills/parchment_divider.png") as string,
-  spellTitle: require("../../assets/skills/tooltip_title_rare.png") as string,
-  spellCost: require("../../assets/skills/spell_cost_frame.png") as string,
-  tooltipAvailable: require("../../assets/skills/icon_tooltip_available.png") as string,
+  hover,
+  inactive,
+  selected,
+  selectedHover,
+  padlock,
+  lockedRank,
+  autoUnlockRank,
+  levelHover,
+  stickyBarFill,
+  stickyFlameMask,
+  group,
+  spellTitle,
+  spellCost,
+  tooltipAvailable,
 };
 
 // template_skill_entry, with chain0's 56 px spacing between entries and 90 px row height.

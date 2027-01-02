@@ -6,8 +6,7 @@ import localizationContext from "../localizationContext";
 import { supportedGames, gameToGameName, SupportedGames } from "../supportedGames";
 import { selectConfigSavePayload } from "../config/configSavePayload";
 import store from "../store";
-
-const gameIcon = (game: SupportedGames): string => require(`../assets/game_icons/${game}.png`);
+import { gameIcons } from "../gameIcons";
 
 const POPOVER_WIDTH = 592;
 const VIEWPORT_MARGIN = 8;
@@ -210,7 +209,7 @@ const GameSwitcher = memo(() => {
         aria-label={`${title}: ${name(currentGame)}`}
         onClick={toggle}
       >
-        <img className="h-7 w-7 shrink-0 object-contain" src={gameIcon(currentGame)} alt="" />
+        <img className="h-7 w-7 shrink-0 object-contain" src={gameIcons[currentGame]} alt="" />
         <span className="flex-1 truncate">{name(currentGame)}</span>
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <path d="M2 5l5 5 5-5" />
@@ -243,7 +242,7 @@ const GameSwitcher = memo(() => {
                   >
                     <img
                       className="aspect-square w-18 max-w-full rounded-md object-contain"
-                      src={gameIcon(game)}
+                      src={gameIcons[game]}
                       alt=""
                     />
                     <span className="flex min-h-8 items-center text-center">{name(game)}</span>
@@ -297,7 +296,7 @@ const GameSwitcher = memo(() => {
                       className="flex items-center gap-2 rounded-md border border-dashed border-gray-600 py-1 pl-1.5 pr-2.5 text-[13px] text-gray-400 hover:border-slate-400 hover:text-white focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500"
                       onClick={() => switchTo(game)}
                     >
-                      <img className="h-6 w-6 object-contain opacity-60 grayscale" src={gameIcon(game)} alt="" />
+                      <img className="h-6 w-6 object-contain opacity-60 grayscale" src={gameIcons[game]} alt="" />
                       {name(game)}
                     </button>
                   ))}

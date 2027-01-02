@@ -11,6 +11,7 @@ import {
   type MouseEvent,
 } from "react";
 import { AutoSizer } from "react-virtualized";
+import { FixedSizeList as UntypedFixedSizeList } from "react-window";
 import { VscWarning } from "react-icons/vsc";
 import { isErrorLine, stripPrefix, type PrefixMode, type VisibleRow } from "../../gameLog/parse";
 import type { ScriptModLabel } from "../../gameLog/scriptModLabels";
@@ -34,7 +35,7 @@ type FixedSizeListProps = {
 };
 
 // react-window has no bundled TypeScript declarations; type the small surface used here locally.
-const { FixedSizeList } = require("react-window") as { FixedSizeList: React.ComponentType<FixedSizeListProps> };
+const FixedSizeList = UntypedFixedSizeList as React.ComponentType<FixedSizeListProps>;
 
 export type GameLogViewerProps = {
   /** The log the lines belong to; the line selection belongs to one log. */

@@ -1,17 +1,11 @@
 import { httpAssetBase, modThumbnailUrl } from "../../assetUrls";
+import defaultModThumbnail from "../../assets/modThumbnail.png";
 import { decodeModText } from "../htmlEntities";
 
 export { decodeHtml } from "../htmlEntities";
 
 /** Steam hands us doubly encoded authors, so one decode pass isn't always enough. */
 export const getDecodedModAuthor = (mod: Mod) => decodeModText(mod.author);
-
-// Required lazily so this module still loads where the webpack asset loader isn't set up (tests).
-let defaultModThumbnailSrc: string | undefined;
-const getDefaultModThumbnailSrc = (): string => {
-  if (!defaultModThumbnailSrc) defaultModThumbnailSrc = require("../../assets/modThumbnail.png");
-  return defaultModThumbnailSrc ?? "";
-};
 
 /**
  * How a thumbnail is addressed depends on what the renderer was loaded from.
@@ -24,7 +18,7 @@ const getDefaultModThumbnailSrc = (): string => {
  * uses the protocol.
  */
 export const getModThumbnailSrc = (mod: Mod, isDev: boolean) => {
-  if (!mod.imgPath) return getDefaultModThumbnailSrc();
+  if (!mod.imgPath) return defaultModThumbnail;
   if (!isDev && !httpAssetBase()) return mod.imgPath;
   // The version makes an overwritten image a new address: the answers are cached for a minute.
   const version = mod.imgVersion ? `?v=${mod.imgVersion}` : "";

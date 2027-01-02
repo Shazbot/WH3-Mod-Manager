@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Select, { components, type GroupBase, type MenuListProps, type Props as ReactSelectProps } from "react-select";
+import { VariableSizeList as UntypedVariableSizeList } from "react-window";
 
 type VirtualizedSelectProps<Option, IsMulti extends boolean, Group extends GroupBase<Option>> = ReactSelectProps<
   Option,
@@ -38,9 +39,9 @@ type VariableSizeListProps = {
 
 // react-window has no bundled TypeScript declarations. Keep its small runtime surface typed here,
 // following the existing local facade used by the ancillary effect picker.
-const { VariableSizeList } = require("react-window") as {
-  VariableSizeList: React.ComponentType<VariableSizeListProps & { ref?: React.Ref<VariableSizeListHandle> }>;
-};
+const VariableSizeList = UntypedVariableSizeList as React.ComponentType<
+  VariableSizeListProps & { ref?: React.Ref<VariableSizeListHandle> }
+>;
 
 type MenuRowData = {
   rows: MenuRow[];

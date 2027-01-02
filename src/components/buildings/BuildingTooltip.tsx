@@ -2,8 +2,7 @@ import React, { memo, useMemo } from "react";
 import { useLocalizations } from "../../localizationContext";
 import GameText from "../skillsViewer/GameText";
 import type { BuildingUnitRow, BuildingsTile } from "../../buildingsData/types";
-
-const tooltipFrame = require("../../assets/skills/tooltip_frame.png");
+import tooltipFrame from "../../assets/skills/tooltip_frame.png";
 
 export type BuildingTooltipProps = {
   tile: BuildingsTile;

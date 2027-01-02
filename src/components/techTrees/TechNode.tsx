@@ -1,9 +1,8 @@
 import React, { memo, useCallback, useState } from "react";
 import { Handle, NodeProps, NodeToolbar, Position } from "@xyflow/react";
-
-const tooltipFrame = require("../../assets/skills/tooltip_frame.png");
-const nodeBackground = require("../../assets/skills/tech_skills_tab_active.png");
-const skillIconBackground = require("../../assets/skills/skills_tab_ornament.png");
+import tooltipFrame from "../../assets/skills/tooltip_frame.png";
+import nodeBackground from "../../assets/skills/tech_skills_tab_active.png";
+import skillIconBackground from "../../assets/skills/skills_tab_ornament.png";
 
 type TechNodeData = {
   nodeKey: string;

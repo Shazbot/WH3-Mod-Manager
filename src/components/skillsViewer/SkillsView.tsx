@@ -29,6 +29,13 @@ import {
   OnNodeDrag,
 } from "@xyflow/react";
 import groupBy from "object.groupby";
+import skillIconBackground from "../../assets/skills/skills_tab_ornament.png";
+import skillBackground from "../../assets/skills/skills_tab_active.png";
+import skillIcon from "../../assets/skills/character_magic.png";
+import arrowImg from "../../assets/skills/parchment_divider_arrow.png";
+import skillLevelImg from "../../assets/skills/skills_tab_level_off.png";
+import tooltipFrame from "../../assets/skills/tooltip_frame.png";
+import skillLevelLitIcon from "../../assets/skills/skills_tab_level_lit.png";
 
 import "@xyflow/react/dist/style.css";
 import Skill, { SkillData } from "./Skill";
@@ -223,22 +230,6 @@ const SkillLockEdge = ({ sourceX, sourceY, targetX, targetY, style, markerEnd, d
 const edgeTypes = { requirement: RequirementEdge, skillLock: SkillLockEdge };
 
 const collator = new Intl.Collator("en");
-
-let skillIconBackground = "";
-let skillBackground = "";
-let skillIcon = "";
-let arrowImg = "";
-let skillLevelImg = "";
-let tooltipFrame = "";
-let skillLevelLitIcon = "";
-
-skillIconBackground = require("../../assets/skills/skills_tab_ornament.png");
-skillBackground = require("../../assets/skills/skills_tab_active.png");
-skillIcon = require("../../assets/skills//character_magic.png");
-arrowImg = require("../../assets/skills//parchment_divider_arrow.png");
-skillLevelImg = require("../../assets/skills//skills_tab_level_off.png");
-tooltipFrame = require("../../assets/skills//tooltip_frame.png");
-skillLevelLitIcon = require("../../assets/skills//skills_tab_level_lit.png");
 
 const nodeWidth = skillEntry.columnPitch;
 const nodeHeight = skillEntry.rowPitch;
